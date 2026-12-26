@@ -3,9 +3,10 @@
 // Pure DOM (textContent only); the map itself is styled in style.css, what stands around it in pt_windows_style.mjs.
 
 import { costTag } from '../engine/points.mjs';
-import { assetOf, configOf, loadMapInfo, playerArt, regionOf, textOf } from '../engine/region.mjs';
+import { assetOf, configOf, loadMapInfo, pageOf, playerArt, regionOf, textOf } from '../engine/region.mjs';
 import { createLockSvg } from './assets.mjs';
 import { scrollChildIntoView } from './menu_kit.mjs';
+import { ptTabs } from './pt_fac.mjs';
 import { fallbackFlyKey } from './pt_fly.mjs';
 
 const ASSETS_BASE = new URL('../assets/', import.meta.url);
@@ -90,6 +91,7 @@ const coverOf = (info, entry) => (entry.flyable ? null : info.places.find((p) =>
  * Where map id `id` (a town or a terrain entry) sits on the whole map image, in % of the image:
  * `{ id, nameKo, flyable, box: { left, top, width, height }, center: { left, top }, headWidth }`, or null.
  * `box` is the marker with its 1px rim (towns), `headWidth` a 16px head. Used by the town scene on the stage.
+ * On a map of several pages all of it belongs to the page of `id`, whose picture comes along (`image`).
  */
 export function locateOnMap(info, id) {
   const key = String(id || '');
@@ -97,11 +99,13 @@ export function locateOnMap(info, id) {
   const entry = info.places.find((e) => e.id === key) || info.terrain.find((e) => e.id === key)
     || info.places.find((e) => e.flyId === key);
   if (!entry) return null;
-  const { width, height } = info.image;
+  const { image } = pageOf(info, key);
+  const { width, height } = image;
   const pad = entry.flyable ? 1 : 0;
   const bb = bboxOf(entry.rects);
   const [x, y] = centerOf(entry);
   return {
+    ...(info.pages ? { image } : {}),
     id: entry.id,
     nameKo: entry.nameKo || '',
     flyable: entry.flyable,
@@ -116,10 +120,11 @@ export function locateOnMap(info, id) {
   };
 }
 
-/** The markers of the towns not in `visited` (fly ids), in % of the whole map image; never the place `hereId` itself. */
+/** The markers of the towns not in `visited` (fly ids), in % of the whole map image; never the place `hereId` itself. Of several pages only the one of `hereId`. */
 export function unseenOnMap(info, visited, hereId = '') {
-  const { width, height } = info.image;
-  return info.places.filter((e) => e.flyable && !visited.has(e.flyId) && e.id !== hereId).flatMap((e) => e.rects)
+  const page = pageOf(info, hereId);
+  const { width, height } = page.image;
+  return page.places.filter((e) => e.flyable && !visited.has(e.flyId) && e.id !== hereId).flatMap((e) => e.rects)
     .map(([x, y, w, ht]) => ({ left: pct(x, width), top: pct(y, height), width: pct(w, width), height: pct(ht, height) }));
 }
 
@@ -128,6 +133,17 @@ function swatch(color) {
   const node = h('span', `pk-tmap-swatch is-${color}`);
   node.setAttribute('aria-hidden', 'true');
   return node;
+}
+
+/**
+ * Pages of a town map that have a tab: those without a `gate`, those whose gate is open (`isOpen(gate)`), and those the player
+ * has been to (`visited` = fly ids, `hereId` = where they stand). Pages behind the same gate open together. A map of one picture has none.
+ */
+export function openPages(info, { visited = new Set(), hereId = '', isOpen = null } = {}) {
+  const pages = info?.pages || [];
+  const reached = (page) => page.places.some((e) => visited.has(e.flyId))
+    || Boolean(hereId) && [...page.places, ...page.terrain].some((e) => e.id === hereId || e.flyId === hereId);
+  return pages.filter((page) => !page.gate || isOpen?.(page.gate) === true || pages.some((other) => other.gate === page.gate && reached(other)));
 }
 
 const headLine = (...parts) => {
@@ -158,6 +174,7 @@ function lockIcon(className = 'pk-tmap-lock-ico') {
  * @param {(flyId: string) => void} [opts.onFly]
  * @param {Array} [opts.leads]         post-game leads (`getLegendLeads`): `?` marks and the rumour list
  * @param {string} [opts.currentStageId]
+ * @param {(gate: string) => boolean} [opts.pageOpen] is the `gate` of a page of the map open? (`regionRule`) Pages the player has been to are open anyway.
  * @param {(mapId: string, flyThere: (() => void) | null) => void} [opts.onLead]
  * @returns {HTMLElement}
  */
@@ -175,6 +192,7 @@ export function createTownMapView({
   swarm = null,
   currentStageId = '',
   onLead,
+  pageOpen = null,
 } = {}) {
   const visitedSet = visited instanceof Set ? visited : new Set(visited || []);
   const canAct = typeof onFly === 'function';
@@ -262,7 +280,12 @@ export function createTownMapView({
     row.append(words);
     if (tail) row.append(tail);
     row.addEventListener('click', () => {
-      const entry = [...zoneByEntry.keys()].find((e) => e.id === mapId);
+      const entryHere = () => [...zoneByEntry.keys()].find((e) => e.id === mapId);
+      if (!entryHere() && tabs) {
+        const page = pageOf(whole, mapId);
+        if (openTabs.includes(page)) showPage(page.id);
+      }
+      const entry = entryHere();
       if (!entry) return;
       select(entry);
       scrollChildIntoView(root.closest('.pk-modal-body'), frame);
@@ -309,7 +332,10 @@ export function createTownMapView({
     if (img.src !== src) img.src = src;
   }
 
-  let shown = null; // the map in the frame
+  let whole = null; // the map of the region
+  let shown = null; // the page of it in the frame (a map of one picture is its own page)
+  let openTabs = []; // pages with a tab
+  let tabs = null;
   let selected = null;
   let standing = null; // the entry under the player's head
   let lastPointerType = 'mouse';
@@ -554,14 +580,84 @@ export function createTownMapView({
     select(initial);
   }
 
+  const hereId = String(currentMapId || currentId || '');
+
+  /** The first page to open is where the player stands. Tabs only where there is a page to turn to. */
+  function open(info) {
+    whole = info;
+    openTabs = openPages(info, { visited: visitedSet, hereId, isOpen: devMode ? () => true : pageOpen });
+    const page = pageOf(info, hereId);
+    if (openTabs.length > 1 && !tabs) {
+      tabs = ptTabs('지도', openTabs.map((p) => [p.id, p.labelKo]), page.id, showPage, { data: 'pkMapPage' });
+      // Four in a row, two by two where that gets too narrow for a finger.
+      Object.assign(tabs.node.style, {
+        display: 'grid', gridColumn: '1 / -1', gap: '6px', alignSelf: 'stretch',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(clamp(84px, (354px - 100%) * 999, 50% - 3px), 1fr))',
+      });
+      for (const btn of tabs.node.children) Object.assign(btn.style, { minWidth: '0', padding: '0 4px' });
+      tabs.node.addEventListener('keydown', turnByKey);
+      root.insertBefore(tabs.node, frame);
+    }
+    // A rumour of an island nobody has a ship to yet: it is told, but there is no page to show it on.
+    if (info.pages) for (const [id, rows] of leadRows) if (!openTabs.includes(pageOf(info, id))) rows.forEach((row) => row.setAttribute('aria-disabled', 'true'));
+    apply(page);
+    markTabs();
+  }
+
+  function showPage(id) {
+    const page = openTabs.find((p) => p.id === id);
+    if (!page || page === shown) return;
+    const body = root.closest('.pk-modal-body');
+    const top = body?.scrollTop;
+    tabs.set(id);
+    apply(page);
+    markTabs();
+    if (body) body.scrollTop = top;
+  }
+
+  function turnByKey(event) {
+    const buttons = [...tabs.node.children];
+    const now = openTabs.indexOf(shown);
+    const to = { ArrowLeft: now - 1, ArrowRight: now + 1, Home: 0, End: buttons.length - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const next = (to + buttons.length) % buttons.length;
+    showPage(openTabs[next].id);
+    buttons[next].focus({ preventScroll: true });
+  }
+
+  /** What waits on the other pages: where the player stands, rumours to follow, an outbreak. */
+  function markTabs() {
+    if (!tabs) return;
+    const holds = (page, id) => Boolean(id) && [...page.places, ...page.terrain].some((e) => e.id === id || e.flyId === id);
+    openTabs.forEach((page, i) => {
+      const btn = tabs.node.children[i];
+      const marks = page === shown ? [] : [
+        holds(page, hereId) && ['●', '지금 있는 곳', 'here'],
+        [...openLeads].some((id) => holds(page, id)) && ['?', '소문이 있는 곳', 'lead'],
+        holds(page, swarm?.mapId) && ['!', '대량발생', 'swarm'],
+      ].filter(Boolean);
+      btn.replaceChildren(page.labelKo, ...marks.map(([sign, , kind]) => {
+        const mark = h('span', '', sign);
+        mark.dataset.pkMapPageMark = kind;
+        mark.setAttribute('aria-hidden', 'true');
+        if (kind === 'here') mark.style.fontSize = '8px';
+        return mark;
+      }));
+      if (marks.length) btn.setAttribute('aria-label', [page.labelKo, ...marks.map(([, ko]) => ko)].join(' · '));
+      else btn.removeAttribute('aria-label');
+    });
+  }
+
   const ready = getTownMap(db);
   if (ready) {
-    apply(ready);
+    open(ready);
   } else {
     infoEl.appendChild(h('p', 'pk-tmap-info-in', '지도를 펼치고 있어요…'));
     loadTownMap(db).then(
       (info) => {
-        if (root.isConnected || !zonesEl.childElementCount) apply(info);
+        if (root.isConnected || !zonesEl.childElementCount) open(info);
       },
       () => {
         infoEl.replaceChildren(h('p', 'pk-tmap-info-in', '지도를 불러오지 못했어요. 타운맵을 다시 열어 주세요.'));

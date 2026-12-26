@@ -1,3 +1,5 @@
+import { openPtMenu } from './pt_kit.mjs';
+
 const ink = '#173756', white = '#fffbe0', foam = '#dbffff', shade = '#94c9da';
 
 function paint(ctx, t) {
@@ -202,5 +204,38 @@ export function playFerry(stageEl, outbound, label) {
     window.addEventListener('pagehide', finish);
     timer = setTimeout(finish, still ? 500 : 1800);
     if (ctx) draw(start);
+  });
+}
+
+/**
+ * The ships of a region with several harbours (`world.ferries` = `{ nameKo, ports: [{ at, labelKo }] }`), taken out of the ways of a place:
+ * `{ nameKo, ways: [{ to, labelKo, unlocked, lockReasonKo, gate }], rest }`, `ways` in the order of the harbours and `rest` = every other way.
+ * Without such a list, or with a single ship to take, `ways` is empty and each ship stays a way of its own in `rest`.
+ */
+export function ferryWays(ferries, gates) {
+  const ports = ferries?.ports || [];
+  const sails = (g) => g.kind === 'ferry' && ports.some((p) => p.at === g.to);
+  if (gates.filter(sails).length < 2) return { nameKo: '', ways: [], rest: [...gates] };
+  const ways = ports.flatMap(({ at, labelKo }) => {
+    const gate = gates.find((g) => sails(g) && g.to === at);
+    return gate ? [{ to: at, labelKo, unlocked: gate.unlocked, lockReasonKo: gate.lockReasonKo, gate }] : [];
+  });
+  return { nameKo: ferries.nameKo, ways, rest: gates.filter((g) => !sails(g)) };
+}
+
+/** Where to? The harbours of `ferryWays` beside the pressed button `anchor`; one without its pass says so and cannot be picked. */
+export function openFerryMenu({ host, anchor, nameKo, ways, onPick, onClose }) {
+  return openPtMenu({
+    host,
+    anchor,
+    label: nameKo,
+    say: '어디로 갈까요?',
+    rows: ways.map((way) => [way.labelKo, {
+      disabled: !way.unlocked,
+      dataset: { pkFerry: way.to },
+      'aria-label': way.unlocked ? way.labelKo : `${way.labelKo}, ${way.lockReasonKo}`,
+      onClick: () => onPick(way.gate),
+    }, way.unlocked ? {} : { tail: way.lockReasonKo }]),
+    onClose,
   });
 }

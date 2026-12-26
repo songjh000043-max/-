@@ -512,6 +512,26 @@
  "gates": {
   "kt01_pallet_town": [
    {
+    "to": "kt01_route_1",
+    "labelKo": "1번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "kt01_oaks_lab",
+     "lockReasonKo": "오박사님을 만나면 열려요"
+    }
+   },
+   {
+    "to": "krt_route_21",
+    "labelKo": "21번수로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "pallet_sea"
+    }
+   },
+   {
     "to": "kt01_oaks_lab",
     "labelKo": "오박사님 연구소",
     "direction": "forward",
@@ -519,6 +539,26 @@
     "unlock": null,
     "after": "kt01_pallet_town",
     "until": "kt01_oaks_lab"
+   },
+   {
+    "to": "kt01_oaks_parcel",
+    "labelKo": "오박사님 연구소",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireItem": "oaks-parcel"
+    },
+    "after": "kt01_viridian_city",
+    "until": "kt01_oaks_parcel"
+   },
+   {
+    "to": "kpg_national_dex",
+    "labelKo": "오박사님 연구소",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt14_champion_green",
+    "until": "kpg_national_dex"
    }
   ],
   "kt01_oaks_lab": [
@@ -529,10 +569,3480 @@
     "kind": "story",
     "unlock": null
    }
+  ],
+  "kt01_route_1": [
+   {
+    "to": "kt01_pallet_town",
+    "labelKo": "태초마을",
+    "direction": "south",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kt01_viridian_city",
+    "labelKo": "상록시티",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "kt01_viridian_city": [
+   {
+    "to": "kt01_route_1",
+    "labelKo": "1번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt02_route_2",
+    "labelKo": "2번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "kt01_catch_lesson",
+     "lockReasonKo": "오박사님의 심부름을 마치면 열려요"
+    }
+   },
+   {
+    "to": "krt_route_22",
+    "labelKo": "22번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt01_catch_lesson",
+    "labelKo": "북쪽 출구의 할아버지",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt01_oaks_parcel",
+    "until": "kt01_catch_lesson"
+   },
+   {
+    "to": "kt13_viridian_gym",
+    "labelKo": "상록시티 체육관",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireBadgeCount": 7
+    },
+    "after": "kt12_one_island_return",
+    "until": "kt13_viridian_gym"
+   }
+  ],
+  "kt01_oaks_parcel": [
+   {
+    "to": "kt01_pallet_town",
+    "labelKo": "태초마을",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt01_catch_lesson": [
+   {
+    "to": "kt01_viridian_city",
+    "labelKo": "상록시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt02_route_2": [
+   {
+    "to": "kt01_viridian_city",
+    "labelKo": "상록시티",
+    "direction": "south",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kt02_viridian_forest",
+    "labelKo": "상록숲",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "kt02_pewter_city",
+    "labelKo": "회색시티",
+    "direction": "north",
+    "kind": "town",
+    "unlock": {
+     "requireStageCleared": "kt02_viridian_forest",
+     "lockReasonKo": "상록숲을 지나면 열려요"
+    }
+   },
+   {
+    "to": "krt_digletts_cave",
+    "labelKo": "디그다의 굴",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireHm": "cut",
+     "hmPath": "route_2_tree"
+    }
+   },
+   {
+    "to": "krt_flash_aide",
+    "labelKo": "동쪽 건물",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireCaught": 10,
+     "requireHm": "cut",
+     "hmPath": "route_2_tree"
+    },
+    "after": "kt02_viridian_forest",
+    "until": "krt_flash_aide"
+   }
+  ],
+  "kt02_viridian_forest": [
+   {
+    "to": "kt02_route_2",
+    "labelKo": "2번도로",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kt02_pewter_city": [
+   {
+    "to": "kt02_route_2",
+    "labelKo": "2번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt03_route_3",
+    "labelKo": "3번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "kt02_pewter_gym",
+     "lockReasonKo": "웅에게 이기면 열려요"
+    }
+   },
+   {
+    "to": "kt02_pewter_gym",
+    "labelKo": "회색시티 체육관",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt02_pewter_city",
+    "until": "kt02_pewter_gym"
+   }
+  ],
+  "kt02_pewter_gym": [
+   {
+    "to": "kt02_pewter_city",
+    "labelKo": "회색시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt03_route_3": [
+   {
+    "to": "kt02_pewter_city",
+    "labelKo": "회색시티",
+    "direction": "west",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kt03_route_4_west",
+    "labelKo": "4번도로 기슭",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "kt03_route_4_west": [
+   {
+    "to": "kt03_route_3",
+    "labelKo": "3번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt03_mt_moon",
+    "labelKo": "달맞이산",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   }
+  ],
+  "kt03_mt_moon": [
+   {
+    "to": "kt03_route_4_west",
+    "labelKo": "4번도로 기슭",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt03_route_4_east",
+    "labelKo": "4번도로",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "kt03_route_4_east": [
+   {
+    "to": "kt03_mt_moon",
+    "labelKo": "달맞이산",
+    "direction": "back",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "kt04_cerulean_city",
+    "labelKo": "블루시티",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "kt04_cerulean_city": [
+   {
+    "to": "kt03_route_4_east",
+    "labelKo": "4번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt04_route_24",
+    "labelKo": "24번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "kt04_cerulean_rival",
+     "lockReasonKo": "다리 앞의 볼일을 마치면 열려요"
+    }
+   },
+   {
+    "to": "kt05_route_5",
+    "labelKo": "5번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "kt04_cerulean_rocket",
+     "lockReasonKo": "털린 집의 사건을 해결하면 열려요"
+    }
+   },
+   {
+    "to": "kt06_route_9",
+    "labelKo": "9번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "cut",
+     "hmPath": "route_9_tree",
+     "requireStageCleared": "kt05_vermilion_gym",
+     "lockReasonKo": "마티스에게 이기면 열려요"
+    }
+   },
+   {
+    "to": "kpg_cerulean_cave",
+    "labelKo": "블루시티동굴",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "cerulean_cave_water",
+     "requireStageCleared": "kpg_celio_sapphire",
+     "lockReasonKo": "니시키의 부탁을 마치면 열려요"
+    }
+   },
+   {
+    "to": "kt04_cerulean_rival",
+    "labelKo": "북쪽 다리 앞",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt04_cerulean_city",
+    "until": "kt04_cerulean_rival"
+   },
+   {
+    "to": "kt04_cerulean_gym",
+    "labelKo": "블루시티 체육관",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt04_bill_cottage",
+    "until": "kt04_cerulean_gym"
+   },
+   {
+    "to": "kt04_cerulean_rocket",
+    "labelKo": "털린 집",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt04_cerulean_gym",
+    "until": "kt04_cerulean_rocket"
+   }
+  ],
+  "kt04_cerulean_rival": [
+   {
+    "to": "kt04_cerulean_city",
+    "labelKo": "블루시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt04_route_24": [
+   {
+    "to": "kt04_cerulean_city",
+    "labelKo": "블루시티",
+    "direction": "south",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kt04_route_25",
+    "labelKo": "25번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "kt04_route_25": [
+   {
+    "to": "kt04_route_24",
+    "labelKo": "24번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt04_bill_cottage",
+    "labelKo": "이수재의 집",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt04_route_25",
+    "until": "kt04_bill_cottage"
+   }
+  ],
+  "kt04_bill_cottage": [
+   {
+    "to": "kt04_route_25",
+    "labelKo": "25번도로",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt04_cerulean_gym": [
+   {
+    "to": "kt04_cerulean_city",
+    "labelKo": "블루시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt04_cerulean_rocket": [
+   {
+    "to": "kt04_cerulean_city",
+    "labelKo": "블루시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt05_route_5": [
+   {
+    "to": "kt04_cerulean_city",
+    "labelKo": "블루시티",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kt09_saffron_city",
+    "labelKo": "노랑시티",
+    "direction": "south",
+    "kind": "town",
+    "unlock": {
+     "requireItem": "tea"
+    }
+   },
+   {
+    "to": "kt05_underground_path",
+    "labelKo": "지하통로",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   }
+  ],
+  "kt05_underground_path": [
+   {
+    "to": "kt05_route_5",
+    "labelKo": "5번도로",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt05_route_6",
+    "labelKo": "6번도로",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kt05_route_6": [
+   {
+    "to": "kt05_underground_path",
+    "labelKo": "지하통로",
+    "direction": "back",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "kt09_saffron_city",
+    "labelKo": "노랑시티",
+    "direction": "north",
+    "kind": "town",
+    "unlock": {
+     "requireItem": "tea"
+    }
+   },
+   {
+    "to": "kt05_vermilion_city",
+    "labelKo": "갈색시티",
+    "direction": "south",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "kt05_vermilion_city": [
+   {
+    "to": "kt05_route_6",
+    "labelKo": "6번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt05_ss_anne",
+    "labelKo": "상트앙느호",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireItem": "ss-ticket"
+    },
+    "until": "kt05_ss_anne_captain"
+   },
+   {
+    "to": "krt_route_11",
+    "labelKo": "11번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt05_vermilion_gym",
+    "labelKo": "갈색시티 체육관",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireHm": "cut",
+     "hmPath": "vermilion_gym_tree"
+    },
+    "after": "kt05_ss_anne_captain",
+    "until": "kt05_vermilion_gym"
+   },
+   {
+    "to": "kt12_one_island",
+    "labelKo": "1섬행 배 타기",
+    "direction": "south",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kt12_one_island_return",
+     "lockReasonKo": "트라이패스가 있으면 탈 수 있어요"
+    },
+    "after": "kt12_one_island"
+   },
+   {
+    "to": "kt12_two_island",
+    "labelKo": "2섬행 배 타기",
+    "direction": "south",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kt12_one_island_return",
+     "lockReasonKo": "트라이패스가 있으면 탈 수 있어요"
+    },
+    "after": "kt12_one_island"
+   },
+   {
+    "to": "kt12_three_isle_port",
+    "labelKo": "3섬 항구행 배 타기",
+    "direction": "south",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kt12_one_island_return",
+     "lockReasonKo": "트라이패스가 있으면 탈 수 있어요"
+    },
+    "after": "kt12_one_island"
+   },
+   {
+    "to": "kpg_four_island",
+    "labelKo": "4섬행 배 타기",
+    "direction": "south",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_five_island",
+    "labelKo": "5섬행 배 타기",
+    "direction": "south",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_six_island",
+    "labelKo": "6섬행 배 타기",
+    "direction": "south",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_seven_island",
+    "labelKo": "7섬행 배 타기",
+    "direction": "south",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   }
+  ],
+  "kt05_ss_anne": [
+   {
+    "to": "kt05_vermilion_city",
+    "labelKo": "갈색시티",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kt05_ss_anne_captain",
+    "labelKo": "선장의 방",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt05_ss_anne",
+    "until": "kt05_ss_anne_captain"
+   }
+  ],
+  "kt05_ss_anne_captain": [
+   {
+    "to": "kt05_ss_anne",
+    "labelKo": "상트앙느호",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt05_vermilion_gym": [
+   {
+    "to": "kt05_vermilion_city",
+    "labelKo": "갈색시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt06_route_9": [
+   {
+    "to": "kt04_cerulean_city",
+    "labelKo": "블루시티",
+    "direction": "west",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kt06_route_10_north",
+    "labelKo": "10번도로 북쪽",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "kt06_route_10_north": [
+   {
+    "to": "kt06_route_9",
+    "labelKo": "9번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt06_rock_tunnel",
+    "labelKo": "돌산터널",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "krt_power_plant",
+    "labelKo": "무인발전소",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "power_plant_water"
+    }
+   }
+  ],
+  "kt06_rock_tunnel": [
+   {
+    "to": "kt06_route_10_north",
+    "labelKo": "10번도로 북쪽",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt06_route_10_south",
+    "labelKo": "10번도로 남쪽",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "kt06_route_10_south": [
+   {
+    "to": "kt06_rock_tunnel",
+    "labelKo": "돌산터널",
+    "direction": "back",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "kt06_lavender_town",
+    "labelKo": "보라타운",
+    "direction": "south",
+    "kind": "town",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "kt06_lavender_town": [
+   {
+    "to": "kt06_route_10_south",
+    "labelKo": "10번도로 남쪽",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt06_pokemon_tower",
+    "labelKo": "포켓몬타워",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "kt07_route_8",
+    "labelKo": "8번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "kt06_pokemon_tower",
+     "lockReasonKo": "포켓몬타워에 들르면 열려요"
+    }
+   },
+   {
+    "to": "krt_route_12",
+    "labelKo": "12번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt08_mr_fuji",
+    "labelKo": "포켓몬하우스",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt08_pokemon_tower_top",
+    "until": "kt08_mr_fuji"
+   }
+  ],
+  "kt06_pokemon_tower": [
+   {
+    "to": "kt06_lavender_town",
+    "labelKo": "보라타운",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kt08_pokemon_tower_top",
+    "labelKo": "포켓몬타워 꼭대기",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireItem": "silph-scope"
+    },
+    "after": "kt07_rocket_hideout",
+    "until": "kt08_pokemon_tower_top"
+   }
+  ],
+  "kt07_route_8": [
+   {
+    "to": "kt06_lavender_town",
+    "labelKo": "보라타운",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kt09_saffron_city",
+    "labelKo": "노랑시티",
+    "direction": "west",
+    "kind": "town",
+    "unlock": {
+     "requireItem": "tea"
+    }
+   },
+   {
+    "to": "kt07_underground_path_2",
+    "labelKo": "지하통로",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "kt07_underground_path_2": [
+   {
+    "to": "kt07_route_8",
+    "labelKo": "8번도로",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt07_route_7",
+    "labelKo": "7번도로",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kt07_route_7": [
+   {
+    "to": "kt07_underground_path_2",
+    "labelKo": "지하통로",
+    "direction": "back",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "kt09_saffron_city",
+    "labelKo": "노랑시티",
+    "direction": "east",
+    "kind": "town",
+    "unlock": {
+     "requireItem": "tea"
+    }
+   },
+   {
+    "to": "kt07_celadon_city",
+    "labelKo": "무지개시티",
+    "direction": "west",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "kt07_celadon_city": [
+   {
+    "to": "kt07_route_7",
+    "labelKo": "7번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt07_rocket_hideout",
+    "labelKo": "로켓단아지트",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "kt07_celadon_gym",
+     "lockReasonKo": "민화에게 이기면 열려요"
+    }
+   },
+   {
+    "to": "kt10_route_16",
+    "labelKo": "16번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt07_celadon_gym",
+    "labelKo": "무지개시티 체육관",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireHm": "cut",
+     "hmPath": "celadon_gym_tree"
+    },
+    "after": "kt07_celadon_city",
+    "until": "kt07_celadon_gym"
+   }
+  ],
+  "kt07_celadon_gym": [
+   {
+    "to": "kt07_celadon_city",
+    "labelKo": "무지개시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt07_rocket_hideout": [
+   {
+    "to": "kt07_celadon_city",
+    "labelKo": "무지개시티",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "kt08_pokemon_tower_top": [
+   {
+    "to": "kt06_pokemon_tower",
+    "labelKo": "포켓몬타워",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt08_mr_fuji": [
+   {
+    "to": "kt06_lavender_town",
+    "labelKo": "보라타운",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt09_saffron_city": [
+   {
+    "to": "kt05_route_5",
+    "labelKo": "5번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt05_route_6",
+    "labelKo": "6번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt07_route_8",
+    "labelKo": "8번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt07_route_7",
+    "labelKo": "7번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt09_silph_co",
+    "labelKo": "실프주식회사",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "kt08_mr_fuji",
+     "lockReasonKo": "등나무노인을 구하면 열려요"
+    }
+   },
+   {
+    "to": "kt09_saffron_gym",
+    "labelKo": "노랑시티 체육관",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt09_silph_co_top",
+    "until": "kt09_saffron_gym"
+   },
+   {
+    "to": "krt_fighting_dojo",
+    "labelKo": "격투 도장",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt09_saffron_city",
+    "until": "krt_fighting_dojo"
+   }
+  ],
+  "kt09_silph_co": [
+   {
+    "to": "kt09_saffron_city",
+    "labelKo": "노랑시티",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kt09_silph_co_top",
+    "labelKo": "사장실",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireItem": "card-key"
+    },
+    "after": "kt09_silph_co",
+    "until": "kt09_silph_co_top"
+   }
+  ],
+  "kt09_silph_co_top": [
+   {
+    "to": "kt09_silph_co",
+    "labelKo": "실프주식회사",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt09_saffron_gym": [
+   {
+    "to": "kt09_saffron_city",
+    "labelKo": "노랑시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt10_route_16": [
+   {
+    "to": "kt07_celadon_city",
+    "labelKo": "무지개시티",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kt10_route_17",
+    "labelKo": "17번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireItem": "bicycle",
+     "requireStageCleared": "krt_snorlax_16",
+     "lockReasonKo": "잠든 잠만보가 길을 막고 있어요"
+    }
+   },
+   {
+    "to": "krt_snorlax_16",
+    "labelKo": "잠든 잠만보",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireItem": "poke-flute"
+    },
+    "after": "kt08_mr_fuji",
+    "until": "krt_snorlax_16",
+    "returns": true
+   },
+   {
+    "to": "krt_route_16_house",
+    "labelKo": "북쪽의 집",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireHm": "cut",
+     "hmPath": "route_16_tree"
+    },
+    "after": "kt07_celadon_city",
+    "until": "krt_route_16_house"
+   }
+  ],
+  "kt10_route_17": [
+   {
+    "to": "kt10_route_16",
+    "labelKo": "16번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "krt_snorlax_16",
+     "lockReasonKo": "잠든 잠만보가 길을 막고 있어요"
+    }
+   },
+   {
+    "to": "kt10_route_18",
+    "labelKo": "18번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "kt10_route_18": [
+   {
+    "to": "kt10_route_17",
+    "labelKo": "17번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireItem": "bicycle"
+    }
+   },
+   {
+    "to": "kt10_fuchsia_city",
+    "labelKo": "연분홍시티",
+    "direction": "east",
+    "kind": "town",
+    "unlock": {
+     "requireStageCleared": "kt09_saffron_gym",
+     "lockReasonKo": "노랑시티의 볼일을 마치면 열려요"
+    }
+   }
+  ],
+  "kt10_fuchsia_city": [
+   {
+    "to": "kt10_route_18",
+    "labelKo": "18번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "krt_route_15",
+    "labelKo": "15번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt10_safari_zone",
+    "labelKo": "사파리존",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "kt11_route_19",
+    "labelKo": "19번수로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "fuchsia_sea",
+     "requireStageCleared": "kt10_fuchsia_gym",
+     "lockReasonKo": "독수에게 이기면 열려요"
+    }
+   },
+   {
+    "to": "kt10_warden",
+    "labelKo": "원장의 집",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireItem": "gold-teeth"
+    },
+    "after": "kt10_safari_zone",
+    "until": "kt10_warden"
+   },
+   {
+    "to": "kt10_fuchsia_gym",
+    "labelKo": "연분홍시티 체육관",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt10_warden",
+    "until": "kt10_fuchsia_gym"
+   }
+  ],
+  "kt10_safari_zone": [
+   {
+    "to": "kt10_fuchsia_city",
+    "labelKo": "연분홍시티",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "kt10_warden": [
+   {
+    "to": "kt10_fuchsia_city",
+    "labelKo": "연분홍시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt10_fuchsia_gym": [
+   {
+    "to": "kt10_fuchsia_city",
+    "labelKo": "연분홍시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt11_route_19": [
+   {
+    "to": "kt10_fuchsia_city",
+    "labelKo": "연분홍시티",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kt11_route_20",
+    "labelKo": "20번수로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "kt11_route_20": [
+   {
+    "to": "kt11_route_19",
+    "labelKo": "19번수로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt11_seafoam_islands",
+    "labelKo": "쌍둥이섬",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "kt11_cinnabar_island",
+    "labelKo": "홍련섬",
+    "direction": "west",
+    "kind": "town",
+    "unlock": {
+     "requireStageCleared": "kt11_seafoam_islands",
+     "lockReasonKo": "쌍둥이섬을 지나면 열려요"
+    }
+   }
+  ],
+  "kt11_seafoam_islands": [
+   {
+    "to": "kt11_route_20",
+    "labelKo": "20번수로",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "krt_articuno",
+    "labelKo": "동굴 가장 깊은 곳",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireHm": "strength",
+     "hmPath": "seafoam_boulders"
+    },
+    "after": "kt11_seafoam_islands",
+    "until": "krt_articuno"
+   }
+  ],
+  "kt11_cinnabar_island": [
+   {
+    "to": "kt11_route_20",
+    "labelKo": "20번수로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "cinnabar_sea"
+    }
+   },
+   {
+    "to": "krt_route_21",
+    "labelKo": "21번수로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "cinnabar_sea"
+    }
+   },
+   {
+    "to": "kt11_pokemon_mansion",
+    "labelKo": "포켓몬저택",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "kt11_cinnabar_gym",
+    "labelKo": "홍련섬 체육관",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireItem": "secret-key"
+    },
+    "after": "kt11_pokemon_mansion",
+    "until": "kt11_cinnabar_gym"
+   },
+   {
+    "to": "kt12_one_island",
+    "labelKo": "1섬행 배 타기",
+    "direction": "south",
+    "kind": "ferry",
+    "unlock": null,
+    "after": "kt11_cinnabar_gym",
+    "until": "kt12_one_island_return"
+   }
+  ],
+  "kt11_pokemon_mansion": [
+   {
+    "to": "kt11_cinnabar_island",
+    "labelKo": "홍련섬",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kpg_mansion_journal",
+    "labelKo": "저택 서재",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireRule": "kantoDexCaught150",
+     "lockReasonKo": "관동도감 150종을 모두 잡으면 열려요"
+    },
+    "after": "kpg_league_rematch",
+    "until": "kpg_mansion_journal"
+   },
+   {
+    "to": "kpg_mew",
+    "labelKo": "저택 안뜰",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireRule": "mewReady",
+     "lockReasonKo": "저택의 일지를 모두 읽으면 열려요"
+    },
+    "after": "kpg_mansion_journal",
+    "until": "kpg_mew"
+   }
+  ],
+  "kt11_cinnabar_gym": [
+   {
+    "to": "kt11_cinnabar_island",
+    "labelKo": "홍련섬",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt12_one_island": [
+   {
+    "to": "krt_treasure_beach",
+    "labelKo": "보물해변",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "one_island_sea"
+    }
+   },
+   {
+    "to": "krt_kindle_road",
+    "labelKo": "화끈길",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt12_celio",
+    "labelKo": "네트워크 센터",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt12_one_island",
+    "until": "kt12_celio"
+   },
+   {
+    "to": "kt12_one_island_return",
+    "labelKo": "네트워크 센터",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt12_two_island_return",
+    "until": "kt12_one_island_return"
+   },
+   {
+    "to": "kpg_celio_request",
+    "labelKo": "네트워크 센터",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kpg_national_dex",
+    "until": "kpg_celio_request"
+   },
+   {
+    "to": "kpg_rainbow_pass",
+    "labelKo": "네트워크 센터",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireItem": "ruby"
+    },
+    "after": "kpg_ruby_path",
+    "until": "kpg_rainbow_pass"
+   },
+   {
+    "to": "kpg_celio_sapphire",
+    "labelKo": "네트워크 센터",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireItem": "sapphire"
+    },
+    "after": "kpg_rocket_warehouse",
+    "until": "kpg_celio_sapphire"
+   },
+   {
+    "to": "kt11_cinnabar_island",
+    "labelKo": "홍련섬행 배 타기",
+    "direction": "north",
+    "kind": "ferry",
+    "unlock": null,
+    "after": "kt11_cinnabar_gym",
+    "until": "kt12_one_island_return"
+   },
+   {
+    "to": "kt05_vermilion_city",
+    "labelKo": "갈색시티행 배 타기",
+    "direction": "north",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kt12_one_island_return",
+     "lockReasonKo": "트라이패스가 있으면 탈 수 있어요"
+    },
+    "after": "kt12_one_island"
+   },
+   {
+    "to": "kt12_two_island",
+    "labelKo": "2섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kt12_celio",
+     "lockReasonKo": "트라이패스가 있으면 탈 수 있어요"
+    },
+    "after": "kt12_one_island"
+   },
+   {
+    "to": "kt12_three_isle_port",
+    "labelKo": "3섬 항구행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kt12_two_island",
+     "lockReasonKo": "트라이패스가 있으면 탈 수 있어요"
+    },
+    "after": "kt12_one_island"
+   },
+   {
+    "to": "kpg_four_island",
+    "labelKo": "4섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_five_island",
+    "labelKo": "5섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_six_island",
+    "labelKo": "6섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_seven_island",
+    "labelKo": "7섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   }
+  ],
+  "kt12_celio": [
+   {
+    "to": "kt12_one_island",
+    "labelKo": "1섬",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt12_two_island": [
+   {
+    "to": "krt_cape_brink",
+    "labelKo": "끝자락곶",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt12_two_island_return",
+    "labelKo": "2섬 게임코너",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireItem": "meteorite"
+    },
+    "after": "kt12_berry_forest",
+    "until": "kt12_two_island_return"
+   },
+   {
+    "to": "kt05_vermilion_city",
+    "labelKo": "갈색시티행 배 타기",
+    "direction": "north",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kt12_one_island_return",
+     "lockReasonKo": "트라이패스가 있으면 탈 수 있어요"
+    },
+    "after": "kt12_one_island"
+   },
+   {
+    "to": "kt12_one_island",
+    "labelKo": "1섬행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kt12_celio",
+     "lockReasonKo": "트라이패스가 있으면 탈 수 있어요"
+    },
+    "after": "kt12_one_island"
+   },
+   {
+    "to": "kt12_three_isle_port",
+    "labelKo": "3섬 항구행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kt12_two_island",
+     "lockReasonKo": "트라이패스가 있으면 탈 수 있어요"
+    },
+    "after": "kt12_one_island"
+   },
+   {
+    "to": "kpg_four_island",
+    "labelKo": "4섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_five_island",
+    "labelKo": "5섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_six_island",
+    "labelKo": "6섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_seven_island",
+    "labelKo": "7섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   }
+  ],
+  "kt12_three_isle_port": [
+   {
+    "to": "kt12_three_island",
+    "labelKo": "3섬",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "krt_three_isle_path",
+    "labelKo": "3섬 옆굴",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "kt05_vermilion_city",
+    "labelKo": "갈색시티행 배 타기",
+    "direction": "north",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kt12_one_island_return",
+     "lockReasonKo": "트라이패스가 있으면 탈 수 있어요"
+    },
+    "after": "kt12_one_island"
+   },
+   {
+    "to": "kt12_one_island",
+    "labelKo": "1섬행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kt12_two_island",
+     "lockReasonKo": "트라이패스가 있으면 탈 수 있어요"
+    },
+    "after": "kt12_one_island"
+   },
+   {
+    "to": "kt12_two_island",
+    "labelKo": "2섬행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kt12_two_island",
+     "lockReasonKo": "트라이패스가 있으면 탈 수 있어요"
+    },
+    "after": "kt12_one_island"
+   },
+   {
+    "to": "kpg_four_island",
+    "labelKo": "4섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_five_island",
+    "labelKo": "5섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_six_island",
+    "labelKo": "6섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_seven_island",
+    "labelKo": "7섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   }
+  ],
+  "kt12_three_island": [
+   {
+    "to": "kt12_three_isle_port",
+    "labelKo": "3섬 항구",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt12_bond_bridge",
+    "labelKo": "인연다리",
+    "direction": "west",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "kt12_three_island",
+     "lockReasonKo": "폭주족을 물리치면 열려요"
+    }
+   }
+  ],
+  "kt12_bond_bridge": [
+   {
+    "to": "kt12_three_island",
+    "labelKo": "3섬",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kt12_berry_forest",
+    "labelKo": "나무열매숲",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   }
+  ],
+  "kt12_berry_forest": [
+   {
+    "to": "kt12_bond_bridge",
+    "labelKo": "인연다리",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kt12_two_island_return": [
+   {
+    "to": "kt12_two_island",
+    "labelKo": "2섬",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt12_one_island_return": [
+   {
+    "to": "kt12_one_island",
+    "labelKo": "1섬",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt13_viridian_gym": [
+   {
+    "to": "kt01_viridian_city",
+    "labelKo": "상록시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt13_route_22_rival": [
+   {
+    "to": "krt_route_22",
+    "labelKo": "22번도로",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kt13_route_23": [
+   {
+    "to": "krt_route_22",
+    "labelKo": "22번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt13_victory_road",
+    "labelKo": "챔피언로드",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "requireHm": "surf",
+     "hmPath": "route_23_water"
+    }
+   },
+   {
+    "to": "kt13_indigo_plateau",
+    "labelKo": "석영고원",
+    "direction": "north",
+    "kind": "town",
+    "unlock": {
+     "requireHm": "strength",
+     "hmPath": "victory_road_boulders",
+     "requireStageCleared": "kt13_victory_road",
+     "lockReasonKo": "챔피언로드를 지나면 열려요"
+    }
+   }
+  ],
+  "kt13_victory_road": [
+   {
+    "to": "kt13_route_23",
+    "labelKo": "23번도로",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kt13_indigo_plateau": [
+   {
+    "to": "kt13_route_23",
+    "labelKo": "23번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt14_e4_lorelei",
+    "labelKo": "포켓몬리그",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireBadgeCount": 8
+    },
+    "after": "kt13_indigo_plateau",
+    "until": "kt14_e4_lorelei"
+   },
+   {
+    "to": "kpg_league_rematch",
+    "labelKo": "포켓몬리그 재도전",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kpg_celio_sapphire",
+    "until": "kpg_league_rematch"
+   },
+   {
+    "to": "kt14_e4_bruno",
+    "labelKo": "포켓몬리그",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt14_e4_lorelei",
+    "until": "kt14_e4_bruno"
+   },
+   {
+    "to": "kt14_e4_agatha",
+    "labelKo": "포켓몬리그",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt14_e4_bruno",
+    "until": "kt14_e4_agatha"
+   },
+   {
+    "to": "kt14_e4_lance",
+    "labelKo": "포켓몬리그",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt14_e4_agatha",
+    "until": "kt14_e4_lance"
+   },
+   {
+    "to": "kt14_champion_green",
+    "labelKo": "포켓몬리그",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt14_e4_lance",
+    "until": "kt14_champion_green"
+   }
+  ],
+  "kt14_e4_lorelei": [
+   {
+    "to": "kt13_indigo_plateau",
+    "labelKo": "석영고원",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kpg_national_dex": [
+   {
+    "to": "kt01_pallet_town",
+    "labelKo": "태초마을",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kpg_celio_request": [
+   {
+    "to": "kt12_one_island",
+    "labelKo": "1섬",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kpg_ruby_path": [
+   {
+    "to": "krt_mt_ember",
+    "labelKo": "등불산",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kpg_rainbow_pass": [
+   {
+    "to": "kt12_one_island",
+    "labelKo": "1섬",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kpg_four_island": [
+   {
+    "to": "kpg_icefall_cave",
+    "labelKo": "얼음폭포동굴",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "icefall_sea"
+    }
+   },
+   {
+    "to": "kt05_vermilion_city",
+    "labelKo": "갈색시티행 배 타기",
+    "direction": "north",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kt12_one_island",
+    "labelKo": "1섬행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kt12_two_island",
+    "labelKo": "2섬행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kt12_three_isle_port",
+    "labelKo": "3섬 항구행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_five_island",
+    "labelKo": "5섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_six_island",
+    "labelKo": "6섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_seven_island",
+    "labelKo": "7섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   }
+  ],
+  "kpg_icefall_cave": [
+   {
+    "to": "kpg_four_island",
+    "labelKo": "4섬",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kpg_icefall_lorelei",
+    "labelKo": "폭포 위 안쪽",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireHm": "waterfall",
+     "hmPath": "icefall_waterfall"
+    },
+    "after": "kpg_icefall_cave",
+    "until": "kpg_icefall_lorelei"
+   }
+  ],
+  "kpg_icefall_lorelei": [
+   {
+    "to": "kpg_icefall_cave",
+    "labelKo": "얼음폭포동굴",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kpg_six_island": [
+   {
+    "to": "kpg_water_path",
+    "labelKo": "물의 산책길",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt05_vermilion_city",
+    "labelKo": "갈색시티행 배 타기",
+    "direction": "north",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kt12_one_island",
+    "labelKo": "1섬행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kt12_two_island",
+    "labelKo": "2섬행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kt12_three_isle_port",
+    "labelKo": "3섬 항구행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_four_island",
+    "labelKo": "4섬행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_five_island",
+    "labelKo": "5섬행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_seven_island",
+    "labelKo": "7섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   }
+  ],
+  "kpg_water_path": [
+   {
+    "to": "kpg_six_island",
+    "labelKo": "6섬",
+    "direction": "west",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kpg_green_path",
+    "labelKo": "초록 산책길",
+    "direction": "west",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "water_path_sea"
+    }
+   },
+   {
+    "to": "kpg_ruin_valley",
+    "labelKo": "유적 골짜기",
+    "direction": "west",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "kpg_icefall_lorelei",
+     "lockReasonKo": "연구원이 길을 막고 있어요"
+    }
+   }
+  ],
+  "kpg_ruin_valley": [
+   {
+    "to": "kpg_water_path",
+    "labelKo": "물의 산책길",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kpg_dotted_hole",
+    "labelKo": "점자의 구멍",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true,
+     "requireHm": "cut",
+     "hmPath": "dotted_hole_door"
+    }
+   }
+  ],
+  "kpg_dotted_hole": [
+   {
+    "to": "kpg_ruin_valley",
+    "labelKo": "유적 골짜기",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kpg_five_island": [
+   {
+    "to": "kpg_water_labyrinth",
+    "labelKo": "물의 미로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "five_island_sea"
+    }
+   },
+   {
+    "to": "kpg_five_isle_meadow",
+    "labelKo": "5섬 공터",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt05_vermilion_city",
+    "labelKo": "갈색시티행 배 타기",
+    "direction": "north",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kt12_one_island",
+    "labelKo": "1섬행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kt12_two_island",
+    "labelKo": "2섬행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kt12_three_isle_port",
+    "labelKo": "3섬 항구행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_four_island",
+    "labelKo": "4섬행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_six_island",
+    "labelKo": "6섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_seven_island",
+    "labelKo": "7섬행 배 타기",
+    "direction": "east",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   }
+  ],
+  "kpg_five_isle_meadow": [
+   {
+    "to": "kpg_five_island",
+    "labelKo": "5섬",
+    "direction": "west",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kpg_memorial_pillar",
+    "labelKo": "추억의 탑",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "memorial_sea"
+    }
+   },
+   {
+    "to": "kpg_rocket_warehouse",
+    "labelKo": "로켓단창고",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": [
+      "kpg_ruby_path",
+      "kpg_dotted_hole"
+     ],
+     "lockReasonKo": "암호 두 개를 알아내면 열려요"
+    }
+   }
+  ],
+  "kpg_rocket_warehouse": [
+   {
+    "to": "kpg_five_isle_meadow",
+    "labelKo": "5섬 공터",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kpg_celio_sapphire": [
+   {
+    "to": "kt12_one_island",
+    "labelKo": "1섬",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kpg_league_rematch": [
+   {
+    "to": "kt13_indigo_plateau",
+    "labelKo": "석영고원",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "krt_route_22": [
+   {
+    "to": "kt01_viridian_city",
+    "labelKo": "상록시티",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kt13_route_23",
+    "labelKo": "23번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireBadgeCount": 8,
+     "requireStageCleared": "kt13_route_22_rival",
+     "lockReasonKo": "22번도로의 볼일을 마치면 열려요"
+    }
+   },
+   {
+    "to": "kt13_route_22_rival",
+    "labelKo": "23번도로 관문 앞",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt13_viridian_gym",
+    "until": "kt13_route_22_rival"
+   },
+   {
+    "to": "krt_route_22_rival",
+    "labelKo": "23번도로 관문 앞",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt01_oaks_parcel",
+    "until": [
+     "krt_route_22_rival",
+     "kt04_cerulean_city"
+    ]
+   }
+  ],
+  "krt_route_22_rival": [
+   {
+    "to": "krt_route_22",
+    "labelKo": "22번도로",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "krt_flash_aide": [
+   {
+    "to": "kt02_route_2",
+    "labelKo": "2번도로",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "krt_digletts_cave": [
+   {
+    "to": "kt02_route_2",
+    "labelKo": "2번도로",
+    "direction": "back",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "cut",
+     "hmPath": "route_2_tree"
+    }
+   },
+   {
+    "to": "krt_route_11",
+    "labelKo": "11번도로",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "krt_route_11": [
+   {
+    "to": "kt05_vermilion_city",
+    "labelKo": "갈색시티",
+    "direction": "west",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "krt_digletts_cave",
+    "labelKo": "디그다의 굴",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "krt_route_12",
+    "labelKo": "12번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "krt_snorlax_12",
+     "lockReasonKo": "잠든 잠만보가 길을 막고 있어요"
+    }
+   }
+  ],
+  "krt_route_12": [
+   {
+    "to": "krt_route_11",
+    "labelKo": "11번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "krt_snorlax_12",
+     "lockReasonKo": "잠든 잠만보가 길을 막고 있어요"
+    }
+   },
+   {
+    "to": "kt06_lavender_town",
+    "labelKo": "보라타운",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "krt_route_13",
+    "labelKo": "13번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "krt_snorlax_12",
+     "lockReasonKo": "잠든 잠만보가 길을 막고 있어요"
+    }
+   },
+   {
+    "to": "krt_snorlax_12",
+    "labelKo": "잠든 잠만보",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireItem": "poke-flute"
+    },
+    "after": "kt08_mr_fuji",
+    "until": "krt_snorlax_12",
+    "returns": true
+   }
+  ],
+  "krt_snorlax_12": [
+   {
+    "to": "krt_route_12",
+    "labelKo": "12번도로",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "krt_snorlax_16": [
+   {
+    "to": "kt10_route_16",
+    "labelKo": "16번도로",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "krt_route_13": [
+   {
+    "to": "krt_route_12",
+    "labelKo": "12번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "krt_route_14",
+    "labelKo": "14번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "krt_route_14": [
+   {
+    "to": "krt_route_13",
+    "labelKo": "13번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "krt_route_15",
+    "labelKo": "15번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "krt_route_15": [
+   {
+    "to": "krt_route_14",
+    "labelKo": "14번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt10_fuchsia_city",
+    "labelKo": "연분홍시티",
+    "direction": "west",
+    "kind": "town",
+    "unlock": {
+     "requireStageCleared": "kt09_saffron_gym",
+     "lockReasonKo": "노랑시티의 볼일을 마치면 열려요"
+    }
+   }
+  ],
+  "krt_route_16_house": [
+   {
+    "to": "kt10_route_16",
+    "labelKo": "16번도로",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "krt_route_21": [
+   {
+    "to": "kt01_pallet_town",
+    "labelKo": "태초마을",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kt11_cinnabar_island",
+    "labelKo": "홍련섬",
+    "direction": "south",
+    "kind": "town",
+    "unlock": {
+     "requireStageCleared": "kt11_seafoam_islands",
+     "lockReasonKo": "쌍둥이섬을 지나면 열려요"
+    }
+   }
+  ],
+  "krt_power_plant": [
+   {
+    "to": "kt06_route_10_north",
+    "labelKo": "10번도로 북쪽",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "krt_zapdos",
+    "labelKo": "발전소 안쪽",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "krt_power_plant",
+    "until": "krt_zapdos"
+   }
+  ],
+  "krt_zapdos": [
+   {
+    "to": "krt_power_plant",
+    "labelKo": "무인발전소",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "krt_articuno": [
+   {
+    "to": "kt11_seafoam_islands",
+    "labelKo": "쌍둥이섬",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "krt_moltres": [
+   {
+    "to": "krt_mt_ember",
+    "labelKo": "등불산",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "krt_fighting_dojo": [
+   {
+    "to": "kt09_saffron_city",
+    "labelKo": "노랑시티",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "krt_treasure_beach": [
+   {
+    "to": "kt12_one_island",
+    "labelKo": "1섬",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "krt_kindle_road": [
+   {
+    "to": "kt12_one_island",
+    "labelKo": "1섬",
+    "direction": "west",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "krt_ember_spa",
+    "labelKo": "등불온천",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "kindle_sea"
+    }
+   },
+   {
+    "to": "krt_mt_ember",
+    "labelKo": "등불산",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "kindle_sea"
+    }
+   }
+  ],
+  "krt_ember_spa": [
+   {
+    "to": "krt_kindle_road",
+    "labelKo": "화끈길",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "krt_mt_ember": [
+   {
+    "to": "krt_kindle_road",
+    "labelKo": "화끈길",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kpg_ruby_path",
+    "labelKo": "루비로 가는 길",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireHm": "rock-smash",
+     "hmPath": "ruby_path_rocks"
+    },
+    "after": "kpg_celio_request",
+    "until": "kpg_ruby_path"
+   },
+   {
+    "to": "krt_moltres",
+    "labelKo": "등불산 정상",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireHm": "strength",
+     "hmPath": "ember_summit"
+    },
+    "after": "krt_mt_ember",
+    "until": "krt_moltres"
+   }
+  ],
+  "krt_cape_brink": [
+   {
+    "to": "kt12_two_island",
+    "labelKo": "2섬",
+    "direction": "south",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "krt_three_isle_path": [
+   {
+    "to": "kt12_three_isle_port",
+    "labelKo": "3섬 항구",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kpg_water_labyrinth": [
+   {
+    "to": "kpg_five_island",
+    "labelKo": "5섬",
+    "direction": "south",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kpg_resort_gorgeous",
+    "labelKo": "호화리조트",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kpg_resort_gorgeous": [
+   {
+    "to": "kpg_water_labyrinth",
+    "labelKo": "물의 미로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kpg_lost_cave",
+    "labelKo": "돌아올 수 없는 굴",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "lost_cave_sea"
+    }
+   }
+  ],
+  "kpg_lost_cave": [
+   {
+    "to": "kpg_resort_gorgeous",
+    "labelKo": "호화리조트",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kpg_selphy",
+    "labelKo": "굴 가장 안쪽",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kpg_lost_cave",
+    "until": "kpg_selphy"
+   }
+  ],
+  "kpg_selphy": [
+   {
+    "to": "kpg_lost_cave",
+    "labelKo": "돌아올 수 없는 굴",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kpg_memorial_pillar": [
+   {
+    "to": "kpg_five_isle_meadow",
+    "labelKo": "5섬 공터",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kpg_green_path": [
+   {
+    "to": "kpg_water_path",
+    "labelKo": "물의 산책길",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "water_path_sea"
+    }
+   },
+   {
+    "to": "kpg_pattern_bush",
+    "labelKo": "표식의 숲",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "kpg_outcast_island",
+    "labelKo": "외딴섬",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "outcast_sea"
+    }
+   }
+  ],
+  "kpg_pattern_bush": [
+   {
+    "to": "kpg_green_path",
+    "labelKo": "초록 산책길",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kpg_outcast_island": [
+   {
+    "to": "kpg_green_path",
+    "labelKo": "초록 산책길",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "outcast_sea"
+    }
+   },
+   {
+    "to": "kpg_altering_cave",
+    "labelKo": "변화의 동굴",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   }
+  ],
+  "kpg_altering_cave": [
+   {
+    "to": "kpg_outcast_island",
+    "labelKo": "외딴섬",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kpg_seven_island": [
+   {
+    "to": "kpg_trainer_tower",
+    "labelKo": "트레이너타워",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "trainer_tower_sea"
+    }
+   },
+   {
+    "to": "kpg_canyon_entrance",
+    "labelKo": "협곡 입구",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kt05_vermilion_city",
+    "labelKo": "갈색시티행 배 타기",
+    "direction": "north",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kt12_one_island",
+    "labelKo": "1섬행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kt12_two_island",
+    "labelKo": "2섬행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kt12_three_isle_port",
+    "labelKo": "3섬 항구행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_four_island",
+    "labelKo": "4섬행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_five_island",
+    "labelKo": "5섬행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   },
+   {
+    "to": "kpg_six_island",
+    "labelKo": "6섬행 배 타기",
+    "direction": "west",
+    "kind": "ferry",
+    "unlock": {
+     "requireStageCleared": "kpg_rainbow_pass",
+     "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+    },
+    "after": "kpg_ruby_path"
+   }
+  ],
+  "kpg_trainer_tower": [
+   {
+    "to": "kpg_seven_island",
+    "labelKo": "7섬",
+    "direction": "south",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "kpg_canyon_entrance": [
+   {
+    "to": "kpg_seven_island",
+    "labelKo": "7섬",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kpg_sevault_canyon",
+    "labelKo": "칠보협곡",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kpg_sevault_canyon": [
+   {
+    "to": "kpg_canyon_entrance",
+    "labelKo": "협곡 입구",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kpg_tanoby_ruins",
+    "labelKo": "아스카나 유적",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "tanoby_sea"
+    }
+   },
+   {
+    "to": "kpg_tanoby_key",
+    "labelKo": "협곡의 동굴",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireHm": "strength",
+     "hmPath": "tanoby_boulders"
+    },
+    "after": "kpg_sevault_canyon",
+    "until": "kpg_tanoby_key"
+   }
+  ],
+  "kpg_tanoby_key": [
+   {
+    "to": "kpg_sevault_canyon",
+    "labelKo": "칠보협곡",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kpg_tanoby_ruins": [
+   {
+    "to": "kpg_sevault_canyon",
+    "labelKo": "칠보협곡",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "kpg_monean_chamber",
+    "labelKo": "이레스 석실",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "kpg_tanoby_key",
+     "lockReasonKo": "아스카나의 열쇠를 풀면 열려요"
+    }
+   },
+   {
+    "to": "kpg_liptoo_chamber",
+    "labelKo": "나잔 석실",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "kpg_tanoby_key",
+     "lockReasonKo": "아스카나의 열쇠를 풀면 열려요"
+    }
+   },
+   {
+    "to": "kpg_weepth_chamber",
+    "labelKo": "유고 석실",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "kpg_tanoby_key",
+     "lockReasonKo": "아스카나의 열쇠를 풀면 열려요"
+    }
+   },
+   {
+    "to": "kpg_dilford_chamber",
+    "labelKo": "아레보카 석실",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "kpg_tanoby_key",
+     "lockReasonKo": "아스카나의 열쇠를 풀면 열려요"
+    }
+   },
+   {
+    "to": "kpg_scufib_chamber",
+    "labelKo": "코토 석실",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "kpg_tanoby_key",
+     "lockReasonKo": "아스카나의 열쇠를 풀면 열려요"
+    }
+   },
+   {
+    "to": "kpg_rixy_chamber",
+    "labelKo": "아누자 석실",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "kpg_tanoby_key",
+     "lockReasonKo": "아스카나의 열쇠를 풀면 열려요"
+    }
+   },
+   {
+    "to": "kpg_viapois_chamber",
+    "labelKo": "오리프 석실",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "kpg_tanoby_key",
+     "lockReasonKo": "아스카나의 열쇠를 풀면 열려요"
+    }
+   }
+  ],
+  "kpg_monean_chamber": [
+   {
+    "to": "kpg_tanoby_ruins",
+    "labelKo": "아스카나 유적",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kpg_liptoo_chamber": [
+   {
+    "to": "kpg_tanoby_ruins",
+    "labelKo": "아스카나 유적",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kpg_weepth_chamber": [
+   {
+    "to": "kpg_tanoby_ruins",
+    "labelKo": "아스카나 유적",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kpg_dilford_chamber": [
+   {
+    "to": "kpg_tanoby_ruins",
+    "labelKo": "아스카나 유적",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kpg_scufib_chamber": [
+   {
+    "to": "kpg_tanoby_ruins",
+    "labelKo": "아스카나 유적",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kpg_rixy_chamber": [
+   {
+    "to": "kpg_tanoby_ruins",
+    "labelKo": "아스카나 유적",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kpg_viapois_chamber": [
+   {
+    "to": "kpg_tanoby_ruins",
+    "labelKo": "아스카나 유적",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "kpg_cerulean_cave": [
+   {
+    "to": "kt04_cerulean_city",
+    "labelKo": "블루시티",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "kpg_mewtwo",
+    "labelKo": "동굴 가장 깊은 곳",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "mewtwo_water"
+    },
+    "after": "kpg_cerulean_cave",
+    "until": "kpg_mewtwo"
+   }
+  ],
+  "kpg_mewtwo": [
+   {
+    "to": "kpg_cerulean_cave",
+    "labelKo": "블루시티동굴",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kpg_mansion_journal": [
+   {
+    "to": "kt11_pokemon_mansion",
+    "labelKo": "포켓몬저택",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ],
+  "kpg_mew": [
+   {
+    "to": "kt11_pokemon_mansion",
+    "labelKo": "포켓몬저택",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
   ]
  },
- "hmPaths": {},
- "hmUseKo": {},
+ "ferries": {
+  "nameKo": "바다날쌩마호",
+  "ports": [
+   {
+    "at": "kt05_vermilion_city",
+    "labelKo": "갈색시티"
+   },
+   {
+    "at": "kt12_one_island",
+    "labelKo": "1섬"
+   },
+   {
+    "at": "kt12_two_island",
+    "labelKo": "2섬"
+   },
+   {
+    "at": "kt12_three_isle_port",
+    "labelKo": "3섬"
+   },
+   {
+    "at": "kpg_four_island",
+    "labelKo": "4섬"
+   },
+   {
+    "at": "kpg_five_island",
+    "labelKo": "5섬"
+   },
+   {
+    "at": "kpg_six_island",
+    "labelKo": "6섬"
+   },
+   {
+    "at": "kpg_seven_island",
+    "labelKo": "7섬"
+   }
+  ],
+  "needs": [
+   {
+    "ports": [
+     "kt12_one_island",
+     "kt12_two_island"
+    ],
+    "cleared": "kt12_celio",
+    "pass": "tri-pass",
+    "lockReasonKo": "트라이패스가 있으면 탈 수 있어요"
+   },
+   {
+    "ports": [
+     "kt12_one_island",
+     "kt12_two_island",
+     "kt12_three_isle_port"
+    ],
+    "cleared": "kt12_two_island",
+    "pass": "tri-pass",
+    "lockReasonKo": "트라이패스가 있으면 탈 수 있어요"
+   },
+   {
+    "ports": [
+     "kt05_vermilion_city",
+     "kt12_one_island",
+     "kt12_two_island",
+     "kt12_three_isle_port"
+    ],
+    "cleared": "kt12_one_island_return",
+    "pass": "tri-pass",
+    "lockReasonKo": "트라이패스가 있으면 탈 수 있어요"
+   },
+   {
+    "ports": [
+     "*"
+    ],
+    "cleared": "kpg_rainbow_pass",
+    "pass": "rainbow-pass",
+    "lockReasonKo": "레인보우패스가 있으면 탈 수 있어요"
+   }
+  ]
+ },
+ "hmPaths": {
+  "route_2_tree": {
+   "hm": "cut",
+   "placeKo": "2번도로 동쪽 샛길",
+   "lockKo": "나무가 길을 막고 있어요. 풀베기를 얻으면 지나갈 수 있어요",
+   "passKo": "풀베기로 길을 막은 나무를 베었다!"
+  },
+  "vermilion_gym_tree": {
+   "hm": "cut",
+   "placeKo": "갈색시티 체육관 앞",
+   "lockKo": "나무가 길을 막고 있어요. 풀베기를 얻으면 지나갈 수 있어요",
+   "passKo": "풀베기로 길을 막은 나무를 베었다!"
+  },
+  "route_9_tree": {
+   "hm": "cut",
+   "placeKo": "블루시티 동쪽 9번도로 앞",
+   "lockKo": "나무가 길을 막고 있어요. 풀베기를 얻으면 지나갈 수 있어요",
+   "passKo": "풀베기로 길을 막은 나무를 베었다!"
+  },
+  "celadon_gym_tree": {
+   "hm": "cut",
+   "placeKo": "무지개시티 체육관 앞",
+   "lockKo": "나무가 길을 막고 있어요. 풀베기를 얻으면 지나갈 수 있어요",
+   "passKo": "풀베기로 길을 막은 나무를 베었다!"
+  },
+  "route_16_tree": {
+   "hm": "cut",
+   "placeKo": "16번도로 북쪽 샛길",
+   "lockKo": "나무가 길을 막고 있어요. 풀베기를 얻으면 지나갈 수 있어요",
+   "passKo": "풀베기로 길을 막은 나무를 베었다!"
+  },
+  "pewter_museum_tree": {
+   "hm": "cut",
+   "placeKo": "회색시티 박물관 뒤쪽 문",
+   "lockKo": "나무가 길을 막고 있어요. 풀베기를 얻으면 지나갈 수 있어요",
+   "passKo": "풀베기로 길을 막은 나무를 베었다!"
+  },
+  "power_plant_water": {
+   "hm": "surf",
+   "placeKo": "10번도로에서 무인발전소로 가는 물길",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "pallet_sea": {
+   "hm": "surf",
+   "placeKo": "태초마을 남쪽 바다",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "fuchsia_sea": {
+   "hm": "surf",
+   "placeKo": "연분홍시티 남쪽 바다",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "cinnabar_sea": {
+   "hm": "surf",
+   "placeKo": "홍련섬을 둘러싼 바다",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "seafoam_boulders": {
+   "hm": "strength",
+   "placeKo": "쌍둥이섬 가장 깊은 곳의 물살",
+   "lockKo": "큰 바위가 길을 막고 있어요. 괴력을 얻으면 지나갈 수 있어요",
+   "passKo": "괴력으로 큰 바위를 밀어냈다!"
+  },
+  "one_island_sea": {
+   "hm": "surf",
+   "placeKo": "1섬 남쪽 바다",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "kindle_sea": {
+   "hm": "surf",
+   "placeKo": "화끈길 바닷길",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "ember_summit": {
+   "hm": "strength",
+   "placeKo": "등불산 정상 앞 바위",
+   "lockKo": "큰 바위가 길을 막고 있어요. 괴력을 얻으면 지나갈 수 있어요",
+   "passKo": "괴력으로 큰 바위를 밀어냈다!"
+  },
+  "ruby_path_rocks": {
+   "hm": "rock-smash",
+   "placeKo": "등불산 루비로 가는 길",
+   "lockKo": "금이 간 바위가 막고 있어요. 바위깨기를 얻으면 부술 수 있어요",
+   "passKo": "바위깨기로 바위를 부수었다!"
+  },
+  "route_23_water": {
+   "hm": "surf",
+   "placeKo": "23번도로 물길",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "victory_road_boulders": {
+   "hm": "strength",
+   "placeKo": "챔피언로드 바위 장벽",
+   "lockKo": "큰 바위가 길을 막고 있어요. 괴력을 얻으면 지나갈 수 있어요",
+   "passKo": "괴력으로 큰 바위를 밀어냈다!"
+  },
+  "cerulean_cave_water": {
+   "hm": "surf",
+   "placeKo": "블루시티 서쪽 물길",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "icefall_sea": {
+   "hm": "surf",
+   "placeKo": "4섬 얼음폭포동굴 앞 물길",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "icefall_waterfall": {
+   "hm": "waterfall",
+   "placeKo": "얼음폭포동굴 폭포",
+   "lockKo": "폭포가 막고 있어요. 폭포오르기를 얻으면 오를 수 있어요",
+   "passKo": "폭포오르기로 폭포를 올랐다!"
+  },
+  "water_path_sea": {
+   "hm": "surf",
+   "placeKo": "물의 산책길 서쪽 물길",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "outcast_sea": {
+   "hm": "surf",
+   "placeKo": "초록 산책길 북쪽 바다",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "dotted_hole_door": {
+   "hm": "cut",
+   "placeKo": "유적 골짜기의 점자 문",
+   "lockKo": "나무가 길을 막고 있어요. 풀베기를 얻으면 지나갈 수 있어요",
+   "passKo": "풀베기로 길을 막은 나무를 베었다!"
+  },
+  "five_island_sea": {
+   "hm": "surf",
+   "placeKo": "5섬 북쪽 바다",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "lost_cave_sea": {
+   "hm": "surf",
+   "placeKo": "호화리조트 동쪽 바다",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "memorial_sea": {
+   "hm": "surf",
+   "placeKo": "5섬 공터 동쪽 바다",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "trainer_tower_sea": {
+   "hm": "surf",
+   "placeKo": "7섬 북쪽 바다",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "tanoby_sea": {
+   "hm": "surf",
+   "placeKo": "아스카나 유적 앞바다",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  },
+  "tanoby_boulders": {
+   "hm": "strength",
+   "placeKo": "칠보협곡 동굴 안 바위",
+   "lockKo": "큰 바위가 길을 막고 있어요. 괴력을 얻으면 지나갈 수 있어요",
+   "passKo": "괴력으로 큰 바위를 밀어냈다!"
+  },
+  "mewtwo_water": {
+   "hm": "surf",
+   "placeKo": "블루시티동굴 가장 깊은 물가",
+   "lockKo": "물길이 이어져 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 물을 건넜다!"
+  }
+ },
+ "hmUseKo": {
+  "flash": "돌산터널을 밝힐",
+  "cut": "갈색시티 체육관 앞의 나무를 벨",
+  "fly": "가 본 마을로 날아갈",
+  "strength": "챔피언로드의 바위를 밀어낼",
+  "surf": "연분홍시티 남쪽 바다를 건널",
+  "rock-smash": "등불산의 금이 간 바위를 부술",
+  "waterfall": "얼음폭포동굴의 폭포를 오를"
+ },
  "routeItems": {},
  "leads": [],
  "questItems": {},
@@ -751,6 +4261,23 @@
    "kpg_rixy_chamber",
    "kpg_viapois_chamber",
    "kpg_cerulean_cave"
-  ]
+  ],
+  "sailOut": [
+   "kt12_one_island",
+   "kt12_two_island",
+   "kt12_three_isle_port",
+   "kpg_four_island",
+   "kpg_five_island",
+   "kpg_six_island",
+   "kpg_seven_island"
+  ],
+  "leftInTown": {
+   "vermilion": [
+    "kt05_ss_anne"
+   ]
+  },
+  "onClear": {
+   "kpg_mansion_journal": "readDiaries"
+  }
  }
 }

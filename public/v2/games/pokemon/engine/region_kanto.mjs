@@ -1,6 +1,6 @@
 /**
  * What only this region needs from the engine: its own corner of the save (`rs.kanto`), the two choices that are made once and for all
- * (the fossil of Mt. Moon, the Pokémon of the Fighting Dojo) and the rules its data asks for by name. region.mjs hands these out by the
+ * (the fossil of Mt. Moon, the Pokémon of the Fighting Dojo), the ghosts of the Pokémon Tower and the rules its data asks for by name. region.mjs hands these out by the
  * id of the region; nothing here runs for another one. A leaf: no imports, no DOM.
  */
 
@@ -44,8 +44,54 @@ export function kantoDexCaught150(db, rs) {
 /** The League beaten once more with its stronger teams (`onLeagueWin`). */
 export const kantoLeagueCleared = (_, rs) => Number(rs?.leagueStrongWins) > 0;
 
-/** Conditions the data names (`config.cardStars[].rule`, `stage.clearRule`). */
-const rules = Object.freeze({ kantoDexCaught150, kantoLeagueCleared });
+const cleared = (rs, id) => Boolean(rs?.completedStages?.includes(id));
+const holds = (rs, slug) => rs?.bag?.[slug] > 0;
+
+/** The diaries of the Pokémon Mansion, in the order of their dates (`rs.kanto.diaries`). */
+export const DIARIES = Object.freeze(['diary_1', 'diary_2', 'diary_3', 'diary_4']);
+function readDiary(rs, ids) {
+  const state = normalizeKanto(rs.kanto);
+  rs.kanto = { ...state, diaries: DIARIES.filter((id) => state.diaries.includes(id) || ids.includes(id)) };
+}
+
+/** Mew shows itself: 150 species caught, the stronger League beaten, all four diaries read. In any order. */
+export const mewReady = (db, rs) => kantoDexCaught150(db, rs) && kantoLeagueCleared(db, rs)
+  && DIARIES.every((id) => rs?.kanto?.diaries?.includes(id));
+
+/** The floors with wild Pokémon and the stairs behind them. */
+const HAUNTED = Object.freeze(['kt06_pokemon_tower', 'kt08_pokemon_tower_top']);
+/** Wild Pokémon of the Pokémon Tower cannot be made out without the Silph Scope. `stage` = where, else where the player stands. */
+export const ghostVeil = (_, rs, stage = null) => HAUNTED.includes(stage?.id ?? rs?.stageId) && !holds(rs, 'silph-scope');
+
+/** Who may board: the Tri-Pass for One to Three Island, the Rainbow Pass for all seven. */
+const rainbowPass = (_, rs) => cleared(rs, 'kpg_rainbow_pass') || holds(rs, 'rainbow-pass');
+const triPass = (db, rs) => cleared(rs, 'kt12_celio') || holds(rs, 'tri-pass') || rainbowPass(db, rs);
+
+/** Both courses of the Trainer Tower finished at least once. */
+const towerCleared = (_, rs) => ['single', 'knockout'].every((mode) => Number(rs?.trainerTower?.clears?.[mode]) > 0);
+
+/** At least one Unown met of every Tanoby chamber. The letters of a chamber stand in its own table (`encounters.pool[].looks`). */
+function unownChambers(db, rs) {
+  const chambers = (db?.story?.stages || []).filter((s) => /^kpg_\w+_chamber$/.test(s.id));
+  const met = (rs?.looksSeen?.['201'] || []).map(String);
+  const letters = (stage) => (stage.encounters?.pool || []).filter((e) => String(e.key) === '201')
+    .flatMap((e) => (Array.isArray(e.looks) ? e.looks : Object.keys(e.looks || {}))).map(String);
+  return chambers.length > 0 && chambers.every((stage) => letters(stage).some((look) => met.includes(look)));
+}
+
+/** Conditions the data names (`config.cardStars[].rule`, `stage.clearRule`, `gates[].unlock.requireRule`, `leads[].need.rule`, `pages[].gate`). */
+const rules = Object.freeze({
+  kantoDexCaught150, kantoLeagueCleared, leagueRematch: kantoLeagueCleared, mewReady, ghostVeil, triPass, rainbowPass, towerCleared, unownChambers,
+});
+
+/** What a wild Pokémon looks like at `stage` while nobody can tell what it is, null = itself. `holdKo` = why nobody fights it by itself. */
+const disguise = (db, rs, stage) => (ghostVeil(db, rs, stage) ? { as: 'ghost', holdKo: '실프스코프가 있어야 해요' } : null);
+
+/** What the end of a stage does besides its rewards (`onClear`, with `:argument`): every diary read, or the one named. */
+const onClear = Object.freeze({
+  readDiaries: (_, rs) => readDiary(rs, DIARIES),
+  readDiary: (_, rs, id) => readDiary(rs, [id]),
+});
 
 /** Pictures for `assetOf` that `config.assets` does not list. */
 const assets = Object.freeze({
@@ -66,4 +112,4 @@ function onLeagueWin(rs, { stronger }) {
   if (stronger) rs.leagueStrongWins = (Number(rs.leagueStrongWins) || 0) + 1;
 }
 
-export default Object.freeze({ choices, rules, assets, onLeagueWin });
+export default Object.freeze({ choices, onClear, rules, disguise, assets, onLeagueWin });

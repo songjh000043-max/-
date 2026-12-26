@@ -1254,7 +1254,11 @@ function isFemalePlayer(regionState) {
   return g === 'f' || g === 'female';
 }
 
-export function formatStoryText(text, regionState, db) {
+/**
+ * Fills in the names of a line. `values` = what only the caller knows: `{ species, species2, item, move, badge, place }` (key, slug or id,
+ * or the name itself), `{ count, count2, size, money, name }`. One that is not given stays as it is written.
+ */
+export function formatStoryText(text, regionState, db, values = null) {
   if (text == null) return '';
   const str = String(text);
   if (!str.includes('{')) return str;
@@ -1267,8 +1271,26 @@ export function formatStoryText(text, regionState, db) {
   const starter = getSpecies(db, starterKey)?.nameKo || '파트너';
   const rivalStarter = getSpecies(db, regionOf(db).rivalStarter?.[starterKey])?.nameKo || '파트너';
   const rival = regionState?.rivalName || rivalNameOf(db);
-  const values = { player, assistant, starter, rivalStarter, rival, assistantSprite: resolveStorySprite('{assistantSprite}', regionState) };
-  return fillNames(str, values);
+  const names = { player, assistant, starter, rivalStarter, rival, assistantSprite: resolveStorySprite('{assistantSprite}', regionState) };
+  return fillNames(str, values ? { ...names, ...toldValues(db, values) } : names);
+}
+
+const speciesKo = (db, v) => getSpecies(db, String(v))?.nameKo;
+const TOLD = Object.freeze({
+  species: speciesKo,
+  species2: speciesKo,
+  item: (db, v) => db?.items?.[v]?.nameKo,
+  move: (db, v) => db?.moves?.[v]?.nameKo,
+  badge: (db, v) => (db?.rules?.badges || []).find((b) => b.id === v || b.index === v)?.nameKo,
+  place: (db, v) => (db?.story?.stages || []).find((s) => s.id === v)?.locationKo,
+  money: (_, v) => (typeof v === 'number' ? v.toLocaleString('ko-KR') : null),
+  count: null,
+  count2: null,
+  size: null,
+  name: null,
+});
+function toldValues(db, values) {
+  return Object.fromEntries(Object.keys(TOLD).filter((key) => values[key] != null).map((key) => [key, TOLD[key]?.(db, values[key]) ?? String(values[key])]));
 }
 
 /** Fills in the names. A particle written right after one (`{player}는`, `{rival}이가`) follows that name's 받침. */
@@ -1276,7 +1298,10 @@ function fillNames(text, values) {
   return text.replace(STORY_NAME_RE, (all, key, tail = '') => {
     if (values[key] == null) return all;
     const pair = STORY_NAME_JOSA[tail];
-    return pair ? withJosa(values[key], pair[0], pair[1]) : values[key] + tail;
+    if (!pair) return values[key] + tail;
+    // `로` and `로부터` go by the ㄹ as well (서울로, 서울로부터), and a round number ends in 십, 백, 천 or 만 (10으로).
+    if (pair[0].startsWith('으로')) return (/[1-9][\d,]*0$/.test(values[key]) ? `${values[key]}으로` : withJosa(values[key], '으로', '로')) + pair[0].slice(2);
+    return withJosa(values[key], pair[0], pair[1]);
   });
 }
 
@@ -1290,10 +1315,12 @@ const STORY_NAME_JOSA = Object.freeze({
   라고: ['이라고', '라고'], 이라고: ['이라고', '라고'], 이라는: ['이라는', '라는'], 라는: ['이라는', '라는'], 였지: ['이었지', '였지'],
   이냐: ['이냐', '냐'], 냐: ['이냐', '냐'], 이로구나: ['이로구나', '로구나'], 로구나: ['이로구나', '로구나'],
   이라면: ['이라면', '라면'], 라면: ['이라면', '라면'], 이군: ['이군', '군'], 군: ['이군', '군'], 이밖에: ['이밖에', '밖에'], 밖에: ['이밖에', '밖에'],
+  로: ['으로', '로'], 으로: ['으로', '로'], 로부터: ['으로부터', '로부터'], 으로부터: ['으로부터', '로부터'],
+  다: ['이다', '다'], 이다: ['이다', '다'], 인가: ['인가', '인가'], 야말로: ['이야말로', '야말로'], 이야말로: ['이야말로', '야말로'],
   이지요: ['이지요', '지요'], 지요: ['이지요', '지요'], 이였구나: ['이였구나', '였구나'], 였구나: ['이였구나', '였구나'],
 });
-const STORY_NAME_RE = new RegExp('\\{(player|assistant|starter|rivalStarter|rival|assistantSprite)\\}'
-  + '((?:이?로구나|이?였구나|이?라면|이?밖에|이?지요|이?[냐군]|이라[고는]|이랑|이[가는를도네]|[과와]의|라[고는]|였지|[이가은는을를과와랑아야])(?![가-힣])|잖아|구나|로군)?', 'g');
+const STORY_NAME_RE = new RegExp(`\\{(player|assistant|starter|rivalStarter|rival|assistantSprite|${Object.keys(TOLD).join('|')})\\}`
+  + '((?:이?로구나|이?였구나|이?라면|이?밖에|이?지요|으?로부터|으?로|이?야말로|이?다|인가|이?[냐군]|이라[고는]|이랑|이[가는를도네]|[과와]의|라[고는]|였지|[이가은는을를과와랑아야])(?![가-힣])|잖아|구나|로군)?', 'g');
 
 export function resolveStorySprite(sprite, regionState) {
   if (sprite === '{playerSprite}') {
@@ -1330,6 +1357,9 @@ export function findWild(db, stage, regionState, { roamers = true, rng = Math.ra
     return spot ? { mon: bold, spot } : null;
   }
   const found = drawWild(db, stage, regionState, { spotId, rng });
+  // Nobody can tell what it is here (`disguise` of the region): `{ mon, spot, disguise: { as, holdKo } }`.
+  const veil = found && ownOf(db).disguise?.(db, regionState, stage);
+  if (veil) return { ...found, disguise: veil };
   const roamer = roamers && found && ['walk', 'surf'].includes(found.spot.kind) ? rollRoamer(db, regionState, rng, { stageId: stage.id }) : null;
   return roamer ? { mon: roamer, spot: found.spot } : found;
 }
@@ -2172,6 +2202,9 @@ const holdsBack = (db, rs, ids, assume) => ids.some((id) => {
   return stage && !stage.side && mustCount(db, rs, stage).left > 0;
 });
 
+/** What opens a shut way though the story never asks for it: the scenes off its chain that would do it, by gate. Only where nothing else is missing. */
+const errandsOf = new WeakMap();
+
 /** `getStageGates` without the story mark. `assume`: a stage taken as finished (looking ahead). */
 function listGates(db, w, regionState, stageId, dev, assume = null, past = makePast(db, regionState, assume)) {
   const id = placeIn(db, w, regionState, stageId);
@@ -2188,7 +2221,13 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
   const cleared = (x) => x === assume || isStageCleared(db, regionState, x);
   // The story of the town the player stands in is over once it is told, not only when they walk out: its own doors (`after` itself) open there.
   const over = (x) => past(x) || (x === id && cleared(x));
-  list = list.filter((g) => fitsWhen(g.when, regionState) && (!g.after || over(g.after)) && (!g.until || !past(g.until)) && (!g.hidden || dev || isPlaceFound(regionState, g.to)));
+  // `returns`: what got away there stands there again (`mustCatch`), so the way to it does as well.
+  const waits = (g) => {
+    const there = g.returns ? getStage(db, g.to, regionState) : null;
+    return Boolean(there && mustCatch(there, regionState) && !isBossCaught(there, regionState));
+  };
+  const gone = (g) => [].concat(g.until || []).some(past) && !waits(g);
+  list = list.filter((g) => fitsWhen(g.when, regionState) && (!g.after || over(g.after)) && !gone(g) && (!g.hidden || dev || isPlaceFound(regionState, g.to)));
   const stage = getStage(db, id);
   const badgeCount = (Array.isArray(regionState?.badges) ? regionState.badges.length : 0)
     + (assume && getStage(db, assume)?.unlockBadge != null ? 1 : 0);
@@ -2198,6 +2237,7 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
   const doors = (held) => list.map((gate) => {
     const u = gate.unlock || {};
     const reasons = [];
+    const errands = [];
     let own = 0;
     // The way back is always open: whoever stands here only holds up those who go somewhere new.
     const known = gate.to === id || past(gate.to) || isStageVisited(regionState, gate.to);
@@ -2226,23 +2266,36 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
     if (wall) {
       if (stage?.unlockHm === u.requireHm) own += 1;
       reasons.push(wallKo);
+      errands.push(db.rules?.hms?.find((h) => h.id === u.requireHm)?.unlockStageId);
     }
     for (const need of needs) {
       if (need && !cleared(need) && !past(need)) {
         if (need === id) own += 1;
+        errands.push(need);
         reasons.push(`${getStage(db, need)?.locationKo || getStage(db, need)?.nameKo || need}에 다녀오면 열려요`);
       }
     }
     if (u.requireBadgeCount && badgeCount < u.requireBadgeCount) {
       reasons.push(`배지 ${u.requireBadgeCount}개를 모으면 열려요`);
     }
-    if (u.requireItem && !(regionState?.bag?.[u.requireItem] > 0) && !isCompleted(regionState, gate.to)) {
+    let bare = false;
+    // Looking ahead: what the place left behind gives is in the bag by then.
+    const given = assume && u.requireItem && (getStage(db, assume)?.rewardItems || []).some((x) => x.slug === u.requireItem);
+    if (u.requireItem && !given && !(regionState?.bag?.[u.requireItem] > 0) && !isCompleted(regionState, gate.to)) {
+      // The place the single sentence speaks of is behind the player: the item is what is missing now.
+      bare = needs.length > 0 && reasons.length === 0 && typeof u.lockReasonKo === 'string';
       reasons.push(`${withJosa(db?.items?.[u.requireItem]?.nameKo || u.requireItem, '이', '가')} 필요해요`);
+    }
+    if (u.requireCaught && !isCompleted(regionState, gate.to) && (regionState?.pokedexCaught?.length || 0) < u.requireCaught) {
+      reasons.push(`포켓몬 ${u.requireCaught}종을 잡으면 열려요`);
+    }
+    if (u.requireRule && !isCompleted(regionState, gate.to) && !regionRule(db, regionState, u.requireRule)) {
+      reasons.push(u.lockReasonKo || '아직 지나갈 수 없어요');
     }
     const unlocked = dev || reasons.length === 0;
     // That stage is behind the player already: what is left to do here speaks for itself.
-    const told = (u.requireCurrentCleared && needs.length && missing < 0) || (reasons.length === 1 && reasons[0] === TRAINERS_LOCK_KO) ? null : u.lockReasonKo;
-    return {
+    const told = (u.requireCurrentCleared && needs.length && missing < 0) || (bare && reasons.length === 1) || (reasons.length === 1 && reasons[0] === TRAINERS_LOCK_KO) ? null : u.lockReasonKo;
+    const door = {
       to: gate.to,
       labelKo: gate.labelKo || getStage(db, gate.to)?.locationKo || gate.to,
       direction: gate.direction || 'forward',
@@ -2254,6 +2307,9 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
       cleared: isCompleted(regionState, gate.to),
       visited: isStageVisited(regionState, gate.to),
     };
+    const { at } = storyChain(db);
+    if (!unlocked && errands.length === reasons.length && errands.every((x) => x && !at.has(x) && !cleared(x))) errandsOf.set(door, errands);
+    return door;
   });
   const held = holdsBack(db, regionState, id === stageId ? [id] : [id, stageId], assume);
   const gates = doors(held);
@@ -2284,41 +2340,64 @@ export function nextStoryHop(db, world, regionState, fromId = regionState?.stage
   const goalId = ids[storyPos(db, rs, assume) + 1];
   if (!goalId || goalId === fromId) return null;
   const past = makePast(db, rs, assume);
-  // A scene can wait at a place whose own part of the story comes later.
-  const goalPlace = placeIn(db, w, rs, goalId);
-  const search = (anyPlace, anySide = anyPlace) => {
+  const search = (goal, anyPlace, anySide = anyPlace, detour = null) => {
+    // A scene can wait at a place whose own part of the story comes later.
+    const goalPlace = placeIn(db, w, rs, goal);
     const seen = new Set([fromId]);
-    const queue = [{ id: fromId, gate: null, steps: 0 }];
-    for (const { id, gate, steps } of queue) {
+    const queue = [{ id: fromId, gate: null, steps: 0, errands: [] }];
+    for (const { id, gate, steps, errands } of queue) {
       for (const g of listGates(db, w, rs, id, dev, assume, past)) {
-        if (seen.has(g.to) || !(g.unlocked || g.ownLock)) continue;
+        // `detour`: errands already on the way, none of them opens the road to itself.
+        const extra = (detour && errandsOf.get(g)) || [];
+        if (seen.has(g.to) || !(g.unlocked || g.ownLock || extra.length) || extra.some((x) => detour.includes(x))) continue;
         const first = gate || g;
-        if (g.to === goalId) {
+        if (g.to === goal) {
           const now = assume ? listGates(db, w, rs, fromId, dev).find((x) => x.to === first.to) : first;
-          return { gate: now || { ...first, unlocked: false }, goal: getStage(db, goalId, rs), steps: steps + 1 };
+          return { gate: now || { ...first, unlocked: false }, goal: getStage(db, goal, rs), steps: steps + 1, ...(detour ? { errands: [...errands, ...extra] } : {}) };
         }
         seen.add(g.to);
         // Scenes further along the story are not a way through, nor are side spots.
         const spot = getStage(db, g.to);
         const wait = at.has(g.to) && !past(g.to) && g.to !== rs.stageId && !spot?.storyAfter && g.to !== goalPlace;
         if ((!anyPlace && wait) || (!anySide && spot?.side)) continue;
-        queue.push({ id: g.to, gate: first, steps: steps + 1 });
+        queue.push({ id: g.to, gate: first, steps: steps + 1, errands: [...errands, ...extra] });
       }
+    }
+    return null;
+  };
+  /** The way to `goal` is shut by something off the story (a sleeper on the road, a move taught elsewhere): the way to that first. */
+  const byErrand = (goal, before = []) => {
+    const way = search(goal, false, true, before);
+    if (!way) return null;
+    const { errands, ...hop } = way;
+    if (!errands.length) return hop;
+    return errands[0] === fromId ? null : byErrand(errands[0], [...before, errands[0]]);
+  };
+  /** No way there at all without what the story leaves to the player (a bicycle): the next place it goes on at, up to the next part it cannot do without. */
+  const roundabout = () => {
+    const lacks = (g) => g.to === goalId && g.unlock?.requireItem && !(rs.bag?.[g.unlock.requireItem] > 0);
+    if (!Object.values(w.gates).some((list) => list.some(lacks))) return null;
+    const { keys } = storyChain(db);
+    const from = at.get(goalId);
+    const last = at.get(keys.find((id) => at.get(id) >= from)) ?? from;
+    for (const id of ids.slice(from + 1, last + 1)) {
+      const hop = id === fromId ? null : search(id, false) || byErrand(id);
+      if (hop) return hop;
     }
     return null;
   };
   // Whoever was further along before (out of turn) has only such places between them and the one where the story goes on.
   const beyond = (rs.completedStages || []).some((id) => at.get(id) > at.get(goalId));
-  return search(false) || search(false, true) || (beyond ? search(true) : null);
+  return search(goalId, false) || search(goalId, false, true) || (beyond ? search(goalId, true) : null) || byErrand(goalId) || roundabout();
 }
 
 /**
  * Gates out of `stageId`: `[{ to, labelKo, direction, kind, unlocked, lockReasonKo, isStoryNext }]`.
  * A gate leads to a neighbouring place only; farther ones are reached by walking on (or by Fly).
- * `after` / `until`: the gate exists only once / only before that story has passed. `hidden`: only once the player has found the way in (`findPlace`).
+ * `after` / `until`: the gate exists only once / only before that story has passed (a list of `until`: the first that has). `returns`: it stays for a Pokémon that got away there. `hidden`: only once the player has found the way in (`findPlace`).
  * `unlock` keys: `requireCurrentCleared` (not for a place the story already passed), `requireStageCleared`
  * (id or ids), `requireBadgeCount`, and `requireClearedUnlessFrom` (ring roads: the side the player came in
- * by stays open), `requireTalk` (this place's opening lines are heard), `requireHm` (a hidden move; `hmPath` = the obstacle in `world.hmPaths`). A `lockReasonKo` list answers `requireStageCleared` one by one: the first one missing speaks.
+ * by stays open), `requireCaught` (so many species), `requireRule` (a rule of the region; `lockReasonKo` tells it), `requireTalk` (this place's opening lines are heard), `requireHm` (a hidden move; `hmPath` = the obstacle in `world.hmPaths`). A `lockReasonKo` list answers `requireStageCleared` one by one: the first one missing speaks.
  * Dev mode opens all. `isStoryNext` marks the exit toward the next story place.
  * Rumoured spots of the place come last (`lead: true`, see `leadGates`).
  */
@@ -2536,7 +2615,10 @@ export function getLegendLeads(db, world, regionState, devMode = false) {
     const need = lead.need || {};
     const ready = (need.stages || []).every((id) => isCompleted(rs, id))
       && (need.seen || []).every(seen)
-      && (need.items || []).every((slug) => rs.bag?.[slug] > 0);
+      && (need.items || []).every((slug) => rs.bag?.[slug] > 0)
+      && [].concat(need.hm || []).every((hm) => hasHM(rs, hm, db))
+      && (rs.pokedexCaught?.length || 0) >= (need.caught || 0)
+      && [].concat(need.rule || []).every((rule) => regionRule(db, rs, rule));
     if (ready || dev) out.push({ ...base, state: 'open' });
     // `hideLocked`: only shown once open.
     else if (!lead.hideLocked) out.push({ ...base, state: 'locked', lockReasonKo: lead.lockReasonKo });
