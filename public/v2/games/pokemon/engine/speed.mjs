@@ -14,6 +14,7 @@ import {
   createMon,
   evolveMon,
   evolutionContext,
+  expShareOn,
   getLevelUpEvolutionCandidates,
   getTypeEffectiveness,
   healParty,
@@ -324,7 +325,10 @@ function noteLoss(rs, battle) {
 
 /** The strongest grass the player has been to that the team can take on. */
 function trainingGround(db, rs) {
-  const top = Math.max(...rs.party.filter(isFighter).map((m) => m.level));
+  const fighters = rs.party.filter(isFighter);
+  if (!fighters.length) return null;
+  if (fighters[0].level >= 100 && (!expShareOn(rs) || fighters.every((m) => m.level >= 100))) return null;
+  const top = Math.max(...fighters.map((m) => m.level));
   let best = null;
   for (const id of rs.completedStages) {
     const place = getStage(db, id);
