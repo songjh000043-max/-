@@ -19,15 +19,15 @@ const BASE = `http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon
 
 /* ------------------------------------------------------------------ graph */
 
-test('게이트: 135개와 이야기 자리 82개, 모두 있는 곳으로 이어지고 돌아오는 길이 있으며 고아가 없다', () => {
+test('게이트: 135개와 이야기 자리 86개, 모두 있는 곳으로 이어지고 돌아오는 길이 있으며 고아가 없다', () => {
   expect(ids.length).toBe(104);
   expect(Object.keys(world.stageToMapId).sort()).toEqual([...ids].sort());
   const known = new Set(ids);
   expect(edges.filter((g) => !known.has(g.from) || !known.has(g.to) || g.from === g.to)).toEqual([]);
   expect(new Set(edges.map((g) => `${g.from}>${g.to}`)).size).toBe(edges.length);
   expect([edges.filter((g) => g.kind !== 'story').length, edges.filter((g) => g.kind === 'story').length]).toEqual([135, 86]);
-  // Down the ledges of Route 45 only.
-  const oneWay = edges.filter((g) => !world.gates[g.to]?.some((back) => back.to === g.from));
+  // Down the ledges of Route 45 only (a scene ends in the place it is told in).
+  const oneWay = edges.filter((g) => !world.gates[g.to]?.some((back) => back.to === g.from) && world.sceneOf[g.to] !== g.from);
   expect(oneWay.map((g) => [g.from, g.to, g.oneWay])).toEqual([['jrt_route_45', 'jrt_route_46', true]]);
   const reached = new Set([ids[0]]);
   for (const id of reached) {
