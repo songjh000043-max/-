@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { createCloudSync } from '../../public/v2/games/pokemon/engine/cloud.mjs';
-import { createEmptySave, normalizeSave } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { createEmptySave, loadSave, normalizeSave, readSaveNote, readSavedRegion, saveState, writeSaveNote } from '../../public/v2/games/pokemon/engine/state.mjs';
 
 function server() {
   const s = { doc: null, saves: 0, online: true };
@@ -184,5 +184,164 @@ test('화면: 다른 기기의 진행으로 열리고, 따로 진행했으면 �
   await modal.locator('[data-pk-save-pick="remote"]').click();
   await expect.poll(place).toBe('ch04_eterna_gym');
   await expect(modal).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+/** A small `indexedDB` over a Map. `fail` = the step that goes wrong: open | throw | get | put (request error) | commit (abort at the end). */
+function fakeIndexedDB(disk = new Map()) {
+  const idb = { disk, fail: '', opened: 0, closed: 0 };
+  idb.open = () => {
+    if (idb.fail === 'throw') throw new Error('SecurityError');
+    idb.opened += 1;
+    const req = {};
+    queueMicrotask(() => {
+      if (idb.fail === 'open') { req.error = new Error('open'); req.onerror?.(); return; }
+      req.result = { objectStoreNames: { contains: () => true }, close: () => { idb.closed += 1; }, transaction };
+      req.onsuccess?.();
+    });
+    return req;
+  };
+  function transaction() {
+    const tx = { error: null };
+    const run = (step, work) => {
+      const r = { error: null };
+      queueMicrotask(() => {
+        if (idb.fail === step) {
+          r.error = new Error(step);
+          r.onerror?.();
+          tx.onerror?.();
+          tx.error = r.error;
+          tx.onabort?.();
+          return;
+        }
+        r.result = work();
+        r.onsuccess?.();
+        queueMicrotask(() => {
+          if (step === 'put' && idb.fail === 'commit') { tx.error = new Error('QuotaExceededError'); tx.onabort?.(); return; }
+          r.commit?.();
+          tx.oncomplete?.();
+        });
+      });
+      return r;
+    };
+    tx.objectStore = () => ({
+      get: (key) => run('get', () => structuredClone(disk.get(key))),
+      put: (value, key) => { const r = run('put', () => key); r.commit = () => disk.set(key, structuredClone(value)); return r; },
+    });
+    return tx;
+  }
+  return idb;
+}
+
+test('저장소를 열거나 읽지 못하면 새 게임으로 여기지 않고, 쓰지 못하면 성공이라고 하지 않는다', async () => {
+  const api = { store: { key: 'cloud-disk', sets: 0, set() { this.sets += 1; } } };
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  const idb = fakeIndexedDB();
+  Object.defineProperty(globalThis, 'indexedDB', { value: idb, configurable: true, writable: true });
+  try {
+    const save = await loadSave(api); // nothing stored yet: a new game
+    expect(save.regions.sinnoh.money).toBe(3000);
+    Object.assign(save, { currentRegion: 'sinnoh' });
+    Object.assign(save.regions.sinnoh, { started: true, money: 12345, badges: ['coal', 'forest', 'cobble'] });
+    await saveState(api, save);
+    await writeSaveNote(api, 'cloud', { rev: 3, dirty: false });
+    const onDisk = () => idb.disk.get('cloud-disk').regions.sinnoh.money;
+
+    for (const fail of ['open', 'throw', 'get']) {
+      idb.fail = fail;
+      await expect(loadSave(api), fail).rejects.toThrow();
+      await expect(readSavedRegion(api), fail).rejects.toThrow();
+      await expect(readSaveNote(api, 'cloud'), fail).rejects.toThrow();
+    }
+    const { sets } = api.store;
+    save.regions.sinnoh.money = 1;
+    for (const fail of ['open', 'throw', 'put', 'commit']) {
+      idb.fail = fail;
+      await expect(saveState(api, save), fail).rejects.toThrow();
+      await expect(writeSaveNote(api, 'cloud', { rev: 4 }), fail).rejects.toThrow();
+      expect(onDisk(), fail).toBe(12345);
+    }
+    expect(api.store.sets).toBe(sets); // the summary follows the disk
+
+    idb.fail = '';
+    expect((await loadSave(api)).regions.sinnoh).toMatchObject({ money: 12345, badges: ['coal', 'forest', 'cobble'] });
+    expect(await readSaveNote(api, 'cloud')).toEqual({ rev: 3, dirty: false });
+    // The copy is taken when the save is asked for, not when it is written.
+    const writing = saveState(api, save);
+    save.regions.sinnoh.money = 2;
+    await writing;
+    expect(onDisk()).toBe(1);
+    expect(idb.closed).toBe(idb.opened - 5); // every database that did open was closed again
+  } finally {
+    if (had) Object.defineProperty(globalThis, 'indexedDB', had);
+    else delete globalThis.indexedDB;
+  }
+  // Without `indexedDB` the game keeps its save in memory.
+  const save = await loadSave(api);
+  save.regions.sinnoh.money = 77;
+  await saveState(api, save);
+  expect((await loadSave(api)).regions.sinnoh.money).toBe(77);
+});
+
+test('화면: 저장을 읽지 못하면 한 번 더 읽고, 그래도 안 되면 열지 않는다. 저장하지 못하면 한 번만 알리고 이어진다', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async () => {
+    window.__pkFastAnim = true;
+    const real = IDBFactory.prototype.open;
+    window.broken = 0; // how many of the next openings fail
+    IDBFactory.prototype.open = function open(...args) {
+      if (window.broken <= 0) return real.apply(this, args);
+      window.broken -= 1;
+      throw new DOMException('broken', 'UnknownError');
+    };
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    window.open_ = async (broken = 0) => {
+      await window.game?.unmount();
+      window.game = null;
+      document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+      window.broken = broken;
+      try {
+        window.game = await mount(document.querySelector('.game-host'), {
+          store: { key: 'dc-game:pokemon:cloud-broken', set() {} }, points: { balance: () => 50, spend: () => true },
+        });
+        return 'open';
+      } catch {
+        return 'failed';
+      } finally {
+        window.broken = 0;
+      }
+    };
+  });
+  const open = (broken) => page.evaluate((n) => window.open_(n), broken);
+  const money = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.money);
+  const saveWith = (value) => page.evaluate(async (n) => {
+    const save = window.__pkDebug.getState();
+    save.currentRegion = 'sinnoh';
+    Object.assign(save.regions.sinnoh, { started: true, money: n });
+    await window.__pkDebug.setState(save);
+  }, value);
+  expect(await open(0)).toBe('open');
+  await saveWith(12345);
+  // The look ahead for the region, the save, and the save once more.
+  expect(await open(2)).toBe('open');
+  expect(await money()).toBe(12345);
+  expect(await open(3)).toBe('failed');
+  expect(await open(0)).toBe('open');
+  expect(await money()).toBe(12345);
+
+  const alert = page.locator('.pk-alert');
+  await page.evaluate(() => { window.broken = 1; });
+  await saveWith(500);
+  await expect(alert).toContainText('저장하지 못했어요');
+  expect(await money()).toBe(500);
+  await page.evaluate(() => { document.querySelector('.pk-alert').textContent = ''; window.broken = 1; });
+  await saveWith(600);
+  await expect(alert).toHaveText('');
+  await saveWith(700);
+  expect(await open(0)).toBe('open');
+  expect(await money()).toBe(700);
   expect(errors).toEqual([]);
 });
