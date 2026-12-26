@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { runSpeedMode } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { registerRegions, useRegion } from '../../public/v2/games/pokemon/engine/region.mjs';
-import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
+import {
+  createEmptyRegionState, createEmptySave, disableDevMode, enableDevMode, loadSave, normalizeRegionState, normalizeSave, repairHatchlings, saveState,
+} from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 
 const json = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
@@ -288,6 +290,100 @@ for (const size of SIZES) {
     expect(errors).toEqual([]);
   });
 }
+
+const plain = (v) => JSON.parse(JSON.stringify(v));
+const makeMon = (key, level, opts) => createMon(sinnoh, key, level, opts);
+/** What a speed mode battle left of a newborn before release 461: the values of its egg. */
+const breakHatchling = (mon) => Object.assign(mon, { hatched: true, moves: [], stats: { hp: 1, atk: 1, def: 1, spa: 1, spd: 1, spe: 1 }, hp: 1, maxHp: 1 });
+
+test('배틀 중에 태어나 망가진 포켓몬은 어디에 있든 고치고, 멀쩡한 포켓몬과 알은 그대로 둔다', async () => {
+  const save = normalizeSave({ ...createEmptySave(), currentRegion: 'sinnoh' });
+  const whole = () => createMon(sinnoh, '447', 1, { nature: 'adamant', ivs: { hp: 31, atk: 20, def: 10, spa: 5, spd: 0, spe: 15 }, metLocation: '키우미집에서 부화' });
+  const broken = [];
+  const hurt = (over = {}) => { const good = whole(); broken.push([good, breakHatchling(Object.assign(plain(good), over))]); return broken.at(-1)[1]; };
+  const fine = () => Object.assign(createMon(sinnoh, '445', 50), { hp: 3, status: 'brn' });
+  const egg = { uid: 'egg', isEgg: true, speciesKey: '447', eggStepsLeft: 9, level: 1, hp: 1, maxHp: 1, stats: { hp: 1 }, moves: [] };
+  const rs = save.regions.sinnoh;
+  Object.assign(rs, { started: true, party: [fine(), hurt(), egg], pcOverflow: [hurt(), fine()] });
+  rs.boxes[0][0] = hurt();
+  rs.boxes[17][29] = hurt();
+  rs.boxes[3][3] = fine();
+  rs.boxes[3][4] = { ...egg, uid: 'egg2' };
+  rs.daycare.slots = [{ mon: hurt() }, { mon: fine() }];
+  rs.activeBattle = { playerSide: { team: [plain(rs.party[1])] }, enemySide: { team: [] } }; // would write the empty moves back
+  save.regions.kanto = { ...createEmptyRegionState('kanto'), daycareSolo: { mon: hurt() } };
+  save.crossRegionBank = [hurt(), fine()];
+  const lost = { uid: 'x', key: 'no-such-species', level: 5, moves: [] };
+  save.crossRegionBank.push(lost);
+
+  const was = plain(save);
+  expect(repairHatchlings(save, makeMon)).toBe(7);
+  for (const [good, mon] of broken) {
+    expect([mon.stats, mon.hp, mon.maxHp, mon.moves]).toEqual([good.stats, good.maxHp, good.maxHp, good.moves]);
+    expect(mon).toMatchObject({ uid: good.uid, nature: good.nature, ivs: good.ivs, level: 1, shiny: good.shiny, ability: good.ability, hatched: true });
+  }
+  expect(rs.activeBattle.playerSide.team[0].moves).toEqual(broken[0][0].moves);
+  // Everything else is what it was, to the letter.
+  for (const [, mon] of broken) for (const k of ['stats', 'hp', 'maxHp', 'moves']) delete mon[k];
+  const rest = (v) => JSON.stringify(v, (k, x) => (x?.hatched ? Object.fromEntries(Object.entries(x).filter(([f]) => !['stats', 'hp', 'maxHp', 'moves'].includes(f))) : x));
+  expect(rest(save)).toBe(rest(was));
+
+  // Bottle Caps, a mint and training count; the second look finds nothing left to do.
+  const grown = hurt({ level: 30, hyper: ['spe'], mint: 'jolly', evs: { hp: 0, atk: 252, def: 0, spa: 0, spd: 0, spe: 4 } });
+  const again = { regions: { sinnoh: { party: [grown] } } };
+  expect(repairHatchlings(again, makeMon)).toBe(1);
+  expect(grown.stats).toEqual(createMon(sinnoh, '447', 30, { nature: 'jolly', ivs: { ...whole().ivs, spe: 31 }, evs: grown.evs }).stats);
+  expect([grown.ivs.spe, grown.nature, grown.moves.length > 1]).toEqual([15, 'adamant', true]);
+  const once = plain(again);
+  expect(repairHatchlings(again, makeMon)).toBe(0);
+  expect(plain(again)).toEqual(once);
+});
+
+test('화면: 다시 열면 망가진 포켓몬이 고쳐져 있고, 고친 것이 저장된다', async ({ page }) => {
+  const good = createMon(sinnoh, '447', 1);
+  const { errors, region } = await open(page, at('ch04_eterna_forest', { party: [createMon(sinnoh, '392', 100), breakHatchling(plain(good))] }));
+  expect((await region()).party[1].moves).toEqual([]);
+  await page.evaluate(async () => {
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    document.body.innerHTML = '<div class="game-host"></div>';
+    await mount(document.querySelector('.game-host'), { store: { key: 'dc-game:pokemon:auto', set() {} }, points: { balance: () => 5, spend: () => true } });
+  });
+  expect((await region()).party[1]).toMatchObject({ uid: good.uid, stats: good.stats, hp: good.maxHp, maxHp: good.maxHp, moves: good.moves });
+  const onDisk = await page.evaluate(async () => {
+    const { loadSave } = await import('/v2/games/pokemon/engine/state.mjs');
+    return (await loadSave({ store: { key: 'dc-game:pokemon:auto' } })).regions.sinnoh.party[1].moves;
+  });
+  expect(onDisk).toEqual(good.moves);
+  expect(errors).toEqual([]);
+});
+
+test('개발자 모드를 켠 사이 이야기 자리가 바뀌었으면, 끌 때 옛 모험을 지금 자리로 옮겨 되돌린다', async () => {
+  const api = { store: { key: 'auto-dev-rev' } };
+  const state = normalizeSave({ ...createEmptySave(), currentRegion: 'sinnoh' });
+  Object.assign(state.regions.sinnoh, { started: true, stageId: 'ch03_route_204', completedStages: chain.slice(0, chain.indexOf('ch03_route_204')), party: [createMon(sinnoh, '390', 12)] });
+  state.regions.sinnoh.stageProgress.trainerIdx = 3;
+  expect(enableDevMode(sinnoh, state, 'sinnoh', makeMon).ok).toBe(true);
+  // Same layout: byte for byte what it was.
+  const same = plain(state);
+  const text = JSON.stringify(same.devBackup.sinnoh);
+  disableDevMode(same);
+  expect(JSON.stringify(same.regions.sinnoh)).toBe(text);
+
+  state.devBackup.sinnoh.storyRev = 12;
+  const want = normalizeRegionState(plain(state.devBackup.sinnoh), 'sinnoh');
+  expect(disableDevMode(state)).toEqual({ ok: true, restored: ['sinnoh'] });
+  const rs = state.regions.sinnoh;
+  expect(rs.storyRev).toBe(sinnoh.region.storyRev);
+  expect(plain(rs)).toEqual(plain(want));
+  expect(rs.stageProgress.trainerIdx).toBe(0); // three of the old road's trainers = its southern half is done
+  const read = [];
+  for (let i = 0; i < 2; i += 1) {
+    await saveState(api, state);
+    read.push(plain((await loadSave(api)).regions.sinnoh));
+  }
+  expect(read[0]).toEqual(plain(rs));
+  expect(read[1]).toEqual(read[0]);
+});
 
 test('스피드 모드의 한 턴은 옆에서 보이게 움직이고, 다음 카드가 오면 바로 넘어간다', async ({ page }) => {
   const rs = at('ch04_eterna_forest', {}, 26);

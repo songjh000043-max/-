@@ -14,6 +14,7 @@ import {
   normalizeSave,
   readSavedRegion,
   readSaveNote,
+  repairHatchlings,
   refillDevBag,
   reorderMoves,
   reorderParty,
@@ -283,9 +284,13 @@ export async function mount(host, api) {
 
   // Developer mode is strictly for admin accounts. A dev save opened by anyone else is
   // rolled back to its pre-dev backup before anything is rendered.
-  if (!isAdmin && (save.devMode === true || save.devBackup)) {
+  const rolledBack = !isAdmin && (save.devMode === true || Boolean(save.devBackup));
+  if (rolledBack) {
     disableDevMode(save);
     mirrorSpeedFlag();
+  }
+  const makeMon = (key, level, opts) => createMon(db, key, level, opts);
+  if (repairHatchlings(save, makeMon) > 0 || rolledBack) {
     await saveState(api, save).catch((err) => console.error('pokemon save error', err)); // the next save writes it again
   }
   const devOn = () => isAdmin && save.devMode === true;
@@ -393,7 +398,6 @@ export async function mount(host, api) {
   }
 
   const world = () => db.world || null;
-  const makeMon = (key, level, opts) => createMon(db, key, level, opts);
   let townMessageOnce = ''; // one-off line for the next town scene (Mom's heal …)
   // "○○ 클리어!" belongs to the visit that cleared the road; leaving and coming back is a plain revisit.
   let roadVisit = { key: '', clearedOnArrival: false };
@@ -495,6 +499,7 @@ export async function mount(host, api) {
         }
       }
       save = next;
+      repairHatchlings(save, makeMon); // the other device may not have opened this version yet
       save.speedMode = speed;
       mirrorSpeedFlag();
       sharedCleared = clearedCount();

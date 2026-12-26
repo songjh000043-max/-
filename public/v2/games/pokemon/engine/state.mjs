@@ -1115,14 +1115,55 @@ export function enableDevMode(db, state, regionId, makeMon) {
   return { ok: true, regionState: rs };
 }
 
-/** Turns developer mode off and restores every backed-up region exactly as it was before ON. */
+/* ------------------------------------------------------------------ */
+/* Repair                                                              */
+/* ------------------------------------------------------------------ */
+
+/** Hatched in the middle of a speed mode battle (before release 461), a Pokémon was given the egg's values: no moves, every stat 1. */
+const isBrokenHatchling = (mon) => isObject(mon) && !mon.isEgg && (!Array.isArray(mon.moves) || mon.moves.length === 0);
+
+/**
+ * Gives broken hatchlings the stats of their own IVs, nature and level and the level-up moves back, wherever they are kept:
+ * party, boxes, overflow, Day Care, bank, and the copy a battle in progress would write back. All others stay untouched.
+ * `makeMon(key, level, opts)` is createMon bound to db. Returns how many Pokémon were repaired (battle copies not counted).
+ */
+export function repairHatchlings(state, makeMon) {
+  const repair = (mon) => {
+    if (!isBrokenHatchling(mon)) return 0;
+    let whole = null;
+    try {
+      const ivs = normalizeStatBlock(mon.ivs, IV_MAX);
+      for (const k of Array.isArray(mon.hyper) ? mon.hyper : []) ivs[k] = IV_MAX; // Bottle Caps
+      whole = makeMon(mon.key, mon.level, { ivs, evs: normalizeEvs(mon.evs), nature: mon.mint || mon.nature || 'hardy' }); // a mint counts first
+    } catch {
+      return 0; // a species this version does not know
+    }
+    Object.assign(mon, { stats: whole.stats, maxHp: whole.maxHp, hp: whole.maxHp, moves: whole.moves });
+    return 1;
+  };
+  let count = 0;
+  for (const rs of Object.values(state?.regions || {})) {
+    if (!isObject(rs)) continue;
+    const kept = [rs.party, ...(Array.isArray(rs.boxes) ? rs.boxes : []), rs.pcOverflow, [...(rs.daycare?.slots || []), rs.daycareSolo].map((slot) => slot?.mon)];
+    for (const list of kept) for (const mon of Array.isArray(list) ? list : []) count += repair(mon);
+    for (const mon of rs.activeBattle?.playerSide?.team || []) repair(mon);
+  }
+  for (const mon of Array.isArray(state?.crossRegionBank) ? state.crossRegionBank : []) count += repair(mon);
+  return count;
+}
+
+/**
+ * Turns developer mode off and restores every backed-up region exactly as it was before ON. A backup from before a new
+ * `storyRev` is brought to the layout of today first: put back as it is, every save would move its progress once more.
+ */
 export function disableDevMode(state) {
   if (!state || typeof state !== 'object') return { ok: false, restored: [] };
   const restored = [];
   const backup = state.devBackup && typeof state.devBackup === 'object' ? state.devBackup : {};
   if (!state.regions || typeof state.regions !== 'object') state.regions = {};
   for (const rid of Object.keys(backup)) {
-    state.regions[rid] = cloneData(backup[rid]);
+    const current = (Number(backup[rid]?.storyRev) || 1) === storyRevOf(regionById(rid));
+    state.regions[rid] = current ? cloneData(backup[rid]) : normalizeRegionState(backup[rid], rid);
     delete backup[rid];
     restored.push(rid);
   }
