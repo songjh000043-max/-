@@ -26,6 +26,9 @@ import { normalizeApricorn } from './apricorn.mjs';
 import { normalizeBugContest } from './bug_contest.mjs';
 import { normalizeAlphRuins } from './alph_ruins.mjs';
 import { normalizePokeathlon } from './pokeathlon.mjs';
+import { normalizeDaycareSolo } from './daycare.mjs';
+import { normalizeKantoPuzzle } from './kanto_puzzle.mjs';
+import { normalizeTrainerTower } from './trainer_tower.mjs';
 import { normalizeResort, normalizeRibbons } from './resort.mjs';
 import { normalizeLeagueRun, normalizeSeeker, normalizeTrainerWins } from './trainers.mjs';
 import { FIRST, migrationOf } from './migrate.mjs';
@@ -42,7 +45,7 @@ export const PARTY_CAPACITY = MAX_PARTY_SIZE;
 export const MON_MARKINGS = Object.freeze(['circle', 'triangle', 'square', 'heart', 'star', 'diamond']);
 
 /** Parts of the save only some regions have: brought into shape when they are there, never made up. */
-const OWN_PARTS = { apricorn: normalizeApricorn, bugContest: normalizeBugContest, alphRuins: normalizeAlphRuins, pokeathlon: normalizePokeathlon };
+const OWN_PARTS = { apricorn: normalizeApricorn, bugContest: normalizeBugContest, alphRuins: normalizeAlphRuins, pokeathlon: normalizePokeathlon, daycareSolo: normalizeDaycareSolo, kantoPuzzle: normalizeKantoPuzzle, trainerTower: normalizeTrainerTower };
 
 const memoryStore = new Map();
 
@@ -482,7 +485,7 @@ function mergeRegionState(regionId, raw) {
   merged.nationalDex = Boolean(raw.nationalDex === true || isOakNationalDexCleared(merged, region));
   ensurePC(merged);
   for (const mon of [...merged.party, ...merged.boxes.flat(), ...(merged.pcOverflow || [])]) normalizeMonMeta(mon);
-  for (const slot of merged.daycare.slots) if (slot) normalizeMonMeta(slot.mon);
+  for (const slot of [...merged.daycare.slots, merged.daycareSolo]) if (slot) normalizeMonMeta(slot.mon);
   return merged;
 }
 

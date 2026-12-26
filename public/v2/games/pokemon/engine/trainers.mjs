@@ -282,6 +282,13 @@ export function isLeagueStronger(rs, db = null) {
   return done(rs, after) || regionRule(db, rs, after);
 }
 
+/** `boss` with the team that answers the player's starter (`partyByStarter`), where there is one. */
+export function bossFor(boss, rs) {
+  if (!boss?.partyByStarter) return boss;
+  const { partyByStarter: teams, ...own } = boss;
+  return { ...own, party: teams[rs?.starterSlug] || Object.values(teams)[0] };
+}
+
 /** The room the player stands in: `{ stage, trainer, step, last }`. */
 export function leagueRoom(db, rs) {
   const step = rs?.leagueRun?.step;
@@ -289,7 +296,7 @@ export function leagueRoom(db, rs) {
   const stage = stageOf(db, rooms[step]);
   if (!stage?.boss) return null;
   const team = isLeagueStronger(rs, db) ? db.rematches?.league?.[stage.boss.id] : null;
-  return { stage, step, last: step === rooms.length - 1, trainer: { ...stage.boss, ...(team || {}), intro: stage.boss.rematchLineKo || stage.boss.intro } };
+  return { stage, step, last: step === rooms.length - 1, trainer: bossFor({ ...stage.boss, ...(team || {}), intro: stage.boss.rematchLineKo || stage.boss.intro }, rs) };
 }
 
 export function leagueOptions({ stage, trainer, step }) {

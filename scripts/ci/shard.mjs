@@ -50,6 +50,17 @@ const WEIGHTS = {
   companions: 10,
   charms: 10,
   'johto-ui': 10,
+  // Kanto Wave 5 weights (2026-12-27; tune further after first CI run).
+  'kanto-complete': 30,
+  'kanto-qa': 25,
+  'kanto-fit': 25,
+  'kanto-ui': 20,
+  'kanto-safari': 15,
+  'kanto-tower': 15,
+  'kanto-puzzles': 15,
+  'kanto-facilities': 12,
+  'kanto-data': 12,
+  'kanto-world': 12,
 };
 
 const testDirUrl = process.env.SHARD_TEST_DIR

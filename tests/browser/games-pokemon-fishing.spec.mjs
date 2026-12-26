@@ -121,10 +121,11 @@ async function open(page, { size = { width: 1280, height: 800 }, fast = true } =
   await page.evaluate(async (fastAnim) => {
     window.__pkFastAnim = fastAnim;
     window.spent = [];
-    // What the line does next: `roll` = the first two rolls after a rod is chosen, `press` = the phase that is answered.
+    // What the line does next: `roll` = the first two rolls after a rod is chosen (or `[bite, wait]`), `press` = the phase that is answered.
     window.next = (roll, press = '') => {
       const real = Math.random;
-      Math.random = () => roll;
+      const rolls = [roll].flat();
+      Math.random = () => (rolls.length > 1 ? rolls.shift() : rolls[0]);
       window.press = press;
       setTimeout(() => { Math.random = real; }, 0);
     };
@@ -195,7 +196,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     await g.fits();
     await g.shot('fish-none');
     await page.waitForTimeout(450);
-    await g.go('[data-pk-fish-act="again"]', 0, 'wait'); // pressed too early
+    await g.go('[data-pk-fish-act="again"]', [0, 0.99], 'wait'); // pressed too early; the longest wait, so a slow frame does not step over it
     await g.phase('early');
     await expect(g.say).toContainText('너무 일찍');
     await page.waitForTimeout(450);

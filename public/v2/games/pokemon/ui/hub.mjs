@@ -89,15 +89,17 @@ export function hubButton({ label, note = '', tip = '', lockKo = '', primary = f
   return withTip(node, lockKo || tip);
 }
 
-/** `label ▾`: its entries (same shape) open in a menu window over the button. A single entry is a button of its own. */
-export function hubGroup(label, entries, { busy = false, onWhy, id } = {}) {
+/** `label ▾`: its entries (same shape) open in a menu window over the button. A single entry is a button of its own. `cls`, `before`: of the button. */
+export function hubGroup(label, entries, { busy = false, onWhy, id, cls = '', before = null } = {}) {
   if (entries.length < 2) return entries.length ? hubButton(entries[0], { busy, onWhy }) : null;
   const node = hubButton({
     label,
+    cls,
+    before,
     // What calls for the player (`흔들려요!`, `3명 !!`) is not hidden behind the group.
     note: entries.find((e) => e.note?.endsWith('!'))?.note || '',
     tip: entries.map((e) => e.label).join(' · '),
-    data: { pkHubGroup: id, pkHubHolds: entries.map((e) => e.data?.pkFacility || e.data?.pkAction).join(' ') },
+    data: { pkHubGroup: id, pkHubHolds: entries.map((e) => e.data?.pkFacility || e.data?.pkGate || e.data?.pkAction).join(' ') },
     onClick: () => {
       hideTip();
       if (closeHubMenu()) return;

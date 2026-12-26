@@ -7,12 +7,15 @@
  *   hm               HMs it takes to get there
  *   afterTrainerIdx  road: found on the way past that trainer
  *   for              somebody's lost thing (`world.people` id): nothing left to find once that person has been helped
+ *   item             `coins`: `qty` coins for the Coin Case (engine/game_corner.mjs), out of reach without one that has room
+ *   story            handed over by the story of its stage (`rewardItems`): it never lies here for the player
  *   from             places that are over once the story has passed them: what was left there turns up here
  *
  * A road hands its lying items out after its trainers; anywhere the player looks around for what is in reach (`lookAround`).
  * Hidden ones need the Dowsing Machine: switched on (`rs.dowsing` = the place) it works until the player goes somewhere else,
  * for looking around and after wild wins alike.
  */
+import { addCoins, canAddCoins, COIN_CASE } from './game_corner.mjs';
 import { withJosa } from './josa.mjs';
 import { hasHM, hmBadgeLockKo } from './region.mjs';
 
@@ -47,7 +50,7 @@ const isOver = (rs, stageId) => Boolean(rs?.completedStages?.includes(stageId));
 function findsOf(world, rs, placeId) {
   const read = (id, over) => {
     const entry = world?.routeItems?.[id];
-    const list = (kind) => (entry?.[kind] || []).filter((e) => e?.id && e.item && !isReturned(rs, e)).map((e) => (over ? { ...e, over: true } : e));
+    const list = (kind) => (entry?.[kind] || []).filter((e) => e?.id && e.item && !e.story && !isReturned(rs, e)).map((e) => (over ? { ...e, over: true } : e));
     return { field: list('field'), hidden: list('hidden') };
   };
   const all = [read(placeId, false), ...(world?.routeItems?.[placeId]?.from || []).filter((id) => isOver(rs, id)).map((id) => read(id, true))];
@@ -56,7 +59,13 @@ function findsOf(world, rs, placeId) {
 
 const missingHm = (rs, entry) => (rs?.devMode === true ? null : (entry.hm || []).find((id) => !hasHM(rs, id)) || null);
 
+const COINS = 'coins';
+/** Coins need the case, and room in it. */
+const noRoom = (rs, entry) => entry.item === COINS && !(rs?.bag?.[COIN_CASE] > 0 && canAddCoins(rs, entry.qty || 1));
+const outOfReach = (rs, entry) => Boolean(missingHm(rs, entry)) || noRoom(rs, entry);
+
 function lockKo(db, rs, entry) {
+  if (noRoom(rs, entry)) return rs?.bag?.[COIN_CASE] > 0 ? '코인케이스에 자리가 있으면 주울 수 있어요' : '코인케이스가 있으면 주울 수 있어요';
   const hm = missingHm(rs, entry);
   const badge = hm && hmBadgeLockKo(db, rs, hm);
   if (badge) return badge;
@@ -64,14 +73,18 @@ function lockKo(db, rs, entry) {
   return ko ? `${withJosa(ko, '이', '가')} 있으면 닿을 수 있어요` : '';
 }
 
-const nameOf = (db, slug) => (slug.startsWith('tm-') && db?.moves?.[slug.slice(3)] ? `기술머신 「${db.moves[slug.slice(3)].nameKo}」` : db?.items?.[slug]?.nameKo || slug);
+const nameOf = (db, slug) => (slug === COINS ? '코인' : slug.startsWith('tm-') && db?.moves?.[slug.slice(3)] ? `기술머신 「${db.moves[slug.slice(3)].nameKo}」` : db?.items?.[slug]?.nameKo || slug);
+
+/** What stands for it on screen: coins have no picture of their own. */
+const shownSlug = (slug) => (slug === COINS ? COIN_CASE : slug);
 
 function pickUp(db, rs, entry, hidden = false) {
   const qty = entry.qty || 1;
   rs.bag ??= {};
-  rs.bag[entry.item] = (Number(rs.bag[entry.item]) || 0) + qty;
+  if (entry.item === COINS) addCoins(rs, qty);
+  else rs.bag[entry.item] = (Number(rs.bag[entry.item]) || 0) + qty;
   rs[hidden ? 'collectedHiddenItems' : 'collectedItems'].push(entry.id);
-  return { id: entry.id, slug: entry.item, qty, nameKo: nameOf(db, entry.item), labelKo: entry.labelKo || '', ...(hidden ? { hidden: true, bonus: false } : {}) };
+  return { id: entry.id, slug: shownSlug(entry.item), qty, nameKo: nameOf(db, entry.item), labelKo: entry.labelKo || '', ...(hidden ? { hidden: true, bonus: false } : {}) };
 }
 
 function ready(rs) {
@@ -84,7 +97,7 @@ export function collectTrainerFinds(db, world, rs, stageId, trainerIdx) {
   if (!rs) return [];
   ready(rs);
   return findsOf(world, rs, stageId).field
-    .filter((e) => !e.over && !rs.collectedItems.includes(e.id) && !missingHm(rs, e) && (e.afterTrainerIdx ?? 0) <= trainerIdx)
+    .filter((e) => !e.over && !rs.collectedItems.includes(e.id) && !outOfReach(rs, e) && (e.afterTrainerIdx ?? 0) <= trainerIdx)
     .map((e) => pickUp(db, rs, e));
 }
 
@@ -94,7 +107,7 @@ export function pickUpPassed(db, world, rs, stageId, beaten = 0) {
   ready(rs);
   const cleared = isOver(rs, stageId);
   const next = findsOf(world, rs, stageId).field
-    .find((e) => !rs.collectedItems.includes(e.id) && !missingHm(rs, e) && (e.over || cleared || (e.afterTrainerIdx ?? -1) < beaten));
+    .find((e) => !rs.collectedItems.includes(e.id) && !outOfReach(rs, e) && (e.over || cleared || (e.afterTrainerIdx ?? -1) < beaten));
   return next ? [pickUp(db, rs, next)] : [];
 }
 
@@ -120,7 +133,7 @@ export function rollHiddenFind(db, world, rs, stageId, rng = Math.random) {
   const quest = questHere(world, rs, stageId);
   if (quest) return rng() < QUEST_ITEM_RATE ? pickUpQuest(db, rs, quest) : null;
   if (!dowsingAt(world, rs, stageId)) return null;
-  const left = findsOf(world, rs, stageId).hidden.filter((e) => !rs.collectedHiddenItems.includes(e.id) && !missingHm(rs, e));
+  const left = findsOf(world, rs, stageId).hidden.filter((e) => !rs.collectedHiddenItems.includes(e.id) && !outOfReach(rs, e));
   if (left.length) return rng() < hiddenRate(left.length) ? pickUp(db, rs, left[0], true) : null;
   if (rng() >= BONUS_RATE) return null;
   const slug = BONUS_HIDDEN_ITEMS[rng() < 0.5 ? 0 : 1];
@@ -138,8 +151,8 @@ export function inReach(world, rs, id, beaten = Infinity) {
   const { field, hidden } = findsOf(world, rs, id);
   const quest = questHere(world, rs, id);
   return {
-    lying: field.filter((e) => !rs.collectedItems?.includes(e.id) && !missingHm(rs, e) && (e.over || (e.afterTrainerIdx ?? -1) < beaten)),
-    hidden: [...(quest ? [quest] : []), ...hidden.filter((e) => !rs.collectedHiddenItems?.includes(e.id) && !missingHm(rs, e))],
+    lying: field.filter((e) => !rs.collectedItems?.includes(e.id) && !outOfReach(rs, e) && (e.over || (e.afterTrainerIdx ?? -1) < beaten)),
+    hidden: [...(quest ? [quest] : []), ...hidden.filter((e) => !rs.collectedHiddenItems?.includes(e.id) && !outOfReach(rs, e))],
   };
 }
 
@@ -171,7 +184,7 @@ export function countFinds(world, rs, placeId, db = null) {
     const nameKo = nameOf(db, entry.item);
     return {
       id: entry.id,
-      slug: entry.item,
+      slug: shownSlug(entry.item),
       nameKo,
       displayNameKo: isHidden && !collected ? '???' : nameKo,
       labelKo: entry.labelKo || '',
@@ -179,7 +192,7 @@ export function countFinds(world, rs, placeId, db = null) {
       hidden: isHidden,
       collected,
       order,
-      icon: db?.items?.[entry.item]?.icon || `items/${entry.item}.png`,
+      icon: db?.items?.[shownSlug(entry.item)]?.icon || `items/${shownSlug(entry.item)}.png`,
       tmType: entry.item.startsWith('tm-') ? db?.moves?.[entry.item.slice(3)]?.type || 'normal' : '',
       afterTrainerIdx: isHidden ? null : (entry.afterTrainerIdx ?? 0),
       lockKo: collected ? '' : lockKo(db, rs, entry),

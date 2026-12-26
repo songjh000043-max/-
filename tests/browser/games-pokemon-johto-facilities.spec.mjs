@@ -76,8 +76,11 @@ test('조건 열쇠와 장소는 실제 스테이지·마을이고, 도구와 �
 test('버튼 없던 시설 열두 곳: 아홉 곳은 여기, 세 곳은 맡은 기능이 있고 겹치지 않는다', () => {
   const twelve = ['kurt', 'charcoal', 'radio_tower', 'bike', 'dojo', 'dance', 'dowsing', 'fishing_guru', 'pharmacy', 'souvenir', 'move_tutor', 'bp_exchange'];
   const mine = data.houses.map((h) => h.id).filter((id) => twelve.includes(id));
-  expect([...mine, ...data.elsewhere.map((e) => e.id)].sort()).toEqual([...twelve].sort());
-  expect(Object.fromEntries(data.elsewhere.map((e) => [e.id, e.ownedBy]))).toEqual({ kurt: 'apricorn', dojo: 'battleground', bp_exchange: 'frontier' });
+  // The Day Care is none of the twelve: the game's own window, whose door is on Route 34 (`at`).
+  const [others, roads] = [data.elsewhere.filter((e) => !e.at), data.elsewhere.filter((e) => e.at)];
+  expect(roads).toEqual([{ id: 'daycare', ownedBy: 'daycare', at: 'jh04_route_34' }]);
+  expect([...mine, ...others.map((e) => e.id)].sort()).toEqual([...twelve].sort());
+  expect(Object.fromEntries(others.map((e) => [e.id, e.ownedBy]))).toEqual({ kurt: 'apricorn', dojo: 'battleground', bp_exchange: 'frontier' });
   for (const id of mine) expect(db.world.towns.find((t) => t.id === house(id).town).facilities, id).toContain(id);
   for (const h of data.houses) {
     const early = houseLines(data, saveAt(GOLDENROD, { until: 'jh01_home_intro', completedStages: [] }), h);
@@ -192,6 +195,30 @@ test('열두 시설 전수: 맡은 곳마다 버튼이 하나씩 있고 창이 �
       await expect(page.locator('.pk-modal-backdrop')).toHaveCount(0);
     }
   }
+});
+
+test('34번도로 키우미집: 두 마리를 맡기고 알을 받는다. 다른 길에는 단추가 없다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openJohto(page, saveAt('jh04_route_34', { party: [['157', 40], ['25', 20, { gender: 'f' }], ['25', 20, { gender: 'm' }]] }));
+  await openPlace(page, 'daycare');
+  const house = page.locator('[data-pk-modal="daycare"]');
+  await expect(house).toContainText('34번도로');
+  await expect(house.locator('[data-pk-dc-slot]')).toHaveCount(2);
+  for (let i = 0; i < 2; i += 1) {
+    await house.locator('[data-pk-dc="deposit"]').first().click();
+    await page.locator('[data-pk-fac-pick="1"]').click();
+  }
+  await expect.poll(async () => (await region(page)).daycare.slots.map((s) => s?.mon.key)).toEqual(['25', '25']);
+  await expectNoOverflow(page);
+  await page.locator('[data-pk-close]').click();
+  await patchState(page, (save) => { const rs = save.regions.johto; rs.daycare.egg = { speciesKey: '172' }; });
+  await openPlace(page, 'daycare');
+  await page.locator('[data-pk-dc="egg-take"]').click();
+  await expect.poll(async () => (await region(page)).party.map((m) => Boolean(m.isEgg))).toEqual([false, true]);
+  await page.locator('[data-pk-close]').click();
+  await patchState(page, (save, rs) => { save.regions.johto = rs; }, saveAt('jh05_route_35'));
+  await expect(page.locator('[data-pk-gate]').first()).toBeVisible();
+  await expect(place(page, 'daycare')).toHaveCount(0);
 });
 
 test('담청시티: 리그 뒤 대단한낚싯대를 받는다. 황토마을: 분노의호두과자 300원', async ({ page }) => {

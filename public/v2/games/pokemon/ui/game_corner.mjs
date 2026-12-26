@@ -1,14 +1,15 @@
 /** The Game Corner: Voltorb Flip on the green table, the prize exchange and how to play (engine/game_corner.mjs). */
 import {
-  buyPrize, CARDS, claimKeepsake, coinsOf, dealRound, flipCard, hasCoinCase, nextLevel, OUTCOME,
+  buyPrize, CARDS, claimKeepsake, coinsOf, cornerWords, dealRound, flipCard, hasCoinCase, monPrizesOf, nextLevel, OUTCOME,
   prizeMax, prizesOf, quitRound, readRound, SIDE, toggleMemo,
 } from '../engine/game_corner.mjs';
 import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { configOf } from '../engine/region.mjs';
 import { machineBlock } from '../engine/machines.mjs';
+import { takePrize } from '../engine/town_services.mjs';
 import { assetUrl } from './assets.mjs';
-import { el, getItem, itemImg, monName } from './menus.mjs';
+import { el, getItem, getSpecies, itemImg, makeImg, monName } from './menus.mjs';
 import { createNotice, getParty, menuFastAnim } from './menu_kit.mjs';
 import { discIcon } from './pt_bag.mjs';
 import { facCounter, facModal, facTell, ptCoin, ptTabs, shopPane } from './pt_fac.mjs';
@@ -164,6 +165,7 @@ function walk(ev) {
 
 export function createGameCornerFeature(ctx) {
   const { db } = ctx;
+  const words = cornerWords(db, configOf(db).gameCorner);
   const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
   /* ------------------------------------------------------------------ the table */
@@ -422,8 +424,9 @@ export function createGameCornerFeature(ctx) {
     const pane = shopPane({
       label: '경품', price: coinKo, verb: '바꾼다', short: '코인이 모자라요',
       onTrade: (entry, qty, _total, done) => {
-        const res = buyPrize(rs, entry.key, qty, db);
-        notice(res.ok ? `${entry.name} ${qty}개를 받았어요.` : res.reason, !res.ok);
+        const res = entry.mon ? takePrize(db, db.facilities, rs, entry.key) : buyPrize(rs, entry.key, qty, db);
+        const got = entry.mon ? `${withJosa(entry.name, '을', '를')} 받았어요!${res.storedIn === 'pc' ? ' 지닌 포켓몬이 가득 차서 PC로 보냈어요.' : ''}` : `${entry.name} ${qty}개를 받았어요.`;
+        notice(res.ok ? got : res.reason, !res.ok);
         if (res.ok) {
           ctx.persist();
           sync();
@@ -432,7 +435,7 @@ export function createGameCornerFeature(ctx) {
       },
     });
     const prizes = prizesOf(db);
-    pane.set(prizes.map(([slug, price], i) => {
+    pane.set([...prizes.map(([slug, price], i) => {
       const move = slug.startsWith('tm-') ? db.moves[slug.slice(3)] : null;
       const item = move ? null : getItem(db, slug);
       const learners = () => getParty(rs).filter((mon) => !machineBlock(db, rs, mon, move.slug)).map((mon) => monName(db, mon));
@@ -455,7 +458,23 @@ export function createGameCornerFeature(ctx) {
         data: { pkPrize: slug },
         btnData: { pkPrizeBuy: slug },
       };
-    }));
+    }), ...monPrizesOf(db).map((p, i) => {
+      const sp = getSpecies(db, p.key);
+      return {
+        key: p.key,
+        mon: true,
+        icon: (size) => makeImg(sp.sprites?.box || `pokemon/box/${p.key}.png`, '', { size, pixel: true }),
+        name: sp.nameKo,
+        unit: p.coins,
+        count: () => 0,
+        max: () => (coinsOf(rs) >= p.coins ? 1 : 0),
+        badges: () => sp.types.map((t) => ptType(db, t)),
+        text: `Lv.${p.level} ${sp.nameKo}`,
+        sec: i === 0 ? '포켓몬' : '',
+        data: { pkPrize: p.key },
+        btnData: { pkPrizeBuy: p.key },
+      };
+    })]);
     return el('div', { className: 'pk-fac-content' }, [counter.node, pane.node]);
   }
 
@@ -482,13 +501,13 @@ export function createGameCornerFeature(ctx) {
       const rs = ctx.rs();
       if (!hasCoinCase(rs)) {
         ctx.openModal(facTell({
-          name: ID, title: '게임코너', onClose: ctx.closeModal,
-          say: '코인케이스가 있어야 놀 수 있어요. 남동쪽 집의 광대가 코인케이스를 나눠 준대요!',
-          extra: [el('p', { className: 'pk-fac-note pk-fx-note', text: configOf(db).gameCorner?.caseHintKo })],
+          name: ID, title: words.titleKo, onClose: ctx.closeModal,
+          say: words.caseSayKo,
+          extra: [el('p', { className: 'pk-fac-note pk-fx-note', text: words.caseHintKo })],
         }).backdrop);
         return;
       }
-      const { backdrop, panel, body } = facModal({ cls: 'pk-corner', name: ID, title: '게임코너', subtitle: configOf(db).gameCorner?.cityKo, onClose: ctx.closeModal });
+      const { backdrop, panel, body } = facModal({ cls: 'pk-corner', name: ID, title: words.titleKo, subtitle: words.cityKo, onClose: ctx.closeModal });
       const notice = createNotice(panel);
       const pane = el('div', { className: 'pk-vf' });
       let game = null;

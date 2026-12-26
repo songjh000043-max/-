@@ -1,19 +1,20 @@
 /**
  * Safari Game: entrance and binoculars, the six-area screen, and the safari battle commands. A zone of areas (`hasSafariAreas`) has
- * its own entrance, layout, blocks and screen (`areaScreens`); the game itself and its battles are the same.
+ * its own entrance, layout, blocks and screen (`areaScreens`); the game itself and its battles are the same. Areas that always lie in the
+ * same places (`rules.fixed`) have a map with the ways between them and one row of commands (`fixedControls`).
  */
 import {
-  canLayOut, canPlaceBlocks, clearBlocks, countBlocks, createSafariBattle, enterSafari, enterSafariAreas, hasSafariAreas,
+  canLayOut, canPlaceBlocks, clearBlocks, countBlocks, createSafariBattle, enterSafari, enterSafariAreas, fixedAreas, hasSafariAreas,
   leaveSafari, loadSafariAreas, lured, moveSafariZone, ownedBlocks, prepareSafariAreas, pressBlockCell, refreshSafariQuest, rerollSafariRares,
   SAFARI_BALLS, SAFARI_FEE, SAFARI_QUEST, SAFARI_SCOPE_FEE, SAFARI_STEPS, SAFARI_ZONES, safariAreaAt, safariAreas, safariMultiplier, safariOver,
-  safariPlace, safariRunning, safariScores, safariSpots, safariTask, safariUnlimited, searchSafari, setSafariArea, stepSafariBattle, syncSafariDay,
+  safariPlace, safariRunning, safariScores, safariSpots, safariTask, safariUnlimited, safariWayTo, searchSafari, setSafariArea, stepSafariBattle, syncSafariDay,
   tickSafariQuest, useSafariScope,
 } from '../engine/safari.mjs';
-import { playerArt } from '../engine/region.mjs';
+import { configOf, playerArt } from '../engine/region.mjs';
 import { travelToVisitedStage } from '../engine/story.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { createFishing, shoreScene } from './fishing.mjs';
-import { assetUrl } from './assets.mjs';
+import { assetUrl, createLockSvg } from './assets.mjs';
 import { createNotice, el, facilityShell, formatMoney, getSpecies, makeImg } from './menus.mjs';
 import { facilityTownKo, getPlayerGender } from './menu_kit.mjs';
 import { facAsk, facModal, facTell, ptTabs } from './pt_fac.mjs';
@@ -71,6 +72,9 @@ export function createSafariFeature(ctx) {
   ensureStyles();
   const { db } = ctx;
   const areas = hasSafariAreas(db);
+  /** Where the gate is and where a finished game leaves the player (`config.safari`). Only the marsh has stages of its own here. */
+  const { gateStageId = areas ? null : MARSH_STAGE, homeStageId = areas ? null : TOWN_STAGE } = configOf(db).safari || {};
+  const atGate = (rs) => Boolean(gateStageId) && !rs.currentFlyId && rs.stageId === gateStageId;
   const homeKo = () => withJosa(facilityTownKo(db, 'safari') || '마을', '으로', '로');
   const fishing = createFishing(ctx);
   let ended = null; // result of a game that a battle just finished, shown once the town is drawn
@@ -190,7 +194,7 @@ export function createSafariFeature(ctx) {
       className: `pk-btn pk-btn-dev ${on ? 'is-on' : ''}`,
       'aria-pressed': String(on),
       dataset: { pkSafari: 'unlimited' },
-      text: `${areas ? '볼' : '볼·걸음'} 무제한 ${on ? '켜짐' : '꺼짐'}`,
+      text: `${fixedAreas(db) ? '볼·조사' : areas ? '볼' : '볼·걸음'} 무제한 ${on ? '켜짐' : '꺼짐'}`,
       onClick: () => {
         if (ctx.isBusy()) return;
         rs.safari.unlimited = !on;
@@ -227,15 +231,17 @@ export function createSafariFeature(ctx) {
   function finish(reason) {
     const rs = ctx.rs();
     const out = leaveSafari(rs);
-    if (!rs.currentFlyId && rs.stageId === MARSH_STAGE) travelToVisitedStage(db, ctx.world(), rs, TOWN_STAGE, true);
+    if (homeStageId && atGate(rs)) travelToVisitedStage(db, ctx.world(), rs, homeStageId, true);
     return { ...out, reason };
   }
+
+  const stepsOverKo = () => (fixedAreas(db) ? `풀숲과 물가를 ${safariAreas(db).rules.steps}번 모두 살폈어요.` : `${SAFARI_STEPS}걸음을 모두 걸었어요.`);
 
   function showResult(res) {
     const { backdrop } = facTell({
       name: 'safari-end',
       title: '사파리 게임',
-      say: `${res.reason === 'balls' ? '사파리볼을 모두 썼어요.' : `${SAFARI_STEPS}걸음을 모두 걸었어요.`} ${homeKo()} 돌아왔어요.${res.ballsLeft ? ` 남은 사파리볼 ${res.ballsLeft}개는 반납했어요.` : ''}`,
+      say: `${res.reason === 'balls' ? '사파리볼을 모두 썼어요.' : stepsOverKo()} ${homeKo()} 돌아왔어요.${res.ballsLeft ? ` 남은 사파리볼 ${res.ballsLeft}개는 반납했어요.` : ''}`,
       extra: [caughtList(res.caughtKeys)],
       okData: { pkSafari: 'ok' },
       onClose: ctx.closeModal,
@@ -274,7 +280,7 @@ export function createSafariFeature(ctx) {
   function goZone(zone) {
     if (ctx.isBusy()) return;
     const rs = ctx.rs();
-    const res = moveSafariZone(rs, zone);
+    const res = moveSafariZone(rs, zone, db);
     if (!res.ok) {
       if (res.reason) ctx.toast(res.reason);
       return;
@@ -370,7 +376,7 @@ export function createSafariFeature(ctx) {
     kind: 'safari',
     facilities: ['safari'],
     open: openDesk,
-    quick: (rs) => (!rs.currentFlyId && rs.stageId === MARSH_STAGE
+    quick: (rs) => (atGate(rs)
       ? [{ id: 'safari', label: '사파리 게임', sub: `입장료 ${formatMoney(SAFARI_FEE)}` }] : []),
     ownsView: safariRunning,
     locationKo: (rs) => (safariRunning(rs) ? `${safariPlace(db)} ${rs.safari.zone}구역` : ''),
@@ -396,7 +402,7 @@ export function createSafariFeature(ctx) {
       }, [el('strong', { text: label }), el('small', { text: sub })]);
       return el('div', { className: 'pk-ctrl-grid-2 pk-cmd-pad pk-sfr-pad' }, [
         cmd('ball', '사파리볼', `남은 볼 ${ballsText(rs)}${cost}`, 'pk-cmd-fight'),
-        cmd('mud', '진흙 던지기', '잡기 쉬움 · 도망도 쉬움'),
+        cmd('mud', `${battle.safari?.stoneKo || '진흙'} 던지기`, '잡기 쉬움 · 도망도 쉬움'),
         cmd('bait', '먹이 주기', '잡기 어려움 · 덜 도망감'),
         cmd('run', '도망가기', '구역으로 돌아가기'),
       ]);
@@ -415,7 +421,7 @@ export function createSafariFeature(ctx) {
     },
     blocksSpeed: (rs) => (safariRunning(rs) ? '사파리 게임 중이에요' : ''),
   };
-  return areas ? { ...marsh, ...areaScreens({ ctx, enter, search, goZone, askLeave, cmd, waterButtons, unlimitedButton, ballsText, homeKo, hereKo, nameOf }) } : marsh;
+  return areas ? { ...marsh, ...areaScreens({ ctx, enter, search, fish, goZone, askLeave, cmd, waterButtons, stepsText, atGate, unlimitedButton, ballsText, homeKo, hereKo, nameOf }) } : marsh;
 }
 
 
@@ -516,6 +522,16 @@ ${root} .pk-sfa-kind { ${frame} display: flex; align-items: center; gap: 6px; mi
 ${root} .pk-sfa-kind[aria-pressed="true"] { box-shadow: inset 0 0 0 3px #e83820; }
 ${root} .pk-sfa-kind:focus-visible { outline: 3px solid #f05800; outline-offset: -3px; }
 ${root} .pk-sfa-tabs .pk-pt-tab { min-width: 0; padding: 0 8px; }
+${root} .pk-sfa-map.is-fixed { grid-template-rows: repeat(2, minmax(48px, auto)); }
+${root} .pk-controls-slot .pk-sfa-map.is-fixed .pk-btn { min-height: 48px; }
+${root} .pk-sfa-count { align-self: center; display: grid; gap: 2px; min-width: 0; color: #e4e8f0; font-size: 12px; line-height: 1.3; }
+${root} .pk-sfa-count > span { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+${root} .pk-sfa-count strong { color: #fff; font-variant-numeric: tabular-nums; }
+${root} .pk-sfa-count.is-caught { justify-items: end; }
+${root} .pk-sfa-cmds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+${root} .pk-controls-slot .pk-sfa-cmds .pk-btn { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 44px; padding: 2px; font-size: 14px; white-space: nowrap; }
+${root} .pk-sfa-cmds .pk-btn[aria-disabled="true"] { opacity: 0.6; }
+${root} .pk-sfa-cmds .pk-btn > svg { flex: none; width: 12px; height: 12px; }
 @container pk-modal (max-width: 420px) {
   ${root} .pk-sfa-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   ${root} .pk-sfa-blocks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -525,11 +541,16 @@ ${root} .pk-sfa-tabs .pk-pt-tab { min-width: 0; padding: 0 8px; }
 }
 
 /** The members of the feature that differ in a zone of areas. */
-function areaScreens({ ctx, enter, search, goZone, askLeave, cmd, waterButtons, unlimitedButton, ballsText, homeKo, hereKo, nameOf }) {
+function areaScreens({ ctx, enter, search, fish, goZone, askLeave, cmd, waterButtons, stepsText, atGate, unlimitedButton, ballsText, homeKo, hereKo, nameOf }) {
   ensureAreaStyles();
   const { db } = ctx;
   const read = () => loadSafariAreas(db);
   const area = (id) => safariAreas(db).areas.find((a) => a.id === id);
+  /** Where the tile of an area lies on the map (`at` = column, row); an area without a place of its own takes the next one. */
+  const placeOf = (id) => {
+    const { at } = area(id);
+    return at ? { gridArea: `${at[1]} / ${at[0]}` } : {};
+  };
   let drawnWithout = false; // the screen was drawn before the data was there
 
   read().then(() => {
@@ -570,17 +591,18 @@ function areaScreens({ ctx, enter, search, goZone, askLeave, cmd, waterButtons, 
     if (prepareSafariAreas(db, rs) || refreshSafariQuest(rs)) ctx.persist(); // the layout is settled before anyone sees it
     const { quest, layout } = rs.safari;
     const { rules } = safariAreas(db);
+    const fixed = fixedAreas(db);
     const shell = facilityShell(rs, {
-      name: 'safari', title: safariPlace(db), subtitle: '사파리 게임', who: OWNER, line: OWNER_LINES[quest], onClose: ctx.closeModal,
+      name: 'safari', title: safariPlace(db), subtitle: '사파리 게임', who: fixed ? rules.who : OWNER, line: fixed ? rules.lineKo : OWNER_LINES[quest], onClose: ctx.closeModal,
     });
     const paint = () => {
       const free = ctx.devOn();
       const poor = !free && (rs.money || 0) < rules.fee;
       shell.content.replaceChildren(...[
-        el('p', { className: 'pk-fx-note pk-sfr-rule', text: `사파리볼 ${rules.balls}개를 다 쓸 때까지 포켓몬을 잡아요. 내 포켓몬은 싸우지 않고, 남은 볼은 나올 때 반납해요.` }),
-        el('div', { className: 'pk-sfa-map', role: 'group', 'aria-label': '지금의 에리어' }, layout.map((id, i) => tile(area(id), { dataset: { pkSafariCell: i, pkSafariZone: id } }, i === rules.startCell ? '입구' : ''))),
+        el('p', { className: 'pk-fx-note pk-sfr-rule', text: `사파리볼 ${rules.balls}개${fixed ? `로, 풀숲과 물가를 ${rules.steps}번 살피는 동안` : '를 다 쓸 때까지'} 포켓몬을 잡아요. 내 포켓몬은 싸우지 않고, 남은 볼은 나올 때 반납해요.` }),
+        el('div', { className: `pk-sfa-map ${fixed ? 'is-fixed' : ''}`.trim(), role: 'group', 'aria-label': '지금의 에리어' }, layout.map((id, i) => tile(area(id), { style: placeOf(id), dataset: { pkSafariCell: i, pkSafariZone: id } }, i === rules.startCell ? '입구' : ''))),
         canPlaceBlocks(rs) ? multNode(rs) : null,
-        el('div', { className: 'pk-sfa-acts' }, [
+        fixed ? null : el('div', { className: 'pk-sfa-acts' }, [
           ptButton(canLayOut(rs) ? '에리어 바꾸기' : '에리어 바꾸기 · 첫 시험에 합격하면', { disabled: !canLayOut(rs), dataset: { pkSafari: 'layout' }, onClick: openLayout }),
           ptButton(canPlaceBlocks(rs) ? '블록 놓기' : '블록 놓기 · 전당 등록 뒤에', { disabled: !canPlaceBlocks(rs), dataset: { pkSafari: 'blocks' }, onClick: () => openBlocks() }),
         ]),
@@ -696,7 +718,8 @@ function areaScreens({ ctx, enter, search, goZone, askLeave, cmd, waterButtons, 
   function sayHere(rs) {
     const { rules } = safariAreas(db);
     const { longKo, id } = safariAreaAt(db, rs);
-    const given = rs.safari.balls === rules.balls && !rs.safari.caughtKeys.length ? `사파리볼 ${rules.balls}개를 받았어요!` : '';
+    const fresh = rs.safari.balls === rules.balls && !rs.safari.caughtKeys.length && (!rules.fixed || rs.safari.steps === rules.steps);
+    const given = fresh ? `사파리볼 ${rules.balls}개를 받았어요!` : '';
     const guests = lured(db, rs, id);
     return `${given} ${withJosa(longKo, '이에요', '예요')}. ${guests.length ? '블록에 이끌려 온 포켓몬도 있는 것 같아요!' : '어떤 포켓몬이 숨어 있을까요?'}`.trim();
   }
@@ -706,7 +729,45 @@ function areaScreens({ ctx, enter, search, goZone, askLeave, cmd, waterButtons, 
     return task ? `바오바의 시험 · ${task.areaId ? `${area(task.areaId)?.longKo}에서 ` : ''}${withJosa(nameOf(task.key), '을', '를')} 잡으세요` : '';
   }
 
+  /** The map with the ways from here, what is left in its corners, and one row of commands: four rows of a phone at most. */
+  function fixedControls(rs) {
+    const s = rs.safari;
+    const over = Boolean(safariOver(rs));
+    const spots = safariSpots(rs);
+    const go = (id, label, onClick, lockKo = '') => el('button', {
+      type: 'button', className: `pk-btn ${id === 'search' ? 'pk-cmd-fight' : ''}`.trim(), disabled: over && id !== 'leave',
+      'aria-disabled': lockKo ? 'true' : null, 'aria-label': lockKo ? `${label} · ${lockKo}` : null, title: lockKo || null,
+      dataset: id === 'surf' || id === 'fish' ? { pkSafariSpot: id } : { pkSafari: id },
+      onClick: lockKo ? () => ctx.toast(lockKo) : onClick,
+    }, [lockKo ? createLockSvg() : null, el('span', { text: label })]);
+    return el('div', { className: 'pk-ctrl-panel pk-sfr' }, [
+      el('div', { className: 'pk-sfa-map is-fixed', role: 'group', 'aria-label': '에리어 이동' }, [
+        el('div', { className: 'pk-sfa-count', style: { gridArea: '1 / 1' } }, [
+          el('span', { dataset: { pkSafariBalls: s.balls } }, [el('i', { className: 'pk-sfr-ball', 'aria-hidden': 'true' }), '볼 ', el('strong', { text: ballsText(rs) })]),
+          el('span', { dataset: { pkSafariSteps: s.steps } }, ['조사 ', el('strong', { text: safariUnlimited(rs) ? '무제한' : `${stepsText(rs)}번` })]),
+        ]),
+        ...s.layout.map((id, i) => {
+          const here = i + 1 === s.zone;
+          const way = here || safariWayTo(db, rs, i + 1);
+          return el('button', {
+            type: 'button', className: `pk-btn ${here ? 'is-active' : ''}`.trim(), disabled: over || !way, 'aria-pressed': String(here), style: placeOf(id),
+            title: way ? null : '여기에서는 바로 갈 수 없어요', dataset: { pkSafariCell: i, pkSafariZone: id }, onClick: () => goZone(i + 1),
+          }, [area(id).nameKo]);
+        }),
+        s.caughtKeys.length ? el('div', { className: 'pk-sfa-count is-caught', style: { gridArea: '1 / 3' } }, [el('span', {}, ['잡음 ', el('strong', { text: `${s.caughtKeys.length}마리` })])]) : null,
+      ]),
+      el('div', { className: 'pk-sfa-cmds', role: 'group', 'aria-label': '사파리 게임' }, [
+        go('search', '풀숲', () => search()),
+        go('surf', '파도타기', () => search('surf'), spots.some((x) => x.id === 'surf') ? '' : '파도타기를 배우면 할 수 있어요'),
+        go('fish', '낚시', fish, spots.some((x) => x.item) ? '' : '낚싯대가 있으면 할 수 있어요'),
+        go('leave', '퇴장', askLeave),
+      ]),
+      ctx.devOn() ? el('div', { className: 'pk-dev-row pk-sfr-dev' }, [unlimitedButton(() => ctx.renderCurrentView({ instant: true }))]) : null,
+    ]);
+  }
+
   function controls(rs) {
+    if (fixedAreas(db)) return fixedControls(rs);
     const s = rs.safari;
     const over = Boolean(safariOver(rs));
     return el('div', { className: 'pk-ctrl-panel pk-sfr' }, [
@@ -729,12 +790,12 @@ function areaScreens({ ctx, enter, search, goZone, askLeave, cmd, waterButtons, 
 
   return {
     open: openDesk,
-    quick: () => [],
+    quick: (rs) => (atGate(rs) ? [{ id: 'safari', label: '사파리 게임', sub: `입장료 ${formatMoney(SAFARI_FEE)}` }] : []),
     locationKo: (rs) => (safariRunning(rs) ? hereKo(rs) : ''),
     guideKo: (rs) => {
       if (!safariRunning(rs)) return '';
       if (rs.activeBattle) return `사파리볼을 던져 포켓몬을 잡으세요 · 남은 볼 ${ballsText(rs)}`;
-      return (safariAreas(db) && taskKo(rs)) || `에리어를 다니며 포켓몬을 찾으세요 · 남은 볼 ${ballsText(rs)}`;
+      return (safariAreas(db) && taskKo(rs)) || `에리어를 다니며 포켓몬을 찾으세요 · 남은 볼 ${ballsText(rs)}${fixedAreas(db) ? ` · 남은 조사 ${stepsText(rs)}` : ''}`;
     },
     renderView({ instant = false } = {}) {
       const rs = ctx.rs();

@@ -1,0 +1,33 @@
+{
+ "rules": {"fixed": true, "fee": 500, "balls": 30, "steps": 30, "startCell": 0, "stoneKo": "돌", "who": ["trainers/clerk.png", "접수원"], "lineKo": "안녕하세요! 사파리 게임은 처음이신가요?", "source": "frlg:2498"},
+ "areas": [
+  {"id": "center", "nameKo": "중앙", "longKo": "중앙에리어", "ground": "grass", "at": [2, 2], "exits": ["east", "north", "west"], "ways": {
+   "land": {"rates": [{"key": "102", "rate": 20, "minLv": 24, "maxLv": 25}, {"key": "111", "rate": 20, "minLv": 25, "maxLv": 25}, {"key": "48", "rate": 15, "minLv": 22, "maxLv": 22}, {"key": "29", "rate": 10, "minLv": 22, "maxLv": 22}, {"key": "32", "rate": 10, "minLv": 22, "maxLv": 22}, {"key": "30", "rate": 7.5, "minLv": 31, "maxLv": 31}, {"key": "33", "rate": 7.5, "minLv": 31, "maxLv": 31}, {"key": "47", "rate": 5, "minLv": 30, "maxLv": 30}, {"key": "123", "rate": 2, "minLv": 23, "maxLv": 23}, {"key": "127", "rate": 2, "minLv": 23, "maxLv": 23}, {"key": "113", "rate": 1, "minLv": 23, "maxLv": 23}]},
+   "surf": {"rates": [{"key": "54", "rate": 50, "minLv": 20, "maxLv": 40}, {"key": "79", "rate": 50, "minLv": 20, "maxLv": 40}]},
+   "old": {"rates": [{"key": "129", "rate": 100, "minLv": 5, "maxLv": 5}]},
+   "good": {"rates": [{"key": "118", "rate": 60, "minLv": 5, "maxLv": 15}, {"key": "60", "rate": 20, "minLv": 5, "maxLv": 15}, {"key": "129", "rate": 20, "minLv": 5, "maxLv": 15}]},
+   "super": {"rates": [{"key": "118", "rate": 40, "minLv": 15, "maxLv": 25}, {"key": "119", "rate": 40, "minLv": 20, "maxLv": 30}, {"key": "147", "rate": 15, "minLv": 15, "maxLv": 25}, {"key": "54", "rate": 2, "minLv": 15, "maxLv": 35}, {"key": "79", "rate": 2, "minLv": 15, "maxLv": 35}, {"key": "148", "rate": 1, "minLv": 25, "maxLv": 35}]}
+  }},
+  {"id": "east", "nameKo": "에리어1", "longKo": "에리어1", "ground": "grass", "at": [3, 2], "exits": ["center", "north"], "ways": {
+   "land": {"rates": [{"key": "84", "rate": 20, "minLv": 26, "maxLv": 26}, {"key": "102", "rate": 20, "minLv": 23, "maxLv": 25}, {"key": "46", "rate": 15, "minLv": 22, "maxLv": 22}, {"key": "29", "rate": 12.5, "minLv": 24, "maxLv": 24}, {"key": "32", "rate": 12.5, "minLv": 24, "maxLv": 24}, {"key": "30", "rate": 5, "minLv": 33, "maxLv": 33}, {"key": "33", "rate": 5, "minLv": 33, "maxLv": 33}, {"key": "47", "rate": 5, "minLv": 25, "maxLv": 25}, {"key": "115", "rate": 4, "minLv": 25, "maxLv": 25}, {"key": "123", "rate": 0.5, "minLv": 28, "maxLv": 28}, {"key": "127", "rate": 0.5, "minLv": 28, "maxLv": 28}]},
+   "surf": {"rates": [{"key": "54", "rate": 50, "minLv": 20, "maxLv": 40}, {"key": "79", "rate": 50, "minLv": 20, "maxLv": 40}]},
+   "old": {"rates": [{"key": "129", "rate": 100, "minLv": 5, "maxLv": 5}]},
+   "good": {"rates": [{"key": "118", "rate": 60, "minLv": 5, "maxLv": 15}, {"key": "60", "rate": 20, "minLv": 5, "maxLv": 15}, {"key": "129", "rate": 20, "minLv": 5, "maxLv": 15}]},
+   "super": {"rates": [{"key": "118", "rate": 40, "minLv": 15, "maxLv": 25}, {"key": "119", "rate": 40, "minLv": 20, "maxLv": 30}, {"key": "147", "rate": 15, "minLv": 15, "maxLv": 25}, {"key": "54", "rate": 2, "minLv": 15, "maxLv": 35}, {"key": "79", "rate": 2, "minLv": 15, "maxLv": 35}, {"key": "148", "rate": 1, "minLv": 25, "maxLv": 35}]}
+  }},
+  {"id": "north", "nameKo": "에리어2", "longKo": "에리어2", "ground": "grass", "at": [2, 1], "exits": ["east", "center", "west"], "ways": {
+   "land": {"rates": [{"key": "102", "rate": 20, "minLv": 25, "maxLv": 27}, {"key": "111", "rate": 20, "minLv": 26, "maxLv": 26}, {"key": "46", "rate": 15, "minLv": 23, "maxLv": 23}, {"key": "29", "rate": 10, "minLv": 30, "maxLv": 30}, {"key": "32", "rate": 10, "minLv": 30, "maxLv": 30}, {"key": "30", "rate": 7.5, "minLv": 30, "maxLv": 30}, {"key": "33", "rate": 7.5, "minLv": 30, "maxLv": 30}, {"key": "49", "rate": 5, "minLv": 32, "maxLv": 32}, {"key": "113", "rate": 4, "minLv": 26, "maxLv": 26}, {"key": "128", "rate": 1, "minLv": 28, "maxLv": 28}]},
+   "surf": {"rates": [{"key": "54", "rate": 50, "minLv": 20, "maxLv": 40}, {"key": "79", "rate": 50, "minLv": 20, "maxLv": 40}]},
+   "old": {"rates": [{"key": "129", "rate": 100, "minLv": 5, "maxLv": 5}]},
+   "good": {"rates": [{"key": "118", "rate": 60, "minLv": 5, "maxLv": 15}, {"key": "60", "rate": 20, "minLv": 5, "maxLv": 15}, {"key": "129", "rate": 20, "minLv": 5, "maxLv": 15}]},
+   "super": {"rates": [{"key": "118", "rate": 40, "minLv": 15, "maxLv": 25}, {"key": "119", "rate": 40, "minLv": 20, "maxLv": 30}, {"key": "147", "rate": 15, "minLv": 15, "maxLv": 25}, {"key": "54", "rate": 2, "minLv": 15, "maxLv": 35}, {"key": "79", "rate": 2, "minLv": 15, "maxLv": 35}, {"key": "148", "rate": 1, "minLv": 25, "maxLv": 35}]}
+  }},
+  {"id": "west", "nameKo": "에리어3", "longKo": "에리어3", "ground": "grass", "at": [1, 2], "exits": ["north", "center"], "ways": {
+   "land": {"rates": [{"key": "84", "rate": 20, "minLv": 26, "maxLv": 26}, {"key": "102", "rate": 20, "minLv": 25, "maxLv": 27}, {"key": "48", "rate": 15, "minLv": 23, "maxLv": 23}, {"key": "29", "rate": 12.5, "minLv": 22, "maxLv": 30}, {"key": "32", "rate": 12.5, "minLv": 22, "maxLv": 30}, {"key": "30", "rate": 5, "minLv": 30, "maxLv": 30}, {"key": "33", "rate": 5, "minLv": 30, "maxLv": 30}, {"key": "49", "rate": 5, "minLv": 32, "maxLv": 32}, {"key": "128", "rate": 4, "minLv": 25, "maxLv": 25}, {"key": "115", "rate": 1, "minLv": 28, "maxLv": 28}]},
+   "surf": {"rates": [{"key": "54", "rate": 50, "minLv": 20, "maxLv": 40}, {"key": "79", "rate": 50, "minLv": 20, "maxLv": 40}]},
+   "old": {"rates": [{"key": "129", "rate": 100, "minLv": 5, "maxLv": 5}]},
+   "good": {"rates": [{"key": "118", "rate": 60, "minLv": 5, "maxLv": 15}, {"key": "60", "rate": 20, "minLv": 5, "maxLv": 15}, {"key": "129", "rate": 20, "minLv": 5, "maxLv": 15}]},
+   "super": {"rates": [{"key": "118", "rate": 40, "minLv": 15, "maxLv": 25}, {"key": "119", "rate": 40, "minLv": 20, "maxLv": 30}, {"key": "147", "rate": 15, "minLv": 15, "maxLv": 25}, {"key": "54", "rate": 2, "minLv": 15, "maxLv": 35}, {"key": "79", "rate": 2, "minLv": 15, "maxLv": 35}, {"key": "148", "rate": 1, "minLv": 25, "maxLv": 35}]}
+  }}
+ ]
+}

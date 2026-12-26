@@ -190,23 +190,23 @@ const pickBy = (list, weight, rng) => {
 /**
  * One wild Pokémon of `place`: `{ mon, spot }`, or null when nothing lives in the open spots.
  * `spotId` looks in that spot only; otherwise in one of `searchSpots`, each as likely as the other. An outbreak draws
- * the search to its own spot three times out of four.
+ * the search to its own spot three times out of four. `unseen`: nobody can tell what it is, so it stays out of the Pokédex.
  */
-export function drawWild(db, place, rs, { spotId = null, rng = Math.random } = {}) {
+export function drawWild(db, place, rs, { spotId = null, rng = Math.random, unseen = false } = {}) {
   const spots = spotId ? wildSpots(db, place, rs, { trees: true }).filter((s) => s.open && s.id === spotId) : searchSpots(db, place, rs);
   if (!spots.length) return null;
   const outbreak = swarmPools(swarmAt(db, place, rs, Date.now()));
   const spot = pickBy(spots, (s) => (outbreak[s.id] ? Math.max(1, 3 * (spots.length - 1)) : 1), rng);
-  const { key, level } = drawEntry(entriesNow(db, place, rs).filter((e) => spotOf(e) === spot.id), rng);
-  return { mon: wildMon(db, place, rs, spot, key, level), spot };
+  const { key, level, looks } = drawEntry(entriesNow(db, place, rs).filter((e) => spotOf(e) === spot.id), rng);
+  return { mon: wildMon(db, place, rs, spot, key, level, { looks, unseen }), spot };
 }
 
-/** A species and its level out of `pool`, by the rates. */
+/** A species, its level and the looks of its entry out of `pool`, by the rates. */
 function drawEntry(pool, rng) {
   const entry = pickBy(pool, (e) => e.rate, rng);
   const lo = entry.minLv ?? 2;
   const hi = entry.maxLv ?? lo;
-  return { key: entry.key, level: lo + Math.floor(rng() * (hi - lo + 1)) };
+  return { key: entry.key, level: lo + Math.floor(rng() * (hi - lo + 1)), ...(entry.looks ? { looks: entry.looks } : {}) };
 }
 
 /** Same for a shaking patch: a `hard` one also hides what only the Poké Radar finds. */
@@ -216,7 +216,8 @@ export function drawPatch(db, place, rs, spotId, hard, rng = Math.random) {
   return drawEntry(blend(pool, swap.filter((e) => db.pokedex.species[e.key])), rng);
 }
 
-export function wildMon(db, place, rs, spot, key, level, opts = {}) {
+/** `looks`: those of the entry that was drawn, where a species has several entries here; else those of its first one at the spot. */
+export function wildMon(db, place, rs, spot, key, level, { looks: own = null, unseen = false, ...opts } = {}) {
   const mon = createMon(db, key, level, {
     originRegion: regionOf(db).id,
     metLocation: (spot.kind === 'walk' && spot.nameKo) || place.locationKo || place.nameKo || '야생',
@@ -227,8 +228,8 @@ export function wildMon(db, place, rs, spot, key, level, opts = {}) {
   giveWildItem(db, mon, rs);
   // Under the ruins only the letters of the finished tablets are awake.
   const looks = spot.tablets && db.facilities?.alphRuins && rs ? openLetters(db.facilities.alphRuins, rs) : [];
-  giveWildLook(mon, looks.length ? { looks } : wildPool(place).find((e) => e.key === mon.key && e.looks && spotOf(e) === spot.id));
-  if (rs) seeMon(db, rs, mon);
+  giveWildLook(mon, looks.length ? { looks } : own ? { looks: own } : wildPool(place).find((e) => e.key === mon.key && e.looks && spotOf(e) === spot.id));
+  if (rs && !unseen) seeMon(db, rs, mon);
   return mon;
 }
 
@@ -277,10 +278,13 @@ export function callWild(db, place, rs, { key, spot, entries }, rng = Math.rando
   return { mon, spot };
 }
 
-/** `createBattle` options of a wild Pokémon found at `spot`. */
-export const wildBattleOpts = ({ mon, spot }, stageId = null) => ({
+const DISGUISE_KO = Object.freeze({ ghost: '유령' });
+
+/** `createBattle` options of a wild Pokémon found at `spot`. In a `disguise` it goes by the name of what it looks like. */
+export const wildBattleOpts = ({ mon, spot, disguise = null }, stageId = null) => ({
   kind: 'wild',
-  wildMon: mon,
+  wildMon: disguise ? { ...mon, nickname: DISGUISE_KO[disguise.as] } : mon,
+  ...(disguise ? { disguise } : {}),
   catchable: true,
   bg: spot?.bg,
   enemyGround: spot?.enemyGround,

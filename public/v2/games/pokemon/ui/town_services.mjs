@@ -1,7 +1,8 @@
 /** The houses and shops of the region's facilities file (engine/town_services.mjs): one counter each, all in the windows the other facilities use. */
 import {
-  bargainBought, bargainPrice, buyAt, buyBargain, cornerPrizes, cutHair, facilitiesOf, fillLine, finishQuiz, floorStock, forgetBlock, forgetMove, friendLead, friendLine,
-  giveItem, hairDone, heldOf, houseGift, houseLines, loadFacilities, nameBlock, quizDone, takePrize,
+  bargainBought, bargainPrice, bookRead, buyAt, buyBargain, cornerPrizes, cutHair, dollsOf, facilitiesOf, feesHeld, fillLine, finishQuiz, floorStock, forgetBlock,
+  forgetMove, friendLead, friendLine, giveItem, hairDone, heldOf, houseBooks, houseGift, houseLines, housesAt, learnFromTutor, loadFacilities, nameBlock, quizDone,
+  readBook, remindFees, remindForFee, restAt, shopItems, takePrize, taughtMoves, tutorBlock, tutorsAt,
 } from '../engine/town_services.mjs';
 import { coinsOf, hasCoinCase, prizesOf } from '../engine/game_corner.mjs';
 import { itemNameKo } from '../engine/item_sources.mjs';
@@ -10,7 +11,8 @@ import { buyMachine, machineCount, MACHINE_MAX, TM_PRICE } from '../engine/machi
 import { drawLottery, trainerNo } from '../engine/people.mjs';
 import { canPay, costTag, itemUseCost, needPointsKo, payPoints } from '../engine/points.mjs';
 import { regionOf } from '../engine/region.mjs';
-import { checkNickname, getLearnablePastMoves, NICKNAME_MAX, remindMove, renameMon } from '../engine/story.mjs';
+import { checkNickname, formatStoryText, getLearnablePastMoves, NICKNAME_MAX, remindMove, renameMon } from '../engine/story.mjs';
+import { facilityMeta } from './battle_controls.mjs';
 import {
   el, facilityPartyPicker, facilityShell, formatMoney, getItem, getSpecies, itemImg, makeImg, monName, monSprite, renderMoveLearnModal,
 } from './menus.mjs';
@@ -56,6 +58,9 @@ ${R} .pk-svc-name { display: flex; flex-wrap: wrap; gap: 8px; }
 ${R} .pk-svc-name input { flex: 1 1 160px; min-width: 0; min-height: 44px; padding: 4px 10px; border: 2px solid #314a62; border-radius: 4px; background: #fff; color: #283038; font: inherit; font-size: 16px; }
 ${R} .pk-svc-mon { display: grid; justify-items: center; gap: 4px; padding: 10px; border: 2px solid #acbdc5; background: #fff; color: #283038; }
 ${R} .pk-svc-mon img { width: 80px; height: 80px; object-fit: contain; image-rendering: pixelated; }
+${R} .pk-svc-dolls { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+${R} .pk-svc-dolls > li { display: grid; justify-items: center; gap: 2px; min-width: 0; padding: 6px 2px; border: 2px solid #acbdc5; background: #fff; color: #283038; font-size: 12px; font-weight: 600; text-align: center; word-break: keep-all; }
+${R} .pk-svc-dolls img { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated; }
 ${R} .pk-svc-number { margin: 0; padding: 8px; border: 2px solid #314a62; background: #fff; color: #283038; font-size: 26px; font-weight: 800; letter-spacing: 8px; text-align: center; font-variant-numeric: tabular-nums; }
 `;
   document.head.appendChild(style);
@@ -69,7 +74,11 @@ export function createTownServicesFeature(ctx) {
   const { db } = ctx;
   const data = () => facilityData(ctx);
   const fill = (text, values) => fillLine(text, values, withJosa);
-  const houseOf = (id) => facilitiesOf(db)?.houses.find((h) => h.id === id) || null;
+  /** A line of the story's own kind: `{player}`, `{species}`, `{move}` with the particles behind them. */
+  const tale = (text, values = null) => formatStoryText(text, ctx.rs(), db, values);
+  const linesOf = (house) => houseLines(data(), ctx.rs(), house).map((t) => tale(t));
+  const tutorsOf = (id) => (facilitiesOf(db)?.tutors || []).filter((t) => (t.group || t.id) === id);
+  const houseOf = (id) => facilitiesOf(db)?.houses?.find((h) => h.id === id) || null;
   const saved = () => {
     ctx.persist();
     ctx.updateHeader();
@@ -100,6 +109,19 @@ export function createTownServicesFeature(ctx) {
     row.append(ptButton('다음', { tone: 'main', dataset: { pkService: 'next' }, onClick: () => { at += 1; step(); } }));
     step();
     return at >= pages.length - 1 ? null : row;
+  }
+
+  /** `talk` with the names filled in, put on the screen; `onEnd` comes once the last page is there, a single page too. */
+  function tell(shell, pages, onEnd = null, values = null) {
+    let shown = false;
+    let ended = false;
+    const row = talk(shell, pages.map((t) => tale(t, values)), () => {
+      if (shown) onEnd?.();
+      ended = true;
+    });
+    shell.show(row);
+    shown = true;
+    if (ended) onEnd?.();
   }
 
   /* ---------------- shops ---------------- */
@@ -239,8 +261,9 @@ export function createTownServicesFeature(ctx) {
 
   function openPrizes(got = null) {
     const rs = ctx.rs();
+    const levels = [...new Set(cornerPrizes(data(), rs, SHARED()).filter((p) => p.key).map((p) => p.level))];
     const coin = ptCoin(`${coinsOf(rs).toLocaleString('ko-KR')} 코인`, { dataset: { pkCornerCoins: '1' } });
-    const shell = counter({ name: 'corner-prizes', title: '포켓몬 경품', subtitle: data().gameCorner.placeKo, who: ['trainers/clerk.png', '경품 교환원'], line: got || '모은 코인을 포켓몬과 바꿔 드려요! 레벨은 모두 15예요.', money: false, coins: [coin] });
+    const shell = counter({ name: 'corner-prizes', title: '포켓몬 경품', subtitle: data().gameCorner.placeKo, who: ['trainers/clerk.png', '경품 교환원'], line: got || `모은 코인을 포켓몬과 바꿔 드려요!${levels.length === 1 ? ` 레벨은 모두 ${levels[0]}예요.` : ''}`, money: false, coins: [coin] });
     const pane = shopPane({
       label: '경품', empty: '', single: true, verb: '바꾼다', short: '코인이 모자라요', price: (n) => `${n.toLocaleString('ko-KR')} 코인`,
       onTrade: (entry, qty, total, done) => {
@@ -321,7 +344,9 @@ export function createTownServicesFeature(ctx) {
     const shell = counter({ name: 'town-house', title: house.title, who: house.who, money: false, size: 'pk-modal-sm' });
     shell.panel.dataset.pkHouse = house.id;
     const gift = houseGift(data(), rs, house);
-    const rows = [
+    const books = houseBooks(data(), house);
+    const back = () => shell.content.append(ptMenu('할 일', rowsNow()));
+    const rowsNow = () => [
       house.kind === 'radio' ? ['행운의 번호를 맞춰 본다', { dataset: { pkService: 'lucky' }, onClick: () => openLucky(house) }] : null,
       house.kind === 'radio' && !quizDone(rs, house.quiz) ? ['퀴즈에 도전한다', { dataset: { pkService: 'quiz' }, onClick: () => openQuiz(house) }] : null,
       gift ? [gift.labelKo, {
@@ -332,31 +357,60 @@ export function createTownServicesFeature(ctx) {
           shell.show(facGot([itemImg(getItem(db, gift.slug), 40)], `${withJosa(itemNameKo(db, gift.slug), '을', '를')} 받았다!`), talk(shell, [...gift.pages, ...gift.after]));
         },
       }] : null,
-      ...(house.books || []).map((b) => [b.labelKo, { dataset: { pkService: 'book' }, onClick: () => shell.show(talk(shell, b.pages)) }]),
+      house.heal ? [house.heal.labelKo, {
+        dataset: { pkService: 'heal' },
+        onClick: () => {
+          if (!restAt(rs, house)) return;
+          saved(); // kept before it is told
+          tell(shell, house.heal.pages, back);
+        },
+      }] : null,
+      house.dolls ? [house.dolls.labelKo, { dataset: { pkService: 'dolls' }, onClick: () => showDolls(shell, house, back) }] : null,
+      ...books.map((b) => [b.labelKo, {
+        dataset: { pkService: 'book', ...(b.id ? { pkBook: b.id } : {}) },
+        onClick: () => {
+          if (readBook(db, rs, b)) saved();
+          tell(shell, b.pages, back);
+        },
+      }, b.id && bookRead(db, rs, b) ? { tail: '읽음' } : {}]),
       ['그만둔다', { dataset: { pkService: 'leave' }, onClick: leave }],
     ].filter(Boolean);
     let steps = null;
     let menu = null;
-    steps = talk(shell, houseLines(data(), rs, house), () => {
-      menu = ptMenu('할 일', rows);
+    steps = talk(shell, linesOf(house), () => {
+      menu = ptMenu('할 일', rowsNow());
       shell.content.replaceChildren(menu);
     });
     shell.show(steps || menu);
     shell.open();
   }
 
+  /** The dolls on the shelf, one for each entry in the Hall of Fame. */
+  function showDolls(shell, house, back) {
+    const keys = dollsOf(ctx.rs(), house);
+    shell.say(keys.length ? tale(house.dolls.pages[0]) : '진열장이 아직 비어 있다.');
+    shell.show(
+      keys.length ? el('ul', { className: 'pk-svc-dolls', 'aria-label': '인형' }, keys.map((key) => {
+        const sp = getSpecies(db, key);
+        return el('li', { dataset: { pkDoll: key } }, [makeImg(sp.sprites?.box || `pokemon/box/${key}.png`, '', { size: 40, pixel: true }), el('span', { text: sp.nameKo })]);
+      })) : null,
+      el('p', { className: 'pk-fx-note', text: keys.length < house.dolls.keys.length ? '전당등록을 할 때마다 인형이 하나씩 늘어나요.' : '인형이 모두 모였어요!' }),
+    );
+    back();
+  }
+
   function openShop(house) {
-    const lines = houseLines(data(), ctx.rs(), house);
+    const lines = linesOf(house);
     const shell = counter({ name: 'town-house', title: house.title, who: house.who, line: lines.join(' ') });
     shell.panel.dataset.pkHouse = house.id;
-    shell.show(shelf(shell, { items: house.items, priceOf: (slug) => house.prices?.[slug] ?? db.items[slug].buyPrice, thanks: house.bought || '' }));
+    shell.show(shelf(shell, { items: shopItems(data(), ctx.rs(), house), priceOf: (slug) => house.prices?.[slug] ?? db.items[slug].buyPrice, thanks: tale(house.bought || '') }));
     shell.open();
   }
 
   function openNames(house) {
     const rs = ctx.rs();
     const cost = ctx.devOn() ? 0 : db.rules?.pointCosts?.rename ?? 3;
-    const shell = counter({ name: 'town-house', title: house.title, who: house.who, line: houseLines(data(), rs, house).join(' '), money: false });
+    const shell = counter({ name: 'town-house', title: house.title, who: house.who, line: linesOf(house).join(' '), money: false });
     shell.panel.dataset.pkHouse = house.id;
     let paying = false;
     const list = () => facilityPartyPicker(db, rs, {
@@ -403,7 +457,7 @@ export function createTownServicesFeature(ctx) {
   function openFriend(house) {
     const rs = ctx.rs();
     const mon = friendLead(rs);
-    const lines = houseLines(data(), rs, house);
+    const lines = linesOf(house);
     const shell = counter({ name: 'town-house', title: house.title, who: house.who, money: false, size: 'pk-modal-sm' });
     shell.panel.dataset.pkHouse = house.id;
     const rest = mon ? el('div', { className: 'pk-svc-mon' }, [monSprite(db, mon, 'front', 80), el('strong', { text: monName(db, mon) })]) : null;
@@ -415,13 +469,17 @@ export function createTownServicesFeature(ctx) {
   function openRemind(house, line = '') {
     const rs = ctx.rs();
     const SCALE = 'heart-scale';
-    const cost = ctx.devOn() ? 0 : itemUseCost(db, SCALE);
+    const fees = remindFees(house);
+    let fee = feesHeld(rs, house)[0] || fees[0];
+    const feeKo = (f) => `${itemNameKo(db, f.slug)} ${f.qty}개`;
+    const costOf = () => (ctx.devOn() ? 0 : itemUseCost(db, fee.slug));
+    const canFee = () => heldOf(rs, fee.slug) >= fee.qty;
     const shell = counter({ name: 'town-house', title: house.title, who: house.who, money: false });
     shell.panel.dataset.pkHouse = house.id;
     const have = el('p', { className: 'pk-fx-note' });
     const count = () => {
-      have.dataset.pkScales = String(heldOf(rs, SCALE));
-      have.textContent = `가진 ${itemNameKo(db, SCALE)} ${heldOf(rs, SCALE)}개`;
+      have.dataset.pkScales = String(heldOf(rs, fees[0].slug));
+      have.textContent = `가진 ${fees.map((f) => `${itemNameKo(db, f.slug)} ${heldOf(rs, f.slug)}개`).join(' · ')}`;
     };
     const party = () => {
       count();
@@ -430,20 +488,37 @@ export function createTownServicesFeature(ctx) {
           const n = getLearnablePastMoves(db, mon).length;
           return { ok: n > 0, label: isEggMon(mon) ? '알이에요' : n ? `떠올릴 기술 ${n}개` : '떠올릴 기술이 없어요' };
         },
-        onPick: moves,
+        onPick: pay,
       }));
     };
+    /** Two kinds of fee at hand: which one is it to be? */
+    function pay(idx) {
+      const held = feesHeld(rs, house);
+      if (held.length < 2) {
+        fee = held[0] || fees[0];
+        moves(idx);
+        return;
+      }
+      shell.say(house.say.fee);
+      shell.show(have, ptMenu('무엇을 줄까요?', [
+        ...held.map((f) => [feeKo(f), { dataset: { pkFee: f.slug }, onClick: () => { fee = f; moves(idx); } }]),
+        ['돌아간다', { onClick: () => { shell.say(house.say.ask); party(); } }],
+      ]));
+    }
     const teach = async (idx, slug) => {
       const mon = rs.party[idx];
       const finish = async (at) => {
-        const res = await ctx.payItem(SCALE, (r) => remindMove(db, r, { area: 'party', idx }, slug, at));
+        const paid = fee;
+        const res = await ctx.payItem(paid.slug, (r) => (paid.slug === SCALE && paid.qty === 1
+          ? remindMove(db, r, { area: 'party', idx }, slug, at)
+          : remindForFee(db, r, idx, slug, at, paid, getLearnablePastMoves(db, r.party[idx]))));
         if (res?.ok) saved();
-        return res;
+        return res?.ok && paid.paidKo ? { ...res, msg: `${tale(paid.paidKo)} ${res.msg}` } : res;
       };
-      if (mon.moves.length >= 4 && heldOf(rs, SCALE) > 0) {
+      if (mon.moves.length >= 4 && canFee()) {
         // Choosing plays the scene of the new move at once, so a point that is missing is told first.
-        if (!canPay(ctx.api, cost)) {
-          shell.notice(needPointsKo('이 도구를 쓰려면', cost), true);
+        if (!canPay(ctx.api, costOf())) {
+          shell.notice(needPointsKo('이 도구를 쓰려면', costOf()), true);
           return;
         }
         ctx.openModal(renderMoveLearnModal(db, mon, slug, {
@@ -465,15 +540,15 @@ export function createTownServicesFeature(ctx) {
     };
     function moves(idx) {
       const mon = rs.party[idx];
-      shell.say(heldOf(rs, SCALE) ? house.say.move : house.say.poor);
+      shell.say(canFee() ? house.say.move : house.say.poor);
       const pane = shopPane({
-        label: '떠올릴 기술', single: true, verb: '떠올린다', short: '하트비늘이 없어요', price: (n) => `하트비늘 ${n}개${costTag(cost)}`,
+        label: '떠올릴 기술', single: true, verb: '떠올린다', short: `${withJosa(itemNameKo(db, fee.slug), '이', '가')} ${heldOf(rs, fee.slug) ? '모자라요' : '없어요'}`, price: () => `${feeKo(fee)}${costTag(costOf())}`,
         onTrade: (entry, _qty, _total, done) => { done(true); teach(idx, entry.key); },
       });
       pane.set(getLearnablePastMoves(db, mon).map(({ slug, level }) => {
         const move = db.moves[slug];
         return {
-          key: slug, icon: () => discIcon(move.type), name: move.nameKo, unit: 1, count: () => 0, max: () => Math.min(1, heldOf(rs, SCALE)),
+          key: slug, icon: () => discIcon(move.type), name: move.nameKo, unit: 1, count: () => 0, max: () => (canFee() ? 1 : 0),
           badges: () => [ptType(db, move.type), ptCategory(move.category)],
           meta: () => `${level ? `Lv.${level}` : '진화 기술'} · 위력 ${move.power || '-'} · 명중 ${move.accuracy ?? '-'} · PP ${move.pp ?? '-'}`,
           text: String(move.descKo || '').split(' | ')[1] || '', data: { pkRemindMove: slug }, btnData: { pkRemindGo: slug },
@@ -481,7 +556,7 @@ export function createTownServicesFeature(ctx) {
       }));
       shell.show(have, pane.node, el('div', { className: 'pk-fx-acts' }, [ptButton('돌아간다', { onClick: () => { shell.say(house.say.ask); party(); } })]));
     }
-    shell.say(line || (heldOf(rs, SCALE) ? `${house.say.scale} ${house.say.ask}` : houseLines(data(), rs, house).join(' ')));
+    shell.say(line || (feesHeld(rs, house).length ? `${house.say.scale} ${house.say.ask}` : linesOf(house).join(' ')));
     party();
     shell.open();
   }
@@ -544,32 +619,145 @@ export function createTownServicesFeature(ctx) {
     shell.open();
   }
 
+  /* ---------------- move tutors ---------------- */
+
+  /** What the learning of `tutor.move` looks like: the choice of the move to forget, the scene, and what the tutor says to it. */
+  async function teach(shell, tutor, idx, { before = [], after, again }) {
+    const rs = ctx.rs();
+    const mon = rs.party[idx];
+    const values = { species: mon.key, move: tutor.move };
+    const learn = (slot) => {
+      const res = learnFromTutor(db, data(), rs, tutor.id, idx, slot);
+      if (res.ok) saved(); // kept before it is told
+      return res;
+    };
+    const end = (target) => tell(target, after, () => again(target), values);
+    if (mon.moves.length >= 4) {
+      ctx.openModal(renderMoveLearnModal(db, mon, tutor.move, {
+        onReplace: (slot) => {
+          const res = learn(slot);
+          const next = tutorCounter(tutor);
+          if (res.ok) end(next);
+          else {
+            next.say(res.reason);
+            again(next);
+          }
+          next.open();
+        },
+        onSkip: () => openTutor(tutor.group || tutor.id, tutor.say?.no),
+      }));
+      return;
+    }
+    const res = learn(null);
+    if (!res.ok) {
+      shell.notice(res.reason, true);
+      return;
+    }
+    if (before.length) await new Promise((next) => { tell(shell, before, () => shell.content.append(el('div', { className: 'pk-fx-acts' }, [ptButton('배운다', { tone: 'main', dataset: { pkTutor: 'go' }, onClick: next })])), values); });
+    await playLearn(shell.panel, db, mon, { learned: tutor.move });
+    if (shell.backdrop.isConnected) end(shell);
+  }
+
+  const tutorCounter = (tutor) => {
+    const shell = counter({ name: 'move-tutor', title: tutor.label, subtitle: tutor.title, who: tutor.npc, money: false });
+    shell.panel.dataset.pkTutorOf = tutor.group || tutor.id;
+    return shell;
+  };
+  const tutorNote = (text) => el('p', { className: 'pk-fx-note', text: `${text} 이 지방에서 배운 기술 ${taughtMoves(db, ctx.rs()).length}/${data().tutors.length}` });
+  const tutorEnd = (id) => (shell) => shell.content.append(ptMenu('할 일', [
+    ['한 번 더 배운다', { dataset: { pkTutor: 'again' }, onClick: () => openTutor(id) }], ['그만둔다', { dataset: { pkTutor: 'leave' }, onClick: leave }],
+  ]));
+
+  /** A move tutor: free, and as often as wanted. `line` = what is said instead of the greeting. */
+  function openTutor(id, line = '') {
+    const rs = ctx.rs();
+    const all = tutorsOf(id);
+    const [tutor] = all;
+    if (all.length > 1) {
+      openMaster(id, all, line);
+      return;
+    }
+    const { item, qty = 1 } = tutor.need || {};
+    const move = db.moves[tutor.move].nameKo;
+    const shell = tutorCounter(tutor);
+    const again = tutorEnd(id);
+    const choose = () => {
+      shell.say(tale(tutor.say.ask));
+      const party = facilityPartyPicker(db, rs, {
+        check: (mon) => { const why = tutorBlock(db, rs, tutor, mon); return { ok: !why, label: why || '배울 수 있어요' }; },
+        onPick: (idx) => teach(shell, tutor, idx, { after: (rs.playerGender === 'female' && tutor.say.doneF) || tutor.say.done, again }),
+      });
+      shell.show(tutorNote(item ? `${itemNameKo(db, item)} ${qty}개를 건네고 배워요.` : '몇 번이든 무료로 배울 수 있어요.'), party);
+    };
+    const menu = () => shell.content.append(ptMenu('대답', [
+      [`${withJosa(move, '을', '를')} 배운다`, { dataset: { pkTutor: 'yes' }, onClick: choose }],
+      ['그만둔다', { dataset: { pkTutor: 'no' }, onClick: () => { shell.say(tale(tutor.say.no)); shell.show(); again(shell); } }],
+    ]));
+    if (item && heldOf(rs, item) < qty) {
+      shell.say(tale(tutor.say.poor));
+      shell.show(tutorNote(`${itemNameKo(db, item)} ${qty}개가 있으면 ${withJosa(move, '을', '를')} 배울 수 있어요.`));
+    } else tell(shell, line ? [line] : tutor.say.teach, menu);
+    shell.open();
+  }
+
+  /** The one who looks at the Pokémon in front, and has one move for each of three. */
+  function openMaster(id, all, line) {
+    const rs = ctx.rs();
+    const { say } = all.find((t) => t.say);
+    const lead = rs.party?.[0] || null;
+    const tutor = all.find((t) => t.need.lead === String(lead?.key)) || null;
+    const why = tutor ? tutorBlock(db, rs, tutor, lead) : '';
+    const shell = tutorCounter(all[0]);
+    const values = { species: lead?.key, move: tutor?.move };
+    if (tutor && (lead.moves || []).some((m) => m.slug === tutor.move)) tell(shell, say.known);
+    else if (!tutor || why) {
+      const names = all.map((t) => getSpecies(db, t.need.lead).nameKo).join(' · ');
+      const hint = tutorNote(`${names} 가운데 하나를 맨 앞에 두고 친밀도를 ${all[0].need.happiness}까지 올리면 배울 수 있어요.${why ? ` 지금은 ${why}.` : ''}`);
+      tell(shell, [say.hello[0], say.other], () => shell.content.append(hint), values);
+    } else {
+      tell(shell, line ? [line] : [...say.hello, ...say.teach], () => shell.content.append(ptMenu('대답', [
+        [`${withJosa(db.moves[tutor.move].nameKo, '을', '를')} 배운다`, { dataset: { pkTutor: 'yes' }, onClick: () => teach(shell, { ...tutor, say }, 0, { before: say.go, after: say.done, again: () => {} }) }],
+        ['그만둔다', { dataset: { pkTutor: 'no' }, onClick: () => tell(shell, [say.no]) }],
+      ])), values);
+    }
+    shell.open();
+  }
+
   const KINDS = { talk: openTalk, radio: openTalk, shop: openShop, name: openNames, friend: openFriend, remind: openRemind, forget: openForget };
 
   return {
     kind: 'townServices',
     /** `dept_store` has a button of its own; here it is the store of this region. */
-    opens: (id) => Boolean(facilitiesOf(db)) && (['dept_store', UNDER, CORNER].includes(id) || Boolean(houseOf(id))),
+    opens(id) {
+      const all = facilitiesOf(db);
+      const own = { dept_store: all?.departmentStore, [UNDER]: all?.undergroundPath, [CORNER]: all?.gameCorner };
+      return Boolean(own[id] || (all && (houseOf(id) || tutorsOf(id).length)));
+    },
     open(id) {
       if (ctx.isBusy()) return;
       if (id === 'dept_store') openStore();
       else if (id === UNDER) openUnderground();
       else if (id === CORNER) openPrizes();
-      else {
-        const house = houseOf(id);
-        KINDS[house.kind](house);
-      }
+      else if (houseOf(id)) KINDS[houseOf(id).kind](houseOf(id));
+      else openTutor(id);
     },
     quick(rs) {
       const all = data();
       if (!all) return [];
-      const under = { id: UNDER, label: all.undergroundPath.placeKo, sub: '미용실 · 한방약 · 할인도구점' };
-      const town = ctx.townHere(rs)?.id;
-      if (!town) return !rs.currentFlyId && rs.stageId === all.undergroundPath.stageId ? [under] : [];
+      // Not every region has a passage or prizes of its own.
+      const { undergroundPath: path, gameCorner: corner } = all;
+      const under = path?.placeKo ? [{ id: UNDER, label: path.placeKo, sub: '미용실 · 한방약 · 할인도구점' }] : [];
+      const town = ctx.townHere(rs)?.id || null;
+      const stage = rs.currentFlyId ? null : rs.stageId;
+      const seen = new Set();
+      const tutors = tutorsAt(all, rs, [town, stage].filter(Boolean)).filter((t) => !seen.has(t.group || t.id) && seen.add(t.group || t.id));
       return [
-        ...all.houses.filter((h) => h.town === town).map((h) => ({ id: h.id, label: `${h.label}${houseGift(all, rs, h) ? ' · 선물' : ''}`, sub: h.sub })),
-        ...(town === all.undergroundPath.town ? [under] : []),
-        ...(town === all.gameCorner.town && hasCoinCase(rs) ? [{ id: CORNER, label: '포켓몬 경품', sub: '게임코너 코인 교환' }] : []),
+        ...housesAt(all, { town, stage }).map((h) => ({ id: h.id, label: `${h.label}${houseGift(all, rs, h) ? ' · 선물' : ''}`, sub: h.sub })),
+        ...((town ? path?.town === town : path?.stageId && path.stageId === stage) ? under : []),
+        ...(town && corner?.town === town && hasCoinCase(rs) ? [{ id: CORNER, label: '포켓몬 경품', sub: '게임코너 코인 교환' }] : []),
+        // A window of the game itself whose door is on this road (`elsewhere[].at`).
+        ...(all.elsewhere || []).filter((e) => e.at && e.at === stage).map(({ id }) => ({ id, ...facilityMeta(id) })),
+        ...tutors.map((t) => ({ id: t.group || t.id, label: t.label, sub: t.group ? '궁극의 기술' : `기술가르침 · ${db.moves[t.move].nameKo}` })),
       ];
     },
   };
