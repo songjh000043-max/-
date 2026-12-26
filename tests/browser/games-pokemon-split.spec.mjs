@@ -6,6 +6,7 @@ import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { STORY_REV, createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
+import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
 import * as P from '../../public/v2/games/pokemon/engine/people.mjs';
 
 const json = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
@@ -345,3 +346,15 @@ for (const [width, height] of [[1280, 800], [390, 664]]) {
     expect(errors).toEqual([]);
   });
 }
+
+test('새로 시작한 저장은 지금 판의 번호로 적힌다: regions.json의 storyRev가 옮기기와 같아야 다음에 열 때 다시 옮겨지지 않는다', () => {
+  expect(json('regions').find((r) => r.id === 'sinnoh').storyRev).toBe(STORY_REV);
+});
+
+test('안내는 방향을 한 번만 말한다: `210번도로 남쪽`에서 동쪽은 `210번도로 동쪽 215번도로`', () => {
+  for (const s of db.story.stages) {
+    const rs = save('ch17_e4_aaron', s.id);
+    const said = journeyGuide(db, rs, now(rs));
+    expect(said, s.id).not.toMatch(/[동서남북]쪽 [동서남북]{1,2}쪽/);
+  }
+});

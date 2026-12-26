@@ -97,7 +97,8 @@ test('성도: 이야기를 앞질러 갈 수 있는 문은 제때가 정해진 �
 test('신오: 이야기를 앞질러 갈 수 있는 문은 제때가 정해진 도로(storyAfter)뿐이다', () => {
   // Known and left as they are: Sandgem Town before Mom is seen again at home (only her lines are missed), and after the Champion
   // the rematch with Cynthia before the rival's battle at the Survival Area (which is gone then).
-  expect(ahead(sinnoh)).toEqual({ roads: ['rt_route_205'], skips: [['ch01_sandgem_lab', ['ch01_home_rest']], ['pg_cynthia_rematch', ['pg_survival_rival']]] });
+  // Route 204 up to the Ravaged Path lies open from Jubilife City before the first badge, like in the original.
+  expect(ahead(sinnoh)).toEqual({ roads: ['ch03_route_204_south', 'rt_route_205'], skips: [['ch01_sandgem_lab', ['ch01_home_rest']], ['pg_cynthia_rematch', ['pg_survival_rival']]] });
 });
 
 test('배지 4 직후 42번도로를 먼저 끝내도 이야기는 38번도로에서 이어져 배지 8까지 간다', () => {
