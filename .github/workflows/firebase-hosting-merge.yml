@@ -6,6 +6,12 @@ on:
     paths-ignore:
       - '**.md'
   workflow_dispatch:
+    inputs:
+      force:
+        description: 'Force deploy even if live is newer'
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -15,44 +21,33 @@ jobs:
       fast: ${{ steps.fast.outputs.fast }}
     steps:
       - uses: actions/checkout@v4
-      # Fast path: a push whose last commit message has [fast] goes live right after this job,
-      # without waiting for the browser suite (that still runs and reports). Pushes that touch
-      # data/sync code or Firestore rules always take the full path, whatever the message says.
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # Fast path: compares against the LIVE deployed.json sha (never github.event.before).
+      # Pushes touching rules, workflow/scripts, sw.js/index.html logic, sync/cloud, or game saves always take the full path.
       - name: Decide fast or full deploy
         id: fast
         env:
           MSG: ${{ github.event.head_commit.message }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          fast=false
-          if [ "${{ github.event_name }}" = push ] && printf '%s' "$MSG" | grep -qF '[fast]'; then
-            if [ -n "$BEFORE" ] && ! echo "$BEFORE" | grep -qE '^0+$' && git fetch --quiet --depth=1 origin "$BEFORE" 2>/dev/null; then
-              if git diff --name-only "$BEFORE" HEAD | grep -qE '^(firestore\.rules|firestore\.indexes\.json|public/v2/(model|account|remote|storage|shared)\.mjs)$'; then
-                echo "::notice::[fast] ignored: data/sync files changed — full test run before deploy"
-              else
-                fast=true
-              fi
-            fi
-          fi
-          echo "fast=$fast" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
+        run: node scripts/ci/check-fast.mjs
       - run: npm install --no-audit --no-fund
       - run: npm run build
       - name: Verify source and data model
         run: |
-          for f in public/*.js; do node --check "$f" || exit 1; done
-          find public/v2 -name '*.mjs' -not -path '*/vendor/*' -exec node --check {} \;
+          find public -maxdepth 1 -name '*.js' -print0 | xargs -0 -n1 -P4 node --check
+          find public/v2 -name '*.mjs' -not -path '*/vendor/*' -print0 | xargs -0 -n1 -P4 node --check
           npm test
 
-  # The browser suite is split across parallel runners; deploy waits for every shard.
-  browser:
+  # Site E2E split into 5 balanced shards (v2.spec.mjs is --fully-parallel).
+  browser_site:
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,9 +55,9 @@ jobs:
           node-version: '22'
       - run: npm install --no-audit --no-fund
       - run: npm run build
-      - name: Browser UI regression tests (shard ${{ matrix.shard }}/4)
+      - name: Browser UI regression tests — site (shard ${{ matrix.shard }}/5)
         run: |
-          ARGS="--reporter=line --fully-parallel --workers=1 --retries=1 --shard=${{ matrix.shard }}/4"
+          ARGS="v2.spec.mjs --reporter=line --fully-parallel --workers=1 --retries=1 --shard=${{ matrix.shard }}/5"
           if command -v google-chrome >/dev/null 2>&1; then
             PW_CHANNEL=chrome npx playwright test $ARGS
           else
@@ -72,17 +67,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: browser-failure-shard-${{ matrix.shard }}
+          name: browser-failure-site-${{ matrix.shard }}
           path: test-results/
 
-  # [fast] pushes: hosting only (never Firestore rules), as soon as verify passes.
-  fast_deploy:
-    needs: verify
-    if: needs.verify.outputs.fast == 'true'
+  # Game E2E split into 7 duration-weighted shards via scripts/ci/shard.mjs.
+  browser_game:
     runs-on: ubuntu-latest
-    concurrency:
-      group: daily-cards-production
-      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -90,7 +84,50 @@ jobs:
           node-version: '22'
       - run: npm install --no-audit --no-fund
       - run: npm run build
+      - name: Browser UI regression tests — game (shard ${{ matrix.shard }}/7)
+        run: |
+          files=$(node scripts/ci/shard.mjs ${{ matrix.shard }} 7)
+          ARGS="$files --reporter=line --fully-parallel --workers=1 --retries=1"
+          if command -v google-chrome >/dev/null 2>&1; then
+            PW_CHANNEL=chrome npx playwright test $ARGS
+          else
+            npx playwright install chromium
+            npx playwright test $ARGS
+          fi
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-failure-game-${{ matrix.shard }}
+          path: test-results/
+
+  # [fast] pushes: hosting only (never Firestore rules), guarded against overwriting newer live releases.
+  fast_deploy:
+    needs: [verify]
+    if: needs.verify.outputs.fast == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: daily-cards-production
+      queue: max
+    steps:
+      - uses: actions/checkout@v4
+      - name: Guard against older release overwrite
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_DEPLOY: ${{ inputs.force || 'false' }}
+        run: bash scripts/ci/guard.sh
+      - uses: actions/setup-node@v4
+        if: steps.guard.outputs.go == 'true'
+        with:
+          node-version: '22'
+      - if: steps.guard.outputs.go == 'true'
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+          # Browser suite has not passed on this commit yet, so keep previous testedSha.
+          jq -n --arg sha "$GITHUB_SHA" --arg t "${{ steps.guard.outputs.tested }}" '{sha:$sha,testedSha:$t}' > public/v2/deployed.json
       - uses: FirebaseExtended/action-hosting-deploy@v0
+        if: steps.guard.outputs.go == 'true'
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DAILY_CARDS_8FE0B }}
@@ -98,41 +135,52 @@ jobs:
           projectId: daily-cards-8fe0b
 
   build_and_deploy:
-    needs: [verify, browser]
+    needs: [verify, browser_site, browser_game]
     if: needs.verify.outputs.fast != 'true'
     runs-on: ubuntu-latest
-    # Only deploys are serialized. A newer push replaces a deploy that is still waiting,
-    # so the latest commit always ends up live; a running deploy is never cancelled.
     concurrency:
       group: daily-cards-production
-      cancel-in-progress: false
+      queue: max
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Guard against older release overwrite
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_DEPLOY: ${{ inputs.force || 'false' }}
+        run: bash scripts/ci/guard.sh
       - uses: actions/setup-node@v4
+        if: steps.guard.outputs.go == 'true'
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
-      - run: npm run build
-      - name: Detect Firestore rules/index changes
-        id: rules
-        env:
-          BEFORE: ${{ github.event.before }}
+      - if: steps.guard.outputs.go == 'true'
         run: |
-          if [ -n "$BEFORE" ] && ! echo "$BEFORE" | grep -qE '^0+$' && git fetch --quiet --depth=1 origin "$BEFORE" 2>/dev/null \
-             && git diff --quiet "$BEFORE" HEAD -- firestore.rules firestore.indexes.json; then
+          npm install --no-audit --no-fund
+          npm run build
+          jq -n --arg sha "$GITHUB_SHA" --arg t "$GITHUB_SHA" '{sha:$sha,testedSha:$t}' > public/v2/deployed.json
+      - name: Detect Firestore rules/index changes since live release
+        id: rules
+        if: steps.guard.outputs.go == 'true'
+        env:
+          LIVE: ${{ steps.guard.outputs.live }}
+        run: |
+          if [ -n "$LIVE" ] && git diff --quiet "$LIVE" HEAD -- firestore.rules firestore.indexes.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Authenticate to deploy Firestore rules
-        if: steps.rules.outputs.changed == 'true'
+        if: steps.guard.outputs.go == 'true' && steps.rules.outputs.changed == 'true'
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DAILY_CARDS_8FE0B }}
       - name: Deploy compatible Firestore rules and indexes before hosting
-        if: steps.rules.outputs.changed == 'true'
+        if: steps.guard.outputs.go == 'true' && steps.rules.outputs.changed == 'true'
         run: npx --yes firebase-tools@15.38.1 deploy --only firestore:rules,firestore:indexes --project daily-cards-8fe0b --non-interactive
       - uses: FirebaseExtended/action-hosting-deploy@v0
+        if: steps.guard.outputs.go == 'true'
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DAILY_CARDS_8FE0B }}
