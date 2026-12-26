@@ -1,0 +1,42 @@
+import { test, expect } from '@playwright/test';
+import { gameData } from './games-kit.mjs';
+
+const { stages } = gameData('kanto_story');
+const stage = (id) => stages.find((s) => s.id === id);
+const slugs = (list) => (list || []).map((i) => i.slug);
+
+test('관동 첫 장면은 성별과 이름을 묻고 확인한 뒤 태초마을로 나간다', () => {
+  const { dialogues } = stage('kt01_pallet_town');
+  expect(dialogues.filter((l) => l.ask).map((l) => l.ask)).toEqual(['gender', 'playerName']);
+  const asked = dialogues.findIndex((l) => l.ask === 'playerName');
+  expect(dialogues[asked + 1].choices.map((c) => c.back)).toEqual([undefined, 2]);
+  expect(dialogues.filter((l) => l.sceneCut).map((l) => l.sceneCut)).toEqual(['태초마을\n우리 집', '태초마을\n마을 어귀']);
+  for (const equals of ['male', 'female']) expect(dialogues.some((l) => l.speaker === 'mom' && l.when?.equals === equals)).toBe(true);
+});
+
+test('연구소에서 그린은 내가 고르지 않은 상성 좋은 스타팅으로 겨룬다', () => {
+  const { starterRival, scenes } = stage('kt01_oaks_lab');
+  const first = Object.fromEntries(Object.entries(starterRival).map(([k, r]) => [k, r.party.map((m) => [m.key, m.level])]));
+  expect(first).toEqual({ bulbasaur: [['4', 5]], charmander: [['7', 5]], squirtle: [['1', 5]] });
+  for (const k of ['rival', 'rivalWon', 'rivalLost']) expect(scenes[k].length).toBeGreaterThan(0);
+});
+
+test('전해줄물건을 맡아 오박사님께 건네면 몬스터볼 5개와 타운맵을 받는다', () => {
+  expect(slugs(stage('kt01_viridian_city').rewardItems)).toEqual(['oaks-parcel']);
+  const parcel = stage('kt01_oaks_parcel');
+  expect(slugs(parcel.consumeItems)).toEqual(['oaks-parcel']);
+  expect(parcel.rewardItems).toEqual([{ slug: 'poke-ball', qty: 5 }, { slug: 'town-map', qty: 1 }]);
+  expect(parcel.unlockMartTier).toBe(1);
+});
+
+test('달맞이산 화석은 고른 하나만 받고 두 고르기는 서로 오갈 수 있다', () => {
+  const { afterDialogues, variants } = stage('kt03_mt_moon');
+  const picks = afterDialogues.filter((l) => l.choices);
+  expect(picks.map((l) => l.choices[0].set.value)).toEqual(['140', '138']);
+  expect(picks[1].choices[1].back).toBe(1);
+  expect(picks[1].when).toEqual({ path: 'kanto.fossil', not: '140' });
+  expect(variants.by).toBe('kanto.fossil');
+  expect(slugs(variants.map['138'].rewardItems)).toEqual(['helix-fossil']);
+  expect(slugs(variants.map['140'].rewardItems)).toEqual(['dome-fossil']);
+  expect(variants.map.default.rewardItems).toEqual([]);
+});

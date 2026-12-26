@@ -4044,9 +4044,327 @@
   "waterfall": "얼음폭포동굴의 폭포를 오를"
  },
  "routeItems": {},
- "leads": [],
+ "leads": [
+  {
+   "stageId": "krt_zapdos",
+   "mapId": "POWER_PLANT",
+   "titleKo": "무인발전소",
+   "kind": "legend",
+   "hintKo": "버려진 발전소에서 번개가 친다고 한다.",
+   "lockReasonKo": "발전소 안을 모두 살펴보면 열려요",
+   "need": {
+    "stages": [
+     "krt_power_plant"
+    ]
+   },
+   "from": "krt_power_plant",
+   "placeKo": "무인발전소 안쪽",
+   "early": true,
+   "atPlace": true
+  },
+  {
+   "stageId": "krt_articuno",
+   "mapId": "SEAFOAM_ISLANDS",
+   "titleKo": "쌍둥이섬",
+   "kind": "legend",
+   "hintKo": "얼음 동굴 깊은 곳에서 푸른 날개가 보였다고 한다.",
+   "lockReasonKo": "쌍둥이섬을 지나면 열려요",
+   "need": {
+    "stages": [
+     "kt11_seafoam_islands"
+    ],
+    "hm": [
+     "strength",
+     "surf"
+    ]
+   },
+   "from": "kt11_seafoam_islands",
+   "placeKo": "쌍둥이섬 가장 깊은 곳",
+   "early": true,
+   "atPlace": true
+  },
+  {
+   "stageId": "krt_moltres",
+   "mapId": "MT_EMBER",
+   "titleKo": "등불산",
+   "kind": "legend",
+   "hintKo": "산꼭대기가 밤에도 붉게 빛난다고 한다.",
+   "lockReasonKo": "등불산의 산길을 오르면 열려요",
+   "need": {
+    "stages": [
+     "krt_mt_ember"
+    ],
+    "hm": [
+     "strength"
+    ]
+   },
+   "from": "krt_mt_ember",
+   "placeKo": "등불산 정상",
+   "early": true,
+   "atPlace": true
+  },
+  {
+   "stageId": "kpg_selphy",
+   "mapId": "LOST_CAVE",
+   "titleKo": "돌아올 수 없는 굴",
+   "kind": "event",
+   "hintKo": "호화리조트의 아가씨가 굴에서 돌아오지 않는다고 한다.",
+   "lockReasonKo": "돌아올 수 없는 굴을 지나면 열려요",
+   "need": {
+    "stages": [
+     "kpg_rainbow_pass",
+     "kpg_lost_cave"
+    ]
+   },
+   "from": "kpg_lost_cave",
+   "placeKo": "돌아올 수 없는 굴 가장 안쪽"
+  },
+  {
+   "stageId": "kpg_tanoby_key",
+   "mapId": "TANOBY_KEY",
+   "titleKo": "칠보협곡",
+   "kind": "event",
+   "hintKo": "협곡의 동굴에 바위를 기다리는 자리가 있다고 한다.",
+   "lockReasonKo": "칠보협곡을 지나면 열려요",
+   "need": {
+    "stages": [
+     "kpg_rainbow_pass",
+     "kpg_sevault_canyon"
+    ],
+    "hm": [
+     "strength"
+    ]
+   },
+   "from": "kpg_sevault_canyon",
+   "placeKo": "칠보협곡의 동굴"
+  },
+  {
+   "stageId": "kpg_mewtwo",
+   "mapId": "CERULEAN_CAVE",
+   "titleKo": "블루시티동굴",
+   "kind": "legend",
+   "hintKo": "동굴 깊은 곳에 무서운 포켓몬이 있다고 한다.",
+   "lockReasonKo": "블루시티동굴을 살펴보면 열려요",
+   "need": {
+    "stages": [
+     "kpg_cerulean_cave"
+    ],
+    "hm": [
+     "surf"
+    ]
+   },
+   "from": "kpg_cerulean_cave",
+   "placeKo": "블루시티동굴 가장 깊은 곳",
+   "atPlace": true
+  },
+  {
+   "stageId": "kpg_mansion_journal",
+   "mapId": "POKEMON_MANSION",
+   "titleKo": "포켓몬저택",
+   "kind": "event",
+   "hintKo": "불탄 저택에서 책장 넘기는 소리가 난다고 한다.",
+   "lockReasonKo": "관동도감 150종을 잡고 강해진 포켓몬리그를 이기면 열려요",
+   "need": {
+    "stages": [
+     "kpg_league_rematch"
+    ],
+    "rule": "kantoDexCaught150"
+   },
+   "from": "kt11_pokemon_mansion",
+   "placeKo": "포켓몬저택 서재"
+  },
+  {
+   "stageId": "kpg_mew",
+   "mapId": "POKEMON_MANSION",
+   "titleKo": "포켓몬저택",
+   "kind": "legend",
+   "hintKo": "저택 안뜰에서 무언가 장난을 친다고 한다.",
+   "lockReasonKo": "저택의 일지 네 장을 모두 읽으면 열려요",
+   "need": {
+    "stages": [
+     "kpg_mansion_journal"
+    ]
+   },
+   "from": "kt11_pokemon_mansion",
+   "placeKo": "포켓몬저택 안뜰",
+   "atPlace": true
+  }
+ ],
  "questItems": {},
- "gifts": [],
+ "gifts": [
+  {
+   "id": "magikarp",
+   "key": "129",
+   "placeKo": "4번도로 포켓몬센터",
+   "giverKo": "잉어킹 장수 아저씨",
+   "facility": "magikarp_man",
+   "level": 5,
+   "after": "kt03_route_4_west",
+   "price": 500,
+   "titleKo": "잉어킹 장수 아저씨",
+   "offerKo": "비밀의 포켓몬 잉어킹이 무려 단돈 500원! 어때? 사겠니?",
+   "thanksKo": "아 참 포켓몬의 반품은 사절이란다",
+   "source": "frlg:2786·frlg:2792",
+   "sprite": "trainers/pokefan_male.png"
+  },
+  {
+   "id": "eevee",
+   "key": "133",
+   "placeKo": "무지개맨션 옥상",
+   "giverKo": "무지개맨션 옥상방",
+   "facility": "mansion_roof",
+   "level": 25,
+   "after": "kt07_celadon_city",
+   "titleKo": "무지개맨션 옥상방",
+   "offerKo": "책상 위의 몬스터볼에 이브이가 들어 있다! 데려갈까?",
+   "thanksKo": "꼭! 많은 포켓몬과의 만남을 즐겨 주게나!",
+   "adapted": true,
+   "source": "frlg:2384·frlg:2383",
+   "sprite": "trainers/pokefan_male.png"
+  },
+  {
+   "id": "lapras",
+   "key": "131",
+   "placeKo": "실프주식회사",
+   "giverKo": "실프 사원",
+   "stageId": "kt09_silph_co",
+   "level": 25,
+   "source": "frlg:333·frlg:334"
+  },
+  {
+   "id": "hitmonlee",
+   "key": "106",
+   "placeKo": "격투 도장",
+   "giverKo": "태권도 대왕",
+   "stageId": "krt_fighting_dojo",
+   "level": 25,
+   "when": {
+    "path": "kanto.dojo",
+    "equals": "106"
+   },
+   "source": "frlg:2682"
+  },
+  {
+   "id": "hitmonchan",
+   "key": "107",
+   "placeKo": "격투 도장",
+   "giverKo": "태권도 대왕",
+   "stageId": "krt_fighting_dojo",
+   "level": 25,
+   "when": {
+    "path": "kanto.dojo",
+    "equals": "107"
+   },
+   "source": "frlg:2684"
+  },
+  {
+   "id": "fossil_omanyte",
+   "key": "138",
+   "placeKo": "홍련랩 실험실",
+   "giverKo": "화석 박사",
+   "facility": "fossil_lab",
+   "level": 5,
+   "after": "kt11_cinnabar_island",
+   "need": {
+    "item": "helix-fossil"
+   },
+   "titleKo": "홍련랩 실험실",
+   "offerKo": "내가 만든 화석재생머신으로 이걸! 되살려 보이겠네!",
+   "thanksKo": "늦었군!",
+   "source": "frlg:2630·frlg:2627",
+   "sprite": "trainers/scientist.png"
+  },
+  {
+   "id": "fossil_kabuto",
+   "key": "140",
+   "placeKo": "홍련랩 실험실",
+   "giverKo": "화석 박사",
+   "facility": "fossil_lab",
+   "level": 5,
+   "after": "kt11_cinnabar_island",
+   "need": {
+    "item": "dome-fossil"
+   },
+   "titleKo": "홍련랩 실험실",
+   "offerKo": "내가 만든 화석재생머신으로 이걸! 되살려 보이겠네!",
+   "thanksKo": "늦었군!",
+   "source": "frlg:2630·frlg:2627",
+   "sprite": "trainers/scientist.png"
+  },
+  {
+   "id": "fossil_aerodactyl",
+   "key": "142",
+   "placeKo": "홍련랩 실험실",
+   "giverKo": "화석 박사",
+   "facility": "fossil_lab",
+   "level": 5,
+   "after": "kt11_cinnabar_island",
+   "need": {
+    "item": "old-amber"
+   },
+   "titleKo": "홍련랩 실험실",
+   "offerKo": "내가 만든 화석재생머신으로 이걸! 되살려 보이겠네!",
+   "thanksKo": "늦었군!",
+   "source": "frlg:2630·frlg:2627",
+   "sprite": "trainers/scientist.png"
+  },
+  {
+   "id": "togepi_egg",
+   "key": "175",
+   "placeKo": "물의 미로",
+   "giverKo": "여행하는 신사",
+   "facility": "togepi_gentleman",
+   "egg": true,
+   "after": "kpg_water_labyrinth",
+   "need": {
+    "happiness": 255
+   },
+   "titleKo": "여행하는 신사",
+   "offerKo": "오오 포켓몬을 아주 소중히 여기고 있구나",
+   "thanksKo": "내가 여행하는 도중에 손에 넣은 알이란다",
+   "source": "frlg:1749·frlg:1753",
+   "sprite": "trainers/gentleman.png"
+  },
+  {
+   "id": "starter_rest_bulbasaur",
+   "key": "1",
+   "placeKo": "오박사님 연구소",
+   "giverKo": "오박사",
+   "stageId": "kpg_national_dex",
+   "level": 5,
+   "when": {
+    "path": "starterSlug",
+    "not": "bulbasaur"
+   },
+   "source": null
+  },
+  {
+   "id": "starter_rest_charmander",
+   "key": "4",
+   "placeKo": "오박사님 연구소",
+   "giverKo": "오박사",
+   "stageId": "kpg_national_dex",
+   "level": 5,
+   "when": {
+    "path": "starterSlug",
+    "not": "charmander"
+   },
+   "source": null
+  },
+  {
+   "id": "starter_rest_squirtle",
+   "key": "7",
+   "placeKo": "오박사님 연구소",
+   "giverKo": "오박사",
+   "stageId": "kpg_national_dex",
+   "level": 5,
+   "when": {
+    "path": "starterSlug",
+    "not": "squirtle"
+   },
+   "source": null
+  }
+ ],
  "sceneOf": {
   "kt01_oaks_lab": "kt01_pallet_town",
   "kt01_oaks_parcel": "kt01_pallet_town",
@@ -4098,7 +4416,966 @@
   "kpg_mansion_journal": "kt11_pokemon_mansion",
   "kpg_mew": "kt11_pokemon_mansion"
  },
- "people": [],
+ "people": [
+  {
+   "id": "route1_clerk",
+   "at": "kt01_route_1",
+   "placeKo": "1번도로 길가",
+   "nameKo": "프렌들리숍 점원",
+   "sprite": "trainers/clerk.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "potion",
+     "qty": 1
+    }
+   ],
+   "lineKo": "편리한 도구 가게이니 상록시티에서 꼭 들러 주세요! 그렇지! 견본을 드릴게요 ...받으세요!",
+   "afterKo": "포켓몬을 잡는 몬스터볼을 살 때도 숍으로 와 주세요!",
+   "source": "frlg:1063·frlg:1064"
+  },
+  {
+   "id": "museum_amber",
+   "at": "pewter",
+   "placeKo": "과학 박물관 뒷문",
+   "nameKo": "박물관 연구원",
+   "sprite": "trainers/scientist.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "old-amber",
+     "qty": 1
+    }
+   ],
+   "need": {
+    "hm": [
+     "cut"
+    ]
+   },
+   "waitKo": "뒷문 앞의 가느다란 나무를 풀베기로 베면 만날 수 있을 것 같다.",
+   "lineKo": "조사해 줬으면 해!",
+   "afterKo": "...쉿! 호박을 잘 부탁해!",
+   "source": "frlg:2100·frlg:2102"
+  },
+  {
+   "id": "cerulean_bike",
+   "at": "cerulean",
+   "placeKo": "미라클사이클",
+   "nameKo": "미라클사이클 주인",
+   "sprite": "trainers/clerk.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "bicycle",
+     "qty": 1
+    }
+   ],
+   "own": "bicycle",
+   "need": {
+    "item": "bike-voucher"
+   },
+   "waitKo": "네 네! 어서 오세요! 여기는 미라클 자전거 가게! 좋은 물건이 있어요! 사 가시겠어요?",
+   "lineKo": "앗 그것은...! 자전거 교환권!",
+   "afterKo": "여어 안녕하세요! 자전거 타는 느낌은 어떠신가요?",
+   "source": "frlg:2184·frlg:2186·frlg:2189"
+  },
+  {
+   "id": "vermilion_seeker",
+   "at": "vermilion",
+   "placeKo": "포켓몬센터",
+   "nameKo": "아주머니",
+   "sprite": "trainers/pokefan_female.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "vs-seeker",
+     "qty": 1
+    }
+   ],
+   "own": "vs-seeker",
+   "lineKo": "나는 여러 트레이너와 몇 번이고 싸우고 싶어서 이걸 나눠 주고 있단다",
+   "afterKo": "그걸 사용하면 다시 한번 승부하고 싶어 하는 트레이너를 찾을 수 있어! 충전해서 사용해!",
+   "source": "frlg:2261·frlg:2262"
+  },
+  {
+   "id": "vermilion_rod",
+   "at": "vermilion",
+   "placeKo": "낚시아저씨의 집",
+   "nameKo": "낚시아저씨",
+   "sprite": "trainers/fisherman.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "old-rod",
+     "qty": 1
+    }
+   ],
+   "own": "old-rod",
+   "lineKo": "이걸 줄 테니 자네도 마음껏 낚게나!",
+   "afterKo": "낚시야말로 최고의 로망이지!",
+   "source": "frlg:2252·frlg:2254"
+  },
+  {
+   "id": "vermilion_voucher",
+   "at": "vermilion",
+   "placeKo": "포켓몬애호가클럽",
+   "nameKo": "회장",
+   "sprite": "trainers/gentleman.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "bike-voucher",
+     "qty": 1
+    }
+   ],
+   "own": "bike-voucher",
+   "lineKo": "나의 포켓몬 자랑을 얌전히 들어 준 보답으로 ...이건 내 마음일세!",
+   "afterKo": "그 교환권을 블루시티의 미라클사이클에 가져가면 공짜로 자전거를 받을 수 있네!",
+   "source": "frlg:2271·frlg:2273"
+  },
+  {
+   "id": "aide_everstone",
+   "at": "kt06_route_10_north",
+   "placeKo": "10번도로 포켓몬센터",
+   "nameKo": "오박사의 조수",
+   "sprite": "trainers/scientist.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "everstone",
+     "qty": 1
+    }
+   ],
+   "need": {
+    "caught": 20
+   },
+   "waitKo": "포켓몬을 20종류 잡으면 드리라고 박사님께서 말씀하셨어요",
+   "adapted": true,
+   "lineKo": "...과연! 축하합니다! 그럼 이것을 드리겠습니다!",
+   "afterKo": "포켓몬을 진화시켜도 도감은 늘어나지만...",
+   "source": "frlg:2831·frlg:2834"
+  },
+  {
+   "id": "aide_dowsing_machine",
+   "at": "krt_route_11",
+   "placeKo": "11번도로 관문 2층",
+   "nameKo": "오박사의 조수",
+   "sprite": "trainers/scientist.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "dowsing-machine",
+     "qty": 1
+    }
+   ],
+   "need": {
+    "caught": 30
+   },
+   "waitKo": "포켓몬을 30종류 잡으면 드리라고 박사님께서 말씀하셨어요",
+   "adapted": true,
+   "lineKo": "...과연! 축하합니다! 그럼 이것을 드리겠습니다!",
+   "afterKo": "눈에 보이지 않더라도 편리한 도구가 여기저기에 떨어져 있습니다!",
+   "source": "frlg:2838·frlg:2841"
+  },
+  {
+   "id": "aide_amulet_coin",
+   "at": "kt10_route_16",
+   "placeKo": "16번도로 관문 2층",
+   "nameKo": "오박사의 조수",
+   "sprite": "trainers/scientist.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "amulet-coin",
+     "qty": 1
+    }
+   ],
+   "need": {
+    "caught": 40
+   },
+   "waitKo": "포켓몬을 40종류 잡으면 드리라고 박사님께서 말씀하셨어요",
+   "adapted": true,
+   "lineKo": "...과연! 축하합니다! 그럼 이것을 드리겠습니다!",
+   "afterKo": "부적금화를 지닌 포켓몬을 트레이너와의 배틀에 내보내면 이겼을 때 평소보다 돈을 많이 받을 수 있어요!",
+   "source": "frlg:2888·frlg:2891"
+  },
+  {
+   "id": "aide_exp_share",
+   "at": "krt_route_15",
+   "placeKo": "15번도로 관문 2층",
+   "nameKo": "오박사의 조수",
+   "sprite": "trainers/scientist.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "exp-share",
+     "qty": 1
+    }
+   ],
+   "need": {
+    "caught": 50
+   },
+   "waitKo": "포켓몬을 50종류 잡으면 드리라고 박사님께서 말씀하셨어요",
+   "adapted": true,
+   "lineKo": "...과연! 축하합니다! 그럼 이것을 드리겠습니다!",
+   "afterKo": "학습장치를 포켓몬에게 지니게 하면 그 포켓몬은 싸우지 않아도 경험치를 나누어 받을 수 있습니다",
+   "source": "frlg:2869·frlg:2872"
+  },
+  {
+   "id": "celadon_coin_case",
+   "at": "celadon",
+   "placeKo": "식당",
+   "nameKo": "아저씨",
+   "sprite": "trainers/pokefan_male.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "coin-case",
+     "qty": 1
+    }
+   ],
+   "own": "coin-case",
+   "lineKo": "...그런 이유로 이건 너에게 주마!",
+   "afterKo": "아아! 언젠가 반드시 이긴다! 그렇게 생각했는데 이 꼴이라니...!",
+   "source": "frlg:2475·frlg:2478"
+  },
+  {
+   "id": "roof_fresh_water",
+   "at": "celadon",
+   "placeKo": "무지개백화점 옥상",
+   "nameKo": "목마른 여자아이",
+   "sprite": "trainers/school_kid_female.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "tm-light-screen",
+     "qty": 1
+    }
+   ],
+   "need": {
+    "item": "fresh-water"
+   },
+   "waitKo": "으앙...! 음료수 마시고 싶어!",
+   "lineKo": "와! 맛있는물을 주는 거야? 잘 마실게! 보답으로 내 보물인 이걸 줄게!",
+   "afterKo": "기술머신16에 든 건 빛의장막이야! 특수공격의 데미지를 약하게 해 줘",
+   "source": "frlg:2347·frlg:2349"
+  },
+  {
+   "id": "roof_soda_pop",
+   "at": "celadon",
+   "placeKo": "무지개백화점 옥상",
+   "nameKo": "목마른 여자아이",
+   "sprite": "trainers/school_kid_female.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "tm-safeguard",
+     "qty": 1
+    }
+   ],
+   "need": {
+    "item": "soda-pop"
+   },
+   "waitKo": "으앙...! 음료수 마시고 싶어!",
+   "lineKo": "와! 미네랄사이다를 주는 거야? 잘 마실게! 보답으로 내 보물인 이걸 줄게!",
+   "afterKo": "기술머신20에 든 건 신비의부적이야! 상태 이상을 막아 줘",
+   "source": "frlg:2350·frlg:2351"
+  },
+  {
+   "id": "roof_lemonade",
+   "at": "celadon",
+   "placeKo": "무지개백화점 옥상",
+   "nameKo": "목마른 여자아이",
+   "sprite": "trainers/school_kid_female.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "tm-reflect",
+     "qty": 1
+    }
+   ],
+   "need": {
+    "item": "lemonade"
+   },
+   "waitKo": "으앙...! 음료수 마시고 싶어!",
+   "lineKo": "와! 후르츠밀크를 주는 거야? 잘 마실게! 보답으로 내 보물인 이걸 줄게!",
+   "afterKo": "기술머신33에 든 건 리플렉터야! 물리공격의 데미지를 약하게 해 줘",
+   "source": "frlg:2352·frlg:2353"
+  },
+  {
+   "id": "fuchsia_rod",
+   "at": "fuchsia",
+   "placeKo": "낚시아저씨 형의 집",
+   "nameKo": "낚시아저씨의 형",
+   "sprite": "trainers/fisherman.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "good-rod",
+     "qty": 1
+    }
+   ],
+   "own": "good-rod",
+   "lineKo": "이걸 줄 테니 자네도 마음껏 낚게나!",
+   "afterKo": "낚시야말로 최고의 로망이지!",
+   "source": "frlg:2555·frlg:2557"
+  },
+  {
+   "id": "route12_rod",
+   "at": "krt_route_12",
+   "placeKo": "12번도로 낚시 집",
+   "nameKo": "낚시아저씨의 동생",
+   "sprite": "trainers/fisherman.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "super-rod",
+     "qty": 1
+    }
+   ],
+   "own": "super-rod",
+   "lineKo": "이걸 줄 테니 자네도 마음껏 낚게나!",
+   "afterKo": "여어 {player}!",
+   "source": "frlg:2854·frlg:2858"
+  },
+  {
+   "id": "route12_magikarp",
+   "at": "krt_route_12",
+   "placeKo": "12번도로 낚시 집",
+   "nameKo": "커다란 잉어킹을 기다리는 동생",
+   "sprite": "trainers/fisherman.png",
+   "kind": "size",
+   "key": "129",
+   "dm": 9,
+   "items": [
+    {
+     "slug": "net-ball",
+     "qty": 1
+    }
+   ],
+   "source": "frlg:2856·frlg:2860"
+  },
+  {
+   "id": "route12_return",
+   "at": "krt_route_12",
+   "placeKo": "12번도로 관문",
+   "nameKo": "여자아이",
+   "sprite": "trainers/school_kid_female.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "tm-return",
+     "qty": 1
+    }
+   ],
+   "adapted": true,
+   "lineKo": "...그렇지 내 기술머신을 너에게 줄게 나는... 이제 필요 없으니까",
+   "afterKo": "포켓몬을 소중히 하면 승부할 때 분명 보답해 줄 거야!",
+   "source": "frlg:2846·frlg:2849"
+  },
+  {
+   "id": "saffron_psychic",
+   "at": "saffron",
+   "placeKo": "에스퍼아저씨의 집",
+   "nameKo": "사이킥 아저씨",
+   "sprite": "trainers/psychic_male.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "tm-psychic",
+     "qty": 1
+    }
+   ],
+   "lineKo": "...알겠다! 이것이 갖고 싶은 거구나!",
+   "afterKo": "...알고 있지? 기술머신29는 사이코키네시스!",
+   "source": "frlg:2731·frlg:2733"
+  },
+  {
+   "id": "three_isle_miner",
+   "at": "krt_three_isle_path",
+   "placeKo": "3섬 옆굴",
+   "nameKo": "금 캐는 아저씨",
+   "sprite": "trainers/hiker.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "nugget",
+     "qty": 1
+    }
+   ],
+   "after": "kt12_three_island",
+   "lineKo": "아저씨가 금을 캐던 걸 기억해 줬구나 아저씨는 정말 기뻐! 이걸 너에게 줄게!",
+   "afterKo": "그건 아저씨의 금구슬! 유용하게 활용해 줘! 아저씨의 금구슬이니까 말이야!",
+   "source": "frlg:763·frlg:764"
+  },
+  {
+   "id": "lostelle_berry",
+   "at": "three_island",
+   "placeKo": "마요의 집",
+   "nameKo": "마요",
+   "sprite": "trainers/poke_kid.png",
+   "kind": "daily",
+   "pool": [
+    "iapapa-berry"
+   ],
+   "qty": 1,
+   "after": "kt12_two_island_return",
+   "adapted": true,
+   "lineKo": "나무열매를 주우러 갔다 왔어! 이거 줄게!",
+   "afterKo": "내일 또 놀러 와!",
+   "source": "frlg:654"
+  },
+  {
+   "id": "memorial_facade",
+   "at": "kpg_memorial_pillar",
+   "placeKo": "추억의 탑",
+   "nameKo": "비석 앞의 남자",
+   "sprite": "trainers/hiker.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "tm-facade",
+     "qty": 1
+    }
+   ],
+   "need": {
+    "item": "lemonade"
+   },
+   "waitKo": "무덤 앞에 후르츠밀크가 놓여 있다. 하나 더 바치면 좋을 것 같다.",
+   "lineKo": "보답으로 이걸 받아 줘",
+   "afterKo": "너도 포켓몬을 소중히 대해 줘",
+   "source": "frlg:1784·frlg:1786·frlg:1787"
+  },
+  {
+   "id": "water_path_heracross",
+   "at": "kpg_water_path",
+   "placeKo": "물의 산책길 북쪽 집",
+   "nameKo": "헤라크로스를 좋아하는 소녀",
+   "sprite": "trainers/lass.png",
+   "kind": "size",
+   "key": "214",
+   "dm": 15,
+   "items": [
+    {
+     "slug": "nest-ball",
+     "qty": 1
+    }
+   ],
+   "source": "frlg:3090·frlg:3092"
+  },
+  {
+   "id": "miguel_helix_fossil",
+   "at": "kt03_mt_moon",
+   "placeKo": "달맞이산 지하 2층",
+   "nameKo": "만청",
+   "sprite": "trainers/johto/super_nerd.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "helix-fossil",
+     "qty": 1
+    }
+   ],
+   "after": "kt14_champion_green",
+   "when": {
+    "path": "kanto.fossil",
+    "equals": "140"
+   },
+   "adapted": true,
+   "lineKo": "챔피언이 됐다며? 축하하는 뜻으로 내 조개화석도 줄게!",
+   "afterKo": "화석을 되살리는 연구도 하고 있다더라",
+   "source": "frlg:50"
+  },
+  {
+   "id": "miguel_dome_fossil",
+   "at": "kt03_mt_moon",
+   "placeKo": "달맞이산 지하 2층",
+   "nameKo": "만청",
+   "sprite": "trainers/johto/super_nerd.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "dome-fossil",
+     "qty": 1
+    }
+   ],
+   "after": "kt14_champion_green",
+   "when": {
+    "path": "kanto.fossil",
+    "equals": "138"
+   },
+   "adapted": true,
+   "lineKo": "챔피언이 됐다며? 축하하는 뜻으로 내 껍질화석도 줄게!",
+   "afterKo": "화석을 되살리는 연구도 하고 있다더라",
+   "source": "frlg:50"
+  },
+  {
+   "id": "game_director",
+   "at": "celadon",
+   "placeKo": "무지개맨션 3층",
+   "nameKo": "게임 디자이너",
+   "sprite": "trainers/scientist.png",
+   "kind": "dex",
+   "steps": [
+    {
+     "dex": "kanto",
+     "slug": "oval-charm",
+     "waitKo": "알려 줘!",
+     "lineKo": "와 굉장해! 관동도감을 드디어 모았구나! 축하해! 둥근부적을 줄게!"
+    },
+    {
+     "dex": "national",
+     "slug": "shiny-charm",
+     "waitKo": "전국도감도 모두 모으면 꼭 다시 보여 줘!",
+     "lineKo": "포켓몬 도감의 모든 페이지를 드디어 모았구나! 빛나는부적을 줄게!"
+    }
+   ],
+   "adapted": true,
+   "afterKo": "정말 굉장한 도감이야! 앞으로도 많은 포켓몬과 만나 봐!",
+   "source": "frlg:2376·frlg:2377"
+  },
+  {
+   "id": "trade_mr_mime",
+   "at": "kt02_route_2",
+   "placeKo": "2번도로 민가",
+   "nameKo": "히토마로",
+   "sprite": "trainers/worker.png",
+   "kind": "trade",
+   "want": "63",
+   "give": {
+    "key": "122",
+    "nickname": "바리얀",
+    "ivs": {
+     "hp": 20,
+     "atk": 15,
+     "def": 17,
+     "spe": 24,
+     "spa": 23,
+     "spd": 22
+    },
+    "nature": "timid",
+    "gender": "m",
+    "abilitySlot": 0,
+    "heldItem": null,
+    "ot": {
+     "name": "히토마로",
+     "no": "01985"
+    }
+   },
+   "adapted": true,
+   "lineKo": "캐이시 갖고 있어? 내 마임맨 1마리와 교환하지 않을래?",
+   "afterKo": "교환한 포켓몬은 잘 지내? 네가 준 포켓몬도 잘 지내고 있어!",
+   "source": "frlg:3165·frlg:3169"
+  },
+  {
+   "id": "trade_jynx",
+   "at": "cerulean",
+   "placeKo": "블루시티 민가",
+   "nameKo": "모리베",
+   "sprite": "trainers/veteran.png",
+   "kind": "trade",
+   "want": "61",
+   "give": {
+    "key": "124",
+    "nickname": "고린다",
+    "ivs": {
+     "hp": 18,
+     "atk": 17,
+     "def": 18,
+     "spe": 22,
+     "spa": 25,
+     "spd": 21
+    },
+    "nature": "quiet",
+    "gender": "f",
+    "abilitySlot": 0,
+    "heldItem": null,
+    "ot": {
+     "name": "모리베",
+     "no": "36728"
+    }
+   },
+   "adapted": true,
+   "lineKo": "슈륙챙이 갖고 있어? 내 루주라 1마리와 교환하지 않을래?",
+   "afterKo": "교환한 포켓몬은 잘 지내? 네가 준 포켓몬도 잘 지내고 있어!",
+   "source": "frlg:3165·frlg:3169"
+  },
+  {
+   "id": "trade_nidoran_f",
+   "at": "kt05_underground_path",
+   "placeKo": "지하통로 북쪽 입구",
+   "nameKo": "메굿페",
+   "sprite": "trainers/lass.png",
+   "kind": "trade",
+   "want": "32",
+   "give": {
+    "key": "29",
+    "nickname": "니도찬",
+    "ivs": {
+     "hp": 22,
+     "atk": 18,
+     "def": 25,
+     "spe": 19,
+     "spa": 15,
+     "spd": 22
+    },
+    "nature": "bold",
+    "gender": "f",
+    "abilitySlot": 0,
+    "heldItem": "tiny-mushroom",
+    "ot": {
+     "name": "메굿페",
+     "no": "63184"
+    }
+   },
+   "options": [
+    {
+     "want": "32",
+     "give": {
+      "key": "29",
+      "nickname": "니도찬",
+      "ivs": {
+       "hp": 22,
+       "atk": 18,
+       "def": 25,
+       "spe": 19,
+       "spa": 15,
+       "spd": 22
+      },
+      "nature": "bold",
+      "gender": "f",
+      "abilitySlot": 0,
+      "heldItem": "tiny-mushroom",
+      "ot": {
+       "name": "메굿페",
+       "no": "63184"
+      }
+     }
+    },
+    {
+     "want": "29",
+     "give": {
+      "key": "32",
+      "nickname": "니도쿤",
+      "ivs": {
+       "hp": 19,
+       "atk": 25,
+       "def": 18,
+       "spe": 22,
+       "spa": 22,
+       "spd": 15
+      },
+      "nature": "lonely",
+      "gender": "m",
+      "abilitySlot": 0,
+      "heldItem": "tiny-mushroom",
+      "ot": {
+       "name": "메굿페",
+       "no": "63184"
+      }
+     }
+    }
+   ],
+   "adapted": true,
+   "lineKo": "니드런♂ 아니면 니드런♀ 갖고 있어? 내 포켓몬 1마리와 교환하지 않을래?",
+   "afterKo": "교환한 포켓몬은 잘 지내? 네가 준 포켓몬도 잘 지내고 있어!",
+   "source": "frlg:3165·frlg:3169"
+  },
+  {
+   "id": "trade_farfetchd",
+   "at": "vermilion",
+   "placeKo": "갈색시티 민가",
+   "nameKo": "미도린",
+   "sprite": "trainers/lass.png",
+   "kind": "trade",
+   "want": "21",
+   "give": {
+    "key": "83",
+    "nickname": "진스케",
+    "ivs": {
+     "hp": 20,
+     "atk": 25,
+     "def": 21,
+     "spe": 24,
+     "spa": 15,
+     "spd": 20
+    },
+    "nature": "adamant",
+    "gender": "m",
+    "abilitySlot": 0,
+    "heldItem": "leek",
+    "ot": {
+     "name": "미도린",
+     "no": "08810"
+    }
+   },
+   "adapted": true,
+   "lineKo": "깨비참 갖고 있어? 내 파오리 1마리와 교환하지 않을래?",
+   "afterKo": "교환한 포켓몬은 잘 지내? 네가 준 포켓몬도 잘 지내고 있어!",
+   "source": "frlg:3165·frlg:3169"
+  },
+  {
+   "id": "trade_nidorina",
+   "at": "krt_route_11",
+   "placeKo": "11번도로 관문 2층",
+   "nameKo": "도탄",
+   "sprite": "trainers/gentleman.png",
+   "kind": "trade",
+   "want": "33",
+   "give": {
+    "key": "30",
+    "nickname": "니나",
+    "ivs": {
+     "hp": 22,
+     "atk": 25,
+     "def": 18,
+     "spe": 19,
+     "spa": 22,
+     "spd": 15
+    },
+    "nature": "lonely",
+    "gender": "f",
+    "abilitySlot": 0,
+    "heldItem": null,
+    "ot": {
+     "name": "도탄",
+     "no": "13637"
+    }
+   },
+   "options": [
+    {
+     "want": "33",
+     "give": {
+      "key": "30",
+      "nickname": "니나",
+      "ivs": {
+       "hp": 22,
+       "atk": 25,
+       "def": 18,
+       "spe": 19,
+       "spa": 22,
+       "spd": 15
+      },
+      "nature": "lonely",
+      "gender": "f",
+      "abilitySlot": 0,
+      "heldItem": null,
+      "ot": {
+       "name": "도탄",
+       "no": "13637"
+      }
+     }
+    },
+    {
+     "want": "30",
+     "give": {
+      "key": "33",
+      "nickname": "니노",
+      "ivs": {
+       "hp": 19,
+       "atk": 18,
+       "def": 25,
+       "spe": 22,
+       "spa": 15,
+       "spd": 22
+      },
+      "nature": "bold",
+      "gender": "m",
+      "abilitySlot": 0,
+      "heldItem": null,
+      "ot": {
+       "name": "도탄",
+       "no": "13637"
+      }
+     }
+    }
+   ],
+   "adapted": true,
+   "lineKo": "니드리노 아니면 니드리나 갖고 있어? 내 포켓몬 1마리와 교환하지 않을래?",
+   "afterKo": "교환한 포켓몬은 잘 지내? 네가 준 포켓몬도 잘 지내고 있어!",
+   "source": "frlg:3165·frlg:3169"
+  },
+  {
+   "id": "trade_lickitung",
+   "at": "kt10_route_18",
+   "placeKo": "18번도로 관문 2층",
+   "nameKo": "미치하루",
+   "sprite": "trainers/worker.png",
+   "kind": "trade",
+   "want": "55",
+   "give": {
+    "key": "108",
+    "nickname": "나메조",
+    "ivs": {
+     "hp": 24,
+     "atk": 19,
+     "def": 21,
+     "spe": 15,
+     "spa": 23,
+     "spd": 21
+    },
+    "nature": "relaxed",
+    "gender": "m",
+    "abilitySlot": 0,
+    "heldItem": null,
+    "ot": {
+     "name": "미치하루",
+     "no": "01239"
+    }
+   },
+   "options": [
+    {
+     "want": "55",
+     "give": {
+      "key": "108",
+      "nickname": "나메조",
+      "ivs": {
+       "hp": 24,
+       "atk": 19,
+       "def": 21,
+       "spe": 15,
+       "spa": 23,
+       "spd": 21
+      },
+      "nature": "relaxed",
+      "gender": "m",
+      "abilitySlot": 0,
+      "heldItem": null,
+      "ot": {
+       "name": "미치하루",
+       "no": "01239"
+      }
+     }
+    },
+    {
+     "want": "80",
+     "give": {
+      "key": "108",
+      "nickname": "나메조",
+      "ivs": {
+       "hp": 24,
+       "atk": 19,
+       "def": 21,
+       "spe": 15,
+       "spa": 23,
+       "spd": 21
+      },
+      "nature": "relaxed",
+      "gender": "m",
+      "abilitySlot": 0,
+      "heldItem": null,
+      "ot": {
+       "name": "미치하루",
+       "no": "01239"
+      }
+     }
+    }
+   ],
+   "adapted": true,
+   "lineKo": "골덕 아니면 야도란 갖고 있어? 내 내루미 1마리와 교환하지 않을래?",
+   "afterKo": "교환한 포켓몬은 잘 지내? 네가 준 포켓몬도 잘 지내고 있어!",
+   "source": "frlg:3165·frlg:3169"
+  },
+  {
+   "id": "trade_electrode",
+   "at": "cinnabar",
+   "placeKo": "홍련랩 응접실",
+   "nameKo": "다나카",
+   "sprite": "trainers/scientist.png",
+   "kind": "trade",
+   "want": "26",
+   "give": {
+    "key": "101",
+    "nickname": "덴마루",
+    "ivs": {
+     "hp": 19,
+     "atk": 16,
+     "def": 18,
+     "spe": 25,
+     "spa": 25,
+     "spd": 19
+    },
+    "nature": "hasty",
+    "gender": null,
+    "abilitySlot": 0,
+    "heldItem": null,
+    "ot": {
+     "name": "다나카",
+     "no": "50298"
+    }
+   },
+   "adapted": true,
+   "lineKo": "라이츄 갖고 있어? 내 붐볼 1마리와 교환하지 않을래?",
+   "afterKo": "교환한 포켓몬은 잘 지내? 네가 준 포켓몬도 잘 지내고 있어!",
+   "source": "frlg:3165·frlg:3169"
+  },
+  {
+   "id": "trade_tangela",
+   "at": "cinnabar",
+   "placeKo": "홍련랩 응접실",
+   "nameKo": "낫쓴",
+   "sprite": "trainers/scientist.png",
+   "kind": "trade",
+   "want": "48",
+   "give": {
+    "key": "114",
+    "nickname": "자자오",
+    "ivs": {
+     "hp": 22,
+     "atk": 17,
+     "def": 25,
+     "spe": 16,
+     "spa": 23,
+     "spd": 20
+    },
+    "nature": "sassy",
+    "gender": "m",
+    "abilitySlot": 0,
+    "heldItem": "stardust",
+    "ot": {
+     "name": "낫쓴",
+     "no": "60042"
+    }
+   },
+   "adapted": true,
+   "lineKo": "콘팡 갖고 있어? 내 덩쿠리 1마리와 교환하지 않을래?",
+   "afterKo": "교환한 포켓몬은 잘 지내? 네가 준 포켓몬도 잘 지내고 있어!",
+   "source": "frlg:3165·frlg:3169"
+  },
+  {
+   "id": "trade_seel",
+   "at": "cinnabar",
+   "placeKo": "홍련랩 실험실",
+   "nameKo": "요시모쓰",
+   "sprite": "trainers/scientist.png",
+   "kind": "trade",
+   "want": "77",
+   "give": {
+    "key": "86",
+    "nickname": "파타로",
+    "ivs": {
+     "hp": 24,
+     "atk": 15,
+     "def": 22,
+     "spe": 16,
+     "spa": 23,
+     "spd": 22
+    },
+    "nature": "bold",
+    "gender": "m",
+    "abilitySlot": 0,
+    "heldItem": null,
+    "ot": {
+     "name": "요시모쓰",
+     "no": "09853"
+    }
+   },
+   "adapted": true,
+   "lineKo": "포니타 갖고 있어? 내 쥬쥬 1마리와 교환하지 않을래?",
+   "afterKo": "교환한 포켓몬은 잘 지내? 네가 준 포켓몬도 잘 지내고 있어!",
+   "source": "frlg:3165·frlg:3169"
+  }
+ ],
  "berryFields": [],
  "apricornTrees": {},
  "config": {
