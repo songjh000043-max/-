@@ -256,11 +256,16 @@ function talkAim(db, rs, summary) {
   return stage.goalKo ? `${place}에서 ${stage.goalKo}` : `${place}에서 ${person ? `${person}의 이야기를 들으세요` : '주변을 살펴보세요'}`;
 }
 
-/** After the Champion: rumours on the town map, roaming Pokémon, then the Pokédex. */
-function rumourAim(db, rs) {
-  const leads = getLegendLeads(db, db.world, rs);
+/** After the Champion: rumours on the town map, roaming Pokémon, then the Pokédex. `storyId` = the story's own next place: only its rumour counts. */
+function rumourAim(db, rs, storyId = null) {
+  const leads = getLegendLeads(db, db.world, rs).filter((l) => !storyId || l.stageId === storyId);
   const open = leads.find((l) => l.state === 'open');
   if (open) {
+    const here = db.story.stages.find((s) => s.id === rs.stageId);
+    // Already where the rumour points: what it tells of lies hidden on this road. At the port of an island only the ship is left.
+    if (open.stageId === here.id) return `${placeKo(here)}에서 야생 포켓몬을 이기거나 다우징머신을 켜고 숨은 도구를 찾으세요`;
+    const ship = getStageGates(db, db.world, rs, here.id).find((g) => g.to === open.stageId && g.kind === 'ferry' && g.unlocked);
+    if (ship) return goAndDo(route({ gate: ship, goal: here, steps: 1 }, placeKo(here)), '');
     const [, where, when] = open.titleKo.match(/^(.*?)(?: \((.+)\))?$/);
     return `타운맵의 ? 표시를 눌러 ${when ? `${when}에 ` : ''}${to(where)} 가서 소문을 확인하세요`;
   }
@@ -316,10 +321,10 @@ export function journeyGuide(db, rs, summary) {
     const outKo = out?.labelKo.replace(/로 돌아가기$/, '');
     return `${outKo && outKo !== place ? `${to(outKo)} 돌아가 ` : ''}타운맵에서 다음 소문을 확인하세요`;
   }
-  const rumour = dexAim(db, rs) || rumourAim(db, rs);
-  if (rumour) return rumour;
+  // The story first, as long as some is left: this line and the marked door name the same place.
   const way = wayOn(db, rs, stage);
-  if (way) return way;
+  const rumour = way ? rumourAim(db, rs, nextStoryHop(db, db.world, rs, stage.id).goal.id) : dexAim(db, rs) || rumourAim(db, rs);
+  if (rumour || way) return rumour || way;
   // How far the Pokédex is from opening the lead that waits for it.
   const waits = (db.world?.leads || []).filter((l) => l.lock).map((l) => l.stageId);
   const arceus = getLegendLeads(db, db.world, rs).find((l) => waits.includes(l.stageId) && l.state === 'locked')?.lockReasonKo.match(/\((.+)\)/)?.[1];

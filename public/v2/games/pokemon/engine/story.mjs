@@ -2112,8 +2112,10 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
   if (scene && id === ferry.port && isCompleted(regionState, ferry.at)) {
     list = [{ to: ferry.to, labelKo: ferry.labelKo }, ...list];
   }
-  list = list.filter((g) => fitsWhen(g.when, regionState) && (!g.after || past(g.after)) && (!g.until || !past(g.until)) && (!g.hidden || dev || isPlaceFound(regionState, g.to)));
   const cleared = (x) => x === assume || isStageCleared(db, regionState, x);
+  // The story of the town the player stands in is over once it is told, not only when they walk out: its own doors (`after` itself) open there.
+  const over = (x) => past(x) || (x === id && cleared(x));
+  list = list.filter((g) => fitsWhen(g.when, regionState) && (!g.after || over(g.after)) && (!g.until || !past(g.until)) && (!g.hidden || dev || isPlaceFound(regionState, g.to)));
   const stage = getStage(db, id);
   const badgeCount = (Array.isArray(regionState?.badges) ? regionState.badges.length : 0)
     + (assume && getStage(db, assume)?.unlockBadge != null ? 1 : 0);

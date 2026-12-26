@@ -172,3 +172,19 @@ test('배지 없이 지나친 체육관은 이야기를 붙잡고, 개발자 모
     }
   }
 });
+
+test('once the story of a town is told, its own doors open there: nobody has to walk out and come back', () => {
+  let doors = 0;
+  for (const id of ['sinnoh', 'johto']) {
+    const { db, world, stage, chain, save } = openRegion(id);
+    for (const [at, list] of Object.entries(world.gates)) {
+      if (!chain.includes(at) || chain.indexOf(at) < 1 || stage(at).type !== 'town') continue;
+      const rs = save(chain.slice(0, chain.indexOf(at)), { stageId: at });
+      for (const g of list.filter((x) => x.after === at)) {
+        expect(story.getStageGates(db, world, rs, at).find((x) => x.to === g.to), `${at} → ${g.to}`).toMatchObject({ unlocked: true });
+        doors += 1;
+      }
+    }
+  }
+  expect(doors).toBeGreaterThan(3);
+});
