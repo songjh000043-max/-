@@ -366,7 +366,7 @@ test('학습장치: 중요한 도구에서 켜고 끄고, 저장에 남는다', 
   await bag.locator('[data-pk-bag-act="exp-share"]').click();
   await expect(row).toContainText('꺼짐');
   await expect(row).toBeFocused();
-  await expect(bag.locator('.pk-bagx-detail')).toContainText('배틀에 나간 포켓몬만 받는 대신');
+  await expect(bag.locator('.pk-bagx-detail')).toContainText('배틀에 나간 포켓몬만 경험치를 받아요.');
   expect((await region(page)).expShareOff).toBe(true);
   await row.click();
   await expect(bag.locator('.pk-ptp-cmd')).toHaveText(['켠다', '그만두다']);

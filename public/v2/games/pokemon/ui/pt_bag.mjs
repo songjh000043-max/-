@@ -476,7 +476,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
     if (slug === COIN_CASE) meta.push(`코인 ${coinsOf(regionState).toLocaleString('ko-KR')}개`);
     if (slug === EXP_SHARE) {
       meta.length = 0; // the row tells 켜짐 / 꺼짐
-      text = expShareOn() ? '배틀에 나가지 않은 포켓몬도 경험치를 절반 받아요.' : '배틀에 나간 포켓몬만 받는 대신, 경험치를 조금 더 많이 받아요.';
+      text = expShareOn() ? '배틀에 나가지 않은 포켓몬도 경험치를 절반 받아요.' : '배틀에 나간 포켓몬만 경험치를 받아요.';
       if (typeof onChange === 'function') acts.push({ id: 'exp-share', text: expShareOn() ? '끈다' : '켠다', run: toggleExpShare });
     }
     return { icon: itemImg(item, 60), title: item.nameKo || slug, meta, text, acts };
