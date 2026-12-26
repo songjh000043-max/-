@@ -120,6 +120,17 @@ test('실프주식회사: 카드키가 없으면 문이 열리지 않고, 사장
   expect(isPuzzleSolved(top, id)).toBe(false);
 });
 
+test('실프주식회사: 패널 번호는 층마다 1부터 하나씩이고, 문을 열어 목록이 늘어도 바뀌지 않는다', () => {
+  const cfg = puzzles.silph_warp;
+  for (const floor of cfg.floors) {
+    const ends = cfg.warps.flatMap(([fa, , , , fb], i) => [[fa, i * 2], [fb, i * 2 + 1]]).filter(([f]) => f === floor).map(([, id]) => id);
+    const every = (cfg.doors[floor] || []).map((_, i) => `${floor}:${i}`);
+    const listed = every.map((_, n) => every.slice(0, n)).concat([every]).flatMap((open) => [1, 2, 3, 4, 5, 6].flatMap((zone) => towerView(cfg, save(), { floor, zone, key: true, open, seen: [] }).warps));
+    for (const w of listed) expect(w.no, `${floor} ${w.id}`).toBe(ends.indexOf(w.id) + 1);
+    expect(new Set(listed.map((w) => w.id)).size, floor).toBe(ends.length);
+  }
+});
+
 test('노랑시티 체육관: 패널 30개는 서로 오가고, 방 여덟에서 네 번이면 가운데 방이다', () => {
   const cfg = puzzles.saffron_warp;
   const pads = roomPads(cfg);
@@ -255,6 +266,45 @@ test.describe('퍼즐 창', () => {
       }
     }
     expect(errors).toEqual([]);
+  });
+
+  test('워프: 실프 패널은 좌표 없이 번호로, 체육관은 지금 방을 말하고 패널을 누르는 자리가 이웃과 겹치지 않는다', async ({ page }) => {
+    await open(page);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await at(page, STAGE.silph_warp);
+    await show(page);
+    await page.locator('[data-pk-lift="5F"]').click();
+    await expect(page.locator('[data-pk-lift="5F"]')).toHaveAttribute('aria-current', 'true'); // 1F has no panel
+    const names = await page.locator('[data-pk-warp] strong').allTextContents();
+    expect(names.length).toBeGreaterThan(0);
+    for (const name of names) expect(name).toMatch(/^워프 패널 \d+$/);
+    await page.keyboard.press('Escape');
+    await at(page, STAGE.saffron_warp);
+    await show(page);
+    await expect(page.locator('.pk-dp-info').first()).toHaveText('지금 8번 방');
+    const read = () => page.locator('.pk-dp-rooms').evaluate((root) => {
+      const hit = [...root.querySelectorAll('.is-here > button')].map((b) => {
+        b.scrollIntoView({ block: 'center' }); // the last rooms lie below the edge of a small screen
+        const r = b.getBoundingClientRect();
+        const on = (x, y) => document.elementFromPoint(x, y) === b;
+        return { square: Math.abs(r.width - r.height) < 1, wide: [[r.left - 1, r.top + 9], [r.right + 1, r.top + 9], [r.left + 9, r.top - 1], [r.left + 9, r.bottom + 1]].every(([x, y]) => on(x, y)) };
+      });
+      const plates = [...root.querySelectorAll('.pk-dp-room > b')].map((b) => [b.textContent, getComputedStyle(b).backgroundColor === getComputedStyle(b.parentElement).backgroundColor]);
+      return { hit, plates };
+    });
+    const rooms = ['1', '2', '3', '4', '관장', '6', '7', '8', '9'];
+    const first = await read();
+    expect(first.hit).toEqual([{ square: true, wide: true }]); // the way in has one panel
+    expect(first.plates).toEqual(rooms.filter((text) => text !== '8').map((text) => [text, true]));
+    // The next room has several, side by side: each takes a press beyond its border, and none takes its neighbour's.
+    await page.locator('.is-here > button').first().click();
+    await expect(page.locator('.pk-dp-info').first()).toHaveText(/^지금 \d번 방 · 지나온 길 8 → \d$/);
+    const now = (await page.locator('.pk-dp-info').first().textContent()).match(/\d/)[0];
+    const next = await read();
+    expect(next.hit.length).toBeGreaterThan(1);
+    expect(next.hit.every((b) => b.square && b.wide), JSON.stringify(next.hit)).toBe(true);
+    expect(next.plates).toEqual(rooms.filter((text) => text !== now).map((text) => [text, true]));
+    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/kanto-warp-rooms-320.png` });
   });
 
   test('쓰레기통을 눌러 풀면 0 P, 새로고침해도 풀린 채이고, 다시 풀어 보기는 연습이다', async ({ page }) => {

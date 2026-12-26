@@ -429,6 +429,10 @@ test('메뉴: 일곱 동작, 이동한다로 집어 놓기, 마킹, 이름, 정�
   await page.keyboard.press('Escape');
 
   await tool('rename').click();
+  // High enough for a thumb, and inside the window of the title.
+  const [field, title] = await Promise.all([tool('rename-input').boundingBox(), page.locator('.pk-pcx-title').first().boundingBox()]);
+  expect(field.height).toBeGreaterThanOrEqual(39.5);
+  expect([field.y >= title.y - 0.5, field.y + field.height <= title.y + title.height + 0.5]).toEqual([true, true]);
   await tool('rename-input').fill('바람 박스');
   await tool('rename-input').press('Enter');
   await expect(tool('rename')).toHaveText('바람 박스');

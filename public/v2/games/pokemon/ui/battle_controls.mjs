@@ -898,7 +898,7 @@ function renderPostgameControls(ctx) {
       class: 'pk-btn pk-btn-primary',
       disabled: Boolean(ctx.busy),
       onClick: () => (ctx.onExplore ? ctx.onExplore() : ctx.onNext?.()),
-    }, ['파이트에리어 · 재도전']),
+    }, ['이곳에서 재도전']),
     el('button', {
       type: 'button',
       class: 'pk-btn',

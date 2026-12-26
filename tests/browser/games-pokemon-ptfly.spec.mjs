@@ -187,3 +187,32 @@ test('배틀 기술 공중날기: 날아오르면 무대에서 사라지고 다�
   await page.locator('.pk-move-btn', { hasText: '공중날기' }).click();
   await expect(page.locator('.pk-sprite-player[data-away]')).toHaveCount(0);
 });
+
+test('날아간 마을에서 지면 그 마을의 센터에서 깨어나고, 이야기 자리와 마지막 센터는 그대로다', async ({ page }) => {
+  await open(page);
+  await page.evaluate(async () => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const { createBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
+    window.__pkFastAnim = true;
+    const debug = window.__pkDebug, db = debug.getDb(), save = debug.getState(), rs = save.regions.sinnoh;
+    const mon = createMon(db, '390', 8, { moves: ['scratch'] });
+    mon.hp = 1;
+    Object.assign(rs, { currentFlyId: 'OREBURGH_CITY', lastCenterStageId: 'ch02_jubilife', party: [mon], activeBattle: null });
+    const battle = createBattle(db, { kind: 'wild', wildMon: createMon(db, '129', 60, { moves: ['tackle'] }), catchable: true, stageId: rs.stageId, regionState: rs });
+    for (const foe of battle.enemySide.team) foe.stats.spe = 999;
+    Math.random = () => 0.5;
+    await debug.setState(save);
+  });
+  await page.locator('.pk-controls-slot .pk-cmd-fight').click();
+  await page.locator('.pk-move-btn').first().click();
+  await expect(page.locator('.pk-ctrl-whiteout')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.pk-dialogue')).toContainText('무쇠시티 포켓몬센터로');
+  await page.locator('.pk-ctrl-whiteout .pk-next-plate').click();
+  await expect(page.locator('.pk-ctrl-whiteout')).toHaveCount(0);
+  // The nurse stands on the stage: the head line names the town, and she names its Center.
+  await expect(page.locator('.pk-header')).toContainText('무쇠시티');
+  await expect(page.locator('.pk-dialogue')).toContainText('무쇠시티 포켓몬센터입니다');
+  const rs = await page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+  expect(rs).toMatchObject({ stageId: 'ch02_route_203', currentFlyId: 'OREBURGH_CITY', lastCenterStageId: 'ch02_jubilife', activeBattle: null });
+  expect(rs.party[0].hp).toBe(rs.party[0].maxHp);
+});

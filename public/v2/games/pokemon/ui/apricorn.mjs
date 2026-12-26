@@ -5,7 +5,6 @@ import {
   treesHere, treesKo, treeState,
 } from '../engine/apricorn.mjs';
 import { withJosa } from '../engine/josa.mjs';
-import { payPoints } from '../engine/points.mjs';
 import { playerArt } from '../engine/region.mjs';
 import { isRoadStage, getStage } from '../engine/story.mjs';
 import { ensureApricornStyle, treeArt } from './apricorn_style.mjs';
@@ -30,7 +29,6 @@ export function createApricornFeature(ctx) {
   const cost = () => (ctx.devOn() ? 0 : db.rules?.pointCosts?.look ?? 0);
   const costKo = () => (cost() ? ` · ${cost()} P` : '');
   const me = (rs) => [playerArt(db, getPlayerGender(rs)), getPlayerName(rs)];
-  let paying = false;
   let saveTimer = 0;
 
   /** Turns that went by are written shortly after, once; a battle in progress saves by itself. */
@@ -46,22 +44,20 @@ export function createApricornFeature(ctx) {
     const shell = facilityShell(rs, { money: false, coins: [points], ...options, onClose: options.onClose || (() => { ctx.closeModal(); if (redraw && !ctx.isBusy()) ctx.renderCurrentView({ instant: true }); }) });
     const body = el('div', { className: 'pk-apr' });
     shell.content.append(body);
-    const sync = () => { points.set(`${ctx.api?.points?.balance?.() ?? 0} P`); shell.syncMoney(); };
+    const sync = () => { points.set(`${(ctx.api?.points?.balance?.() ?? 0).toLocaleString('ko-KR')} P`); shell.syncMoney(); };
     sync();
     return { ...shell, sync, show: (...nodes) => { sync(); body.replaceChildren(...nodes.filter(Boolean)); }, aim: (query) => body.querySelector(query)?.focus({ preventScroll: true }) };
   }
 
-  /** One payment at a time. What was refused is said in the window and nothing changes. */
-  async function pay(shell, words, then) {
-    if (paying) return;
-    paying = true;
-    const rs = ctx.rs();
-    const res = await payPoints(rs, ctx.api, cost(), { ...words, devMode: ctx.devOn() }).finally(() => { paying = false; });
+  /** `deed` = `{ reasonKo, whatKo, run }` of `ctx.payFor`, `then(res)` shows it. What was refused is said in the window and nothing changes. */
+  async function pay(shell, deed, then) {
+    const res = await ctx.payFor({ cost: cost(), ...deed });
+    if (!res) return;
     if (!res.ok) {
-      shell.say(res.msg);
+      shell.say(res.reason);
       return;
     }
-    then(rs);
+    then(res);
     ctx.persist();
     ctx.updateHeader();
   }
@@ -101,9 +97,8 @@ export function createApricornFeature(ctx) {
         shell.say(block);
         return;
       }
-      pay(shell, { reasonKo: '포켓몬 규토리 따기', whatKo: '규토리 나무를 살펴보려면' }, () => {
-        const res = pickApricorn(db, rs, tree.id);
-        shell.say(res.ok ? `${withJosa(nameKo(tree.color), '을', '를')} 1개 땄다! 규토리케이스에 넣었다.` : res.reason);
+      pay(shell, { reasonKo: '포켓몬 규토리 따기', whatKo: '규토리 나무를 살펴보려면', run: (r) => pickApricorn(db, r, tree.id) }, () => {
+        shell.say(`${withJosa(nameKo(tree.color), '을', '를')} 1개 땄다! 규토리케이스에 넣었다.`);
         paint();
       });
     };
@@ -185,11 +180,10 @@ export function createApricornFeature(ctx) {
         return;
       }
       const asked = color;
-      pay(shell, { reasonKo: '포켓몬 규토리볼 만들기', whatKo: '볼을 맡기려면' }, () => {
-        const res = craftBalls(rs, asked, qty, db);
+      pay(shell, { reasonKo: '포켓몬 규토리볼 만들기', whatKo: '볼을 맡기려면', run: (r) => craftBalls(r, asked, qty, db) }, (res) => {
         if (!apricornState(rs).box[color]) color = has()[0] || '';
         paint();
-        shell.say(res.ok ? `잘 만들어졌구먼! ${getItem(db, res.ball).nameKo} ${res.qty}개다. 그것으로 잡을 수 있는지 포켓몬과 승부해보게!` : res.reason);
+        shell.say(`잘 만들어졌구먼! ${getItem(db, res.ball).nameKo} ${res.qty}개다. 그것으로 잡을 수 있는지 포켓몬과 승부해보게!`);
       });
     }
     paint();

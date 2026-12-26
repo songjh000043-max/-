@@ -100,7 +100,7 @@ function receive(rs, mon) {
 /** Leaves party Pokémon `partyIdx` at the Day Care (at least one battle-ready non-egg stays). `house` = one of `DAYCARES`. */
 export function depositToDaycare(db, rs, partyIdx, { devMode = false, ...house } = {}) {
   const at = { ...DAYCARES.breed, ...house };
-  if (!rs) return { ok: false, reason: '유효하지 않은 지역 상태입니다.' };
+  if (!rs) return { ok: false, reason: '저장된 모험을 읽지 못했어요.' };
   if (isDev(rs, { devMode })) return { ok: false, reason: DEV_REASON };
   if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀 중에는 맡길 수 없어요.' };
   const party = Array.isArray(rs.party) ? rs.party : [];
@@ -133,13 +133,13 @@ export function getDaycareFee(slot) {
 
 /** Takes a Pokémon back (party, or the PC when the party is full) for the Day Care fee. */
 export function withdrawFromDaycare(db, rs, slotIdx, { devMode = false, ...house } = {}) {
-  if (!rs) return { ok: false, reason: '유효하지 않은 지역 상태입니다.' };
+  if (!rs) return { ok: false, reason: '저장된 모험을 읽지 못했어요.' };
   if (isDev(rs, { devMode })) return { ok: false, reason: DEV_REASON };
   const { slots, put, daycare } = slotsOf(rs, { ...DAYCARES.breed, ...house });
   const slot = slots[slotIdx];
   if (!slot?.mon) return { ok: false, reason: '그 자리에는 맡긴 포켓몬이 없어요.' };
   const fee = getDaycareFee(slot);
-  if ((rs.money || 0) < fee) return { ok: false, reason: `돈이 부족해요. (필요: ${fee.toLocaleString()}원)`, fee };
+  if ((rs.money || 0) < fee) return { ok: false, reason: `돈이 모자라요. (필요: ${fee.toLocaleString()}원)`, fee };
   rs.money -= fee;
   put(slotIdx, null);
   if (daycare) daycare.stepCounter = 0;
@@ -344,7 +344,7 @@ export function makeGiftEgg(db, key, hatchedKo, rng = Math.random) {
 
 /** Collects the waiting egg from the Day Care man (party, or the PC when the party is full). */
 export function collectDaycareEgg(db, rs) {
-  if (!rs) return { ok: false, reason: '유효하지 않은 지역 상태입니다.' };
+  if (!rs) return { ok: false, reason: '저장된 모험을 읽지 못했어요.' };
   const daycare = ensureDaycare(rs);
   if (!daycare.egg) return { ok: false, reason: '아직 알이 없어요.' };
   const egg = daycare.egg.isEgg ? daycare.egg : makeEgg(db, rs, daycare.egg.speciesKey, Math.random);

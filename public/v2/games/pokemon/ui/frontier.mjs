@@ -3,11 +3,12 @@ import * as F from '../engine/frontier.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { loadFrontier, regionOf } from '../engine/region.mjs';
 import { keepScroll } from './battle_controls.mjs';
-import { createNotice, el, facilityPartyPicker, getItem, getMove, getSpecies, getTypeKo, hpBar, makeImg, monName, monSprite, printMedal, renderMoveLearnModal, shinyStar, typePill } from './menus.mjs';
+import { createNotice, el, facilityPartyPicker, getItem, getMove, getSpecies, getTypeKo, hpBar, makeImg, monName, monSprite, printMedal, renderMoveLearnModal, shinyStar } from './menus.mjs';
 import { discIcon } from './pt_bag.mjs';
 import { facModal, ptCoin, shopItemRow, shopPane } from './pt_fac.mjs';
 import { playLearn } from './pt_learn.mjs';
-import { TYPE_COLORS, STATUS_LABELS } from './assets.mjs';
+import { ptType } from './pt_kit.mjs';
+import { STATUS_LABELS } from './assets.mjs';
 
 
 /** The counters a town can list beside the Frontier itself. */
@@ -176,7 +177,7 @@ export function tutorPanel(ctx, data, { selected, coin = F.PAY_BP, labelKo = (o)
       const left = coin.price(offer) - coin.have(rs, offer);
       return el('div', { className: 'pk-fr-row' }, [
         el('span', { className: 'pk-fr-text' }, [
-          el('span', { className: 'pk-fr-line' }, [el('strong', { text: offer.nameKo }), typePill(db, info.type)]),
+          el('span', { className: 'pk-fr-line' }, [el('strong', { text: offer.nameKo }), ptType(db, info.type)]),
           small(`위력 ${info.power ?? '-'} · 명중 ${info.accuracy ?? '-'} · PP ${info.pp}`),
           left > 0 ? el('span', { className: 'pk-fr-small', dataset: { frShort: left }, text: `${shortKo(offer, left)} 모자라요` }) : null,
         ]),
@@ -451,7 +452,7 @@ export function createFrontierFeature(ctx) {
           order ? el('span', { className: 'pk-fr-no', text: order }) : null,
           el('strong', {}, [monName(db, mon), shinyStar(mon)]),
           el('span', { className: 'pk-fr-small', text: `Lv.${mon.level}` }),
-          ...types.map((t) => typePill(db, t)),
+          ...types.map((t) => ptType(db, t)),
           mon.status ? el('span', { className: 'pk-pill pk-pill-bad', text: STATUS_LABELS[mon.status] || mon.status }) : null,
         ]),
         hp ? hpBar(mon) : null,
@@ -599,7 +600,7 @@ export function createFrontierFeature(ctx) {
           type: 'button', className: `pk-fr-type ${ui.type === t ? 'is-on' : ''}`, disabled: !info.open.length, 'aria-pressed': String(ui.type === t),
           dataset: { frType: t }, onClick: () => set({ type: t, rank: 0 }),
         }, [
-          el('span', { className: 'pk-type-pill', text: getTypeKo(db, t), style: { backgroundColor: TYPE_COLORS[t] } }),
+          ptType(db, t),
           el('small', { text: info.cleared >= 10 ? '완료' : `랭크 ${info.cleared + 1}` }),
         ]);
       })),
@@ -698,6 +699,9 @@ export function createFrontierFeature(ctx) {
     ];
   }
 
+  /** Too few CP: the price on the button says it already. `reason` = the words, or `{ code, reason }`. */
+  const shortOfCp = (reason) => reason?.code === 'NO_CP' || /부족|CP가 모자라/.test(reason?.reason ?? reason ?? '');
+
   function castlePanel(run) {
     const rs = ctx.rs();
     const { cp, ranks } = frontier().castle;
@@ -706,11 +710,12 @@ export function createFrontierFeature(ctx) {
     const use = (id, opts) => act(F.castleService(db, rs, id, opts), { service: null, item: null });
     const rows = list.map(([id, s]) => {
       const reason = F.castleBlock(db, rs, id);
+      const reasonKo = reason?.reason ?? reason;
       const locked = ranks[s.group] < s.rank;
       return el('div', { className: 'pk-fr-row' }, [
-        el('span', { className: 'pk-fr-text' }, [el('strong', { text: s.nameKo }), small(reason && reason !== 'CP가 부족해요' ? reason : s.descKo)]),
+        el('span', { className: 'pk-fr-text' }, [el('strong', { text: s.nameKo }), small(reasonKo && !shortOfCp(reason) ? reasonKo : s.descKo)]),
         btn(`${s.cp} CP`, () => (s.mon ? set({ service: ui.service === id ? null : id, item: null }) : use(id)),
-          { disabled: Boolean(reason), cls: ui.service === id ? 'is-active' : '', data: { frService: id }, label: `${s.nameKo} ${s.cp} CP${locked ? ' 잠김' : ''}` }),
+          { disabled: Boolean(reasonKo), cls: ui.service === id ? 'is-active' : '', data: { frService: id }, label: `${s.nameKo} ${s.cp} CP${locked ? ' 잠김' : ''}` }),
       ]);
     });
     const s = F.CASTLE_SERVICES[ui.service];

@@ -2,6 +2,10 @@
 // middle, no two texts lie on each other, nothing is cut without `…` or hangs out of its button. The screens are the most
 // crowded ones: spray on, developer switches, long names, three-figure HP, every way of the place.
 import { test, expect } from '@playwright/test';
+import { gameData } from './games-kit.mjs';
+
+/** Every region with a story to play. */
+const REGIONS = gameData('regions').filter((r) => r.startStageId).map((r) => r.id);
 
 /** In the page: what is wrong with the texts of the top window (or of the whole game). */
 const TIDY = () => {
@@ -91,8 +95,9 @@ async function open(page, { width, height, top, host, wide = 0 }) {
       const moves = longest(Object.values(db.moves)).slice(0, 4).map((m) => m.slug);
       const party = longest(Object.values(db.pokedex.species)).slice(0, 6).map((s) => createMon(db, s.key, 100, { moves, shiny: false, nature: 'naughty' }));
       party[1].status = 'par';
+      const starterKey = db.region.starterIds[1];
       Object.assign(rs, {
-        started: true, playerName: '재효재효', starterSlug: region === 'johto' ? 'cyndaquil' : 'chimchar', starterKey: region === 'johto' ? '155' : '390',
+        started: true, playerName: '재효재효', starterSlug: db.pokedex.species[starterKey].slug, starterKey,
         stageId: id, currentFlyId: '', activeBattle: null, completedStages: done ? ids : ids.slice(0, ids.indexOf(id)), stageProgress: { dialogueIdx: 100, trainerIdx: 0 },
         party, money: 9999999, repelRemaining: 2, repelActiveType: 'super-repel', bag: { potion: 99, 'poke-ball': 99, 'moon-ball': 9, 'thunder-stone': 3 }, ...more,
       });
@@ -179,13 +184,13 @@ test('컴퓨터의 좁은 칸: 스프레이를 켜도 지금 있는 곳의 이�
   }
 });
 
-// Every place of both regions, on the way through and once it is all done: the line under the name of a button is one line, a
+// Every place of every region, on the way through and once it is all done: the line under the name of a button is one line, a
 // name takes two at most, and no button grows to three lines. The header says the whole name of the place, developer switches and all.
 for (const width of [360, 391]) {
   test(`${width}폭: 어느 장소에서도 단추의 글이 세 줄로 꺾이거나 장소 이름이 잘리지 않는다`, async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(60_000 * REGIONS.length);
     await open(page, { width, height: 700, top: 60, host: 'auto' });
-    const bad = await page.evaluate(async () => {
+    const bad = await page.evaluate(async (regions) => {
       const lines = (n) => {
         const range = document.createRange(), tops = [];
         range.selectNodeContents(n);
@@ -193,7 +198,7 @@ for (const width of [360, 391]) {
         return tops.length;
       };
       const out = new Set(), seen = new Set();
-      for (const region of ['sinnoh', 'johto']) {
+      for (const region of regions) {
         await window.__at(region, window.__pkDebug.getDb().story.stages[0].id);
         const ids = window.__pkDebug.getDb().story.stages.map((s) => s.id);
         // The story told and its trainers waiting, the same with every line heard, and all of it done.
@@ -211,7 +216,7 @@ for (const width of [360, 391]) {
         }
       }
       return { out: [...out], seen: [...seen] };
-    });
+    }, REGIONS);
     expect(bad.seen).toEqual(expect.arrayContaining(['승부하기', '모험하기', '스프레이', '사람 만나기', '도구 찾기', '야외 활동']));
     expect(bad.out).toEqual([]);
   });

@@ -150,7 +150,7 @@ export const SHARD_NAMES = Object.freeze({ red: '빨강', blue: '파랑', yellow
 const shardRows = (offer) => SHARD_COLORS.map((c) => [c, offer.shards?.[c] || 0]).filter(([, n]) => n);
 export const shardCount = (rs, color) => Number(rs.bag?.[`${color}-shard`] || 0);
 export const PAY_SHARD = Object.freeze({
-  nameKo: '조각', shortKo: '조각이 부족해요.', labelKo: (o) => shardRows(o).map(([c, n]) => `${SHARD_NAMES[c]} ${n}`).join(' · '),
+  nameKo: '조각', shortKo: '조각이 모자라요.', labelKo: (o) => shardRows(o).map(([c, n]) => `${SHARD_NAMES[c]} ${n}`).join(' · '),
   price: (o) => shardRows(o).reduce((sum, [, n]) => sum + n, 0),
   // Counted as "price minus what is missing", so colours never stand in for each other.
   have: (rs, o) => shardRows(o).reduce((sum, [c, n]) => sum + Math.min(n, shardCount(rs, c)), 0),
@@ -206,15 +206,15 @@ export function teachWilma(db, mon, slot = null) {
 export const COINS = Object.freeze({
   // Looked up when used: this module and frontier.mjs load in a circle through state.mjs.
   bp: {
-    nameKo: 'BP', shortKo: 'BP가 부족해요.', labelKo: (o) => `${o.bp} BP`,
+    nameKo: 'BP', shortKo: 'BP가 모자라요.', labelKo: (o) => `${o.bp} BP`,
     price: (o) => o.bp, have: (rs, o) => PAY_BP.have(rs, o), pay: (rs, o) => PAY_BP.pay(rs, o),
   },
   sphere: {
-    nameKo: '구슬', shortKo: '구슬 크기가 부족해요.', labelKo: (o) => `${SPHERE_NAMES[o.sphere[0]]} ${o.sphere[1]}`,
+    nameKo: '구슬', shortKo: '구슬 크기가 모자라요.', labelKo: (o) => `${SPHERE_NAMES[o.sphere[0]]} ${o.sphere[1]}`,
     price: (o) => o.sphere[1], have: (rs, o) => sphereTotal(rs, o.sphere[0]), pay: (rs, o) => paySpheres(rs, ...o.sphere),
   },
   scale: {
-    nameKo: '하트비늘', shortKo: '하트비늘이 부족해요.', labelKo: (o) => `하트비늘 ${o.scales}개`,
+    nameKo: '하트비늘', shortKo: '하트비늘이 모자라요.', labelKo: (o) => `하트비늘 ${o.scales}개`,
     price: (o) => o.scales, have: (rs) => Number(rs.bag?.['heart-scale'] || 0),
     pay: (rs, o) => {
       rs.bag['heart-scale'] -= o.scales;

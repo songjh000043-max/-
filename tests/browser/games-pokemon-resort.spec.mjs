@@ -74,7 +74,7 @@ test('별장: 가구 20종을 5,000~250,000원에 사고, 산 가구는 바로 �
   expect(R.toggleFurniture(rs, 'vase').ok).toBe(false);
   expect(R.buyFurniture(rs, 'vase').ok).toBe(true);
   expect(R.buyFurniture(rs, 'vase').ok).toBe(false);
-  expect(R.buyFurniture(rs, 'clock')).toMatchObject({ ok: false, reason: '돈이 부족해요.' });
+  expect(R.buyFurniture(rs, 'clock')).toMatchObject({ ok: false, reason: '돈이 모자라요.' });
   expect(rs.money).toBe(7999);
   expect(rs.resort.furniturePlaced).toEqual(['vase']);
   expect(R.toggleFurniture(rs, 'vase').placed).toBe(false);
@@ -163,7 +163,7 @@ test('리본: 챔피언·노력·기념프린트는 계산하고, 리본 숍은 
   expect(R.buyRibbon(rs, 0, 'royal').ok).toBe(true);
   expect(R.buyRibbon(rs, 0, 'royal')).toMatchObject({ ok: false, reason: '이미 달고 있는 리본이에요.' });
   expect(rs.money).toBe(10000);
-  expect(R.buyRibbon(rs, 0, 'gorgeous-royal').reason).toContain('돈이 부족');
+  expect(R.buyRibbon(rs, 0, 'gorgeous-royal').reason).toContain('돈이 모자라');
   expect(R.buyRibbon(rs, 0, 'gorgeous').ok).toBe(true);
   expect(rs.money).toBe(0);
   expect(R.buyRibbon(rs, 0, 'champion').ok).toBe(false);

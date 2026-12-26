@@ -136,6 +136,24 @@ test('맞거나 능력이 떨어지면: 오기·주눅·정의의마음·깨어�
   expect([grass.B.hp, grass.b.stages.atk]).toEqual([400, 1]);
   const seed = after(mon('run-away', 'leech-seed'), 'sap-sipper');
   expect([Boolean(seed.b.volatile.leechSeed), seed.b.stages.atk]).toEqual([false, 1]);
+  // Every ability that takes in a type takes in its status moves too; Mold Breaker goes through.
+  for (const [ability, slug, gain] of [
+    ['volt-absorb', 'thunder-wave', (d) => d.B.hp > 200], ['motor-drive', 'thunder-wave', (d) => d.b.stages.spe === 1],
+    ['lightning-rod', 'thunder-wave', (d) => d.b.stages.spa === 1], ['flash-fire', 'will-o-wisp', (d) => d.b.volatile.flashFire === true],
+    ['water-absorb', 'soak', (d) => d.B.hp > 200], ['dry-skin', 'soak', (d) => d.B.hp > 200], ['storm-drain', 'soak', (d) => d.b.stages.spa === 1],
+  ]) {
+    const hit = (mine) => { const d = duel(mon(mine, slug), mon(ability, 'splash', { hp: 200 })); d.play(0.5); return d; };
+    const got = (d) => Boolean(d.B.status || d.b.volatile.typeOverride);
+    const kept = hit('run-away');
+    expect([got(kept), gain(kept)], `${ability} ${slug}`).toEqual([false, true]);
+    const through = hit('mold-breaker');
+    expect([got(through), gain(through)], `${ability} ${slug} 틀깨기`).toEqual([true, false]);
+  }
+  // What Leech Seed takes is told where it goes, with the HP the bar moves to.
+  const leech = duel(mon('run-away', 'splash', { hp: 200 }), mon('run-away'));
+  leech.b.volatile.leechSeed = true;
+  const { events } = stepBattle(db, leech.battle, { type: 'move', moveIdx: 0 }, leech.rs);
+  expect(events.find((e) => e.type === 'heal')).toMatchObject({ side: 'player', value: 50, hp: 250, maxHp: 400, text: '폴리곤은 씨뿌리기로 체력을 회복했다!' });
   const touch = duel(mon('poison-touch', 'tackle'), mon('run-away'));
   touch.play(0.2);
   expect(touch.B.status).toBe('psn');
@@ -177,6 +195,27 @@ test('변화기술: 짓궂은마음·매직미러·미라클스킨·방진', () 
   coat.battle.weatherTurns = 5;
   coat.play();
   expect([coat.B.status ?? null, coat.B.hp, coat.A.hp]).toEqual([null, 400, 375]);
+});
+
+test('우리 편에게 쓰는 변화기술(생명의물방울·멀리짖기)은 상대의 특성에 흡수되거나 막히지 않고 나에게 듣는다', () => {
+  for (const foe of ['water-absorb', 'dry-skin', 'storm-drain']) {
+    const d = duel(mon('pickup', ['life-dew'], { hp: 100 }), mon(foe, ['splash'], { hp: 200 }));
+    d.play();
+    expect([foe, d.A.hp, d.B.hp, d.b.stages.spa || 0]).toEqual([foe, 200, 200, 0]);
+  }
+  for (const foe of ['soundproof', 'pickup']) {
+    const d = duel(mon('pickup', ['howl']), mon(foe));
+    d.play();
+    expect([foe, d.a.stages.atk || 0, d.b.stages.atk || 0]).toEqual([foe, 1, 0]);
+  }
+  // Prankster in front of a Dark type: only a move aimed at the foe fails.
+  const prank = duel(mon('prankster', ['life-dew'], { hp: 100 }), mon('pickup', ['splash'], { key: '197' }));
+  prank.play();
+  expect(prank.A.hp).toBe(200);
+  // The other side uses them on itself too.
+  const theirs = duel(mon('water-absorb', ['splash'], { hp: 100 }), mon('pickup', ['life-dew'], { hp: 100 }));
+  theirs.play();
+  expect([theirs.A.hp, theirs.B.hp]).toEqual([100, 200]);
 });
 
 test('턴 끝·교체·쓰러뜨렸을 때: 수확·변덕쟁이·재생력·자기과신·긴장감·변환자재', () => {

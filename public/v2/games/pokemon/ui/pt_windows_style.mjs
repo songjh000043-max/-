@@ -125,6 +125,10 @@ ${R} .pk-tmap-state.is-locked { color: #8a3040; }
 ${R} .pk-tmap-state.is-terrain { color: #506070; }
 ${R} .pk-tmap-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 ${R} .pk-tmap-tag { display: inline-flex; align-items: center; min-height: 28px; box-sizing: border-box; padding: 1px 6px; border: 1px solid #94adbd; background: #e7f2f8; font-size: 12px; font-weight: 600; }
+/* A name to press: 6px beyond its border, 40px to hit; the lines stand so far apart that two of them only touch */
+${R} .pk-tmap-tags:has(> button) { row-gap: 12px; }
+${R} button.pk-tmap-tag { position: relative; }
+${R} button.pk-tmap-tag::after { content: ""; position: absolute; inset: -7px -3px; }
 ${R} .pk-tmap-lock-ico { flex: none; display: inline-grid; width: 12px; height: 12px; }
 ${R} .pk-tmap-lockbadge { position: absolute; top: 6px; right: 6px; z-index: 4; display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 2px solid #292929; background: #414152; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.4; white-space: nowrap; pointer-events: none; }
 ${R} .pk-tmap-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: #fff; font-size: 13px; }

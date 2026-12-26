@@ -2,7 +2,6 @@
 import * as A from '../engine/pokeathlon.mjs';
 import { effectKo, giveBlender } from '../engine/apricorn.mjs';
 import { withJosa } from '../engine/josa.mjs';
-import { payPoints } from '../engine/points.mjs';
 import { keepScroll } from './battle_controls.mjs';
 import { createNotice, el, getItem, makeImg, monName, monSprite } from './menus.mjs';
 import { facAsk, facCounter, facModal, facPartyPicker, ptCoin, ptTabs, shopItemRow, shopPane } from './pt_fac.mjs';
@@ -279,19 +278,17 @@ export function createPokeathlonFeature(ctx) {
     if (busy) return;
     busy = true;
     try {
-      const rs = ctx.rs();
       const { run } = athlon();
-      const paid = await payPoints(rs, ctx.api, A.TURN_COST, { reasonKo: '포켓슬론 지시', whatKo: '지시하려면', devMode: ctx.devOn() });
-      if (!paid.ok) {
-        notice(paid.msg, true);
+      const res = await ctx.payFor({ cost: A.TURN_COST, reasonKo: '포켓슬론 지시', whatKo: '지시하려면', run: (r) => A.playTurn(db, data, r, { mon, tactic }) });
+      if (!res) return;
+      if (!res.ok) {
+        notice(res.reason, true);
         return;
       }
-      const res = A.playTurn(db, data, rs, { mon, tactic });
       ctx.persist();
       ctx.updateHeader();
       if (!modal?.backdrop.isConnected || athlon().run !== run) return;
-      if (!res.ok) notice(res.reason, true);
-      else set({ last: { nameKo: run.team[mon].nameKo, tactic, hit: res.hit, pts: res.pts }, lead: run.phase === 'step' && A.preview(db, data, run, mon, 'normal').why ? bestLead(run) : mon });
+      set({ last: { nameKo: run.team[mon].nameKo, tactic, hit: res.hit, pts: res.pts }, lead: run.phase === 'step' && A.preview(db, data, run, mon, 'normal').why ? bestLead(run) : mon });
     } finally {
       busy = false;
     }

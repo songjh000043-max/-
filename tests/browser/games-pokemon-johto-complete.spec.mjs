@@ -342,7 +342,7 @@ test('화면: 오박사에게서 고르고, 레드와 다시 겨루고, 비전�
   await patchState(page, (whole) => { whole.regions.johto.stageId = 'jpg_red'; });
   await open(page, 'boss_again');
   await expect.poll(async () => (await readState(page)).regions.johto.activeBattle?.enemyTrainer?.id).toBe('trainer_red');
-  await expect(page.locator('.pk-weather-pill')).toContainText('싸라기눈');
+  await expect(page.locator('.pk-weather-pill')).toHaveText('싸라기눈'); // it never ends: no turns
   expect(errors).toEqual([]);
 });
 

@@ -40,6 +40,12 @@ export const getTownMap = (db = null) => db?.mapInfo || maps.get(regionOf(db).id
 // The name the browser specs ask for.
 export { getTownMap as getSinnohMapInfo };
 
+/** The sea around the picture (`seaColor` of the map info), as `--pk-sea` of `node`; without one style.css has its own blue. */
+export function paintSea(node, info) {
+  if (info?.seaColor) node.style.setProperty('--pk-sea', info.seaColor);
+  else node.style.removeProperty('--pk-sea');
+}
+
 /** Shows the window `image.view` of the map picture in `frame`; `canvas` keeps the coordinates of the whole picture. */
 export function cropTownMap(frame, canvas, { width, height, view }) {
   const [vx, vy, vw, vh] = view || [0, 0, width, height];
@@ -585,6 +591,7 @@ export function createTownMapView({
   /** The first page to open is where the player stands. Tabs only where there is a page to turn to. */
   function open(info) {
     whole = info;
+    paintSea(frame, info);
     openTabs = openPages(info, { visited: visitedSet, hereId, isOpen: devMode ? () => true : pageOpen });
     const page = pageOf(info, hereId);
     if (openTabs.length > 1 && !tabs) {

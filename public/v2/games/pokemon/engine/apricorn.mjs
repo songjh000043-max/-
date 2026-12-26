@@ -312,7 +312,7 @@ export function drinkJuice(rs, mon) {
 /** Buys a drink of the shop and gives it to a Pokémon. */
 export function buyDrink(rs, mon, drinkId) {
   const drink = DRINKS.find((d) => d.id === drinkId);
-  const reason = drinkBlock(mon) || (!drink ? '그런 드링크는 없어요.' : rs.devMode !== true && (rs.money || 0) < drink.price ? '돈이 부족해요.' : '');
+  const reason = drinkBlock(mon) || (!drink ? '그런 드링크는 없어요.' : rs.devMode !== true && (rs.money || 0) < drink.price ? '돈이 모자라요.' : '');
   if (reason) return { ok: false, reason };
   if (rs.devMode !== true) rs.money -= drink.price;
   mon.aprijuice = [...drink.effect];

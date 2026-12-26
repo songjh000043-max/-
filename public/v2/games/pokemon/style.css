@@ -1328,7 +1328,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-bg {
   position: relative;
   aspect-ratio: 216 / 168;
   overflow: hidden;
-  background: #18a4bd;
+  background: var(--pk-sea, #18a4bd);
   flex: none;
 }
 
@@ -1636,7 +1636,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-tmap-frame {
   display: grid;
   place-items: center;
   container-type: size;
-  background: #18a4bd;
+  background: var(--pk-sea, #18a4bd);
   overflow: hidden;
 }
 
@@ -2465,6 +2465,8 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   top: 8px;
   right: 8px; /* the enemy box fills the left half */
   z-index: 8;
+  box-sizing: border-box;
+  max-width: 47%;
   padding: 3px 8px;
   border: 2px solid #292929;
   background: #414152;
@@ -2472,7 +2474,9 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   font-size: 12px;
   font-weight: 700;
   line-height: 1.2;
-  white-space: nowrap;
+  text-align: right;
+  white-space: normal;
+  word-break: keep-all;
 }
 @container pk-view (max-width: 440px) {
   .game-host[data-game="pokemon"] .pk-hud { width: 48%; padding: 4px 7px 5px; }
@@ -2484,6 +2488,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 /* Smaller than that the two windows shrink with the picture, or ours would reach up to the feet of the foe. */
 @container pk-view (max-width: 340px) {
   .game-host[data-game="pokemon"] .pk-hud { width: 46%; gap: 1px; padding: 2px 5px 4px; }
+  .game-host[data-game="pokemon"] .pk-weather-pill { font-size: 11px; }
   .game-host[data-game="pokemon"] .pk-hud-enemy { top: 4px; left: 4px; }
   .game-host[data-game="pokemon"] .pk-hud-player { right: 4px; bottom: 4px; }
   .game-host[data-game="pokemon"] .pk-hud-name { font-size: 12px; line-height: 1.2; }
@@ -2908,7 +2913,9 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .is-pocket .pk-low-points-banner { gap: 3px 8px; padding: 4px 6px; }
 .game-host[data-game="pokemon"] .is-pocket .pk-low-points-text { font-size: 12px; line-height: 1.3; }
 .game-host[data-game="pokemon"] .is-pocket .pk-low-points-actions { flex: 1 1 100%; flex-wrap: nowrap; gap: 4px; }
-.game-host[data-game="pokemon"] .is-pocket .pk-low-points-actions > button { flex: 1; min-height: 34px; padding-block: 0; }
+.game-host[data-game="pokemon"] .is-pocket .pk-low-points-actions > button { position: relative; flex: 1; min-height: 34px; padding-block: 0; }
+/* No room for higher buttons (170px for the whole deck): the invisible edge reaches 3px beyond the border, 40px to hit. */
+.game-host[data-game="pokemon"] .is-pocket .pk-low-points-actions > button::after { content: ""; position: absolute; inset: -5px 0; }
 .game-host[data-game="pokemon"] .is-pocket .pk-cmd-pad { gap: 4px; }
 .game-host[data-game="pokemon"] .is-pocket .pk-low-points-banner ~ .pk-cmd-pad .pk-cmd-btn { padding-block: 0; }
 .game-host[data-game="pokemon"] .is-pocket .pk-low-points-banner ~ .pk-cmd-pad .pk-cmd-btn strong { font-size: 15px; }
@@ -2918,7 +2925,8 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .is-pocket .pk-controls-slot .pk-hub-go > small { font-size: 11px; }
 .game-host[data-game="pokemon"] .is-pocket .pk-controls-slot .pk-spray-switch > strong { font-size: 15px; line-height: 1.1; }
 .game-host[data-game="pokemon"] .is-pocket .pk-dev-stack { display: grid; gap: 3px; }
-.game-host[data-game="pokemon"] .is-pocket .pk-controls-slot .pk-dev-stack :is(.pk-cmd-btn, .pk-btn-dev) { min-height: 36px; padding-block: 0; }
+.game-host[data-game="pokemon"] .is-pocket .pk-controls-slot .pk-dev-stack :is(.pk-cmd-btn, .pk-btn-dev) { position: relative; min-height: 36px; padding-block: 0; }
+.game-host[data-game="pokemon"] .is-pocket .pk-controls-slot .pk-dev-stack :is(.pk-cmd-btn, .pk-btn-dev)::after { content: ""; position: absolute; inset: -3px 0; }
 .game-host[data-game="pokemon"] .is-pocket .pk-controls-slot .pk-dev-stack .pk-cmd-btn small { display: none; }
 
 /* Header, menu line and guide bar keep their place and size; the invisible edge makes each at least 40px to hit */

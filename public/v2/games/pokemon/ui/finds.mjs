@@ -5,7 +5,6 @@
 import { countFinds, DOWSER, dowsingAt, dropDowsingElsewhere, hasDowser, inReach, lookAround } from '../engine/finds.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { configOf, playerArt } from '../engine/region.mjs';
-import { payPoints } from '../engine/points.mjs';
 import { formatStoryText, getStage, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
 import { assetUrl } from './assets.mjs';
 import { itemChips } from './battle_controls.mjs';
@@ -130,18 +129,15 @@ export function createFindsFeature(ctx) {
       coins: [points],
       onClose: () => { ctx.closeModal(); ctx.renderCurrentView({ instant: true }); },
     });
-    let paying = false;
-    /** One payment at a time; what is missing is said in the window and nothing changes. */
-    async function pay(cost, words, then) {
-      if (paying) return;
-      paying = true;
-      const res = await payPoints(rs, ctx.api, cost, { ...words, devMode: ctx.devOn() });
-      paying = false;
+    /** `deed` as for `ctx.payFor`, `then(res)` shows it; what is missing is said in the window and nothing changes. */
+    async function pay(deed, then) {
+      const res = await ctx.payFor(deed);
+      if (!res) return;
       if (!res.ok) {
-        shell.say(res.msg);
+        shell.say(res.reason);
         return;
       }
-      then();
+      then(res);
       ctx.persist();
       ctx.updateHeader();
     }
@@ -151,7 +147,10 @@ export function createFindsFeature(ctx) {
     const costEl = el('small', { text: costKo('look') });
     const lookEl = ptButton('', { tone: 'main', cls: 'pk-fnd-look', dataset: { pkFinds: 'look' }, onClick: () => {
       if (!look(rs, here).open) return;
-      pay(costOf('look'), { reasonKo: '포켓몬 도구 찾기', whatKo: '주위를 살펴보려면' }, () => paint(lookAround(db, ctx.world(), rs, here.id, beaten(rs, here))));
+      pay({ cost: costOf('look'), reasonKo: '포켓몬 도구 찾기', whatKo: '주위를 살펴보려면', run: (r) => {
+        const got = lookAround(db, ctx.world(), r, here.id, beaten(r, here));
+        return { ok: Boolean(got), got, reason: '지금 갈 수 있는 곳은 모두 살펴보았다.' };
+      } }, ({ got }) => paint(got));
     } }, [el('span', { text: '주위를 살펴본다' }), costEl]);
     const noteEl = el('small', { text: '' });
     const dowserEl = el('button', {
@@ -159,10 +158,10 @@ export function createFindsFeature(ctx) {
         const now = look(rs, here);
         if (now.on) shell.say('다우징머신은 이곳을 떠나면 저절로 꺼진다. 그때까지는 켜 두자.');
         else if (hasDowser(rs) && now.useful) {
-          pay(costOf('dowsing'), { reasonKo: '포켓몬 다우징머신', whatKo: '다우징머신을 켜려면' }, () => {
-            rs.dowsing = here.id;
-            paint();
-          });
+          pay({ cost: costOf('dowsing'), reasonKo: '포켓몬 다우징머신', whatKo: '다우징머신을 켜려면', run: (r) => {
+            r.dowsing = here.id;
+            return { ok: true };
+          } }, () => paint());
         }
       },
     }, [itemImg(getItem(db, DOWSER), 32), el('span', {}, [el('strong', { text: getItem(db, DOWSER).nameKo }), noteEl]), el('i', { 'aria-hidden': 'true' })]);
@@ -174,7 +173,7 @@ export function createFindsFeature(ctx) {
     function paint(got = null) {
       const c = count(rs, here);
       const now = look(rs, here);
-      points.set(`${ctx.api?.points?.balance?.() ?? 0} P`);
+      points.set(`${(ctx.api?.points?.balance?.() ?? 0).toLocaleString('ko-KR')} P`);
       shell.say(sayKo(rs, here, c, now, got));
       if (got) gotEl.dataset.pkFound = got.slug;
       else delete gotEl.dataset.pkFound;

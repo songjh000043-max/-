@@ -321,3 +321,14 @@ test('길에서도 다우징머신을 켜고 둘러본다: 지나온 곳까지�
   expect(rs.dowsing).toBe('ch07_route_214');
   expect(await paid(page)).toEqual([3, 1]);
 });
+
+test('가진 포인트는 머리줄처럼 쉼표를 찍어 보여 준다', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const { win } = parts(page);
+  for (const [points, text] of [[1279, '1,279 P'], [999999, '999,999 P']]) {
+    await open(page, { ...ETERNA, bag: { 'dowsing-machine': 1 } }, points);
+    await openPlace(page, 'finds');
+    await expect(win.locator('.pk-fx-coin')).toHaveText(text);
+    expect(await win.evaluate((x) => x.scrollWidth - x.clientWidth)).toBeLessThanOrEqual(0);
+  }
+});

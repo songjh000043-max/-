@@ -5,12 +5,12 @@ import {
 } from '../engine/alph_ruins.mjs';
 import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
-import { costTag, payPoints } from '../engine/points.mjs';
+import { costTag } from '../engine/points.mjs';
 import { hasHM } from '../engine/region.mjs';
 import { FOSSIL_SPECIES, getStage, restoreFossil } from '../engine/story.mjs';
 import { gateOpen } from '../engine/town_services.mjs';
 import { wildIntroKo } from '../engine/wild.mjs';
-import { alphCss } from './alph_ruins_style.mjs';
+import { ALPH_CSS } from './alph_ruins_style.mjs';
 import { assetUrl } from './assets.mjs';
 import { el, getItem, getSpecies, itemImg, makeImg, monName, monSprite } from './menus.mjs';
 import { attachDrag } from './menu_kit.mjs';
@@ -23,11 +23,11 @@ const LAB = 'alph_lab';
 const ROCKS = 'alph_rocks';
 const UNDO_MAX = 60;
 
-function ensureStyle(cfg) {
+function ensureStyle() {
   if (document.getElementById('pk-alph-style')) return;
   const style = document.createElement('style');
   style.id = 'pk-alph-style';
-  style.textContent = alphCss({ frame: assetUrl(cfg.frame), buttons: assetUrl(cfg.buttons) });
+  style.textContent = ALPH_CSS;
   document.head.appendChild(style);
 }
 
@@ -47,12 +47,11 @@ export function createAlphRuinsFeature(ctx) {
   let busy = false;
 
   /** The one window of the ruins. Returns `{ body, say(text), backdrop }`. */
-  function windowOf({ title, line, back, wide = false, nodes = [] }) {
-    const cfg = cfgNow();
-    ensureStyle(cfg);
+  function windowOf({ title, subtitle = cfgNow().placeKo, line, back, wide = false, nodes = [] }) {
+    ensureStyle();
     const say = ptSay(line, { dataset: { pkAlphSay: '1' } });
     const { backdrop } = facModal({
-      cls: 'pk-alph', name: 'alph', title, subtitle: cfg.placeKo, size: wide ? 'pk-modal-md' : 'pk-modal-sm', onClose: back || leave,
+      cls: 'pk-alph', name: 'alph', title, subtitle, size: wide ? 'pk-modal-md' : 'pk-modal-sm', onClose: back || leave,
       bodyChildren: [el('div', { className: 'pk-alph-stack' }, [say, ...nodes.filter(Boolean)])],
     });
     return { backdrop, say: (text) => { say.firstChild.textContent = text; } };
@@ -78,6 +77,7 @@ export function createAlphRuinsFeature(ctx) {
     const marks = marksAwake(cfg, rs);
     const win = windowOf({
       title: '알프의 유적',
+      subtitle: '조사할 방',
       line: s.solved.length ? '석실마다 옛날 포켓몬의 석판이 있다. 석판을 맞춘 방의 지하에서 안농의 기척이 느껴진다...' : cfg.lines.guide.slice(0, 2).join(' '),
       nodes: [
         el('div', { className: 'pk-alph-rooms' }, cfg.rooms.map((room) => {
@@ -150,7 +150,7 @@ export function createAlphRuinsFeature(ctx) {
       );
       if (focus != null) boardEl.querySelector(`[data-pk-tile="${focus}"]`)?.focus({ preventScroll: true });
     };
-    const tool = (name, label, disabled, onClick) => el('button', { type: 'button', className: 'pk-alph-tool', disabled, dataset: { pkAlph: name }, text: label, onClick });
+    const tool = (name, label, disabled, onClick) => ptButton(label, { disabled, dataset: { pkAlph: name }, onClick });
     const keep = () => { past = [...past, structuredClone(board)].slice(-UNDO_MAX); };
     const changed = (n) => {
       if (solveRoom(rs, id)) {
@@ -229,13 +229,13 @@ export function createAlphRuinsFeature(ctx) {
           try {
             const rs = ctx.rs();
             if (alphOf(rs).solved.includes(room.id)) return;
-            const paid = await payPoints(rs, ctx.api, cost, { reasonKo: '알프의 유적 석판', whatKo: '연구원에게 부탁하려면', devMode: ctx.devOn() });
-            if (!paid.ok) {
-              ctx.toast(paid.msg);
+            const res = await ctx.payFor({ cost, reasonKo: '알프의 유적 석판', whatKo: '연구원에게 부탁하려면', run: (r) => skipPuzzle(r, room.id) });
+            if (!res) return;
+            if (!res.ok) {
+              ctx.toast(res.reason);
               openPuzzle(room.id);
               return;
             }
-            skipPuzzle(rs, room.id);
             await ctx.persist();
             ctx.updateHeader();
             fall(room);
@@ -391,12 +391,12 @@ export function createAlphRuinsFeature(ctx) {
     }
     busy = true;
     try {
-      const paid = await payPoints(rs, ctx.api, cfg.smashCost, { reasonKo: '바위깨기', whatKo: '바위를 깨려면', devMode: ctx.devOn() });
-      if (!paid.ok) {
-        ctx.toast(paid.msg);
+      const res = await ctx.payFor({ cost: cfg.smashCost, reasonKo: '바위깨기', whatKo: '바위를 깨려면', run: (r) => smashRock(db, cfg, r, getStage(db, r.stageId)) });
+      if (!res) return;
+      if (!res.ok) {
+        ctx.toast(res.reason);
         return;
       }
-      const res = smashRock(db, cfg, rs, getStage(db, rs.stageId));
       if (res.opts) {
         ctx.startBattle(res.opts, { introText: `바위 틈에서 야생 ${withJosa(res.mon.nickname, '이', '가')} 튀어나왔다!` });
         return;

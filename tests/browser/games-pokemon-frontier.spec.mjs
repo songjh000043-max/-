@@ -827,6 +827,13 @@ test('화면: 팩토리 빌리기·교환, 아케이드 룰렛, 캐슬 CP, 스�
   await fr('service', 'hp').click();
   await fr('target', 0).click();
   await expect(fr('cp', 290)).toBeVisible();
+  // Too few CP: the button is off, the line still tells what the service does.
+  await g.change((rs) => { rs.frontier.castle.cp = 0; });
+  await g.hub();
+  await expect(fr('service', 'hp')).toBeDisabled();
+  await expect(page.locator('.pk-fr-row').filter({ has: page.locator('[data-fr-service="hp"]') })).toContainText('한 마리의 HP와 상태를 회복해요.');
+  await g.change((rs) => { rs.frontier.castle.cp = 290; });
+  await g.hub();
   await fr('rank', 'heal').click();
   await fr('rank', 'heal').click();
   await expect(fr('rank')).toHaveCount(0);
@@ -847,6 +854,7 @@ test('화면: 팩토리 빌리기·교환, 아케이드 룰렛, 캐슬 CP, 스�
   await fr('pick', 0).click();
   await fr('start').click();
   await expect(fr('type')).toHaveCount(17);
+  await expect(fr('type').locator('.pk-pt-type')).toHaveCount(17);
   await fr('type', 'fire').click();
   await shot('frontier-hall-1280');
   await checkLayout(page, 'hall');

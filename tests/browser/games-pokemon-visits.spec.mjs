@@ -1,5 +1,10 @@
 // Scenes that wait for a visit (`visits` of a stage): wherever the place is, in a town or not, its button is on the screen and goes on.
 import { test, expect } from '@playwright/test';
+import { gameData } from './games-kit.mjs';
+
+/** Every region with a story to play, and the scenes in it that wait for a visit (a region may have none). */
+const REGIONS = gameData('regions').filter((r) => r.startStageId).map((r) => r.id);
+const visitsOf = (region) => gameData(`${region}_story`).stages.flatMap((s) => (s.visits || []).filter((v) => !v.gym).map((v) => ({ id: s.id, ...v })));
 
 async function mountGame(page) {
   const errors = [];
@@ -25,7 +30,7 @@ async function mountGame(page) {
       const by = Object.fromEntries(db.story.stages.map((x) => [x.id, x]));
       const chain = [];
       for (let x = db.story.stages[0]; x; x = by[x.nextStageId]) chain.push(x.id);
-      const [starter] = region === 'johto' ? ['155'] : ['390'];
+      const starter = db.region.starterIds[1];
       Object.assign(rs, { started: true, playerName: '빛나', starterKey: starter, stageId: id, currentFlyId: null, activeBattle: null,
         completedStages: chain.slice(0, chain.indexOf(id)), stageProgress: { dialogueIdx: 0, trainerIdx: 0, wildSteps: 9, ...progress },
         party: [createMon(db, '392', 60, { shiny: false })] });
@@ -35,14 +40,13 @@ async function mountGame(page) {
   return errors;
 }
 
-for (const region of ['sinnoh', 'johto']) {
+for (const region of REGIONS) {
   test(`${region}: a place to visit always has its button`, async ({ page }) => {
     test.setTimeout(60000);
+    const visits = visitsOf(region);
+    test.skip(!visits.length, '찾아가는 장면이 없는 지방');
     const errors = await mountGame(page);
     await page.evaluate((r) => window.__stand(r, window.__pkDebug.getState().regions[r]?.stageId || '', {}).catch(() => {}), region);
-    const visits = await page.evaluate(async (r) => (await (await fetch(`/v2/games/pokemon/data/${r}_story.json`)).json()).stages
-      .flatMap((s) => (s.visits || []).filter((v) => !v.gym).map((v) => ({ id: s.id, ...v }))), region);
-    expect(visits.length).toBeGreaterThan(0);
     for (const v of visits) {
       await page.evaluate(([r, id, at]) => window.__stand(r, id, { dialogueIdx: at }), [region, v.id, v.at]);
       const door = page.locator('.pk-controls-slot button', { hasText: v.label }).first();

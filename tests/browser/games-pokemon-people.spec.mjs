@@ -41,6 +41,18 @@ test('모든 주민은 있는 곳에 서 있고, 그림·도구·기술머신·�
   }
 });
 
+test('모든 지방에서 사람의 말은 56자, 지도의 소개는 48자를 넘지 않는다', () => {
+  const long = [];
+  const walk = (v, at, max) => {
+    if (typeof v === 'string') { if (/[가-힣]/.test(v) && v.length > max(at)) long.push(`${at} ${v.length}: ${v}`); } else if (v && typeof v === 'object') for (const k of Object.keys(v)) walk(v[k], `${at}/${k}`, max);
+  };
+  for (const { id } of json('regions').filter((r) => r.startStageId)) {
+    walk(json(`${id}_world`), id, () => 56);
+    walk(json(`${id}_map_info`), `${id} 지도`, (at) => (at.endsWith('/summaryKo') ? 48 : Infinity));
+  }
+  expect(long).toEqual([]);
+});
+
 test('한 번 주는 사람은 한 번만, 조건이 있는 사람은 조건을 채워야 준다', () => {
   const rs = save([mon('387')]);
   const quick = person('jubilife_condo');

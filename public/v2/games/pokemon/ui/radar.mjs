@@ -68,7 +68,7 @@ ${R} .pk-radar-chain.is-lost { background: #a03848; }
 ${R} .pk-radar-chain.is-lost img { filter: grayscale(1); }
 ${R} .pk-radar-chain.is-lost b { color: #fff; }
 ${R} .pk-stage > .pk-radar-tag.is-lost { background: #a03848; }
-${R} .pk-weather-pill:not([hidden]) ~ .pk-radar-tag { top: 38px; }
+${R} .pk-stage:has(> .pk-radar-tag) > .pk-weather-pill:not(.pk-radar-tag) { top: 38px; }
 @media (max-height: 680px) { ${R} .pk-radar { gap: 6px; } }
 @media (max-height: 600px) { ${R} .pk-radar { --s: 1.5; } }
 ${R} .pk-radar-again { position: relative; overflow: hidden; width: 100%; }

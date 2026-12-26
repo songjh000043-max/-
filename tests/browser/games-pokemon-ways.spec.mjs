@@ -330,3 +330,10 @@ test('화면: 막힌 험한 샛길은 이유를 말하고, 처음 지날 때 한
   await expect.poll(async () => (await region()).stageId).toBe('ch03_route_204');
   expect((await region()).hmPassed).toEqual(['ravaged_path']);
 });
+
+test('공용 화면의 글: 화석 복원소와 재도전 단추에 한 지방의 마을 이름이 박혀 있지 않다', () => {
+  for (const name of ['menus', 'battle_controls']) {
+    const code = readFileSync(new URL(`../../public/v2/games/pokemon/ui/${name}.mjs`, import.meta.url), 'utf8');
+    expect(code.match(/무쇠시티|탄갱박물관|파이트에리어/g), name).toBeNull();
+  }
+});

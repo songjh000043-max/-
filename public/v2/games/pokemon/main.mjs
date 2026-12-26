@@ -14,6 +14,7 @@ import {
   normalizeSave,
   readSavedRegion,
   readSaveNote,
+  recoverHere,
   repairHatchlings,
   refillDevBag,
   reorderMoves,
@@ -83,6 +84,7 @@ import {
   wildBlocked,
   settleBattleWin,
   settleLoss,
+  getLossMoney,
   whiteoutToCenter,
   makeWildBoss,
   settleChoice,
@@ -2509,6 +2511,18 @@ export async function mount(host, api) {
     nurseSays = '';
   }
 
+  /** A loss in a town flown to, settled at its own Pokémon Center: answers as `settleLoss`, null anywhere else. */
+  function lostInTown(rs, battle) {
+    const town = rs.currentFlyId && canUsePokemonCenter(db, rs, world()) ? townForFly(rs.currentFlyId) : null;
+    if (!town || town.hasCenter === false) return null;
+    const paid = getLossMoney(rs, battle);
+    recoverHere(rs, paid);
+    return {
+      ok: true, moved: false, hasCenter: true, home: false, placeKo: town.nameKo, goesOn: false, paid,
+      paidKo: paid ? `${trainerLabel(battle.enemyTrainer, '트레이너')}에게 ${paid.toLocaleString('ko-KR')}원을 건넸다…` : '',
+    };
+  }
+
   /** The dark screen after `whiteoutToCenter` / `settleLoss`: `firstKo`, then where everybody was taken. */
   function rushedTo(wo, firstKo) {
     whiteoutMode = true;
@@ -2970,7 +2984,7 @@ export async function mount(host, api) {
         battleSubView = 'root';
         // Whiteout: free full heal at the last visited Pokémon Center (no study points); the road keeps its progress.
         feature?.afterBattle?.('lose', battle, res);
-        const wo = settleLoss(db, rs, battle, world());
+        const wo = lostInTown(rs, battle) || settleLoss(db, rs, battle, world());
         if (wo.goesOn) {
           // The first rival battle: the rival speaks and the story goes on.
           pushDevHistory('배틀');

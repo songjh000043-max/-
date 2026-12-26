@@ -179,9 +179,10 @@ export function towerView(cfg, rs, board) {
   const doors = (cfg.doors[floor] || []).map((zones, i) => ({ i, zones, open: board.open.includes(doorId(floor, i)) }));
   const zones = [board.floor === floor ? board.zone : 1];
   for (let i = 0; i < zones.length; i += 1) for (const d of doors) if (d.open && d.zones.includes(zones[i])) zones.push(...d.zones.filter((z) => !zones.includes(z)));
+  // Numbered before the closed ones are left out: a panel keeps its number when a door opens.
   const warps = cfg.warps.flatMap(([fa, xa, ya, za, fb, xb, yb, zb], i) => [
     { id: i * 2, floor: fa, x: xa, y: ya, zone: za, to: [fb, zb] }, { id: i * 2 + 1, floor: fb, x: xb, y: yb, zone: zb, to: [fa, za] },
-  ]).filter((w) => w.floor === floor && zones.includes(w.zone));
+  ]).filter((w) => w.floor === floor).map((w, i) => ({ ...w, no: i + 1 })).filter((w) => zones.includes(w.zone));
   return {
     floor, zones, warps, lift: zones.includes(1), hasKey: holdsKey(cfg, rs, board),
     doors: doors.filter((d) => d.zones.some((z) => zones.includes(z))),
