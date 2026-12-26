@@ -7,7 +7,7 @@ import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mj
 import { arceusLock } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { canEnterRegion, dexGoalOf, dexOrderOf, itemEffectKo, loadRegion, ownOf, regionRule, registerRegions, otherHomeKo } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
-import { gameData } from './games-kit.mjs';
+import { brokenImages, gameData, openGame, readState } from './games-kit.mjs';
 
 const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
@@ -193,4 +193,36 @@ test('loadRegion이 관동의 파일을 모두 읽고, 관동의 글은 신오·
 test('관동의 파일도 평면에 두고, 지방 모듈에 따옴표로 감싼 지방 id가 없다', () => {
   for (const dir of ['data', 'engine', 'ui']) expect(readdirSync(new URL(`${dir}/`, GAME), { withFileTypes: true }).filter((f) => f.isDirectory()).map((f) => f.name), dir).toEqual([]);
   for (const name of ['region_kanto', 'migrate_kanto']) expect(readFileSync(new URL(`engine/${name}.mjs`, GAME), 'utf8'), name).not.toMatch(/sinnoh|신오|['"`](?:johto|kanto|hoenn)['"`]/);
+});
+
+/* ------------------------------------------------------------------ in the browser */
+
+test('일반 계정에는 준비 중, 관리자의 개발자 모드에서는 태초마을이 오류와 404 없이 열린다', async ({ page }) => {
+  const wrong = [];
+  page.on('pageerror', (e) => wrong.push(`page ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) wrong.push(`console ${m.text()} ${m.location().url}`); });
+  page.on('response', (r) => { if (r.status() >= 400) wrong.push(`${r.status()} ${r.url()}`); });
+  const hub = page.locator('[data-pk-modal="region-hub"]');
+  const button = hub.locator('.pk-region-card', { hasText: '관동지방' }).getByRole('button');
+  const openHub = () => page.locator('.pk-quick-menu button', { hasText: '지방' }).click();
+
+  await openGame(page); // a new save opens the list of regions by itself
+  await expect(button).toHaveText('준비 중');
+  await expect(button).toBeDisabled();
+
+  await openGame(page, { isAdmin: true, key: 'dc-game:pokemon:kanto-dev' });
+  await expect(button).toHaveText('준비 중');
+  await hub.getByRole('button', { name: '신오 모험 시작' }).click(); // the list stays until a region is chosen
+  await expect(hub).toHaveCount(0);
+  await page.locator('input[data-pk-switch="dev"]').click();
+  await openHub();
+  await expect(button).toHaveText('관동 모험 시작');
+  await button.click();
+  await expect.poll(async () => (await readState(page)).currentRegion).toBe('kanto');
+  expect((await readState(page)).regions.kanto.stageId).toBe('kt01_pallet_town');
+  await expect(page.locator('.pk-header')).toContainText('태초마을');
+  await expect(page.locator('.pk-dialogue')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(await brokenImages(page)).toEqual([]);
+  expect(wrong).toEqual([]);
 });

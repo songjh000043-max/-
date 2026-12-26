@@ -141,7 +141,7 @@ const ITEMS = `red-apricorn 458 빨간규토리 berries|blue-apricorn 459 파란
 
 test('성도 도구 33개: 이름·번호·주머니·그림 자리, 상점에서 사지 못하는 값', () => {
   expect(ITEMS).toHaveLength(33);
-  expect(Object.keys(items)).toHaveLength(366);
+  expect(Object.keys(items)).toHaveLength(381); // 366 + 관동 Wave 1의 15개(중요한 물건 14, 노랑비드로). 까닭 있는 개수 변경이라 정확한 값으로 고침(L-121)
   const fields = ['slug', 'id', 'nameKo', 'nameEn', 'pocket', 'category', 'buyPrice', 'sellPrice', 'effectKo', 'numbers', 'icon'];
   for (const [slug, id, nameKo, pocket] of ITEMS) {
     const it = items[slug];

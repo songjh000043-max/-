@@ -178,7 +178,8 @@ test('준비 중인 지방: 일반 계정은 못 들어가고, 관리자는 개�
   await expect(dev).toBeChecked();
   await openHub(page);
   // A region without a beginning stays shut even here.
-  await expect(cardOf(page, '관동지방').getByRole('button', { name: '준비 중' })).toBeDisabled();
+  // Hoenn, not Kanto: Wave 1 gave Kanto a `startStageId`, so a developer may enter it (kanto-data.spec does). L-121
+  await expect(cardOf(page, '호연지방').getByRole('button', { name: '준비 중' })).toBeDisabled();
   expect(asked.filter((name) => name.startsWith(TEST_REGION))).toEqual([]);
   await cardOf(page, '시험지방').getByRole('button', { name: '시험 모험 시작' }).click();
   await expect.poll(() => current(page)).toBe(TEST_REGION);
