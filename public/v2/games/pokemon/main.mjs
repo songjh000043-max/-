@@ -14,6 +14,7 @@ import {
   normalizeSave,
   readSavedRegion,
   readSaveNote,
+  repairHatchlings,
   refillDevBag,
   reorderMoves,
   reorderParty,
@@ -246,6 +247,7 @@ const SPEED_HOLD = Object.freeze({
 });
 const GOT_LINE_MAX = 44; // characters in two lines of the event box at 320px
 const LOW_POINTS_MSG = '학습 포인트가 모자라요. 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
+const SAVE_FAILED_MSG = '모험을 저장하지 못했어요. 기기의 저장 공간을 확인해 주세요.';
 const CLOUD_SAVE_MS = 3 * 60 * 1000;
 
 function isLocalHost() {
@@ -260,7 +262,9 @@ export async function mount(host, api) {
   readSavedRegion(api).then((id) => loadRegion(id || firstRegionId())).catch(() => {});
   // Sprite metrics (enemy foot alignment) load next to the game data; they never block on failure.
   await Promise.all([loadShared(), loadSpriteMetrics()]);
-  let save = await loadSave(api, async (id) => (await loadRegion(id)).story);
+  const storyOf = async (id) => (await loadRegion(id)).story;
+  // Read once more after a failure, then the host shows its error: an empty save here would be written over the real one.
+  let save = await loadSave(api, storyOf).catch(() => loadSave(api, storyOf));
   if (!canEnterRegion(regionById(regionIdOf(save)), isAdmin && save.devMode === true)) save.currentRegion = null;
   /** Data of the region being played; another region is another object (`enterRegion`). */
   let db = await loadRegion(regionIdOf(save));
@@ -280,10 +284,14 @@ export async function mount(host, api) {
 
   // Developer mode is strictly for admin accounts. A dev save opened by anyone else is
   // rolled back to its pre-dev backup before anything is rendered.
-  if (!isAdmin && (save.devMode === true || save.devBackup)) {
+  const rolledBack = !isAdmin && (save.devMode === true || Boolean(save.devBackup));
+  if (rolledBack) {
     disableDevMode(save);
     mirrorSpeedFlag();
-    await saveState(api, save);
+  }
+  const makeMon = (key, level, opts) => createMon(db, key, level, opts);
+  if (repairHatchlings(save, makeMon) > 0 || rolledBack) {
+    await saveState(api, save).catch((err) => console.error('pokemon save error', err)); // the next save writes it again
   }
   const devOn = () => isAdmin && save.devMode === true;
   if (devOn() && save.regions[db.region.id].currentFlyId) await loadMapOf(db).catch(() => {});
@@ -390,7 +398,6 @@ export async function mount(host, api) {
   }
 
   const world = () => db.world || null;
-  const makeMon = (key, level, opts) => createMon(db, key, level, opts);
   let townMessageOnce = ''; // one-off line for the next town scene (Mom's heal …)
   // "○○ 클리어!" belongs to the visit that cleared the road; leaving and coming back is a plain revisit.
   let roadVisit = { key: '', clearedOnArrival: false };
@@ -445,14 +452,44 @@ export async function mount(host, api) {
   let viewReady = false;
   let openEarly = () => {};
 
+  let unsaved = false; // the last save did not reach the disk
+  let cloudNote = null; // waits for it (`writeCloudNote`)
+  let lastNote = null; // the newest one asked for
+  /** Writes the save. Never rejects, so that no caller stops half way: a failure is told once, until a save gets through again. */
+  function writeSave() {
+    return saveState(api, save).then((saved) => {
+      unsaved = false;
+      if (cloudNote) writeCloudNote(cloudNote);
+      return saved;
+    }, (err) => {
+      console.error('pokemon save error', err);
+      if (!unsaved) toast(SAVE_FAILED_MSG);
+      unsaved = true;
+      return null;
+    });
+  }
+  /** The note tells which shared version the save on the disk matches, so it waits while that save is behind. One that fails is written again with the next save. */
+  async function writeCloudNote(meta) {
+    lastNote = meta;
+    cloudNote = unsaved ? meta : null;
+    if (!unsaved) await writeSaveNote(api, 'cloud', meta).catch((err) => {
+      console.error('pokemon save error', err);
+      if (lastNote === meta) cloudNote = meta; // an older one that fails late never replaces a newer one
+    });
+  }
+
   /** Progress shared between devices (`api.cloud`; without it nothing happens). */
   const cloud = createCloudSync({
     cloud: api?.cloud,
     getSave: () => save,
     normalize: normalizeSave,
-    readMeta: () => readSaveNote(api, 'cloud'),
-    writeMeta: (meta) => writeSaveNote(api, 'cloud', meta),
-    backup: (which, kept) => writeSaveNote(api, 'backup', { which, at: Date.now(), save: kept }),
+    readMeta: () => readSaveNote(api, 'cloud').catch(() => null),
+    writeMeta: writeCloudNote,
+    // Without the copy nothing is replaced: the question comes back with the next look at the shared progress.
+    backup: (which, kept) => writeSaveNote(api, 'backup', { which, at: Date.now(), save: kept }).catch((err) => {
+      toast(SAVE_FAILED_MSG);
+      throw err;
+    }),
     blocked: () => save.devMode === true || Boolean(save.devBackup),
     idle: () => !viewReady || (!busy && !speedRunning && (!modalOpen || !save.currentRegion)),
     apply: async (next) => {
@@ -467,11 +504,12 @@ export async function mount(host, api) {
         }
       }
       save = next;
+      repairHatchlings(save, makeMon); // the other device may not have opened this version yet
       save.speedMode = speed;
       mirrorSpeedFlag();
       sharedCleared = clearedCount();
       devHistory.length = 0;
-      await saveState(api, save);
+      await writeSave();
       if (!viewReady || disposed) return;
       resetTransientView();
       closeModal();
@@ -545,12 +583,13 @@ export async function mount(host, api) {
     return save.regions[rid];
   }
 
+  /** Saves the game (`writeSave`: it never rejects). */
   function persist() {
     // Dev mode: every item stays at 999 no matter what was just used, given or sold.
     if (devOn()) refillDevBag(db, getRegionState());
     noteShinySeen(getRegionState());
     mirrorSpeedFlag();
-    const saved = saveState(api, save);
+    const saved = writeSave();
     cloud.changed();
     const cleared = clearedCount();
     if (cleared > sharedCleared) saved.then(() => cloud.flush());
@@ -560,7 +599,7 @@ export async function mount(host, api) {
 
   /** Saves without making the player wait: the copy is taken at once, so the next command may already change the game. */
   function saveBehind() {
-    persist().catch((err) => console.error('pokemon save error', err));
+    persist();
   }
 
   /** The Pokédex offers its shiny preview for species that were met as shiny. */
@@ -2702,6 +2741,7 @@ export async function mount(host, api) {
     } else {
       setClockHour(null);
       disableDevMode(save);
+      repairHatchlings(save, makeMon); // the copy kept from before may hold one
       // A region still being built is closed again.
       if (!canEnterRegion(db.region, false)) {
         save.currentRegion = null;

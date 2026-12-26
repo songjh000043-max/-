@@ -61,76 +61,55 @@ function getStoreKey(api) {
   return String(api?.store?.key || 'pokemon-default');
 }
 
-function openDatabase() {
-  if (typeof indexedDB === 'undefined' || !indexedDB) {
-    return Promise.resolve(null);
-  }
-  return new Promise((resolve) => {
-    try {
-      const req = indexedDB.open(IDB_NAME, IDB_VERSION);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(IDB_STORE)) {
-          db.createObjectStore(IDB_STORE);
-        }
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
+/**
+ * The database, or null where there is no `indexedDB` at all (Node): only then the Map above is the store. A database that is
+ * there but cannot be opened, read or written is an error: taken for `no save yet`, a new game would be written over the real one.
+ */
+async function openDatabase() {
+  if (typeof indexedDB === 'undefined' || !indexedDB) return null;
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) {
+        db.createObjectStore(IDB_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('indexedDB open failed'));
   });
 }
 
+/** Runs one request in its own transaction and closes `db`. Resolves once the transaction is through, not when it was asked for. */
+async function runOnStore(db, mode, request) {
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, mode);
+      const req = request(tx.objectStore(IDB_STORE));
+      const fail = () => reject(tx.error || req.error || new Error(`indexedDB ${mode} failed`));
+      tx.oncomplete = () => resolve(req.result);
+      tx.onerror = fail;
+      tx.onabort = fail;
+    });
+  } finally {
+    try { db.close(); } catch {}
+  }
+}
+
+/** The record, or null when there is none. Rejects when it cannot be read. */
 async function idbGet(key) {
   const db = await openDatabase();
-  if (!db) {
-    return memoryStore.has(key) ? cloneData(memoryStore.get(key)) : null;
-  }
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(IDB_STORE, 'readonly');
-      const store = tx.objectStore(IDB_STORE);
-      const req = store.get(key);
-      req.onsuccess = () => {
-        const val = req.result ?? null;
-        try { db.close(); } catch {}
-        resolve(val);
-      };
-      req.onerror = () => {
-        try { db.close(); } catch {}
-        resolve(memoryStore.has(key) ? cloneData(memoryStore.get(key)) : null);
-      };
-    } catch {
-      try { db.close(); } catch {}
-      resolve(memoryStore.has(key) ? cloneData(memoryStore.get(key)) : null);
-    }
-  });
+  if (!db) return memoryStore.has(key) ? cloneData(memoryStore.get(key)) : null;
+  return (await runOnStore(db, 'readonly', (store) => store.get(key))) ?? null;
 }
 
+/** Rejects when the record did not reach the disk. The copy is taken at once. */
 async function idbPut(key, value) {
   const snapshot = cloneData(value);
-  memoryStore.set(key, snapshot);
   const db = await openDatabase();
-  if (!db) return true;
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      const store = tx.objectStore(IDB_STORE);
-      const req = store.put(snapshot, key);
-      req.onsuccess = () => {
-        try { db.close(); } catch {}
-        resolve(true);
-      };
-      req.onerror = () => {
-        try { db.close(); } catch {}
-        resolve(false);
-      };
-    } catch {
-      try { db.close(); } catch {}
-      resolve(false);
-    }
-  });
+  if (db) await runOnStore(db, 'readwrite', (store) => store.put(snapshot, key));
+  else memoryStore.set(key, snapshot);
+  return true;
 }
 
 /**
@@ -581,7 +560,7 @@ export async function readSavedRegion(api) {
 
 /**
  * `story`: the story of the first region, or `async (regionId) => story`, asked only for a save so old that its lines have to
- * be counted again.
+ * be counted again. Rejects when the save cannot be read: a new game is only what a device without a save gets.
  */
 export async function loadSave(api, story) {
   const raw = await idbGet(getStoreKey(api));
@@ -594,6 +573,7 @@ export async function loadSave(api, story) {
   return save;
 }
 
+/** Rejects when the save did not reach the disk; `state` itself stays usable. */
 export async function saveState(api, state) {
   const key = getStoreKey(api);
   const normalized = mergeSave(state);
@@ -1135,14 +1115,55 @@ export function enableDevMode(db, state, regionId, makeMon) {
   return { ok: true, regionState: rs };
 }
 
-/** Turns developer mode off and restores every backed-up region exactly as it was before ON. */
+/* ------------------------------------------------------------------ */
+/* Repair                                                              */
+/* ------------------------------------------------------------------ */
+
+/** Hatched in the middle of a speed mode battle (before release 461), a Pokémon was given the egg's values: no moves, every stat 1. */
+const isBrokenHatchling = (mon) => isObject(mon) && !mon.isEgg && (!Array.isArray(mon.moves) || mon.moves.length === 0);
+
+/**
+ * Gives broken hatchlings the stats of their own IVs, nature and level and the level-up moves back, wherever they are kept:
+ * party, boxes, overflow, Day Care, bank, and the copy a battle in progress would write back. All others stay untouched.
+ * `makeMon(key, level, opts)` is createMon bound to db. Returns how many Pokémon were repaired (battle copies not counted).
+ */
+export function repairHatchlings(state, makeMon) {
+  const repair = (mon) => {
+    if (!isBrokenHatchling(mon)) return 0;
+    let whole = null;
+    try {
+      const ivs = normalizeStatBlock(mon.ivs, IV_MAX);
+      for (const k of Array.isArray(mon.hyper) ? mon.hyper : []) ivs[k] = IV_MAX; // Bottle Caps
+      whole = makeMon(mon.key, mon.level, { ivs, evs: normalizeEvs(mon.evs), nature: mon.mint || mon.nature || 'hardy' }); // a mint counts first
+    } catch {
+      return 0; // a species this version does not know
+    }
+    Object.assign(mon, { stats: whole.stats, maxHp: whole.maxHp, hp: whole.maxHp, moves: whole.moves });
+    return 1;
+  };
+  let count = 0;
+  for (const rs of Object.values(state?.regions || {})) {
+    if (!isObject(rs)) continue;
+    const kept = [rs.party, ...(Array.isArray(rs.boxes) ? rs.boxes : []), rs.pcOverflow, [...(rs.daycare?.slots || []), rs.daycareSolo].map((slot) => slot?.mon)];
+    for (const list of kept) for (const mon of Array.isArray(list) ? list : []) count += repair(mon);
+    for (const mon of rs.activeBattle?.playerSide?.team || []) repair(mon);
+  }
+  for (const mon of Array.isArray(state?.crossRegionBank) ? state.crossRegionBank : []) count += repair(mon);
+  return count;
+}
+
+/**
+ * Turns developer mode off and restores every backed-up region exactly as it was before ON. A backup from before a new
+ * `storyRev` is brought to the layout of today first: put back as it is, every save would move its progress once more.
+ */
 export function disableDevMode(state) {
   if (!state || typeof state !== 'object') return { ok: false, restored: [] };
   const restored = [];
   const backup = state.devBackup && typeof state.devBackup === 'object' ? state.devBackup : {};
   if (!state.regions || typeof state.regions !== 'object') state.regions = {};
   for (const rid of Object.keys(backup)) {
-    state.regions[rid] = cloneData(backup[rid]);
+    const current = (Number(backup[rid]?.storyRev) || 1) === storyRevOf(regionById(rid));
+    state.regions[rid] = current ? cloneData(backup[rid]) : normalizeRegionState(backup[rid], rid);
     delete backup[rid];
     restored.push(rid);
   }

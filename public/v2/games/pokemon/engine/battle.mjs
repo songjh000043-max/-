@@ -4130,18 +4130,20 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
   return false;
 }
 
+/** What lasts one turn only (Protect, Spiky Shield, Endure, a flinch) is over on both sides. */
+function clearTurnVolatiles(battle) {
+  for (const { volatile: v } of [battle.playerSide, battle.enemySide]) {
+    v.protect = false;
+    v.spikyShield = false;
+    v.flinch = false;
+    v.endure = false;
+  }
+}
+
 function runEndOfTurn(db, battle, events) {
   if (battle.outcome || battle.forcedSwitch) return;
 
-  // Reset single-turn volatiles
-  battle.playerSide.volatile.protect = false;
-  battle.enemySide.volatile.protect = false;
-  battle.playerSide.volatile.spikyShield = false;
-  battle.enemySide.volatile.spikyShield = false;
-  battle.playerSide.volatile.flinch = false;
-  battle.enemySide.volatile.flinch = false;
-  battle.playerSide.volatile.endure = false;
-  battle.enemySide.volatile.endure = false;
+  clearTurnVolatiles(battle);
 
   for (const sideName of ['player', 'enemy']) {
     const mon = getActive(battle, sideName);
@@ -5616,6 +5618,8 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
     if (pivot) {
       battle.pivot = null;
       battle.turnState = { ...pivot.turnState, ask: opts.askSwitch === true };
+    } else {
+      clearTurnVolatiles(battle); // a faint ended the turn before `runEndOfTurn` could; after U-turn & co. it still goes on
     }
     switchInMon(db, battle, 'player', idx, events, `가랏! ${nextMon.nickname}!`, { pass: pivot?.pass });
     checkFaintsAndOutcome(db, battle, regionState, events);
