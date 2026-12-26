@@ -13,6 +13,7 @@ import { createFishing } from './fishing.mjs';
 import { createNotice, el, facilityPartyPicker, formatMoney, makeImg, monName, monSprite } from './menus.mjs';
 import { facCounter, facModal, ptCoin } from './pt_fac.mjs';
 import { ptButton } from './pt_kit.mjs';
+import { REST_FIRST_KO } from './wild.mjs';
 
 const ART = new URL('../assets/ui/resort/', import.meta.url).href;
 const STYLE_ID = 'pk-resort-style';
@@ -549,7 +550,7 @@ export function createResortFeature(ctx) {
       return;
     }
     if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) {
-      ctx.toast('싸울 수 있는 포켓몬이 없어요.');
+      ctx.toast(REST_FIRST_KO);
       return;
     }
     const own = (r) => dev() || Number(rs.bag?.[r.item]) > 0;

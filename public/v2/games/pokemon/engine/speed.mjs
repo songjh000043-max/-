@@ -6,7 +6,7 @@
  */
 
 import { ownOf, regionOf } from './region.mjs';
-import { canEscapeOrSwitch, computeDamage, createBattle, estimateMoveDamage, stepBattle, usableMoves } from './battle.mjs';
+import { battleItemBlock, canEscapeOrSwitch, computeDamage, createBattle, estimateMoveDamage, stepBattle, usableMoves } from './battle.mjs';
 import { isDarkBattle } from './clock.mjs';
 import { tickDaycareProgress } from './daycare.mjs';
 import { catchMon } from './looks.mjs';
@@ -152,7 +152,7 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
 
   // 1. Heal — never twice in a row, so a weak potion cannot stall the battle and drain points.
   if (hpRatio(active) <= LOW_HP_RATIO && !(battle.speedHealTurn >= battle.turn - 1)) {
-    const slug = POTION_ORDER.find((s) => (regionState?.bag?.[s] || 0) > 0);
+    const slug = POTION_ORDER.find((s) => (regionState?.bag?.[s] || 0) > 0 && !battleItemBlock(db, battle, s, side.activeIdx));
     if (slug) return { type: 'item', itemSlug: slug, partyIdx: side.activeIdx };
   }
 
@@ -560,6 +560,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
         advance(res.battle);
         if (out.hallOfFame) { out.reason = 'hall_of_fame'; break; }
       } else if (res.outcome === 'lose') {
+        settleExpGains(db, rs, res.battle.expGains, out);
         // Whiteout: free heal at the last visited Pokémon Center (0 P), the road keeps its progress.
         const loss = settleLoss(db, rs, battle, world);
         if (!loss.goesOn) {

@@ -4,7 +4,7 @@ import { getMetTrainers, getStage, getStageProgressSummary, getTownForStage, whi
 import * as T from '../engine/trainers.mjs';
 import { renderArrivalChoices } from './menus.mjs';
 import { openSeekerWindow } from './seeker.mjs';
-import { hasFighter, NO_FIGHTER_KO } from './wild.mjs';
+import { hasFighter, NO_FIGHTER_KO, REST_FIRST_KO } from './wild.mjs';
 
 const LEAGUE_BUTTON = 'league_again';
 const SEEKER = 'vs-seeker';
@@ -102,7 +102,7 @@ export function createTrainersFeature(ctx) {
   function startLeague() {
     const rs = ctx.rs();
     if (rs.leagueRun || !T.canStartLeague(rs, db)) return;
-    if (!rs.party.some((m) => !m.isEgg && m.hp > 0)) return ctx.toast('싸울 수 있는 포켓몬이 없어요.');
+    if (!rs.party.some((m) => !m.isEgg && m.hp > 0)) return ctx.toast(REST_FIRST_KO);
     ctx.openModal(renderArrivalChoices([{ stageId: 'league', titleKo: '도전한다', noteKo: '사천왕 넷과 챔피언' }], {
       title: '포켓몬리그 다시 도전',
       stayLabel: '그만두다',
@@ -138,7 +138,7 @@ export function createTrainersFeature(ctx) {
     const found = T.dailyBoss(db, rs);
     if (!found) return undefined;
     if (!found.ready) return ctx.toast('오늘은 이미 겨뤘어요. 내일 다시 도전할 수 있어요.');
-    if (!rs.party.some((m) => m && !m.isEgg && m.hp > 0)) return ctx.toast('싸울 수 있는 포켓몬이 없어요.');
+    if (!rs.party.some((m) => m && !m.isEgg && m.hp > 0)) return ctx.toast(REST_FIRST_KO);
     return ctx.startBattle(T.dailyBossOptions(found));
   }
 

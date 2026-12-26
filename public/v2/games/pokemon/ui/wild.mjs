@@ -24,6 +24,8 @@ function canStray(db, rs, stage) {
 const grassOpen = (db, rs, town) => town.stageIds.some((id) => isStageCleared(db, rs, id));
 
 export const NO_FIGHTER_KO = '싸울 수 있는 포켓몬이 없어요.';
+/** The same where the player has to press again later: what to do first. */
+export const REST_FIRST_KO = `${NO_FIGHTER_KO} 포켓몬센터에서 쉬고 오세요.`;
 export const hasFighter = (rs) => (rs.party || []).some((m) => m && !m.isEgg && m.hp > 0);
 
 /**
