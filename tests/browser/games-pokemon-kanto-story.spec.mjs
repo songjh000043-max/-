@@ -16,6 +16,18 @@ test('144스테이지의 대사는 한 줄 56자 안이고 채우지 못한 빈�
   expect(JSON.stringify([story, world])).not.toContain('{term:');
 });
 
+test('라이벌의 이름은 글에 박혀 있지 않고, 장소 이름에 방면을 쓰지 않는다', () => {
+  // RG-06 lets the player name him, so every text has to follow (the Earth Badge is called 그린배지).
+  const fixed = [];
+  const walk = (v, at) => {
+    if (typeof v === 'string') { if (/그린(?!배지)|방면/.test(v)) fixed.push(`${at}: ${v}`); } else if (v && typeof v === 'object') for (const k of Object.keys(v)) walk(v[k], `${at}.${k}`);
+  };
+  walk(story, 'story');
+  walk(world, 'world');
+  expect(fixed).toEqual([]);
+  expect(['kt04_cerulean_rival', 'kt13_route_22_rival', 'kt14_champion_green', 'krt_route_22_rival'].map((id) => stage(id).nameKo)).toEqual(['블루시티 · 다리 앞의 {rival}', '22번도로 · 다시 만난 {rival}', '챔피언 {rival}', '22번도로 · {rival}']);
+});
+
 test('이야기에 꼭 필요한 스테이지는 비어 있지 않다', () => {
   const empty = stages.filter((s) => !lines(s).length && !s.boss && !s.wildBoss && !s.starterRival).map((s) => s.id);
   expect(empty).toEqual(['kt06_route_10_south', 'krt_route_21', 'kpg_outcast_island']);

@@ -60,7 +60,7 @@ function splitPlaces(merged) {
 
 function migrate(merged, raw) {
   if ((Number(raw.storyRev) || 1) < STORY_REV) splitPlaces(merged);
-  merged.storyRev = STORY_REV;
+  merged.storyRev = Math.max(STORY_REV, Number(raw.storyRev) || 1); // a save of a newer version keeps its own
   merged.johto = normalizeJohto(raw.johto);
   if (raw.rematch !== undefined) merged.rematch = normalizeRematch(raw.rematch);
   // Made only when needed, so an untouched save stays as small as it was.

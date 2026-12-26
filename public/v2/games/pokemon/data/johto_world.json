@@ -3029,6 +3029,13 @@
       "strength",
       "surf"
      ]
+    },
+    {
+     "id": "slowpoke_well_b1f_h3",
+     "item": "slowpoke-tail",
+     "qty": 1,
+     "labelKo": "야돈우물 지하 1층",
+     "note": "[보강] 성도 도구 도감 완비"
     }
    ]
   },
@@ -6347,6 +6354,33 @@
    "sprite": "trainers/reporter.png",
    "kind": "lottery",
    "source": "authored_system"
+  },
+  {
+   "id": "game_director",
+   "at": "goldenrod",
+   "placeKo": "금빛시티 라디오타워",
+   "nameKo": "게임 디렉터",
+   "sprite": "trainers/pokefan_male.png",
+   "kind": "dex",
+   "after": "jh08_radio_tower_top",
+   "steps": [
+    {
+     "dex": "johto",
+     "slug": "oval-charm",
+     "waitKo": "포켓몬 도감을 전부 모으는 게 힘들겠지만 열심히 해! 너라면 할 수 있어! 거짓말 아니야!",
+     "lineKo": "와아 대단해! 너 성도의 포켓몬 도감을 전부 기록했구나! 훌륭해! 둥근부적을 줄게!"
+    },
+    {
+     "dex": "national",
+     "slug": "shiny-charm",
+     "waitKo": "전국 PC로 다른 지방 포켓몬도 데려와서 전국도감을 모두 모으면 꼭 다시 보여 줘!",
+     "lineKo": "드디어 포켓몬 도감 페이지를 전부 기록했구나! 축하해! 빛나는부적을 줄게!"
+    }
+   ],
+   "adapted": true,
+   "moved": "원작 관동 무지개맨션 3층",
+   "afterKo": "정말 중요한 것은 도감을 채우기 위해 전국을 여행하며 열심히 한 너의 시간이야!",
+   "source": "ko:24987~24990"
   }
  ],
  "berryFields": [],
@@ -6536,7 +6570,8 @@
    "rumourHintKo": "성도 곳곳에서 소문이 들려와요. 타운맵의 「?」를 살펴보세요.",
    "roamPlaceKo": "성도 도로",
    "starterAskKo": "치코리타, 브케인, 리아코 가운데 함께 여행할 파트너를 골라 보렴!",
-   "starterGuideKo": "공박사의 연구소에서 첫 파트너를 고르세요"
+   "starterGuideKo": "공박사의 연구소에서 첫 파트너를 고르세요",
+   "introRivalLabelKo": "라이벌의 이름"
   },
   "assets": {
    "map": "maps/johto_fly_map.png",
@@ -6616,7 +6651,7 @@
     "rule": "athlonRecords"
    }
   ],
-  "legendsLockKo": "챔피언 목호를 이기면 열려요",
+  "legendsLockKo": "챔피언이 되고 집에 다녀오면 열려요",
   "bankLockKo": "챔피언 목호를 이기면 열려요",
   "fallbackFlyKey": "18",
   "intro": {
@@ -6632,7 +6667,7 @@
    "150",
    "151"
   ],
-  "dexCompleteKo": "성도도감 완성이다! 정말 대단하구나! 너에게 도감을 맡긴 오박사님도 기뻐하실 거다!",
+  "dexCompleteKo": "성도도감 완성이다! 금빛시티 라디오타워에 온 게임 디렉터에게도 꼭 보여 주거라!",
   "dexRating": [
    {
     "seen": 251,
@@ -6746,6 +6781,10 @@
   },
   "lookPlaces": {
    "201": "알프의 유적 석판을 맞춘 만큼 만나는 글자가 늘어요."
+  },
+  "finds": {
+   "giverPlaceKo": "인주시티",
+   "giverKo": "보물을 좋아하는 남성"
   }
  }
 }

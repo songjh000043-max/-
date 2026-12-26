@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon, expForLevel, grantExpToParty } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
+import { tickDaycareProgress } from '../../public/v2/games/pokemon/engine/daycare.mjs';
 
 const json = (name) => JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url)));
 const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world'), region: { id: 'sinnoh' } };
@@ -186,6 +187,30 @@ for (const [name, size] of [['폰 402px', { width: 402, height: 874 }], ['컴퓨
     }
   });
 }
+
+test('방금 잡은 포켓몬은 자기를 잡은 경험치와 노력치를 받지 않는다', () => {
+  const rs = region([mon('392', 50)], { bag: { 'exp-share': 1, 'master-ball': 1 } });
+  const wild = mon('143', 30);
+  const battle = createBattle(db, { kind: 'wild', wildMon: wild, catchable: true, regionState: rs });
+  expect(stepBattle(db, battle, { type: 'ball', itemSlug: 'master-ball' }, rs).outcome).toBe('caught');
+  const [mine, caught] = rs.party;
+  expect(caught).toMatchObject({ key: '143', level: 30, exp: wild.exp });
+  expect(Object.values(caught.evs).reduce((a, b) => a + b, 0)).toBe(0);
+  expect(mine.exp).toBeGreaterThan(expForLevel(db.pokedex.species['392'].growthRate, 50, db.rules));
+});
+
+test('배틀 도중 부화한 포켓몬은 알의 능력치를 물려받지 않는다', () => {
+  // The speed mode counts steps between the turns of one battle, whose team still holds the egg of the same uid.
+  const ones = { hp: 1, atk: 1, def: 1, spa: 1, spd: 1, spe: 1 };
+  const egg = { isEgg: true, uid: 'egg1', speciesKey: '447', eggStepsLeft: 1, ivs: ones, nature: 'hardy', moves: [], stats: ones, hp: 1, maxHp: 1, level: 1 };
+  const rs = region([mon('392', 50, { moves: [{ slug: 'splash', pp: 40, maxPp: 40 }] }), egg]);
+  const battle = createBattle(db, { kind: 'wild', wildMon: mon('143', 30, { moves: [{ slug: 'splash', pp: 40, maxPp: 40 }] }), regionState: rs });
+  tickDaycareProgress(db, rs, null, 1);
+  const born = structuredClone(rs.party[1]);
+  expect([born.isEgg || false, born.key, born.moves.length > 0]).toEqual([false, '447', true]);
+  stepBattle(db, battle, { type: 'move', moveIdx: 0 }, rs);
+  for (const field of ['key', 'level', 'maxHp', 'hp', 'stats', 'moves', 'ability']) expect(rs.party[1][field], field).toEqual(born[field]);
+});
 
 test('배틀 뒤에 기술 배우기와 진화를 포켓몬마다 묻는다', async ({ page }) => {
   const errors = await open(page, [['392', 40], ['397', 33, true], ['404', 30, true]]);

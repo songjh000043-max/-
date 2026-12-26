@@ -179,7 +179,14 @@ export function stepContest(db, cfg, rs, battle, action) {
   if (!['move', 'ball', 'run'].includes(action?.type)) return refuse('대회에서는 가방을 쓰거나 포켓몬을 바꿀 수 없어요.');
   const dev = rs.devMode === true;
   const view = run && viewOf(cfg, rs, run);
-  if (!view) return refuse('대회에 참가한 포켓몬이 없어요.');
+  if (!view) {
+    // A save from before the PC held the entrant back (`contestHoldKo`): the one who entered is gone. Running always leads to the judging.
+    if (run && action.type === 'run') {
+      battle.outcome = 'ran';
+      return { battle, events: [{ type: 'ran', text: '무사히 도망쳤다!' }], outcome: 'ran', turnCost: 0 };
+    }
+    return refuse('대회에 참가한 포켓몬이 곁에 없어요. 도망을 누르면 심사를 받을 수 있어요.');
+  }
   const res = stepBattle(db, battle, action.type === 'ball' ? { type: 'ball', itemSlug: cfg.ball } : action, view, { devMode: dev });
   keepView(cfg, rs, run, view, dev);
   if (res.outcome === 'caught') {

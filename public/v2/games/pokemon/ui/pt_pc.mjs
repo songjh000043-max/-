@@ -5,10 +5,12 @@ import {
   PC_BOX_CAPACITY,
   PC_BOX_COUNT,
   PC_BOX_NAME_MAX,
+  contestHoldKo,
   getMonAt,
   giveHeldItem,
   moveOrSwapSlot,
   multiMovePC,
+  partyLeaveKo,
   releasePokemon,
   renameBox,
   reorderMoves,
@@ -1004,6 +1006,8 @@ export function renderPCBox(
   function moveMon(from, to, node) {
     const goes = getMonAt(rs, from);
     const comes = getMonAt(rs, to);
+    const held = from.area !== to.area && contestHoldKo(rs, from.area === 'party' ? goes : comes);
+    if (held) return refuse(held, node);
     if (from.area !== to.area && (from.area !== 'party' || comes || getParty(rs).length > 1)
       && (from.area === 'party' ? strandsParty([goes], [comes]) : comes && strandsParty([comes], [goes]))) return refuse(STRAND_REASON, node);
     const res = moveOrSwapSlot(rs, from, to);
@@ -1056,6 +1060,8 @@ export function renderPCBox(
   const withdrawBank = (idx, node) => bankAction(() => onWithdrawBank?.(idx), '전국 PC에서 데려왔어요!', node);
   function depositBank(mon, node) {
     const loc = locate(mon);
+    const held = contestHoldKo(rs, mon);
+    if (held) return refuse(held, node);
     if (loc?.area === 'party' && getParty(rs).length > 1 && strandsParty([mon])) return refuse(STRAND_REASON, node);
     bankAction(() => onDepositBank?.(loc.area === 'party' ? loc.idx : { source: 'box', boxIdx: loc.boxIdx, slotIdx: loc.slotIdx, mon }), '전국 PC에 맡겼어요!', node);
     return true;
@@ -1181,12 +1187,24 @@ export function renderPCBox(
   function askRelease(mons) {
     const list = mons.filter((m) => locate(m));
     if (!list.length) return;
+    // One that has to stay stops them all: nothing is asked and nobody goes.
+    const held = list.map((m) => contestHoldKo(rs, m)).find(Boolean);
+    if (held) {
+      refuse(held, partyEl);
+      return;
+    }
     if (list.some((m) => locate(m).area === 'party') && getParty(rs).length <= 1) {
       refuse('파티에 한 마리는 남아 있어야 해요.', partyEl);
       return;
     }
     if (getParty(rs).length > 1 && strandsParty(list)) {
       refuse(STRAND_REASON, partyEl);
+      return;
+    }
+    const inParty = list.filter((m) => locate(m).area === 'party');
+    const why = inParty.length ? partyLeaveKo(rs, inParty) : '';
+    if (why) {
+      refuse(why, partyEl);
       return;
     }
     const who = list.length === 1 ? `${nameOf(list[0])}${isEggMon(list[0]) ? '' : ` ${lvText(list[0])}`}` : `${list.length}마리`;

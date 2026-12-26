@@ -82,6 +82,7 @@ import {
   wildBlocked,
   settleBattleWin,
   settleLoss,
+  whiteoutToCenter,
   makeWildBoss,
   settleChoice,
   settleRoamerTurn,
@@ -135,7 +136,7 @@ import { createBattlegroundFeature } from './ui/battleground.mjs';
 import { createResortFeature } from './ui/resort.mjs';
 import { createGiftsFeature } from './ui/gifts.mjs';
 import { createTrainersFeature } from './ui/trainers.mjs';
-import { createWildFeature, noWildKo } from './ui/wild.mjs';
+import { createWildFeature, hasFighter, NO_FIGHTER_KO, noWildKo } from './ui/wild.mjs';
 import { createRadarFeature } from './ui/radar.mjs';
 import { createAmityFeature } from './ui/amity.mjs';
 import { createFindsFeature } from './ui/finds.mjs';
@@ -2016,6 +2017,7 @@ export async function mount(host, api) {
         devMode: devOn(),
       });
       if (opts.meet) battle.meet = opts.meet;
+      saveBehind(); // before the scene plays: whoever was met is still there after a reload
       // A trainer's own words were heard on the road / in the gym already: the battle opens with the challenge.
       const introLine = introText
         || (opts.kind === 'wildBoss'
@@ -2036,7 +2038,6 @@ export async function mount(host, api) {
         });
       }
       if (alive && !disposed && rs.activeBattle === battle) promptBattleTurn(battle);
-      saveBehind();
     } finally {
       busy = false;
     }
@@ -2123,7 +2124,7 @@ export async function mount(host, api) {
 
     if (summary.phase === 'boss') {
       const opts = getBossBattle(rs, summary);
-      if (!opts) return;
+      if (!opts || await nobodyFights(rs, summary)) return;
       const trainer = opts.enemyTrainer;
       await startBattle(
         opts,
@@ -2138,8 +2139,8 @@ export async function mount(host, api) {
 
     if (summary.phase === 'wildBoss') {
       const wb = stage.wildBoss;
-      if (!wb || leadLock(db, world(), rs, stage.id)) return;
-      const mon = makeWildBoss(db, stage);
+      if (!wb || leadLock(db, world(), rs, stage.id) || await nobodyFights(rs, summary)) return;
+      const mon = makeWildBoss(db, stage, rs);
       if (!rs.pokedexSeen.includes(wb.key)) rs.pokedexSeen.push(wb.key);
       await startBattle({
         kind: 'wildBoss',
@@ -2337,6 +2338,7 @@ export async function mount(host, api) {
       await handleNext();
       return;
     }
+    if (await nobodyFights(rs, summary)) return;
 
     const next = nextMeeting({
       phase: search ? 'complete' : phase,
@@ -2466,6 +2468,31 @@ export async function mount(host, api) {
   function showNurse() {
     stageUI.showSpeaker({ sprite: 'trainers/pokemoncenterlady.png', nameKo: '간호순', text: nurseSays, ...INDOORS });
     nurseSays = '';
+  }
+
+  /** The dark screen after `whiteoutToCenter` / `settleLoss`: `firstKo`, then where everybody was taken. */
+  function rushedTo(wo, firstKo) {
+    whiteoutMode = true;
+    whiteoutHome = wo.home;
+    whiteoutPlace = wo.hasCenter ? wo.placeKo : '';
+    whiteoutLines = [firstKo, `지친 포켓몬들을 안고 ${wo.hasCenter ? `${wo.placeKo} 포켓몬센터로` : '집으로'} 달려갔다……`].filter(Boolean);
+  }
+
+  /**
+   * Asked before a battle of the road or the story, ahead of its words and its points: true = nobody can fight, so there is none.
+   * Where neither a door, a road nor a Pokémon Center is open, the party is taken to the last Center for free, or nobody would get out.
+   */
+  async function nobodyFights(rs, { stage, phase }) {
+    if (hasFighter(rs)) return false;
+    const ways = phase === 'complete' ? getStageGates(db, world(), rs, stage.id, devOn()) : getWaysOut(db, world(), rs, devOn());
+    if (!rs.party?.some((m) => m && !m.isEgg) || stage.type === 'gym' || canUsePokemonCenter(db, rs, world()) || ways.some((g) => g.unlocked)) {
+      toast(NO_FIGHTER_KO);
+      return true;
+    }
+    rushedTo(whiteoutToCenter(db, rs, world()), NO_FIGHTER_KO);
+    await persist();
+    renderCurrentView();
+    return true;
   }
 
   async function handleWhiteoutRecover() {
@@ -2605,7 +2632,7 @@ export async function mount(host, api) {
           if (opts) battle = createBattle(db, { ...base, ...opts });
         } else if (summary.phase === 'wildBoss' && stage.wildBoss) {
           const wb = stage.wildBoss;
-          const mon = makeWildBoss(db, stage);
+          const mon = makeWildBoss(db, stage, rs);
           battle = createBattle(db, { ...base, kind: 'wildBoss', wildMon: mon, catchable: Boolean(wb.catchable) });
         }
         if (!battle) {
@@ -2867,6 +2894,9 @@ export async function mount(host, api) {
         rs.playTurns = (rs.playTurns || 0) + res.turnCost;
         rs.pointsSpent = (rs.pointsSpent || 0) + res.turnCost;
       }
+      // Paid: the turn is kept before it plays, so a reload never takes the point and gives the turn back. One that ends
+      // the battle is saved with its rewards below.
+      if (!res.outcome) saveBehind();
 
       const played = await stageUI.playBattleEvents(db, toViewBattle(battle), res.events || [], {
         onText: (t) => { lastBattleText = t; },
@@ -2909,10 +2939,7 @@ export async function mount(host, api) {
           renderCurrentView();
           return;
         }
-        whiteoutMode = true;
-        whiteoutHome = wo.home;
-        whiteoutPlace = wo.hasCenter ? wo.placeKo : '';
-        whiteoutLines = [wo.paidKo, `지친 포켓몬들을 안고 ${wo.hasCenter ? `${wo.placeKo} 포켓몬센터로` : '집으로'} 달려갔다……`].filter(Boolean);
+        rushedTo(wo, wo.paidKo);
         await persist();
         busy = false;
         renderCurrentView();
@@ -2921,7 +2948,6 @@ export async function mount(host, api) {
 
       battleSubView = battle.forcedSwitch ? 'party' : 'root';
       if (played !== false && !disposed) promptBattleTurn(battle);
-      saveBehind();
       updateHeader();
       busy = false;
       renderControlsForCurrent('battle');
@@ -3509,6 +3535,8 @@ export async function mount(host, api) {
     /** Something else has the screen (a safari, a contest, waking up after a loss): no battle can begin beside it. */
     screenTaken: () => whiteoutMode || Boolean(viewOwner()),
     persist,
+    /** The dark screen of a loss, after `whiteoutToCenter`: `(wo, firstKo)`. */
+    rushedTo,
     toast,
     announce,
     gotItemLine,

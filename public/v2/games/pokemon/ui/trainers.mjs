@@ -1,9 +1,10 @@
 /** Trainers met by choice, the Vs. Seeker and the League taken on again (facility contract: `features` in main.mjs). Rules live in engine/trainers.mjs. */
 import { withJosa } from '../engine/josa.mjs';
-import { getMetTrainers, getStage, getStageProgressSummary, getTownForStage } from '../engine/story.mjs';
+import { getMetTrainers, getStage, getStageProgressSummary, getTownForStage, whiteoutToCenter } from '../engine/story.mjs';
 import * as T from '../engine/trainers.mjs';
 import { renderArrivalChoices } from './menus.mjs';
 import { openSeekerWindow } from './seeker.mjs';
+import { hasFighter, NO_FIGHTER_KO } from './wild.mjs';
 
 const LEAGUE_BUTTON = 'league_again';
 const SEEKER = 'vs-seeker';
@@ -115,6 +116,23 @@ export function createTrainersFeature(ctx) {
     }));
   }
 
+  /**
+   * The next room. With nobody left to fight there is no battle and nothing is paid: something in the bag that wakes a Pokémon up comes
+   * first, without it the challenge is over and the party is taken to the last Center (no other way leads out of these rooms).
+   */
+  async function enterRoom(room) {
+    const rs = ctx.rs();
+    if (!rs.leagueRun) return undefined;
+    if (hasFighter(rs)) return ctx.startBattle(T.leagueOptions(room));
+    if (Object.entries(rs.bag || {}).some(([slug, qty]) => qty > 0 && (db.items[slug]?.revivePct || db.items[slug]?.reviveAllPct))) {
+      return ctx.toast(`${NO_FIGHTER_KO} 가방의 도구로 기운을 차리게 해 주세요.`);
+    }
+    rs.leagueRun = null;
+    ctx.rushedTo(whiteoutToCenter(db, rs, ctx.world()), NO_FIGHTER_KO);
+    await ctx.persist();
+    return ctx.renderCurrentView();
+  }
+
   function meetBoss() {
     const rs = ctx.rs();
     const found = T.dailyBoss(db, rs);
@@ -155,7 +173,7 @@ export function createTrainersFeature(ctx) {
         nextOpens: 'boss',
         canSearch: false,
         devCanSkipBattle: false,
-        onNext: () => ctx.startBattle(T.leagueOptions(room)),
+        onNext: () => enterRoom(room),
       });
       return true;
     },

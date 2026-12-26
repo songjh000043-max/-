@@ -27,6 +27,7 @@ test('이름 묻기: 성별과 이름은 집에서, 라이벌 이름은 경찰�
   const at = theft.findIndex((l) => l.ask === 'rivalName');
   expect(at).toBeGreaterThan(0);
   expect(theft[at + 1].choices.map((c) => c.back)).toEqual([undefined, 1]);
+  expect(gameData('johto_world').config.text.introRivalLabelKo).toBe('라이벌의 이름'); // RG-02: without it the box was labelled with the name of the region
   // Nobody says his name before the player gave it.
   const before = ['jh01_home_intro', 'jh01_elm_lab', 'jh01_mr_pokemon', 'jh01_cherrygrove_rival'].map((id) => byId[id]);
   expect(JSON.stringify(before)).not.toContain('{rival}');

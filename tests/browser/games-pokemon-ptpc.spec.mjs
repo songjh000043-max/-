@@ -1,6 +1,9 @@
 /** 재효의 PC(Pt 화면): 미리보기 | 6×5 박스, 늘 보이는 지닌 포켓몬, 메뉴 창, 끌어 옮기기, 지닌 물건 정리, 벽지 없음, 좁은 창. */
 import { test, expect } from '@playwright/test';
-import { createEmptyRegionState, giveHeldItem, normalizeRegionState, swapHeldItems, takeHeldItem } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { openJohto, patchState } from './games-kit.mjs';
+import {
+  createEmptyRegionState, depositToPC, giveHeldItem, moveOrSwapSlot, normalizeRegionState, releasePokemon, swapHeldItems, takeHeldItem,
+} from '../../public/v2/games/pokemon/engine/state.mjs';
 
 test('도구 옮기기: 알에는 줄 수 없고, 거절되면 도구가 그대로 남는다', () => {
   const rs = createEmptyRegionState('sinnoh');
@@ -16,6 +19,27 @@ test('도구 옮기기: 알에는 줄 수 없고, 거절되면 도구가 그대�
   // Old saves keep their wallpaper number.
   rs.boxMeta = [{ name: '박스 1', wallpaper: 4 }];
   expect(normalizeRegionState(JSON.parse(JSON.stringify(rs))).boxMeta[0].wallpaper).toBe(4);
+});
+
+test('파티에는 알이 아닌 포켓몬이 한 마리는 남는다: 맡기기, 옮기기, 맞바꾸기, 놓아주기', () => {
+  const at = (idx) => ({ area: 'party', idx });
+  const box = (slotIdx) => ({ area: 'box', boxIdx: 0, slotIdx });
+  const save = () => {
+    const rs = createEmptyRegionState('sinnoh');
+    rs.party = [{ uid: 'a', key: '445' }, { uid: 'egg', key: '447', isEgg: true }];
+    rs.boxes[0][0] = { uid: 'egg2', key: '447', isEgg: true };
+    rs.boxes[0][1] = { uid: 'b', key: '398' };
+    return rs;
+  };
+  for (const go of [(rs) => depositToPC(rs, 0, 0), (rs) => releasePokemon(rs, at(0)), (rs) => moveOrSwapSlot(rs, at(0), box(5)),
+    (rs) => moveOrSwapSlot(rs, at(0), box(0)), (rs) => moveOrSwapSlot(rs, box(0), at(0))]) {
+    const rs = save();
+    const was = structuredClone(rs);
+    expect(go(rs)).toMatchObject({ ok: false, reason: expect.stringContaining('한 마리') });
+    expect(rs).toEqual(was);
+  }
+  expect(depositToPC(save(), 1, 0).ok).toBe(true);
+  expect(moveOrSwapSlot(save(), at(0), box(1)).ok).toBe(true);
 });
 
 async function open(page, over = {}) {
@@ -633,3 +657,56 @@ for (const [width, height] of [[1280, 800], [390, 844]]) {
     expect(await region(page)).toMatchObject({ pointsSpent: 9, party: [{ nickname: '한카리아스' }, {}, {}] });
   });
 }
+
+test('곤충채집 대회 중: 참가한 포켓몬은 놓아줄 수 없고, 여러 마리에 섞이면 묻지도 않고 모두 거절한다', async ({ page }) => {
+  const { errors, at, region: johto } = await openJohto(page);
+  await at('jh05_national_park', { party: [['157', 40], ['152', 5], ['10', 5]] });
+  await patchState(page, async (save) => {
+    const { joinContest } = await import('/v2/games/pokemon/engine/bug_contest.mjs');
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const db = window.__pkDebug.getDb();
+    const rs = save.regions.johto;
+    rs.boxes[0][0] = createMon(db, '179', 5);
+    rs.boxes[0][2] = createMon(db, '16', 5);
+    if (!joinContest(db, db.facilities.bugContest, rs).ok) throw new Error('the contest did not start');
+  });
+  const { pc, tool, box, party, pick } = parts(page);
+  const owned = async () => { const rs = await johto(); return [rs.party.map((m) => m.uid), rs.boxes[0].map((m) => m?.uid ?? null)]; };
+  const refused = async (was) => {
+    await expect(pc.locator('.pk-notice.is-on')).toHaveText('곤충채집 대회에 참가 중인 포켓몬이에요.');
+    await expect(pc.getByRole('alertdialog')).toHaveCount(0);
+    expect(await owned()).toEqual(was);
+  };
+  // Alone, out of the party.
+  await page.evaluate(() => window.__pkDebug.openMenu('pc'));
+  const was = await owned();
+  await party(0).click();
+  await pick('release').click();
+  await refused(was);
+
+  // Several at once are picked in the boxes only. An entrant in there (a save from before the PC held it back) ends the contest as soon as the
+  // game draws its board, so the window of the PC is put up on such a save by itself.
+  await page.evaluate(async () => {
+    const { renderPCBox } = await import('/v2/games/pokemon/ui/pt_pc.mjs');
+    const save = window.__pkDebug.getState();
+    const rs = save.regions.johto;
+    rs.boxes[0][1] = rs.party.shift();
+    window.__alone = rs;
+    window.__changed = 0;
+    document.querySelector('[data-pk-modal="pc-box"]').replaceWith(renderPCBox(window.__pkDebug.getDb(), rs, save, { onChange: () => { window.__changed += 1; } }));
+  });
+  const alone = () => page.evaluate(() => [window.__alone.party.map((m) => m.uid), window.__alone.boxes[0].slice(0, 3).map((m) => m?.uid), window.__alone.bugContest.run.leadUid, window.__changed]);
+  const kept = await alone();
+  expect([kept[1][1], kept[1].filter(Boolean).length, kept[3]]).toEqual([kept[2], 3, 0]);
+  await tool('multi').click();
+  for (const i of [0, 1, 2]) await box(i).click();
+  await expect(pc.locator('.pk-pcx-multi-n')).toHaveText('3마리 골랐어요');
+  await tool('multi-release').click();
+  await refused(was);
+  expect(await alone()).toEqual(kept);
+  // Without the entrant the same button asks as ever.
+  await box(1).click();
+  await tool('multi-release').click();
+  await expect(pc.getByRole('alertdialog')).toContainText('2마리');
+  expect(errors).toEqual([]);
+});

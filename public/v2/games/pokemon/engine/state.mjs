@@ -23,7 +23,7 @@ import { normalizePoffins } from './poffin.mjs';
 import { normalizePokerus } from './pokerus.mjs';
 import { normalizeBattleground } from './battleground.mjs';
 import { normalizeApricorn } from './apricorn.mjs';
-import { normalizeBugContest } from './bug_contest.mjs';
+import { contestOf, normalizeBugContest } from './bug_contest.mjs';
 import { normalizeAlphRuins } from './alph_ruins.mjs';
 import { normalizePokeathlon } from './pokeathlon.mjs';
 import { normalizeDaycareSolo } from './daycare.mjs';
@@ -628,6 +628,21 @@ export function startNewRegion(state, regionId) {
   return fresh;
 }
 
+const LAST_MON_REASON = '파티에 한 마리는 남겨 두어야 해요.';
+
+/** Why `mon` cannot be put away or let go: it is the one in the bug-catching contest, until the judging ('' = it can). */
+export function contestHoldKo(rs, mon) {
+  const run = rs?.bugContest?.run && contestOf(rs).run;
+  return mon && run && !run.result && mon.uid === run.leadUid ? '곤충채집 대회에 참가 중인 포켓몬이에요.' : '';
+}
+
+/** Why `leaves` cannot leave the party while `comes` join it ('' = they can). An egg does not count as the one that stays. */
+export function partyLeaveKo(rs, leaves, comes = []) {
+  const held = leaves.map((m) => contestHoldKo(rs, m)).find(Boolean);
+  if (held) return held;
+  return [...rs.party.filter((m) => !leaves.includes(m)), ...comes].some((m) => m && !m.isEgg) ? '' : LAST_MON_REASON;
+}
+
 export function depositToCrossRegionBank(state, regionId, source = 'party', boxIdx = 0, slotIdx = 0) {
   const region = state?.regions?.[regionId];
   if (!region) {
@@ -643,12 +658,11 @@ export function depositToCrossRegionBank(state, regionId, source = 'party', boxI
   let mon = null;
   if (source === 'party') {
     const idx = arguments.length === 4 ? boxIdx : slotIdx;
-    if (region.party.length <= 1) {
-      return { ok: false, reason: '파티에 한 마리는 남겨 두어야 해요.' };
-    }
     if (idx < 0 || idx >= region.party.length || !region.party[idx]) {
       return { ok: false, reason: '고른 자리에 포켓몬이 없어요.' };
     }
+    const why = partyLeaveKo(region, [region.party[idx]]);
+    if (why) return { ok: false, reason: why };
     [mon] = region.party.splice(idx, 1);
   } else if (source === 'box') {
     const box = ensurePC(region)[boxIdx];
@@ -656,6 +670,8 @@ export function depositToCrossRegionBank(state, regionId, source = 'party', boxI
     if (!mon) {
       return { ok: false, reason: '고른 자리에 포켓몬이 없어요.' };
     }
+    const held = contestHoldKo(region, mon);
+    if (held) return { ok: false, reason: held };
     box[slotIdx] = null;
   } else {
     return { ok: false, reason: '맡길 수 없는 자리예요.' };
@@ -704,12 +720,11 @@ export function depositToPC(regionState, partyIdx, boxIdx = 0) {
   if (!regionState || !Array.isArray(regionState.party)) {
     return { ok: false, reason: '저장된 모험을 읽지 못했어요.' };
   }
-  if (regionState.party.length <= 1) {
-    return { ok: false, reason: '파티에 한 마리는 남겨 두어야 해요.' };
-  }
   if (partyIdx < 0 || partyIdx >= regionState.party.length || !regionState.party[partyIdx]) {
     return { ok: false, reason: '고른 자리에 포켓몬이 없어요.' };
   }
+  const why = partyLeaveKo(regionState, [regionState.party[partyIdx]]);
+  if (why) return { ok: false, reason: why };
   const box = ensurePC(regionState)[boxIdx];
   if (!box) {
     return { ok: false, reason: '없는 박스예요.' };
@@ -747,7 +762,6 @@ export function withdrawFromPC(regionState, boxIdx, slotIdx) {
 /* Every helper checks first and changes nothing when it returns ok: false. */
 /* ------------------------------------------------------------------ */
 
-const LAST_MON_REASON = '파티에 한 마리는 남겨 두어야 해요.';
 const NO_MON_REASON = '고른 자리에 포켓몬이 없어요.';
 const BAD_SLOT_REASON = '옮길 수 없는 자리예요.';
 const BAD_BOX_REASON = '없는 박스예요.';
@@ -812,13 +826,17 @@ export function moveOrSwapSlot(rs, from, to) {
   if (!mon) return fail(NO_MON_REASON);
   if (isSameLoc(from, to)) return { ok: true, action: 'none', mon, other: null, from, to };
   const other = getMonAt(rs, to);
+  if (from.area !== to.area) {
+    const [leaves, comes] = from.area === 'party' ? [mon, other] : [other, mon];
+    const why = leaves && partyLeaveKo(rs, [leaves], [comes]);
+    if (why) return fail(why);
+  }
   if (other) {
     setMonAt(rs, from, other);
     setMonAt(rs, to, mon);
     return { ok: true, action: 'swap', mon, other, from, to };
   }
   if (from.area === 'party') {
-    if (to.area === 'box' && rs.party.length <= 1) return fail(LAST_MON_REASON);
     rs.party.splice(from.idx, 1);
   } else {
     setMonAt(rs, from, null);
@@ -951,8 +969,9 @@ export function swapHeldItems(rs, locA, locB) {
 export function releasePokemon(rs, loc) {
   const mon = getMonAt(rs, loc);
   if (!mon) return fail(NO_MON_REASON);
+  const why = loc.area === 'party' ? partyLeaveKo(rs, [mon]) : contestHoldKo(rs, mon);
+  if (why) return fail(why);
   if (loc.area === 'party') {
-    if (rs.party.length <= 1) return fail(LAST_MON_REASON);
     rs.party.splice(loc.idx, 1);
   } else {
     setMonAt(rs, loc, null);

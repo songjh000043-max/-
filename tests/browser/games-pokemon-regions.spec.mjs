@@ -1,7 +1,7 @@
 /** Regions side by side, on a test region of two stages (tests/fixtures/pk-region): its files, its save, its way in, and no region named in shared code. */
 import { test, expect } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
-import { normalizeSave } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { normalizeRegionState, normalizeSave } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { TEST_REGION, expectNoOverflow, openGame, patchState, playUntil, readState, routeTestRegion } from './games-kit.mjs';
 
 const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
@@ -116,6 +116,11 @@ for (const size of [{ width: 1200, height: 900 }, { width: 390, height: 844 }]) 
     await page.keyboard.press('Escape');
 
     // Closed and opened again: the test region, and only its files.
+    // The save is written behind the scene: wait until the disk has all of it.
+    await expect.poll(async () => asLoaded(await page.evaluate(async () => {
+      const { loadSave } = await import('/v2/games/pokemon/engine/state.mjs');
+      return loadSave({ store: { key: 'dc-game:pokemon:kit' } });
+    }))).toEqual(asLoaded(before));
     asked.length = 0;
     await openGame(page);
     await expect.poll(() => current(page)).toBe(TEST_REGION);
@@ -201,6 +206,15 @@ test('준비 중인 지방: 일반 계정은 못 들어가고, 관리자는 개�
 /* ------------------------------------------------------------------ */
 
 const files = (dir) => readdirSync(new URL(dir, GAME), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(`${dir}${f.name}/`) : f.name.endsWith('.mjs') ? [`${dir}${f.name}`] : []));
+
+test('새 버전이 저장한 storyRev는 옛 버전이 열어도 내려가지 않는다', () => {
+  // Lowered, the newer version would move the save a second time (L-145).
+  const rev = (id, storyRev) => normalizeRegionState({ started: true, storyRev }, id).storyRev;
+  for (const id of ['johto', 'kanto']) {
+    const now = rev(id, undefined);
+    expect([rev(id, 1), rev(id, now), rev(id, now + 1)], id).toEqual([now, now, now + 1]);
+  }
+});
 
 test('공용 코드에 지방 이름이 박혀 있지 않고, 지방별 화면 사본이 없다', () => {
   // Sinnoh's old saves, and the list of such files.

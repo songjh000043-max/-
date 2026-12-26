@@ -623,7 +623,7 @@
    },
    {
     "to": "kt01_catch_lesson",
-    "labelKo": "북쪽 출구의 할아버지",
+    "labelKo": "북쪽 출구",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -7725,7 +7725,7 @@
     {
      "dex": "national",
      "slug": "shiny-charm",
-     "waitKo": "전국도감도 모두 모으면 꼭 다시 보여 줘!",
+     "waitKo": "전국 PC로 다른 지방 포켓몬도 데려와서 전국도감을 모두 모으면 꼭 다시 보여 줘!",
      "lineKo": "포켓몬 도감의 모든 페이지를 드디어 모았구나! 빛나는부적을 줄게!"
     }
    ],
@@ -8188,7 +8188,8 @@
    "rumourHintKo": "관동 곳곳에서 소문이 들려와요. 타운맵의 「?」를 살펴보세요.",
    "roamPlaceKo": "관동 도로",
    "starterAskKo": "이상해씨, 파이리, 꼬부기 가운데 함께 여행할 파트너를 골라 보거라!",
-   "starterGuideKo": "오박사님 연구소에서 첫 파트너를 고르세요"
+   "starterGuideKo": "오박사님 연구소에서 첫 파트너를 고르세요",
+   "introRivalLabelKo": "라이벌의 이름"
   },
   "assets": {
    "map": "maps/kanto_fly_map.png",
@@ -8254,7 +8255,7 @@
    },
    {
     "id": "league",
-    "labelKo": "강화 사천왕과 그린 이기기",
+    "labelKo": "강화 사천왕과 {rival} 이기기",
     "rule": "leagueRematch"
    },
    {
@@ -8276,13 +8277,14 @@
    "gateStageId": "kt10_safari_zone",
    "homeStageId": "kt10_fuchsia_city"
   },
-  "legendsLockKo": "챔피언 그린을 이기면 열려요",
-  "bankLockKo": "챔피언 그린을 이기면 열려요",
+  "legendsLockKo": "전국도감을 받으면 열려요",
+  "bankLockKo": "챔피언 {rival}을 이기면 열려요",
   "fallbackFlyKey": "18",
   "intro": {
    "fields": [
     "gender",
-    "playerName"
+    "playerName",
+    "rivalName"
    ]
   },
   "dexCompleteExempt": [
@@ -8378,6 +8380,36 @@
   "onClear": {
    "kt11_pokemon_mansion": "readDiaries",
    "kpg_mansion_journal": "readDiaries"
+  },
+  "dexCompleteKo": "관동도감 완성이다! 무지개맨션 3층에 있는 게임 디자이너에게도 꼭 보여 주거라!",
+  "dexRating": [
+   {
+    "seen": 150,
+    "textKo": "관동도감이 빈틈없이 채워졌구나! 정말 훌륭하다! 내 오랜 꿈이 드디어 이루어졌단다!"
+   },
+   {
+    "seen": 100,
+    "textKo": "벌써 백 종이 넘었구나! 바다와 동굴 깊은 곳까지 빠짐없이 살펴보거라!"
+   },
+   {
+    "seen": 50,
+    "textKo": "좋아, 순조롭구나! 낚시를 하거나 사파리존에 가면 새 포켓몬을 만날 수 있단다."
+   },
+   {
+    "seen": 10,
+    "textKo": "이제 막 시작했구나! 풀숲마다 사는 포켓몬이 다르니 여러 길을 걸어 보거라."
+   },
+   {
+    "seen": 0,
+    "textKo": "포켓몬을 만나면 도감에 기록된단다. 어서 풀숲으로 나가 보거라!"
+   }
+  ],
+  "lookPlaces": {
+   "201": "아스카나 석실마다 만나는 글자가 달라요."
+  },
+  "finds": {
+   "giverPlaceKo": "11번도로 관문 2층",
+   "giverKo": "오박사의 조수"
   }
  }
 }

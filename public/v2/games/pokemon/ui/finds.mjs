@@ -106,7 +106,10 @@ export function createFindsFeature(ctx) {
   }
 
   function dowserKo(rs, now) {
-    if (!hasDowser(rs)) return `${configOf(db).finds?.giverPlaceKo || '길'}에서 ${formatStoryText('{assistant}', rs, db)}에게 받으면 숨은 도구를 찾을 수 있어요`;
+    if (!hasDowser(rs)) {
+      const { giverPlaceKo = '길', giverKo = '{assistant}' } = configOf(db).finds || {};
+      return `${giverPlaceKo}에서 ${formatStoryText(giverKo, rs, db)}에게 받으면 숨은 도구를 찾을 수 있어요`;
+    }
     if (now.on) return '켜짐 · 이곳을 떠나면 꺼져요';
     return now.useful ? `${costKo('dowsing')} · 이곳을 떠날 때까지` : '지금 찾을 수 있는 숨은 도구가 없어요';
   }

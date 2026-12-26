@@ -4,9 +4,11 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dexSeen } from '../../public/v2/games/pokemon/engine/charms.mjs';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
+import { lookHow } from '../../public/v2/games/pokemon/engine/looks.mjs';
 import { arceusLock } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { canEnterRegion, dexGoalOf, dexOrderOf, itemEffectKo, loadRegion, ownOf, regionRule, registerRegions, otherHomeKo } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { evaluatePokedex } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { brokenImages, gameData, openGame, readState } from './games-kit.mjs';
 
 const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
@@ -71,8 +73,19 @@ test('도구 381 = 366 + 관동 15: 이름·번호·주머니·그림 자리', (
   for (const slug of ['fame-checker', 'powder-jar', 'teachy-tv', 'retro-mail', 'dream-mail', 'tm-case', 'berry-pouch']) expect(items[slug], slug).toBeUndefined();
 });
 
-test('다른 지방의 장소가 적힌 공용 도구 다섯은 관동에서만 관동의 글로 읽힌다', () => {
-  const five = Object.values(items).filter((i) => i.effectKoBy);
+test('다른 지방의 장소가 적힌 공용 도구는 그 지방의 글로 읽힌다: 관동만 다섯, 성도와 관동 둘 다 부적 둘', () => {
+  // RG-03: the two charms work in the region that gave them, so Johto and Kanto each name themselves (5 → 5 + 2).
+  const charms = ['oval-charm', 'shiny-charm'];
+  const local = Object.values(items).filter((i) => i.effectKoBy);
+  expect(local.filter((i) => charms.includes(i.slug)).map((i) => i.slug)).toEqual(charms);
+  for (const slug of charms) {
+    expect(Object.keys(items[slug].effectKoBy), slug).toEqual(['johto', 'kanto']);
+    for (const [db, nameKo] of [[sinnoh, '신오지방'], [johto, '성도지방'], [kanto, '관동지방']]) {
+      expect(itemEffectKo(db, items[slug]).match(/신오지방|성도지방|관동지방/g), `${slug} ${nameKo}`).toEqual([nameKo]);
+      expect(itemEffectKo(db, items[slug]), slug).toContain('다른 지방에서는 효과가 없다');
+    }
+  }
+  const five = local.filter((i) => !charms.includes(i.slug));
   expect(five.map((i) => i.slug).sort()).toEqual(['bicycle', 'card-key', 'good-rod', 'old-rod', 'town-map']);
   for (const item of five) {
     expect(Object.keys(item.effectKoBy), item.slug).toEqual(['kanto']);
@@ -82,6 +95,24 @@ test('다른 지방의 장소가 적힌 공용 도구 다섯은 관동에서만 
   }
   expect(['old-rod', 'card-key'].map((slug) => items[slug].effectKo)).toEqual(['축복시티 낚시꾼에게 받은 낡은 낚싯대. 물가에서 낚시를 할 수 있다.', '라디오타워 3층의 셔터를 여는 카드식 열쇠.']);
   expect([itemEffectKo(kanto, items.potion), itemEffectKo(kanto, undefined)]).toEqual([items.potion.effectKo, '']);
+});
+
+test('지방 설정의 글: 도감 평가 다섯 단계, 완성 안내, 안농, 다우징머신을 주는 사람, 전설이 열리는 때', () => {
+  const { config, people } = kanto.world;
+  expect(config.dexRating.map((r) => r.seen)).toEqual([150, 100, 50, 10, 0]);
+  const said = [config.dexCompleteKo, ...config.dexRating.map((r) => r.textKo)];
+  expect(said.filter((t) => !t || t.length > 56)).toEqual([]);
+  const director = people.find((p) => p.kind === 'dex');
+  expect(config.dexCompleteKo).toContain(director.placeKo);
+  expect(config.dexCompleteKo).toContain(director.nameKo);
+  expect(director.steps[1].waitKo).toContain('전국 PC');
+  expect(evaluatePokedex(kanto, { pokedexSeen: span(1, 150) }).commentKo).toBe(config.dexCompleteKo);
+  expect(evaluatePokedex(kanto, { pokedexSeen: span(1, 150), bag: { 'oval-charm': 1 } }).commentKo).toBe(config.dexRating[0].textKo);
+  expect(evaluatePokedex(kanto, {}).commentKo).toBe(config.dexRating.at(-1).textKo);
+  expect(lookHow(kanto, '201')).toBe('아스카나 석실마다 만나는 글자가 달라요.');
+  expect([kanto, johto].map((db) => db.world.config.finds)).toEqual([{ giverPlaceKo: '11번도로 관문 2층', giverKo: '오박사의 조수' }, { giverPlaceKo: '인주시티', giverKo: '보물을 좋아하는 남성' }]);
+  // `town_map.mjs` cuts the last word off, so the sentence has to end in it.
+  for (const db of [sinnoh, johto, kanto]) expect(db.world.config.legendsLockKo).toMatch(/열려요$/);
 });
 
 test('획득처: 신오와 성도에는 관동의 것이라 알리고, 관동에서는 열다섯 모두 얻는 곳이 있다', () => {
@@ -186,7 +217,8 @@ test('loadRegion이 관동의 파일을 모두 읽고, 관동의 글은 신오·
     const db = await loadRegion('kanto');
     expect(asked.filter((name) => name.startsWith('kanto_')).sort()).toEqual(['kanto_facilities.json', 'kanto_rematches.json', 'kanto_rules.json', 'kanto_story.json', 'kanto_world.json']);
     expect([db.region.id, db.story.stages[0].id, db.rules.badges.length]).toEqual(['kanto', 'kt01_pallet_town', 8]);
-    expect(a.items).toBe(b.items);
+    // RG-03: Johto has words of its own for the two charms now, so its table is a copy; only the entries it rewrites differ.
+    expect(Object.keys(b.items).filter((slug) => a.items[slug] !== b.items[slug])).toEqual(['oval-charm', 'shiny-charm']);
     expect([a, b, db].map((x) => x.items['card-key'].effectKo)).toEqual([items['card-key'].effectKo, items['card-key'].effectKo, items['card-key'].effectKoBy.kanto]);
     expect(db.items.potion).toBe(a.items.potion);
     expect(Object.keys(db.items)).toEqual(Object.keys(a.items));

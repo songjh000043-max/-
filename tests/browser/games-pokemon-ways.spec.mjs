@@ -273,6 +273,24 @@ test('안내 문장: 모든 스테이지와 단계에서 한 문장으로 말하
   }
 });
 
+test('이름 자리: 조수와 라이벌 이름이 모든 지방의 이야기·세계·지도 글에 채워지고, 주인공이 바뀌면 다시 채운다', () => {
+  /** Spoken lines (`text`) keep the assistant's for `formatStoryText`; everything else is shown as it is. */
+  const holes = (holder, at = '') => Object.entries(holder).flatMap(([k, v]) => (typeof v === 'string'
+    ? (/\{rival\}/.test(v) || (/\{assistant\}/.test(v) && !('text' in holder)) ? [`${at}.${k}: ${v}`] : [])
+    : v && typeof v === 'object' ? holes(v, `${at}.${k}`) : []));
+  for (const id of ['sinnoh', 'johto', 'kanto']) {
+    const land = { ...db, region: json('regions').find((r) => r.id === id), story: json(`${id}_story`), world: json(`${id}_world`), mapInfo: json(`${id}_map_info`) };
+    const texts = () => JSON.stringify([land.story, land.world, land.mapInfo]);
+    story.syncRivalName(land, { playerGender: 'male' });
+    expect([...holes(land.story), ...holes(land.world), ...holes(land.mapInfo)], id).toEqual([]);
+    const first = texts();
+    story.syncRivalName(land, { playerGender: 'female' });
+    if (id === 'johto') expect(texts()).not.toBe(first);
+    story.syncRivalName(land, { playerGender: 'male' });
+    expect(texts(), id).toBe(first);
+  }
+});
+
 test('안내 문장: 어디에서 무엇을 해서 어디로 가는지 말한다', () => {
   const must = (id) => mustCount(db, null, stage(id)).total;
   const road = save('ch03_route_204', 'ch03_route_204', { stageProgress: { dialogueIdx: 99, trainerIdx: 1 } });

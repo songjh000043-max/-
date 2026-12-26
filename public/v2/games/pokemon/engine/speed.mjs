@@ -6,7 +6,7 @@
  */
 
 import { ownOf, regionOf } from './region.mjs';
-import { canEscapeOrSwitch, computeDamage, createBattle, estimateMoveDamage, moveBlockReason, stepBattle } from './battle.mjs';
+import { canEscapeOrSwitch, computeDamage, createBattle, estimateMoveDamage, stepBattle, usableMoves } from './battle.mjs';
 import { isDarkBattle } from './clock.mjs';
 import { tickDaycareProgress } from './daycare.mjs';
 import { catchMon } from './looks.mjs';
@@ -170,14 +170,12 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
   }
 
   // 3. Strongest expected damage; a status move only when no attack can hurt the target.
-  const lock = side.volatile?.choiceLock;
-  const locked = lock && active.moves.some((m) => m.slug === lock && m.pp > 0);
+  const usable = usableMoves(db, battle, 'player'); // Taunt / Disable / Torment / a Choice item
   let attack = null;
   let status = null;
   let any = -1;
   active.moves.forEach((slot, idx) => {
-    if (!(slot.pp > 0) || (locked && slot.slug !== lock)) return;
-    if (moveBlockReason(db, battle, 'player', slot.slug)) return; // Taunt / Disable / Torment
+    if (!usable.includes(slot)) return;
     if (any < 0) any = idx;
     const move = db.moves?.[slot.slug];
     const dealt = move && move.category !== 'status' ? estimateMoveDamage(db, battle, 'player', move).damage : 0;
@@ -186,7 +184,7 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
     if (score > 0 && (!attack || score > attack.score)) attack = { idx, score };
     if (db.moves?.[slot.slug]?.category === 'status' && (!status || slot.pp > status.pp)) status = { idx, pp: slot.pp };
   });
-  // No PP left at all: any index makes the engine use Struggle.
+  // Nothing can be used at all: any index makes the engine use Struggle.
   return { type: 'move', moveIdx: attack?.idx ?? status?.idx ?? Math.max(0, any) };
 }
 
@@ -203,14 +201,12 @@ function catchChance(db, battle, target, slug) {
 
 /** Strongest attack that cannot knock the target out even with a critical hit and the best roll, or -1. */
 function pickWeakeningMove(db, battle, active, target) {
-  const lock = battle.playerSide.volatile?.choiceLock;
-  const locked = lock && active.moves.some((m) => m.slug === lock && m.pp > 0);
+  const usable = usableMoves(db, battle, 'player');
   let best = { idx: -1, damage: 0 };
   active.moves.forEach((slot, idx) => {
     const move = db.moves?.[slot.slug];
-    if (!(slot.pp > 0) || (locked && slot.slug !== lock) || SELF_KO_MOVES.has(slot.slug)) return;
-    if (movePower(move) <= 0 || moveBlockReason(db, battle, 'player', slot.slug)
-        || !estimateMoveDamage(db, battle, 'player', move).damage) return;
+    if (!usable.includes(slot) || SELF_KO_MOVES.has(slot.slug)) return;
+    if (movePower(move) <= 0 || !estimateMoveDamage(db, battle, 'player', move).damage) return;
     const hits = Array.isArray(move.multihit) ? move.multihit[1] : move.multihit || 1;
     const damage = computeDamage(db, battle, 'player', move, { crit: true, fixedRandom: 1 }).damage * hits;
     if (damage < target.hp && damage > best.damage) best = { idx, damage };
@@ -370,7 +366,7 @@ function nextBattleOptions(db, rs, summary) {
     ...base,
     kind: 'wildBoss',
     catchable: Boolean(wb.catchable),
-    wildMon: makeWildBoss(db, stage),
+    wildMon: makeWildBoss(db, stage, rs),
   };
 }
 
