@@ -8,7 +8,7 @@ import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { buyMachine, machineCount, MACHINE_MAX, TM_PRICE } from '../engine/machines.mjs';
 import { drawLottery, trainerNo } from '../engine/people.mjs';
-import { payPoints } from '../engine/points.mjs';
+import { canPay, costTag, itemUseCost, needPointsKo, payPoints } from '../engine/points.mjs';
 import { regionOf } from '../engine/region.mjs';
 import { checkNickname, getLearnablePastMoves, NICKNAME_MAX, remindMove, renameMon } from '../engine/story.mjs';
 import {
@@ -415,6 +415,7 @@ export function createTownServicesFeature(ctx) {
   function openRemind(house, line = '') {
     const rs = ctx.rs();
     const SCALE = 'heart-scale';
+    const cost = ctx.devOn() ? 0 : itemUseCost(db, SCALE);
     const shell = counter({ name: 'town-house', title: house.title, who: house.who, money: false });
     shell.panel.dataset.pkHouse = house.id;
     const have = el('p', { className: 'pk-fx-note' });
@@ -434,19 +435,25 @@ export function createTownServicesFeature(ctx) {
     };
     const teach = async (idx, slug) => {
       const mon = rs.party[idx];
-      const finish = (at) => {
-        const res = remindMove(db, rs, { area: 'party', idx }, slug, at);
-        if (res.ok) saved();
+      const finish = async (at) => {
+        const res = await ctx.payItem(SCALE, (r) => remindMove(db, r, { area: 'party', idx }, slug, at));
+        if (res?.ok) saved();
         return res;
       };
       if (mon.moves.length >= 4 && heldOf(rs, SCALE) > 0) {
+        // Choosing plays the scene of the new move at once, so a point that is missing is told first.
+        if (!canPay(ctx.api, cost)) {
+          shell.notice(needPointsKo('이 도구를 쓰려면', cost), true);
+          return;
+        }
         ctx.openModal(renderMoveLearnModal(db, mon, slug, {
-          onReplace: (at) => { const res = finish(at); openRemind(house, res.msg || res.reason); },
+          onReplace: async (at) => { const res = await finish(at); if (res) openRemind(house, res.msg || res.reason); },
           onSkip: () => openRemind(house),
         }));
         return;
       }
-      const res = finish(null);
+      const res = await finish(null);
+      if (!res) return;
       if (!res.ok) {
         shell.notice(res.reason, true);
         return;
@@ -460,7 +467,7 @@ export function createTownServicesFeature(ctx) {
       const mon = rs.party[idx];
       shell.say(heldOf(rs, SCALE) ? house.say.move : house.say.poor);
       const pane = shopPane({
-        label: '떠올릴 기술', single: true, verb: '떠올린다', short: '하트비늘이 없어요', price: (n) => `하트비늘 ${n}개`,
+        label: '떠올릴 기술', single: true, verb: '떠올린다', short: '하트비늘이 없어요', price: (n) => `하트비늘 ${n}개${costTag(cost)}`,
         onTrade: (entry, _qty, _total, done) => { done(true); teach(idx, entry.key); },
       });
       pane.set(getLearnablePastMoves(db, mon).map(({ slug, level }) => {

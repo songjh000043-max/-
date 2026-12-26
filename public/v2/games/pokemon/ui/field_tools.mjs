@@ -59,9 +59,9 @@ export const soundKo = (id) => `${(regionById(id)?.nameKo || id).replace(/지방
 
 /**
  * The trees of a place: a press runs into one. `onShake(n)` → `{ textKo, found }` (`shakeTree`); with something found the caller closes
- * the window and starts the battle. Returns the backdrop.
+ * the window and starts the battle. `costKo` = the price of a tree that may still answer. Returns the backdrop.
  */
-export function renderTreePicker(trees, { placeKo = '', onShake, onClose }) {
+export function renderTreePicker(trees, { placeKo = '', costKo = '', onShake, onClose }) {
   ensureStyle();
   const modal = facModal({ name: 'headbutt', title: '박치기 나무', subtitle: placeKo, size: 'pk-modal-sm', onClose });
   const say = ptSay('어느 나무를 흔들까?', { dataset: { pkTreeSay: '1' } });
@@ -71,9 +71,9 @@ export function renderTreePicker(trees, { placeKo = '', onShake, onClose }) {
     className: `pk-fld-tree ${tree.dull ? 'is-dull' : ''} ${tree.n === shaken ? 'is-shaken' : ''}`.trim(),
     disabled: !tree.open,
     dataset: { pkHeadbutt: tree.n },
-    onClick: () => {
-      const res = onShake(tree.n);
-      if (res.found) return;
+    onClick: async () => {
+      const res = await onShake(tree.n);
+      if (!res || res.found) return;
       say.firstChild.textContent = `${res.textKo || NOTHING_KO}${/[.!?]$/.test(res.textKo) ? '' : '…'}`;
       paint(res.trees || rows, tree.n);
       list.querySelector(`[data-pk-headbutt="${tree.n}"]`)?.focus({ preventScroll: true });
@@ -81,7 +81,7 @@ export function renderTreePicker(trees, { placeKo = '', onShake, onClose }) {
   }, [
     el('i', { 'aria-hidden': 'true' }),
     el('span', { text: tree.kind === 'secret' ? '특별한 나무' : `${tree.n + 1}번째 나무` }),
-    tree.lockKo || tree.dull ? el('small', { text: tree.lockKo || '조용해요' }) : null,
+    tree.lockKo || tree.dull || costKo ? el('small', { text: tree.lockKo || (tree.dull ? '조용해요' : costKo) }) : null,
   ])));
   paint(trees);
   modal.body.append(say, list);
@@ -137,13 +137,19 @@ export function createFieldToolsFeature(ctx) {
     if (!trees.length) return;
     ctx.openModal(renderTreePicker(trees, {
       placeKo: at.place.locationKo || at.place.nameKo,
+      costKo: ctx.priceOf('field') ? `${ctx.priceOf('field')} P` : '',
       onClose: () => { ctx.closeModal(); ctx.renderCurrentView({ instant: true }); },
-      onShake: (n) => {
+      onShake: async (n) => {
         const now = ctx.rs();
         if (ctx.isBusy()) return { textKo: '지금은 할 수 없어요.' };
         if (ctx.devOn() && now.devNoWild) return { textKo: '야생 포켓몬 차단을 켜 두어서 나타나지 않아요.' };
         if (!(now.party || []).some((m) => m && !m.isEgg && m.hp > 0)) return { textKo: '싸울 수 있는 포켓몬이 없어요.' };
-        const res = shakeTree(db, at.place, now, n);
+        // A tree known to stay still is shaken for nothing, and for free.
+        const dull = treesOf(now, at.place).some((t) => t.n === n && t.dull);
+        const res = await ctx.payFor({ cost: dull ? 0 : ctx.priceOf('field'), reasonKo: '포켓몬 박치기', whatKo: '나무를 흔들려면', run: (r) => shakeTree(db, at.place, r, n) });
+        if (!res) return null;
+        if (res.unpaid) return { textKo: res.msg };
+        ctx.updateHeader();
         if (res.found) {
           ctx.closeModal();
           ctx.startBattle({ ...wildBattleOpts(res.found, at.stageId), ...(at.stageId ? {} : { special: { kind: 'wild' } }) }, {

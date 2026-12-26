@@ -107,7 +107,7 @@ import {
 import { tickDaycareProgress } from './engine/daycare.mjs';
 import { nurseFindsPokerus, passPokerusDays } from './engine/pokerus.mjs';
 import { createCloudSync } from './engine/cloud.mjs';
-import { payPoints } from './engine/points.mjs';
+import { canPay, gateCost, itemUseCost, needPointsKo, payPoints, payThenDo } from './engine/points.mjs';
 import { searchSpots, swarmToday, wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
 import { POKE_RADAR } from './engine/radar.mjs';
 import { countFinds, dowsingAt } from './engine/finds.mjs';
@@ -562,6 +562,33 @@ export async function mount(host, api) {
       if (!rs.shinySeen.includes(String(mon.key))) rs.shinySeen.push(String(mon.key));
     }
   }
+
+  /** Price of a deed by its key in `pointCosts`; developer mode is free. */
+  const priceOf = (key) => (devOn() ? 0 : db.rules?.pointCosts?.[key] ?? 0);
+  let paying = false;
+  /** Tried, paid, done (`payThenDo`), one deed at a time: null = this tap came while another one is being paid. */
+  async function payFor(deed) {
+    if (paying) return null;
+    paying = true;
+    try {
+      return await payThenDo(getRegionState(), api, { ...deed, devMode: devOn() });
+    } finally {
+      paying = false;
+    }
+  }
+
+  const ITEM_WHAT = '이 도구를 쓰려면';
+  /** Uses an item outside a battle: `run(rs)` does it, the important ones cost a point (`itemUseCost`). */
+  async function payItem(slug, run) {
+    const cost = itemUseCost(db, slug);
+    const res = await payFor({ cost, reasonKo: `포켓몬 도구 ${itemNameKo(db, slug)}`, whatKo: ITEM_WHAT, run });
+    if (cost && res?.ok && !disposed) updateHeader();
+    return res;
+  }
+
+  /** The stage a walk starts from: the exits of the town flown to, else the stage itself. */
+  const walkFrom = (rs) => flyHubStage(db, world(), rs)?.id || rs.stageId;
+  const GATE_WORDS = { reasonKo: '포켓몬 이동', whatKo: '다른 곳으로 가려면' };
 
   /** The study points of a new nickname (PC / party). */
   async function payRename() {
@@ -1073,6 +1100,7 @@ export async function mount(host, api) {
     const summary = getStageProgressSummary(db, rs);
     const stage = summary.stage;
     const viewBattle = rs.activeBattle ? toViewBattle(rs.activeBattle) : null;
+    if (extra.gates && !devOn()) extra.gates = extra.gates.map((g) => ({ ...g, cost: gateCost(db, world(), walkFrom(rs), g.to) }));
     renderControls(stageUI.controlsSlot, {
       mode,
       db,
@@ -1710,7 +1738,9 @@ export async function mount(host, api) {
     const enter = async stageId => {
       if (busy || disposed || rs !== getRegionState()) return;
       pushDevHistory('이동');
-      const res = travelToLead(db, world(), rs, stageId, devOn());
+      const from = walkFrom(rs);
+      const res = await payFor({ ...GATE_WORDS, cost: (went) => gateCost(db, world(), from, went.to), run: (r) => travelToLead(db, world(), r, stageId, devOn()) });
+      if (!res || disposed) return;
       if (!res.ok) return toast(res.reason);
       closeModal();
       choiceReplyQueue = null;
@@ -1719,7 +1749,7 @@ export async function mount(host, api) {
     };
     if (leads.length === 1 && !flyThere) return enter(leads[0].stageId);
     const town = townForFly(mapId);
-    openModal(renderArrivalChoices(leads, { onPick: enter, onClose: closeModal,
+    openModal(renderArrivalChoices(leads, { onPick: enter, onClose: closeModal, subtitle: priceOf('gate') ? `이동 ${priceOf('gate')} P` : '',
       ...(flyThere ? { stayLabel: `${withJosa(town.nameKo, '으로', '로')} 공중날기`, onStay: flyThere } : {}) }));
   }
 
@@ -1728,7 +1758,14 @@ export async function mount(host, api) {
     if (stageUI.dismissOverlay()) return;
     const rs = getRegionState();
     pushDevHistory('이동');
-    const res = travelThroughGate(db, world(), rs, targetId, devOn());
+    busy = true; // nothing else starts while the way is being paid
+    let res;
+    try {
+      res = await payFor({ ...GATE_WORDS, cost: (went) => gateCost(db, world(), went.from, went.to), run: (r) => travelThroughGate(db, world(), r, targetId, devOn()) });
+    } finally {
+      busy = false;
+    }
+    if (!res || disposed) return;
     if (!res.ok) {
       toast(res.reason || '지금은 갈 수 없어요.');
       return;
@@ -1848,7 +1885,7 @@ export async function mount(host, api) {
         openModal(renderLabEvalModal(db, rs, { onClose: closeModal }));
         return;
       case 'fossil':
-        openModal(renderFossilModal(db, rs, base));
+        openModal(renderFossilModal(db, rs, { ...base, cost: priceOf('field'), pay: payFor }));
         return;
       case 'flower': {
         const gracidea = claimGracidea(rs);
@@ -2357,7 +2394,7 @@ export async function mount(host, api) {
         tab,
         locationKo: (rs.currentFlyId ? townForFly(rs.currentFlyId) : getTownForStage(world(), rs.stageId))?.nameKo
           || stage?.locationKo || stage?.nameKo || '',
-        healCost: devOn() ? 0 : (db.rules?.pointCosts?.pokemonCenter ?? 5),
+        healCost: devOn() ? 0 : (db.rules?.pointCosts?.pokemonCenter ?? 1),
         devMode: devOn(),
         getPoints: () => api?.points?.balance?.() ?? 0,
         onHeal: async () => {
@@ -2661,10 +2698,12 @@ export async function mount(host, api) {
     const mon = rs.party?.[partyIdx];
     if (!mon) return;
     const reopen = () => openMenu('bag', { tab: 'tms' });
+    const machine = `tm-${moveSlug}`;
     let teaching = false;
     const teach = async (slotIdx) => {
       if (teaching || disposed || rs !== getRegionState()) return;
-      const res = teachMachine(db, rs, mon, moveSlug, slotIdx, devOn());
+      const res = await payItem(machine, (r) => teachMachine(db, r, r.party[partyIdx], moveSlug, slotIdx, devOn()));
+      if (!res || disposed) return;
       if (!res.ok) {
         toast(res.reason);
         return;
@@ -2683,6 +2722,12 @@ export async function mount(host, api) {
     };
     if ((mon.moves || []).length < 4) {
       if (await teach(null)) reopenIfOpen('bag', reopen);
+      return;
+    }
+    // Choosing plays the scene of the new move at once, so a point that is missing is told first.
+    const cost = devOn() ? 0 : itemUseCost(db, machine);
+    if (!canPay(api, cost)) {
+      toast(needPointsKo(ITEM_WHAT, cost));
       return;
     }
     openModal(
@@ -3029,20 +3074,26 @@ export async function mount(host, api) {
               return;
             }
             if (busy) return;
-            const res = flyTo(db, rs, locId, devOn() ? db.mapInfo : null);
+            const res = await payFor({
+              cost: priceOf('fly'), reasonKo: '포켓몬 공중날기', whatKo: '공중날기로 이동하려면',
+              run: (r) => {
+                const to = flyTo(db, r, locId, devOn() ? db.mapInfo : null);
+                if (!to.ok) return to;
+                pushDevHistory('공중날기');
+                // Pal Park has no town: the player lands on the road in front of it.
+                const road = !townForFly(to.flyId) && flyHubStage(db, world(), { ...r, currentFlyId: to.flyId });
+                const landed = road && travelToVisitedStage(db, world(), r, road.id);
+                if (landed && !landed.ok) return landed;
+                if (!road && !landOnStory(r, to.flyId)) r.currentFlyId = to.flyId;
+                return { ...to, road };
+              },
+            });
+            if (!res || disposed) return;
             if (!res.ok) {
               toast(res.reason || '갈 수 없어요.');
               return;
             }
-            pushDevHistory('공중날기');
-            // Pal Park has no town: the player lands on the road in front of it.
-            const road = !townForFly(res.flyId) && flyHubStage(db, world(), { ...rs, currentFlyId: res.flyId });
-            const landed = road && travelToVisitedStage(db, world(), rs, road.id);
-            if (landed && !landed.ok) {
-              toast(landed.reason);
-              return;
-            }
-            if (!road && !landOnStory(rs, res.flyId)) rs.currentFlyId = res.flyId;
+            const { road } = res;
             const arrivedKo = withJosa(road ? road.nameKo : res.locationKo, '으로', '로');
             stageUI.dropEventsElsewhere(placeKey());
             greetAtHome(rs);
@@ -3116,7 +3167,8 @@ export async function mount(host, api) {
               return;
             }
             const before = clone(rs.party[monIdx ?? 0] ?? null);
-            const res = useFieldItem(db, rs, slug, monIdx ?? 0, moveIdx ?? stat);
+            const res = await payItem(slug, (r) => useFieldItem(db, r, slug, monIdx ?? 0, moveIdx ?? stat));
+            if (!res || disposed) return;
             // An evolution item: the item and the change are saved together first, so the scene can be left at any moment.
             // It takes the bag's place at once: a second tap finds nothing to press.
             if (res.ok && res.evolution) {
@@ -3175,6 +3227,7 @@ export async function mount(host, api) {
           },
           onChange: () => afterRosterChange(rs, rs.party[0]?.uid),
           payRename,
+          payItem,
           devMode: devOn(),
           onClose: closeModal,
         }),
@@ -3203,6 +3256,7 @@ export async function mount(host, api) {
           devMode: devOn(),
           onChange: changed,
           payRename,
+          payItem,
           onDepositBank: (arg) => bankAction(() => (arg?.source === 'box'
             ? depositToCrossRegionBank(save, rid, 'box', arg.boxIdx, arg.slotIdx)
             : depositToCrossRegionBank(save, rid, 'party', arg))),
@@ -3425,6 +3479,10 @@ export async function mount(host, api) {
     openMenu,
     openFacility: (id) => handleOpenFacility(id),
     updateHeader,
+    /** Price of a deed (`pointCosts` key), 0 in developer mode; `payFor({ cost, reasonKo, whatKo, run })` and `payItem(slug, run)` take it. Both give null for a tap that came too soon. */
+    priceOf,
+    payFor,
+    payItem,
     renderCurrentView,
     renderControls: renderControlsForCurrent,
     stageUI,

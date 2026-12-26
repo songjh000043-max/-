@@ -46,7 +46,7 @@ export function treesOf(rs, place) {
   return trees.map((t) => ({ ...t, lockKo: t.open ? '' : known ? '전당 등록을 하면 흔들 수 있어요' : '박치기를 배우면 열려요' }));
 }
 
-/** Runs into tree `n`: `{ ok, found: { mon, spot } | null, textKo }`. Every tree but the still one always lets something fall. Free of points. */
+/** Runs into tree `n`: `{ ok, found: { mon, spot } | null, textKo }`. Every tree but the still one always lets something fall. The window takes the points. */
 export function shakeTree(db, place, rs, n, rng = Math.random) {
   const tree = treesOf(rs, place).find((t) => t.n === n);
   if (!tree) return { ok: false, found: null, textKo: '흔들 나무가 없어요.' };

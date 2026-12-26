@@ -180,7 +180,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     const button = page.locator('.pk-controls-slot [data-pk-facility="wild_fish"]');
     await expect(button).toHaveText('낚시');
     await g.fish();
-    await expect(page.locator('.pk-fish-pick')).toHaveText(['낡은낚싯대', '좋은낚싯대', '대단한낚싯대']);
+    await expect(page.locator('.pk-fish-pick')).toHaveText(['낡은낚싯대1 P', '좋은낚싯대1 P', '대단한낚싯대1 P']);
     await expect(page.locator('.pk-fish-pick img')).toHaveCount(3);
     await expect(page.locator('.pk-fish-scene')).toHaveAttribute('data-ready', '1');
     await expect(g.say).toHaveText('어느 낚싯대로 낚시할까요?');
@@ -216,7 +216,8 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     expect(['119', '130', '340']).toContain(battle.enemySide.team[0].key);
     expect(battle).toMatchObject({ stageId: ROAD, bg: expect.stringContaining('water') });
     await expect(page.locator('.pk-fish')).toHaveCount(0);
-    expect(await page.evaluate(() => window.spent)).toEqual([]);
+    // Four lines thrown, 1 P each: neither the early or late press nor the guarded one costs anything.
+    expect(await page.evaluate(() => window.spent.map(([n]) => n))).toEqual([1, 1, 1, 1]);
     expect(g.errors).toEqual([]);
   });
 }

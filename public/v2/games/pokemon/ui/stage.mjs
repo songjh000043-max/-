@@ -1736,6 +1736,16 @@ export function createStageUI(host, callbacks = {}) {
     updateStagesRow(hud.stagesRow, mon);
   }
 
+  let shownPoints = 0;
+  /** Points were spent: their number blinks twice, in whole steps. */
+  function blinkPoints() {
+    if (isFastAnim() || !pointsBtn.animate) return;
+    const { backgroundColor, color } = getComputedStyle(pointsBtn);
+    const on = { backgroundColor: '#f8d030', color: '#283038', easing: 'steps(1, end)' };
+    const off = { backgroundColor, color, easing: 'steps(1, end)' };
+    pointsBtn.animate([on, off, on, off, off], { duration: 560 });
+  }
+
   function updateHeader(info = {}) {
     if (info.guide !== undefined) {
       const off = info.guideOn !== true;
@@ -1757,6 +1767,8 @@ export function createStageUI(host, callbacks = {}) {
       const p = Math.max(0, Math.floor(Number(info.points) || 0));
       pointsBtn.textContent = `${p.toLocaleString('ko-KR')} P`;
       pointsBtn.classList.toggle('is-empty', p < 1);
+      if (p < shownPoints && info.devMode !== true) blinkPoints();
+      shownPoints = p;
     }
     if (info.money !== undefined) {
       const m = Math.max(0, Math.floor(Number(info.money) || 0));

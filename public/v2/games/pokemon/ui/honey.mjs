@@ -5,6 +5,7 @@ import {
 } from '../engine/honey.mjs';
 import { flyHubStage, getStage, isRoadStage, isStageVisited, travelToVisitedStage } from '../engine/story.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { costTag, gateCost } from '../engine/points.mjs';
 import { regionOf } from '../engine/region.mjs';
 import { createNotice, el, facilityShell, facilityStockList, formatMoney, getItem, itemImg } from './menus.mjs';
 import { facModal } from './pt_fac.mjs';
@@ -117,9 +118,19 @@ export function createHoneyFeature(ctx) {
     ctx.persist(); // the tree is empty from now on: reloading the page cannot draw another Pokémon
   }
 
+  /** Going to a tree is a walk to another place, at the price of a gate. */
+  function wayCost(tree) {
+    const rs = ctx.rs();
+    return ctx.devOn() ? 0 : gateCost(db, ctx.world(), flyHubStage(db, ctx.world(), rs)?.id || rs.stageId, tree.stageId);
+  }
+
   async function travel(tree) {
     if (ctx.isBusy()) return;
-    const res = travelToVisitedStage(db, ctx.world(), ctx.rs(), tree.stageId, ctx.devOn());
+    const res = await ctx.payFor({
+      cost: wayCost(tree), reasonKo: '포켓몬 이동', whatKo: '다른 곳으로 가려면',
+      run: (r) => travelToVisitedStage(db, ctx.world(), r, tree.stageId, ctx.devOn()),
+    });
+    if (!res) return;
     if (!res.ok) {
       ctx.toast(res.reason);
       return;
@@ -166,15 +177,19 @@ export function createHoneyFeature(ctx) {
       }
       if (here && !waiting) acts.push(btn('meet', '살펴본다', () => meet(tree), { primary: true }));
       else if (here && state.status !== 'coated') {
-        acts.push(btn('apply', honey ? '꿀을 바른다' : '꿀이 없어요', () => {
-          const res = applyHoney(db, rs, tree.id);
-          if (res.ok) ctx.persist();
+        acts.push(btn('apply', honey ? `꿀을 바른다${costTag(ctx.priceOf('field'))}` : '꿀이 없어요', async () => {
+          const res = await ctx.payFor({ cost: ctx.priceOf('field'), reasonKo: '포켓몬 꿀 바르기', whatKo: '꿀을 바르려면', run: (r) => applyHoney(db, r, tree.id) });
+          if (!res) return;
+          if (res.ok) {
+            ctx.persist();
+            ctx.updateHeader();
+          }
           notice(res.ok ? '나무에 달콤한꿀을 발랐어요! 시간이 지나면 포켓몬이 모여들 거예요.' : res.reason, !res.ok);
           paint();
         }, { primary: true, disabled: !honey }));
       } else if (!here) {
         const open = ctx.devOn() || isStageVisited(rs, tree.stageId);
-        acts.push(btn('go', open ? '간다' : '아직 못 가요', () => travel(tree), { disabled: !open }));
+        acts.push(btn('go', open ? `간다${costTag(wayCost(tree))}` : '아직 못 가요', () => travel(tree), { disabled: !open }));
       }
       return el('div', { className: `pk-hny-row ${here ? 'is-here' : ''}`, dataset: { pkHoneyTree: tree.id, pkHoneyState: state.status } }, [
         el('div', { className: 'pk-hny-info' }, [

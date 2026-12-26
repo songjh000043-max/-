@@ -50,7 +50,7 @@ async function game(page) {
     const { mount } = await import('../main.mjs');
     const { createMon } = await import('../engine/pokemon.mjs');
     await mount(document.querySelector('.game-host'), {
-      store: { key: 'dc-game:pokemon:comfort-test', set() {} }, points: { balance: () => 0 },
+      store: { key: 'dc-game:pokemon:comfort-test', set() {} }, points: { balance: () => 50, spend: () => true },
     });
     const debug = window.__pkDebug, save = debug.getState();
     save.currentRegion = 'sinnoh';

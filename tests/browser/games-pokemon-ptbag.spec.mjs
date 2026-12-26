@@ -275,7 +275,7 @@ test('무엇이든 건네준다: 주머니마다 하나씩 지니게 되고, 중
   await expect(bag.locator('.pk-ptp-menu')).toHaveCount(0);
   await bag.locator('[data-pk-bag-tab="tms"]').click();
   await bag.locator('[data-pk-bag-peek^="tm:"]').first().click();
-  await expect(bag.locator('.pk-ptp-cmd')).toHaveText(['가르친다', '그만두다']);
+  await expect(bag.locator('.pk-ptp-cmd')).toHaveText(['가르친다1 P', '그만두다']);
   // The rule itself refuses key items and machines too.
   const refused = await page.evaluate(async () => {
     const { giveHeldItem } = await import('/v2/games/pokemon/engine/state.mjs');

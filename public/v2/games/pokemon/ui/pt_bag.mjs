@@ -3,9 +3,11 @@
 import { COIN_CASE, coinsOf } from '../engine/game_corner.mjs';
 import { battleItemKind, isBattleItem } from '../engine/battle.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { costTag, itemUseCost } from '../engine/points.mjs';
 import { settleOrbForm } from '../engine/gifts.mjs';
 import { machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
 import { PP_UPS_MAX, trainableStats } from '../engine/pokemon.mjs';
+import { POKE_RADAR } from '../engine/radar.mjs';
 import { giveHeldItem, isHoldable } from '../engine/state.mjs';
 import { hmBadgeLockKo } from '../engine/region.mjs';
 import { seekerTextKo } from '../engine/trainers.mjs';
@@ -323,7 +325,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
       anchor: row.node,
       label: `${title} 메뉴`,
       rows: [
-        ...acts.map((act) => [act.text, { dataset: { pkBagAct: act.id }, onClick: act.run }]),
+        ...acts.map((act) => [act.text, { dataset: { pkBagAct: act.id }, onClick: act.run }, { tail: act.cost ? `${act.cost} P` : '' }]),
         ['그만두다', { dataset: { pkBagAct: 'cancel' } }],
       ],
     });
@@ -456,6 +458,9 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
     chosen()?.node.focus({ preventScroll: true });
   }
 
+  /** The radar takes its point by itself, unless the grass still shakes. */
+  const useCost = (slug) => (devMode ? 0 : slug === POKE_RADAR ? (regionState.radar?.patches?.length ? 0 : getRules(db).pointCosts?.field ?? 0) : itemUseCost(db, slug));
+
   /** The Vs. Seeker lists who can be fought again here. */
   const canUse = (item) => item?.slug === 'vs-seeker' || isUsableItem(db, item);
 
@@ -466,7 +471,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
     if (Number(item.sellPrice) > 0) meta.push(`팔 때 ${formatMoney(item.sellPrice)}`);
     const acts = [];
     if (typeof onUseItem === 'function' && canUse(item)) {
-      acts.push({ id: 'use', text: { 'town-map': '타운맵을 본다', 'poffin-case': '열어 본다', 'apricorn-box': '열어 본다' }[slug] || '사용한다', run: () => (isTargetedItem(db, item) ? openPicker({ kind: 'use', slug }) : onUseItem(slug, null, null)) });
+      acts.push({ id: 'use', cost: useCost(slug), text: { 'town-map': '타운맵을 본다', 'poffin-case': '열어 본다', 'apricorn-box': '열어 본다' }[slug] || '사용한다', run: () => (isTargetedItem(db, item) ? openPicker({ kind: 'use', slug }) : onUseItem(slug, null, null)) });
     }
     if (typeof onChange === 'function' && isHoldable(item)) {
       acts.push({ id: 'give', text: '건네준다', run: () => openPicker({ kind: 'give', slug }) });
@@ -490,7 +495,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
       meta: [moveFacts(m)],
       text: m.descKo || '',
       note: devMode ? '개발자 모드 · 몇 번이든 가르칠 수 있어요.' : '가르치면 1개가 줄어들어요.',
-      acts: typeof onTeachMove === 'function' ? [{ id: 'teach', text: '가르친다', run: () => openPicker({ kind: 'teach', slug: m.slug }) }] : [],
+      acts: typeof onTeachMove === 'function' ? [{ id: 'teach', cost: useCost(`tm-${m.slug}`), text: '가르친다', run: () => openPicker({ kind: 'teach', slug: m.slug }) }] : [],
     };
   }
 
@@ -662,7 +667,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
     recentEl.replaceChildren(
       itemImg(item, 30),
       el('span', { className: 'pk-bagx-recent-name' }, [
-        el('small', { text: '마지막에 쓴 도구' }),
+        el('small', { text: `마지막에 쓴 도구${costTag(useCost(slug))}` }),
         el('strong', { text: `${item.nameKo} ×${bagCount(slug)}` }),
       ]),
       ptButton('또 사용한다', {
