@@ -515,7 +515,7 @@ export function learnOrReplaceMove(db, mon, newMoveSlug, replaceIdx) {
     mon.moves[replaceIdx] = slot;
     return { ok: true, learned: newMoveSlug, replaced };
   }
-  return { ok: false, reason: '교체할 기술 슬롯을 선택하세요.' };
+  return { ok: false, reason: '잊을 기술을 골라 주세요.' };
 }
 
 /* ---------------- abilities ---------------- */

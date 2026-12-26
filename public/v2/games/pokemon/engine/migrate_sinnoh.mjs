@@ -115,7 +115,7 @@ function reachRev11(merged, rev) {
   // Jubilife's talk grew by the fisherman: a save already walking around the city stays there.
   const city = merged.stageId === 'ch02_jubilife' ? merged.stageProgress : merged.stageProgressMemo.ch02_jubilife;
   if (city?.rewardClaimed) city.dialogueIdx = 100;
-  const holdsOrb = [...(merged.party || []), ...(merged.boxes || []).flat()].some((mon) => mon?.heldItem === 'griseous-orb');
+  const holdsOrb = [...(merged.party || []), ...(Array.isArray(merged.boxes) ? merged.boxes : []).flat()].some((mon) => mon?.heldItem === 'griseous-orb');
   if (merged.completedStages.includes('ch14_distortion_giratina') && !holdsOrb && !(Number(merged.bag['griseous-orb']) > 0)) merged.bag['griseous-orb'] = 1;
 }
 

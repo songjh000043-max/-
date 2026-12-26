@@ -136,6 +136,24 @@ test('맞거나 능력이 떨어지면: 오기·주눅·정의의마음·깨어�
   expect([grass.B.hp, grass.b.stages.atk]).toEqual([400, 1]);
   const seed = after(mon('run-away', 'leech-seed'), 'sap-sipper');
   expect([Boolean(seed.b.volatile.leechSeed), seed.b.stages.atk]).toEqual([false, 1]);
+  // Every ability that takes in a type takes in its status moves too; Mold Breaker goes through.
+  for (const [ability, slug, gain] of [
+    ['volt-absorb', 'thunder-wave', (d) => d.B.hp > 200], ['motor-drive', 'thunder-wave', (d) => d.b.stages.spe === 1],
+    ['lightning-rod', 'thunder-wave', (d) => d.b.stages.spa === 1], ['flash-fire', 'will-o-wisp', (d) => d.b.volatile.flashFire === true],
+    ['water-absorb', 'soak', (d) => d.B.hp > 200], ['dry-skin', 'soak', (d) => d.B.hp > 200], ['storm-drain', 'soak', (d) => d.b.stages.spa === 1],
+  ]) {
+    const hit = (mine) => { const d = duel(mon(mine, slug), mon(ability, 'splash', { hp: 200 })); d.play(0.5); return d; };
+    const got = (d) => Boolean(d.B.status || d.b.volatile.typeOverride);
+    const kept = hit('run-away');
+    expect([got(kept), gain(kept)], `${ability} ${slug}`).toEqual([false, true]);
+    const through = hit('mold-breaker');
+    expect([got(through), gain(through)], `${ability} ${slug} 틀깨기`).toEqual([true, false]);
+  }
+  // What Leech Seed takes is told where it goes, with the HP the bar moves to.
+  const leech = duel(mon('run-away', 'splash', { hp: 200 }), mon('run-away'));
+  leech.b.volatile.leechSeed = true;
+  const { events } = stepBattle(db, leech.battle, { type: 'move', moveIdx: 0 }, leech.rs);
+  expect(events.find((e) => e.type === 'heal')).toMatchObject({ side: 'player', value: 50, hp: 250, maxHp: 400, text: '폴리곤은 씨뿌리기로 체력을 회복했다!' });
   const touch = duel(mon('poison-touch', 'tackle'), mon('run-away'));
   touch.play(0.2);
   expect(touch.B.status).toBe('psn');

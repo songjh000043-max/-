@@ -150,3 +150,7 @@ test('소문: 열두 곳이 앞선 이야기를 기다리고, 지방 설정의 �
   expect(Object.values(config.onClear).filter((a) => a === 'suicuneSeen').length).toBe(5);
   expect(new Set(Object.values(config.onClear).filter((a) => a.startsWith('phoneNumber:'))).size).toBe(8);
 });
+
+test('`안 되다`는 띄어 쓴다', () => {
+  expect(JSON.stringify(stages).match(/[^" ]*안되[^" ]*/g) || []).toEqual([]);
+});

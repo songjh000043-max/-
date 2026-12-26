@@ -65,3 +65,9 @@ test('주민과 선물의 도구와 말이 빠짐없고 받은 화석만 되살�
   const rest = world.gifts.filter((g) => g.stageId === 'kpg_national_dex');
   expect(rest.map((g) => [g.key, g.when.not])).toEqual([['1', 'bulbasaur'], ['4', 'charmander'], ['7', 'squirtle']]);
 });
+
+test('더듬는 말에는 쉼표가 있다', () => {
+  // `그 그건`: one syllable said twice. A pause apart from a word that only begins alike (`이 이름`, `잘 자란`).
+  const all = JSON.stringify(story);
+  expect(all.match(/(?<![가-힣])(그 그(건|런|렇)|으 으|우 우|자 자네|나 나[는를]|너 너는|이 이(상한|제|건 |쪽을|기면)|제 제길|크 크|뭐 뭐|누 누나)/g) || []).toEqual([]);
+});

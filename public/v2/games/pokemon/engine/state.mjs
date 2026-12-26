@@ -32,6 +32,7 @@ import { normalizeTrainerTower } from './trainer_tower.mjs';
 import { normalizeResort, normalizeRibbons } from './resort.mjs';
 import { normalizeLeagueRun, normalizeSeeker, normalizeTrainerWins } from './trainers.mjs';
 import { FIRST, migrationOf } from './migrate.mjs';
+import { healParty } from './pokemon.mjs';
 import { createEmptyStageProgress } from './progress.mjs';
 import { firstRegionId, regionById, regionIdOf, regionOf } from './region.mjs';
 
@@ -165,6 +166,7 @@ export function recordMetTrainer(rs, stageId, trainerIdx) {
 /* ------------------------------------------------------------------ */
 
 const isObject = (v) => Boolean(v) && typeof v === 'object';
+const isPlain = (v) => isObject(v) && !Array.isArray(v);
 const inRange = (n, size) => Number.isInteger(n) && n >= 0 && n < size;
 const clampWallpaper = (n) => Math.min(PC_WALLPAPER_COUNT, Math.max(1, Math.round(Number(n)) || 1));
 const cleanBoxName = (name) => [...String(name ?? '').trim()].slice(0, PC_BOX_NAME_MAX).join('').trim();
@@ -420,7 +422,8 @@ function mergeRegionState(regionId, raw) {
     pokedexSeen: Array.isArray(raw.pokedexSeen) ? [...raw.pokedexSeen] : [],
     pokedexCaught: Array.isArray(raw.pokedexCaught) ? [...raw.pokedexCaught] : [],
     hallOfFame: Array.isArray(raw.hallOfFame) ? cloneData(raw.hallOfFame) : [],
-    activeBattle: raw.activeBattle ? cloneData(raw.activeBattle) : null,
+    boxes: Array.isArray(raw.boxes) ? cloneData(raw.boxes) : [],
+    activeBattle: isPlain(raw.activeBattle) ? cloneData(raw.activeBattle) : null,
     metTrainers: normalizeMetTrainers(raw.metTrainers),
     collectedItems: uniqueStrings(raw.collectedItems),
     collectedHiddenItems: uniqueStrings(raw.collectedHiddenItems),
@@ -429,8 +432,8 @@ function mergeRegionState(regionId, raw) {
     visitedLocations: uniqueStrings(raw.visitedLocations),
     hmPassed: uniqueStrings(raw.hmPassed),
     foundPlaces: uniqueStrings(raw.foundPlaces),
-    stageProgressMemo: isObject(raw.stageProgressMemo) && !Array.isArray(raw.stageProgressMemo)
-      ? cloneData(raw.stageProgressMemo)
+    stageProgressMemo: isPlain(raw.stageProgressMemo)
+      ? Object.fromEntries(Object.entries(cloneData(raw.stageProgressMemo)).filter(([, prog]) => isPlain(prog)))
       : {},
   };
   if (raw.askSwitchOff !== true) delete merged.askSwitchOff; // `교체할지 묻기` is on unless switched off
@@ -458,7 +461,6 @@ function mergeRegionState(regionId, raw) {
   if (raw.stageProgress && typeof raw.stageProgress === 'object' && raw.stageProgress.wildSteps == null) {
     merged.stageProgress.wildSteps = Math.max(0, Math.floor(Number(raw.stageProgress.wildWins) || 0));
   }
-  merged.boxes = Array.isArray(raw.boxes) ? cloneData(raw.boxes) : [];
   merged.boxMeta = normalizeBoxMeta(raw.boxMeta);
   if (Array.isArray(raw.pcOverflow)) merged.pcOverflow = cloneData(raw.pcOverflow);
   merged.nationalDex = Boolean(raw.nationalDex === true || isOakNationalDexCleared(merged, region));
@@ -1172,6 +1174,17 @@ export function disableDevMode(state) {
   syncDevFlag(state);
   state.updatedAt = Date.now();
   return { ok: true, restored };
+}
+
+/**
+ * A battle lost in a town flown to that has a Pokémon Center: the party is looked after right there. The story stays where it
+ * waited, and so does `lastCenterStageId`: a loss on the road back must not carry the player off to this town.
+ */
+export function recoverHere(regionState, paid = 0) {
+  regionState.activeBattle = null;
+  if (regionState.stageProgress) delete regionState.stageProgress.lastBattle;
+  regionState.money = Math.max(0, (regionState.money || 0) - paid);
+  healParty(regionState);
 }
 
 /** Jumps straight to a story stage with fresh progress (dev mode). */

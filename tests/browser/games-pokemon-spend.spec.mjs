@@ -12,8 +12,9 @@ import { gameData, openGame, openJohto, openPlace, patchState } from './games-ki
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items', 'rules'].map((name) => [name, gameData(name)]));
 const load = (id) => ({ ...shared, region: gameData('regions').find((r) => r.id === id), rules: { ...shared.rules, ...gameData(`${id}_rules`) }, story: gameData(`${id}_story`), world: gameData(`${id}_world`) });
-const [sinnoh, johto] = [load('sinnoh'), load('johto')];
-const REGIONS = [['신오', sinnoh], ['성도', johto]];
+/** Every region with a story to play. */
+const REGIONS = gameData('regions').filter((r) => r.startStageId).map((r) => [r.shortKo || r.nameKo, load(r.id)]);
+const [sinnoh, johto] = ['sinnoh', 'johto'].map((id) => REGIONS.find(([, db]) => db.region.id === id)[1]);
 
 /** A purse of `left` points that remembers what was paid. */
 const purse = (left) => {
@@ -44,7 +45,7 @@ test('규칙: 다른 곳으로 가는 길은 어느 쪽이든 1 P, 같은 마을
   for (const [a, b, want] of [
     ['jh01_home_intro', 'jh01_route_29', 1], ['jh01_route_29', 'jh01_cherrygrove', 1], ['jh01_home_intro', 'jh01_elm_lab', 0], ['jh01_cherrygrove', 'jh01_cherrygrove_rival', 0],
   ]) expect(cost(johto, a, b), `${a} ↔ ${b}`).toEqual([want, want]);
-  // Every exit of both regions: never more than a point, and free exactly where the map does not change.
+  // Every exit of every region: never more than a point, and free exactly where the map does not change.
   for (const [name, db] of REGIONS) {
     const { gates, stageToMapId: map, stageToTownId: town } = db.world;
     const seen = { 0: 0, 1: 0 };
@@ -141,7 +142,9 @@ test('규칙: 안 되는 일은 0 P이고 저장도 그대로, 개발자 모드�
 });
 
 test('규칙: 센터는 1 P로 모두 회복하고, 없으면 회복하지 않는다', async () => {
-  for (const [name, db, id, town] of [['신오', sinnoh, 'sinnoh', 'ch02_jubilife'], ['성도', johto, 'johto', 'jh01_cherrygrove']]) {
+  for (const [name, db] of REGIONS) {
+    const { id } = db.region;
+    const town = db.world.towns.find((t) => t.hasCenter && t.stageIds?.length).stageIds[0];
     const rs = stand(db, id, town);
     rs.party[0].hp = 1;
     const poor = purse(0);

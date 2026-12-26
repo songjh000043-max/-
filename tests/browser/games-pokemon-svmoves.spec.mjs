@@ -703,3 +703,25 @@ test('유턴·볼트체인지·퀵턴으로 바꾸는 동안에는 턴이 끝나
     expect([f.p.team[1].hp, f.e.volatile.flinch, f.b.turn], slug).toEqual([hp, false, 2]);
   }
 });
+
+test('비장의무기: 나온 뒤에 다른 기술을 모두 써야 나가고, 교체하면 처음부터이며, 상대와 스피드 모드도 그 전에는 고르지 않는다', () => {
+  const f = fight(['last-resort', 'splash', 'harden'], ['splash'], { bench: true });
+  const failed = (i) => /비장의무기!\n하지만 실패했다/.test(f.move(i).said);
+  expect(failed(0)).toBe(true);
+  f.move(1);
+  expect([failed(0), f.est('last-resort')]).toEqual([true, 0]);
+  f.move(2);
+  expect(f.est('last-resort')).toBeGreaterThan(0);
+  const { hp } = f.d;
+  expect(failed(0)).toBe(false);
+  expect(f.d.hp).toBeLessThan(hp);
+  f.act({ type: 'switch', partyIdx: 1 }); f.act({ type: 'switch', partyIdx: 0 });
+  expect(f.b.playerSide.activeIdx).toBe(0);
+  f.d.hp = f.d.maxHp;
+  expect(failed(0)).toBe(true);
+  // Alone, or called without being known, it always fails.
+  expect(fight(['last-resort']).move().said).toContain('실패했다');
+  const foe = fight(['splash'], ['last-resort', 'tackle'], { trainer: true, foes: [make('390', ['tackle'])] });
+  expect(foe.move().events.find((x) => x.type === 'move' && x.side === 'enemy').value).toBe('tackle');
+  expect(foe.est('last-resort', 'enemy')).toBeGreaterThan(foe.est('tackle', 'enemy'));
+});
