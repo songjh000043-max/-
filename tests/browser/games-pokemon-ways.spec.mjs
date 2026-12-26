@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
+import { mustCount, recordTrainerWin } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { STORY_REV, createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
@@ -44,6 +45,7 @@ function play(rs) {
     else if (s.phase === 'starter') story.pickStarter(db, rs, '387');
     else if (!story.answerStoryAsk(db, rs, '').ok) {
       if (s.phase === 'wildBoss') rs.stageProgress.lastBattle = { kind: 'wildBoss', outcome: 'caught', stageId: id };
+      if (s.phase === 'town') s.must.rest.forEach(({ trainer }) => recordTrainerWin(rs, trainer));
       if (!story.advanceStage(db, rs, null, { world: w }).ok) return;
     }
   }
@@ -84,7 +86,10 @@ test('축복시티 북쪽 204번도로는 처음부터 걸을 수 있지만, 험
   const rs = save('ch02_route_203', 'ch02_jubilife');
   const lock = '바위가 길을 막고 있어요. 바위깨기를 얻으면 지나갈 수 있어요';
   expect(gate(rs, SOUTH)).toMatchObject({ labelKo: '204번도로', unlocked: true, isStoryNext: false });
-  for (const id of [SOUTH, PATH]) expect(story.travelThroughGate(db, w, rs, id).ok, id).toBe(true);
+  expect(story.travelThroughGate(db, w, rs, SOUTH).ok).toBe(true);
+  expect(gate(rs, PATH)).toMatchObject({ unlocked: false, lockReasonKo: '트레이너를 모두 이기면 열려요' });
+  play(rs);
+  expect(story.travelThroughGate(db, w, rs, PATH).ok).toBe(true);
   expect(gate(rs, NORTH)).toMatchObject({ labelKo: '204번도로 북쪽', unlocked: false, lockReasonKo: lock });
   expect(story.travelThroughGate(db, w, rs, NORTH)).toMatchObject({ ok: false, reason: lock });
   for (const id of [SOUTH, 'ch02_jubilife']) expect(story.travelThroughGate(db, w, rs, id).ok, id).toBe(true); // and back out again
@@ -231,7 +236,7 @@ function allGuides(rivalName) {
       };
       say(m.scene || m.phase);
       if (m.phase === 'wild') fight('fight:wild', { kind: 'wild', wildMon: createMon(db, '396', 5) });
-      if (m.phase === 'trainer') fight('fight:trainer', { kind: 'trainer', enemyTrainer: s.trainers[m.trainerIdx] });
+      if (m.phase === 'trainer') fight('fight:trainer', story.getTrainerBattle(db, rs, m));
       if (m.phase === 'boss') fight('fight:boss', story.getBossBattle(rs, m));
       if (m.phase === 'wildBoss') {
         fight('fight:legend', { kind: 'wildBoss', wildMon: createMon(db, s.wildBoss.key, 50) });
@@ -269,14 +274,15 @@ test('안내 문장: 모든 스테이지와 단계에서 한 문장으로 말하
 });
 
 test('안내 문장: 어디에서 무엇을 해서 어디로 가는지 말한다', () => {
+  const must = (id) => mustCount(db, null, stage(id)).total;
   const road = save('ch03_route_204', 'ch03_route_204', { stageProgress: { dialogueIdx: 99, trainerIdx: 1 } });
-  expect(guide(road)).toBe('204번도로 북쪽의 트레이너를 모두 이기고 북쪽 꽃향기마을로 가세요 · 트레이너 1/2');
+  expect(guide(road)).toBe(`204번도로 북쪽의 트레이너를 모두 이기고 북쪽 꽃향기마을로 가세요 · 트레이너 1/${must('ch03_route_204')}`);
   expect(guide(save('ch03_route_204_south'))).toBe('축복시티 북쪽 204번도로로 가서 트레이너를 이기고 험한 샛길로 가세요');
-  expect(guide(save('ch04_eterna_gym', 'ch04_eterna_gym', { stageProgress: { dialogueIdx: 99, enteredAt: 6 } }))).toBe('영원시티 체육관의 트레이너 2명을 이기고 관장 유채에게 도전하세요');
+  expect(guide(save('ch04_eterna_gym', 'ch04_eterna_gym', { stageProgress: { dialogueIdx: 99, enteredAt: 6 } }))).toBe(`영원시티 체육관의 트레이너 ${must('ch04_eterna_gym')}명을 이기고 관장 유채에게 도전하세요`);
   expect(guide(save('ch09_iron_island'))).toBe('운하시티에서 강철섬행 배를 타세요');
   expect(guide(save('ch08_celestic_town'))).toBe('타운맵에서 신수마을로 날아간 뒤 210번도로를 지나 봉신마을로 가세요');
   const away = save('ch03_route_204', 'ch03_route_204', { stageProgress: { dialogueIdx: 99, trainerIdx: 1 }, currentFlyId: 'TWINLEAF_TOWN', visitedFlyIds: ['TWINLEAF_TOWN'] });
-  expect(guide(away)).toBe('204번도로 북쪽으로 돌아가 트레이너를 마저 이기세요 · 1/2');
+  expect(guide(away)).toBe(`204번도로 북쪽으로 돌아가 트레이너를 마저 이기세요 · 1/${must('ch03_route_204')}`);
 });
 
 test('화면: 막힌 험한 샛길은 이유를 말하고, 처음 지날 때 한 번만 바위를 부순다', async ({ page }) => {

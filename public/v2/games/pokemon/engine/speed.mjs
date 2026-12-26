@@ -25,7 +25,8 @@ import {
   makeWildBoss,
   mustCatch,
   getBossBattle,
-  trainerScene,
+  getTownForStage,
+  getTrainerBattle,
   getMartStock,
   getStage,
   getStageGates,
@@ -39,6 +40,7 @@ import {
   whiteoutToCenter,
 } from './story.mjs';
 import { markSeen, PARTY_CAPACITY } from './state.mjs';
+import { meetOptions, waitingTrainers } from './trainers.mjs';
 import { wildBattleOpts } from './wild.mjs';
 
 const POTION_ORDER = ['full-restore', 'max-potion', 'hyper-potion', 'super-potion', 'potion'];
@@ -306,11 +308,15 @@ function nextBattleOptions(db, rs, summary) {
     return found && wildBattleOpts(found, stage.id);
   }
   if (phase === 'trainer') {
-    const enemyTrainer = stage.trainers[rs.stageProgress.trainerIdx || 0];
-    return { ...base, ...trainerScene(stage, enemyTrainer), kind: 'trainer', enemyTrainer };
+    return getTrainerBattle(db, rs, summary);
   }
   if (phase === 'boss') {
     return getBossBattle(rs, summary);
+  }
+  if (phase === 'town') {
+    // Those in the streets who still have to be beaten.
+    const next = waitingTrainers(db, rs, { stage, town: getTownForStage(db.world, stage.id) }).find((x) => x.must);
+    return next && meetOptions(db, rs, next.trainer, next.place);
   }
   const wb = stage.wildBoss;
   markSeen(rs, wb.key);
@@ -540,7 +546,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
 
     const hold = storyHoldReason(db, rs);
     if (hold) { out.reason = hold; break; }
-    if (phase === 'town') {
+    if (phase === 'town' && (dev || !summary.must.left)) {
       advance();
       continue;
     }
@@ -561,7 +567,10 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     if (out.turns >= maxTurns) { out.reason = 'max_turns'; break; }
     const opts = nextBattleOptions(db, rs, summary);
     out.progressed = true;
-    if (opts) createBattle(db, { ...opts, regionState: rs, devMode: dev });
+    if (opts) {
+      const started = createBattle(db, { ...opts, regionState: rs, devMode: dev });
+      if (opts.meet) started.meet = opts.meet;
+    } else if (phase === 'town') break;
     else {
       // Wild part skipped (dev wild block): straight on to the next trainer.
       rs.stageProgress.wildWins = stage.encounters?.targetWins || 0;

@@ -54,7 +54,6 @@ import {
   formatStoryText,
   getAskDefault,
   getBossBattle,
-  trainerScene,
   getMartStock,
   getTownMints,
   getOwnedRepels,
@@ -73,7 +72,7 @@ import {
   inLeagueChallenge,
   getTownForStage,
   getTownStageForFly,
-  getTrainerDisplayName,
+  getTrainerBattle,
   healAtMom,
   momLine,
   pickStarter,
@@ -1371,13 +1370,12 @@ export async function mount(host, api) {
 
     if (summary.phase === 'wild' || summary.phase === 'trainer') {
       const nextAct = getStageNextAction(db, rs);
-      const trainerName = getTrainerDisplayName(db, stage.id, rs.stageProgress?.trainerIdx || 0, summary.labelKo);
-      const trainer = summary.phase === 'trainer' ? stage.trainers?.[rs.stageProgress?.trainerIdx || 0] : null;
+      const { trainer = null } = summary;
       const text = trainer ? trainerLine(trainer)
         : `${exploreHintKo(stage).replace(' 보세요.', '')} 야생 포켓몬과 싸우거나, 스프레이로 트레이너를 바로 만나 보세요.`;
       stageUI.showSpeaker({
         sprite: trainer?.sprite || '',
-        nameKo: trainer ? (nextAct.trainer?.fullNameKo || trainerName) : stage.locationKo,
+        nameKo: trainer ? (nextAct.trainer?.fullNameKo || summary.labelKo) : stage.locationKo,
         text,
         instant,
       });
@@ -1603,7 +1601,7 @@ export async function mount(host, api) {
         ? '다시 겨루고 싶어 하는 트레이너가 기다리고 있어요!'
         : exploreHintKo(stage);
     } else {
-      text = `${exploreHintKo(stage)}${summary.trainersLeft ? ' 트레이너와 마주칠지도 몰라요.' : ''}`;
+      text = `${exploreHintKo(stage)}${summary.must.left ? ' 트레이너와 마주칠지도 몰라요.' : ''}`;
     }
     if (partner) stageUI.showSpeaker({ ...speakerPropsFromLine(partner, stage, rs), instant });
     else if (stage.scenery?.bridge) showBridge(stage, rs, text);
@@ -2234,25 +2232,19 @@ export async function mount(host, api) {
   }
 
   /** The trainer whose turn it is on this stage. */
-  async function meetStoryTrainer(rs, stage) {
-    const idx = rs.stageProgress?.trainerIdx || 0;
-    const tr = stage.trainers[idx];
+  async function meetStoryTrainer(rs, summary) {
+    const { stage, trainer: tr, trainerIdx } = summary;
     if (!tr) return;
-    rs.stageProgress.faced = idx;
+    if (trainerIdx != null) rs.stageProgress.faced = trainerIdx;
     // On a road nobody stood there before; in a gym the trainer is on the stage already.
     const road = onRoad(stage);
-    const scene = trainerScene(stage, tr);
-    if (road && !(await stepUp(tr, trainerLine(tr), scene))) return;
-    await startBattle({
-      kind: 'trainer',
-      enemyTrainer: tr,
-      ...scene,
-      stageId: stage.id,
-    }, null, null, road ? challengeKo(tr) : '');
+    const opts = getTrainerBattle(db, rs, summary);
+    if (road && !(await stepUp(tr, trainerLine(tr), opts))) return;
+    await startBattle(opts, null, null, road ? challengeKo(tr) : '');
   }
 
   /**
-   * `모험하기`: a wild Pokémon, the next trainer of the road or one of those beside it (`engine/adventure.mjs`).
+   * `모험하기`: a wild Pokémon, the next trainer who has to be beaten or one met by choice (`engine/adventure.mjs`).
    * `search`: a rival or a legend ahead can wait.
    */
   async function handleExplore({ search = false } = {}) {
@@ -2269,7 +2261,8 @@ export async function mount(host, api) {
 
     const next = nextMeeting({
       phase: search ? 'complete' : phase,
-      faced: phase === 'trainer' && rs.stageProgress?.faced === (rs.stageProgress?.trainerIdx || 0),
+      faced: phase === 'trainer' && rs.stageProgress?.faced === summary.trainerIdx,
+      beside: phase === 'trainer' && summary.trainerIdx == null,
       extras: onRoad(stage) || search ? trainers.waiting(rs) : [],
       hasWild: onRoad(stage) || search ? wildPool(stage).length > 0 : phase !== 'trainer',
       wildOff: wildBlocked(rs, stage),
@@ -2294,7 +2287,7 @@ export async function mount(host, api) {
         return;
       }
     }
-    await meetStoryTrainer(rs, stage);
+    await meetStoryTrainer(rs, getStageProgressSummary(db, rs));
   }
 
   async function useRepel(slug) {
@@ -2550,8 +2543,9 @@ export async function mount(host, api) {
           }
           battle = createBattle(db, { ...base, ...wildBattleOpts(found, stage.id) });
         } else if (summary.phase === 'trainer') {
-          const tr = stage.trainers?.[rs.stageProgress?.trainerIdx || 0];
-          if (tr) battle = createBattle(db, { ...base, ...trainerScene(stage, tr), kind: 'trainer', enemyTrainer: tr });
+          const opts = getTrainerBattle(db, rs, summary);
+          battle = createBattle(db, { ...base, ...opts });
+          if (opts.meet) battle.meet = opts.meet;
         } else if (summary.phase === 'boss') {
           const opts = getBossBattle(rs, summary);
           if (opts) battle = createBattle(db, { ...base, ...opts });

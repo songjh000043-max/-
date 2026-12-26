@@ -44,6 +44,8 @@ function win(rs) {
   rs.stageProgress.lastBattle = { kind: phase, outcome: 'win', stageId: rs.stageId, trainerIdx };
   return story.advanceStage(db, rs, null, { world: w });
 }
+/** Whoever stands under the Cycling Road is beaten. */
+const beatUnder = (rs) => T.mustExtras(stage(UNDER)).forEach((t) => T.recordTrainerWin(rs, t));
 const names = (rs) => T.waitingTrainers(db, rs, { stage: stage(rs.stageId) }).map(({ trainer }) => trainer.id);
 
 test('사이클링로드: 여덟 명을 차례로 이겨야 아래로 내려가고, 야생 포켓몬은 없다', () => {
@@ -84,6 +86,8 @@ test('사이클링로드: 여덟 명을 차례로 이겨야 아래로 내려가�
   expect(gate(rs, ROAD)).toMatchObject({ unlocked: true, labelKo: '사이클링로드' });
   expect(gate(rs, CITY)).toBeUndefined();
   expect(gate(rs, CAVE)).toBeUndefined(); // hidden: games-pokemon-secret.spec.mjs
+  expect(gate(rs, GROUND)).toMatchObject({ unlocked: false, labelKo: '207번도로', lockReasonKo: '트레이너를 모두 이기면 열려요' });
+  beatUnder(rs);
   expect(gate(rs, GROUND)).toMatchObject({ unlocked: true, labelKo: '207번도로', isStoryNext: true });
   expect(go(rs, GROUND).ok).toBe(true);
   expect(gate(rs, UNDER)).toMatchObject({ unlocked: true, labelKo: '206번도로' });
@@ -119,6 +123,8 @@ test('스피드 모드: 여덟 명을 이어 싸우고 길이 끝난다', async 
 /* ---------------- saves from before (rev 9) ---------------- */
 
 const OLD = ['cyclist_john', 'cyclist_axel', 'cyclist_ryan', 'hiker_kevin', 'hiker_justin', 'picnicker_lauren'];
+/** The rest of 207 has to be beaten too before its story ends. */
+const REST = T.mustExtras(stage(GROUND)).map((t) => t.id);
 /** A rev 9 save on the old 206·207번도로 with `idx` trainers beaten. */
 const old = (idx, over = {}, live = true) => {
   const prog = { dialogueIdx: 100, trainerIdx: idx, wildSteps: 1, wildNeed: 2 };
@@ -134,14 +140,15 @@ function playOn(rs) {
       expect(go(rs, rs.stageId === CITY ? ROAD : UNDER), rs.stageId).toMatchObject({ ok: true });
       continue;
     }
-    if (rs.stageId === UNDER) { // a road in between: whoever stands there is met by choice
+    if (rs.stageId === UNDER) { // a road in between, with a trainer of its own
+      beatUnder(rs);
       expect(go(rs, GROUND), rs.stageId).toMatchObject({ ok: true });
       continue;
     }
     read(rs);
     if (rs.completedStages.includes(rs.stageId)) continue;
-    const { phase, trainerIdx } = now(rs);
-    if (phase === 'trainer') beaten.push(stage(rs.stageId).trainers[trainerIdx].id);
+    const { phase, trainer } = now(rs);
+    if (phase === 'trainer') beaten.push(trainer.id);
     win(rs);
   }
   return beaten;
@@ -166,7 +173,7 @@ for (const live of [true, false]) {
       expect(rs.completedStages, name).toEqual(expect.arrayContaining([ROAD, GROUND]));
       expect(beaten.filter((id) => had.includes(id)), name).toEqual([]);
       expect(new Set(beaten).size, name).toBe(beaten.length);
-      expect([...had, ...beaten].sort(), name).toEqual([...(idx >= 3 ? [] : RIDERS.filter((id) => !OLD.includes(id))), ...OLD].sort());
+      expect([...had, ...beaten].sort(), name).toEqual([...(idx >= 3 ? [] : RIDERS.filter((id) => !OLD.includes(id))), ...OLD, ...REST].sort());
       expect(rs.bag, name).toMatchObject({ 'vs-seeker': 1, 'dowsing-machine': 1 });
       expect(gate(rs, 'rt_mt_coronet_1f').unlocked, name).toBe(true);
     }
@@ -244,7 +251,7 @@ test('옛 저장: 하던 배틀은 같은 상대와 이어지고, 이기면 그 
   const wild = old(1, { activeBattle: { ...createBattle(db, { kind: 'wild', regionState: raw(GROUND), wildMon: createMon(db, '74', 18), stageId: GROUND }), stageId: GROUND } });
   expect(wild.activeBattle).toMatchObject({ kind: 'wild', stageId: ROAD });
   finish(wild);
-  expect(playOn(wild)).toHaveLength(10);
+  expect(playOn(wild)).toHaveLength(10 + REST.length);
 });
 
 /* ---------------- on screen ---------------- */

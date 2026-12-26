@@ -30,6 +30,8 @@ export function createTrainersFeature(ctx) {
   }
 
   const waiting = (rs, at = where(rs)) => (at ? T.waitingTrainers(db, rs, at) : []);
+  /** Met by choice, and in a town those who have to be beaten as well: on a road or in a building they come out of the main button. */
+  const chosen = (rs, at = where(rs)) => waiting(rs, at).filter((f) => at.town || !f.must);
   const beaten = (rs, at = where(rs)) => (at ? T.beatenTrainers(db, rs, at) : []);
 
   /** Everyone here who can be fought again: the road's own trainers first. */
@@ -41,10 +43,8 @@ export function createTrainersFeature(ctx) {
     return [...own, ...beaten(rs, at)];
   }
 
-  /** The story's own trainers further down a road that is not behind the player yet. */
-  function ahead(rs, at) {
-    return at?.chips && !rs.completedStages.includes(at.stage.id) ? (at.stage.trainers || []).slice(rs.stageProgress?.trainerIdx || 0) : [];
-  }
+  /** Those further down a road that is not behind the player yet: they step up in their own order. */
+  const ahead = (rs, at) => (at?.chips ? T.mustCount(db, rs, at.stage).rest.map((x) => x.trainer) : []);
 
   const topLv = (trainer) => `Lv.${Math.max(...trainer.party.map((p) => p.level))}`;
   /** Those among the beaten who answered with `!!`. */
@@ -65,7 +65,7 @@ export function createTrainersFeature(ctx) {
     const known = rematches(rs);
     return [
       ...known.filter((f) => ids.includes(f.trainer.id)).map((f) => face(f, { kind: 'ready', noteKo: topLv(T.rematchTeam(db, rs, f.trainer).trainer), onPick: go(f, { again: true }) })),
-      ...waiting(rs, at).map((f) => face(f, { kind: 'new', noteKo: '첫 승부', onPick: go(f) })),
+      ...chosen(rs, at).map((f) => face(f, { kind: 'new', noteKo: '첫 승부', onPick: go(f) })),
       ...ahead(rs, at).map((trainer) => face({ trainer }, { kind: 'new', noteKo: '길 앞쪽' })),
       ...known.filter((f) => !ids.includes(f.trainer.id)).map((f) => face(f, { kind: 'calm' })),
     ];
@@ -94,7 +94,7 @@ export function createTrainersFeature(ctx) {
   }
 
   function meetNext() {
-    const next = waiting(ctx.rs())[0];
+    const next = chosen(ctx.rs())[0];
     if (next) ctx.faceTrainer(next);
   }
 
@@ -166,14 +166,19 @@ export function createTrainersFeature(ctx) {
     },
     blocksSpeed: (rs) => (rs.leagueRun ? '포켓몬리그 도전은 직접 마쳐 주세요' : ''),
 
-    /** The button of the road / town on screen: how many are still to be met. */
+    /**
+     * The button of the road / town on screen: how many are still to be met. `must`: a town waits for so many of them.
+     * `regular`: so many always stand there, left over from before they had to be beaten.
+     */
     more(rs) {
-      const left = waiting(rs).length;
-      return left ? { left } : null;
+      const list = chosen(rs);
+      return list.length ? {
+        left: list.length, must: list.filter((f) => f.must).length, regular: list.filter((f) => T.mustExtras(f.place).includes(f.trainer)).length,
+      } : null;
     },
     /** Those who answered the Vs. Seeker with `!!`, for the row beside the road. */
     ready: readyHere,
-    waiting: (rs) => waiting(rs),
+    waiting: (rs) => chosen(rs),
     meetNext,
     openSeeker,
     /** A chosen trainer of this place by id. */

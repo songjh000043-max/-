@@ -1,7 +1,7 @@
 /**
- * Trainers met by choice (`extraTrainers` of a stage or a town): everyone who stands in Platinum beside the story's own trainers.
- * They never hold a road, count for nothing in the story and are remembered by id. Also the teams of the Vs. Seeker and of the
- * second Pokémon League (`db.rematches`). Pure ES module, no DOM.
+ * Trainers beside the story's own (`extraTrainers` of a stage or a town), remembered by id. Whoever stands there at any time has to be
+ * beaten like the story's own (`mustExtras`, the one place that decides it); those who are only found under a condition are met by
+ * choice and hold nothing. Also the teams of the Vs. Seeker and of the second Pokémon League (`db.rematches`). Pure ES module, no DOM.
  *
  * An entry looks like one of `trainers`, plus what has to be true to find it there: `hm` (one or more), `hours: [from, to]`,
  * `days` (0 = Sunday), `after` (id beaten before), `seeker` (Vs. Seeker level), `seatOf` (a few of them each day). `withIds` are
@@ -44,6 +44,57 @@ export function recordTrainerWin(rs, trainer, tier = 0) {
   if (rs.seeker) rs.seeker.ready = rs.seeker.ready.filter((id) => id !== trainer?.id);
 }
 
+/* ---------------- who has to be beaten ---------------- */
+
+/** What has to be true to find somebody: whoever is not always there never stands in the way. */
+const CONDITIONS = ['hm', 'hours', 'days', 'seatOf', 'seeker'];
+
+/** The `extraTrainers` of a place who have to be beaten. `after` somebody who has to be beaten: they do, too. */
+export function mustExtras(place) {
+  const free = (place?.extraTrainers || []).filter((t) => CONDITIONS.every((key) => t[key] == null));
+  const known = new Set((place?.trainers || []).map((t) => t.id));
+  const must = new Set();
+  for (let before = -1; before !== must.size;) {
+    before = must.size;
+    for (const t of free) {
+      if (t.after && !known.has(t.after)) continue;
+      must.add(t);
+      known.add(t.id);
+    }
+  }
+  return free.filter((t) => must.has(t));
+}
+
+const progressOf = (rs, stage) => (rs?.stageId === stage.id ? rs.stageProgress : rs?.stageProgressMemo?.[stage.id]) || {};
+
+/** What comes after the trainers has begun (a save from before they all had to be beaten): nobody steps up any more. In a town they come last. */
+const isBehindTrainers = (stage, prog) => stage.type !== 'town' && Boolean(prog.bossDone || prog.wildBossDone || prog.afterDialogueIdx > 0
+  || (prog.rivalDone && stage.starterRival && !stage.rivalFirst && stage.type !== 'starter'));
+
+/** The town of `stage`, while its first story is not over: until then it asks for the trainers in its streets. */
+const townOf = (db, rs, stage) => {
+  const town = db?.world?.towns?.find((t) => t.stageIds?.includes(stage.id));
+  return town && !town.stageIds.some((id) => done(rs, id)) ? town : null;
+};
+
+/**
+ * Everyone who has to be beaten on `stage` before it is over: `{ total, beaten, left, rest }`, the story's own first. `rest` are those
+ * still to be beaten, `[{ trainer, place, extra }]` in their order. A finished stage asks for nobody. Every count on screen is this one.
+ */
+export function mustCount(db, rs, stage) {
+  const own = stage?.trainers || [];
+  const places = stage ? [stage, townOf(db, rs, stage)].filter(Boolean) : [];
+  const extras = places.flatMap((place) => mustExtras(place).map((trainer) => ({ trainer, place, extra: true })));
+  const total = own.length + extras.length;
+  if (!stage || done(rs, stage.id)) return { total, beaten: total, left: 0, rest: [] };
+  const prog = progressOf(rs, stage);
+  const rest = [
+    ...own.slice(prog.trainerIdx || 0).map((trainer) => ({ trainer, place: stage, extra: false })),
+    ...(isBehindTrainers(stage, prog) ? [] : extras.filter(({ trainer }) => !isBeaten(rs, trainer))),
+  ];
+  return { total, beaten: total - rest.length, left: rest.length, rest };
+}
+
 /* ---------------- who is here ---------------- */
 
 /** Is this trainer to be found right now? */
@@ -75,21 +126,30 @@ function seated(list, now) {
 /** Everyone at a place who is met by choice. */
 const byChoice = (rs, place) => [...(place?.extraTrainers || []), ...(place?.trainersStay && done(rs, place.id) ? place.trainers : [])];
 
+/** Stories told in the streets of the town that are not over yet. */
+const openTownStages = (db, rs, town) => (town.stageIds || []).map((id) => stageOf(db, id)).filter((s) => s?.type === 'town' && !done(rs, s.id));
+
 /**
- * The places whose trainers are met on this screen: the town, else the stage itself. A building nobody goes back into is
- * part of its town (`config.leftInTown[town]`): who was left behind there is met in the streets.
+ * The places whose trainers are met on this screen: the town and its own story while that is not over, else the stage itself.
+ * A building nobody goes back into is part of its town (`config.leftInTown[town]`): who was left behind there is met in the streets.
  */
 const placesOf = (db, rs, { stage, town }) => (town
-  ? [town, ...(configOf(db).leftInTown?.[town.id] || []).filter((id) => done(rs, id)).map((id) => stageOf(db, id))]
+  ? [town, ...openTownStages(db, rs, town),
+    ...(configOf(db).leftInTown?.[town.id] || []).filter((id) => done(rs, id)).map((id) => stageOf(db, id))]
   : [stage]).filter((p) => byChoice(rs, p).length);
 
-/** Chosen battles still open here, in the order of the road: `[{ trainer, place }]`. `where`: `{ stage, town }`. */
+/**
+ * Battles still open here, in the order of the road: `[{ trainer, place, must }]`. `where`: `{ stage, town }`. `must`: the place does not
+ * let the player go on without it; in a town they come first.
+ */
 export function waitingTrainers(db, rs, where, now = Date.now()) {
-  return placesOf(db, rs, where).flatMap((place) => {
+  const must = new Set(mustCount(db, rs, where.town ? stageOf(db, where.town.stageIds?.find((id) => !done(rs, id))) : where.stage).rest.map((x) => x.trainer));
+  const rest = placesOf(db, rs, where).flatMap((place) => {
     const all = byChoice(rs, place);
     const here = seated(all, now);
-    return all.filter((t) => here.has(t) && !isBeaten(rs, t) && isAround(rs, t, now, db)).map((trainer) => ({ trainer, place }));
+    return all.filter((t) => here.has(t) && !isBeaten(rs, t) && isAround(rs, t, now, db)).map((trainer) => ({ trainer, place, must: must.has(trainer) }));
   });
+  return where.town ? [...rest.filter((x) => x.must), ...rest.filter((x) => !x.must)] : rest;
 }
 
 /** Those already beaten here. They stay for another battle at any hour (`days`: only where they are today). */

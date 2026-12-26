@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
+import { mustCount, recordTrainerWin } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { STORY_REV, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { arceusLock, createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
@@ -33,6 +34,7 @@ const play = (rs) => {
     if (story.getStageProgressSummary(db, rs).phase === 'visit') rs.stageProgress.enteredAt = rs.stageProgress.dialogueIdx;
     delete rs.stageProgress.outsideGym;
     if (story.answerStoryAsk(db, rs, '').ok) continue;
+    if (stage(id).type === 'town') mustCount(db, rs, stage(id)).rest.forEach(({ trainer }) => recordTrainerWin(rs, trainer));
     story.advanceStage(db, rs, null, { world: w });
   }
 };

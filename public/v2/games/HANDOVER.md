@@ -60,6 +60,7 @@
   - `main.mjs`: 진입 모듈 `export async function mount(host, api)` → `{ pause, resume, unmount }`. JSON 싱글턴 캐시(`loadDB`), `toViewBattle` 어댑터, `reopenIfOpen` 비동기 모달 경쟁 방지 가드, `localhost`/`127.0.0.1` 전용 테스트 훅 `window.__pkDebug`(운영 호스트 비활성).
   - `engine/` (순수 ES 모듈 — `pokemon`/`battle`/`story`는 DOM 무의존, Node에서 직접 import 가능):
     - `state.mjs`: 자체 IndexedDB `dc-game-pokemon`(objectStore `saves`, 키 `api.store.key`) + `api.store` 경량 요약 미러. `startNewRegion`, `depositToCrossRegionBank`, `withdrawFromCrossRegionBank`, PC 입출금, 도감 seen/caught.
+    - 꼭 이겨야 하는 사람 = `trainers` + 조건 없는 `extraTrainers`(`trainers.mjs` `mustCount`). 새 곳으로 가는 문·남은 수·안내·스피드 모드가 모두 이것 하나만 센다(`holdsBack`). `hm`·`hours`·`days`·`seatOf`·`seeker` 조건이 있는 사람과 곁길(`side`)은 막지 않고, 나갈 문이 하나도 없으면 잠금을 푼다. 검사는 `games-pokemon-mustwin`.
     - 진화 장면은 하나(`renderEvolutionModal`): 이미 끝난 진화(도구·스피드 모드)는 배틀 뒤 큐에 `{ kind: 'evolved' }`로 넣고 `{ applied, autoMs }`로 연다. `a · b · c` 정보는 `ptFacts`, 닫는 괄호 뒤 조사는 `.pk-joint`가 붙들고, 글자 꺾임은 `games-pokemon-tidy`가 잡는다.
     - `pokemon.mjs`: 개체 생성, 능력치/성격/경험치 곡선, 타입 상성, 학습장치(`grantExpToParty`, `expShareOn`), 기술 습득·교체, 레벨·도구 진화.
     - `battle.mjs`: 9세대 턴 시뮬레이터(`createBattle`, `stepBattle`), `turnCost` 반환, 특성·지닌물건(보스 열매 포함)·날씨·스크린·상태이상·연속기·발버둥·14종 볼 포획 공식·스마트 AI·상금(`prizeMult × 4 × 최고레벨`, 부적금화 ×2).

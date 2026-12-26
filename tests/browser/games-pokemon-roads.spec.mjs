@@ -6,6 +6,7 @@ import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
 import { runSpeedMode } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
+import { mustCount, recordTrainerWin } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 
 const json = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
 const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
@@ -32,12 +33,22 @@ function save(lastDone, stageId = lastDone, extra = {}) {
 }
 const at = (rs) => (rs.currentFlyId ? story.flyHubStage(db, w, rs).id : rs.stageId);
 
+/** Everybody who has to be beaten where the player stands is. */
+function beat(rs) {
+  const st = story.getStage(db, rs.stageId);
+  for (const { trainer, extra } of mustCount(db, rs, st).rest) {
+    if (extra) recordTrainerWin(rs, trainer);
+    else rs.stageProgress.trainerIdx = st.trainers.length;
+  }
+}
+
 /** Follows the marked exit until `goal`; returns the button labels pressed. */
 function walk(rs, goal) {
   const path = [];
   while (rs.stageId !== goal || rs.currentFlyId) {
     // A road in between (Mt. Coronet 1F, the lakefronts, Route 210): the way on opens once the words said there are heard.
     if (story.getStage(db, at(rs)).passage && !rs.currentFlyId) while (story.getStageProgressSummary(db, rs).phase === 'dialogue') story.advanceStage(db, rs, null, { world: w });
+    if (!rs.currentFlyId) beat(rs);
     const gate = story.getStageGates(db, w, rs, at(rs)).find((g) => g.isStoryNext);
     const ok = gate?.unlocked && path.length < 40 && story.travelThroughGate(db, w, rs, gate.to).ok;
     if (!ok) throw new Error(`${goal}에 못 감: ${path.join(' → ')} 다음 (${at(rs)}) ${gate?.lockReasonKo || ''}`);
@@ -104,14 +115,14 @@ test('모든 이동 게이트는 원작 지도에서 맞닿은 곳으로만 이�
   }
 });
 
-/** Every place walked to from `start` through open gates. Unfinished story scenes are not a way through. */
+/** Every place walked to from `start` through open gates, its trainers beaten. Unfinished story scenes are not a way through. */
 function reach(done, start) {
   const seen = new Set([start]);
   for (const id of seen) {
     const st = story.getStage(db, id);
     if (id === 'ch09_canalave_library') seen.add('ch09_canalave_gym'); // a scene of the same harbour
     if (id !== start && !done.includes(id) && !st.passage && !st.storyAfter && !st.side && !st.battleZone && !st.quest) continue;
-    for (const g of story.getStageGates(db, w, save(done.at(-1), done.includes(id) ? id : done.at(-1)), id)) if (g.unlocked) seen.add(g.to);
+    for (const g of story.getStageGates(db, w, save(done.at(-1), done.includes(id) ? id : done.at(-1), done.includes(id) ? {} : { stageProgressMemo: { [id]: { ...HUB } } }), id)) if (g.unlocked) seen.add(g.to);
   }
   return seen;
 }
@@ -229,7 +240,7 @@ test('이야기 끝까지: 어디서 끝났든, 어느 마을로 날아갔든 �
   expect(paths.pg_fight_area.slice(-2)).toEqual(['선단시티', '파이트에리어행 배 타기']);
 });
 
-test('새 도로: 트레이너는 선택이고, 떠났다 와도 이긴 기록이 남는다', () => {
+test('새 도로: 앞으로 가려면 트레이너를 모두 이겨야 하고, 떠났다 와도 이긴 기록이 남는다', () => {
   const roads = db.story.stages.filter((s) => s.passage);
   expect(roads.map((s) => s.nameKo)).toEqual(['천관산 1층', '208번도로', '211번도로 서쪽', '211번도로 동쪽', '212번도로 북쪽', '212번도로 남쪽', '219번도로', '220번수로', '221번도로',
     '무쇠게이트', '험한 샛길', '골풀무제철소', '205번도로 북쪽', '206번도로', '210번도로 남쪽', '카페 산장', '210번도로 북쪽', '입지호수 근처', '레스토랑', '매니아 터널', '포켓몬저택', '포켓몬저택 뒤뜰', '예지호수 근처', '송별의 샘']);
@@ -240,12 +251,16 @@ test('새 도로: 트레이너는 선택이고, 떠났다 와도 이긴 기록�
   for (let i = 0; i < 3; i += 1) story.advanceStage(db, rs);
   const summary = story.getStageProgressSummary(db, rs);
   expect(summary).toMatchObject({ phase: 'wild', road: true });
-  expect(journeyGuide(db, rs, summary)).toMatch(/^205번도로( 남쪽)? 동쪽 골짜기발전소 앞으로 가서 문을 지키는 조무래기를 이기세요$/);
-  expect(story.getStageGates(db, w, rs).filter((g) => g.unlocked).map((g) => g.to)).toEqual(['ch03_windworks_gate', 'ch03_floaroma_town']);
+  expect(journeyGuide(db, rs, summary)).toMatch(new RegExp(`^205번도로( 남쪽)?의 트레이너를 모두 이기고 동쪽 골짜기발전소 앞으로 가세요 · 트레이너 0/${summary.must.total}$`));
+  expect(story.getStageGates(db, w, rs).filter((g) => g.unlocked).map((g) => g.to)).toEqual(['ch03_floaroma_town']);
   rs.stageProgress.trainerIdx = 2;
   story.travelThroughGate(db, w, rs, 'ch03_floaroma_town');
   story.travelThroughGate(db, w, rs, 'rt_route_205');
   expect(rs.stageProgress).toMatchObject({ trainerIdx: 2, dialogueIdx: 3 });
+  beat(rs);
+  for (let i = 0; i < 20 && !rs.completedStages.includes('rt_route_205'); i += 1) story.advanceStage(db, rs);
+  expect(journeyGuide(db, rs, story.getStageProgressSummary(db, rs))).toBe('205번도로 동쪽 골짜기발전소 앞으로 가서 문을 지키는 조무래기를 이기세요');
+  expect(story.getStageGates(db, w, rs).filter((g) => g.unlocked).map((g) => g.to)).toEqual(['ch03_windworks_gate', 'ch03_floaroma_town']);
 });
 
 test('멀리 가야 할 때만 공중날기를 권하고, 리그 도전 중에는 날아가서 빠져나갈 수 없다', () => {

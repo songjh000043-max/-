@@ -7,6 +7,7 @@ import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { runSpeedMode } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
+import { recordTrainerWin } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { guestInfo } from '../../public/v2/games/pokemon/engine/resort.mjs';
 
 /** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
@@ -121,6 +122,9 @@ test('옛 저장: 이름·엄마 장면·자리가 그대로 이어지고 끝난
   // Long past it: both home scenes are over; loading twice changes nothing.
   const far = old('ch05_hearthome_gym', { dialogueIdx: 8, trainerIdx: 2 });
   expect(far.completedStages).toEqual(expect.arrayContaining(['ch01_home_rest', 'ch01_home_farewell']));
+  // The two beside the way to the leader have to be beaten now, too; then he speaks.
+  expect(now(far)).toMatchObject({ phase: 'trainer', must: { beaten: 2 } });
+  now(far).must.rest.forEach(({ trainer }) => recordTrainerWin(far, trainer));
   expect(now(far)).toMatchObject({ scene: 'boss', current: 0 });
   expect(normalizeRegionState(far)).toMatchObject({ completedStages: far.completedStages, stageProgress: far.stageProgress });
   // In the middle of the leader's battle: winning it is winning it.

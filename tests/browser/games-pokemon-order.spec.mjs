@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
+import { recordTrainerWin } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { gameData } from './games-kit.mjs';
@@ -32,6 +33,7 @@ function openRegion(id) {
       if (now.phase === 'visit') { story.enterVisit(db, rs); continue; }
       const choices = now.lines?.[now.current]?.choices?.filter((c) => !c.back && !c.retry);
       if (choices) story.settleChoice(db, rs, choices.find((c) => c.set?.value === cover) || choices.find((c) => !c.set));
+      if (now.phase === 'town') now.must.rest.forEach(({ trainer }) => recordTrainerWin(rs, trainer)); // those in the streets
       const res = story.advanceStage(db, rs, null, { world });
       if (!res.ok) throw new Error(`멈춤: ${at} ${now.phase} ${res.reason}`);
     }
@@ -40,7 +42,7 @@ function openRegion(id) {
   function follow(rs, goal, cover = '250') {
     for (let i = 0; i < 1500 && !rs.completedStages.includes(goal); i += 1) {
       const road = ['trainer', 'wild'].includes(story.getStageProgressSummary(db, rs).phase) && story.isWayThrough(db, rs, stage(rs.stageId));
-      if (!road) finish(rs, cover);
+      if (!road || !story.nextStoryHop(db, world, rs)?.gate.unlocked) finish(rs, cover); // a road lets nobody on before its trainers are beaten
       if (rs.completedStages.includes(goal)) break;
       if (!road && !rs.completedStages.includes(rs.stageId)) continue; // the League leads on by itself
       const hop = story.nextStoryHop(db, world, rs);

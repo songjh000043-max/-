@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
+import { mustCount, recordTrainerWin } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { drawWild } from '../../public/v2/games/pokemon/engine/wild.mjs';
 import * as safari from '../../public/v2/games/pokemon/engine/safari.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
@@ -34,6 +35,13 @@ const now = (rs) => story.getStageProgressSummary(db, rs);
 const gate = (rs, to) => story.getStageGates(db, w, rs).find((g) => g.to === to);
 const go = (rs, to) => { const res = story.travelThroughGate(db, w, rs, to); expect(res, `${rs.stageId} → ${to}`).toMatchObject({ ok: true }); return res; };
 const play = (rs) => { const id = rs.stageId; for (let i = 0; i < 200 && !rs.completedStages.includes(id); i += 1) story.advanceStage(db, rs, null, { world: w }); };
+/** Everybody who has to be beaten here is. */
+const beat = (rs) => {
+  for (const { trainer, extra } of mustCount(db, rs, now(rs).stage).rest) {
+    if (extra) recordTrainerWin(rs, trainer);
+    else rs.stageProgress.trainerIdx = now(rs).stage.trainers.length;
+  }
+};
 const AFTER_SURF = 'ch09_route_218_canalave';
 
 test('잔모래마을에서 파도타기로 219번도로 → 220번수로 → 221번도로 끝까지 갔다가 돌아온다', () => {
@@ -45,17 +53,18 @@ test('잔모래마을에서 파도타기로 219번도로 → 220번수로 → 22
   const rs = save(AFTER_SURF);
   expect(gate(rs, R219)).toMatchObject({ unlocked: true, isStoryNext: false });
   expect(go(rs, R219).hmPass).toEqual({ hm: 'surf', textKo: '파도타기로 219번도로의 바다로 나아갔다!' });
-  // Nobody holds the player: straight through and back, no trainer beaten.
+  // Whoever goes on beats the trainers first; the way back is always open.
   const quick = structuredClone(rs);
-  for (const id of [R220, R221, R220, R219, TOWN]) go(quick, id);
+  expect(gate(quick, R220)).toMatchObject({ unlocked: false, lockReasonKo: '트레이너를 모두 이기면 열려요' });
+  go(quick, TOWN);
   expect(quick.completedStages).toEqual(rs.completedStages);
 
   for (const [id, next] of [[R219, R220], [R220, R221], [R221, R220]]) {
     expect(rs.stageId).toBe(id);
     // Out and back between two battles: the trainers beaten stay beaten.
     for (let i = 0; i < 50 && !(now(rs).phase === 'trainer' && now(rs).trainerIdx === 1); i += 1) story.advanceStage(db, rs, null, { world: w });
-    const side = w.gates[id].at(-1).to;
-    expect(story.getWaysOut(db, w, rs).map((g) => g.to), id).toContain(side);
+    const side = { [R219]: TOWN, [R220]: R219, [R221]: R220 }[id];
+    expect(story.getWaysOut(db, w, rs).map((g) => g.to), id).toEqual([side]);
     go(rs, side);
     go(rs, id);
     expect(rs.stageProgress.trainerIdx, id).toBe(1);
@@ -123,7 +132,10 @@ test('피오네 소문은 220번수로 위의 장면이고, 지도에서도 같�
   expect(gate(before, 'pg_phione')).toBeUndefined();
   const rs = save(null);
   go(rs, R219);
+  beat(rs);
   go(rs, R220);
+  expect(gate(rs, 'pg_phione')).toMatchObject({ unlocked: false, lead: true, lockReasonKo: '트레이너를 모두 이기면 열려요' });
+  beat(rs);
   expect(gate(rs, 'pg_phione')).toMatchObject({ unlocked: true, lead: true, labelKo: '따뜻한 물결' });
   go(rs, 'pg_phione');
   go(rs, R220);

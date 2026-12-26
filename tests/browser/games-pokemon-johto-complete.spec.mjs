@@ -8,7 +8,7 @@ import { countFinds, inReach } from '../../public/v2/games/pokemon/engine/finds.
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { regionOf, useRegion } from '../../public/v2/games/pokemon/engine/region.mjs';
-import { canStartLeague, dailyBoss, dailyBossOptions, leagueOptions, leagueRoom, recordDailyWin, seekerLevel } from '../../public/v2/games/pokemon/engine/trainers.mjs';
+import { canStartLeague, dailyBoss, dailyBossOptions, leagueOptions, leagueRoom, meetOptions, recordDailyWin, seekerLevel } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
 import { gameData, openGame, patchState, readState } from './games-kit.mjs';
 
@@ -33,9 +33,10 @@ const DONE = { dialogueIdx: 999, afterDialogueIdx: 999, trainerIdx: 999, bossDon
 function step(rs, cover, log) {
   const summary = story.getStageProgressSummary(db, rs);
   const { phase, stage } = summary;
-  // A road before its part of the story: half of the walks fight their way along it early, the others just pass.
+  // A road before its part of the story: half of the walks look around there, the others go on as soon as its trainers let them.
   if (cover === '249' && stage.storyAfter && !rs.completedStages.includes(stage.id) && story.isWayThrough(db, rs, stage)) {
-    return story.travelThroughGate(db, world, rs, story.nextStoryHop(db, world, rs).gate.to);
+    const { gate } = story.nextStoryHop(db, world, rs);
+    if (gate.unlocked) return story.travelThroughGate(db, world, rs, gate.to);
   }
   if (phase === 'dialogue' || phase === 'afterDialogue') {
     const line = summary.lines[summary.current];
@@ -82,7 +83,12 @@ function step(rs, cover, log) {
   const base = { regionState: rs, stageId: stage.id };
   let battle = null;
   if (phase === 'wild') battle = createBattle(db, { ...base, kind: 'wild', wildMon: story.findWild(db, stage, rs, { roamers: false }).mon });
-  if (phase === 'trainer') battle = createBattle(db, { ...base, ...story.trainerScene(stage, stage.trainers[summary.trainerIdx]), kind: 'trainer', enemyTrainer: stage.trainers[summary.trainerIdx], trainerIdx: summary.trainerIdx });
+  const street = phase === 'town' && summary.must.rest[0]; // whoever waits in the streets of a town
+  if (phase === 'trainer' || street) {
+    const opts = street ? meetOptions(db, rs, street.trainer, street.place) : story.getTrainerBattle(db, rs, summary);
+    battle = createBattle(db, { regionState: rs, ...opts, trainerIdx: summary.trainerIdx });
+    if (opts.meet) battle.meet = opts.meet;
+  }
   if (phase === 'boss') battle = createBattle(db, { ...base, ...story.getBossBattle(rs, summary) });
   if (phase === 'wildBoss') battle = createBattle(db, { ...base, kind: 'wildBoss', wildMon: story.makeWildBoss(db, stage), catchable: true });
   if (battle) {
@@ -130,7 +136,7 @@ for (const [starter, nameKo] of [['152', '치코리타'], ['155', '브케인'], 
       const order = [];
       playUntil(rs, cover, log, 'jpg_red', order);
       const walked = order.filter((id) => chain.includes(id));
-      const early = (list) => (cover === '249' ? list : list.filter((id) => id !== 'jh02_route_30'));
+      const early = (list) => list.filter((id) => id !== 'jh02_route_30'); // its trainers stand before Mr. Pokémon's house
       expect(walked.length).toBe(chain.length);
       expect(early(walked)).toEqual(early(chain));
       expect([rs.starterKey, rs.johto.cover, rs.badges.length, rs.hms.length, rs.championCleared, rs.hallOfFame.length]).toEqual([starter, cover, 8, 8, true, 2]);

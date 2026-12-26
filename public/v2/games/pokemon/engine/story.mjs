@@ -40,7 +40,7 @@ import {
   REPEL_TRAINER_COUNTS,
   storeMonInPC,
 } from './state.mjs';
-import { isBeaten, isLeagueStronger, leagueRooms, recordDailyWin, recordTrainerWin, rematchTeam } from './trainers.mjs';
+import { isBeaten, isLeagueStronger, leagueRooms, meetOptions, mustCount, recordDailyWin, recordTrainerWin, rematchTeam } from './trainers.mjs';
 import { configOf, dexGoalOf, hasHM, hasHmBadge, hmBadgeLockKo, isVillainStage, ownOf, playerArt, professorKo, regionOf, regionRule, roamOf, textOf } from './region.mjs';
 import { moveRoamers, roamerNews, roamersOf, rollRoamer, settleRoamerTurn, startRoamer } from './roam.mjs';
 import { drawWild, wildPool, wildSpots } from './wild.mjs';
@@ -403,11 +403,13 @@ function scenePhase(stage, prog, id, rs = null) {
  * Someone who walks part of a stage with the player: `partner: { nameKo, sprite, fromTrainer, toTrainer, lines }`.
  * They are there for the battles `fromTrainer`..`toTrainer`. `lines[k]` (one or more texts) is what they say on the way
  * to battle `fromTrainer + k`: every battle won is followed by the next talk (scene `partner:<idx>`), which heals the party.
- * `backKo` is said when the player left between two battles and comes back (scene `partner:back`).
+ * `backKo` is said when the player left between two battles and comes back (scene `partner:back`). Whoever walks along to the last
+ * battle stays for the trainers beside the story as well (`partner:more0` and `more1` in turn: words said after a battle before).
  */
 function partnerTalk(stage, at) {
   const p = stage.partner;
   if (p && at === 'back') return [{ nameKo: p.nameKo, sprite: p.sprite, text: p.backKo }];
+  if (p && String(at).startsWith(MORE)) return [{ nameKo: p.nameKo, sprite: p.sprite, text: [].concat(p.lines[1 + Number(at.slice(MORE.length))] || p.lines[1] || p.backKo)[0], healParty: true, healBy: p.nameKo }];
   const trainerIdx = Number(at);
   if (!p || trainerIdx < p.fromTrainer || trainerIdx > p.toTrainer) return null;
   const { nameKo, sprite } = p;
@@ -418,10 +420,20 @@ function partnerTalk(stage, at) {
 /** Who stands beside the player between two battles, with their last words (null = nobody). */
 export function getWalkingPartner(stage, regionState) {
   if (!stage?.partner || isCompleted(regionState, stage.id)) return null;
-  return partnerTalk(stage, ensureStageProgress(regionState).trainerIdx || 0)?.at(-1) || null;
+  const idx = ensureStageProgress(regionState).trainerIdx || 0;
+  const at = idx < stage.trainers.length ? idx : partnerMore(stage, regionState);
+  return (at !== '' && partnerTalk(stage, at)?.at(-1)) || null;
 }
 
 const PARTNER_BACK = 'partner:back';
+const MORE = 'more';
+
+/** `more0` / `more1`: the partner is still there for the trainers after the story's own. '' = they said goodbye, or nobody is left. */
+function partnerMore(stage, rs) {
+  if (!stage.partner || stage.partner.toTrainer < stage.trainers.length - 1) return '';
+  const { left } = mustCount(null, rs, stage);
+  return left ? `${MORE}${left % 2}` : '';
+}
 
 /** Back beside the partner left between two battles: a word first, then on together. A talk still open goes on instead. */
 function meetPartnerAgain(stage, rs) {
@@ -466,8 +478,11 @@ export function settleRuleStages(db, rs, world = null) {
   return unlocked;
 }
 
-/** `waiting`: the lines are read, but the `clearRule` of the stage does not hold yet. The place stays open like a town. */
-export function getStageProgressSummary(db, regionState) {
+/**
+ * `waiting`: the lines are read, but the `clearRule` of the stage does not hold yet. The place stays open like a town.
+ * `must`: how many trainers have to be beaten here (`mustCount`). `pastTrainers`: as if they all were.
+ */
+export function getStageProgressSummary(db, regionState, { pastTrainers = false } = {}) {
   syncRivalName(db, regionState);
   const stage = getStage(db, regionState?.stageId, regionState);
   const repelRemaining = regionState?.repelRemaining || 0;
@@ -484,9 +499,11 @@ export function getStageProgressSummary(db, regionState) {
       repelActiveType,
       nextLabelKo: null,
       road: false,
+      must: mustCount(db, regionState, null),
     };
   }
   const road = isRoadStage(stage);
+  const must = mustCount(db, regionState, stage);
   const nextStage = stage.nextStageId ? getStage(db, stage.nextStageId) : null;
   const common = {
     stage,
@@ -495,12 +512,13 @@ export function getStageProgressSummary(db, regionState) {
     repelActiveType,
     nextLabelKo: nextStage?.nameKo ?? null,
     road,
+    must,
   };
   const prog = ensureStageProgress(regionState);
   passLines(stage, prog, regionState);
   const after = prog.afterScene && scenePhase(stage, prog, prog.afterScene, regionState);
   if (after) return { ...common, ...after };
-  let now = summarizePhase(stage, regionState, road);
+  let now = summarizePhase(stage, regionState, road, pastTrainers ? { ...must, left: 0, rest: [] } : must);
   if (now.phase === 'complete' && ruleOpen(db, regionState, stage)) now = { phase: 'town', labelKo: stage.nameKo, current: 0, total: 1, waiting: true };
   return { ...common, ...now, ...sceneBefore(stage, regionState, now) };
 }
@@ -542,7 +560,18 @@ export function getBossBattle(regionState, summary) {
   };
 }
 
-function summarizePhase(stage, regionState, road) {
+/** `trainer` steps up next: one of the stage's own (`trainerIdx`), or one of `extraTrainers` (null) of the `place`, the stage or its town. */
+const trainerPhase = (must, trainer, trainerIdx = null) => ({
+  phase: 'trainer', labelKo: trainerFullName(trainer), current: must.beaten, total: must.total, trainersLeft: must.left, trainerIdx, trainer,
+});
+
+/** `createBattle` options of the trainer whose turn it is (`phase: 'trainer'`). The ones beside the story carry a `meet`. */
+export function getTrainerBattle(db, regionState, { stage, trainer, trainerIdx, place }) {
+  if (trainerIdx == null) return meetOptions(db, regionState, trainer, place);
+  return { kind: 'trainer', enemyTrainer: trainer, ...trainerScene(stage, trainer), stageId: stage.id };
+}
+
+function summarizePhase(stage, regionState, road, must) {
   const prog = ensureStageProgress(regionState);
   const dialogues = stage.dialogues || [];
   const trainers = stage.trainers || [];
@@ -574,24 +603,17 @@ function summarizePhase(stage, regionState, road) {
         labelKo: `${stage.locationKo || stage.nameKo} 야생`,
         current: wildSteps,
         total: need,
-        trainersLeft: trainers.length - trainerIdx,
+        trainersLeft: must.left,
       };
     }
-    return {
-      phase: 'trainer',
-      labelKo: trainerFullName(trainers[trainerIdx]),
-      current: trainerIdx,
-      total: trainers.length,
-      trainerIdx,
-      repelSkip: wildSteps < need,
-    };
+    return { ...trainerPhase(must, trainers[trainerIdx], trainerIdx), repelSkip: wildSteps < need };
   }
-  if (wildTarget > 0 && trainers.length === 0 && wildSteps < wildTarget && !isWildBypassed(regionState)) {
-    return { phase: 'wild', labelKo: `${stage.locationKo || stage.nameKo} 야생`, current: wildSteps, total: wildTarget };
+  if (wildTarget > 0 && !must.total && wildSteps < wildTarget && !isWildBypassed(regionState)) {
+    return { phase: 'wild', labelKo: `${stage.locationKo || stage.nameKo} 야생`, current: wildSteps, total: wildTarget, trainersLeft: must.left };
   }
-  if (!road && trainerIdx < trainers.length) {
-    return { phase: 'trainer', labelKo: trainerFullName(trainers[trainerIdx]), current: trainerIdx, total: trainers.length, trainerIdx };
-  }
+  if (!road && trainerIdx < trainers.length) return trainerPhase(must, trainers[trainerIdx], trainerIdx);
+  // Then everyone who stands beside the story's own. In a town they are met in the streets, while the town is open already.
+  if (must.left && stage.type !== 'town') return { ...trainerPhase(must, must.rest[0].trainer), place: must.rest[0].place };
 
   if (stage.starterRival && !prog.rivalDone) return rivalPhase(stage, regionState);
   if (stage.boss && !prog.bossDone) {
@@ -883,10 +905,13 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
   const last = takeLastBattle(regionState, stage.id);
   noteBossCaught(stage, regionState, last);
   let before = getStageProgressSummary(db, regionState);
+  // So is one with the boss, from before everybody else had to be beaten first.
+  const pastTrainers = before.phase === 'trainer' && !last?.rematch && ['boss', 'wildBoss'].includes(last?.kind);
+  if (pastTrainers) before = getStageProgressSummary(db, regionState, { pastTrainers });
   // The battle is already fought (a save from before these scenes): what was left to say before it is dropped.
   if (last && !last.rematch && ['trainer', 'boss', 'wildBoss'].includes(last.kind) && before.scene) {
     setSceneLine(prog, before.scene, before.total);
-    before = getStageProgressSummary(db, regionState);
+    before = getStageProgressSummary(db, regionState, { pastTrainers });
   }
   const road = before.road;
   let action = eventType || before.phase;
@@ -939,7 +964,7 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
   if (before.scene) {
     setSceneLine(prog, before.scene, before.current + 1);
     if (prog.afterScene === before.scene && before.current + 1 >= before.total) delete prog.afterScene;
-    if (before.scene === PARTNER_BACK) delete prog.scenes[PARTNER_BACK]; // one line, said on every return
+    if (before.scene === PARTNER_BACK || before.scene.startsWith(`partner:${MORE}`)) delete prog.scenes[before.scene]; // one line, said every time
     action = 'dialogue';
   } else if (before.phase === 'dialogue') {
     prog.dialogueIdx = (prog.dialogueIdx || 0) + 1;
@@ -957,6 +982,9 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
     if (road && !Number.isFinite(prog.wildNeed)) prog.wildNeed = wildNeedFor(db, regionState, stage, prog.trainerIdx || 0, rng);
     action = 'wild';
     lookForItems();
+  } else if (before.phase === 'trainer' && before.trainerIdx == null) {
+    Object.assign(extras, beatExtra(db, regionState, stage, before.trainer));
+    action = 'trainer';
   } else if (before.phase === 'trainer') {
     const idx = prog.trainerIdx || 0;
     prog.trainerIdx = idx + 1;
@@ -967,6 +995,7 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
     }
     prog.wildSteps = 0;
     if (idx >= stage.partner?.fromTrainer && partnerTalk(stage, idx + 1)?.length) prog.afterScene = `partner:${idx + 1}`;
+    else if (prog.trainerIdx >= stage.trainers.length) partnerGoesOn(stage, regionState);
     if (road) prog.wildNeed = wildNeedFor(db, regionState, stage, idx + 1, rng);
     recordMetTrainer(regionState, stage.id, idx);
     action = 'trainer';
@@ -995,6 +1024,8 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
     return { ok: false, reason: '갈 곳을 골라 주세요.', summary: before };
   } else if (before.waiting) {
     return { ok: false, reason: `${stage.goalKo}.`, summary: before };
+  } else if (before.phase === 'town' && before.must.left && !isCompleted(regionState, stage.id) && regionState.devMode !== true) {
+    return { ok: false, reason: `${TRAINERS_LOCK_KO}.`, summary: before };
   } else if (before.phase === 'town' || before.phase === 'complete') {
     if (road && isCompleted(regionState, stage.id)) {
       // "Next" on a cleared road = walking through its story gate.
@@ -1031,6 +1062,25 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
     };
   }
 
+  return settleStep(db, regionState, stage, { action, before, world, extras, earlyRewards });
+}
+
+/** One of `extraTrainers` who had to be beaten is: written down, the spray ticks, whoever walks along has a word. */
+function beatExtra(db, regionState, stage, trainer, tier = 0) {
+  recordTrainerWin(regionState, trainer, tier);
+  partnerGoesOn(stage, regionState);
+  const repelExpired = isRoadStage(stage) ? tickRepelAfterTrainer(db, regionState) : null;
+  return repelExpired ? { repelExpired } : {};
+}
+
+function partnerGoesOn(stage, rs) {
+  const more = partnerMore(stage, rs);
+  if (more) rs.stageProgress.afterScene = `partner:${more}`;
+}
+
+/** After every step: what a town hands out on arrival, and the end of the stage once nothing is left to do on it. */
+function settleStep(db, regionState, stage, { action, before, world, extras = {}, earlyRewards = [] }) {
+  const { road } = before;
   const after = getStageProgressSummary(db, regionState);
   // On entering town hub after dialogues, grant town rewards/fly/martTier immediately while staying at Town Hub
   if (after.phase === 'town' && before.phase !== 'town') {
@@ -1532,6 +1582,13 @@ export function settleBattleWin(db, regionState, battle, opts = {}) {
   } else if (meet.daily) {
     recordDailyWin(rs, meet.daily);
   } else {
+    const before = getStageProgressSummary(db, rs);
+    const { stage, must } = before;
+    // One the stage itself was waiting for: the story goes on from here.
+    if (meet.first && !rs.currentFlyId && before.phase === 'trainer' && must.rest.some((x) => x.extra && x.trainer.id === meet.id)) {
+      const extras = beatExtra(db, rs, stage, battle.enemyTrainer, meet.tier);
+      return settleStep(db, rs, stage, { action: 'trainer', before, world: resolveWorld(db, opts.world), extras });
+    }
     if (meet.first && rs.repelRemaining > 0 && isRoadStage(getStage(db, rs.stageId))) res.repelExpired = tickRepelAfterTrainer(db, rs);
     recordTrainerWin(rs, battle.enemyTrainer, meet.tier);
   }
@@ -2002,9 +2059,11 @@ export function completeHallOfFame(db, regionState) {
 export function isStageCleared(db, regionState, stageId) {
   if (isCompleted(regionState, stageId)) return true;
   if (regionState?.stageId !== stageId) return false;
-  const { phase, waiting } = getStageProgressSummary(db, regionState);
-  return !waiting && (phase === 'town' || phase === 'complete');
+  return isDoneHere(regionState, getStageProgressSummary(db, regionState));
 }
+
+/** The place the player stands on has nothing left to ask for: its story is told and its trainers are beaten. */
+const isDoneHere = (rs, { phase, waiting, must }) => !waiting && (phase === 'complete' || (phase === 'town' && (!must.left || rs.devMode === true)));
 
 /**
  * A scene told on the way back by ship (`config.ferryStory`): the first return from `at` leads to the scene `to`, which is
@@ -2105,6 +2164,14 @@ function exitsOf(w, id, place = placeOf(w, id)) {
   return [...back, ...list];
 }
 
+const TRAINERS_LOCK_KO = '트레이너를 모두 이기면 열려요';
+
+/** Trainers of these places (a scene and the spot it is told at) who still stand in the way of somewhere new. A place off the way (`side`) holds nobody. */
+const holdsBack = (db, rs, ids, assume) => ids.some((id) => {
+  const stage = id === assume ? null : getStage(db, id, rs);
+  return stage && !stage.side && mustCount(db, rs, stage).left > 0;
+});
+
 /** `getStageGates` without the story mark. `assume`: a stage taken as finished (looking ahead). */
 function listGates(db, w, regionState, stageId, dev, assume = null, past = makePast(db, regionState, assume)) {
   const id = placeIn(db, w, regionState, stageId);
@@ -2128,18 +2195,21 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
   // Unknown or not one of this road's sides (developer jump…): nothing is held back, so it is never a dead end.
   const from = regionState?.stageId === id ? regionState.stageProgress?.enteredFrom : null;
   const cameFrom = list.some((g) => g.to === from) ? from : null;
-  return list.map((gate) => {
+  const doors = (held) => list.map((gate) => {
     const u = gate.unlock || {};
     const reasons = [];
     let own = 0;
-    if (u.requireCurrentCleared && !cleared(id) && !past(gate.to)) {
+    // The way back is always open: whoever stands here only holds up those who go somewhere new.
+    const known = gate.to === id || past(gate.to) || isStageVisited(regionState, gate.to);
+    if (held && !known) {
       own += 1;
-      reasons.push(stage?.type === 'gym' ? '관장에게 이기면 열려요'
-        : stage?.trainers?.length ? '트레이너를 모두 이기면 열려요' : '이곳 이야기를 마치면 열려요');
-    }
-    if (u.requireClearedUnlessFrom && cameFrom && cameFrom !== gate.to && !cleared(id)) {
+      reasons.push(TRAINERS_LOCK_KO);
+    } else if (u.requireCurrentCleared && !cleared(id) && !known) {
       own += 1;
-      reasons.push('트레이너를 모두 이기면 열려요');
+      reasons.push(stage?.type === 'gym' ? '관장에게 이기면 열려요' : '이곳 이야기를 마치면 열려요');
+    } else if (u.requireClearedUnlessFrom && cameFrom && cameFrom !== gate.to && !cleared(id) && !known) {
+      own += 1;
+      reasons.push('이곳 이야기를 마치면 열려요');
     }
     // Someone stands in the way here: hear them out before walking past. From afar the way counts as open.
     if (u.requireTalk && regionState?.stageId === id && id !== assume && !cleared(id) && !past(gate.to)
@@ -2171,7 +2241,7 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
     }
     const unlocked = dev || reasons.length === 0;
     // That stage is behind the player already: what is left to do here speaks for itself.
-    const told = u.requireCurrentCleared && needs.length && missing < 0 ? null : u.lockReasonKo;
+    const told = (u.requireCurrentCleared && needs.length && missing < 0) || (reasons.length === 1 && reasons[0] === TRAINERS_LOCK_KO) ? null : u.lockReasonKo;
     return {
       to: gate.to,
       labelKo: gate.labelKo || getStage(db, gate.to)?.locationKo || gate.to,
@@ -2185,6 +2255,12 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
       visited: isStageVisited(regionState, gate.to),
     };
   });
+  const held = holdsBack(db, regionState, id === stageId ? [id] : [id, stageId], assume);
+  const gates = doors(held);
+  if (!held || gates.some((g) => g.unlocked)) return gates;
+  // Nobody walked in by one of these ways (an old save, a jump): the trainers do not shut the player in.
+  const free = doors(false);
+  return free.some((g) => g.unlocked) ? free : gates;
 }
 
 /** Quest scenes and side spots: the story is not told from here. */
@@ -2288,6 +2364,7 @@ function leadGates(db, w, rs, stageId, dev) {
   if (!rs || !here.length) return [];
   const states = getLegendLeads(db, w, rs, dev);
   const champion = rs.championCleared || dev;
+  const held = !dev && holdsBack(db, rs, id === stageId ? [id] : [id, stageId]);
   return here.flatMap((lead) => {
     const now = states.find((l) => l.stageId === lead.stageId);
     const gate = { to: lead.stageId, labelKo: lead.placeKo, direction: 'forward', kind: lead.gateKind || 'dungeon',
@@ -2296,7 +2373,9 @@ function leadGates(db, w, rs, stageId, dev) {
     if (now?.state === 'open' && lead.atPlace && !dev && !isStageCleared(db, rs, id)) {
       return [{ ...gate, unlocked: false, ownLock: true, lockReasonKo: w.gates?.[id]?.find((g) => g.to === lead.stageId)?.unlock?.lockReasonKo || '이곳 이야기를 마치면 열려요' }];
     }
-    if (now?.state === 'open') return [gate];
+    if (now?.state === 'open') {
+      return [held && !isStageVisited(rs, lead.stageId) ? { ...gate, unlocked: false, ownLock: true, lockReasonKo: TRAINERS_LOCK_KO } : gate];
+    }
     if (now?.quiet && !lead.place) return [];
     if (now?.state === 'locked') return [{ ...gate, unlocked: false, lockReasonKo: now.lockReasonKo }];
     return lead.place && isCompleted(rs, lead.stageId) ? [{ ...gate, lead: false, cleared: true }] : [];
@@ -2365,8 +2444,7 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
   const stage = getStage(db, from);
   let unlocked = emptyUnlocked();
   let completedStageId = null;
-  const { phase, waiting } = getStageProgressSummary(db, rs);
-  if (!flown && !waiting && !isCompleted(rs, from) && (phase === 'town' || phase === 'complete')) {
+  if (!flown && !isCompleted(rs, from) && isDoneHere(rs, getStageProgressSummary(db, rs))) {
     unlocked = finalizeStage(db, rs, stage, { stay: true, world }).unlocked;
     completedStageId = from;
   }
@@ -2650,7 +2728,7 @@ export function getMetTrainers(db, regionState, stageId) {
 /**
  * What the main road / stage action does right now, so the button label matches the battle it opens.
  * Returns `{ phase, action, opensBattle, buttonLabelKo, subLabelKo, messageKo, trainerIdx, trainer,
- * repelSkip, wildLeft, trainersLeft, road, cleared }`:
+ * repelSkip, wildLeft, trainersLeft, road, cleared }` (a trainer waiting: `trainerNo` of `trainerTotal` who have to be beaten here):
  * - `action`: `'dialogue' | 'afterDialogue' | 'starter' | 'wild' | 'trainer' | 'rival' | 'boss' | 'wildBoss'
  *   | 'town' | 'roadHub' | 'complete'`
  * - `opensBattle`: `'wild' | 'trainer' | 'boss' | 'wildBoss' | null` — the battle the main button starts
@@ -2722,19 +2800,21 @@ export function getStageNextAction(db, regionState) {
       };
     }
     case 'trainer': {
-      const idx = summary.trainerIdx ?? (regionState?.stageProgress?.trainerIdx || 0);
-      const t = pack(stage.trainers?.[idx]);
+      const { trainerIdx, current, total } = summary;
+      const t = pack(summary.trainer);
       const name = t?.fullNameKo || summary.labelKo || '트레이너';
       return {
         ...base,
         opensBattle: 'trainer',
         buttonLabelKo: '트레이너와 승부',
-        subLabelKo: `${name} · ${idx + 1}/${summary.total || 1}`,
+        subLabelKo: `${name} · ${current + 1}/${total}`,
         messageKo: `${withJosa(name, '이', '가')} 승부를 기다리고 있어요!`,
-        trainerIdx: idx,
+        trainerIdx,
         trainer: t,
+        trainerNo: current + 1,
+        trainerTotal: total,
         repelSkip: Boolean(summary.repelSkip),
-        trainersLeft: Math.max(0, (summary.total || 0) - idx),
+        trainersLeft: summary.trainersLeft,
       };
     }
     case 'boss': {

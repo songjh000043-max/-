@@ -4,6 +4,7 @@ import { createEmptyRegionState, normalizeRegionState, STORY_REV } from '../../p
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { tickDaycareProgress } from '../../public/v2/games/pokemon/engine/daycare.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
+import { recordTrainerWin } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { rollHiddenFind } from '../../public/v2/games/pokemon/engine/finds.mjs';
 import * as gifts from '../../public/v2/games/pokemon/engine/gifts.mjs';
 
@@ -225,7 +226,7 @@ test('신오 본편 진행 · 8개 체육관, 마을 방문, 항구와 리그가
   const { journeyGuide } = await import('../../public/v2/games/pokemon/engine/guide.mjs');
   const rs = start('ch01_route_202', { completedStages: db.story.stages.slice(0, 6).map(s => s.id), starterSlug: 'turtwig', starterKey: '387' });
   const visits = [];
-  for (let n = 0; n < 1800 && !rs.championCleared; n++) {
+  for (let n = 0; n < 6000 && !rs.championCleared; n++) {
     const s = story.getStageProgressSummary(db, rs);
     const id = s.stage.id;
     expect(journeyGuide(db, rs, s), id).toBeTruthy();
@@ -233,8 +234,9 @@ test('신오 본편 진행 · 8개 체육관, 마을 방문, 항구와 리그가
       visits.push(s.visit.label);
       expect(story.advanceStage(db, rs).ok).toBe(false);
       expect(story.enterVisit(db, rs)).toBe(true);
-    } else if (s.phase === 'town' || s.phase === 'complete' || (story.isWayThrough(db, rs, s.stage) && s.phase !== 'dialogue')) {
-      // On foot, one neighbouring place at a time.
+    } else if (s.phase === 'town' || s.phase === 'complete') {
+      // Whoever waits in the streets first, then on foot, one neighbouring place at a time.
+      s.must.rest.forEach(({ trainer }) => recordTrainerWin(rs, trainer));
       const go = story.travelThroughGate(db, w, rs, story.getStageGates(db, w, rs).find(g => g.isStoryNext)?.to);
       expect(go.ok, id + ' ' + go.reason).toBe(true);
     } else {
@@ -258,6 +260,8 @@ test('203번도로 다음은 무쇠게이트를 지나 무쇠시티이고, 탄�
   expect(gate(rs, 'rt_oreburgh_gate')).toMatchObject({ labelKo: '무쇠게이트', unlocked: true });
   expect(gate(rs, 'ch02_oreburgh_city')).toBeUndefined();
   expect(story.travelThroughGate(db, w, rs, 'rt_oreburgh_gate').ok).toBe(true);
+  expect(gate(rs, 'ch02_oreburgh_city')).toMatchObject({ labelKo: '무쇠시티', unlocked: false, lockReasonKo: '트레이너를 모두 이기면 열려요' });
+  story.getStageProgressSummary(db, rs).must.rest.forEach(({ trainer }) => recordTrainerWin(rs, trainer));
   expect(gate(rs, 'ch02_oreburgh_city')).toMatchObject({ labelKo: '무쇠시티', unlocked: true });
   expect(gate(rs, 'ch02_oreburgh_mine')).toBeUndefined();
   expect(story.travelThroughGate(db, w, rs, 'ch02_oreburgh_city').ok).toBe(true);

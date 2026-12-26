@@ -64,7 +64,8 @@ test('비전기술 길 13곳: 기술과 배지가 모두 있어야 열리고, �
       expect([none.unlocked, none.lockReasonKo], at).toEqual([false, lockKo]);
       const short = open({ hms: Object.keys(NEED), badges: BADGES.slice(0, NEED[hm] - 1) });
       expect([short.unlocked, /있으면 쓸 수 있어요/.test(short.lockReasonKo)], at).toEqual([false, true]);
-      expect(open({ hms: Object.keys(NEED), badges: BADGES }).unlocked, at).toBe(true);
+      // (With the trainers standing here beaten: they hold whoever goes somewhere new.)
+      expect(open({ hms: Object.keys(NEED), badges: BADGES, completedStages: [...LATE.completedStages, from] }).unlocked, at).toBe(true);
     }
   }
   expect([...used].sort()).toEqual(Object.keys(world.hmPaths).sort());

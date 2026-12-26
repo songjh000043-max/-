@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { PARTNERS } from '../../public/v2/games/pokemon/engine/frontier.mjs';
+import { mustExtras, recordTrainerWin } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
 import { createEmptyRegionState, normalizeRegionState, STORY_REV } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -115,6 +116,9 @@ const play = (rs, id) => {
   win(rs);
 };
 
+/** Whoever stands on a road in between is beaten. */
+const beatHere = (rs) => mustExtras(stage(rs.stageId)).forEach((t) => recordTrainerWin(rs, t));
+
 test('미혹의동굴: 소문만 듣고 지나쳐도 천관산으로 갈 수 있고, 찾아 들어가면 미루를 만난다', () => {
   const told = stage('ch04_galactic_eterna').afterDialogues.map((l) => l.text).join(' ');
   expect(told).toMatch(/사이클링로드 아래에는.*동굴이 하나 숨어 있다네.*아이 목소리/);
@@ -127,11 +131,15 @@ test('미혹의동굴: 소문만 듣고 지나쳐도 천관산으로 갈 수 있
   expect(guide(rs)).not.toMatch(/동굴|아이/);
   expect(gate(rs, 'ch05_wayward_cave')).toBeUndefined();
   const early = structuredClone(rs);
+  beatHere(early);
   expect(go(early, 'ch05_route_206_207').ok).toBe(true);
   win(early);
   expect(early.completedStages).toContain('ch05_route_206_207');
   expect(gate(early, 'rt_mt_coronet_1f')).toMatchObject({ unlocked: true, isStoryNext: true });
   expect(story.findPlace(rs, 'ch05_wayward_cave')).toBe(true);
+  // Found or not: the road holds the player as any other until its trainers are beaten.
+  for (const to of ['ch05_wayward_cave', 'ch05_route_206_207']) expect(gate(rs, to), to).toMatchObject({ unlocked: false, lockReasonKo: '트레이너를 모두 이기면 열려요' });
+  beatHere(rs);
   expect(gate(rs, 'ch05_wayward_cave')).toMatchObject({ labelKo: '미혹의동굴', unlocked: true, isStoryNext: false });
   expect(go(rs, 'ch05_wayward_cave').ok).toBe(true);
   expect(read(rs).slice(0, 3).join()).toMatch(/거기 누구 없어요.*미루:/);

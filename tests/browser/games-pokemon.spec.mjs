@@ -3242,7 +3242,7 @@ test('Pokémon ferry: Canalave round trip, saved progress, library, arrival even
   await expect(ship).toBeVisible();
   await page.waitForTimeout(600);
   await snap(page, 'ferry_out.png');
-  await ship.click();
+  await ship.evaluateAll(([sea]) => sea?.click()); // a tap ends the trip; a slow computer may have arrived already
   await expect(ship).toHaveCount(0);
   await page.evaluate(() => { window.__pkFastAnim = true; });
   await set({ stageProgress: { dialogueIdx: 2 } });
@@ -3278,7 +3278,7 @@ test('Pokémon ferry: Canalave round trip, saved progress, library, arrival even
   await page.locator('[data-pk-gate="pg_oak_letter"]').click();
   await expect.poll(async () => (await read()).stageId).toBe('pg_oak_letter');
   // The warm current (Phione) is out at sea on Route 220.
-  await set({ stageId: 'rt_route_220', hms: ['fly', 'surf'] });
+  await set({ stageId: 'rt_route_220', hms: ['fly', 'surf'], completedStages: [...(await read()).completedStages, 'rt_route_220'] }); // its trainers beaten
   await expect(page.locator('[data-pk-gate="pg_phione"]')).toBeEnabled();
   await expect(page.locator('[data-pk-modal="arrival"]')).toHaveCount(0);
   await set({ stageId: 'ch01_route_202', hms: ['fly'], currentFlyId: 'CANALAVE_CITY' });
