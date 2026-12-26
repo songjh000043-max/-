@@ -2549,6 +2549,7 @@ export async function mount(host, api) {
   }
 
   async function handleWhiteoutRecover() {
+    if (!whiteoutMode) return; // pressed again while the first press is being saved
     const rs = getRegionState();
     if (whiteoutLines.length > 1) {
       whiteoutLines.shift();
@@ -2847,7 +2848,8 @@ export async function mount(host, api) {
     openModal(
       renderMoveLearnModal(db, mon, moveSlug, {
         onReplace: async (slotIdx) => {
-          if (await teach(slotIdx)) reopenIfOpen('move-learn', reopen);
+          await teach(slotIdx);
+          reopenIfOpen('move-learn', reopen); // refused too: this window has had its one answer
         },
         onSkip: () => {
           closeModal();
@@ -3085,12 +3087,15 @@ export async function mount(host, api) {
             toast('아직 준비 중인 지방이에요!');
             return;
           }
+          busy = true; // no battle starts while the other region's files are read
           try {
             await enterRegion(regionId);
           } catch (err) {
             console.error('pokemon region error', err);
             toast('지방을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 골라 주세요.');
             return;
+          } finally {
+            busy = false;
           }
           if (disposed) return;
           stageUI.cancelPendingOverlays();
@@ -3675,10 +3680,15 @@ export async function mount(host, api) {
     if (key === 'Tab') pointerFocus = false;
     const tag = ev.target?.tagName?.toLowerCase() || '';
     const isToggle = tag === 'input' && /^(checkbox|radio)$/.test(ev.target.type);
-    // Nothing typed in a search box: Escape is the window's again (with text in it the browser empties the box first).
-    const emptySearch = key === 'Escape' && modalOpen && tag === 'input' && ev.target.type === 'search' && !ev.target.value;
-    if (emptySearch) ev.target.blur();
-    if ((tag === 'input' && !isToggle && !emptySearch) || tag === 'textarea' || tag === 'select' || ev.target?.isContentEditable) return;
+    // Focus on the study screen (or in one of the site's dialogs): the key is theirs.
+    const away = ev.target !== document.body && ev.target !== document.documentElement && !host.contains(ev.target);
+    if (key === 'Escape' && away && (isEmbedded() || ev.target?.closest?.('dialog[open]'))) return;
+    // Escape in a box of a window is the window's, but not while a Korean letter is being composed,
+    // nor with text in a search box (the browser empties that first).
+    const leaveInput = key === 'Escape' && modalOpen && tag === 'input' && !isToggle && !ev.isComposing && ev.keyCode !== 229
+      && !(ev.target.type === 'search' && ev.target.value);
+    if (leaveInput) ev.target.blur();
+    if ((tag === 'input' && !isToggle && !leaveInput) || tag === 'textarea' || tag === 'select' || ev.target?.isContentEditable) return;
     if (key === 'Escape' && modalOpen) {
       ev.preventDefault();
       // A modal with inner layers (PC confirmations, a drag in progress) steps back through them first.
