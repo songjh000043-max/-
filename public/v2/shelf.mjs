@@ -105,8 +105,8 @@ export async function addFromShelf(w,ids,index=w.state.cards.length){
   if(answer===null)return;const rejected=new Set(dup.filter(x=>!answer.includes(x.id)).map(x=>x.id));accepted=accepted.filter(x=>!rejected.has(x))
  }
  if(!accepted.length)return w.toast('추가할 카드가 없어요.');
- const added=await w.mutate(state=>stageTransfer(state,s,accepted,mode,index),{render:false});
- f.selected=f.selected.filter(x=>!accepted.includes(x));await w.persistDrafts();redraw(w);for(const id of added){const el=[...document.querySelectorAll('[data-item-kind=card]')].find(n=>n.dataset.itemId===id);el?.animate?.([{background:'var(--accent)'},{background:'transparent'}],{duration:450})}
+ const added=await w.mutate(state=>stageTransfer(state,s,accepted,mode,index),{render:false,ready:()=>{f.selected=f.selected.filter(x=>!accepted.includes(x))},shown:()=>redraw(w)});
+ for(const id of added){const el=[...document.querySelectorAll('[data-item-kind=card]')].find(n=>n.dataset.itemId===id);el?.animate?.([{background:'var(--accent)'},{background:'transparent'}],{duration:450})}
  w.toast('카드 '+added.length+'장을 '+(mode==='move'?'옮겨 올게요 · 저장하면 옮겨져요':'가져왔어요'))
 }
 export async function shelfAction(w,d){
@@ -134,7 +134,7 @@ export async function shelfAction(w,d){
  case'shelf-clear':f.selected=[];break;
  case'shelf-add':await addFromShelf(w,f.selected);return true;
  case'shelf-preview':{const c=s.cards.find(x=>x.id===d.id);if(c){const face=(side)=>'<div class="panel"><b>'+(side==='front'?'문제':'정답')+'</b><p class="preview-text">'+esc(c[side])+'</p>'+ (c[side+'Media']||[]).map(ref=>mediaImg(s,ref,'preview-image')).join('')+'</div>';const yes=await w.ask('카드 미리보기','<p class="small muted">'+esc(pathName(s,c.deckId))+'</p>'+face('front')+(c.options?.length?'<p>'+c.options.map((x,i)=>esc((i+1)+'. '+x+(M.answerIndices(c).includes(i)?' ✓':''))).join('<br>')+'</p>':'')+face('back')+'<p class="preview-text">'+esc(c.explanation||'')+'</p>'+(c.note?'<p class="card-note">'+esc(c.note)+'</p>':'')+'<p class="small muted">'+esc(typeof c.source==='string'?c.source:[c.source?.file,c.source?.page].filter(Boolean).join(' · '))+'</p>',{ok:'이 카드 추가',readValues:()=>true});if(yes)await addFromShelf(w,[c.id])}return true}
- case'work-undo':case'work-redo':{const h=w.workshop.history,from=d.action==='work-undo'?h.undo:h.redo,to=d.action==='work-undo'?h.redo:h.undo;if(!from.length)return true;const current=historySnapshot(w.state),prior=from.at(-1);await w.mutate(state=>restoreHistory(state,prior),{render:false,history:false});from.pop();to.push(current);w.selected.clear();break}
+ case'work-undo':case'work-redo':{const h=w.workshop.history,from=d.action==='work-undo'?h.undo:h.redo,to=d.action==='work-undo'?h.redo:h.undo;if(!from.length)return true;const current=historySnapshot(w.state),prior=from.at(-1);await w.mutate(state=>restoreHistory(state,prior),{render:false,history:false,ready:()=>{from.pop();to.push(current);w.selected.clear()},shown:()=>redraw(w)});return true}
  case'work-top':case'work-bottom':{await w.mutate(state=>reorderGroup(state,[...w.selected].map(x=>x.slice(5)),d.action==='work-top'?0:state.cards.length));return true}
  default:return false
  }

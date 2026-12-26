@@ -1999,9 +1999,9 @@ test('blanks open with one motion (one line or two): the opened box grows in pla
  await page.setViewportSize({width:390,height:844});await open(page);const state={schema:2,folders:[],decks:[{id:'d1',name:'Cloze wrap',folderId:null,color:'none',description:''}],cards:[{id:'c1',deckId:'d1',type:'cloze',front:'치핵의 치료는 {{PPH(Stapled hemorrhoidopexy)}}: {{Dentate line}} 위쪽 직장 점막을 원형 절제한다.',back:''}],ratings:{},events:[],trash:[],media:{},settings:{}};
  await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
  await navTo(page,'home');await go(page.locator('[data-action="study"][data-mode="continue"]'));const long=page.locator('.blank[data-index="0"]'),short=page.locator('.blank[data-index="1"]');await expect(long).toBeVisible();
- const during=async el=>el.evaluate(()=>[...document.querySelectorAll('.blank-morph-box')].map(n=>n.textContent.replace(/\s+/g,' ')));
- await short.click();await expect(short).toHaveClass(/revealed/);expect(await during(short)).toEqual(['Dentate line']);await expect(page.locator('.blank-morph-box')).toHaveCount(0);
- await long.click();await expect(long).toHaveClass(/revealed/);expect(await during(long)).toEqual(['PPH(Stapled hemorrhoidopexy)']);
+ const press=el=>el.evaluate(async e=>{e.click();for(let i=0;i<40;i++){await new Promise(requestAnimationFrame);const n=[...document.querySelectorAll('.blank-morph-box')];if(n.length)return n.map(n=>n.textContent.replace(/\s+/g,' '))}return[]}); // read in the page: the motion is short
+ expect(await press(short)).toEqual(['Dentate line']);await expect(short).toHaveClass(/revealed/);await expect(page.locator('.blank-morph-box')).toHaveCount(0);
+ expect(await press(long)).toEqual(['PPH(Stapled hemorrhoidopexy)']);await expect(long).toHaveClass(/revealed/);
  expect(await short.evaluate(el=>el.getAnimations().every(a=>!a.effect.getKeyframes().some(k=>k.opacity!=null&&Number(k.opacity)<1)))).toBe(true);
  await expect(page.locator('.blank-morph-box')).toHaveCount(0);await expect(long).toHaveText('PPH(Stapled hemorrhoidopexy)');await expect(short).toHaveText('Dentate line');
 });
@@ -2375,6 +2375,36 @@ test('주관식: the answer keeps its size when its own photo is only just read 
    return{ready,sizes:[...sizes],same:ask()===q0,q0,q1:ask()}});
   if(n)expect(r.ready,'card '+(n+1)+' photo read ahead').toBe(true);expect(r.sizes,'card '+(n+1)).toHaveLength(1);expect(r.same,r.q0+' → '+r.q1).toBe(true);
   await page.locator('[data-action="study-rate"][data-rating="known"]').click()}
+});
+
+for(const [w,h] of [[1440,820],[390,844]])test('답 공개 '+w+': the answer, the explanation and the buttons start to show in the first moving frame — nothing waits for the photo or the question (2026-12-26)',async({page})=>{
+ await page.addInitScript(()=>{window.__in=[];const o=Element.prototype.animate;Element.prototype.animate=function(k,t){const a=o.call(this,k,t);if(window.__on&&Array.isArray(k)&&+k[0]?.opacity===0&&k.length===2&&+k[1].opacity===1&&this.closest?.('.active-study'))window.__in.push({el:this.className||this.tagName,half:(t.delay||0)+t.duration/2});return a}});
+ const L='이 구조물은 앞쪽에서 뒤쪽으로 지나가며 신경과 혈관이 함께 지나간다. ';
+ await page.setViewportSize({width:1440,height:820});await open(page);
+  const [k,data]=await page.evaluate(async()=>{const {hash}=await import('/v2/model.mjs'),c=document.createElement('canvas');c.width=900;c.height=820;const g=c.getContext('2d');g.fillStyle='#cde';g.fillRect(0,0,900,820);const u=c.toDataURL('image/png');return[await hash(u),u]});
+  const base=(i,o)=>({...plainCard('a'+i,'a','이 구조물의 이름은?'),back:'위팔근',explanation:L.repeat(6),...o});
+  await seedState(page,{decks:[plainDeck('a','바로 공개')],media:{[k]:{data}},cards:[base(0,{type:'image',front:'',frontMedia:[k]}),base(1,{type:'image',frontMedia:[k]}),base(2,{type:'text'}),base(3,{type:'text',backMedia:[k]}),base(4,{type:'cloze',front:'팔꿈관절은 {{위팔뼈}}와 {{자뼈}}가 만든다.',back:''}),base(5,{type:'mcq',front:'사진 속 구조물은?',options:['가','나','다','라'],correctIndex:1,correctIndices:[1],frontMedia:[k]}),base(6,{type:'mcq',options:['가','나','다','라'],correctIndex:1,correctIndices:[1]})]});
+  await navTo(page,'home');await page.locator(DECK+' .deck-total').click();await go(page.locator(DECK+' .study-main'));await expect(page.locator('.active-study')).toBeVisible();await page.setViewportSize({width:w,height:h});await page.waitForTimeout(500);
+  for(let n=0;n<7;n++){await page.evaluate(()=>{window.__in=[];window.__on=true;(document.querySelector('.active-study [data-action="study-submit"]')||document.querySelector('.active-study [data-action="cloze-all"]')||document.querySelector('.active-study [data-action="study-reveal"]')).click()});
+   const got=await page.evaluate(()=>{window.__on=false;return window.__in});expect(got.length,w+' card '+(n+1)).toBeGreaterThan(0);expect(got.filter(x=>x.half>185),w+' card '+(n+1)).toEqual([]);
+   if(n===1&&w>1000)for(let f=0;f<14;f++){const over=await page.evaluate(async()=>{await new Promise(requestAnimationFrame);const Q='.active-study>.study-stage>.question',a=document.querySelector(Q+' .img-answer'),q=document.querySelector(Q+' .study-question-body>:is(.prompt,.sq-q)');let o=1;for(let x=a;x;x=x.parentElement)o*=+getComputedStyle(x).opacity;return o>.1?q.getBoundingClientRect().bottom-a.getBoundingClientRect().top:-1});expect(over,'the answer never lies over the question').toBeLessThan(6)}
+   await page.waitForTimeout(450);if(n<6){await page.evaluate(()=>(document.querySelector('.active-study [data-rating="known"]')||document.querySelector('.active-study [data-action="study-next"]')).click());await page.waitForTimeout(500)}}
+});
+
+test('저장보다 화면 먼저: a slow save never holds back 랜덤 · 복제 · 카드 ☆ · 실행 취소, and a failed one puts the old screen back (2026-12-26)',async({page})=>{
+ await page.addInitScript(()=>{window.__slow=0;window.__fail=false;const T=IDBDatabase.prototype.transaction;IDBDatabase.prototype.transaction=function(...a){const t=T.apply(this,a);if(a[1]==='readwrite'&&window.__fail)setTimeout(()=>{try{t.abort()}catch{}},0);return t};
+  const d=Object.getOwnPropertyDescriptor(IDBTransaction.prototype,'oncomplete');Object.defineProperty(IDBTransaction.prototype,'oncomplete',{configurable:true,get:d.get,set(f){d.set.call(this,f&&(e=>window.__slow&&this.mode==='readwrite'?setTimeout(()=>f.call(this,e),window.__slow):f.call(this,e)))}})});
+ await open(page);await seedState(page,{decks:[plainDeck('a','느린 저장')],cards:[1,2,3].map(n=>({...plainCard('c'+n,'a','Q'+n),back:'A'+n}))});await navTo(page,'home');
+ const soon=async(sel,test,arg)=>page.evaluate(async([sel,test,arg])=>{const f=new Function('return ('+test+')')(),t=performance.now();document.querySelector(sel).click();while(performance.now()-t<5000){if(f(arg))return performance.now()-t;await new Promise(requestAnimationFrame)}return 9999},[sel,test.toString(),arg]);
+ await page.locator(DECK+' .deck-total').click();const R=DECK+' [data-action="deck-random"]',on=([s,v])=>document.querySelector(s)?.getAttribute('aria-pressed')===v;
+ await page.evaluate(()=>{window.__slow=1500});
+ expect(await soon(R,on,[R,'true'])).toBeLessThan(1200);await page.waitForTimeout(1700);
+ expect(await soon(DECK+' [data-action="duplicate"]',n=>document.querySelectorAll('.decktile:not([data-recent])').length===n,2)).toBeLessThan(1200);await expect(page.locator('#toast')).toContainText('복제했어요');
+ await page.evaluate(()=>{window.__slow=0;window.__fail=true});await page.locator(R).first().evaluate(e=>e.click());await expect(page.locator('#toast')).toContainText('실패');await expect(page.locator(R).first()).toHaveAttribute('aria-pressed','true');await page.evaluate(()=>{window.__fail=false});
+ await page.reload();await expect(page.locator('.decktile:not([data-recent])')).toHaveCount(2);await expect(page.locator(R).first()).toHaveAttribute('aria-pressed','true');
+ await page.locator(DECK+' [data-action="open-deck"]').first().evaluate(e=>e.click());await expect(page.locator('#workName')).toBeVisible();await page.waitForTimeout(400);await page.evaluate(()=>{window.__slow=1500});
+ const rows=n=>document.querySelectorAll('.work-target .cardrow').length===n;expect(await soon('.work-target .cardrow [data-action="star"]',()=>!!document.querySelector('.work-target .star-on'))).toBeLessThan(1200);await page.waitForTimeout(1700);
+ expect(await soon('.work-target .cardrow [data-action="duplicate"]',rows,4)).toBeLessThan(1200);await page.waitForTimeout(1700);expect(await soon('[data-action="work-undo"]',rows,3)).toBeLessThan(1200)
 });
 
 test('선택 looks the same on the deck list and in deck editing; the 주관식 모드 tag is a plain label, readable under the mouse; 학습/시험 모드 say how they grade',async({page})=>{
@@ -2818,9 +2848,9 @@ test('새로고침·튕김 뒤에는 학습하던 카드로 돌아온다: 이어
  await begin('p','restart');await page.locator('.cs-cell').nth(2).evaluate(e=>e.click());await expect(q).toContainText('문제 3');await reload();await expect(q).toContainText('문제 3');await expect(pos).toHaveText('3 / 4');
  // left on purpose: 홈 stays 홈
  await leave();await reload();await expect(page.locator('#main h1')).toHaveText('홈');await page.waitForTimeout(400);await expect(page.locator('.active-study')).toHaveCount(0);
- // the menu's 홈 saves the place first: a reload while it is still saving does not bring the study back either
+ // the menu's 홈 leaves at once and saves the place behind (2026-12-26): a reload while it is still saving does not bring the study back either
  await begin('p','restart');await expect(q).toContainText('문제 1');await page.waitForTimeout(500);
- expect(await page.evaluate(async()=>{const was=!!sessionStorage.getItem('dc-in-study');document.querySelector('[data-nav="home"]').click();for(let i=0;i<20;i++)await null;const r={was,still:!!document.querySelector('.active-study'),noted:!!sessionStorage.getItem('dc-in-study')};location.reload();return r})).toEqual({was:true,still:true,noted:false});
+ expect(await page.evaluate(async()=>{const was=!!sessionStorage.getItem('dc-in-study');document.querySelector('[data-nav="home"]').click();for(let i=0;i<20;i++)await null;const r={was,still:!!document.querySelector('.active-study'),noted:!!sessionStorage.getItem('dc-in-study')};location.reload();return r})).toEqual({was:true,still:false,noted:false});
  await expect(page.locator('#main h1')).toHaveText('홈');await page.waitForTimeout(400);await expect(page.locator('.active-study')).toHaveCount(0);
  // 오답 복습 stays the missed cards alone
  await begin('p','missed');await page.locator('.cs-cell').nth(1).evaluate(e=>e.click());await expect(q).toContainText('문제 4');await reload();await expect(q).toContainText('문제 4');await expect(pos).toHaveText('2 / 2');await leave();

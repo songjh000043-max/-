@@ -113,7 +113,7 @@ async function deckPhotos(ctx){const s=ctx.session,me=++deckJob,st=ctx.state;if(
  for(let i=0;i<here.length&&me===deckJob&&ctx.session===s&&photos.room>.4;i+=16){await photos.load(here.slice(i,i+16),{strict:false});await new Promise(r=>setTimeout(r,30))}
  if(me===deckJob)await photos.download(refs,{go:()=>me===deckJob})}
 async function openStudy(ctx){const s=ctx.session;deckPhotos(ctx).catch(e=>console.warn('deck photos',e));if(ctx.resumeAt){const k=s?.ids?.indexOf(ctx.resumeAt)??-1;ctx.resumeAt=null;if(k>=0&&k!==s.i&&!s.complete){s.i=k;s.jumping=true;prepare(ctx);delete s.jumping}} /* after a reload: the card that was on screen (app backToStudy) */await warmFirst(ctx);if(ctx.session!==s)return;if(ctx.sandbox||ctx.bootStudy||ctx.waitStudy){await persist(ctx,{draw:false});ctx.go('study');return}ctx.go('study');persist(ctx,{draw:false,later:420}).catch(err=>ctx.fail?.(err))}
-export async function pauseStudy(ctx){cancelAuto();const s=ctx.session;if(!s||ctx.route!=='study')return;tick(s);s.clock=0;if(s.busy)return;await persist(ctx,{draw:false})}
+export async function pauseStudy(ctx,{later=0}={}){cancelAuto();const s=ctx.session;if(!s||ctx.route!=='study')return;tick(s);s.clock=0;if(s.busy)return;await persist(ctx,{draw:false,later})}
 // deck position of each card (state order), so 랜덤 can keep deck neighbours apart
 const deckPos=ctx=>{const m=new Map(ctx.state.cards.map((c,k)=>[c.id,k]));return x=>m.get(x&&typeof x==='object'?x.id:x)}; // ids or card objects (the card-object callers fell back to plain shuffles)
 export async function startDeckStudy(ctx,deckId,mode){await settleSaves();
@@ -743,7 +743,7 @@ function blankMorph(from){const p=document.querySelector('.active-study .study-t
   return false};
  if(!solve()){pick.clear();for(const [k,v] of best)pick.set(k,v);for(const i of vars)if(!pick.has(i)){const Q=opts.get(i).find(Q=>![...pick.values()].some(Z=>clash(Q,Z)));if(Q)pick.set(i,Q)}}
  for(const i of vars){const Q=pick.get(i);if(changing(i)){if(Q)boxPath[i]=Q;continue}if(Q){pathOf[i]=Q;if(Q.flow)flowOf[i]=Q;cross[i]=false}else cross[i]=true}
- const OUT=heads.some(i=>cross[i])||heads.some(i=>changing(i)&&!boxPath[i])?120:0,MOVE=300,IN_AT=OUT+MOVE-40,IN=220;
+ const OUT=heads.some(i=>cross[i])||heads.some(i=>changing(i)&&!boxPath[i])?70:0,MOVE=200,IN_AT=OUT+MOVE-60,IN=150;
  let flowBox=null;const flowLayer=()=>{if(!flowBox){flowBox=document.createElement('div');const t=Y(pr.top)-400;flowBox.style.cssText='position:absolute;left:'+X(EL)+'px;top:'+t+'px;width:'+W+'px;height:'+(pr.height+800)+'px;overflow:hidden;pointer-events:none';flowBox.className='blank-flow';flowBox._t=t;wordLayer.append(flowBox)}return flowBox};
  const flow=(mk,i,o,r)=>{const f=flowOf[i].flow,box=flowLayer(),put=(n,q)=>{n.style.cssText+=';position:absolute;margin:0;left:'+(X(q.x)-X(EL))+'px;top:'+(Y(q.y)-box._t)+'px;max-width:none';box.append(n);return n};
   const a=put(mk(),o),b=put(mk(),r),opt={duration:MOVE,delay:OUT,easing:ease,fill:'both'},A='translate('+f.u+'px,'+f.d1+'px)',B='translate('+(-f.u)+'px,'+(-f.d2)+'px)';
@@ -772,33 +772,33 @@ function blankMorph(from){const p=document.querySelector('.active-study .study-t
   const t0=jump?IN_AT:OUT,dur=jump?IN+40:MOVE,pts=jump?[{o:0,r:start},{o:1,r}]:boxPath[i].pts,kf=pts.map(q=>({offset:q.o,left:X(q.r.x)+'px',top:Y(q.r.y)+'px',width:q.r.w+'px',height:q.r.h+'px'}));
   Object.assign(kf[0],{backgroundColor:o.bg,borderColor:o.bc});Object.assign(kf[kf.length-1],{backgroundColor:r.bg,borderColor:r.bc});
   anims.push(n.animate(kf,{duration:dur,delay:t0,easing:ease,fill:'both'}));
-  anims.push(inner.animate(opening?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],opening?{duration:240,delay:t0+(jump?40:90),easing:'ease-out',fill:'backwards'}:{duration:150,delay:jump?0:OUT,easing:'ease-out',fill:'both'}))});
+  anims.push(inner.animate(opening?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],opening?{duration:140,delay:t0,easing:'ease-out',fill:'backwards'}:{duration:120,delay:jump?0:OUT,easing:'ease-out',fill:'both'}))});
  p.style.opacity='0'; // the real sentence (still clickable) waits underneath; layer and sentence swap in one step at the end
  const m=morph={layer,p,where,t:0};const done=()=>{if(morph===m)clearMorph()};m.t=setTimeout(done,IN_AT+IN+500);Promise.all(anims.map(a=>a.finished)).then(done,done);
  const ans=document.querySelector('.active-study>.study-stage>.question .answer, .active-study .study-question-body .answer');
- if(ans?.animate&&!from._answer)ans.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:380,delay:160,easing:ease,fill:'backwards'});
- const fb=document.querySelector('.active-study .study-dock .study-feedback');if(fb?.animate&&!from._answer&&ans)fb.animate([{opacity:0},{opacity:1}],{duration:260,delay:160,easing:'ease-out',fill:'backwards'});
+ if(ans?.animate&&!from._answer)ans.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:240,easing:ease});
+ const fb=document.querySelector('.active-study .study-dock .study-feedback');if(fb?.animate&&!from._answer&&ans)fb.animate([{opacity:0},{opacity:1}],{duration:150,easing:'ease-out'});
  return true}
 function playBlanks(from){
  if(blankMorph(from))return;
  // the text block glides to where it settles (the explanation appearing/going below moves it) and the explanation eases in — no jumps
  const ease='cubic-bezier(.2,.8,.2,1)',p=document.querySelector('.active-study .study-type-cloze .prompt');
  const ans=document.querySelector('.active-study>.study-stage>.question .answer, .active-study .study-question-body .answer');
- if(ans?.animate&&!from._answer)ans.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:380,delay:120,easing:ease,fill:'backwards'});
- const fb=document.querySelector('.active-study .study-dock .study-feedback');if(fb?.animate&&!from._answer&&ans)fb.animate([{opacity:0},{opacity:1}],{duration:260,delay:160,easing:'ease-out',fill:'backwards'});
+ if(ans?.animate&&!from._answer)ans.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:240,easing:ease});
+ const fb=document.querySelector('.active-study .study-dock .study-feedback');if(fb?.animate&&!from._answer&&ans)fb.animate([{opacity:0},{opacity:1}],{duration:150,easing:'ease-out'});
  const running=[];
  for(const el of document.querySelectorAll('.active-study .blank[data-index]')){const o=from[el.dataset.index];if(!o||!o.one||o.open===el.classList.contains('revealed')||!el.animate)continue;
  const box=el.closest('.prompt');el.style.display='inline-block';el.style.maxWidth='100%';el.style.verticalAlign='baseline';const w=el.getBoundingClientRect().width,fitsLine=!box||w<box.clientWidth-4;
  if(!fitsLine||Math.abs(w-o.w)<2){el.style.display=el.style.maxWidth=el.style.verticalAlign='';continue}
  el.style.whiteSpace='nowrap';el.style.overflow='hidden';el.style.textOverflow='clip';
- const anim=el.animate([{width:o.w+'px'},{width:w+'px'}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'});
- if(el.classList.contains('revealed'))el.animate([{color:'transparent'},{color:getComputedStyle(el).color}],{duration:260,delay:90,easing:'ease-out',fill:'backwards'});
+ const anim=el.animate([{width:o.w+'px'},{width:w+'px'}],{duration:200,easing:'cubic-bezier(.2,.8,.2,1)'});
+ if(el.classList.contains('revealed'))el.animate([{color:'transparent'},{color:getComputedStyle(el).color}],{duration:140,easing:'ease-out'});
  running.push([el,anim])}
  // all blanks settle back to normal inline text together; if that reflows the lines, the text (and the explanation) glide the last bit instead of jumping
  if(running.length)Promise.all(running.map(([,a])=>a.finished.catch(()=>{}))).then(()=>{const parts=[p,document.querySelector('.active-study>.study-stage>.question .answer, .active-study .study-question-body .answer')].filter(Boolean),before=parts.map(e=>e.getBoundingClientRect().top);
   for(const [el] of running)for(const k of ['display','maxWidth','verticalAlign','whiteSpace','overflow','textOverflow'])el.style[k]='';
   parts.forEach((e,k)=>{const dy=before[k]-e.getBoundingClientRect().top;if(Math.abs(dy)>1&&e.isConnected)e.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:220,easing:ease})})})
- if(p?.animate&&from._prompt){const r=p.getBoundingClientRect(),dx=from._prompt.x-r.left,dy=from._prompt.y-r.top;if(Math.abs(dy)>1||Math.abs(dx)>1)p.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:380,easing:ease})} // measured after the blanks took their animated shape
+ if(p?.animate&&from._prompt){const r=p.getBoundingClientRect(),dx=from._prompt.x-r.left,dy=from._prompt.y-r.top;if(Math.abs(dy)>1||Math.abs(dx)>1)p.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:260,easing:ease})} // measured after the blanks took their animated shape
 }
 // Parts of the card that keep their identity across reveal/grading (and back); each glides from where it was, whatever leaves fades where it was.
 const REVEAL_PARTS=[['head','.study-question-body>.row.between'],['note','.study-card-note'],['labs','.lab-panel'],['count','.mcq-count'],['photo','.stem-photo'],['hint','.mcq-edit-hint'],['fphoto','.study-question-body>img'],['flashans','.flash-answer'],['sideans',':scope>.answer'],['bodyans','.study-question-body .answer']];
@@ -895,7 +895,7 @@ const rad=r=>String(r||'0px').split(' ')[0];
 function sideIn(q,D,ease){if(!sideWide())return false;const el=q.querySelector(':scope.has-side-answer>.answer,:scope.side-exp>.study-question-body>.sx-panel');if(!el?.animate||!el.getBoundingClientRect().width)return false;const r=rad(getComputedStyle(el).borderRadius),w=el.getBoundingClientRect().width;
  el.animate([{clipPath:'inset(0 0 0 100% round '+r+')'},{clipPath:'inset(0 0 0 0 round '+r+')'}],{duration:D,easing:ease});
  q.querySelector(':scope>.sx-split,:scope>.study-question-body>.sx-split')?.animate([{opacity:0,transform:'translateX('+w+'px)'},{opacity:1,offset:.3},{opacity:1,transform:'none'}],{duration:D,easing:ease}); // the divider rides on the curtain's edge
- for(const c of el.children)c.animate([{opacity:0},{opacity:1}],{duration:Math.round(D*.6),delay:Math.round(D*.35),easing:'ease-out',fill:'backwards'});return true}
+ for(const c of el.children)c.animate([{opacity:0},{opacity:1}],{duration:Math.round(D*.45),easing:'ease-out'});return true}
 function sideOut(o,D,ease){if(!o?.node)return;const g=inertGhost(o.node);g.classList.add('reveal-ghost');Object.assign(g.style,{position:'fixed',left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px',margin:'0',zIndex:'40',pointerEvents:'none',boxSizing:'border-box',overflow:'hidden'});document.body.append(g);const r=rad(o.radius);
  const a=g.animate([{clipPath:'inset(0 0 0 0 round '+r+')'},{clipPath:'inset(0 0 0 100% round '+r+')'}],{duration:D,easing:ease,fill:'forwards'});a.onfinish=a.oncancel=()=>g.remove()}
 // The frame that first lays out the revealed card is the slow one (measured 33ms with a long question): the animations' clock started inside it, so the
@@ -903,11 +903,13 @@ function sideOut(o,D,ease){if(!o?.node)return;const g=inertGhost(o.node);g.class
 // the reveal starts at its first keyframe until that frame is on screen, then start them together.
 function playReveal(f,revealed,ms){if(typeof document.getAnimations!=='function'||typeof requestAnimationFrame!=='function')return playRevealNow(f,revealed,ms);
  const before=new Set(document.getAnimations());playRevealNow(f,revealed,ms);const held=document.getAnimations().filter(a=>!before.has(a)&&a.playState!=='finished'),q=document.querySelector('.active-study>.study-stage>.question.flipping');if(q)Promise.allSettled(held.map(a=>a.finished)).then(()=>q.classList.remove('flipping'));if(!held.length)return;
- for(const a of held){try{a.pause()}catch{}}let done=false;const go=()=>{if(done)return;done=true;for(const a of held){try{if(a.playState==='paused')a.play()}catch{}}};
+ for(const a of held){try{a.pause()}catch{}}let done=false;const go=()=>{if(done)return;done=true;const now=document.timeline?.currentTime;for(const a of held){try{if(a.playState==='paused'){if(now!=null)a.startTime=now-16;else a.play()}}catch{}}}; /* already one frame in: a plain play() shows the first keyframe for one or two frames more */
  requestAnimationFrame(()=>requestAnimationFrame(go));setTimeout(go,150)}
 // when (0–1 of its duration) the reveal's curve cubic-bezier(.22,.75,.25,1) has covered the share p of the way
 function easeTime(p){if(!(p>0))return 0;let lo=0,hi=1;for(let i=0;i<20;i++){const u=(lo+hi)/2,v=1-u;if(3*v*v*u*.75+3*v*u*u+u*u*u<p)lo=u;else hi=u}const u=lo,v=1-u;return 3*v*v*u*.22+3*v*u*u*.25+u*u*u}
-function playRevealNow(f,revealed,ms=420){{const q=document.querySelector('.active-study>.study-stage>.question');if(!q)return;for(const el of document.querySelectorAll('.active-study [data-pin]')){el.dataset.pin='0';el.style.transform='';el.classList.remove('stuck')}const ease='cubic-bezier(.22,.75,.25,1)',D=f.type==='basic'?540:460;
+// 누르면 바로 (user 2026-12-26 '답 공개 버튼 누르면 공개될 때까지 약간의 딜레이가 있는 거 같은데'): the answer used to wait for the question and the photo to move first (60–190ms, then a
+// slow fade: half visible ~0.25s after the press). Nothing new waits any more: the answer, the explanation and the buttons start to show in the first frame that moves, and the moves are shorter.
+function playRevealNow(f,revealed,ms=320){{const q=document.querySelector('.active-study>.study-stage>.question');if(!q)return;for(const el of document.querySelectorAll('.active-study [data-pin]')){el.dataset.pin='0';el.style.transform='';el.classList.remove('stuck')}const ease='cubic-bezier(.22,.75,.25,1)',D=f.type==='basic'?380:340;
  // 사진 구조 맞히기 (user 2026-12-18): the photo fills the card before the answer; revealing shrinks it smoothly (FLIP from its old box) and the
  // answer rises into the freed space below; 다시 풀기 plays it backwards (the photo grows back).
  if(f.type==='image'){freeCard(q);q._fitText?.();const fr=q.querySelector('.study-question-body .zoom-frame'),img=fr?.querySelector('img'),row=q.querySelector('.img-answer-row'),D2=ms;
@@ -921,20 +923,25 @@ function playRevealNow(f,revealed,ms=420){{const q=document.querySelector('.acti
   // instead of fading in where it will end while the rest is still on its way there.
   const run=[],go=(el,k,o)=>{const a=el.animate(k,{easing:ease,...o});run.push(a);return a},tall=scrollBoxes(q).filter(e=>e.scrollHeight>e.clientHeight+2),long=tall.length>0,mid=r=>r.x+r.w/2;
   const qp=q.querySelector('.study-question-body>:is(.prompt,.sq-q)'),qr=qp?.getBoundingClientRect(),n=img&&f.imgC&&!img.style.transform&&!fr.classList.contains('is-zoomed')?imgContent(img):null;let lead=null;
-  if(qr&&f.qbox){const dx=mid(f.qbox)-(qr.left+qr.width/2),dy=f.qbox.y-qr.top;lead={dx,dy:f.qbox.y+f.qbox.h-qr.bottom};if(Math.abs(dx)+Math.abs(dy)>=1)go(qp,[{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:D2})}
+  // Photo, question, answer from top to bottom and no room under the question yet: the question goes up ahead of the photo (Q) and the answer, already in its final place, shows as soon as it is clear of it.
+  const Q=110,rr=revealed?row?.getBoundingClientRect():null,room0=rr?Math.max(0,Math.min(...[q,b].filter(e=>e&&getComputedStyle(e).overflowY!=='visible').map(e=>e.getBoundingClientRect().top+e.clientTop+e.clientHeight))-rr.bottom):0,
+    qdy=rr&&qr&&f.qbox?f.qbox.y+f.qbox.h-qr.bottom:0,packed=!!(rr&&n&&qr&&f.qbox&&!tall.length&&qr.top>=n.y+n.h-2&&qr.bottom<=rr.top+2&&qdy>room0&&f.qbox.y+f.qbox.h>rr.top);
+  if(qr&&f.qbox){const dx=mid(f.qbox)-(qr.left+qr.width/2),dy=f.qbox.y-qr.top;lead={dx,dy:f.qbox.y+f.qbox.h-qr.bottom};if(Math.abs(dx)+Math.abs(dy)>=1)go(qp,[{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:packed?Q:D2})}
   if(n){const k=f.imgC.w/n.w,dx=mid(f.imgC)-mid(n),dy=f.imgC.y+f.imgC.h/2-(n.y+n.h/2);if(!lead||qr.top<n.y+n.h-2)lead={dx,dy:f.imgC.y+f.imgC.h-n.y-n.h}; /* the answer follows whatever is right above it */
    if(Math.abs(dx)+Math.abs(dy)>1||Math.abs(k-1)>.005){fr.classList.add('img-flip');const a=go(img,[{transform:'translate('+dx+'px,'+dy+'px) scale('+k+')'},{transform:'none'}],{duration:D2}),end=()=>fr.classList.remove('img-flip');a.finished.then(end,end)}}
   const by=lead||{dx:0,dy:0},bk=q.querySelector('.qa-back');
   // The answer photo stays where it is and is uncovered by the question photo's edge as that makes room (covered by it again on 다시 풀기): the two never lie on top of each other.
   const wipe=(r,p)=>{if(!n||!p)return null;const [from,to]=[f.imgC,n],sm=revealed?to:from,side=p.x>=sm.x+sm.w-2,low=!side&&p.y>=sm.y+sm.h-2;if(!side&&!low)return null;const end=z=>side?z.x+z.w:z.y+z.h,cut=z=>end(z)+(side?p.x:p.y)-end(sm)-(side?r.x:r.y);return[from,to].map(z=>({clipPath:side?'inset(0 0 0 '+cut(z)+'px)':'inset('+cut(z)+'px 0 0 0)'}))};
-  if(revealed&&bk){const r=bk.getBoundingClientRect(),w=wipe({x:r.left,y:r.top},imgContent(bk.querySelector('img')));if(w)go(bk,w,{duration:D2});go(bk,[{opacity:0},{opacity:1}],{duration:260,delay:60,easing:'ease-out',fill:'backwards'})} // together with the answer line
+  if(revealed&&bk){const r=bk.getBoundingClientRect(),w=wipe({x:r.left,y:r.top},imgContent(bk.querySelector('img')));if(w)go(bk,w,{duration:D2});go(bk,[{opacity:0},{opacity:1}],{duration:140,easing:'ease-out'})} // together with the answer line
   if(!revealed)for(const o of f.backPics||[]){const g=new Image();g.src=o.src;g.className='reveal-ghost';g.alt='';g.setAttribute('aria-hidden','true');Object.assign(g.style,{position:'fixed',left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px',maxWidth:'none',maxHeight:'none',margin:'0',zIndex:'4',pointerEvents:'none'});document.body.append(g);const w=wipe(o,o);if(w)g.animate(w,{duration:D2,easing:ease,fill:'forwards'});const a=g.animate([{opacity:1},{opacity:0}],{duration:160,easing:'ease-out',fill:'forwards'});a.finished.then(()=>g.remove(),()=>g.remove())}
   // The answer rises with the block above it, but never from under the card's bottom edge: there its letters were cut and seemed to grow for 0.2s (19px → 36px high,
-  // user 2026-12-26 '애니 중간에 답 글씨 크기가 바뀌는 거 같은데'). It waits at the edge, whole and still unseen, and shows once the block above has made room.
-  if(revealed&&row){const dy=long?0:Math.max(by.dy,10),floor=Math.min(...[q,b].filter(e=>e&&getComputedStyle(e).overflowY!=='visible').map(e=>e.getBoundingClientRect().top+e.clientTop+e.clientHeight)),
-    room=Math.max(0,Math.min(dy,floor-row.getBoundingClientRect().bottom)),stop=dy>0?1-room/dy:0,at=(k,y)=>({transform:'translate('+by.dx*k+'px,'+y+'px)'}),
-    delay=Math.max(60,Math.min(190,D2*easeTime(dy>0?1-(room+8)/dy:0)));
-   for(const el of row.children){go(el,[{offset:0,...at(1,room)},...(stop>0&&stop<1?[{offset:stop,...at(1-stop,room)}]:[]),{offset:1,transform:'none'}],{duration:D2});go(el,[{opacity:0},{opacity:1}],{duration:240,delay,easing:'ease-out',fill:'backwards'})}}
+  // user 2026-12-26 '애니 중간에 답 글씨 크기가 바뀌는 거 같은데'). Under a photo there is no such room at the start: the answer stands at its final height from the first frame (sideways it goes with the block)
+  // and the shrinking photo is cut at the answer's top edge, so it shows at once and nothing lies over it.
+  if(revealed&&row){const dy=long?0:Math.max(by.dy,10),under=packed||n&&fr&&f.imgC.y+f.imgC.h>rr.top&&n.y+n.h<=rr.top+2&&(!f.qbox||f.qbox.y+f.qbox.h<=rr.top),room=Math.min(dy,room0),stop=dy>0?1-room/dy:0,at=(k,y)=>({transform:'translate('+by.dx*k+'px,'+y+'px)'}),
+    fast={duration:130,easing:'ease-out',...(packed&&{delay:Math.round(Q*easeTime(1-Math.max(0,rr.top-qr.bottom)/qdy)),fill:'backwards'})};
+   if(under){const c={clipPath:'inset(-9999px -9999px '+(fr.getBoundingClientRect().bottom-(packed?qr.top:rr.top))+'px -9999px)'};go(fr,[c,c],{duration:D2})}
+   for(const el of row.children){if(under)go(el,[at(1,0),{transform:'none'}],{duration:packed?Q:D2});else go(el,[{offset:0,...at(1,room)},...(stop>0&&stop<1?[{offset:stop,...at(1-stop,room)}]:[]),{offset:1,transform:'none'}],{duration:D2});go(el,[{opacity:0},{opacity:1}],fast)}}
+  const pics=revealed&&!f.imgC?b?.querySelectorAll(':scope>img,:scope>.zoom-frame')||[]:[];for(const e of pics)go(e,[{opacity:0},{opacity:1}],{duration:150,delay:40,easing:'ease-in',fill:'backwards'}); /* the answer is a photo and the question had none: it stood there at once with the question still sliding across it */
   if(!revealed&&f.imgRow?.box){const o=f.imgRow.box,g=f.imgRow.node;g.setAttribute('aria-hidden','true');g.inert=true;g.classList.add('reveal-ghost');Object.assign(g.style,{position:'fixed',left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px',margin:'0',zIndex:'5',pointerEvents:'none',boxSizing:'border-box'});document.body.append(g);
    const a=g.animate([{opacity:1,transform:'none'},{opacity:0,offset:.45},{opacity:0,transform:'translate('+(-by.dx)+'px,'+Math.max(-by.dy,10)+'px)'}],{duration:D2,easing:ease,fill:'forwards'});a.finished.then(()=>g.remove(),()=>g.remove())}
   if(run.length)stillCard(q,run,tall);
@@ -944,8 +951,8 @@ function playRevealNow(f,revealed,ms=420){{const q=document.querySelector('.acti
  q._fitText?.(); /* size the text for the new layout first: the kept (pre-grading) size can overflow the narrower column and wrongly pick the calm mode */
  const scrolled=f.overflow||overflowing(q);
  // phones / narrow windows: the page itself scrolls and the layout reflows top-to-bottom, so moving pieces around looks chaotic — keep it calm: the card settles in place and new parts ease in
- if(innerWidth<=850||scrolled){const fade=(el,from,delay,dur=300)=>el?.animate?.([{opacity:0,transform:from},{opacity:1,transform:'none'}],{duration:dur,delay,easing:ease,fill:'backwards'});
-  q.animate?.([{opacity:.55},{opacity:1}],{duration:220,easing:'ease-out'});
+ if(innerWidth<=850||scrolled){const fade=(el,from,delay,dur=200)=>el?.animate?.([{opacity:0,transform:from},{opacity:1,transform:'none'}],{duration:dur,delay,easing:ease,fill:'backwards'});
+  q.animate?.([{opacity:.7},{opacity:1}],{duration:150,easing:'ease-out'});
   if(f.type==='basic'&&!revealed){ // 다시 풀기: the reveal played backwards (user 2026-12-13) — explanation, then answer leave first, the small question fades as the big one comes back, head and photo glide home
    const gone=(o,dur,delay,to)=>{if(!o?.node)return null;const g=inertGhost(o.node);g.classList.add('reveal-ghost');Object.assign(g.style,{position:'fixed',left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px',margin:'0',zIndex:'40',pointerEvents:'none',boxSizing:'border-box'});document.body.append(g);const a=g.animate([{opacity:1,transform:'none'},{opacity:0,transform:to}],{duration:dur,delay,easing:ease,fill:'both'});a.onfinish=a.oncancel=()=>g.remove();return g};
    const ans=gone(f.parts.flashans,260,90,'translateY(12px) scale(.98)');ans?.querySelector('.flash-exp')?.animate?.([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(6px)'}],{duration:180,easing:ease,fill:'forwards'});
@@ -955,14 +962,14 @@ function playRevealNow(f,revealed,ms=420){{const q=document.querySelector('.acti
    {const im=q.querySelector('.study-question-body>img'),o=f.parts.fphoto;if(im?.animate&&o){const r=im.getBoundingClientRect();if(r.width){const k=o.w/r.width,from='translate('+(o.x-r.left)+'px,'+(o.y-r.top)+'px) scale('+k+')';im.style.transformOrigin='top left';im.animate([{transform:from},{transform:from,offset:.3},{transform:'none'}],{duration:600,easing:ease})}}} // the photo grows back from its small answer-time size, after the answer has gone
    fade(q.querySelector('.prompt'),'translateY(-8px) scale(.96)',320,320);return}
   if(f.type==='basic'){ // the block re-centres when the answer comes in: the head row and photo slide from where they were (no jump), then the question, answer and explanation ease in
-   const slideY=(el,o)=>{if(!el?.animate||!o)return;const dy=o.y-el.getBoundingClientRect().top;if(Math.abs(dy)>1)el.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:340,easing:ease})};
+   const slideY=(el,o)=>{if(!el?.animate||!o)return;const dy=o.y-el.getBoundingClientRect().top;if(Math.abs(dy)>1)el.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:260,easing:ease})};
    slideY(q.querySelector('.study-question-body>.row.between'),f.parts.head);slideY(q.querySelector('.study-question-body>img'),f.parts.fphoto);
-   fade(q.querySelector(revealed?'.flash-q':'.prompt'),'translateY('+(f.prompt?Math.max(-40,Math.min(40,Math.round(f.prompt.y-(q.querySelector(revealed?'.flash-q':'.prompt')?.getBoundingClientRect().top||f.prompt.y)))):6)+'px)',90,300);fade(q.querySelector('.flash-answer'),'translateY(12px)',200);fade(q.querySelector('.flash-exp'),'translateY(6px)',320,260)} // photo first, then the question, the answer, its explanation
+   fade(q.querySelector(revealed?'.flash-q':'.prompt'),'translateY('+(f.prompt?Math.max(-40,Math.min(40,Math.round(f.prompt.y-(q.querySelector(revealed?'.flash-q':'.prompt')?.getBoundingClientRect().top||f.prompt.y)))):6)+'px)',0,220);fade(q.querySelector('.flash-answer'),'translateY(12px)',0);fade(q.querySelector('.flash-exp'),'translateY(6px)',40)} // the question, the answer and its explanation together
   // choices still glide to their new size inside the (scrolling) column, instead of jumping (on a phone they are pushed down by the explanations under them)
-  if(f.type==='mcq'&&(innerWidth<=850?f.photoLayout===!!q.querySelector('.photo-mcq-layout'):!f.photoLayout&&!q.querySelector('.photo-mcq-layout')))q.querySelectorAll('.choice[data-index]').forEach(el=>morphChoice(el,f.choices[el.dataset.index],innerWidth<=850?300:420,ease,{clamp:true}));
-  const sided=f.type==='mcq'&&innerWidth>850&&(revealed&&!f.parts.sideans?sideIn(q,420,ease):(!revealed&&f.parts.sideans&&!q.querySelector(':scope>.answer')&&sideWide()?(sideOut(f.parts.sideans,420,ease),true):false));
-  for(const sel of ['.answer','.mcq-edit-hint','.photo-fold']){const el=q.querySelector(sel);if(el&&!(sided&&sel==='.answer'))fade(el,'translateY(8px)',sel==='.answer'?110:40)}
-  if(revealed)fade(document.querySelector('.study-dock .study-feedback'),'translateY(4px)',60,220);return}
+  if(f.type==='mcq'&&(innerWidth<=850?f.photoLayout===!!q.querySelector('.photo-mcq-layout'):!f.photoLayout&&!q.querySelector('.photo-mcq-layout')))q.querySelectorAll('.choice[data-index]').forEach(el=>morphChoice(el,f.choices[el.dataset.index],innerWidth<=850?240:320,ease,{clamp:true}));
+  const sided=f.type==='mcq'&&innerWidth>850&&(revealed&&!f.parts.sideans?sideIn(q,320,ease):(!revealed&&f.parts.sideans&&!q.querySelector(':scope>.answer')&&sideWide()?(sideOut(f.parts.sideans,320,ease),true):false));
+  for(const sel of ['.answer','.mcq-edit-hint','.photo-fold']){const el=q.querySelector(sel);if(el&&!(sided&&sel==='.answer'))fade(el,'translateY(8px)',0)}
+  if(revealed)fade(document.querySelector('.study-dock .study-feedback'),'translateY(4px)',0,140);return}
  // the columns open up (nothing cut at their edges) but keep the width their scrollbar gutter leaves: without it everything grew ~15px and snapped back at the end
  for(const e of q.querySelectorAll('.study-question-body,.photo-mcq-options,.photo-mcq-media')){const cs=getComputedStyle(e);e.style.setProperty('--flip-pad',parseFloat(cs.paddingRight)+e.offsetWidth-e.clientWidth-parseFloat(cs.borderLeftWidth)-parseFloat(cs.borderRightWidth)+'px')}
  q.classList.add('flipping');setTimeout(()=>q.classList.remove('flipping'),1500); // normally ends with the last piece (playReveal)
@@ -971,7 +978,7 @@ function playRevealNow(f,revealed,ms=420){{const q=document.querySelector('.acti
   const end=to?{transform:'translate('+(to.left-o.x)+'px,'+(to.top-o.y)+'px) scale('+Math.max(.05,to.width/o.w)+','+Math.max(.05,to.height/o.h)+')',opacity:0}:{transform:'translateY(6px) scale(.97)',opacity:0};
   const a=g.animate([{transform:'none',opacity:1},end],{duration:to?D:dur,easing:ease,fill:'forwards'});a.onfinish=a.oncancel=()=>g.remove();return g};
  // the photo folds up into its bar: cut from below while it fades, never squeezed (the letters in it went flat)
- const foldPhoto=(o,to)=>{const g=ghost(o);if(!g)return;for(const a of g.getAnimations()){a.onfinish=a.oncancel=null;a.cancel()}g.animate([{clipPath:'inset(0 0 0 0 round 12px)',transform:'none'},{clipPath:'inset(0 0 '+Math.max(0,o.h-to.height)+'px 0 round 12px)',transform:'translateY('+(to.top-o.y)+'px)'}],{duration:D,easing:ease,fill:'forwards'});const a=g.animate([{opacity:1},{opacity:0}],{duration:160,easing:'ease-in',fill:'forwards'});a.onfinish=a.oncancel=()=>g.remove()};
+ const foldPhoto=(o,to)=>{const g=ghost(o);if(!g)return;for(const a of g.getAnimations()){a.onfinish=a.oncancel=null;a.cancel()}g.animate([{clipPath:'inset(0 0 0 0 round 12px)',transform:'none'},{clipPath:'inset(0 0 '+Math.max(0,o.h-to.height)+'px 0 round 12px)',transform:'translateY('+(to.top-o.y)+'px)'}],{duration:D,easing:ease,fill:'forwards'});const a=g.animate([{opacity:1},{opacity:0}],{duration:90,easing:'ease-out',fill:'forwards'});a.onfinish=a.oncancel=()=>g.remove()};
  // question text: flashcards cross-fade between the big and small question along one path (block centres stay aligned); other types glide/resize
  const target=f.type==='basic'?q.querySelector(revealed?'.flash-q':'.prompt'):q.querySelector('.prompt');
  const morph=f.type==='mcq'&&!f.photoLayout&&!q.querySelector('.photo-mcq-layout')&&q.querySelector('.choice[data-index]');
@@ -992,19 +999,19 @@ function playRevealNow(f,revealed,ms=420){{const q=document.querySelector('.acti
    const side=revealed&&sideWide()?q.querySelector(':scope.has-side-answer>.answer')?.getBoundingClientRect():null;
    for(const o of [f.prompt,f.fold,...Object.values(f.choices)]){if(!o?.node)continue;const g=inertGhost(o.node);g.classList.add('reveal-ghost');Object.assign(g.style,{position:'fixed',left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px',margin:'0',zIndex:'40',pointerEvents:'none',boxSizing:'border-box'});document.body.append(g);
     if(side?.width){const cut=x=>'inset(0 '+(o.x+o.w-x+18)+'px 0 0)';g.animate([{clipPath:cut(side.right)},{clipPath:cut(side.left)}],{duration:D,easing:ease,fill:'forwards'})}
-    const a=g.animate([{opacity:1},{opacity:0}],{duration:120,easing:'ease-out',fill:'forwards'});a.onfinish=a.oncancel=()=>g.remove()}
-   target?.animate?.([{opacity:0},{opacity:1}],{duration:200,delay:110,easing:'ease-out',fill:'backwards'});
-   q.querySelectorAll('.choice[data-index]').forEach((el,k)=>el.animate?.([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:240,delay:150+k*18,easing:ease,fill:'backwards'}))}
+    const a=g.animate([{opacity:1},{opacity:0}],{duration:80,easing:'ease-out',fill:'forwards'});a.onfinish=a.oncancel=()=>g.remove()}
+   target?.animate?.([{opacity:0},{opacity:1}],{duration:130,delay:40,easing:'ease-out',fill:'backwards'});
+   q.querySelectorAll('.choice[data-index]').forEach((el,k)=>el.animate?.([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:170,delay:40+k*8,easing:ease,fill:'backwards'}))}
   else{const slide=el=>{const o=el===target?f.prompt:f.choices[el.dataset.index];if(!o||!el.animate)return;const r=el.getBoundingClientRect(),dx=o.x-r.left,dy=o.y-r.top;if(Math.abs(dx)+Math.abs(dy)>1)el.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:D,easing:ease})};if(target)slide(target);q.querySelectorAll('.choice[data-index]').forEach(slide)}}
- const fade=(el,from,delay)=>el?.animate?.([{opacity:0,transform:from},{opacity:1,transform:'none'}],{duration:360,delay,easing:ease,fill:'backwards'});
+ const fade=(el,from,delay)=>el?.animate?.([{opacity:0,transform:from},{opacity:1,transform:'none'}],{duration:200,delay,easing:ease,fill:'backwards'});
  const sided=f.type==='mcq'&&(revealed&&!f.parts.sideans?sideIn(q,D,ease):!revealed&&f.parts.sideans&&!q.querySelector(':scope>.answer')&&sideWide()?(sideOut(f.parts.sideans,D,ease),true):false);
- const ENTER={flashans:['translateY(14px) scale(.98)',Math.round(D*.6)],sideans:['translateX(24px)',D-160],bodyans:['translateY(8px)',170],hint:['translateY(-4px)',60],count:['translateY(-4px)',120],labs:['translateY(-4px)',140],photo:['scale(.96)',120],fphoto:['scale(.96)',80]};
+ const ENTER={flashans:['translateY(14px) scale(.98)',40],sideans:['translateX(24px)',0],bodyans:['translateY(8px)',0],hint:['translateY(-4px)',0],count:['translateY(-4px)',0],labs:['translateY(-4px)',0],photo:['scale(.96)',40],fphoto:['scale(.96)',20]};
  for(const [k,sel] of REVEAL_PARTS){if(sided&&k==='sideans')continue;const o=f.parts[k],found=q.querySelector(sel),el=found&&!found.closest('details:not([open])')&&found.getBoundingClientRect().width?found:null; // hidden (e.g. inside the closed photo fold) counts as gone
   if(o&&k==='photo'&&!el){const fold=q.querySelector('.photo-fold:not([open]) summary');if(fold){foldPhoto(o,fold.getBoundingClientRect());continue}}
   if(!o&&el&&k==='photo'&&f.fold){const r=el.getBoundingClientRect(),cut=Math.max(0,r.height-f.fold.h),from={clipPath:'inset(0 0 '+cut+'px 0 round 12px)',transform:'translateY('+(f.fold.y-r.top)+'px)'};el.animate?.([from,{clipPath:'inset(0 0 0 0 round 12px)',transform:'none'}],{duration:D,easing:ease});el.animate?.([{opacity:0},{opacity:0,offset:.2},{opacity:1,offset:.6},{opacity:1}],{duration:D});continue}
   if(o&&el)glide(el,o,{scale:k==='photo'||k==='fphoto',yOnly:k==='head'});else if(o)ghost(o);else if(el&&ENTER[k]){if(ENTER[k][0]==='grow'){const h=el.getBoundingClientRect().height;el.animate?.([{height:'0px',opacity:0,overflow:'hidden'},{height:h+'px',opacity:1,overflow:'hidden'}],{duration:280,easing:ease})}else fade(el,...ENTER[k])}}
- if(f.type==='basic'&&revealed)fade(q.querySelector('.flash-exp'),'translateY(6px)',Math.round(D*.6)+140); // the explanation last, after its answer
- fade(q.querySelector('.photo-fold'),'translateY(-4px)',f.parts.photo?200:60);if(revealed)fade(document.querySelector('.study-dock .study-feedback'),'translateY(6px)',f.type==='basic'?D*.6:D-60)}}
+ if(f.type==='basic'&&revealed)fade(q.querySelector('.flash-exp'),'translateY(6px)',70); // the explanation right after its answer
+ fade(q.querySelector('.photo-fold'),'translateY(-4px)',f.parts.photo?60:0);if(revealed)fade(document.querySelector('.study-dock .study-feedback'),'translateY(6px)',0)}}
 export async function studyAction(ctx,d,b,e){
  const s=ctx.session,c=current(ctx),a=d.action;if(!s||!a.startsWith('study-')&&!a.startsWith('cloze-'))return false;
  // 자동 이동: the second click of a double click lands on a choice of the card that has only just come in under the pointer — it must not answer a card nobody has read.
@@ -1014,7 +1021,7 @@ export async function studyAction(ctx,d,b,e){
  // Taps on the leaving card do nothing; 정답 보기 is meant for the card coming in, so it waits for it.
  if(sliding||slidePending){
   if(['study-choice','study-rate','study-retry-card','cloze-one'].includes(a))return true;
-  if(['study-submit','study-reveal','cloze-all'].includes(a)){if(waitingTaps.has(a))return true;waitingTaps.add(a);try{while(sliding||slidePending)await new Promise(ok=>setTimeout(ok,30))}finally{waitingTaps.delete(a)}return ctx.session===s&&ctx.route==='study'?studyAction(ctx,d,b,e):true}}
+  if(['study-submit','study-reveal','cloze-all'].includes(a)){if(waitingTaps.has(a))return true;waitingTaps.add(a);try{while(sliding||slidePending)await new Promise(ok=>setTimeout(ok,8))}finally{waitingTaps.delete(a)}return ctx.session===s&&ctx.route==='study'?studyAction(ctx,d,b,e):true}}
  // the step past the last card grades the exam: with empty answers left it asks first (every way there: button, key, ›, swipe, 자동 이동)
  if(!s.busy&&!d.sure&&(a==='study-skip'||a==='study-next'&&s.rating)){const empty=examEnd(ctx,s);
   if(empty&&a==='study-skip'&&justArrived(s)){arrived.t=performance.now();return true} // still tapping
@@ -1040,7 +1047,7 @@ export async function studyAction(ctx,d,b,e){
  if(a==='study-opts'){ctx.studyOptsOpen=!ctx.studyOptsOpen;const root=document.querySelector('.active-study'),bar=root?.querySelector(':scope>.study-options'),open=ctx.studyOptsOpen;document.querySelector('.study-opts-toggle')?.setAttribute('aria-expanded',String(open));
   // closing keeps the bar's own look until it has folded up (it used to drop its styles first and flash at the top, user 2026-12-19)
   if(open)placeOpts();if(!bar||!motionOK()){root?.classList.toggle('opts-open',open);return true}bar.getAnimations().forEach(x=>x.cancel());
-  if(open){root.classList.add('opts-open');bar.animate([{clipPath:'inset(0 0 100% 0 round 14px)',opacity:.6},{clipPath:'inset(0 0 0 0 round 14px)',opacity:1}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});[...bar.children].forEach((el,k)=>el.animate([{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],{duration:200,delay:40+k*25,fill:'backwards',easing:'ease-out'}));return true}
+  if(open){root.classList.add('opts-open');bar.animate([{clipPath:'inset(0 0 100% 0 round 14px)',opacity:.6},{clipPath:'inset(0 0 0 0 round 14px)',opacity:1}],{duration:190,easing:'cubic-bezier(.2,.8,.2,1)'});[...bar.children].forEach((el,k)=>el.animate([{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],{duration:150,delay:k*12,fill:'backwards',easing:'ease-out'}));return true}
   bar.animate([{clipPath:'inset(0 0 0 0 round 14px)',opacity:1},{clipPath:'inset(0 0 100% 0 round 14px)',opacity:.5}],{duration:180,easing:'cubic-bezier(.4,0,.6,1)',fill:'forwards'}).finished.then(x=>{if(!ctx.studyOptsOpen)document.querySelector('.active-study')?.classList.remove('opts-open');x.cancel()},()=>{});return true} // phone: the study switches live behind 三 (user 2026-12-12)
  if(a==='study-zoom-stem'){openStemViewer(Number(d.index)||0);return true}
  if(a==='study-batch-only'){const root=document.querySelector('.batch-review'),only=batchOnly.get(s)===d.only?'':d.only;batchOnly.set(s,only);for(const k of ['wrong','blank'])root?.classList.toggle('only-'+k,only===k);for(const x of root?.querySelectorAll('.batch-pick')||[])x.setAttribute('aria-pressed',String(x.dataset.only===only));return true} // no redraw: rows and questions are only hidden
@@ -1247,7 +1254,7 @@ export async function studyKey(ctx,e){
  e.preventDefault();flipKey=action==='next'||action==='previous';if(handlingKey||s.busy){queuedKey={key:e.key,code:e.code,shiftKey:e.shiftKey,target:typing&&target.dataset.card===c.id?target:document.body,t:performance.now(),preventDefault(){}};return} /* pressed while the last step is still saving: keep it and run it right after, instead of dropping it (felt like a stutter) */handlingKey=true;
  try{
  if(action==='explain'){const root=document.querySelector('.active-study>.study-stage:not(.swipe-peek-stage)')||document,sp=root.querySelector('.sx-split');if(sp&&sp.offsetParent){sideFold();return}const d=root.querySelector('details.exp-drop');if(d){setExpDrop(d,!(d.open&&!d.dataset.closing));return}const t=root.querySelector('[data-action="study-exp-toggle"]');if(t)await studyAction(ctx,t.dataset,t,e);return}
- if(action==='star'){await ctx.mutate(state=>{const card=state.cards.find(x=>x.id===c.id);if(card)card.star=!card.star});return}
+ if(action==='star'){ctx.flipStar?.(c.id);ctx.mutate(state=>{const card=state.cards.find(x=>x.id===c.id);if(card)card.star=!card.star}).catch(err=>{if(ctx.route==='study')ctx.draw();ctx.fail?.(err)});return} // not awaited: the next key does not wait for the save
  const button=selector=>document.querySelector(selector);
  let b=action==='choice'?document.querySelectorAll('.active-study>.study-stage:not(.swipe-peek-stage) .choice')[num-1]:action==='edit'?button('[data-action="study-edit"]:not(:disabled)'):action==='remove'?button('[data-action="study-delete"]:not(:disabled)'):action==='reveal'?button('[data-action="study-reveal"]')||button('.study-batch-next')||button('[data-action="study-submit"]:not(:disabled)')||button('[data-action="cloze-all"]')||button('[data-action="study-retry-card"]'):action==='next'?button('[data-action="study-next"]:not(:disabled)')||button('[data-action="study-skip"]'):action==='previous'?button('[data-action="study-prev"]:not(:disabled)'):button('[data-action="study-rate"][data-rating="'+action+'"]:not(:disabled)');
  if(b)await studyAction(ctx,b.dataset,b,e)
@@ -1265,25 +1272,25 @@ function listTargets(){const list=document.querySelector('.jump-list');if(!list)
 function stripGhost(c){const g=document.createElement('div');g.className='strip-ghost';g.setAttribute('aria-hidden','true');g.textContent=c.i+1;Object.assign(g.style,{left:c.r.left+'px',top:c.r.top+'px',width:c.r.width+'px',height:c.r.height+'px',background:c.bg});document.body.append(g);return g}
 const box=(r,extra={})=>({left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',...extra});
 async function unfoldStrip(cells){
- await new Promise(r=>requestAnimationFrame(r));const layer=document.querySelector('.jump-layer'),panel=layer?.querySelector('.jump-panel'),targets=listTargets();if(!panel||!targets)return;
+ const layer=document.querySelector('.jump-layer'),panel=layer?.querySelector('.jump-panel'),targets=listTargets();if(!panel||!targets)return;
  const phone=innerWidth<=850,ease='cubic-bezier(.22,.8,.24,1)',from=phone?'translateY(48px)':'translateX(40px)';
  {const bd=layer.querySelector('.jump-backdrop');if(bd)bd.animate([{opacity:0},{opacity:getComputedStyle(bd).opacity}],{duration:260,easing:'ease-out'})}
- const pa=panel.animate([{transform:from,opacity:0},{transform:'none',opacity:1}],{duration:340,easing:ease});
+ const pa=panel.animate([{transform:from,opacity:0},{transform:'none',opacity:1}],{duration:240,easing:ease});
  let k=0;const jobs=[pa.finished.catch(()=>{})];
- for(const c of cells.slice(0,160)){const t=targets.get(c.i);if(!t)continue;const g=stripGhost(c),delay=Math.min(k++*9,220);
-  const an=g.animate([box(c.r,{borderRadius:'4px',opacity:Number(c.op)||1,color:'rgba(255,255,255,1)'}),box(t.r,{borderRadius:'14px',opacity:t.inside?.55:0,color:'rgba(255,255,255,0)',offset:.82}),box(t.r,{borderRadius:'14px',opacity:0,color:'rgba(255,255,255,0)'})],{duration:520,delay,easing:ease,fill:'both'});
+ for(const c of cells.slice(0,160)){const t=targets.get(c.i);if(!t)continue;const g=stripGhost(c),delay=Math.min(k++*4,90);
+  const an=g.animate([box(c.r,{borderRadius:'4px',opacity:Number(c.op)||1,color:'rgba(255,255,255,1)'}),box(t.r,{borderRadius:'14px',opacity:t.inside?.55:0,color:'rgba(255,255,255,0)',offset:.82}),box(t.r,{borderRadius:'14px',opacity:0,color:'rgba(255,255,255,0)'})],{duration:380,delay,easing:ease,fill:'both'});
   an.onfinish=an.oncancel=()=>g.remove();jobs.push(an.finished.catch(()=>{}));
-  if(t.inside)t.el.animate([{opacity:0,transform:'translateX(-10px)'},{opacity:1,transform:'none'}],{duration:260,delay:delay+300,easing:ease,fill:'backwards'})}
+  if(t.inside)t.el.animate([{opacity:0,transform:'translateX(-10px)'},{opacity:1,transform:'none'}],{duration:180,delay:delay+60,easing:ease,fill:'backwards'})}
  await Promise.race([Promise.all(jobs),new Promise(r=>setTimeout(r,1000))])}
 async function foldStrip(cells){
  const layer=document.querySelector('.jump-layer'),panel=layer?.querySelector('.jump-panel'),targets=listTargets();if(!panel||!targets)return;
  const phone=innerWidth<=850,ease='cubic-bezier(.4,0,.2,1)',to=phone?'translateY(48px)':'translateX(40px)';
  const jobs=[];let k=0;
- for(const c of cells.slice(0,160)){const t=targets.get(c.i);if(!t)continue;const g=stripGhost(c),delay=Math.min(k++*7,160);
-  const an=g.animate([box(t.r,{borderRadius:'14px',opacity:t.inside?.5:0,color:'rgba(255,255,255,0)'}),box(c.r,{borderRadius:'4px',opacity:1,color:'rgba(255,255,255,1)',offset:.85}),box(c.r,{borderRadius:'4px',opacity:0,color:'rgba(255,255,255,1)'})],{duration:440,delay,easing:'cubic-bezier(.22,.8,.24,1)',fill:'both'});
+ for(const c of cells.slice(0,160)){const t=targets.get(c.i);if(!t)continue;const g=stripGhost(c),delay=Math.min(k++*4,80);
+  const an=g.animate([box(t.r,{borderRadius:'14px',opacity:t.inside?.5:0,color:'rgba(255,255,255,0)'}),box(c.r,{borderRadius:'4px',opacity:1,color:'rgba(255,255,255,1)',offset:.85}),box(c.r,{borderRadius:'4px',opacity:0,color:'rgba(255,255,255,1)'})],{duration:320,delay,easing:'cubic-bezier(.22,.8,.24,1)',fill:'both'});
   an.onfinish=an.oncancel=()=>g.remove();jobs.push(an.finished.catch(()=>{}))}
  {const bd=layer.querySelector('.jump-backdrop');if(bd)bd.animate([{opacity:getComputedStyle(bd).opacity},{opacity:0}],{duration:240,easing:ease,fill:'forwards'})}
- await panel.animate([{transform:'none',opacity:1},{transform:to,opacity:0}],{duration:240,easing:ease,fill:'forwards'}).finished.catch(()=>{});
+ await panel.animate([{transform:'none',opacity:1},{transform:to,opacity:0}],{duration:170,easing:ease,fill:'forwards'}).finished.catch(()=>{});
  layer.style.pointerEvents='none';return Promise.race([Promise.all(jobs),new Promise(r=>setTimeout(r,120))])}
 function jumpPanel(ctx,s){
  const shortType={basic:'주관',image:'사진',mcq:'객관',text:'주관',cloze:'빈칸',occlusion:'가림'},resumeAt=Number.isInteger(s.furthest)&&s.furthest<s.ids.length?s.furthest:s.i,exam=new Map(s.batchGraded?[]:examCards(ctx,s).map(x=>[x.cid,x.given])),byId=new Map(ctx.state.cards.map(c=>[c.id,c])); // an exam not graded yet: which questions have an answer
@@ -1374,7 +1381,7 @@ function saveSoon(ctx){clearTimeout(holdFlush);const t=Date.now();if(!holdSince|
 let slideChain=Promise.resolve(),slidePending=0;
 function queueSlide(ctx,dir,action,opts={}){if(slidePending>=2)return Promise.resolve(true); // at most the running slide + one more: when the taps stop, the cards stop right there (user 2026-12-13 '누른 만큼 전부 다 갚지 말고')
  const quick=slidePending>0||sliding;slidePending++;
- const run=slideChain.then(async()=>{const s=ctx.session;if(!s||ctx.route!=='study'||s.complete)return true;const ok=await ctx.__slide?.(dir,action,{...opts,dur:opts.dur??(quick?250:360)});if(!ok&&ctx.session===s)await studyAction(ctx,opts.hold?{action,hold:'1'}:{action});return true}).finally(()=>{slidePending--});
+ const run=slideChain.then(async()=>{const s=ctx.session;if(!s||ctx.route!=='study'||s.complete)return true;const ok=await ctx.__slide?.(dir,action,{...opts,dur:opts.dur??(quick?190:250)});if(!ok&&ctx.session===s)await studyAction(ctx,opts.hold?{action,hold:'1'}:{action});return true}).finally(()=>{slidePending--});
  slideChain=run.catch(()=>{});return run}const holding=()=>document.documentElement.classList.contains('study-holding');
 function stopHold(){clearTimeout(holdTimer);holdTimer=0;holdDir=0;document.documentElement.classList.remove('study-holding')}
 // A run only goes on while the press is really still there (user 2026-12-18 '버튼 누르다 카드들이 멈추지 않고 넘어가'): a lost
@@ -1520,7 +1527,7 @@ const w=wrap.getBoundingClientRect(),qr=q.getBoundingClientRect(),own=q.offsetPa
  const reset=animate=>{q.classList.remove('swiping');if(animate){const t='transform .3s cubic-bezier(.2,.9,.3,1.12)';q.style.transition=t;show(0,t);const p=peek;setTimeout(()=>{q.style.transition='';if(p&&Object.values(built).some(b=>b.el===p))p.style.visibility='hidden';else p?.remove();if(peek===p){peek=null;peekDir=0}},280)}else{q.style.transform='';peek?.remove();peek=null;peekDir=0}};
  // the phone ‹ › buttons play the same two-card slide a finger swipe does (user 2026-12-13 '화살표로 넘길 때도 손가락으로 넘기는 것처럼')
  ctx.swipeTo=(dir,action,opts)=>queueSlide(ctx,dir,action,opts);
- ctx.__slide=(dir,action,{dur=360,hold=false}={})=>new Promise(done=>{const s=ctx.session;if(!s||st||sliding||!q.isConnected||dir>0&&(examEnd(ctx,s)?.length||examEnd(ctx,s)&&justArrived(s))){done(false);return}placePeek(dir);if(!peek){done(false);return}
+ ctx.__slide=(dir,action,{dur=250,hold=false}={})=>new Promise(done=>{const s=ctx.session;if(!s||st||sliding||!q.isConnected||dir>0&&(examEnd(ctx,s)?.length||examEnd(ctx,s)&&justArrived(s))){done(false);return}placePeek(dir);if(!peek){done(false);return}
   sliding=true;const w=q.offsetWidth;q.classList.add('swiping');q.style.transition='';show(0);peek.getBoundingClientRect();const t='transform '+dur+'ms cubic-bezier(.33,.75,.25,1)';q.style.transition=t;show(-dir*(w+GAP),t);
   setTimeout(async()=>{await whenIdle(s);handOver();ctx.swipeIn='peek';studyAction(ctx,hold?{action,hold:'1'}:{action}).catch(ctx.fail).finally(()=>{sliding=false;ctx.swipeIn=0;if(q.isConnected)reset(false);else{peek?.remove();peek=null}done(true)})},dur+10)});
  q.addEventListener('touchstart',e=>{const s=ctx.session;st=e.touches.length===1&&e.touches[0].clientX>=20/* the very edge is the phone's own 뒤로 swipe (2026-12-25) */&&s&&!sliding&&!e.target.closest('input,textarea,[contenteditable=true],.study-arrow,.av-slot,.zoom-frame.is-zoomed')&&!sideScroller(e.target,q)?{x:e.touches[0].clientX,y:e.touches[0].clientY,t:performance.now(),axis:'',dx:0}:null},{passive:true});
@@ -1531,7 +1538,7 @@ const w=wrap.getBoundingClientRect(),qr=q.getBoundingClientRect(),own=q.offsetPa
   const fast=Math.abs(dx)>34&&Math.abs(dx)/dt>.45,go=e.type==='touchend'&&peek&&(Math.abs(dx)>=Math.min(110,w*.28)||fast)&&s&&ctx.route==='study'&&!blocked();
   if(!go){reset(true);return}
   if(dx<0&&examEnd(ctx,s)?.length){reset(true);studyAction(ctx,{action:s.rating?'study-next':'study-skip'}).catch(ctx.fail);return} // it will ask: the card springs back instead of leaving
-  const dir=dx<0?1:-1,v=Math.abs(dx)/Math.max(dt,1),ms=Math.round(Math.max(150,Math.min(280,(w+GAP-Math.abs(dx))/Math.max(v,.9)))),t='transform '+ms+'ms cubic-bezier(.25,.8,.3,1)';q.style.transition=t;show(-dir*(w+GAP),t); // a quick flick finishes quickly, so the next card is ready for the next flick
+  const dir=dx<0?1:-1,v=Math.abs(dx)/Math.max(dt,1),ms=Math.round(Math.max(130,Math.min(220,(w+GAP-Math.abs(dx))/Math.max(v,.9)))),t='transform '+ms+'ms cubic-bezier(.25,.8,.3,1)';q.style.transition=t;show(-dir*(w+GAP),t); // a quick flick finishes quickly, so the next card is ready for the next flick
   sliding=true;setTimeout(async()=>{await whenIdle(s);handOver();ctx.swipeIn='peek';studyAction(ctx,{action:dir>0?(s.rating?'study-next':'study-skip'):'study-prev'}).catch(ctx.fail).finally(()=>{sliding=false;ctx.swipeIn=0;if(q.isConnected)reset(false);else{peek?.remove();peek=null}})},ms+5)};
  q.addEventListener('touchend',end,{passive:true});q.addEventListener('touchcancel',end,{passive:true})}
 export function bindStudyPanel(ctx){
