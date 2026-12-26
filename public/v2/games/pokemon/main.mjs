@@ -117,8 +117,7 @@ import { dayPart, setClockHour, skyOf } from './engine/clock.mjs';
 import { askSwitchLine, battleItemPlan, openingEvents } from './engine/battle.mjs';
 import { meetOptions } from './engine/trainers.mjs';
 import { nextMeeting } from './engine/adventure.mjs';
-import { finishBattle, runSpeedMode, speedHoldReason, storyHoldReason } from './engine/speed.mjs';
-import { renderBattleResult } from './ui/battle_result.mjs';
+import { runSpeedMode } from './engine/speed.mjs';
 import { createStageUI } from './ui/stage.mjs';
 import { pickFlyMon } from './ui/pt_fly.mjs';
 import { createSafariFeature } from './ui/safari.mjs';
@@ -176,7 +175,6 @@ import {
   renderArrivalChoices,
   renderJourneyLog,
   renderSaveChoiceModal,
-  renderSpeedConfirm,
   renderShop,
   renderSprayExpireModal,
   renderSprayPickerModal,
@@ -225,14 +223,19 @@ const DEV_HISTORY_MAX = 30;
 const SPEED_MAX_TURNS = 200;
 const SPEED_RETRY_MS = 250;
 const SPEED_EVO_MS = 1600; // an evolution of a speed run closes by itself: the next card's points must not wait for a tap
-const SPEED_ON_MSG = '스피드 모드를 켰어요. 이제 배틀은 결과만 보여 줘요.';
-/** Why speed mode stopped in front of the story: it goes on with the points it kept once the player did this. */
-const SPEED_STORY_HOLD = Object.freeze({
-  story: '이야기를 읽으면 이어서 싸워요',
-  visit: '갈 곳을 고르면 이어서 싸워요',
-  errand: '여기서 할 일을 마치면 이어서 싸워요',
+const SPEED_WATCH_MAX = 3; // turns behind the cards: with more points waiting they are played out unseen
+const SPEED_NEWS_MAX = 3;
+const SPEED_ON_MSG = '스피드 모드를 켰어요. 카드로 포인트를 얻을 때마다 모험이 저절로 나아가요.';
+/** Why speed mode waits. The points stay in the wallet; it goes on with the next ones earned. */
+const SPEED_HOLD = Object.freeze({
+  errand: '여기서 할 일을 마치면 이어서 나아가요',
   need_starter: '파트너 포켓몬을 골라 주세요',
   need_answer: '{professor}의 질문에 답해 주세요',
+  need_choice: '이 선택은 직접 해 주세요',
+  legendary: '여기 포켓몬은 직접 만나 보세요',
+  no_party: '싸울 수 있는 포켓몬이 없어요',
+  side_place: '이야기는 게이트 밖에서 이어져요',
+  story_complete: '이야기를 모두 마쳤어요',
 });
 const GOT_LINE_MAX = 44; // characters in two lines of the event box at 320px
 const LOW_POINTS_MSG = '학습 포인트가 모자라요. 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
@@ -290,6 +293,7 @@ export async function mount(host, api) {
   let pendingSpeedBudget = 0;
   let speedTimer = null;
   let speedIdleReason = '';
+  const speedNews = []; // event lines of the run going on
   let battleSubView = 'root'; // root | moves | bag | party | target (who gets `battleItem`)
   let battleItem = '';
   let bagTab = 'balls';
@@ -340,11 +344,11 @@ export async function mount(host, api) {
     }
   };
   // Event lines (item found, badge, heal, evolution…) go to the dialogue box; a tap / key moves on.
-  // Speed mode plays by itself: there they become short alerts.
+  // Speed mode plays by itself: there they are told together when the run is over (`tellSpeedRun`).
   const announce = (text, { item = '', icon = '', stay = false } = {}) => {
     if (!text || disposed) return;
     if (speedRunning) {
-      toast(text);
+      speedNews.push(String(text));
       return;
     }
     try {
@@ -821,7 +825,7 @@ export async function mount(host, api) {
         devMode: devOn(),
         speedMode: save.speedMode === true,
         devNoWild: devOn() && rs.devNoWild === true,
-        guideHidden: rs.guideHidden === true,
+        guideOn: rs.guideOn === true,
         guide: whiteoutMode ? '지친 포켓몬들을 쉬게 해 주세요' : (featureOf(rs.activeBattle) || viewOwner())?.guideKo?.(rs) || journeyGuide(db, rs, summary),
       });
     });
@@ -1098,6 +1102,7 @@ export async function mount(host, api) {
       nextAction: getStageNextAction(db, rs),
       canAdvance: summary.phase === 'complete' || summary.phase === 'boss' || summary.phase === 'wildBoss',
       devMode: devOn(),
+      guideOn: rs.guideOn === true,
       moreTrainers: ['town', 'route', 'postgame'].includes(mode) || (mode === 'story' && !busy) ? trainers.more(rs) : null,
       onMoreTrainers: trainers.meetNext,
       onWhy: toast,
@@ -1203,8 +1208,9 @@ export async function mount(host, api) {
           : `${flyTown.nameKo}에 도착했어요. 마을을 둘러보거나 바로 길을 떠날 수 있어요.`),
         gates,
         onTravelGate: (id) => (exits.some((g) => g.to === id) ? handleTravelGate(id) : handleDevJump(id)),
-        showNext: true,
-        nextLabel: '원래 위치로',
+        // A League challenge is not walked away from: only there the way back is a button of its own.
+        showNext: !gates.some((g) => g.unlocked !== false),
+        nextLabel: `${withJosa(String(getStage(db, rs.stageId)?.locationKo || '').split(' · ')[0], '으로', '로')} 돌아가기`,
       });
       return;
     }
@@ -1567,6 +1573,18 @@ export async function mount(host, api) {
   /** The town the player stands in: flown to, or the one of the current stage. */
   const townHere = (rs) => (rs.currentFlyId ? townForFly(rs.currentFlyId) : getTownForStage(world(), rs.stageId));
 
+  /** The story waits in the very town flown to: the player lands in the middle of it, not beside it. */
+  function landOnStory(rs, flyId) {
+    const at = (id) => world().stageToMapId[id] === flyId && !rs.completedStages.includes(id) && getTownForStage(world(), id);
+    if (devOn()) return false;
+    if (at(rs.stageId)) {
+      landHere(db, rs);
+      return true;
+    }
+    const left = Object.keys(rs.stageProgressMemo || {}).find(at);
+    return Boolean(left) && travelToVisitedStage(db, world(), rs, left).ok;
+  }
+
   /** Coming into a town: at home Mom looks after the party right away (a scene waiting there does it itself). */
   function greetAtHome(rs) {
     momSays = !rs.currentFlyId && getStageProgressSummary(db, rs).lines ? '' : arriveHome(db, world(), rs, townHere(rs));
@@ -1753,7 +1771,7 @@ export async function mount(host, api) {
     if (backdrop) stageUI.setBackdrop(backdrop);
     stageUI.showSpeaker({ sprite: tr.sprite || '', nameKo: trainerLabel(tr), text: line });
     stageUI.setPlaying(true);
-    const heard = save.speedMode === true || await stageUI.holdForReading(line);
+    const heard = await stageUI.holdForReading(line);
     busy = false;
     return heard && !disposed;
   }
@@ -1915,10 +1933,7 @@ export async function mount(host, api) {
       const vs = vsWanted
         ? { nameKo: tr.nameKo, titleKo: tr.titleKo || '', sprite: tr.sprite, ...(vsMeta || {}) }
         : null;
-      const hold = speedHoldReason(db, rs, prebuilt || { ...opts, enemySide: { team: [opts.wildMon] } });
-      if (hold && save.speedMode === true) toast(`스피드 모드여도 ${hold}.`);
-      const skips = () => save.speedMode === true && !hold;
-      if (vs?.nameKo && vs?.sprite && !skips()) {
+      if (vs?.nameKo && vs?.sprite) {
         // `다음 ▶` answers the cut-in, which waits for a click.
         stageUI.setPlaying(true);
         const go = await stageUI.playVsBanner(vs);
@@ -1931,11 +1946,6 @@ export async function mount(host, api) {
         devMode: devOn(),
       });
       if (opts.meet) battle.meet = opts.meet;
-      if (skips()) {
-        busy = false;
-        await handleBattleAction({ type: 'skip' });
-        return;
-      }
       // A trainer's own words were heard on the road / in the gym already: the battle opens with the challenge.
       const introLine = introText
         || (opts.kind === 'wildBoss'
@@ -1962,7 +1972,6 @@ export async function mount(host, api) {
     }
     updateHeader();
     renderControlsForCurrent('battle');
-    if (!disposed) skipLiveBattle(); // switched on during the intro lines
   }
 
   async function handleNext() {
@@ -2428,7 +2437,7 @@ export async function mount(host, api) {
   }
 
   /** End of a facility battle: the feature takes the result, the story never hears of it. */
-  async function concludeFeatureBattle(feature, res, rs, battle, result = null) {
+  async function concludeFeatureBattle(feature, res, rs, battle) {
     queueExpFollowUps(res, rs);
     rs.activeBattle = null;
     battleSubView = 'root';
@@ -2440,15 +2449,13 @@ export async function mount(host, api) {
     await persist();
     updateHeader();
     busy = false;
-    const goOn = () => processPostBattleQueue(() => {
+    processPostBattleQueue(() => {
       if (!feature.resumeView?.(res.outcome, battle)) renderCurrentView();
     });
-    if (result) showBattleResult(result, goOn);
-    else goOn();
   }
 
   /** Shared victory tail: EXP follow-ups (move learn / evolution), story advance, rewards. */
-  async function concludeBattleWin(res, rs, turns = 1, result = null) {
+  async function concludeBattleWin(res, rs, turns = 1) {
     queueExpFollowUps(res, rs);
     rs.activeBattle = null;
     battleSubView = 'root';
@@ -2462,7 +2469,7 @@ export async function mount(host, api) {
     await persist();
     updateHeader();
     busy = false;
-    const goOn = () => processPostBattleQueue(() => {
+    processPostBattleQueue(() => {
       if (adv.unlocked?.hallOfFame) {
         showHallOfFame(rs);
         return;
@@ -2472,29 +2479,6 @@ export async function mount(host, api) {
         if (!disposed && !modalOpen && !busy) renderCurrentView({ instant: true });
       });
     });
-    if (result) showBattleResult(result, goOn);
-    else goOn();
-  }
-
-  /** Speed mode: the one screen of a skipped battle. The story goes on once it is tapped away. */
-  function showBattleResult(result, onDone) {
-    openModal(renderBattleResult(db, result, {
-      party: getRegionState().party,
-      onClose: () => {
-        closeModal();
-        onDone?.();
-      },
-    }));
-  }
-
-  /** Speed mode with a battle on screen: the rest of it is skipped (unless it has to be fought by hand). */
-  function skipLiveBattle({ tell = false } = {}) {
-    const rs = getRegionState();
-    const battle = rs.activeBattle;
-    if (busy || disposed || save.speedMode !== true || !battle || battle.outcome) return;
-    const hold = speedHoldReason(db, rs, battle);
-    if (!hold) handleBattleAction({ type: 'skip' });
-    else if (tell) toast(`스피드 모드여도 ${hold}.`);
   }
 
   /** Dev mode: wins the battle in progress — or the one waiting on this screen — instantly, for 0 P. */
@@ -2714,22 +2698,6 @@ export async function mount(host, api) {
     );
   }
 
-  /** What the result screen of a skipped battle tells (the whole battle, also when it was joined half-way). */
-  function battleResult(battle, res) {
-    const caught = (res.events || []).find((ev) => ev.type === 'caught')?.value || null;
-    const turns = battle.turn || 1;
-    return {
-      outcome: res.outcome,
-      trainer: battle.enemyTrainer,
-      foe: battle.enemySide.team[battle.enemySide.activeIdx],
-      turns,
-      points: devOn() ? 0 : turns,
-      money: res.outcome === 'win' ? (battle.prizeMoney || 0) + (battle.coins || 0) : 0,
-      gains: battle.expGains || [],
-      caught,
-    };
-  }
-
   async function handleBattleAction(uiAction) {
     if (busy || disposed) return;
     const rs = getRegionState();
@@ -2738,9 +2706,7 @@ export async function mount(host, api) {
 
     // Map battle_controls.mjs action shape -> battle.mjs stepBattle action shape
     let engineAction;
-    if (uiAction.type === 'skip') {
-      engineAction = null;
-    } else if (uiAction.type === 'move') {
+    if (uiAction.type === 'move') {
       engineAction = { type: 'move', moveIdx: uiAction.index ?? uiAction.moveIdx ?? 0 };
     } else if (uiAction.type === 'switch') {
       engineAction = { type: 'switch', partyIdx: uiAction.index ?? uiAction.partyIdx ?? 0 };
@@ -2773,10 +2739,7 @@ export async function mount(host, api) {
       engineAction = uiAction;
     }
 
-    // Speed mode: no turn is played out. A flight attempt is the player's own and stays one turn.
-    const speedAtStart = save.speedMode === true;
-    const skipping = !engineAction || (speedAtStart && engineAction.type !== 'run' && !speedHoldReason(db, rs, battle));
-    const costsPoint = Boolean(engineAction) && !devOn() && engineAction.type !== 'run' && !battle.forcedSwitch && !battle.askSwitch;
+    const costsPoint = !devOn() && engineAction.type !== 'run' && !battle.forcedSwitch && !battle.askSwitch;
     const bal = api?.points?.balance?.() ?? 0;
     if (costsPoint && bal < 1) {
       lowPointsMsg = LOW_POINTS_MSG;
@@ -2790,16 +2753,14 @@ export async function mount(host, api) {
     lowPointsMsg = '';
     // The bag, the moves and the party board close at once: the turn plays over the four commands.
     const chosenFrom = battleSubView;
-    if (engineAction && !skipping) {
-      battleSubView = 'root';
-      renderControlsForCurrent('battle');
-    }
+    battleSubView = 'root';
+    renderControlsForCurrent('battle');
 
     try {
       const feature = featureOf(battle);
-      let res = !engineAction ? { battle, events: [], outcome: null, turnCost: 0 } : feature?.step
+      const res = feature?.step
         ? feature.step(battle, engineAction)
-        : stepBattle(db, battle, engineAction, feature?.battleState?.(rs) || rs, { devMode: devOn(), askSwitch: !skipping && rs.askSwitchOff !== true });
+        : stepBattle(db, battle, engineAction, feature?.battleState?.(rs) || rs, { devMode: devOn(), askSwitch: rs.askSwitchOff !== true });
       if (feature) rs.activeBattle = res.outcome ? null : battle;
       const invalid = Boolean(res.events?.[0]?.invalid);
       if (!invalid && uiAction.type === 'item') rs.recentBattleItem = engineAction.itemSlug;
@@ -2829,42 +2790,18 @@ export async function mount(host, api) {
         rs.pointsSpent = (rs.pointsSpent || 0) + res.turnCost;
       }
 
-      let result = null; // the result screen of a skipped battle
-      let played = true;
-      if (skipping) {
-        let stop = 'done';
-        if (!res.outcome) {
-          speedRunning = true; // the header waits for the final numbers
-          try {
-            const run = finishBattle(db, rs, battle, api, { devMode: devOn() });
-            stop = run.reason;
-            if (run.res) res = run.res;
-          } finally {
-            speedRunning = false;
-          }
-        }
-        if (res.outcome) result = battleResult(battle, res);
-        else {
-          if (stop === 'budget') lowPointsMsg = LOW_POINTS_MSG;
-          else toast('승부가 길어지고 있어요. 여기부터는 직접 이어서 싸워 주세요.');
-          battleSubView = battle.forcedSwitch ? 'party' : 'root';
-          lastBattleText = battlePromptText(battle);
-          stageUI.showBattle(db, toViewBattle(battle), rs.playerGender || 'male');
-        }
-      } else {
-        played = await stageUI.playBattleEvents(db, toViewBattle(battle), res.events || [], {
-          onText: (t) => { lastBattleText = t; },
-        });
-      }
+      const played = await stageUI.playBattleEvents(db, toViewBattle(battle), res.events || [], {
+        onText: (t) => { lastBattleText = t; },
+      });
 
       if (res.outcome && res.outcome !== 'ran') countBattles();
       if (feature && res.outcome && (res.outcome !== 'lose' || feature.ownsLoss)) {
-        await concludeFeatureBattle(feature, res, rs, battle, result);
+        await concludeFeatureBattle(feature, res, rs, battle);
         return;
       }
 
       if (res.outcome === 'win' || res.outcome === 'caught') {
-        await concludeBattleWin(res, rs, battle.turn || 1, result);
+        await concludeBattleWin(res, rs, battle.turn || 1);
         return;
       }
 
@@ -2877,7 +2814,6 @@ export async function mount(host, api) {
         await persist();
         busy = false;
         renderCurrentView();
-        if (result) showBattleResult(result);
         return;
       }
 
@@ -2902,7 +2838,6 @@ export async function mount(host, api) {
         await persist();
         busy = false;
         renderCurrentView();
-        if (result) showBattleResult(result);
         return;
       }
 
@@ -2912,7 +2847,6 @@ export async function mount(host, api) {
       updateHeader();
       busy = false;
       renderControlsForCurrent('battle');
-      if (!speedAtStart) skipLiveBattle(); // switched on while this turn was playing
     } catch (err) {
       busy = false;
       console.error('pokemon battle error', err);
@@ -3108,7 +3042,7 @@ export async function mount(host, api) {
               toast(landed.reason);
               return;
             }
-            if (!road) rs.currentFlyId = res.flyId;
+            if (!road && !landOnStory(rs, res.flyId)) rs.currentFlyId = res.flyId;
             const arrivedKo = withJosa(road ? road.nameKo : res.locationKo, '으로', '로');
             stageUI.dropEventsElsewhere(placeKey());
             greetAtHome(rs);
@@ -3304,9 +3238,10 @@ export async function mount(host, api) {
     }
   }
 
-  /** Queues points for speed mode; they are played as soon as nothing else is going on. */
+  /** Speed mode: points just earned become the next turns, as soon as nothing else is going on. What was saved up stays. */
   function queueSpeedRun(points) {
     pendingSpeedBudget += points;
+    if (speedRunning) stageUI.cancelAnimations(); // the turn on screen makes way for the next one
     // Deferred by a tick: on an account switch the wallet changes just before this game is unmounted.
     scheduleSpeedRun(0);
   }
@@ -3324,32 +3259,30 @@ export async function mount(host, api) {
     speedTimer = null;
   }
 
-  const storyHoldKo = (reason) => (SPEED_STORY_HOLD[reason] || '').replace('{professor}', professorKo(db));
+  /** The reason is told once, not after every card. The points wait with the player. */
+  function speedWaits(why) {
+    if (speedIdleReason !== why) toast(`스피드 모드가 기다리고 있어요 · ${why}`);
+    speedIdleReason = why;
+  }
 
   async function drainSpeedQueue() {
     if (disposed || paused || pendingSpeedBudget <= 0) return;
-    if (save.speedMode !== true) {
+    if (save.speedMode !== true || !save.currentRegion) {
       pendingSpeedBudget = 0;
       return;
     }
-    if (busy || speedRunning || modalOpen) {
+    if (busy || advancing || speedRunning || modalOpen) {
       scheduleSpeedRun(SPEED_RETRY_MS);
       return;
     }
-    const held = featureOf(getRegionState().activeBattle) ? '지금 배틀은 직접 마쳐 주세요'
-      : features.map((f) => f.blocksSpeed?.(getRegionState())).find(Boolean);
+    const rs = getRegionState();
+    const live = rs.activeBattle && !rs.activeBattle.outcome ? rs.activeBattle : null;
+    // A facility with turns of its own is finished by hand; the points earned meanwhile stay in the wallet.
+    const held = (featureOf(live)?.step || featureOf(live)?.ownsLoss ? '지금 배틀은 직접 마쳐 주세요' : '')
+      || features.map((f) => f.blocksSpeed?.(rs)).find(Boolean) || (!live && viewOwner() ? '하던 일을 마치면 이어서 나아가요' : '');
     if (held) {
-      // The points stay in the wallet; speed mode goes on with the next ones after the facility.
       pendingSpeedBudget = 0;
-      if (speedIdleReason !== held) toast(`스피드 모드가 기다리고 있어요 · ${held}`);
-      speedIdleReason = held;
-      return;
-    }
-    const story = storyHoldKo(storyHoldReason(db, getRegionState()));
-    if (story) {
-      // The points wait with the player; the next screen after the story starts the run again.
-      if (speedIdleReason !== story) toast(`스피드 모드가 기다리고 있어요 · ${story}`);
-      speedIdleReason = story;
+      speedWaits(held);
       return;
     }
     const budget = pendingSpeedBudget;
@@ -3360,20 +3293,33 @@ export async function mount(host, api) {
       pushDevHistory('스피드');
       resetTransientView();
       busy = true;
-      const rs = getRegionState();
-      delete rs.currentFlyId;
+      landHere(db, rs);
+      // The turns of the battle on screen are watched; whatever comes after it is only there when the run ends.
+      let watched = budget <= SPEED_WATCH_MAX ? live : null;
       result = await runSpeedMode(db, rs, api, {
         budget,
         devMode: devOn(),
         world: world(),
         maxTurns: Math.max(SPEED_MAX_TURNS, budget),
+        onTurn: async (battle, res) => {
+          if (battle !== watched || disposed || paused) return;
+          saveBehind(); // the point is spent: what it bought is kept, whatever happens to this screen
+          updateHeader();
+          renderControlsForCurrent('battle');
+          const seen = await stageUI.playBattleEvents(db, toViewBattle(battle), res.events || [], { onText: (t) => { lastBattleText = t; } });
+          if (!seen) watched = null;
+        },
+        onSpecialEnd: (battle, res) => {
+          featureOf(battle)?.afterBattle?.(res.outcome, battle, res);
+          showUnlockedToasts(settleRuleStages(db, rs, world()));
+        },
       });
-      countBattles((result.wins || 0) + (result.reason === 'whiteout' ? 1 : 0));
-      if (SPEED_STORY_HOLD[result.reason]) pendingSpeedBudget += budget - (devOn() ? result.turns : result.spent);
+      countBattles(result.wins + result.losses);
     } catch (err) {
       console.error('pokemon speed mode error', err);
       toast('스피드 모드에서 문제가 생겨 멈췄어요.');
     }
+    if (result) tellSpeedRun(result);
     try {
       await persist();
     } finally {
@@ -3382,8 +3328,8 @@ export async function mount(host, api) {
     }
     if (disposed) return;
     battleSubView = getRegionState().activeBattle?.forcedSwitch ? 'party' : 'root';
+    lastBattleText = '';
     if (!paused) renderCurrentView({ instant: true });
-    if (result) showSpeedResult(result);
     for (const evo of result?.evolved || []) {
       pendingPostBattleQueue.push({ kind: 'evolved', mon: evo.before, toKey: evo.toKey, autoMs: SPEED_EVO_MS });
     }
@@ -3391,29 +3337,37 @@ export async function mount(host, api) {
       const mon = getRegionState().party.find(m => m.uid === uid);
       if (mon) pendingPostBattleQueue.push({ kind: 'evo', mon, context });
     }
-    if (pendingPostBattleQueue.length) processPostBattleQueue(() => renderCurrentView({ instant: true }));
-    scheduleSpeedRun(0);
+    const goOn = () => {
+      if (result?.hallOfFame) showHallOfFame(getRegionState());
+      else scheduleSpeedRun(0);
+    };
+    if (pendingPostBattleQueue.length) {
+      processPostBattleQueue(() => {
+        renderCurrentView({ instant: true });
+        goOn();
+      });
+    } else goOn();
   }
 
-  function showSpeedResult(res) {
-    // Waiting at the same spot (starter choice, end of story): say it once, not after every card.
-    const story = storyHoldKo(res.reason);
-    if (!res.progressed && speedIdleReason === (story || res.reason)) return;
-    speedIdleReason = story || (res.progressed ? '' : res.reason);
-    const note = story ? ` · ${story}` : {
-      whiteout: ' · 모두 쓰러져 쉬고 왔어요',
-      story_complete: ' · 이야기를 모두 마쳤어요',
-      side_place: ' · 이야기는 게이트 밖에서 이어져요',
-      legendary: ' · 여기 포켓몬은 직접 만나 보세요',
-    }[res.reason] || '';
-    if (res.paidKo) announce(res.paidKo);
-    for (const msg of res.gifts || []) announce(msg);
-    toast(`${res.summary}${res.hallOfFame ? (getRegionState()?.hallOfFame?.length > 1 ? ' · 전당 등록!' : ` · ${textOf(db, 'clearKo')}!`) : ''}${note}`);
+  /** What happened between two cards, in one alert: nothing of it waits for a tap. */
+  function tellSpeedRun(res) {
+    if (res.pointsSpent || res.turns) speedIdleReason = '';
+    const nameOf = (uid) => getRegionState().party.find((m) => m.uid === uid)?.nickname || '포켓몬';
+    for (const got of res.unlocks) showUnlockedToasts({ ...got, fly: null });
+    const news = [
+      res.losses ? `모두 쓰러져 포켓몬센터에서 쉬고 왔어요.${res.paidKo ? ` ${res.paidKo}` : ''}` : res.heals ? '포켓몬센터에 들러 모두 건강해졌어요!' : '',
+      ...speedNews.splice(0),
+      ...res.learned.map(({ uid, slug }) => `${withJosa(nameOf(uid), '은', '는')} 새로 ${withJosa(db.moves[slug]?.nameKo || slug, '을', '를')} 배웠다!`),
+      ...res.hatched.map(({ nameKo }) => `알이 부화해서 ${withJosa(nameKo, '이', '가')} 태어났다!`),
+      res.trainKo ? `${res.trainKo}에서 단련한 뒤 다시 도전해요.` : '',
+    ].filter(Boolean).slice(0, SPEED_NEWS_MAX);
+    const why = res.holdKo || (SPEED_HOLD[res.reason] || '').replace('{professor}', professorKo(db));
+    if (why && speedIdleReason !== why) news.push(`스피드 모드가 기다리고 있어요 · ${why}`);
+    if (why) speedIdleReason = why;
+    if (news.length) toast(news.join(' '));
   }
 
   async function setSpeedMode(on) {
-    // A VS cut-in is part of the battle: speed mode goes straight past it.
-    if (on && busy && stageUI.hasPendingOverlay()) stageUI.dismissOverlay();
     save.speedMode = on;
     speedIdleReason = '';
     if (!on) {
@@ -3424,7 +3378,7 @@ export async function mount(host, api) {
     await persist();
   }
 
-  /** Header switch. `want` is the switch position the player asked for (undefined = flip). */
+  /** Header switch. `want` is the switch position the player asked for (undefined = flip). Points already saved up are never touched. */
   async function handleToggleSpeed(want) {
     if (disposed) return;
     const next = typeof want === 'boolean' ? want : save.speedMode !== true;
@@ -3432,36 +3386,8 @@ export async function mount(host, api) {
       updateHeader();
       return;
     }
-    if (!next) {
-      await setSpeedMode(false);
-      toast('스피드 모드를 껐어요.');
-      return;
-    }
-    const points = api?.points?.balance?.() ?? 0;
-    if (points >= 1 && !devOn()) {
-      // The switch stays OFF until one of the two "ON" choices is taken (취소/닫기 = still OFF).
-      updateHeader();
-      openSpeedConfirm(points);
-      return;
-    }
-    await setSpeedMode(true);
-    toast(SPEED_ON_MSG);
-    skipLiveBattle({ tell: true });
-  }
-
-  function openSpeedConfirm(points) {
-    openModal(renderSpeedConfirm(points, {
-      onClose: closeModal,
-      onChoose: async (useAll) => {
-        closeModal();
-        await setSpeedMode(true);
-        if (useAll) queueSpeedRun(points);
-        else {
-          toast(SPEED_ON_MSG);
-          skipLiveBattle({ tell: true });
-        }
-      },
-    }));
+    await setSpeedMode(next);
+    toast(next ? SPEED_ON_MSG : '스피드 모드를 껐어요.');
   }
 
   const stageUI = createStageUI(host, {
@@ -3471,9 +3397,12 @@ export async function mount(host, api) {
     onOpenMenu: (id) => openMenu(id),
     onToggleGuide: () => {
       const rs = getRegionState();
-      rs.guideHidden = !rs.guideHidden;
+      if (rs.guideOn) delete rs.guideOn;
+      else rs.guideOn = true;
+      delete rs.guideHidden; // the fold of older saves
       updateHeader();
-      persist();
+      saveBehind();
+      if (!busy && !modalOpen && !(rs.activeBattle && !rs.activeBattle.outcome)) renderCurrentView({ instant: true });
     },
     onDialogueAdvance: () => { handleDialogueAdvance(); },
   });
@@ -3484,7 +3413,6 @@ export async function mount(host, api) {
     rs: getRegionState,
     townHere,
     devOn,
-    speedOn: () => save.speedMode === true,
     isBusy: () => busy || disposed,
     persist,
     toast,

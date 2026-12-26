@@ -28,7 +28,7 @@ const PRETTY_KO = ['아직은 수수한 모습이다.', '비늘에 조금씩 윤
 export function createPoffinFeature(ctx) {
   const { db } = ctx;
   const saved = () => { ctx.persist(); ctx.updateHeader(); };
-  const quickly = () => Boolean(ctx.speedOn() || globalThis.__pkFastAnim);
+  const quickly = () => Boolean(globalThis.__pkFastAnim);
   const levelKo = (p) => `Lv.${poffinLevel(p)}`;
 
   function shellOf(rs, options) {

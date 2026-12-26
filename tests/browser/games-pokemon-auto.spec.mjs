@@ -1,0 +1,322 @@
+/** Speed mode (one point earned = the next turn, by itself), the guide switch and free walking: nothing is marked unless it is on. */
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
+import { runSpeedMode } from '../../public/v2/games/pokemon/engine/speed.mjs';
+import { registerRegions, useRegion } from '../../public/v2/games/pokemon/engine/region.mjs';
+import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+
+const json = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
+const shared = { pokedex: json('pokedex'), moves: json('moves'), abilities: json('abilities'), items: json('items') };
+const list = json('regions');
+const regions = list.regions || list;
+registerRegions(regions);
+const regionDb = (id) => {
+  const own = json(`${id}_rules`);
+  return { ...shared, region: regions.find((r) => r.id === id), story: json(`${id}_story`), world: json(`${id}_world`),
+    rules: { ...json('rules'), ...own }, regionRules: own, rematches: json(`${id}_rematches`), mapInfo: json(`${id}_map_info`) };
+};
+const sinnoh = regionDb('sinnoh');
+const chainOf = (db) => {
+  const out = [];
+  for (let s = db.story.stages[0]; s; s = story.getStage(db, s.nextStageId)) out.push(s.id);
+  return out;
+};
+const chain = chainOf(sinnoh);
+const now = (rs, db = sinnoh) => story.getStageProgressSummary(db, rs);
+const purse = (n) => {
+  const w = { left: n };
+  w.points = { balance: () => w.left, spend: (c) => { if (c > w.left) return false; w.left -= c; return true; } };
+  return w;
+};
+const TEAM = ['392', '445', '398', '130', '149', '448'];
+const at = (stageId, over = {}, level = 100) => normalizeRegionState({
+  ...createEmptyRegionState('sinnoh'), started: true, playerName: '재효', starterKey: '390', starterSlug: 'chimchar', stageId,
+  badges: sinnoh.rules.badges.map((b) => b.id), hms: sinnoh.rules.hms.map((h) => h.id),
+  completedStages: chain.slice(0, chain.indexOf(stageId)), party: TEAM.map((k) => createMon(sinnoh, k, level)), ...over,
+});
+/** The same dice every time. */
+async function withDice(seed, play) {
+  const real = Math.random;
+  let x = Math.imul(seed, 2654435761) >>> 0 || 1;
+  Math.random = () => {
+    x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0;
+    return x / 4294967296;
+  };
+  try { return await play(); } finally { Math.random = real; }
+}
+
+test('포인트 1점 = 배틀 1턴: 대사·이동은 저절로 지나가고, 언제나 다음 턴을 기다리는 배틀에서 멈춘다', async () => {
+  await withDice(7, async () => {
+    const rs = at('ch04_eterna_forest');
+    let [talks, places] = [0, new Set()];
+    for (let i = 0; i < 120; i += 1) {
+      const w = purse(1);
+      const before = rs.stageId;
+      const run = await runSpeedMode(sinnoh, rs, w, { budget: 1, world: sinnoh.world });
+      expect(run.reason, rs.stageId).toBe('budget');
+      expect([run.pointsSpent, w.left, run.turns + run.heals]).toEqual([1, 0, 1]);
+      if (rs.stageId !== before) places.add(rs.stageId);
+      if (run.wins) talks += 1;
+      // The next point has something to do at once: a turn, or a rest.
+      const waits = rs.activeBattle && !rs.activeBattle.outcome;
+      expect(Boolean(waits) || rs.party.some((m) => m.hp < m.maxHp * 0.5), `${i} ${rs.stageId}`).toBe(true);
+    }
+    expect(talks).toBeGreaterThan(20);
+    expect(places.size).toBeGreaterThan(3);
+  });
+});
+
+test('마지막 포켓몬을 쓰러뜨리는 한 점으로 이야기를 지나 다음 배틀 앞까지 간다', async () => {
+  await withDice(3, async () => {
+    const rs = at('ch04_eterna_forest');
+    const go = () => runSpeedMode(sinnoh, rs, purse(1), { budget: 1, world: sinnoh.world });
+    await go();
+    for (let i = 0; i < 200; i += 1) {
+      const foe = rs.activeBattle;
+      const last = foe?.enemyTrainer && foe.enemySide.team.filter((m) => m.hp > 0).length === 1;
+      const run = await go();
+      if (!last || !run.wins) continue;
+      expect(foe.outcome).toBe('win');
+      expect(rs.activeBattle && rs.activeBattle !== foe && rs.activeBattle.turn).toBe(1);
+      expect(run.pointsSpent).toBe(1);
+      return;
+    }
+    throw new Error('no trainer was beaten');
+  });
+});
+
+test('반이 쓰러지면 1P로 포켓몬센터에 들르고, 그 1P가 없으면 기다린다', async () => {
+  const rs = at('ch04_eterna_forest', { stageProgress: { dialogueIdx: 100, scenes: {} } });
+  for (const m of rs.party.slice(0, 3)) m.hp = 0;
+  const broke = await runSpeedMode(sinnoh, structuredClone(rs), purse(0), { world: sinnoh.world });
+  expect([broke.reason, broke.heals]).toEqual(['budget', 0]);
+  const w = purse(1);
+  const run = await runSpeedMode(sinnoh, rs, w, { budget: 1, world: sinnoh.world });
+  expect([run.heals, run.turns, w.left]).toEqual([1, 0, 0]);
+  expect(rs.party.every((m) => m.hp === m.maxHp)).toBe(true);
+});
+
+test('두 번 연달아 지면 풀숲에서 단련한 뒤 다시 도전하고, 이기면 그친다', async () => {
+  await withDice(11, async () => {
+    const rs = at('ch06_veilstone_gym', {}, 12);
+    const seen = [];
+    for (let i = 0; i < 400 && seen.length < 3; i += 1) {
+      const run = await runSpeedMode(sinnoh, rs, purse(1), { budget: 1, world: sinnoh.world });
+      if (run.losses) seen.push(rs.speedTrain);
+      if (rs.speedTrain?.left && rs.activeBattle && !rs.activeBattle.outcome) {
+        expect(rs.activeBattle.kind).toBe('wild');
+        expect(run.trainKo || rs.speedTrain.losses).toBeTruthy();
+        return;
+      }
+    }
+    throw new Error('never trained');
+  });
+});
+
+test('플레이어가 정할 일 앞에서는 포인트를 쓰지 않고 멈춘다: 이름, 파트너, 되돌릴 수 없는 선택, 이로치', async () => {
+  const fresh = createEmptyRegionState('sinnoh');
+  fresh.started = true;
+  const w = purse(50);
+  const go = (rs, db = sinnoh) => runSpeedMode(db, rs, w, { world: db.world });
+  expect((await go(fresh)).reason).toBe('need_answer');
+  expect(now(fresh).lines[now(fresh).current].ask).toBe('gender');
+  for (let i = 0; i < 6 && now(fresh).phase !== 'starter'; i += 1) {
+    story.answerStoryAsk(sinnoh, fresh, '');
+    await go(fresh);
+  }
+  expect(now(fresh).phase).toBe('starter');
+  expect((await go(fresh)).reason).toBe('need_starter');
+  expect(w.left).toBe(50);
+  // The one answer that decides which legend comes: every other choice of both stories is passed by itself.
+  const deciding = [];
+  for (const db of [sinnoh, regionDb('johto')]) {
+    for (const s of db.story.stages) {
+      for (const line of [...(s.dialogues || []), ...(s.afterDialogues || []), ...Object.values(s.scenes || {}).flat()]) {
+        if (!line.choices) continue;
+        const on = line.choices.filter((c) => typeof c === 'string' || !(c.retry || c.back));
+        expect(on.length, s.id).toBeGreaterThan(0);
+        if (on.some((c) => c.set)) deciding.push(s.id);
+      }
+    }
+  }
+  expect([...new Set(deciding)]).toEqual(['jh08_radio_tower_top']);
+  const shiny = at('ch04_eterna_forest');
+  await runSpeedMode(sinnoh, shiny, purse(1), { budget: 1, world: sinnoh.world });
+  if (shiny.activeBattle.enemyTrainer) shiny.activeBattle.enemyTrainer = null;
+  shiny.activeBattle.kind = 'wild';
+  shiny.activeBattle.enemySide.team[0].shiny = true;
+  const run = await go(shiny);
+  expect([run.reason, run.pointsSpent]).toEqual(['by_hand', 0]);
+  expect(run.holdKo).toContain('이로치');
+});
+
+for (const [id, starter] of [['sinnoh', '390'], ['johto', '158']]) {
+  test(`처음부터 전당까지 카드 점수만으로 이어진다: ${id}`, async () => {
+    test.setTimeout(60000);
+    const db = regionDb(id);
+    useRegion(db);
+    try {
+      await withDice(2, async () => {
+        const rs = createEmptyRegionState(id);
+        rs.started = true;
+        let spent = 0;
+        let still = 0;
+        for (;;) {
+          const run = await runSpeedMode(db, rs, purse(5), { budget: 5, world: db.world });
+          spent += run.pointsSpent;
+          still = run.pointsSpent ? 0 : still + 1;
+          expect(still, `${run.reason} ${rs.stageId}`).toBeLessThan(12);
+          expect(spent, rs.stageId).toBeLessThan(20000);
+          if (run.hallOfFame) break;
+          const { lines, current } = now(rs, db);
+          if (run.reason === 'need_answer') story.answerStoryAsk(db, rs, '');
+          else if (run.reason === 'need_starter') story.pickStarter(db, rs, starter);
+          else if (run.reason === 'need_choice') {
+            story.settleChoice(db, rs, lines[current].choices[0]);
+            story.advanceStage(db, rs, null, { world: db.world });
+          } else if (run.reason === 'by_hand') rs.activeBattle.enemySide.team[0].shiny = false; // met by the player
+          else expect(['budget', 'evolution'], `${run.reason} ${rs.stageId}`).toContain(run.reason);
+        }
+        expect(rs.badges.length).toBe(8);
+        expect(rs.championCleared).toBe(true);
+      });
+    } finally {
+      useRegion(sinnoh);
+    }
+  });
+}
+
+/* ---------------- on screen ---------------- */
+
+async function open(page, rs, { size = { width: 1280, height: 800 }, points = 500, speed = false, fast = true } = {}) {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize(size);
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async ([over, bal, on, quick]) => {
+    window.__pkFastAnim = quick;
+    document.body.innerHTML = '<div class="game-host"></div>';
+    window.__left = bal;
+    const subs = [];
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    await mount(document.querySelector('.game-host'), { store: { key: 'dc-game:pokemon:auto', set() {} }, points: {
+      balance: () => window.__left,
+      spend: (n) => { if (n > window.__left) return false; window.__left -= n; subs.forEach((f) => f(window.__left)); return true; },
+      onChange: (f) => { subs.push(f); return () => {}; },
+    } });
+    window.__earn = (n) => { window.__left += n; subs.forEach((f) => f(window.__left)); };
+    const save = window.__pkDebug.getState();
+    save.currentRegion = 'sinnoh';
+    save.speedMode = on;
+    save.regions.sinnoh = over;
+    await window.__pkDebug.setState(save);
+  }, [rs, points, speed, fast]);
+  const region = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+  const left = () => page.evaluate(() => window.__left);
+  const shot = async (name) => { if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/auto-${name}-${size.width}.png` }); };
+  return { errors, region, left, shot, earn: (n) => page.evaluate((x) => window.__earn(x), n) };
+}
+const BLUE = 'rgb(40, 108, 132)';
+const SIZES = [{ width: 1280, height: 800 }, { width: 402, height: 706 }];
+
+for (const size of SIZES) {
+  test(`가이드 스위치 ${size.width}: 꺼져 있으면 모든 단추가 같은 색이고, 켜면 다음 단추만 파랗다`, async ({ page }) => {
+    const HUB = { dialogueIdx: 100, afterDialogueIdx: 100, rivalDone: true, rewardClaimed: true, scenes: {} };
+    const rs = at('ch03_jubilife_galactic', { stageId: 'ch02_jubilife', completedStages: chain.slice(0, chain.indexOf('ch03_jubilife_galactic')), stageProgress: HUB });
+    const { errors, shot, region } = await open(page, rs, { size });
+    const guide = page.getByRole('switch', { name: '가이드' });
+    const plates = page.locator('.pk-controls-slot .pk-btn:not([aria-disabled="true"]):not(:disabled)');
+    const colours = () => plates.evaluateAll((all) => [...new Set(all.map((n) => getComputedStyle(n).backgroundColor))]);
+    await expect(guide).toHaveAttribute('aria-checked', 'false');
+    await expect(page.locator('.pk-journey-goal')).toBeHidden();
+    expect(await plates.count()).toBeGreaterThan(3);
+    expect(await colours()).toHaveLength(1);
+    expect(await colours()).not.toContain(BLUE);
+    await expect(page.locator('.pk-gate-btn.is-story-next')).toHaveCount(0);
+    expect(await page.locator('[data-pk-gate]').evaluateAll((all) => all.map((n) => n.getAttribute('aria-label')).join())).not.toContain('목적지');
+    await shot('guide-off');
+    await guide.click();
+    await expect(guide).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('.pk-journey-goal')).toBeVisible();
+    await expect(page.locator('.pk-gate-btn.is-story-next')).toHaveCount(1);
+    expect(await page.locator('.pk-gate-btn.is-story-next').evaluate((n) => getComputedStyle(n).backgroundColor)).toBe(BLUE);
+    expect((await region()).guideOn).toBe(true);
+    await shot('guide-on');
+    await guide.click();
+    expect(await colours()).toHaveLength(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test(`스피드 모드 ${size.width}: 켜도 모아 둔 포인트는 그대로고, 얻은 1점만 바로 한 턴이 된다`, async ({ page }) => {
+    const { errors, region, left, earn, shot } = await open(page, at('ch04_eterna_forest'), { size });
+    await page.locator('[data-pk-switch="speed"]').click({ force: true });
+    await expect(page.locator('.pk-alert')).toContainText('저절로');
+    await expect(page.locator('[data-pk-modal]')).toHaveCount(0);
+    await page.waitForTimeout(500);
+    expect(await left()).toBe(500);
+    expect((await region()).activeBattle).toBeFalsy();
+    await earn(1);
+    await expect.poll(left).toBe(500);
+    await expect.poll(async () => (await region()).activeBattle?.turn > 0).toBe(true);
+    await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
+    await shot('speed-battle');
+    // Many cards at once: every one of them is a turn, none of the savings is touched.
+    for (let i = 0; i < 12; i += 1) await earn(1);
+    await expect.poll(left).toBe(500);
+    expect((await region()).pointsSpent).toBe(13);
+    // By hand a battle is played turn by turn, as ever.
+    const turn = (await region()).activeBattle?.turn;
+    if (turn) {
+      await page.locator('.pk-cmd-fight').click();
+      await page.locator('.pk-move-btn:enabled').first().click();
+      await expect.poll(left).toBe(499);
+    }
+    await expect(page.locator('[data-pk-modal="battle-result"]')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('스피드 모드의 한 턴은 옆에서 보이게 움직이고, 다음 카드가 오면 바로 넘어간다', async ({ page }) => {
+  const rs = at('ch04_eterna_forest', {}, 26);
+  await withDice(5, () => runSpeedMode(sinnoh, rs, purse(1), { budget: 1, world: sinnoh.world }));
+  const { region, left, earn, errors } = await open(page, rs, { speed: true, fast: false });
+  await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
+  await earn(1);
+  await expect(page.locator('.pk-dialogue-text')).toContainText(/의 |!/);
+  await expect(page.locator('.pk-next-cover')).toBeVisible();
+  const from = Date.now();
+  for (let i = 0; i < 6; i += 1) await earn(1);
+  await expect.poll(left).toBe(500);
+  await expect.poll(async () => (await region()).pointsSpent, { timeout: 4000 }).toBe((rs.pointsSpent || 0) + 7);
+  expect(Date.now() - from).toBeLessThan(5000);
+  expect(errors).toEqual([]);
+});
+
+test('공중날기 뒤에는 그 마을의 길로 떠난다: 원래 위치로 단추가 없고, 이야기가 기다리는 마을이면 그 자리에 내린다', async ({ page }) => {
+  const rs = at('ch08_celestic_town', { visitedFlyIds: ['JUBILIFE_CITY', 'CELESTIC_TOWN'], currentFlyId: 'JUBILIFE_CITY' });
+  const { errors, region, shot } = await open(page, rs);
+  await expect(page.locator('.pk-header')).toContainText('축복시티');
+  await expect(page.getByText('원래 위치로')).toHaveCount(0);
+  await expect(page.locator('[data-pk-action="next"]')).toHaveCount(0);
+  await shot('flown');
+  await page.locator('.pk-quick-menu button', { hasText: '타운맵' }).click();
+  await page.locator('[data-pk-map-zone="CELESTIC_TOWN"] .pk-tmap-piece').first().click();
+  await expect(page.locator('.pk-header')).toContainText('봉신마을');
+  await expect.poll(async () => (await region()).currentFlyId || '').toBe('');
+  expect((await region()).stageId).toBe('ch08_celestic_town');
+  await expect(page.locator('.pk-ctrl-dialogue')).toBeVisible(); // the talk that waits there
+  expect(errors).toEqual([]);
+});
+
+test('포켓몬리그 도전 중에 날아왔을 때만 리그로 돌아가는 단추가 있다', async ({ page }) => {
+  const { errors, region } = await open(page, at('ch17_e4_bertha', { currentFlyId: 'JUBILIFE_CITY', visitedFlyIds: ['JUBILIFE_CITY'] }));
+  const back = page.locator('[data-pk-action="next"]');
+  await expect(back).toHaveText(/포켓몬리그.*돌아가기/);
+  await back.click();
+  await expect.poll(async () => (await region()).currentFlyId || '').toBe('');
+  expect(errors).toEqual([]);
+});

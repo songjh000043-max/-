@@ -114,7 +114,6 @@ export {
   renderSprayExpireModal,
   renderArrivalChoices,
   renderJourneyLog,
-  renderSpeedConfirm,
 } from './pt_windows.mjs';
 
 // ---------------------------------------------------------------------------

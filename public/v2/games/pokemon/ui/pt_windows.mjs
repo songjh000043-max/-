@@ -395,7 +395,7 @@ export function renderHallOfFameModal(db, regionState, { onContinue, onOpenRegio
 }
 
 // ---------------------------------------------------------------------------
-// Spray, save choice, destinations, speed mode
+// Spray, save choice, destinations
 // ---------------------------------------------------------------------------
 
 /** Spray choice when two or more kinds are in the bag: `repels` = getOwnedRepels(). */
@@ -484,28 +484,6 @@ export function renderArrivalChoices(leads, { onPick, onClose, title = '어디�
         { tail: lead.lockKo || lead.noteKo }]),
       stayLabel ? [stayLabel, { dataset: { pkDestination: 'stay' }, onClick: onStay }] : null,
     ])],
-  }).backdrop;
-}
-
-/** Turning speed mode on while there are points: spend them now, or only the coming ones. */
-export function renderSpeedConfirm(points, { onChoose, onClose }) {
-  const n = points.toLocaleString('ko-KR');
-  return winModal({
-    name: 'speed',
-    title: '스피드 모드',
-    size: 'pk-modal-sm',
-    onClose,
-    bodyChildren: [
-      winSay(null, [
-        el('p', { text: '배틀 과정을 건너뛰고 결과만 보여 줘요. 카드 학습으로 쌓이는 포인트로 이야기도 저절로 나아가요.' }),
-        el('p', { text: `지금 있는 ${n} P도 바로 쓸까요?` }),
-      ]),
-      ptMenu('스피드 모드', [
-        [`전부 사용 (${n} P)`, { dataset: { speed: 'all' }, onClick: () => onChoose(true) }],
-        ['앞으로 쌓이는 포인트만', { dataset: { speed: 'future' }, onClick: () => onChoose(false) }],
-        ['그만두다', { dataset: { speed: 'cancel' }, onClick: onClose }],
-      ]),
-    ],
   }).backdrop;
 }
 

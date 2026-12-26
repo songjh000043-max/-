@@ -326,7 +326,7 @@ export function createStageUI(host, callbacks = {}) {
       label: '스피드',
       variant: 'compact',
       dataAttr: 'speed',
-      title: '배틀 과정을 건너뛰고 결과만 봐요',
+      title: '카드로 포인트를 얻을 때마다 모험이 저절로 나아가요',
       onChange: (next) => callbacks.onToggleSpeed(next),
     })
     : null;
@@ -361,13 +361,15 @@ export function createStageUI(host, callbacks = {}) {
 
   // The bar under the menu: what to do next. Opens the story log.
   const goal = el('strong', { class: 'pk-journey-goal' });
-  // Its arrow rolls it up under the line above, down to a small tab, and back.
+  // Its switch rolls it up under the line above, down to a small tab, and back. Only while it is on are the buttons the story
+  // goes on with coloured (`is-guiding`).
   const guideMain = el('button', {
     type: 'button', class: 'pk-journey-main', onClick: () => onOpenMenu('journey'),
   }, [el('span', { class: 'pk-progress-label' }, ['다음 목표']), goal]);
   const guideToggle = el('button', {
-    type: 'button', class: 'pk-journey-toggle', dataset: { pkGuideToggle: '1' }, onClick: () => foldGuide(() => callbacks.onToggleGuide?.()),
-  }, [el('span', { class: 'pk-journey-toggle-text' }, ['가이드']), el('i', { class: 'pk-journey-arrow', 'aria-hidden': 'true' })]);
+    type: 'button', role: 'switch', class: 'pk-journey-toggle', dataset: { pkGuideToggle: '1' }, 'aria-label': '가이드',
+    title: '켜면 다음에 할 일을 알려 주고 그 단추를 파랗게 칠해요', onClick: () => foldGuide(() => callbacks.onToggleGuide?.()),
+  }, [el('span', { class: 'pk-journey-toggle-text' }, ['가이드']), el('i', { class: 'pk-journey-track', 'aria-hidden': 'true' })]);
   const guide = el('div', { class: 'pk-progress-bar pk-journey', hidden: true }, [guideMain, guideToggle]);
   /** `flip` folds or opens it at once; then it is seen to snap shut (the game follows, `queueFit`) or to drop open. */
   let guideRun = null;
@@ -1736,13 +1738,13 @@ export function createStageUI(host, callbacks = {}) {
 
   function updateHeader(info = {}) {
     if (info.guide !== undefined) {
-      const off = info.guideHidden === true;
+      const off = info.guideOn !== true;
+      root.classList.toggle('is-guiding', !off);
       guide.hidden = !info.guide;
       guide.classList.toggle('is-off', off);
       guideMain.hidden = off && !guide.classList.contains('is-folding'); // still on its way up
       goal.textContent = info.guide;
-      guideToggle.setAttribute('aria-expanded', String(!off));
-      guideToggle.setAttribute('aria-label', off ? '가이드 펼치기' : '가이드 접기');
+      guideToggle.setAttribute('aria-checked', String(!off));
       queueFit();
     }
     if (info.regionName !== undefined) {
