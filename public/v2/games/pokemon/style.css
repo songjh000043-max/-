@@ -2260,6 +2260,13 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   .game-host[data-game="pokemon"] .is-lower .pk-header-right > :not(.pk-header-toggles) { order: 1; flex: none; }
   .game-host[data-game="pokemon"] .is-lower .pk-header-toggles { order: 2; margin-left: 0; min-height: 26px; }
   .game-host[data-game="pokemon"] .is-lower .pk-header .pk-points-pill { min-height: 26px; }
+  .game-host[data-game="pokemon"] .is-lower .pk-location-town { display: none; }
+  /* With the developer switches the name of the place still gets the room of the longest one. */
+  .game-host[data-game="pokemon"] .is-lower .pk-header:has(.pk-dev-ctl) { column-gap: 4px; }
+  .game-host[data-game="pokemon"] .is-lower .pk-header:has(.pk-dev-ctl) .pk-points-pill { padding-inline: 6px; }
+  .game-host[data-game="pokemon"] .is-lower .pk-header:has(.pk-dev-ctl) .pk-header-toggles { gap: 6px; padding: 0 2px 0 5px; }
+  .game-host[data-game="pokemon"] .is-lower .pk-dev-ctl { gap: 2px; padding-left: 5px; }
+  .game-host[data-game="pokemon"] .is-lower .pk-dev-gear { padding: 0 4px; }
   /* Progress bar right under the header, drawn as its second line. */
   .game-host[data-game="pokemon"] .pk-root.is-lower > * { order: 3; }
   .game-host[data-game="pokemon"] .pk-root.is-lower > .pk-header { order: 0; }
@@ -2585,8 +2592,9 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 /* Battle messages have no name row: the same box. A line starts where it stays, on the first of the two lines. */
 .game-host[data-game="pokemon"] .pk-dialogue:not(.is-story) { grid-template-rows: auto; align-content: center; cursor: default; }
 .game-host[data-game="pokemon"] .pk-speaker-tag { grid-area: 1 / 1; align-self: center; min-width: 0; overflow: hidden; color: #1858b0; font-size: 14px; font-weight: 700; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
-.game-host[data-game="pokemon"] .pk-dialogue-text { grid-column: 1 / -1; margin: 0; min-height: calc(var(--dlg-lh) * 2em); font-size: var(--dlg-font); font-weight: 600; line-height: var(--dlg-lh); word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty; }
+.game-host[data-game="pokemon"] .pk-dialogue-text { grid-column: 1 / -1; margin: 0; min-height: calc(var(--dlg-lh) * 2em); font-size: var(--dlg-font); font-weight: 600; line-height: var(--dlg-lh); word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; text-wrap: pretty; }
 .game-host[data-game="pokemon"] .pk-dialogue.is-story .pk-dialogue-text { grid-row: 2; }
+/* `balance` is for browsers that do not know `pretty` (Safari before 26): no word is left alone on the last row there either. */
 /* Not typed yet: already laid out, just invisible. */
 .game-host[data-game="pokemon"] .pk-untyped { visibility: hidden; }
 .game-host[data-game="pokemon"] .pk-joint::before { content: "\2060"; }
@@ -2612,7 +2620,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .pk-evt-line { position: absolute; left: 0; right: 0; bottom: 0; z-index: 15; display: grid; align-content: center; padding: 12px 48px 12px 28px; }
 .game-host[data-game="pokemon"] .pk-evt-line[hidden] { display: none; }
 .game-host[data-game="pokemon"] .pk-evt-line.is-passive { pointer-events: none; }
-.game-host[data-game="pokemon"] .pk-evt-text { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
+.game-host[data-game="pokemon"] .pk-evt-text { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; text-wrap: pretty; }
 
 @container pk-view (max-width: 440px) {
   .game-host[data-game="pokemon"] :is(.pk-dialogue, .pk-evt-line) { --px: 1; }

@@ -157,9 +157,9 @@ test('컴퓨터의 좁은 칸: 스프레이를 켜도 지금 있는 곳의 이�
 });
 
 // Every place of both regions, on the way through and once it is all done: the line under the name of a button is one line, a
-// name takes two at most, and no button grows to three lines.
+// name takes two at most, and no button grows to three lines. The header says the whole name of the place, developer switches and all.
 for (const width of [360, 391]) {
-  test(`${width}폭: 어느 장소에서도 단추의 글이 세 줄로 꺾이지 않는다`, async ({ page }) => {
+  test(`${width}폭: 어느 장소에서도 단추의 글이 세 줄로 꺾이거나 장소 이름이 잘리지 않는다`, async ({ page }) => {
     test.setTimeout(120_000);
     await open(page, { width, height: 700, top: 60, host: 'auto' });
     const bad = await page.evaluate(async () => {
@@ -177,6 +177,8 @@ for (const width of [360, 391]) {
         const times = [{ dialogueIdx: 100, trainerIdx: 0 }, { dialogueIdx: 100, afterDialogueIdx: 100, trainerIdx: 0 }, null];
         for (const id of ids) for (const stageProgress of times) {
           await window.__at(region, id, stageProgress ? { stageProgress } : { done: true });
+          const place = document.querySelector('.pk-location');
+          if (innerWidth > 380 && place.scrollWidth > place.clientWidth) out.add(`머리글 ${place.innerText} ${place.clientWidth}/${place.scrollWidth}`);
           for (const b of document.querySelectorAll('.pk-hub-btn, .pk-spray-switch')) {
             const name = b.querySelector('strong'), note = b.querySelector('small');
             const [n, m] = [name ? lines(name) : 0, note ? lines(note) : 0];
