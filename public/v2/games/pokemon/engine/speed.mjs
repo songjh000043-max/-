@@ -5,7 +5,7 @@
  * Study points are spent only through `api.points` (turns) and usePokemonCenter (heals).
  */
 
-import { regionOf } from './region.mjs';
+import { ownOf, regionOf } from './region.mjs';
 import { canEscapeOrSwitch, computeDamage, createBattle, estimateMoveDamage, moveBlockReason, stepBattle } from './battle.mjs';
 import { isDarkBattle } from './clock.mjs';
 import { tickDaycareProgress } from './daycare.mjs';
@@ -333,7 +333,7 @@ function trainingGround(db, rs) {
   for (const id of rs.completedStages) {
     const place = getStage(db, id);
     const pool = wildPool(place).filter((e) => spotOf(e) === MAIN_SPOT);
-    if (!pool.length || place.battleZone) continue;
+    if (!pool.length || place.battleZone || ownOf(db).disguise?.(db, rs, place)) continue;
     const level = pool.reduce((sum, e) => sum + e.minLv + e.maxLv, 0) / pool.length / 2;
     if (level <= top + 2 && (!best || level > best.level)) best = { place, level };
   }
@@ -398,11 +398,12 @@ function payTurn(rs, api, cost) {
 const WILD_SPECIALS = new Set(['wild', 'radar', 'rocket_trap', 'story']);
 
 const BY_HAND = '이 승부는 직접 싸워 주세요';
-/** The one who waits at the end of everything (`boss.again: 'daily'`), the first time and every day after. */
-const isLastBoss = (stage, trainer) => stage?.boss?.again === 'daily' && (!trainer || trainer.id === stage.boss.id);
+/** The one who waits at the end of everything (`boss.again: 'daily'`, `boss.byHand`), the first time and every time after. */
+const isLastBoss = (stage, trainer) => (stage?.boss?.again === 'daily' || stage?.boss?.byHand === true) && (!trainer || trainer.id === stage.boss.id);
 
 /** Why speed mode leaves this battle to the player ('' = it plays the turns itself). */
 export function speedHoldReason(db, rs, battle) {
+  if (battle.disguise) return battle.disguise.holdKo;
   if (battle.special && !WILD_SPECIALS.has(battle.special.kind)) return BY_HAND;
   if (battle.kind === 'boss' && battle.enemyTrainer && isLastBoss(getStage(db, battle.stageId, rs), battle.enemyTrainer)) return BY_HAND;
   if (battle.kind === 'wildBoss' && mustCatch(getStage(db, battle.stageId, rs), rs)) return '여기 포켓몬은 직접 만나 보세요';
@@ -643,6 +644,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     if (phase === 'wildBoss' && mustCatch(stage, rs)) { out.reason = 'legendary'; break; }
     if (phase === 'boss' && isLastBoss(stage)) { out.reason = 'by_hand'; out.holdKo = BY_HAND; break; }
     const opts = nextBattleOptions(db, rs, summary);
+    if (opts?.disguise) { out.reason = 'by_hand'; out.holdKo = opts.disguise.holdKo; break; }
     out.progressed = true;
     if (opts) {
       const started = createBattle(db, { ...opts, regionState: rs, devMode: dev });

@@ -253,7 +253,8 @@
    "mapImage": "maps/kanto_fly_map.png",
    "hasCenter": true,
    "facilities": [
-    "center"
+    "center",
+    "magikarp_man"
    ],
    "stageIds": [
     "kt03_route_4_west"
@@ -330,7 +331,8 @@
    "mapImage": "maps/kanto_fly_map.png",
    "hasCenter": true,
    "facilities": [
-    "center"
+    "center",
+    "mansion_roof"
    ],
    "stageIds": [
     "kt07_celadon_city",
@@ -377,7 +379,8 @@
    "mapImage": "maps/kanto_fly_map.png",
    "hasCenter": true,
    "facilities": [
-    "center"
+    "center",
+    "fossil_lab"
    ],
    "stageIds": [
     "kt11_cinnabar_island",
@@ -4990,14 +4993,16 @@
      "item": "silph-scope",
      "qty": 1,
      "labelKo": "로켓단아지트 지하 4층",
-     "afterTrainerIdx": 12
+     "afterTrainerIdx": 12,
+     "story": true
     },
     {
      "id": "rocket_hideout_b4f_f2",
      "item": "lift-key",
      "qty": 1,
      "labelKo": "로켓단아지트 지하 4층",
-     "afterTrainerIdx": 9
+     "afterTrainerIdx": 9,
+     "story": true
     },
     {
      "id": "rocket_hideout_b4f_f3",
@@ -5143,7 +5148,8 @@
      "item": "card-key",
      "qty": 1,
      "labelKo": "실프주식회사 5층",
-     "afterTrainerIdx": 12
+     "afterTrainerIdx": 12,
+     "story": true
     },
     {
      "id": "silph_co_6f_f1",
@@ -5380,7 +5386,8 @@
      "id": "safari_zone_west_f1",
      "item": "gold-teeth",
      "qty": 1,
-     "labelKo": "사파리존 에리어3"
+     "labelKo": "사파리존 에리어3",
+     "story": true
     },
     {
      "id": "safari_zone_west_f2",
@@ -5562,7 +5569,8 @@
      "item": "secret-key",
      "qty": 1,
      "labelKo": "포켓몬저택 지하 1층",
-     "afterTrainerIdx": 6
+     "afterTrainerIdx": 6,
+     "story": true
     }
    ],
    "hidden": [
@@ -7008,8 +7016,10 @@
     "item": "helix-fossil"
    },
    "titleKo": "홍련랩 실험실",
+   "askKo": "자네! 좋은 화석을 갖고 있나?",
    "offerKo": "내가 만든 화석재생머신으로 이걸! 되살려 보이겠네!",
-   "thanksKo": "늦었군!",
+   "thanksKo": "벌써 화석이 되살아났다네!",
+   "waitKo": "좋은 화석을 갖고 있나? 갖고 있지 않군...",
    "source": "frlg:2630·frlg:2627",
    "sprite": "trainers/scientist.png"
   },
@@ -7025,8 +7035,10 @@
     "item": "dome-fossil"
    },
    "titleKo": "홍련랩 실험실",
+   "askKo": "자네! 좋은 화석을 갖고 있나?",
    "offerKo": "내가 만든 화석재생머신으로 이걸! 되살려 보이겠네!",
-   "thanksKo": "늦었군!",
+   "thanksKo": "벌써 화석이 되살아났다네!",
+   "waitKo": "좋은 화석을 갖고 있나? 갖고 있지 않군...",
    "source": "frlg:2630·frlg:2627",
    "sprite": "trainers/scientist.png"
   },
@@ -7042,8 +7054,10 @@
     "item": "old-amber"
    },
    "titleKo": "홍련랩 실험실",
+   "askKo": "자네! 좋은 화석을 갖고 있나?",
    "offerKo": "내가 만든 화석재생머신으로 이걸! 되살려 보이겠네!",
-   "thanksKo": "늦었군!",
+   "thanksKo": "벌써 화석이 되살아났다네!",
+   "waitKo": "좋은 화석을 갖고 있나? 갖고 있지 않군...",
    "source": "frlg:2630·frlg:2627",
    "sprite": "trainers/scientist.png"
   },
@@ -7052,15 +7066,8 @@
    "key": "175",
    "placeKo": "물의 미로",
    "giverKo": "여행하는 신사",
-   "facility": "togepi_gentleman",
    "egg": true,
    "after": "kpg_water_labyrinth",
-   "need": {
-    "happiness": 255
-   },
-   "titleKo": "여행하는 신사",
-   "offerKo": "오오 포켓몬을 아주 소중히 여기고 있구나",
-   "thanksKo": "내가 여행하는 도중에 손에 넣은 알이란다",
    "source": "frlg:1749·frlg:1753",
    "sprite": "trainers/gentleman.png"
   },
@@ -7486,13 +7493,19 @@
    "kind": "size",
    "key": "129",
    "dm": 9,
+   "sizeKo": {
+    "bigger": "...오옷! {size}! 자네는 낚시의 로망을 알고 있군! 이걸 줄 테니 가져가게나",
+    "same": "어라! {size}! 얼마 전에 본 것과 같은 크기 아닌가?",
+    "smaller": "{size}! 더 좋은 기록을 기대하고 있겠네!"
+   },
    "items": [
     {
      "slug": "net-ball",
      "qty": 1
     }
    ],
-   "source": "frlg:2856·frlg:2860"
+   "lineKo": "이런 {player} 잉어킹을 갖고 있지 않나 어서 보여 주게나!",
+   "source": "frlg:2856·frlg:2859·frlg:2860·frlg:2861·frlg:2862"
   },
   {
    "id": "route12_return",
@@ -7594,13 +7607,19 @@
    "kind": "size",
    "key": "214",
    "dm": 15,
+   "sizeKo": {
+    "bigger": "어머 {size}야 이런 건 처음이야! 이걸 줘 버릴래!",
+    "same": "더 더 커다란 헤라크로스를 보고 싶어 좋아 좋아 커다란 헤라크로스",
+    "smaller": "더 더 커다란 헤라크로스를 보고 싶어 좋아 좋아 커다란 헤라크로스"
+   },
    "items": [
     {
      "slug": "nest-ball",
      "qty": 1
     }
    ],
-   "source": "frlg:3090·frlg:3092"
+   "lineKo": "있잖아 있잖아 크기를 재게 해 줘!",
+   "source": "frlg:3090·frlg:3091·frlg:3092·frlg:3093"
   },
   {
    "id": "miguel_helix_fossil",
@@ -7647,6 +7666,23 @@
    "lineKo": "챔피언이 됐다며? 축하하는 뜻으로 내 껍질화석도 줄게!",
    "afterKo": "화석을 되살리는 연구도 하고 있다더라",
    "source": "frlg:50"
+  },
+  {
+   "id": "togepi_gentleman",
+   "at": "kpg_water_labyrinth",
+   "placeKo": "물의 미로 한가운데",
+   "nameKo": "여행하는 신사",
+   "sprite": "trainers/gentleman.png",
+   "kind": "mon",
+   "gift": "togepi_egg",
+   "after": "kpg_water_labyrinth",
+   "need": {
+    "happiness": 255
+   },
+   "waitKo": "너는 여러 곳을 여행하며 돌아다니면서 포켓몬에게 무리한 일은 시키지 않고 있겠지...?",
+   "lineKo": "너에게라면 이걸 맡길 수 있을 것 같다 부디 받아 주렴",
+   "afterKo": "내가 여행하는 도중에 손에 넣은 알이란다",
+   "source": "frlg:1747·frlg:1749·frlg:1753"
   },
   {
    "id": "game_director",

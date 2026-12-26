@@ -4,6 +4,7 @@ import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { regionRule } from '../../public/v2/games/pokemon/engine/region.mjs';
+import { PT_FAC_CSS } from '../../public/v2/games/pokemon/ui/pt_fac_style.mjs';
 import { gameData } from './games-kit.mjs';
 
 const BASE = '/v2/games/pokemon/';
@@ -182,10 +183,11 @@ async function mountMap(page, region, opts, width = 390) {
   const failed = [];
   page.on('response', (r) => { if (r.status() >= 400) failed.push(r.url()); });
   page.on('pageerror', (e) => failed.push(e.message));
-  await page.goto(`${BASE}style.css`);
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}${BASE}style.css`);
   await page.setContent('<!doctype html><div class="game-host" data-game="pokemon"><div class="pk-modal"></div></div>');
   await page.addStyleTag({ url: '/v2/style.css' });
   await page.addStyleTag({ url: `${BASE}style.css` });
+  await page.addStyleTag({ content: PT_FAC_CSS }); // the windows of the game bring it along
   await page.evaluate(async ([base, id, given]) => {
     const { loadTownMap, createTownMapView } = await import(`${base}ui/town_map.mjs`);
     const json = (name) => fetch(`${base}data/${name}.json`).then((r) => r.json());
@@ -210,7 +212,7 @@ for (const width of [1200, 390, 320]) {
     await expect(page.locator('.pk-tmap-player')).toBeVisible();
     const boxes = await page.locator('[data-pk-map-page]').evaluateAll((list) => list.map((n) => n.getBoundingClientRect()).map((r) => [r.top, r.height, r.width]));
     expect(new Set(boxes.map(([top]) => Math.round(top))).size).toBe(width === 320 ? 2 : 1);
-    for (const [, height, wide] of boxes) expect(Math.min(height / 40, wide / 80)).toBeGreaterThanOrEqual(1);
+    expect(boxes.filter(([, height, wide]) => height < 40 || wide < 80), '손가락보다 작은 탭').toEqual([]);
     const frame = await page.locator('.pk-tmap-frame').boundingBox();
 
     await tab(page, 'kanto').click();

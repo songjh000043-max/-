@@ -11,7 +11,9 @@ const story = gameData('kanto_story');
 const rematches = gameData('kanto_rematches');
 const db = { ...shared, region: gameData('regions').find((r) => r.id === 'kanto'), rules: { ...shared.rules, ...gameData('kanto_rules') }, story, world: gameData('kanto_world'), rematches };
 const stage = (id) => story.stages.find((s) => s.id === id);
-const all = story.stages.flatMap((s) => [...s.trainers, ...(s.extraTrainers || [])].map((t) => ({ ...t, at: s })));
+/** Three of the 429 are the bosses of their story and stand there only once. */
+const TOLD = ['super_nerd_miguel', 'black_belt_koichi', 'scientist_gideon'];
+const all = story.stages.flatMap((s) => [...s.trainers, ...(s.extraTrainers || []), ...(TOLD.includes(s.boss?.id) ? [{ ...s.boss, jobKo: s.boss.titleKo, noRematch: true }] : [])].map((t) => ({ ...t, at: s })));
 const byId = new Map(all.map((t) => [t.id, t]));
 const extras = story.stages.flatMap((s) => (s.extraTrainers || []).map((t) => [s.id, t.id, t.hm]));
 const hmIds = db.rules.hms.map((h) => h.id);
@@ -84,8 +86,12 @@ test('이야기의 차례: 포켓몬타워 7층은 꼭대기 장면, 마지막 �
   expect([ids('kt06_pokemon_tower').length, ids('kt08_pokemon_tower_top').length]).toEqual([13, 3]);
   expect([ids('kt09_silph_co').length, ids('kt09_silph_co_top').length]).toEqual([28, 2]);
   expect(ids('kt05_ss_anne')).toHaveLength(16);
-  expect(['kt03_mt_moon', 'kt04_route_24', 'krt_fighting_dojo', 'kpg_rocket_warehouse', 'kpg_lost_cave', 'kt12_three_island'].map((id) => ids(id).at(-1))).toEqual(
-    ['super_nerd_miguel', 'team_rocket_grunt_6', 'black_belt_koichi', 'scientist_gideon', 'lady_selphy', 'cue_ball_paxton']);
+  expect(['kt04_route_24', 'kpg_lost_cave', 'kt12_three_island'].map((id) => ids(id).at(-1))).toEqual(['team_rocket_grunt_6', 'lady_selphy', 'cue_ball_paxton']);
+  expect(['kt03_mt_moon', 'krt_fighting_dojo', 'kpg_rocket_warehouse'].map((id) => stage(id).boss.id)).toEqual(TOLD);
+  expect(story.stages.flatMap((s) => s.trainers.filter((t) => t.id === s.boss?.id).map((t) => t.id)), '보스가 길에 또 서지 않는다').toEqual([]);
+  // The words before a trainer stand before the one they are about.
+  expect([stage('kt04_route_24').trainers[6].id, Object.keys(stage('kt04_route_24').scenes)]).toEqual(['team_rocket_grunt_6', ['trainer:6']]);
+  expect(Object.keys(stage('kpg_rocket_warehouse').scenes)).toContain('trainer:4');
 });
 
 test('배틀서처에 응하는 221명 = 싱글 208 + 더블 13, 강한 팀은 85명 130팀', () => {

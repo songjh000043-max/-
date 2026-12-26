@@ -62,10 +62,13 @@ test('전설 네 마리: 그 장소를 다 걸은 뒤에만 앞에 서고, 뮤�
     const at = (over) => door(save({ stageId: place, championCleared: true, completedStages: before, ...over }), id);
     // Still being walked: something is left to hear there.
     const busy = withStage(place, { dialogues: [{ speakerKo: '', textKo: '가' }, { speakerKo: '', textKo: '나' }] });
-    expect(door(save({ stageId: place, championCleared: true, completedStages: early.filter((x) => x !== place), stageProgress: { dialogueIdx: 0 } }), id, busy), `${id} 먼저`).toBeUndefined();
+    expect(door(save({ stageId: place, championCleared: true, completedStages: early.filter((x) => x !== place), stageProgress: { dialogueIdx: 0 } }), id, busy), `${id} 먼저`).toMatchObject({ unlocked: false, lockReasonKo: expect.stringMatching(/열려요$/) });
     expect(at({ completedStages: [...before, place] }), id).toMatchObject({ unlocked: true });
     if (hm) expect(at({ completedStages: [...before, place], badges: BADGES.slice(0, 3) }).unlocked, `${id} 배지`).toBe(false);
-    expect(at({ completedStages: [...before, place, id] }), `${id} 뒤`).toBeUndefined();
+    // Beaten is not caught: it waits there until it is.
+    const key = story.getStage(db, id).wildBoss.key;
+    expect(at({ completedStages: [...before, place, id] }), `${id} 놓친 뒤`).toMatchObject({ unlocked: true });
+    expect(at({ completedStages: [...before, place, id], pokedexCaught: [key] }), `${id} 뒤`).toBeUndefined();
     expect(world.sceneOf[id] || place, id).toBe(place);
   }
   const city = (done) => door(save({ stageId: 'kt04_cerulean_city', championCleared: true, completedStages: done }), 'kpg_cerulean_cave');
@@ -83,7 +86,7 @@ test('뮤: 150종을 잡고, 강화 리그를 이기고, 저택 일지 네 권�
   expect(door(rs, 'kpg_mansion_journal')).toMatchObject({ unlocked: false, lockReasonKo: '관동도감 150종을 모두 잡으면 열려요' });
   rs.pokedexCaught = [...DEX150];
   expect(door(rs, 'kpg_mansion_journal').unlocked).toBe(true);
-  expect(door(rs, 'kpg_mew')).toBeUndefined();
+  expect(door(rs, 'kpg_mew')).toMatchObject({ unlocked: false, lockReasonKo: '저택의 일지 네 장을 모두 읽으면 열려요' });
   // What the last page does is named by the data (`config.onClear`): a diary read in the story already counts, none twice.
   expect(world.config.onClear.kpg_mansion_journal).toBe('readDiaries');
   rs.kanto = { diaries: ['diary_2'] };

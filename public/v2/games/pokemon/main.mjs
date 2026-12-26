@@ -33,7 +33,7 @@ import {
   learnOrReplaceMove,
 } from './engine/pokemon.mjs';
 import { journeyGuide } from './engine/guide.mjs';
-import { playFerry } from './ui/ferry.mjs';
+import { ferryWays, openFerryMenu, playFerry } from './ui/ferry.mjs';
 import { teachMachine } from './engine/machines.mjs';
 import { createBattle, devWinBattle, stepBattle, trainerLabel } from './engine/battle.mjs';
 import {
@@ -1099,6 +1099,25 @@ export async function mount(host, api) {
     processPostBattleQueue(onDone);
   }
 
+  /** A harbour with several ships (`world.ferries`) has one button for all of them: it asks where to (ui/ferry.mjs). */
+  function shipsTogether(gates, onTravelGate) {
+    const { nameKo, ways, rest } = ferryWays(world().ferries, gates);
+    if (!ways.length) return { gates };
+    const open = ways.filter((way) => way.unlocked);
+    const lead = open.find((way) => way.gate.isStoryNext) || open[0] || ways[0];
+    const ship = { ...lead.gate, to: 'ferries', labelKo: nameKo, subKo: lead.gate.isStoryNext ? '' : '배편 고르기', cleared: false, visited: false, direction: 'forward' };
+    let menu = null;
+    return {
+      gates: [...rest, ship],
+      onTravelGate: (id) => {
+        if (id !== ship.to) { onTravelGate(id); return; }
+        if (busy || advancing || menu) return;
+        const anchor = stageUI.controlsSlot.querySelector(`[data-pk-gate="${ship.to}"]`);
+        menu = openFerryMenu({ host: stageUI.controlsSlot.closest('.pk-root'), anchor, nameKo, ways, onPick: (gate) => onTravelGate(gate.to), onClose: () => { menu = null; } });
+      },
+    };
+  }
+
   /** `playing`: lines run by themselves, so the `다음 ▶` plate lies over the buttons until the next panel is drawn. */
   function renderControlsForCurrent(mode, { playing = mode === 'battle' && busy, ...extra } = {}) {
     const rs = getRegionState();
@@ -1106,6 +1125,7 @@ export async function mount(host, api) {
     const stage = summary.stage;
     const viewBattle = rs.activeBattle ? toViewBattle(rs.activeBattle) : null;
     if (extra.gates && !devOn()) extra.gates = extra.gates.map((g) => ({ ...g, cost: gateCost(db, world(), walkFrom(rs), g.to) }));
+    if (extra.gates) Object.assign(extra, shipsTogether(extra.gates, extra.onTravelGate));
     renderControls(stageUI.controlsSlot, {
       mode,
       db,

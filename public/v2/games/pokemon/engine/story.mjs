@@ -40,7 +40,8 @@ import {
   REPEL_TRAINER_COUNTS,
   storeMonInPC,
 } from './state.mjs';
-import { isBeaten, isLeagueStronger, leagueRooms, meetOptions, mustCount, recordDailyWin, recordTrainerWin, rematchTeam } from './trainers.mjs';
+import { fitsWhen, savedAt } from './people.mjs';
+import { bossFor, isBeaten, isLeagueStronger, leagueRooms, meetOptions, mustCount, recordDailyWin, recordTrainerWin, rematchTeam } from './trainers.mjs';
 import { configOf, dexGoalOf, hasHM, hasHmBadge, hmBadgeLockKo, isVillainStage, ownOf, playerArt, professorKo, regionOf, regionRule, roamOf, textOf } from './region.mjs';
 import { moveRoamers, roamerNews, roamersOf, rollRoamer, settleRoamerTurn, startRoamer } from './roam.mjs';
 import { drawWild, wildPool, wildSpots } from './wild.mjs';
@@ -291,19 +292,6 @@ export function placeOf(world, stageId) {
   return world?.sceneOf?.[stageId] || stageId;
 }
 
-/** The value at `path` (`johto.cover`) of the save, as text; null = not there yet. */
-function savedAt(rs, path) {
-  const value = String(path).split('.').reduce((at, key) => at?.[key], rs);
-  return value == null ? null : String(value);
-}
-
-/** `when: { path, equals }` / `{ path, not }` of a line or a gate. Without one it is always there. */
-function fitsWhen(when, rs) {
-  if (!when) return true;
-  const value = savedAt(rs, when.path);
-  return 'equals' in when ? value === String(when.equals) : value !== String(when.not);
-}
-
 /**
  * `stage.variants: { by, map }`: what differs by an earlier choice (`by` = its place in the save) lies over the stage, `map.default`
  * as long as nothing was chosen. Without `rs`, or without variants, the stage is the one of the data itself.
@@ -529,7 +517,7 @@ function rivalPhase(stage, regionState) {
 
 /** The rival of this stage with the team that answers the player's starter. */
 export function getStageRival(stage, regionState) {
-  const teams = stage?.starterRival;
+  const teams = stage?.starterRival || stage?.rivalBranches;
   return teams ? teams[regionState?.starterSlug] || Object.values(teams)[0] : null;
 }
 
@@ -547,7 +535,7 @@ export const trainerScene = (stage, trainer) => {
 /** `createBattle` options of the rival / boss battle waiting on this stage. */
 export function getBossBattle(regionState, summary) {
   const { stage, rivalBattle } = summary;
-  const enemyTrainer = rivalBattle ? getStageRival(stage, regionState) : stage.boss;
+  const enemyTrainer = rivalBattle ? getStageRival(stage, regionState) : bossFor(stage.boss, regionState);
   if (!enemyTrainer) return null;
   return {
     kind: 'boss',
@@ -1300,7 +1288,7 @@ function fillNames(text, values) {
     const pair = STORY_NAME_JOSA[tail];
     if (!pair) return values[key] + tail;
     // `로` and `로부터` go by the ㄹ as well (서울로, 서울로부터), and a round number ends in 십, 백, 천 or 만 (10으로).
-    if (pair[0].startsWith('으로')) return (/[1-9][\d,]*0$/.test(values[key]) ? `${values[key]}으로` : withJosa(values[key], '으로', '로')) + pair[0].slice(2);
+    if (pair[0].startsWith('으로')) return (/[1-9][\d,]*0$/.test(values[key]) ? values[key] + pair[0].slice(0, 2) : withJosa(values[key], '으로', '로')) + pair[0].slice(2);
     return withJosa(values[key], pair[0], pair[1]);
   });
 }
@@ -1356,10 +1344,10 @@ export function findWild(db, stage, regionState, { roamers = true, rng = Math.ra
     const spot = bold && wildSpots(db, stage, regionState).find((s) => s.open && (spotId ? s.id === spotId : ['walk', 'surf'].includes(s.kind)));
     return spot ? { mon: bold, spot } : null;
   }
-  const found = drawWild(db, stage, regionState, { spotId, rng });
-  // Nobody can tell what it is here (`disguise` of the region): `{ mon, spot, disguise: { as, holdKo } }`.
-  const veil = found && ownOf(db).disguise?.(db, regionState, stage);
-  if (veil) return { ...found, disguise: veil };
+  // Nobody can tell what it is here (`disguise` of the region): `{ mon, spot, disguise: { as, holdKo } }`, and it stays out of the Pokédex.
+  const veil = ownOf(db).disguise?.(db, regionState, stage);
+  const found = drawWild(db, stage, regionState, { spotId, rng, unseen: Boolean(veil) });
+  if (found && veil) return { ...found, disguise: veil };
   const roamer = roamers && found && ['walk', 'surf'].includes(found.spot.kind) ? rollRoamer(db, regionState, rng, { stageId: stage.id }) : null;
   return roamer ? { mon: roamer, spot: found.spot } : found;
 }
@@ -2257,6 +2245,7 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
       own += 1;
       reasons.push('이곳 이야기를 들으면 열려요');
     }
+    const here = own; // what finishing this place settles on the way past
     const needs = [].concat(u.requireStageCleared || []);
     const missing = needs.findIndex((need) => !cleared(need) && !past(need));
     // What stands in the way speaks first, whatever else is still missing.
@@ -2308,7 +2297,7 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
       visited: isStageVisited(regionState, gate.to),
     };
     const { at } = storyChain(db);
-    if (!unlocked && errands.length === reasons.length && errands.every((x) => x && !at.has(x) && !cleared(x))) errandsOf.set(door, errands);
+    if (!unlocked && errands.length && errands.length + here === reasons.length && errands.every((x) => x && !at.has(x) && !cleared(x))) errandsOf.set(door, errands);
     return door;
   });
   const held = holdsBack(db, regionState, id === stageId ? [id] : [id, stageId], assume);

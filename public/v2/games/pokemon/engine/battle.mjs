@@ -4843,8 +4843,15 @@ function useEnemyItem(db, battle, itemSlug, events) {
   });
 }
 
+/** The one in disguise and whoever faces it: neither lays a hand on the other. */
+const isVeiled = (battle) => Boolean(battle.disguise) && battle.devMode !== true;
+
 function runEnemyAction(db, battle, choice, events) {
   turnState(battle).moved.enemy = true;
+  if (isVeiled(battle)) {
+    pushEvent(events, battle, { type: 'text', side: 'enemy', text: `${getActive(battle, 'enemy').nickname}: 물러가라... 물러가라...` });
+    return;
+  }
   if (choice.healItem) useEnemyItem(db, battle, choice.healItem, events);
   else if (choice.switchTo != null) {
     const prev = getActive(battle, 'enemy');
@@ -5261,7 +5268,7 @@ const turnPrice = (db) => db.rules?.pointCosts?.battleTurn ?? 1;
 
 function finalizeResult(db, battle, events, outcome, turnCost, regionState) {
   // Developer mode turns are always free (the caller never spends study points).
-  const result = { battle, events, outcome, turnCost: battle.devMode === true ? 0 : turnCost };
+  const result = { battle, events, outcome, turnCost: battle.devMode === true || battle.disguise ? 0 : turnCost };
   if (outcome === 'win' || outcome === 'caught') {
     result.reward = {
       money: battle.prizeMoney || 0,
@@ -5373,7 +5380,9 @@ export function createBattle(db, opts = {}) {
 
   const isTrainer = kind === 'trainer' || kind === 'boss';
   const canRun = opts.canRun ?? !isTrainer;
-  const catchable = opts.catchable ?? !isTrainer;
+  // Nobody can tell what stands there (`{ as, holdKo }`): it is neither fought nor caught, only left behind.
+  const disguise = opts.disguise || null;
+  const catchable = !disguise && (opts.catchable ?? !isTrainer);
 
   const playerTeam = (regionState?.party || []).map((m) => clone(m));
   if (playerTeam.length === 0) {
@@ -5411,8 +5420,8 @@ export function createBattle(db, opts = {}) {
     });
   } else if (wildMon) {
     const m = clone(wildMon);
-    if (regionState) boostWild(db, regionState, m, { kind, catchable, special: opts.special });
-    if (regionState) seeMon(db, regionState, m);
+    if (regionState && !disguise) boostWild(db, regionState, m, { kind, catchable, special: opts.special });
+    if (regionState && !disguise) seeMon(db, regionState, m);
     enemyTeam = [m];
   } else {
     throw new Error('상대 포켓몬 정보가 없습니다.');
@@ -5453,6 +5462,7 @@ export function createBattle(db, opts = {}) {
   if (opts.rematch === true) battle.rematch = true;
   // How a wild Pokémon was met: 'rod' | 'surf' | 'walk' (`kind` of its spot). A Lure Ball asks for the rod.
   if (opts.spotKind) battle.spotKind = opts.spotKind;
+  if (disguise) battle.disguise = { ...disguise };
   // Called by name at the point exchange.
   if (opts.lure === true) battle.lure = true;
   // Facility battles (`special: { kind }`): main.mjs hands their outcome to that feature, not to the story.
@@ -5593,7 +5603,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       return finalizeResult(db, battle, events, null, 0, regionState);
     }
     const smoke = activeItem(getActive(battle, 'player')) === 'smoke-ball';
-    if (!smoke && getActive(battle, 'player').ability !== 'run-away' && !canEscapeOrSwitch(db, battle, 'player')) {
+    if (!smoke && !battle.disguise && getActive(battle, 'player').ability !== 'run-away' && !canEscapeOrSwitch(db, battle, 'player')) {
       pushEvent(events, battle, { type: 'text', invalid: true, text: `${withJosa(getActive(battle, 'player').nickname, '은', '는')} 붙잡혀 있어서 도망칠 수 없다!` });
       return finalizeResult(db, battle, events, null, 0, regionState);
     }
@@ -5601,7 +5611,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
     const eSpe = calcEffectiveSpeed(battle, 'enemy');
     battle.escapeAttempts = (battle.escapeAttempts || 0) + 1;
     const odds = ((pSpe * 128) / Math.max(1, eSpe) + 30 * battle.escapeAttempts) % 256;
-    if (smoke || getActive(battle, 'player').ability === 'run-away' || pSpe >= eSpe || Math.floor(Math.random() * 256) < odds || battle.escapeAttempts >= 3) {
+    if (smoke || battle.disguise || getActive(battle, 'player').ability === 'run-away' || pSpe >= eSpe || Math.floor(Math.random() * 256) < odds || battle.escapeAttempts >= 3) {
       battle.outcome = 'ran';
       pushEvent(events, battle, { type: 'ran', text: smoke ? '연막탄을 터뜨려 무사히 도망쳤다!' : '무사히 도망쳤다!' });
     } else {
@@ -5692,6 +5702,12 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
   // Move action (a paid turn)
   if (action.type === 'move') {
     const pActive = getActive(battle, 'player');
+    if (isVeiled(battle)) {
+      pushEvent(events, battle, { type: 'text', side: 'player', text: `${withJosa(pActive.nickname, '은', '는')} 무서워서 움직일 수 없다!` });
+      runEnemyAction(db, battle, {}, events);
+      battle.turn += 1;
+      return finalizeResult(db, battle, events, null, 0, regionState);
+    }
     const usableMoves = pActive.moves.filter((m) => m.pp > 0 && !moveBlockReason(db, battle, 'player', m.slug));
     let pSlug = 'struggle';
     let pSlot = null;

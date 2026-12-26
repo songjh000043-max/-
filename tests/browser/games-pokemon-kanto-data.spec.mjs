@@ -84,10 +84,12 @@ test('다른 지방의 장소가 적힌 공용 도구 다섯은 관동에서만 
   expect([itemEffectKo(kanto, items.potion), itemEffectKo(kanto, undefined)]).toEqual([items.potion.effectKo, '']);
 });
 
-test('획득처: 신오와 성도에는 관동의 것이라 알리고, 관동에서 아직 없는 곳은 숨기지 않는다', () => {
+test('획득처: 신오와 성도에는 관동의 것이라 알리고, 관동에서는 노랑비드로 말고 모두 얻는 곳이 있다', () => {
   for (const slug of NEW) {
     for (const db of [sinnoh, johto]) expect(itemSources(db, slug), slug).toEqual(['관동지방에서 얻을 수 있어요']);
-    expect(itemSources(kanto, slug), slug).toEqual([]);
+    // The people, gifts and finds of the region say where each comes from; the yellow flute waits for its own place (L-121).
+    if (slug === 'yellow-flute') expect(itemSources(kanto, slug), slug).toEqual([]);
+    else expect(itemSources(kanto, slug).length, slug).toBeGreaterThan(0);
   }
   expect(itemSources(kanto, 'potion').join()).toContain('프렌들리숍');
 });
