@@ -248,7 +248,7 @@ export const PT_DEX_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-dexx-cursor > i:nth-child(even) { left: auto; right: 0; transform: scaleX(-1); }
 .game-host[data-game="pokemon"] .pk-dexx-cursor > i:nth-child(n + 3) { top: auto; bottom: 0; transform: scaleY(-1); }
 .game-host[data-game="pokemon"] .pk-dexx-cursor > i:nth-child(4) { transform: scale(-1); }
-.game-host[data-game="pokemon"] .pk-dexx-no { flex: none; width: 26px; color: #6a5434; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.game-host[data-game="pokemon"] .pk-dexx-no { flex: none; min-width: 26px; white-space: nowrap; color: #6a5434; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .game-host[data-game="pokemon"] .pk-dexx-row-name { flex: 1 1 0; min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.2; word-break: break-all; }
 .game-host[data-game="pokemon"] .pk-dexx-row-name.is-long { font-size: 11px; }
 .game-host[data-game="pokemon"] .pk-dexx-icon { flex: none; }
@@ -398,14 +398,15 @@ export const PT_DEX_CSS = String.raw`
   .game-host[data-game="pokemon"] .pk-dexx-win .pk-modal-title-wrap { flex-wrap: wrap; gap: 0 10px; }
   .game-host[data-game="pokemon"] .pk-dexx-win .pk-dexx { padding: 8px 6px; }
   .game-host[data-game="pokemon"] .pk-dexx-win .pk-dexx-genus { width: min-content; }
-  .game-host[data-game="pokemon"] .pk-dexx-win .pk-dexx-fact { grid-template-columns: 50px minmax(0, 1fr); }
-  .game-host[data-game="pokemon"] .pk-dexx-win .pk-dexx-fact > span { padding: 3px 4px; font-size: 11px; }
-  .game-host[data-game="pokemon"] .pk-dexx-win .pk-dexx-fact > div { padding: 3px 6px; }
+  .game-host[data-game="pokemon"] .pk-dexx-win .pk-dexx-fact { grid-template-columns: 52px minmax(0, 1fr); }
+  .game-host[data-game="pokemon"] .pk-dexx-win .pk-dexx-fact > span { padding: 3px 2px 3px 4px; font-size: 11px; }
+  .game-host[data-game="pokemon"] .pk-dexx-win .pk-dexx-fact > div { padding: 3px 4px 3px 6px; }
+  .game-host[data-game="pokemon"] .pk-dexx-win .pk-dexx-fact strong.is-long { font-size: 11px; }
   .game-host[data-game="pokemon"] .pk-dexx-win .pk-dexx-pane.is-desc { --grip: 10px; padding: 8px 22px; }
   .game-host[data-game="pokemon"] .pk-dexx-win .pk-dexx-pane.is-desc::after { inset: 14px 8px; }
 }
-/* 320px phones: the gold window at 1x */
-@container pk-modal (max-width: 340px) {
+/* The narrower phones: the gold window at 1x, or a weight and a name find no room beside it */
+@container pk-modal (max-width: 360px) {
   .game-host[data-game="pokemon"] .pk-dexx-win .pk-dexx-top { grid-template-columns: 92px minmax(0, 1fr); }
   .game-host[data-game="pokemon"] .pk-dexx-win .pk-dexx-portrait { align-self: center; width: 92px; height: 92px; background-position: -2px -26px; background-size: 256px 192px; clip-path: ${steps([6, 4, 3, 2, 1, 1], 1)}; }
   .game-host[data-game="pokemon"] .pk-dexx-win .pk-dexx-big { width: 80px; height: 80px; }

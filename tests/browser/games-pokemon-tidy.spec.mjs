@@ -62,10 +62,11 @@ const TIDY = () => {
   return out;
 };
 
-async function open(page, { width, height, top, host }) {
+async function open(page, { width, height, top, host, wide = 0 }) {
   await page.setViewportSize({ width, height });
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
+  if (wide) await page.addStyleTag({ content: `.game-host, .game-host * { letter-spacing: ${wide}em !important; }` });
   await page.evaluate(async ([top, host]) => {
     window.__pkFastAnim = true;
     document.body.innerHTML = `<div style="height:${top}px"></div><div style="padding:0 12px"><div class="game-host" style="width:${host};margin:0 auto"></div></div>`;
@@ -103,6 +104,9 @@ async function open(page, { width, height, top, host }) {
 
 const SIZES = [
   ['폰', { width: 360, height: 640, top: 170, host: 'auto' }],
+  // Other systems have wider letters than this one.
+  ['글자가 넓은 폰', { width: 360, height: 640, top: 170, host: 'auto', wide: 0.06 }],
+  ['글자가 넓은 아이폰', { width: 402, height: 706, top: 60, host: 'auto', wide: 0.06 }],
   ['학습 옆 창', { width: 415, height: 850, top: 60, host: 'auto' }],
   ['컴퓨터', { width: 1200, height: 900, top: 130, host: '100%' }],
 ];
@@ -131,6 +135,25 @@ for (const [name, size] of SIZES) {
     for (const id of ['map', 'bag', 'party', 'pc', 'pokedex', 'cards', 'center', 'shop', 'regions', 'journey']) {
       await page.evaluate((menu) => window.__pkDebug.openMenu(menu), id);
       await check(`창 ${id}`);
+    }
+    // An entry of the Pokédex that says everything: the heaviest there is, and a long English name.
+    const sized = await page.evaluate(async () => {
+      const save = window.__pkDebug.getState(), db = window.__pkDebug.getDb(), rs = save.regions[save.currentRegion];
+      const all = Object.keys(db.pokedex.species);
+      rs.pokedexSeen = rs.pokedexCaught = Object.fromEntries(all.map((k) => [k, 1]));
+      await window.__pkDebug.setState(save);
+      window.__pkDebug.openMenu('pokedex');
+      const here = new Set([...document.querySelectorAll('.pk-dexx-row-name')].map((n) => n.textContent));
+      const list = Object.values(db.pokedex.species).filter((x) => here.has(x.nameKo));
+      const top = (score) => list.reduce((a, b) => (score(b) > score(a) ? b : a)).nameKo;
+      return [here.size, top((x) => String(x.weightKg).length * 1e4 + x.weightKg), top((x) => Math.max(...String(x.nameEn || '').split(/[ -]/).map((w) => w.length)))];
+    });
+    expect(sized.shift()).toBeGreaterThan(100);
+    for (const nameKo of sized) {
+      await page.locator('.pk-dexx-win input').first().fill(nameKo);
+      await page.locator('.pk-dexx-row', { hasText: nameKo }).first().click({ timeout: 5000 });
+      await expect(page.locator('.pk-dexx-ribbon .pk-dexx-name')).toHaveText(nameKo);
+      await check(`도감 ${nameKo}`);
     }
     await page.evaluate(() => window.__pkDebug.openMenu('party'));
     await page.locator('.pk-ptc').first().click();
