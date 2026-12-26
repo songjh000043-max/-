@@ -11,7 +11,7 @@ import {
   restoreFossil,
   withJosa,
 } from '../engine/story.mjs';
-import { professorKo, regionOf } from '../engine/region.mjs';
+import { configOf, professorKo, regionOf } from '../engine/region.mjs';
 import { collectDaycareEgg, DAYCARES, depositToDaycare, getDaycareStatus, withdrawFromDaycare } from '../engine/daycare.mjs';
 import { ROTOM_FORMS, changeRotomForm, claimGift, isRotom } from '../engine/gifts.mjs';
 import { costTag } from '../engine/points.mjs';
@@ -702,13 +702,13 @@ export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}
     if (f === 'B1F') {
       const show = (id) => {
         const poffin = id === 'poffin';
-        shell.say(!poffin ? `${f} ${label} 매장입니다.` : hasCase(rs) ? '산 포핀은 바로 포핀케이스에 담아 드려요.' : CASE_FROM_KO);
+        shell.say(!poffin ? `${f} ${label} 매장이에요.` : hasCase(rs) ? '산 포핀은 바로 포핀케이스에 담아 드려요.' : CASE_FROM_KO);
         paneEl.replaceChildren(sections.node, poffin ? poffinShop(rs, { notice: shell.notice, onBought: bought }) : listEl);
       };
       const sections = ptTabs('매장', [['items', '명물 · 민트'], ['poffin', '포핀']], 'items', show, { data: 'pkDeptPart' });
       show('items');
     }
-    shell.say(`${f} ${label} 매장입니다.`);
+    shell.say((floor === 0 && configOf(db).departmentStore?.lineKo) || `${f} ${label} 매장이에요.`);
   }
   paint();
   shell.content.replaceChildren(tabs.node, paneEl);

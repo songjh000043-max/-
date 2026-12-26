@@ -115,7 +115,7 @@ const fail = (reason) => ({ ok: false, reason });
 /** Too little CP. The screen reads `code`, never the words. */
 const failCp = () => ({ ok: false, code: 'NO_CP', reason: 'CP가 모자라요.' });
 /** What `castleBlock` answers when only the CP is missing: the castle screen compares these very words. */
-const CP_SHORT = 'CP가 부족해요';
+const CP_SHORT = 'CP가 모자라요';
 const alive = (m) => Boolean(m) && m.hp > 0;
 
 function shuffled(list, rng) {

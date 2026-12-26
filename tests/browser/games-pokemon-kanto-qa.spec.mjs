@@ -315,7 +315,7 @@ for (const [starter, slug, last] of [['1', 'bulbasaur', '6'], ['4', 'charmander'
     const hall = page.locator('[data-pk-modal="hall-of-fame"]');
     await expect(async () => {
       if (await hall.isVisible()) return;
-      const next = page.locator('[data-pk-result-ok], .pk-modal-backdrop button:text-matches("^(확인|배우지 않는다|그만둔다|아니오)$"), .pk-move-btn:enabled, .pk-cmd-fight:enabled, .pk-controls-slot [data-pk-action="next"]:enabled, .pk-ctrl-choices .pk-btn-choice');
+      const next = page.locator('[data-pk-result-ok], .pk-modal-backdrop button:text-matches("^(확인|배우지 않는다|그만둔다|그만두다|아니오)$"), .pk-move-btn:enabled, .pk-cmd-fight:enabled, .pk-controls-slot [data-pk-action="next"]:enabled, .pk-ctrl-choices .pk-btn-choice');
       await (await next.count() ? next.first() : page.locator('.pk-dialogue')).click({ timeout: 800 }).catch(() => {});
       await expect(hall).toBeVisible({ timeout: 80 });
     }).toPass({ timeout: 45000, intervals: [40] });

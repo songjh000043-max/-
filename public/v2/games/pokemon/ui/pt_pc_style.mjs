@@ -182,6 +182,8 @@ export const PT_PC_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-pcx-markart { display: block; aspect-ratio: 1; mask-size: 600% 100%; -webkit-mask-size: 600% 100%; mask-repeat: no-repeat; -webkit-mask-repeat: no-repeat; image-rendering: pixelated; background-color: currentColor; }
 .game-host[data-game="pokemon"] .pk-pcx-markdot { position: absolute; right: 5px; top: 5px; display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: 26px; color: #31637b; pointer-events: none; }
 .game-host[data-game="pokemon"] .pk-pcx-markdot > i { width: 8px; }
+/* A white rim, so the marks show on any icon. The rim is on the row: a filter on the mark itself would be cut off by its mask. */
+.game-host[data-game="pokemon"] .pk-pcx-markdot { filter: drop-shadow(1px 0 #fff) drop-shadow(-1px 0 #fff) drop-shadow(0 1px #fff) drop-shadow(0 -1px #fff); }
 .game-host[data-game="pokemon"] .pk-pcx-helddot { position: absolute; right: 6px; bottom: 5px; display: grid; place-items: center; pointer-events: none; }
 .game-host[data-game="pokemon"] .pk-pcx-slot.is-miss > * { opacity: 0.25; }
 .game-host[data-game="pokemon"] .pk-pcx-slot.is-dim .pk-pcx-icon { opacity: 0.5; }

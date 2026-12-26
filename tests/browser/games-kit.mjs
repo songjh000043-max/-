@@ -94,7 +94,7 @@ export async function playUntil(page, done) {
   for (let i = 0; i < 400; i += 1) {
     const save = await readState(page);
     const rs = save.regions[save.currentRegion];
-    const answer = page.locator('[data-pk-result-ok], .pk-modal-backdrop button:text-matches("^(확인|배우지 않는다|그만둔다|아니오)$")');
+    const answer = page.locator('[data-pk-result-ok], .pk-modal-backdrop button:text-matches("^(확인|배우지 않는다|그만둔다|그만두다|아니오)$")');
     if (await answer.count()) await tap(answer);
     else if (done(rs)) {
       if ((still += 1) > 4) return rs;

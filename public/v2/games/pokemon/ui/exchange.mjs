@@ -76,7 +76,7 @@ export function createExchangeFeature(ctx) {
       extra,
       rows: [
         [yesKo, { dataset: { pkExchangeAsk: 'yes' }, onClick: onYes }, cost > 0 ? { tail: points(cost) } : undefined],
-        ['그만둔다', { dataset: { pkExchangeAsk: 'no' }, onClick: () => open() }],
+        ['그만두다', { dataset: { pkExchangeAsk: 'no' }, onClick: () => open() }],
       ],
       onClose: () => open(),
     });

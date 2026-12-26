@@ -334,7 +334,7 @@ test('금빛시티: 백화점·지하통로·경품·퀴즈·이름 감정사', 
   await openPlace(page, 'corner_prizes');
   await page.locator('[data-pk-prize="137"]').click();
   await page.locator('[data-pk-prize-take="137"]').click();
-  await expect(page.locator('[data-pk-corner-coins]')).toHaveText('0 코인');
+  await expect(page.locator('[data-pk-corner-coins]')).toHaveText('0코인');
   expect((await region(page)).party.at(-1)).toMatchObject({ key: '137', level: 15 });
   await page.locator('[data-pk-close]').click();
 
