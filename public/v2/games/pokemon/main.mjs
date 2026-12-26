@@ -67,7 +67,7 @@ import {
   isPlaceFound,
   getWaysOut,
   getStageNextAction,
-  getStageProgressSummary,
+  getStageProgressSummary, pageOf,
   flyHubStage,
   getStageRevisitSpeaker,
   inLeagueChallenge,
@@ -1230,7 +1230,7 @@ export async function mount(host, api) {
       // under the text, and walking away keeps the dialogue index for the next visit.
       const roadGates = getWaysOut(db, world(), rs, devOn());
       const gateCtx = roadGates.length ? { gates: roadGates, onTravelGate: handleTravelGate } : {};
-      const progressText = `${dc.idx + 1} / ${dc.list.length}`;
+      const progressText = pageOf(dc.list, dc.idx, rs).join(' / ');
       const sceneCut = typeof dc.line?.sceneCut === 'string' ? formatStoryText(dc.line.sceneCut, rs, db) : '';
 
       if (dc.reply) {

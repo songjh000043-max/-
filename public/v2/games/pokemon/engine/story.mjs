@@ -327,6 +327,12 @@ function nextLine(lines, idx, rs, stops = []) {
   return at;
 }
 
+/** `[2, 5]`: the page of the line at `idx`, among the ones this save hears. */
+export function pageOf(lines, idx, rs) {
+  const heard = (list) => list.filter((line) => fitsWhen(line?.when, rs)).length;
+  return [heard(lines.slice(0, idx)) + 1, heard(lines)];
+}
+
 /** Moves the bookmarks of a stage over the lines this save does not hear. */
 function passLines(stage, prog, rs) {
   const talk = stage.dialogues || [];

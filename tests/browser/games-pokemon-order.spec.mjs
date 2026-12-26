@@ -205,3 +205,33 @@ test('whoever loses in the League finds the door back to the very room, in both 
     }
   }
 });
+
+test('안내 문장은 장소 이름을 한 번만 말한다: `○○에서 ○○를 둘러보고`가 없다', () => {
+  for (const region of [sinnoh, johto]) {
+    const { db, stage, guide } = region;
+    const ids = db.story.stages.map((s) => s.id);
+    const names = [...new Set(db.story.stages.flatMap((s) => [s.locationKo, s.nameKo]).filter(Boolean).flatMap((n) => n.split(' · ')))]
+      .filter((n) => n.length > 2).sort((a, b) => b.length - a.length);
+    const said = new Set();
+    for (const [i, id] of ids.entries()) {
+      for (const [n, stageProgress] of [{}, { dialogueIdx: 999 }, { ...HUB, afterDialogueIdx: 0 }, HUB].entries()) {
+        const rs = Object.assign(createEmptyRegionState(db.region.id), { started: true, starterKey: db.region.starterIds[0], stageId: id, party: [createMon(db, db.region.starterIds[0], 60)],
+          completedStages: ids.slice(0, n < 3 ? i : i + 1), badges: db.rules.badges.map((b) => b.id) });
+        Object.assign(rs.stageProgress, stageProgress);
+        if (stage(id)) said.add(guide(rs));
+      }
+    }
+    expect(said.size).toBeGreaterThan(200);
+    const twice = [...said].filter((text) => {
+      let rest = text;
+      return names.some((name) => { const parts = rest.split(name); rest = parts.join('#'); return parts.length > 2; });
+    });
+    expect(twice, db.region.id).toEqual([]);
+  }
+});
+
+test('쪽수는 이 저장이 듣는 줄만 센다', () => {
+  const lines = [{ text: '가' }, { text: '나', when: { path: 'cover', equals: '250' } }, { text: '다', when: { path: 'cover', equals: '249' } }, { text: '라' }];
+  expect([0, 2, 3].map((i) => story.pageOf(lines, i, { cover: '249' }))).toEqual([[1, 3], [2, 3], [3, 3]]);
+  expect(story.pageOf(lines, 1, { cover: '250' })).toEqual([2, 3]);
+});

@@ -113,12 +113,19 @@ function route(hop, fromKo = '') {
   return `${beat(label)} 지나 ${to(end)}`;
 }
 
+/** Names a place once: `○○에서 ○○를 지나 …` and `○○로 가서 ○○에서 …` lose the first of the two; `○○에서 꽃집에서 …` is `○○ 꽃집에서 …`. */
+const once = (text) => text
+  .replace(/^(.+?)에서 (?=(?:.* )?\1(?:에서|의|을|를| ))/, '')
+  .replace(/^(.*? )?(\S.*?)(?:으로|로) 가서 (?=\2(?:에서|의|을|를| ))/, '$1')
+  .replace(/^(\S+(?: \S+)?)에서 (?=(?:\S+ )?\S+에서 )/, '$1 ')
+  .replace(/(\S+)(으로|로) 날아가 \1(?:에서|의) /, '$1$2 날아가 ');
+
 /** Route + what waits there, as long as it stays readable. */
 function goAndDo(way, aim) {
   if (way.endsWith('타고')) return `${way.slice(0, -1)}세요`;
   // `○○로 가서 ○○의 …` names the place once.
   const end = way.split(' 지나 ').at(-1).replace(/(으로|로)$/, '');
-  const full = `${way} 가서 ${aim.replace(`${end}의 `, '')}`;
+  const full = once(`${way} 가서 ${aim.replace(`${end}의 `, '')}`);
   return aim && full.length <= (way.includes(' 지나 ') ? LONG - 5 : LONG) ? full : `${way} 가세요`;
 }
 
@@ -282,7 +289,9 @@ function dexAim(db, rs) {
 }
 
 /** The next aim, in one sentence. */
-export function journeyGuide(db, rs, summary) {
+export const journeyGuide = (db, rs, summary) => once(guideOf(db, rs, summary));
+
+function guideOf(db, rs, summary) {
   const { stage, phase, visit } = summary;
   if (!stage) return '';
   const place = placeKo(stage);
