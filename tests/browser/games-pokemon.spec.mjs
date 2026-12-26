@@ -1125,7 +1125,7 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
     }, true);
   });
 
-  const adminEmail = 'songjh000043@gmail.com';
+  const adminEmail = 'admin@example.com';
   const dev = page.locator('input[data-pk-switch="dev"]');
   const gear = page.locator('[data-pk-action="dev-panel"]');
   const panel = page.locator('[data-pk-modal="dev"]');

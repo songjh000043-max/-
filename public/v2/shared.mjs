@@ -4,11 +4,22 @@
 import * as M from './model.mjs';
 import {encode,decode,fetchMedia,planWrites,reuseRefs,stageRefs,batchParts,refsOf,localParts,packManifest,unpackManifest,indexKeys,contentDigits} from './storage.mjs';
 
-export function makeShared(api,fs,user,{photos=null}={}){
+// SHA-256 of 'cards:'+email in hex, at once (crypto.subtle only answers later, and the buttons of the 공유 드라이브 need to know now)
+export function adminHash(email){
+  const primes=[],root=(p,n)=>{const r=Math.pow(p,1/n);return (r-Math.floor(r))*2**32|0};for(let p=2;primes.length<64;p++)if(primes.every(q=>p%q))primes.push(p);
+  const K=primes.map(p=>root(p,3)),H=primes.slice(0,8).map(p=>root(p,2)),text=new TextEncoder().encode('cards:'+email),n=text.length,all=new Uint8Array((n+72)>>6<<6),view=new DataView(all.buffer),turn=(x,k)=>x>>>k|x<<32-k;
+  all.set(text);all[n]=128;view.setUint32(all.length-4,n*8);
+  for(let at=0;at<all.length;at+=64){const w=[];let [a,b,c,d,e,f,g,h]=H;
+    for(let i=0;i<64;i++){if(i<16)w[i]=view.getInt32(at+i*4);else{const x=w[i-15],y=w[i-2];w[i]=w[i-16]+(turn(x,7)^turn(x,18)^x>>>3)+w[i-7]+(turn(y,17)^turn(y,19)^y>>>10)|0}
+      const t=h+(turn(e,6)^turn(e,11)^turn(e,25))+(e&f^~e&g)+K[i]+w[i]|0,u=(turn(a,2)^turn(a,13)^turn(a,22))+(a&b^a&c^b&c)|0;h=g;g=f;f=e;e=d+t|0;d=c;c=b;b=a;a=t+u|0}
+    [a,b,c,d,e,f,g,h].forEach((x,i)=>{H[i]=H[i]+x|0})}
+  return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('')}
+
+export function makeShared(api,fs,user,{photos=null,admin=M.SHARED_ADMIN}={}){
   const manifestRef=api.doc(fs,'shared','drive'),part=k=>api.doc(fs,'shared','drive','chunks',k);
   const fromDrive=async k=>{const d=await api.getDocFromServer(part(k));return d.exists()?d.data():null}; // a long photo list is stored in pieces (storage.mjs packManifest)
   const renew=async()=>{const a=await api.getDocFromServer(manifestRef);return a.exists()?(await unpackManifest(a.data().manifest,fromDrive)).media:null},know=manifest=>{if(photos)photos.source('shared',manifest?.media,(k,refs)=>fetchMedia(k,refs,fromDrive),renew)};know(null); // photos come when a card needs them (photos.mjs)
-  const isAdmin=!!user&&String(user.email||'').toLowerCase()===M.SHARED_ADMIN&&user.emailVerified!==false;
+  const isAdmin=!!user?.email&&adminHash(String(user.email).toLowerCase())===admin&&user.emailVerified!==false;
   async function read({local}={}){
     const a=await api.getDocFromServer(manifestRef);
     if(!a.exists())return{revision:0,manifest:null,state:M.empty()};

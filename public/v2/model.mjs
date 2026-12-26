@@ -520,7 +520,7 @@ export function parseImportJSON(text,{known=null}={}){
  Each user keeps a read-only mirror of it inside their own state: folders/decks carry `shared:true`,
  cards belong to a shared deck. Personal study data (ratings, sessions, stars, study settings) stays in
  the user's own state, keyed by the same ids, so it survives every refresh of the mirror. */
-export const SHARED_ADMIN='songjh000043@gmail.com';
+export const SHARED_ADMIN='ae56d5ab121bb3daccb70e92e6bb165245396915cb339bed256814badf9ad1c6'; // the admin's email as a hash (shared.mjs adminHash; firestore.rules has the same): the repository is public (user 2026-12-27)
 const PERSONAL=new Set(['star','studySettings']);
 const sharedDeckIds=s=>new Set(s.decks.filter(d=>d.shared).map(d=>d.id));
 export const isSharedDeck=(s,id)=>!!s.decks.find(d=>d.id===id)?.shared;
