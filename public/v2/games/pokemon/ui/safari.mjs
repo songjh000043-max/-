@@ -533,6 +533,11 @@ ${root} .pk-sfa-cmds { display: grid; grid-template-columns: repeat(4, minmax(0,
 ${root} .pk-controls-slot .pk-sfa-cmds .pk-btn { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 44px; padding: 2px; font-size: 14px; white-space: nowrap; }
 ${root} .pk-sfa-cmds .pk-btn[aria-disabled="true"] { background: #a8b4bc; color: #303c44; }
 ${root} .pk-sfa-cmds .pk-btn > svg { flex: none; width: 12px; height: 12px; }
+/* 320px: the lock beside 파도타기 takes the room of a letter */
+@container pk-ctrl (max-width: 340px) {
+  ${root} .pk-sfa-cmds { gap: 4px; }
+  ${root} .pk-controls-slot .pk-sfa-cmds .pk-btn { font-size: 13px; }
+}
 @container pk-modal (max-width: 420px) {
   ${root} .pk-sfa-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   ${root} .pk-sfa-blocks { grid-template-columns: repeat(2, minmax(0, 1fr)); }

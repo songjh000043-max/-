@@ -43,7 +43,7 @@ ${R} .pk-fr-card img { image-rendering: pixelated; }
 ${R} .pk-fr-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 ${R} .pk-fr-text > strong { font-size: 14px; overflow-wrap: anywhere; }
 ${R} .pk-fr-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
-${R} .pk-fr-types { display: inline-flex; flex: none; gap: 4px; }
+${R} .pk-fr-mon-types { display: inline-flex; flex: none; gap: 4px; }
 ${R} .pk-fr-small { font-size: 12px; color: var(--muted); line-height: 1.45; word-break: keep-all; }
 ${R} .pk-fr-no {
   display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: var(--surface);
@@ -454,7 +454,7 @@ export function createFrontierFeature(ctx) {
           order ? el('span', { className: 'pk-fr-no', text: order }) : null,
           el('strong', {}, [monName(db, mon), shinyStar(mon)]),
           el('span', { className: 'pk-fr-small', text: `Lv.${mon.level}` }),
-          types.length ? el('span', { className: 'pk-fr-types' }, types.map((t) => ptType(db, t))) : null,
+          types.length ? el('span', { className: 'pk-fr-mon-types' }, types.map((t) => ptType(db, t))) : null,
           mon.status ? el('span', { className: 'pk-pill pk-pill-bad', text: STATUS_LABELS[mon.status] || mon.status }) : null,
         ]),
         hp ? hpBar(mon) : null,

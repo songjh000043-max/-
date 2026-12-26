@@ -1,7 +1,7 @@
 // How a battle opens and closes, and how large the picture stays: the picture never changes size between the boards,
 // the buttons are always under it, and there is always something under the lines that answers.
 import { test, expect } from '@playwright/test';
-import { gameData, openJohto, patchState } from './games-kit.mjs';
+import { gameData, openGame, openJohto, patchState } from './games-kit.mjs';
 
 /** Route 203 with a party. `battle`: a battle at once. `at`: another place. */
 async function open(page, { size = { width: 1280, height: 800 }, battle = null, at = null, party = null, rs = {}, fast = true, money = 5000 } = {}) {
@@ -47,7 +47,7 @@ async function open(page, { size = { width: 1280, height: 800 }, battle = null, 
       const base = { regionState: rs, stageId: id, bg: stage.bg, enemyGround: stage.enemyGround, playerGround: stage.playerGround };
       const b = battle.wild
         ? createBattle(db, { ...base, kind: 'wild', wildMon: make(battle.wild), catchable: true })
-        : createBattle(db, { ...base, kind: 'trainer', enemyTrainer: { id: 'flow-youngster', nameKo: '지훈', title: '반바지 꼬마', sprite: 'trainers/youngster.png', outro: '우와, 정말 강하다!', prizeMoney: 160, team: battle.team } });
+        : createBattle(db, { ...base, kind: 'trainer', enemyTrainer: { id: 'flow-youngster', nameKo: '지훈', title: '반바지 꼬마', sprite: 'trainers/youngster.png', outro: '우와, 정말 강하다!', prizeMoney: 160, team: battle.team }, ...battle.opts });
       if (battle.team) b.enemySide.team = battle.team.map(make);
       rs.activeBattle = b;
     }
@@ -424,5 +424,110 @@ test('전원 기절: 리그 재도전은 되살릴 도구가 있으면 알리기
   rs = await live(page);
   expect([rs.leagueRun, rs.activeBattle, rs.bag.potion, await spent(page)]).toEqual([null, null, 2, 0]);
   expect(rs.party.filter((m) => !m.isEgg).every((m) => m.hp === m.maxHp)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+// A battle lost after a level was won in it: what the Pokémon may learn and become is asked first, then the dark screen.
+/** Grotle (31, 1 EXP short of 32 = leech-seed, and Torterra with earthquake) beats the first foe; the second one takes it down. */
+const grotle = () => {
+  const { species } = gameData('pokedex');
+  return [['388', 31, { hp: 1, exp: gameData('rules').expTables[species['388'].growthRate][31] - 1, moves: ['razor-leaf', 'tackle', 'bite', 'absorb'] }]];
+};
+const LOST = { team: [['396', 3, { moves: ['splash'], hp: 1 }], ['445', 60, { moves: ['slash'] }]] };
+const FINE = 32 * 8; // the strongest is Lv.32 by now, no badge
+const learn = (page) => page.locator('[data-pk-modal="move-learn"]');
+const evolving = (page) => page.locator('[data-pk-modal="evolution"]');
+/** Fights with the first move until the question of `leech-seed` stands there. */
+async function loseToQuestion(page) {
+  await expect.poll(atCommands(page)).toBe(true);
+  await readOn(page, async () => {
+    if (await learn(page).isVisible()) return true;
+    if (await atCommands(page)()) await page.locator('.pk-ctrl-battle .pk-cmd-fight').click({ timeout: 1000 }).catch(() => {});
+    const move = page.locator('.pk-move-btn').first();
+    if (await move.isVisible()) await move.click({ timeout: 1000 }).catch(() => {});
+    return false;
+  }, '.pk-next-cover .pk-next-plate:visible');
+  await expect(learn(page)).toContainText('씨뿌리기');
+  await expect(dark(page)).toHaveCount(0);
+}
+const slugs = (mon) => mon.moves.map((m) => m.slug);
+
+test('진 배틀 뒤: 기술 → 진화 → 진화한 뒤의 기술을 묻고 나서 암전 두 줄, 센터. 돈은 한 번만 준다', async ({ page }) => {
+  const errors = await open(page, { size: { width: 390, height: 844 }, party: grotle(), battle: LOST });
+  await loseToQuestion(page);
+  await learn(page).getByRole('button', { name: '흡수를 잊고 배우기' }).click();
+  await expect(evolving(page)).toBeVisible();
+  await expect(dark(page)).toHaveCount(0);
+  await evolving(page).locator('[data-pk-evo="confirm"]').click();
+  await expect(learn(page)).toContainText('지진');
+  await expect(dark(page)).toHaveCount(0);
+  await learn(page).getByRole('button', { name: '몸통박치기를 잊고 배우기' }).click();
+  await expect(dark(page)).toBeVisible();
+  const said = await readDark(page);
+  expect(said).toHaveLength(2);
+  expect(said[0]).toContain(`${FINE}원을 건넸다…`);
+  expect(said[1]).toContain('포켓몬센터로 달려갔다');
+  await expect(page.locator('.pk-dialogue-text')).toContainText('포켓몬센터입니다.');
+  await expect(page.locator('.pk-modal-backdrop')).toHaveCount(0);
+  const rs = await live(page);
+  const [mon] = rs.party;
+  expect([mon.key, mon.level, slugs(mon), mon.hp]).toEqual(['389', 32, ['razor-leaf', 'earthquake', 'bite', 'leech-seed'], mon.maxHp]);
+  expect([rs.activeBattle, rs.money]).toEqual([null, 5000 - FINE]);
+  expect(errors).toEqual([]);
+});
+
+test('진 배틀 뒤: 배우지 않고 진화도 멈추면 그대로 암전과 센터로 이어진다', async ({ page }) => {
+  const errors = await open(page, { size: { width: 390, height: 844 }, party: grotle(), battle: LOST });
+  await loseToQuestion(page);
+  await learn(page).getByRole('button', { name: '배우지 않기' }).click();
+  await page.locator('[data-pk-learn-skip="yes"]').click();
+  await evolving(page).locator('[data-pk-evo="cancel"]').click();
+  await expect(dark(page)).toBeVisible();
+  expect(await readDark(page)).toHaveLength(2);
+  await expect(page.locator('.pk-dialogue-text')).toContainText('포켓몬센터입니다.');
+  await expect(page.locator('.pk-modal-backdrop')).toHaveCount(0);
+  const rs = await live(page);
+  const [mon] = rs.party;
+  expect([mon.key, mon.level, slugs(mon), mon.hp]).toEqual(['388', 32, ['razor-leaf', 'tackle', 'bite', 'absorb'], mon.maxHp]);
+  expect([rs.activeBattle, rs.money]).toEqual([null, 5000 - FINE]);
+  expect(errors).toEqual([]);
+});
+
+test('진 배틀 뒤: 첫 라이벌전은 져도 묻고 나서 암전 없이 라이벌의 말로 이어진다', async ({ page }) => {
+  const at = 'ch01_starter_pick';
+  const { scenes } = gameData('sinnoh_story').stages.find((s) => s.id === at);
+  const errors = await open(page, {
+    size: { width: 390, height: 844 }, at, party: grotle(), battle: { ...LOST, opts: { kind: 'boss', special: { kind: 'story', softLoss: true } } },
+    rs: { rivalName: '용식', stageProgress: { dialogueIdx: 999, afterDialogueIdx: 0, trainerIdx: 0, rivalDone: false, scenes: { names: 99, rival: 99 } } },
+  });
+  await loseToQuestion(page);
+  await learn(page).getByRole('button', { name: '흡수를 잊고 배우기' }).click();
+  await evolving(page).locator('[data-pk-evo="cancel"]').click();
+  await expect(page.locator('.pk-dialogue-text')).toContainText(scenes.rivalLost[0].text.split('!')[0]);
+  await expect(dark(page)).toHaveCount(0);
+  let rs = await live(page);
+  expect([rs.activeBattle, rs.money, rs.stageProgress.rivalDone, slugs(rs.party[0])[3]]).toEqual([null, 5000, true, 'leech-seed']);
+  // The story goes on from there: the rest of the scene, and out of the stage's battle for good.
+  await readOn(page, async () => (await page.locator('.pk-dialogue-text').textContent()).includes('졌다고 풀 죽을 것 없다'));
+  rs = await live(page);
+  expect([rs.activeBattle, rs.money]).toEqual([null, 5000]);
+  expect(errors).toEqual([]);
+});
+
+test('진 배틀 뒤: 묻는 동안 새로고침하면 센터에서 시작하고 돈이 또 줄지 않는다', async ({ page }) => {
+  const errors = await open(page, { size: { width: 390, height: 844 }, party: grotle(), battle: LOST });
+  await loseToQuestion(page);
+  const was = await live(page);
+  expect(was.money).toBe(5000 - FINE);
+  for (let i = 0; i < 2; i += 1) {
+    await openGame(page, { key: 'dc-game:pokemon:flow-test' }); // nothing is saved by hand: the loss was, before the question
+    await expect(page.locator('.pk-controls-slot button:enabled').first()).toBeVisible();
+    await expect(page.locator('.pk-modal-backdrop')).toHaveCount(0);
+    await expect(dark(page)).toHaveCount(0);
+    const rs = await live(page);
+    expect([rs.stageId, rs.lastCenterStageId, rs.activeBattle, rs.money, rs.party[0].key, rs.party[0].level]).toEqual([was.stageId, was.lastCenterStageId, null, 5000 - FINE, '388', 32]);
+    expect(rs.party[0].hp).toBe(rs.party[0].maxHp);
+    await expect(page.locator('.pk-controls-slot').getByRole('button', { name: '포켓몬센터' })).toBeVisible();
+  }
   expect(errors).toEqual([]);
 });

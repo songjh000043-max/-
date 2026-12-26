@@ -852,6 +852,14 @@ test('화면: 팩토리 빌리기·교환, 아케이드 룰렛, 캐슬 CP, 스�
   await fr('item', 'lum-berry').click();
   await shot('frontier-castle-1280');
   await checkLayout(page, 'castle');
+  // Two types stay side by side on the smallest phone (the grid of the seventeen types of the Battle Hall is not theirs).
+  const wide = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.waitForTimeout(150);
+  const typeRows = await page.locator('.pk-fr-mon-types').evaluateAll((all) => all.filter((n) => n.children.length === 2).map((n) => new Set([...n.children].map((t) => Math.round(t.getBoundingClientRect().top))).size));
+  expect(typeRows.length).toBeGreaterThan(0);
+  expect(typeRows.every((n) => n === 1), typeRows.join()).toBe(true);
+  await page.setViewportSize(wide);
   await fr('target', 1).click();
   expect((await g.region()).frontier.run.team[1].heldItem).toBe('lum-berry');
   await leave();
