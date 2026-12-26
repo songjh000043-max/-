@@ -12,6 +12,7 @@
 import { withJosa } from './josa.mjs';
 import { FIRST } from './migrate.mjs';
 import johto from './region_johto.mjs';
+import kanto from './region_kanto.mjs';
 
 const DATA = new URL('../data/', import.meta.url);
 const SHARED_FILES = ['pokedex', 'moves', 'abilities', 'items', 'rules', 'regions'];
@@ -81,7 +82,7 @@ export function textOf(db, key) {
 }
 
 /** What a region brings along beside its data (region_<id>.mjs): `{ choices, onClear, rules, assets, roam }`, each of them optional. */
-const OWN = Object.freeze({ johto });
+const OWN = Object.freeze({ johto, kanto });
 const ownById = (id) => (Object.hasOwn(OWN, id) ? OWN[id] : {});
 export const ownOf = (db) => ownById(regionOf(db).id);
 
@@ -114,10 +115,20 @@ export const roamOfOrigin = (id) => ownById(id).roam || null;
 /** A condition the region's data names instead of a stage. False when the region knows no such rule. */
 export const regionRule = (db, rs, name) => Boolean(ownOf(db).rules?.[name]?.(db, rs));
 
-/** Name of the region a species lives in, '' when that is the one being played (or it is at home everywhere). */
+/** Name of the region a species lives in, '' when that is the one being played (or it is at home everywhere, or here too: `config.homeToo`). */
 export function otherHomeKo(db, key) {
+  if (configOf(db).homeToo?.includes(String(key))) return '';
   const homeKo = db?.pokedex?.otherRegionKo?.[key] || '';
   return homeKo === regionOf(db).nameKo ? '' : homeKo;
+}
+
+/** What an item says in this region: its own words for it (`effectKoBy[<region>]`), else the shared ones. */
+export const itemEffectKo = (db, item) => item?.effectKoBy?.[regionOf(db).id] ?? item?.effectKo ?? '';
+
+/** The items as the screens of `region` read them. The very same objects, but for the few with words of their own there. */
+function itemsIn(items, region) {
+  const own = Object.entries(items).filter(([, item]) => item.effectKoBy?.[region.id]);
+  return own.length ? { ...items, ...Object.fromEntries(own.map(([slug, item]) => [slug, { ...item, effectKo: itemEffectKo({ region }, item) }])) } : items;
 }
 
 /* ------------------------------------------------------------------ */
@@ -217,7 +228,7 @@ export function loadRegion(id) {
     ]);
     const region = regionById(id);
     if (!region) throw new Error(`없는 지방이에요: ${id}`);
-    return { ...shared, ...own, region, story, world, rules: { ...shared.rules, ...regionRules }, regionRules, rematches, mapInfo: null };
+    return { ...shared, ...own, items: itemsIn(shared.items, region), region, story, world, rules: { ...shared.rules, ...regionRules }, regionRules, rematches, mapInfo: null };
   });
 }
 

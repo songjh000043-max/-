@@ -1,0 +1,196 @@
+/** Kanto, Wave 1: regional Pokédex, items, rules, the entry of `regions.json` and the files that let `loadRegion` run. Data and engine only; the pictures are `kanto-sprites`. */
+import { test, expect } from '@playwright/test';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dexSeen } from '../../public/v2/games/pokemon/engine/charms.mjs';
+import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
+import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
+import { arceusLock } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { canEnterRegion, dexGoalOf, dexOrderOf, itemEffectKo, loadRegion, ownOf, regionRule, registerRegions, otherHomeKo } from '../../public/v2/games/pokemon/engine/region.mjs';
+import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { gameData } from './games-kit.mjs';
+
+const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
+const span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
+const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items', 'rules', 'regions'].map((name) => [name, gameData(name)]));
+const { items, moves, pokedex, regions } = shared;
+const region = (id) => regions.find((r) => r.id === id);
+registerRegions(regions);
+const open = (id) => ({
+  ...shared, region: region(id), story: gameData(`${id}_story`), world: gameData(`${id}_world`), rules: { ...shared.rules, ...gameData(`${id}_rules`) }, rematches: gameData(`${id}_rematches`),
+  ...Object.fromEntries((region(id).files || []).map((kind) => [kind, gameData(`${id}_${kind}`)])),
+});
+const [sinnoh, johto, kanto] = ['sinnoh', 'johto', 'kanto'].map(open);
+const own = gameData('kanto_rules');
+
+/* ------------------------------------------------------------------ Pokédex */
+
+test('관동도감 151칸: 전국번호 순서, 완성은 뮤를 뺀 150종', () => {
+  expect(dexOrderOf(kanto)).toEqual(span(1, 151));
+  expect(dexOrderOf(kanto).filter((key) => !pokedex.species[key])).toEqual([]);
+  expect(dexGoalOf(kanto)).toEqual(span(1, 150));
+  expect(dexSeen(kanto, { pokedexSeen: span(1, 150) }, 'region')).toEqual({ seen: 150, total: 150, full: true });
+});
+
+test('신오와 성도의 도감은 그대로: 210·256칸, 종 483, 시작의 방 225종', () => {
+  expect(Object.keys(pokedex.dexes)).toEqual(['sinnoh', 'johto', 'kanto']);
+  expect([dexOrderOf(sinnoh).length, dexOrderOf(johto).length, Object.keys(pokedex.species).length]).toEqual([210, 256, 483]);
+  expect([pokedex.arceusExempt.length, new Set(pokedex.arceusExempt).size]).toEqual([248, 248]);
+  expect(arceusLock(sinnoh, { pokedexCaught: [] })).toContain('(0/225종)');
+});
+
+test('1~9는 관동에서도 제 고향이다: 전국 분모 신오 434·성도 460·관동 447, 표 35줄은 그대로', () => {
+  const total = (db) => dexSeen(db, {}, 'national').total;
+  expect([total(sinnoh), total(johto), total(kanto)]).toEqual([434, 460, 447]);
+  expect(Object.values(pokedex.otherRegionKo).reduce((n, ko) => ({ ...n, [ko]: (n[ko] || 0) + 1 }), {})).toEqual({ 관동지방: 5, 호연지방: 3, 성도지방: 27 });
+  expect([sinnoh, johto, kanto].map((db) => db.world.config.homeToo)).toEqual([undefined, undefined, span(1, 9)]);
+  const homes = (db, keys) => [...new Set(keys.map((key) => otherHomeKo(db, key)))];
+  expect([sinnoh, johto, kanto].map((db) => homes(db, span(1, 9)))).toEqual([['성도지방'], [''], ['']]);
+  expect(otherHomeKo(kanto, 1)).toBe(''); // a number does as well as a key
+  expect([sinnoh, johto, kanto].map((db) => homes(db, ['144', '145', '146', '150', '151']))).toEqual([['관동지방'], ['관동지방'], ['']]);
+  expect([homes(kanto, span(152, 160)), homes(kanto, ['377', '378', '379'])]).toEqual([['성도지방'], ['호연지방']]);
+});
+
+/* ------------------------------------------------------------------ items */
+
+const KEY_ITEMS = `secret-key 비밀의열쇠|silph-scope 실프스코프|lift-key 엘리베이터열쇠|gold-teeth 금틀니|tea 차|sapphire 사파이어|poke-flute 포켓몬피리|ruby 루비|meteorite 운석|tri-pass 트라이패스
+  |rainbow-pass 레인보우패스|ss-ticket 승선티켓|bike-voucher 교환권|oaks-parcel 전해줄물건`.split('|').map((r) => r.trim().split(' '));
+const NEW = [...KEY_ITEMS.map(([slug]) => slug), 'yellow-flute'];
+
+test('도구 381 = 366 + 관동 15: 이름·번호·주머니·그림 자리', () => {
+  expect(Object.keys(items)).toHaveLength(381);
+  expect(Object.values(items).filter((i) => i.regionKo === '관동지방').map((i) => i.slug)).toEqual(NEW);
+  const fields = ['slug', 'id', 'nameKo', 'nameEn', 'pocket', 'category', 'buyPrice', 'sellPrice', 'effectKo', 'numbers', 'icon', 'regionKo'];
+  KEY_ITEMS.forEach(([slug, nameKo], i) => {
+    expect(Object.keys(items[slug]), slug).toEqual(fields);
+    expect(items[slug], slug).toMatchObject({ slug, id: 90025 + i, nameKo, pocket: 'key', category: '이벤트 도구', buyPrice: 0, sellPrice: 0, icon: `items/${slug}.png` });
+    expect(items[slug].effectKo.length, slug).toBeGreaterThan(10);
+  });
+  expect(items['yellow-flute']).toMatchObject({ id: 90039, nameKo: '노랑비드로', pocket: 'medicine', buyPrice: 0, cures: ['confusion'], icon: 'items/yellow-flute.png' });
+  const mine = NEW.map((slug) => items[slug].id);
+  expect(Object.values(items).filter((i) => mine.includes(i.id)).map((i) => i.slug)).toEqual(NEW); // no number used twice
+  for (const slug of ['fame-checker', 'powder-jar', 'teachy-tv', 'retro-mail', 'dream-mail', 'tm-case', 'berry-pouch']) expect(items[slug], slug).toBeUndefined();
+});
+
+test('다른 지방의 장소가 적힌 공용 도구 다섯은 관동에서만 관동의 글로 읽힌다', () => {
+  const five = Object.values(items).filter((i) => i.effectKoBy);
+  expect(five.map((i) => i.slug).sort()).toEqual(['bicycle', 'card-key', 'good-rod', 'old-rod', 'town-map']);
+  for (const item of five) {
+    expect(Object.keys(item.effectKoBy), item.slug).toEqual(['kanto']);
+    expect([itemEffectKo(sinnoh, item), itemEffectKo(johto, item)], item.slug).toEqual([item.effectKo, item.effectKo]);
+    expect(itemEffectKo(kanto, item), item.slug).toBe(item.effectKoBy.kanto);
+    expect(item.effectKoBy.kanto, item.slug).not.toMatch(/신오|성도|축복|연고|영원|라디오/);
+  }
+  expect(['old-rod', 'card-key'].map((slug) => items[slug].effectKo)).toEqual(['축복시티 낚시꾼에게 받은 낡은 낚싯대. 물가에서 낚시를 할 수 있다.', '라디오타워 3층의 셔터를 여는 카드식 열쇠.']);
+  expect([itemEffectKo(kanto, items.potion), itemEffectKo(kanto, undefined)]).toEqual([items.potion.effectKo, '']);
+});
+
+test('획득처: 신오와 성도에는 관동의 것이라 알리고, 관동에서 아직 없는 곳은 숨기지 않는다', () => {
+  for (const slug of NEW) {
+    for (const db of [sinnoh, johto]) expect(itemSources(db, slug), slug).toEqual(['관동지방에서 얻을 수 있어요']);
+    expect(itemSources(kanto, slug), slug).toEqual([]);
+  }
+  expect(itemSources(kanto, 'potion').join()).toContain('프렌들리숍');
+});
+
+/* ------------------------------------------------------------------ rules of the region */
+
+test('관동 규칙: 배지 8, 비전머신 7, 공중날기 20, 성도와 같은 공용 판매대', () => {
+  expect(Object.keys(own)).toEqual(['badges', 'hms', 'martCommon', 'flyLocations']);
+  expect(own.badges.map((b) => [b.index, b.id, b.nameKo, b.leaderNameKo, b.cityKo, b.type].join(' '))).toEqual([
+    '1 boulder 회색배지 웅 회색시티 rock', '2 cascade 블루배지 이슬 블루시티 water', '3 thunder 오렌지배지 마티스 갈색시티 electric', '4 rainbow 무지개배지 민화 무지개시티 grass',
+    '5 soul 핑크배지 독수 연분홍시티 poison', '6 marsh 골드배지 초련 노랑시티 psychic', '7 volcano 진홍색배지 강연 홍련섬 fire', '8 earth 그린배지 비주기 상록시티 ground']);
+  expect(own.badges.map((b) => b.icon)).toEqual(own.badges.map((b) => `ui/kanto/badge_${b.index}.png`));
+  expect(own.hms.map((h) => [h.code, h.id, h.needBadge, h.unlockStageId].join(' '))).toEqual([
+    'HM05 flash 1 krt_flash_aide', 'HM01 cut 2 kt05_ss_anne_captain', 'HM02 fly 3 krt_route_16_house', 'HM04 strength 4 kt10_warden',
+    'HM03 surf 5 kt10_safari_zone', 'HM06 rock-smash 6 krt_ember_spa', 'HM07 waterfall 7 kpg_icefall_cave']);
+  for (const h of own.hms) {
+    expect(h.nameKo, h.id).toBe(moves[h.id].nameKo);
+    expect(h.fieldEffectKo && h.fromKo, h.id).toBeTruthy();
+  }
+  expect(own.flyLocations.map((f) => f.id)).toEqual(['PALLET_TOWN', 'VIRIDIAN_CITY', 'PEWTER_CITY', 'ROUTE_4_POKECENTER', 'CERULEAN_CITY', 'VERMILION_CITY', 'ROUTE_10_POKECENTER', 'LAVENDER_TOWN', 'CELADON_CITY',
+    'SAFFRON_CITY', 'FUCHSIA_CITY', 'CINNABAR_ISLAND', 'INDIGO_PLATEAU', 'ONE_ISLAND', 'TWO_ISLAND', 'THREE_ISLAND', 'FOUR_ISLAND', 'FIVE_ISLAND', 'SIX_ISLAND', 'SEVEN_ISLAND']);
+  for (const f of own.flyLocations) expect(f.nameKo && f.x > 0 && f.x < 240 && f.y > 0 && f.y < 160, f.id).toBe(true);
+  expect(own.martCommon).toEqual(gameData('johto_rules').martCommon);
+  expect(JSON.stringify([own, shared.rules])).not.toContain('levelCap');
+  expect([...machineCatalog(sinnoh)]).toHaveLength(297);
+});
+
+/* ------------------------------------------------------------------ the region */
+
+test('지방 목록: 관동은 값이 채워졌고 아직 열리지 않았다. 개발자만 들어간다', () => {
+  const r = region('kanto');
+  expect(Object.keys(r)).toEqual(Object.keys(region('johto')));
+  expect(r).toMatchObject({ playable: false, status: '준비중', storyRev: 1, startStageId: 'kt01_pallet_town', startFlyId: 'PALLET_TOWN', starterIds: ['1', '4', '7'], rivalStarter: { 1: '4', 4: '7', 7: '1' }, totalBadges: 8,
+    dexId: 'kanto', dexNameKo: '관동도감', playerNames: { m: '레드', f: '리프' }, rivalNameKo: '그린', professor: { nameKo: '오박사' }, postgameFromStageId: 'kpg_celio_request', nationalDexStageId: 'kpg_national_dex', roamAfterStageId: null });
+  expect(r.leagueStageIds).toHaveLength(5);
+  expect(r).not.toHaveProperty('storyExpRate');
+  expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([false, true]);
+  expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh', 'johto']);
+});
+
+test('storyRev는 자료와 엔진이 같은 수이고, 새 저장을 다시 열어도 그대로다', () => {
+  const code = readFileSync(new URL('engine/migrate_kanto.mjs', GAME), 'utf8');
+  expect(Number(code.match(/const STORY_REV = (\d+);/)[1])).toBe(region('kanto').storyRev);
+  const fresh = createEmptyRegionState('kanto');
+  expect(fresh).toMatchObject({ stageId: 'kt01_pallet_town', rivalName: '그린', visitedFlyIds: ['PALLET_TOWN'] });
+  const once = normalizeRegionState(fresh, 'kanto');
+  expect(once).toMatchObject({ storyRev: 1, kanto: { fossil: null, dojo: null, tutors: [], diaries: [] } });
+  expect(normalizeRegionState(once, 'kanto')).toEqual(once);
+  expect(normalizeRegionState({ ...once, kanto: { fossil: '999', dojo: 106, tutors: ['a', 'a', 3], diaries: 'x' }, leagueStrongWins: '2' }, 'kanto'))
+    .toMatchObject({ kanto: { fossil: null, dojo: '106', tutors: ['a'], diaries: [] }, leagueStrongWins: 2 });
+});
+
+test('관동의 고르기는 한 번뿐이고, 규칙 이름은 다른 지방에서 참이 되지 않는다', () => {
+  const { choices, onLeagueWin } = ownOf(kanto);
+  const rs = {};
+  expect([choices['kanto.fossil'](rs, '142'), choices['kanto.fossil'](rs, '138'), choices['kanto.fossil'](rs, '140'), choices['kanto.dojo'](rs, 107)]).toEqual([false, true, false, true]);
+  expect(rs.kanto).toMatchObject({ fossil: '138', dojo: '107' });
+  const all = { pokedexCaught: span(1, 150) };
+  expect([kanto, johto, sinnoh].map((db) => regionRule(db, all, 'kantoDexCaught150'))).toEqual([true, false, false]);
+  expect(regionRule(kanto, { pokedexSeen: span(1, 151), pokedexCaught: span(2, 151) }, 'kantoDexCaught150')).toBe(false);
+  onLeagueWin(rs, { champion: 'champion_green', stronger: false });
+  expect(regionRule(kanto, rs, 'kantoLeagueCleared')).toBe(false);
+  onLeagueWin(rs, { champion: 'champion_green', stronger: true });
+  expect(regionRule(kanto, rs, 'kantoLeagueCleared')).toBe(true);
+});
+
+test('뼈대: 스테이지 둘이 게이트로 이어지고, goalKo가 제 이름을 두 번 말하지 않는다', () => {
+  const { stages } = kanto.story;
+  const { world } = kanto;
+  expect(stages.slice(0, 2).map((s) => [s.id, s.type])).toEqual([['kt01_pallet_town', 'story'], ['kt01_oaks_lab', 'starter']]);
+  expect(stages[0].nextStageId).toBe('kt01_oaks_lab');
+  const ids = new Set(stages.map((s) => s.id));
+  for (const s of stages) {
+    expect(s.goalKo, s.id).toBeTruthy();
+    expect(s.goalKo.split(s.nameKo).length - 1, s.id).toBeLessThan(2);
+    expect(world.stageToMapId[s.id], s.id).toBeTruthy();
+  }
+  for (const [from, list] of Object.entries(world.gates)) for (const g of list) expect(ids.has(from) && ids.has(g.to), `${from} → ${g.to}`).toBe(true);
+});
+
+test('loadRegion이 관동의 파일을 모두 읽고, 관동의 글은 신오·성도에 새지 않는다', async () => {
+  const real = globalThis.fetch;
+  const asked = [];
+  globalThis.fetch = async (url) => {
+    const name = new URL(url).pathname.split('/').at(-1);
+    asked.push(name);
+    const file = new URL(`data/${name}`, GAME);
+    return { ok: existsSync(file), json: async () => JSON.parse(readFileSync(file, 'utf8')) };
+  };
+  try {
+    const [a, b] = [await loadRegion('sinnoh'), await loadRegion('johto')];
+    expect(asked.filter((name) => name.startsWith('kanto_'))).toEqual([]);
+    const db = await loadRegion('kanto');
+    expect(asked.filter((name) => name.startsWith('kanto_')).sort()).toEqual(['kanto_facilities.json', 'kanto_rematches.json', 'kanto_rules.json', 'kanto_story.json', 'kanto_world.json']);
+    expect([db.region.id, db.story.stages[0].id, db.rules.badges.length]).toEqual(['kanto', 'kt01_pallet_town', 8]);
+    expect(a.items).toBe(b.items);
+    expect([a, b, db].map((x) => x.items['card-key'].effectKo)).toEqual([items['card-key'].effectKo, items['card-key'].effectKo, items['card-key'].effectKoBy.kanto]);
+    expect(db.items.potion).toBe(a.items.potion);
+    expect(Object.keys(db.items)).toEqual(Object.keys(a.items));
+  } finally { globalThis.fetch = real; }
+});
+
+test('관동의 파일도 평면에 두고, 지방 모듈에 따옴표로 감싼 지방 id가 없다', () => {
+  for (const dir of ['data', 'engine', 'ui']) expect(readdirSync(new URL(`${dir}/`, GAME), { withFileTypes: true }).filter((f) => f.isDirectory()).map((f) => f.name), dir).toEqual([]);
+  for (const name of ['region_kanto', 'migrate_kanto']) expect(readFileSync(new URL(`engine/${name}.mjs`, GAME), 'utf8'), name).not.toMatch(/sinnoh|신오|['"`](?:johto|kanto|hoenn)['"`]/);
+});

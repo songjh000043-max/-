@@ -1,0 +1,163 @@
+{
+ "version": 1,
+ "stageToMapId": {
+  "kt01_pallet_town": "PALLET_TOWN",
+  "kt01_oaks_lab": "PALLET_TOWN"
+ },
+ "stageToTownId": {
+  "kt01_pallet_town": "pallet",
+  "kt01_oaks_lab": "pallet"
+ },
+ "towns": [
+  {
+   "id": "pallet",
+   "nameKo": "태초마을",
+   "subtitleKo": "새하얀 시작의 색",
+   "mapId": "PALLET_TOWN",
+   "mapImage": "maps/kanto_fly_map.png",
+   "hasCenter": false,
+   "facilities": [
+    "mom",
+    "lab"
+   ],
+   "stageIds": [
+    "kt01_pallet_town",
+    "kt01_oaks_lab"
+   ]
+  }
+ ],
+ "gates": {
+  "kt01_pallet_town": [
+   {
+    "to": "kt01_oaks_lab",
+    "labelKo": "오박사님 연구소",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "kt01_pallet_town",
+    "until": "kt01_oaks_lab"
+   }
+  ],
+  "kt01_oaks_lab": [
+   {
+    "to": "kt01_pallet_town",
+    "labelKo": "태초마을",
+    "direction": "back",
+    "kind": "story",
+    "unlock": null
+   }
+  ]
+ },
+ "hmPaths": {},
+ "hmUseKo": {},
+ "routeItems": {},
+ "leads": [],
+ "questItems": {},
+ "gifts": [],
+ "sceneOf": {
+  "kt01_oaks_lab": "kt01_pallet_town"
+ },
+ "people": [],
+ "berryFields": [],
+ "apricornTrees": {},
+ "config": {
+  "text": {
+   "clearKo": "관동지방 클리어",
+   "championKo": "관동 챔피언",
+   "regionDexKo": "관동도감",
+   "starterTitleKo": "오박사님 연구소",
+   "flyLockKo": "공중날기는 16번도로 북쪽의 집에서 받을 수 있어요.",
+   "rumourTitleKo": "관동의 소문",
+   "rumourHintKo": "관동 곳곳에서 소문이 들려와요. 타운맵의 「?」를 살펴보세요.",
+   "roamPlaceKo": "관동 도로",
+   "starterAskKo": "이상해씨, 파이리, 꼬부기 가운데 함께 여행할 파트너를 골라 보거라!",
+   "starterGuideKo": "오박사님 연구소에서 첫 파트너를 고르세요"
+  },
+  "assets": {
+   "map": "maps/kanto_fly_map.png",
+   "badgeCase": null,
+   "professor": "trainers/oak.png",
+   "champion": "trainers/kanto/blue_ds.png"
+  },
+  "badgeCase": {
+   "image": null,
+   "slots": [
+    {
+     "x": 44,
+     "y": 60,
+     "w": 44
+    },
+    {
+     "x": 100,
+     "y": 60,
+     "w": 44
+    },
+    {
+     "x": 156,
+     "y": 60,
+     "w": 44
+    },
+    {
+     "x": 212,
+     "y": 60,
+     "w": 44
+    },
+    {
+     "x": 44,
+     "y": 116,
+     "w": 44
+    },
+    {
+     "x": 100,
+     "y": 116,
+     "w": 44
+    },
+    {
+     "x": 156,
+     "y": 116,
+     "w": 44
+    },
+    {
+     "x": 212,
+     "y": 116,
+     "w": 40
+    }
+   ]
+  },
+  "cardStars": [
+   {
+    "id": "clear",
+    "labelKo": "관동지방 클리어",
+    "rule": "championCleared"
+   },
+   {
+    "id": "dex",
+    "labelKo": "관동도감 완성",
+    "rule": "dexComplete"
+   }
+  ],
+  "legendsLockKo": "챔피언 그린을 이기면 열려요",
+  "bankLockKo": "챔피언 그린을 이기면 열려요",
+  "fallbackFlyKey": "18",
+  "intro": {
+   "fields": [
+    "gender",
+    "playerName"
+   ]
+  },
+  "dexCompleteExempt": [
+   "151"
+  ],
+  "homeToo": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9"
+  ]
+ }
+}
