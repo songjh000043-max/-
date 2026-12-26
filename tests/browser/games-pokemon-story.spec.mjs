@@ -45,7 +45,7 @@ test('이야기 순서: 갤럭시단 장면이 원작 자리에 있고 예전 �
     expect(w.stageToMapId[id], id).toBeTruthy();
     expect(existsSync(new URL(`assets/${stage(id).bg}`, ROOT)), id).toBe(true);
   }
-  expect(db.story.stages).toHaveLength(88 + NEW.length + 3 + 5 + 3 + 4 + 1 + 13); // 219·220·221번도로 + 꽃향기마을, 신수마을 (rev 7), 골짜기발전소 앞 (rev 8), 미혹의동굴 등 다섯 곳 (rev 9), 사이클링로드 (rev 10), 로스트타워와 지나가는 길 열두 곳 (rev 13)
+  expect(db.story.stages).toHaveLength(88 + NEW.length + 3 + 5 + 3 + 4 + 1 + 13 + 4); // 219·220·221번도로 + 꽃향기마을, 신수마을 (rev 7), 골짜기발전소 앞 (rev 8), 미혹의동굴 등 다섯 곳 (rev 9), 사이클링로드 (rev 10), 로스트타워와 지나가는 길 열두 곳 (rev 13), 212번도로 북쪽과 방 셋 (rev 14)
   const city = stage('ch02_jubilife');
   expect(JSON.stringify(city)).not.toContain('갤럭시단');
   expect(city.trainers).toEqual([]);

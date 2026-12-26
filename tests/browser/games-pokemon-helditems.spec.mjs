@@ -545,7 +545,7 @@ test('화면: 노력치 열매와 재료 열매, 비드로는 가방에서 쓸 �
   expect(errors).toEqual([]);
 });
 
-test('화면: 212번도로·선단시티 기술가르침 집과 윌마의 집', async ({ page }) => {
+test('화면: 212번도로 남쪽·선단시티 기술가르침 집과 윌마의 집', async ({ page }) => {
   const { errors, visit, region: now, fits } = await boot(page);
   const shards = { 'red-shard': 9, 'blue-shard': 9, 'yellow-shard': 9, 'green-shard': 9 };
   await visit('rt_route_212', { bag: shards }, [['448', 50], ['445', 60]]);

@@ -138,7 +138,7 @@ test('만나는 조건: 비전기술·시각·요일·차례·자리', () => {
   expect(at(road)).toContain('jogger_raul');
   setClockHour(10);
   expect(at(road)).not.toContain('jogger_raul');
-  const night = save('rt_route_212');
+  const night = save('rt_route_212_north');
   expect(at(night)).not.toContain('policeman_bobby');
   for (const hour of [18, 23, 0, 5]) { setClockHour(hour); expect(at(night), String(hour)).toContain('policeman_bobby'); }
   const mansion = save('rt_pokemon_mansion');
@@ -152,7 +152,7 @@ test('만나는 조건: 비전기술·시각·요일·차례·자리', () => {
   expect(at(mansion)).toEqual(expect.arrayContaining(['rich_boy_liam', 'lady_celeste']));
   // Five tables a day, all nine pairs within two days.
   setClockHour(12);
-  const lake = save('rt_valor_lakefront');
+  const lake = save('rt_restaurant');
   const guests = (now) => ids(T.waitingTrainers(db, lake, { stage: stage(lake.stageId) }, now)).filter((id) => extra(id).seatOf);
   expect(guests(THURSDAY)).toHaveLength(5);
   expect(new Set([...guests(THURSDAY), ...guests(THURSDAY + DAY)]).size).toBe(9);

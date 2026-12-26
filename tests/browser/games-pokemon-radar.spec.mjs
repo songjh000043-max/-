@@ -110,9 +110,20 @@ test('대량발생하는 곳에서는 그 포켓몬이 열에 넷, 다른 날에
   }
 });
 
-test('모험하기는 대량발생하는 곳으로 넷 중 셋이 이어지고, 다른 날에는 어디든 똑같다', () => {
-  // Every outbreak of Platinum has a place of its own now; the rule is shown on Route 212, which has two patches of grass.
+/** No place of Platinum has two patches of grass any more, now that each half of a road is its own. Both halves of Route 212 as one show the rule. */
+function twoPatches() {
   const road = structuredClone(stage('rt_route_212'));
+  const halves = [['north', stage('rt_route_212_north')], ['south', stage('rt_route_212')]];
+  road.encounters = {
+    pool: halves.flatMap(([spot, s]) => s.encounters.pool.filter((e) => !e.spot).map((e) => ({ ...e, spot }))),
+    radar: Object.fromEntries(halves.map(([spot, s]) => [spot, s.encounters.radar.main])),
+    spots: halves.map(([id, s]) => ({ id, nameKo: s.nameKo, kind: 'walk', bg: s.bg, enemyGround: s.enemyGround, playerGround: s.playerGround })),
+  };
+  return road;
+}
+
+test('모험하기는 대량발생하는 곳으로 넷 중 셋이 이어지고, 다른 날에는 어디든 똑같다', () => {
+  const road = twoPatches();
   const [north, south] = ['north', 'south'];
   const other = stage('ch02_route_203');
   const rs = save(road.id);
@@ -148,10 +159,10 @@ test('포켓트레: 세게 흔들리는 풀숲에만 숨은 종이 있고, 동�
   for (const id of ['ch02_oreburgh_mine', 'rt_mt_coronet_1f', 'ch16_route_223', 'ev_rotom']) expect(radarSpots(db, stage(id), save(id)), id).toEqual([]);
   // Two roads in one place: that of the chain, else the player is asked.
   const two = save('rt_route_212');
-  expect(radarSpot(db, stage('rt_route_212'), two)).toBeNull();
+  expect(radarSpot(db, twoPatches(), two)).toBeNull();
   two.radar = { stageId: 'rt_route_212', spot: 'south' };
-  expect(radarSpot(db, stage('rt_route_212'), two).id).toBe('south');
-  for (const id of ['rt_route_206', 'ch05_route_206_207']) expect(radarSpot(db, stage(id), save(id)).id, id).toBe('main'); // one road, nothing to choose
+  expect(radarSpot(db, twoPatches(), two).id).toBe('south');
+  for (const id of ['rt_route_206', 'ch05_route_206_207', 'rt_route_212', 'rt_route_212_north']) expect(radarSpot(db, stage(id), save(id)).id, id).toBe('main'); // one road, nothing to choose
   for (const s of db.story.stages) for (const pool of Object.values(s.encounters?.radar || {})) for (const r of pool) expect(db.pokedex.species[r.key], `${s.id} ${r.key}`).toBeTruthy();
 });
 

@@ -128,7 +128,11 @@
   "rt_pokemon_mansion": "ROUTE_212",
   "ch11_route_216": "ROUTE_216",
   "rt_acuity_lakefront": "ROUTE_217",
-  "rt_sendoff_spring": "ROUTE_214"
+  "rt_sendoff_spring": "ROUTE_214",
+  "rt_route_212_north": "ROUTE_212",
+  "rt_trophy_garden": "ROUTE_212",
+  "rt_restaurant": "ROUTE_213",
+  "rt_cafe_cabin": "ROUTE_210"
  },
  "stageToTownId": {
   "ch01_rowan_intro": "twinleaf",
@@ -2207,7 +2211,7 @@
     "unlock": null
    },
    {
-    "to": "rt_route_212",
+    "to": "rt_route_212_north",
     "labelKo": "212번도로",
     "direction": "south",
     "kind": "route",
@@ -2235,7 +2239,7 @@
     "unlock": null
    },
    {
-    "to": "rt_route_212",
+    "to": "rt_route_212_north",
     "labelKo": "212번도로",
     "direction": "south",
     "kind": "route",
@@ -3528,13 +3532,6 @@
   ],
   "rt_route_212": [
    {
-    "to": "ch05_hearthome_gym",
-    "labelKo": "연고시티",
-    "direction": "north",
-    "kind": "town",
-    "unlock": null
-   },
-   {
     "to": "ch07_pastoria_gym",
     "labelKo": "들판시티",
     "direction": "east",
@@ -3542,10 +3539,10 @@
     "unlock": null
    },
    {
-    "to": "rt_pokemon_mansion",
-    "labelKo": "포켓몬저택",
-    "direction": "forward",
-    "kind": "dungeon",
+    "to": "rt_route_212_north",
+    "labelKo": "212번도로 북쪽",
+    "direction": "back",
+    "kind": "route",
     "unlock": null
    }
   ],
@@ -3858,6 +3855,13 @@
     "direction": "south",
     "kind": "town",
     "unlock": null
+   },
+   {
+    "to": "rt_cafe_cabin",
+    "labelKo": "카페 산장",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
    }
   ],
   "rt_route_210_north": [
@@ -3960,6 +3964,13 @@
       "잔모래마을 연구소에 다녀오면 열려요"
      ]
     }
+   },
+   {
+    "to": "rt_restaurant",
+    "labelKo": "레스토랑",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
    }
   ],
   "rt_sendoff_spring": [
@@ -3973,9 +3984,16 @@
   ],
   "rt_pokemon_mansion": [
    {
-    "to": "rt_route_212",
-    "labelKo": "212번도로",
+    "to": "rt_route_212_north",
+    "labelKo": "212번도로 북쪽",
     "direction": "back",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "rt_trophy_garden",
+    "labelKo": "포켓몬저택 뒤뜰",
+    "direction": "forward",
     "kind": "route",
     "unlock": null
    }
@@ -4024,6 +4042,56 @@
     "to": "ch11_route_216_217",
     "labelKo": "217번도로",
     "direction": "south",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "rt_route_212_north": [
+   {
+    "to": "ch05_hearthome_gym",
+    "labelKo": "연고시티",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "rt_route_212",
+    "labelKo": "212번도로 남쪽",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "rt_pokemon_mansion",
+    "labelKo": "포켓몬저택",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   }
+  ],
+  "rt_trophy_garden": [
+   {
+    "to": "rt_pokemon_mansion",
+    "labelKo": "포켓몬저택",
+    "direction": "back",
+    "kind": "dungeon",
+    "unlock": null
+   }
+  ],
+  "rt_restaurant": [
+   {
+    "to": "rt_valor_lakefront",
+    "labelKo": "입지호수 근처",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "rt_cafe_cabin": [
+   {
+    "to": "rt_route_210",
+    "labelKo": "210번도로 남쪽",
+    "direction": "back",
     "kind": "route",
     "unlock": null
    }
@@ -4155,14 +4223,7 @@
  "routeItems": {
   "twinleaf": {
    "field": [],
-   "hidden": [
-    {
-     "id": "verity_lakefront_h1",
-     "item": "tiny-mushroom",
-     "qty": 1,
-     "labelKo": "진실호수 앞"
-    }
-   ],
+   "hidden": [],
    "from": [
     "ch10_lake_verity"
    ]
@@ -5888,94 +5949,53 @@
   "rt_route_212": {
    "field": [
     {
-     "id": "route_212_north_f2",
-     "item": "tm-sunny-day",
-     "qty": 1,
-     "labelKo": "212번도로 북쪽",
-     "afterTrainerIdx": 0
-    },
-    {
-     "id": "route_212_north_f3",
-     "item": "elixir",
-     "qty": 1,
-     "labelKo": "212번도로 북쪽",
-     "afterTrainerIdx": 0
-    },
-    {
-     "id": "route_212_north_f4",
-     "item": "green-shard",
-     "qty": 1,
-     "labelKo": "212번도로 북쪽",
-     "afterTrainerIdx": 0
-    },
-    {
      "id": "route_212_south_f1",
      "item": "full-heal",
      "qty": 1,
      "labelKo": "212번도로 남쪽",
-     "afterTrainerIdx": 1
+     "afterTrainerIdx": 0
     },
     {
      "id": "route_212_south_f4",
      "item": "zinc",
      "qty": 1,
      "labelKo": "212번도로 남쪽",
-     "afterTrainerIdx": 1
+     "afterTrainerIdx": 0
     },
     {
      "id": "route_212_south_f5",
      "item": "hyper-potion",
      "qty": 1,
      "labelKo": "212번도로 남쪽",
-     "afterTrainerIdx": 1
+     "afterTrainerIdx": 0
     },
     {
      "id": "route_212_south_f6",
      "item": "tm-toxic",
      "qty": 1,
      "labelKo": "212번도로 남쪽",
-     "afterTrainerIdx": 2
+     "afterTrainerIdx": 0
     },
     {
      "id": "route_212_south_f7",
      "item": "revive",
      "qty": 1,
      "labelKo": "212번도로 남쪽",
-     "afterTrainerIdx": 2
+     "afterTrainerIdx": 0
     },
     {
      "id": "route_212_south_f8",
      "item": "elixir",
      "qty": 1,
      "labelKo": "212번도로 남쪽",
-     "afterTrainerIdx": 2
+     "afterTrainerIdx": 0
     },
     {
      "id": "route_212_south_f9",
      "item": "blue-shard",
      "qty": 1,
      "labelKo": "212번도로 남쪽",
-     "afterTrainerIdx": 2
-    },
-    {
-     "id": "route_212_north_f1",
-     "item": "rose-incense",
-     "qty": 1,
-     "labelKo": "212번도로 북쪽",
-     "hm": [
-      "surf"
-     ],
-     "afterTrainerIdx": 3
-    },
-    {
-     "id": "route_212_north_f5",
-     "item": "iron",
-     "qty": 1,
-     "labelKo": "212번도로 북쪽",
-     "hm": [
-      "surf"
-     ],
-     "afterTrainerIdx": 3
+     "afterTrainerIdx": 0
     },
     {
      "id": "route_212_south_f2",
@@ -5985,22 +6005,10 @@
      "hm": [
       "surf"
      ],
-     "afterTrainerIdx": 3
+     "afterTrainerIdx": 1
     }
    ],
    "hidden": [
-    {
-     "id": "route_212_north_h1",
-     "item": "ultra-ball",
-     "qty": 1,
-     "labelKo": "212번도로 북쪽"
-    },
-    {
-     "id": "route_212_north_h2",
-     "item": "pearl",
-     "qty": 1,
-     "labelKo": "212번도로 북쪽"
-    },
     {
      "id": "route_212_south_h1",
      "item": "max-ether",
@@ -6252,7 +6260,14 @@
      "afterTrainerIdx": 0
     }
    ],
-   "hidden": []
+   "hidden": [
+    {
+     "id": "verity_lakefront_h1",
+     "item": "tiny-mushroom",
+     "qty": 1,
+     "labelKo": "진실호수 근처"
+    }
+   ]
   },
   "ch11_route_216_217": {
    "field": [
@@ -8474,6 +8489,65 @@
     }
    ],
    "hidden": []
+  },
+  "rt_route_212_north": {
+   "field": [
+    {
+     "id": "route_212_north_f2",
+     "item": "tm-sunny-day",
+     "qty": 1,
+     "labelKo": "212번도로 북쪽",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "route_212_north_f3",
+     "item": "elixir",
+     "qty": 1,
+     "labelKo": "212번도로 북쪽",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "route_212_north_f4",
+     "item": "green-shard",
+     "qty": 1,
+     "labelKo": "212번도로 북쪽",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "route_212_north_f1",
+     "item": "rose-incense",
+     "qty": 1,
+     "labelKo": "212번도로 북쪽",
+     "hm": [
+      "surf"
+     ],
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "route_212_north_f5",
+     "item": "iron",
+     "qty": 1,
+     "labelKo": "212번도로 북쪽",
+     "hm": [
+      "surf"
+     ],
+     "afterTrainerIdx": 1
+    }
+   ],
+   "hidden": [
+    {
+     "id": "route_212_north_h1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "212번도로 북쪽"
+    },
+    {
+     "id": "route_212_north_h2",
+     "item": "pearl",
+     "qty": 1,
+     "labelKo": "212번도로 북쪽"
+    }
+   ]
   }
  },
  "leads": [
@@ -9060,13 +9134,13 @@
   },
   {
    "id": "honey_211",
-   "nameKo": "211번도로",
+   "nameKo": "211번도로 동쪽",
    "stageId": "rt_route_211_east"
   },
   {
    "id": "honey_212_north",
    "nameKo": "212번도로 북쪽",
-   "stageId": "rt_route_212"
+   "stageId": "rt_route_212_north"
   },
   {
    "id": "honey_212_south",
@@ -10411,7 +10485,7 @@
    ]
   },
   {
-   "at": "rt_route_212",
+   "at": "rt_route_212_north",
    "placeKo": "212번도로 북쪽",
    "soils": [
     [
@@ -10427,7 +10501,7 @@
    ]
   },
   {
-   "at": "rt_route_212",
+   "at": "rt_route_212_north",
    "placeKo": "212번도로 북쪽",
    "hm": [
     "surf"

@@ -2648,6 +2648,7 @@ export function exploreHintKo(stage) {
   if (stage?.weather === 'hail') return '싸라기눈이 그치지 않아요. 배틀에서도 계속 내려요.';
   if (stage?.weather === 'sandstorm') return '모래바람이 그치지 않아요. 배틀에서도 계속 불어요.';
   const bg = String(stage?.bg || '');
+  if (bg.includes('indoors')) return '안을 둘러보세요.';
   if (bg.includes('cave')) return '동굴 안을 탐험해 보세요.';
   if (bg.includes('forest')) return '숲속을 탐험해 보세요.';
   if (bg.includes('water')) return '물가와 풀숲을 탐험해 보세요.';
