@@ -11101,7 +11101,8 @@
    "pg_cresselia"
   ],
   "departmentStore": {
-   "placeKo": "장막 백화점"
+   "placeKo": "장막 백화점",
+   "lineKo": "어서 오세요! 2층 배틀, 3층 기술머신, 4층 영양제, 5층 자판기, 지하 명물·민트·포핀이에요."
   },
   "safari": {
    "placeKo": "대습초원"

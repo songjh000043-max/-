@@ -824,6 +824,12 @@ test('화면: 팩토리 빌리기·교환, 아케이드 룰렛, 캐슬 CP, 스�
   await expect(fr('cp', 10)).toBeVisible();
   await g.change((rs) => { rs.frontier.castle.cp = 300; rs.frontier.run.team[0].hp = 9; rs.frontier.run.team[0].status = 'psn'; });
   await g.hub();
+  // The HP bars of the team: red at 9 HP, green at full.
+  const bars = await Promise.all([0, 1].map((i) => fr('mine', i).locator('.pk-hp-fill').evaluate((n) => [n.className, getComputedStyle(n).backgroundImage])));
+  expect(bars[0][0]).toContain('is-low');
+  expect(bars[0][1]).toContain('rgb(255, 74, 57)');
+  expect(bars[1][0]).toContain('is-high');
+  expect(bars[1][1]).toContain('rgb(24, 197, 32)');
   await fr('service', 'hp').click();
   await fr('target', 0).click();
   await expect(fr('cp', 290)).toBeVisible();

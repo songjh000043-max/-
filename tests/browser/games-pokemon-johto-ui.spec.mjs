@@ -251,7 +251,7 @@ test('이동 막기와 28번도로 잠만보, 도구 출처', () => {
   has('energy-powder', '금빛지하통로 한방약 상점');
   has('nugget', '할인도구점 · 하루에 하나 · 9,000원');
   has('fire-stone', '슬론숍 · 2,500포인트');
-  has('tm-earthquake', '교환소 · 80BP');
+  has('tm-earthquake', '교환소 · 80 BP');
   has('up-grade', '게임코너 경품 · 챔피언이 된 뒤부터 · 9,999코인');
   has('level-ball', '강집');
   expect(itemSources(db, 'tm-return').join('\n')).not.toContain('게임코너');

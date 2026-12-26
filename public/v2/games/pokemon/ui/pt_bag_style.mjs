@@ -316,7 +316,7 @@ export const PT_BAG_CSS = String.raw`
   padding: 0 11px 0 7px;
   border: 0;
   border-radius: 0;
-  background: #737b94;
+  background: #6b738c;
   box-shadow: inset 0 0 0 1px #ffcd62;
   color: #ffffff;
   font: inherit;

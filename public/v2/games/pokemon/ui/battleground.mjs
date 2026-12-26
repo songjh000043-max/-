@@ -265,7 +265,7 @@ export function createBattlegroundFeature(ctx) {
     if (lock) return [el('div', { className: 'pk-note', dataset: { bgLock: '1' }, text: `${lock}.` })];
     const coin = B.COINS[ui.coin];
     const table = ui.coin === 'shard' ? B.shardTable(db, data, house?.place || 'survival_area') : data;
-    const have = ui.coin === 'bp' ? [`가진 BP ${rs.frontier.bp}`]
+    const have = ui.coin === 'bp' ? [`가진 BP ${Number(rs.frontier.bp || 0).toLocaleString('ko-KR')}`]
       : ui.coin === 'scale' ? [`가진 하트비늘 ${Number(rs.bag?.['heart-scale'] || 0)}개`]
         : ui.coin === 'shard' ? ['가진 조각', ...B.SHARD_COLORS.map((c) => `${B.SHARD_NAMES[c]} ${B.shardCount(rs, c)}`)]
           : ['가진 구슬', ...SPHERE_COLORS.map((c) => `${SPHERE_NAMES[c]} ${sphereTotal(rs, c)}`)];

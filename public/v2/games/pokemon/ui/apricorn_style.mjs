@@ -33,8 +33,6 @@ ${G} button.pk-apr-cell:disabled img { opacity: .5; }
 ${G} .pk-apr-cell[aria-pressed="true"] { box-shadow: inset 0 0 0 3px #e83820; }
 ${G} .pk-apr-cell:focus-visible { ${RING} }
 ${G} .pk-apr-cell > img { image-rendering: pixelated; }
-/* The fruit is drawn in the upper left of its 32 × 32 picture. */
-${G} .pk-apr-cell > img, ${G} .pk-apr-shaker img { transform: translate(4px, 4px); }
 ${G} .pk-apr-make { ${FRAME} display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 12px; padding: 10px 12px; color: #283038; }
 ${G} .pk-apr-swap { display: flex; align-items: center; gap: 6px; font-weight: 700; }
 ${G} .pk-apr-make p { margin: 0; font-size: 13px; line-height: 1.45; word-break: keep-all; }

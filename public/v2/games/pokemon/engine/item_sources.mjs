@@ -229,7 +229,7 @@ function buildIndex(db) {
   add('honey', '꿀모으기 특성의 포켓몬이 배틀 뒤에 가끔 모아 와요');
   addPickup(db, add);
   addWildHeld(db, add);
-  if (hasFeature(db, 'frontier')) for (const [slug, bp] of bpShop(db.frontier)) add(slug, `배틀프런티어 교환소 · ${bp}BP`);
+  if (hasFeature(db, 'frontier')) for (const [slug, bp] of bpShop(db.frontier)) add(slug, `배틀프런티어 교환소 · ${bp} BP`);
   add(LEAGUE_PRIZE, '챔피언이 된 뒤 포켓몬리그에 다시 도전해서 이기면 줘요');
 
   if (hasFeature(db, 'underground')) {
