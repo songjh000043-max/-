@@ -2844,13 +2844,13 @@ test('Pokémon battle: EXP bar fills and hit lines read like the originals (no d
     const growth = db.pokedex.species['445'].growthRate;
     const a = expForLevel(growth, 30, db.rules);
     const b = expForLevel(growth, 31, db.rules);
-    mon.exp = a + Math.round((b - a) * 0.98); // 98% of the way: the win levels it up
+    mon.exp = a + Math.round((b - a) * 0.995); // all but there: even a far weaker opponent levels it up
     Object.assign(save.regions.sinnoh, {
       stageId: 'ch01_route_202', activeBattle: null, stageProgress: { dialogueIdx: 100 }, party: [mon],
     });
     Math.random = () => 0.05;
     await debug.setState(save);
-    return 98;
+    return 99.5;
   });
   await page.locator('[data-pk-action="wild"]').click();
   await page.locator('.pk-stage.is-battle').waitFor();

@@ -406,8 +406,25 @@ export function expShareOn(rs) {
   return Number(rs?.bag?.['exp-share']) > 0 && rs.expShareOff !== true;
 }
 
-/** Exp. Share on: fighters 100%, the others 50%. Off (or not owned yet): only the fighters, 120%. */
-export function grantExpToParty(db, regionState, defeatedMon, isTrainer = false, isWildBoss = false, participants = null) {
+/** Past the level it evolves at, and still not evolved (Gen 6 on: it gains 1.2× the EXP). */
+const heldBack = (species, level) => (species.evolutions || []).some((evo) => evo.trigger === 'level-up' && evo.minLevel != null && evo.minLevel <= level);
+
+/**
+ * EXP of one Pokémon for one opponent, as in Gen 9: base × level ÷ 5, half of it through the Exp. Share, scaled by the
+ * level gap, + 1, and then the multipliers one by one (every step rounded down). No bonus for trainers since Gen 7.
+ */
+function expFor(baseExp, foeLv, mon, species, bench) {
+  if (mon.level >= 100) return 0;
+  const base = Math.floor((baseExp * foeLv) / 5);
+  let exp = Math.floor((bench ? Math.floor(base / 2) : base) * ((2 * foeLv + 10) / (foeLv + mon.level + 10)) ** 2.5) + 1;
+  if (mon.ot) exp = Math.floor((exp * (mon.ot.foreign ? 17 : 15)) / 10); // a traded Pokémon grows faster
+  if (mon.heldItem === 'lucky-egg') exp = Math.floor((exp * 15) / 10);
+  if (heldBack(species, mon.level)) exp = Math.floor((exp * 4915) / 4096);
+  return exp;
+}
+
+/** Everyone who fought gets all of it, the others half with the Exp. Share on and nothing without. */
+export function grantExpToParty(db, regionState, defeatedMon, participants = null) {
   const gains = [];
   if (!regionState || !Array.isArray(regionState.party) || regionState.party.length === 0) {
     return { gains };
@@ -416,12 +433,10 @@ export function grantExpToParty(db, regionState, defeatedMon, isTrainer = false,
   if (!defeatedSpecies) return { gains };
   const defeatedLv = clamp(Math.floor(defeatedMon?.level ?? 5), 1, 100);
   const baseExp = defeatedSpecies.baseExp ?? 64;
-  const rawBase = Math.max(1, Math.floor((baseExp * defeatedLv) / 5));
 
   const participantSet = Array.isArray(participants) && participants.length > 0 ? new Set(participants) : null;
   const firstLivingIdx = regionState.party.findIndex((m) => m && m.hp > 0);
   const sharing = expShareOn(regionState);
-  const kindPct = isTrainer ? 150 : isWildBoss ? 135 : 100;
 
   for (let i = 0; i < regionState.party.length; i++) {
     const mon = regionState.party[i];
@@ -431,12 +446,7 @@ export function grantExpToParty(db, regionState, defeatedMon, isTrainer = false,
 
     const isParticipant = participantSet ? participantSet.has(mon.uid) : i === firstLivingIdx;
     if (!isParticipant && !sharing) continue;
-    // Whole percents, rounded down once at the end (1.2 × 1.5 as decimals would lose a point).
-    const sharePct = !isParticipant ? 50 : sharing ? 100 : 120;
-    const eggPct = mon.heldItem === 'lucky-egg' ? 150 : 100;
-    const tradePct = mon.ot ? (mon.ot.foreign ? 170 : 150) : 100; // a traded Pokémon grows faster
-
-    const expGained = mon.level >= 100 ? 0 : Math.max(1, Math.floor((rawBase * sharePct * kindPct * eggPct * tradePct) / 1e8));
+    const expGained = expFor(baseExp, defeatedLv, mon, species, !isParticipant);
     const oldLevel = mon.level;
     const oldExp = mon.exp ?? 0;
     const maxExp = expForLevel(species.growthRate, 100, db.rules);
@@ -461,6 +471,7 @@ export function grantExpToParty(db, regionState, defeatedMon, isTrainer = false,
     gains.push({
       uid: mon.uid,
       nameKo: mon.nickname || species.nameKo,
+      bench: !isParticipant,
       expGained,
       oldExp,
       newExp: mon.exp,
