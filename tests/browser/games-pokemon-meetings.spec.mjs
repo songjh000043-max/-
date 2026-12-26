@@ -122,11 +122,12 @@ test('미혹의동굴: 소문만 듣고 지나쳐도 천관산으로 갈 수 있
   const rs = save('ch04_galactic_eterna');
   expect(go(rs, 'ch04_eterna_gym').ok).toBe(true);
   play(rs, 'ch05_cycling_road');
-  expect(go(rs, 'ch05_route_206_207').ok).toBe(true);
+  expect(go(rs, 'rt_route_206').ok).toBe(true);
   // Nothing names the cave until it is found, and the story does not wait for it.
   expect(guide(rs)).not.toMatch(/동굴|아이/);
   expect(gate(rs, 'ch05_wayward_cave')).toBeUndefined();
   const early = structuredClone(rs);
+  expect(go(early, 'ch05_route_206_207').ok).toBe(true);
   win(early);
   expect(early.completedStages).toContain('ch05_route_206_207');
   expect(gate(early, 'rt_mt_coronet_1f')).toMatchObject({ unlocked: true, isStoryNext: true });
@@ -135,9 +136,10 @@ test('미혹의동굴: 소문만 듣고 지나쳐도 천관산으로 갈 수 있
   expect(go(rs, 'ch05_wayward_cave').ok).toBe(true);
   expect(read(rs).slice(0, 3).join()).toMatch(/거기 누구 없어요.*미루:/);
   win(rs);
-  expect(go(rs, 'ch05_route_206_207').ok).toBe(true);
-  // From now on the road holds the player as any other, and the cave stays there to be visited.
+  expect(go(rs, 'rt_route_206').ok).toBe(true);
+  // The cave stays there to be visited, and Route 207 beyond holds the player as any other road.
   expect(gate(rs, 'ch05_wayward_cave')).toMatchObject({ labelKo: '미혹의동굴', unlocked: true });
+  expect(go(rs, 'ch05_route_206_207').ok).toBe(true);
   expect(gate(rs, 'rt_mt_coronet_1f')).toMatchObject({ unlocked: false, lockReasonKo: '트레이너를 모두 이기면 열려요' });
   win(rs);
   expect(rs.bag).toMatchObject({ 'vs-seeker': 1, 'dowsing-machine': 1 });
@@ -181,13 +183,13 @@ test('깨어진세계에서 돌아오면 잔모래마을 연구소에 들러야 
   expect(stage('ch14_distortion_giratina').afterDialogues.at(-2).text).toMatch(/잔모래마을 연구소/);
   expect(rs.stageId).toBe('ch14_distortion_giratina');
   expect(guide(rs)).toMatch(/잔모래마을/);
-  expect(gate(rs, 'ch15_route_222', 'ch07_route_214_213')).toMatchObject({ unlocked: false, lockReasonKo: '잔모래마을 연구소에 다녀오면 열려요' });
+  expect(gate(rs, 'ch15_route_222', 'rt_valor_lakefront')).toMatchObject({ unlocked: false, lockReasonKo: '잔모래마을 연구소에 다녀오면 열려요' });
   rs.stageId = 'ch01_sandgem_lab';
   expect(go(rs, 'ch14_home_lab').ok).toBe(true);
   const said = read(rs);
   for (const name of ['{assistant}', '엄마', '마박사']) expect(said.some((l) => l.startsWith(`${name}:`)), name).toBe(true);
   while (!rs.completedStages.includes('ch14_home_lab')) story.advanceStage(db, rs, null, { world: w });
-  expect(gate(rs, 'ch15_route_222', 'ch07_route_214_213')).toMatchObject({ unlocked: true });
+  expect(gate(rs, 'ch15_route_222', 'rt_valor_lakefront')).toMatchObject({ unlocked: true });
   expect(gate(rs, 'ch14_home_lab', 'ch01_sandgem_lab')).toBeUndefined();
 });
 

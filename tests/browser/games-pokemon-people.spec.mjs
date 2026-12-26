@@ -68,13 +68,13 @@ test('한 번 주는 사람은 한 번만, 조건이 있는 사람은 조건을 
   // 봉신마을의 안경 아저씨는 아침·낮·밤에 다른 안경을 준다.
   const glasses = [7, 13, 22].map((hour) => P.peopleAt(db, rs, 'celestic', { hour }).filter((p) => p.id !== 'celestic_trust').map((p) => p.items[0].slug));
   expect(glasses).toEqual([['choice-specs'], ['black-glasses'], ['wise-glasses']]);
-  // 골풀무제철소는 파도타기로 건너간다.
+  // 골풀무제철소의 아저씨는 205번도로가 아니라 제철소에 있다. 그곳은 파도타기로 건너간다.
   expect(P.peopleAt(db, rs, 'rt_route_205')).toEqual([]);
-  rs.hms.push('surf');
-  expect(P.peopleAt(db, rs, 'rt_route_205').map((p) => p.id)).toEqual(['fuego']);
+  expect(P.peopleAt(db, rs, 'rt_fuego_ironworks').map((p) => p.id)).toEqual(['fuego']);
+  expect(db.world.gates.rt_route_205.find((g) => g.to === 'rt_fuego_ironworks').unlock).toMatchObject({ requireHm: 'surf' });
 });
 
-test('입지호수 앞: 213번도로에 떨어진 룸키를 찾아 돌려주면 하양비드로를 준다', () => {
+test('입지호수 근처: 213번도로에 떨어진 룸키를 찾아 돌려주면 하양비드로를 준다', () => {
   const road = 'ch07_route_214_213';
   const beauty = person('valor_flute');
   const rs = save([mon('387')], { hms: ['surf', 'rock-climb'], stageId: road, dowsing: road });

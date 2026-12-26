@@ -333,7 +333,7 @@ export function createBattlegroundFeature(ctx) {
 
   const ROAD_HOUSES = {
     rt_route_212: { id: 'shard_tutor_212', label: '기술가르침 집', sub: '조각과 교환' },
-    ch06_route_210_215: { id: 'wilma', label: '윌마의 집', sub: '용성군' },
+    rt_route_210_north: { id: 'wilma', label: '윌마의 집', sub: '용성군' },
   };
   const TOWN_HOUSES = { snowpoint: { id: 'shard_tutor_snowpoint', label: '기술가르침 집', sub: '조각과 교환' } };
 

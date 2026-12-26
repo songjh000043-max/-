@@ -23,8 +23,10 @@ const isObject = (v) => Boolean(v) && typeof v === 'object';
  * 10 = The Cycling Road is a place of its own with all eight cyclists; Routes 206 and 207 are the ground below it.
  * 11 = Wayward Cave is hidden under the Cycling Road and left to the player (`foundPlaces`); the story goes on without it.
  * 12 = Whoever walked through it while it was part of the story looks for it as well; only a save standing inside knows the way in.
+ * 13 = Places with a name of their own are stages of their own: 17 of them left the road or town they were part of (the Lost Tower, the
+ * Solaceon Ruins, Oreburgh Gate, the lakefronts, both halves of Routes 204, 205 and 210…). The old id stays with the far end.
  */
-const STORY_REV = 12;
+const STORY_REV = 13;
 
 const region = {
   id: 'sinnoh',
@@ -78,7 +80,12 @@ function migrateStoryLayout(merged, raw) {
   if (merged.stageId == null) return;
   const cave = 'ch05_wayward_cave';
   if (merged.stageId === cave && !merged.foundPlaces.includes(cave)) merged.foundPlaces.push(cave);
-  if (rev >= 11) return;
+  if (rev < 11) reachRev11(merged, rev);
+  if (rev < 13) splitPlaces(merged);
+}
+
+/** Everything up to rev 11, counted in the layout of that time; `splitPlaces` takes it from there. */
+function reachRev11(merged, rev) {
   if (rev < 2) splitOreburgh(merged);
   if (rev < 3) {
     splitOakScene(merged);
@@ -395,6 +402,187 @@ function splitCyclingRoad(merged) {
     delete fight.meet;
     delete fight.rematch;
   } else Object.assign(fight, { rematch: true, meet: { id: CYCLISTS[who], tier: 0, first: true } });
+}
+
+/** Rev 13: who counted for the road and stands somewhere else now, `[old stage, index there, id]`. Everybody else who moved was met by choice. */
+const MOVED_TRAINERS = [
+  ['ch02_oreburgh_mine', 2, 'picnicker_diana'], ['rt_route_205', 4, 'fisherman_joseph'],
+  ['ch06_route_209', 3, 'youngster_oliver'], ['ch06_route_209', 4, 'pokefan_leonard'],
+];
+/** The Lost Tower from the second floor up. */
+const TOWER_CLIMB = ['youngster_oliver', 'pokefan_leonard', 'roughneck_kirby', 'pokefan_rebekah', 'young_couple_mike_and_nat', 'belle_and_pa_beth_and_bob'];
+
+/**
+ * Story roads cut in two: the first `count` trainers of `old` stand at `front`, `way` lies between or behind them, `next` is the story
+ * place after both. `lines` = which of the old opening lines are told where, `[first, how many]`.
+ */
+const CUT_ROADS = [
+  { old: 'ch03_route_204', front: 'ch03_route_204_south', count: 3, way: 'rt_ravaged_path', next: 'ch03_floaroma_town', lines: { ch03_route_204: [0, 4] } },
+  { old: 'ch07_route_214_213', front: 'ch07_route_214', count: 4, way: 'rt_valor_lakefront', next: 'ch07_pastoria_rival',
+    lines: { rt_valor_lakefront: [0, 3], ch07_route_214_213: [3, 1] } },
+  { old: 'ch11_route_216_217', front: 'ch11_route_216', count: 3, way: 'rt_acuity_lakefront', next: 'ch11_snowpoint_gym',
+    lines: { ch11_route_216: [0, 3], ch11_route_216_217: [4, 1] } },
+];
+/** Every place that lost a part of itself. */
+const SPLIT_PLACES = ['ch02_route_203', 'ch02_oreburgh_mine', 'ch03_route_204', 'rt_route_205', 'ch05_route_206_207', 'ch06_route_209', 'ch06_solaceon_town',
+  'solaceon', 'ch06_route_210_215', 'ch07_route_214_213', 'rt_route_212', 'ch11_route_216_217', 'pg_giratina'];
+
+/**
+ * Rev 13. What a save went through counts as done (a new story road) or known (a new way, nothing told there again); one that stands in
+ * the middle goes on at the same trainer or line, in the part where that is now. The Lost Tower is a choice and stays to be climbed,
+ * from the first trainer not beaten yet. Items, presents and beaten trainers are remembered by id and need nothing.
+ */
+function splitPlaces(merged) {
+  const ALL = 100;
+  const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
+  const memo = merged.stageProgressMemo;
+  const from = merged.stageId;
+  const done = (id) => merged.completedStages.includes(id);
+  const progressOf = (id) => (merged.stageId === id ? merged.stageProgress : memo[id]);
+  const been = (id) => done(id) || Boolean(progressOf(id));
+  const beaten = (id) => merged.trainerWins[id] != null;
+  const put = (id, prog) => {
+    const full = { ...createEmptyStageProgress(), ...prog };
+    if (merged.stageId === id) merged.stageProgress = full;
+    else memo[id] = full;
+  };
+  const finish = (id) => {
+    if (!done(id)) merged.completedStages.push(id);
+    if (merged.stageId === id) put(id, { dialogueIdx: ALL, afterDialogueIdx: ALL, trainerIdx: ALL, bossDone: true, rivalDone: true, rewardClaimed: true });
+    else delete memo[id];
+  };
+  /** A way behind the save: known, and what is said there was heard. */
+  const know = (id) => { if (!been(id)) put(id, { dialogueIdx: ALL }); };
+  /** The unfinished rest of `old` goes on at `id`. */
+  const goOn = (old, id, prog) => {
+    if (merged.stageId === old) merged.stageId = id;
+    else delete memo[old];
+    put(id, prog);
+    if (merged.stageId === id) delete memo[id];
+  };
+  /** Steps in the grass towards the next trainer. */
+  const steps = ({ wildWins, wildSteps, wildNeed }) => ({ wildWins: num(wildWins), wildSteps: num(wildSteps), ...(Number.isFinite(wildNeed) ? { wildNeed } : {}) });
+  const heard = (line, [first, count]) => (line - first >= count ? ALL : Math.max(0, line - first));
+
+  // A won battle the story has not counted yet, and one still going on.
+  const { lastBattle: last } = merged.stageProgress;
+  delete merged.stageProgress.lastBattle;
+  const fight = !merged.activeBattle?.outcome && (merged.activeBattle?.stageId ?? from) === from ? merged.activeBattle : null;
+  const movedOne = (battle) => {
+    if (battle?.kind !== 'trainer') return null;
+    const foe = battle.meet?.id || battle.enemyTrainer?.id;
+    return MOVED_TRAINERS.find(([old, at, id]) => old === from && (foe ? foe === id : battle.trainerIdx === at))?.[2] || null;
+  };
+  const wonMoved = last?.rematch ? null : movedOne(last);
+  if (wonMoved) merged.trainerWins[wonMoved] ??= 0;
+
+  // 1. People: the four who left the story of their road, and the numbers of everybody met.
+  const met = (id, list) => {
+    if (list.length) merged.metTrainers[id] = list;
+    else delete merged.metTrainers[id];
+  };
+  for (const [old, at, id] of MOVED_TRAINERS) {
+    if (done(old) || num(progressOf(old)?.trainerIdx) > at) merged.trainerWins[id] ??= 0;
+    met(old, (merged.metTrainers[old] || []).filter((i) => i !== at));
+  }
+  for (const { old, front, count } of CUT_ROADS) {
+    const list = merged.metTrainers[old] || [];
+    met(front, list.filter((i) => i < count));
+    met(old, list.filter((i) => i >= count).map((i) => i - count));
+  }
+  met('side_lost_tower', TOWER_CLIMB.flatMap((id, i) => (beaten(id) ? [i] : [])));
+  met('ch06_solaceon_ruins', beaten('ruin_maniac_karl') ? [0] : []);
+
+  // 2. Ways and side places next to a road that keeps its story.
+  if (done('ch02_route_203') || been('ch02_oreburgh_city')) know('rt_oreburgh_gate');
+  if (been('ch04_eterna_gym')) know('rt_route_205_north');
+  if (been('pg_giratina')) know('rt_sendoff_spring');
+  const mine = !done('ch02_oreburgh_mine') && progressOf('ch02_oreburgh_mine');
+  if (mine) {
+    // Three lines of the leader are told after the two workers now: as many as were heard before them stay heard.
+    const talk = num(mine.dialogueIdx);
+    Object.assign(mine, {
+      dialogueIdx: Math.min(talk, 2), trainerIdx: Math.min(num(mine.trainerIdx), 2), afterDialogueIdx: Math.min(3, Math.max(0, talk - 2)) + num(mine.afterDialogueIdx),
+    });
+  }
+  const r205 = !done('rt_route_205') && progressOf('rt_route_205');
+  if (r205) r205.trainerIdx = Math.min(num(r205.trainerIdx), 4);
+  const r209 = !done('ch06_route_209') && progressOf('ch06_route_209');
+  if (r209) Object.assign(r209, { trainerIdx: Math.min(num(r209.trainerIdx), 3), dialogueIdx: Math.min(num(r209.dialogueIdx), 2) });
+  if (TOWER_CLIMB.every(beaten) || ['tower_spell', 'tower_cleanse'].every((id) => merged.people?.done?.includes(id))) finish('side_lost_tower');
+  else if (TOWER_CLIMB.some(beaten)) put('side_lost_tower', { trainerIdx: TOWER_CLIMB.findIndex((id) => !beaten(id)) });
+
+  // 3. Solaceon Town ends with the old man's words; Defog waits at the end of the ruins.
+  const [town, ruins] = ['ch06_solaceon_town', 'ch06_solaceon_ruins'];
+  const inTown = progressOf(town);
+  const line = num(inTown?.dialogueIdx);
+  if (done(town) || been('ch06_route_210_215')) {
+    finish(ruins);
+    if (!merged.hms.includes('defog')) merged.hms.push('defog');
+  } else if (line >= 3) {
+    if (line > 3 || inTown.enteredAt === 3) goOn(town, ruins, { dialogueIdx: ALL, trainerIdx: 1, wildWins: 1, afterDialogueIdx: Math.min(line - 3, 4) });
+    finish(town);
+    if (!merged.visitedFlyIds.includes('SOLACEON_TOWN')) merged.visitedFlyIds.push('SOLACEON_TOWN');
+  }
+
+  // 4. Routes 206 and 207, Routes 210 and 215: nobody of the story stands in the first part.
+  for (const [old, way, next, intro] of [['ch05_route_206_207', 'rt_route_206', 'ch05_hearthome_intro', 1], ['ch06_route_210_215', 'rt_route_210', 'ch06_veilstone_gym', 5]]) {
+    const prog = progressOf(old);
+    const talk = num(prog?.dialogueIdx);
+    if (prog && !done(old) && !been(next) && talk < intro && !num(prog.trainerIdx) && !num(prog.afterDialogueIdx)) {
+      goOn(old, way, { dialogueIdx: talk });
+      continue;
+    }
+    if (prog || been(next) || done(old)) know(way);
+    if (prog && !done(old)) prog.dialogueIdx = Math.max(0, talk - intro);
+  }
+  if (been('ch08_celestic_town')) know('rt_route_210_north');
+
+  // 5. The roads cut in two.
+  let gone = 0;
+  for (const { old, front, count, way, next, lines } of CUT_ROADS) {
+    const prog = done(old) ? null : progressOf(old);
+    const idx = num(prog?.trainerIdx);
+    const talk = num(prog?.dialogueIdx);
+    if (prog && idx < count && !been(next)) {
+      goOn(old, front, { ...steps(prog), trainerIdx: idx, dialogueIdx: lines[front] ? heard(talk, lines[front]) : talk && ALL });
+      for (const [id, part] of Object.entries(lines)) if (id !== front && heard(talk, part)) put(id, { dialogueIdx: heard(talk, part) });
+      continue;
+    }
+    if (!prog && !done(old) && !been(next)) continue;
+    finish(front);
+    know(way);
+    if (from === old) gone = count;
+    if (!prog) continue;
+    const { [`trainer:${count}`]: scene, ...scenes } = prog.scenes || {};
+    Object.assign(prog, { trainerIdx: Math.max(0, idx - count), dialogueIdx: heard(talk, lines[old]), ...(prog.scenes ? { scenes: { ...scenes, ...(scene ? { 'trainer:0': scene } : {}) } } : {}) });
+  }
+  // The rival at Lake Acuity's cliff spoke at the end of Route 217: whoever hears him stands there.
+  const [snow, cliff] = ['ch11_route_216_217', 'rt_acuity_lakefront'];
+  const said = done(snow) ? 0 : num(progressOf(snow)?.afterDialogueIdx);
+  if (said) {
+    goOn(snow, cliff, { dialogueIdx: said });
+    finish(snow);
+  }
+
+  // 6. Where the player stands: a finished place is finished in every count, and nothing points at what is not here any more.
+  if (SPLIT_PLACES.includes(from) && done(merged.stageId)) finish(merged.stageId);
+  if (SPLIT_PLACES.includes(from) || SPLIT_PLACES.includes(merged.stageProgress.enteredFrom)) delete merged.stageProgress.enteredFrom;
+  const indexNow = (idx) => (Number.isInteger(idx) && idx >= gone ? idx - gone : null);
+  if (last && !wonMoved) merged.stageProgress.lastBattle = last.stageId === from ? { ...last, stageId: merged.stageId, trainerIdx: indexNow(last.trainerIdx) } : last;
+  if (fight) {
+    fight.stageId = merged.stageId;
+    const who = movedOne(fight);
+    if (fight.kind === 'trainer') fight.trainerIdx = who ? null : indexNow(fight.trainerIdx);
+    if (who && !beaten(who)) Object.assign(fight, { rematch: true, meet: { id: who, tier: 0, first: true } });
+  }
+  if (SPLIT_PLACES.includes(merged.dowsing)) {
+    const here = merged.dowsing === from || (from === town && merged.dowsing === 'solaceon');
+    if (!here) merged.dowsing = null;
+    else if (merged.stageId !== from) merged.dowsing = merged.stageId;
+  }
+  if (SPLIT_PLACES.includes(merged.radar?.stageId) && !(merged.radar.spot === 'main' && ['ch02_route_203', 'ch06_route_209'].includes(merged.radar.stageId))) delete merged.radar;
+  if (SPLIT_PLACES.includes(merged.seeker?.place)) merged.seeker = { ...merged.seeker, ready: [] };
 }
 
 /** Places that left Sinnoh with the legends of Kanto and Hoenn, and where a save standing there wakes up. */

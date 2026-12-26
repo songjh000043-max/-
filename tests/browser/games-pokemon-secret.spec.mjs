@@ -1,4 +1,4 @@
-// 사이클링로드 아래에 숨은 미혹의동굴(206번도로 그림에서 직접 찾는다)과, 난천을 두 번 이긴 뒤에 열리는 전설 소문.
+// 사이클링로드 아래에 숨은 미혹의동굴(206번도로의 그림에서 직접 찾는다)과, 난천을 두 번 이긴 뒤에 열리는 전설 소문.
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
@@ -10,11 +10,11 @@ import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
 const data = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url), 'utf8'));
 const db = { items: data('items'), moves: data('moves'), pokedex: data('pokedex'), rules: data('rules'), abilities: data('abilities'), story: data('sinnoh_story'), world: data('sinnoh_world') };
 const w = db.world;
-const [GROUND, CAVE] = ['ch05_route_206_207', 'ch05_wayward_cave'];
+const [ROAD, GROUND, CAVE] = ['ch05_route_206_207', 'rt_route_206', 'ch05_wayward_cave']; // 207번도로(이야기), 다리 아래 206번도로, 동굴
 const stage = (id) => story.getStage(db, id);
 const chain = [];
 for (let s = db.story.stages[0]; s; s = stage(s.nextStageId)) chain.push(s.id);
-const before = (id) => chain.slice(0, chain.indexOf(id));
+const before = (id) => chain.slice(0, chain.indexOf(id === GROUND ? ROAD : id)); // Route 206 is passed just before 207
 const HUB = { dialogueIdx: 100, afterDialogueIdx: 100, trainerIdx: 100, bossDone: true, rivalDone: true, wildSteps: 100, rewardClaimed: true };
 const save = (stageId, over = {}) => normalizeRegionState({
   ...createEmptyRegionState('sinnoh'), started: true, starterSlug: 'turtwig', starterKey: '387', playerName: '빛나', party: [createMon(db, '389', 100)],
@@ -49,7 +49,7 @@ test('미혹의동굴: 찾기 전에는 갈 곳·가이드·도감 어디에도 
 
 test('예전 저장: 숨기기 전에 가 본 사람도 다시 찾고, 동굴 안에 서 있던 사람만 길을 안다', () => {
   const old = (stageId, over) => save(stageId, { storyRev: 10, ...over });
-  const inside = old(GROUND, { stageId: CAVE, stageProgress: { dialogueIdx: 100, trainerIdx: 1 } });
+  const inside = old(ROAD, { stageId: CAVE, stageProgress: { dialogueIdx: 100, trainerIdx: 1 } });
   expect(inside.storyRev).toBe(STORY_REV);
   expect(story.getStageProgressSummary(db, inside).phase).toBe('wild');
   expect(guide(inside)).toContain('미루');
@@ -57,15 +57,18 @@ test('예전 저장: 숨기기 전에 가 본 사람도 다시 찾고, 동굴 �
   expect(gate(inside, CAVE)?.unlocked).toBe(true);
   // Cleared or left half-way while it was part of the story: hidden all the same, and whatever was done there stays done.
   for (const rev of [10, 11]) {
-    const done = old(GROUND, { storyRev: rev, completedStages: [...before(GROUND), CAVE] });
+    const down = (rs) => { expect(story.travelThroughGate(db, w, rs, GROUND).ok).toBe(true); return rs; };
+    const done = down(old(ROAD, { storyRev: rev, completedStages: [...before(ROAD), CAVE] }));
     expect(gate(done, CAVE), `rev ${rev}`).toBeUndefined();
     expect(story.veilHidden(db, done, itemSources(db, 'tm-earthquake')).join(' ')).not.toContain('미혹의동굴');
     expect(story.findPlace(done, CAVE)).toBe(true);
     expect(gate(done, CAVE)).toMatchObject({ unlocked: true, cleared: true });
-    const half = old(GROUND, { storyRev: rev, stageProgressMemo: { [CAVE]: { dialogueIdx: 100, trainerIdx: 1 } } });
+    const half = down(old(ROAD, { storyRev: rev, stageProgressMemo: { [CAVE]: { dialogueIdx: 100, trainerIdx: 1 } } }));
     expect(gate(half, CAVE), `rev ${rev}`).toBeUndefined();
   }
-  expect(gate(old(GROUND, { storyRev: 11, foundPlaces: [CAVE] }), CAVE)?.unlocked).toBe(true);
+  const found = old(ROAD, { storyRev: 11, foundPlaces: [CAVE] });
+  expect(story.travelThroughGate(db, w, found, GROUND).ok).toBe(true);
+  expect(gate(found, CAVE)?.unlocked).toBe(true);
   // On the road above, not yet below: the next stop is simply Route 206.
   const above = old('ch05_cycling_road', { stageProgress: { dialogueIdx: 100, trainerIdx: 8 }, completedStages: [...before('ch05_cycling_road'), 'ch05_cycling_road'] });
   expect(gate(above, GROUND)).toMatchObject({ unlocked: true, isStoryNext: true });
