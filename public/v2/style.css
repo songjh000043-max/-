@@ -3004,6 +3004,7 @@ html.file-drop main#main::after{content:'놓으면 새 덱이 돼요 · 수정�
    has a photo — 48, 38, 36, 32, 26px from one card to the next. One size per window (--ans-one); it only gives way when the question itself had to shrink under 20px,
    and a paragraph (over 120 letters, over 60 on a phone — study answerSize) shrinks with the question so that it fits. */
 .active-study .question.study-type-image{--ans-one:clamp(24px,calc(16px + 1.65vw),40px);--ans-para:min(var(--ans-one),var(--ans-line,100px),max(16px,calc(var(--study-fit-font,22px)*1.5 - 8px)));--ans-font:min(var(--ans-one),max(24px,calc(var(--study-fit-font,22px)*2)),var(--ans-line,100px))}
+.active-study .question.fit-measuring .study-question-body img.img-late{height:var(--fit-img-h,90px)!important;min-height:0}.active-study .question.fit-measuring .choice-media img.img-late{height:var(--choice-img-h,84px)!important} /* app makeFitter: a photo still on its way holds its room */
 .active-study .question.fit-ansline{--ans-font:var(--ans-try,24px)!important}.active-study .question.fit-ansline .img-answer-row .img-answer{white-space:nowrap!important;flex:none!important;overflow-wrap:normal} /* app answerLine: how wide the answer is on one line */
 .active-study .question.study-type-image:has(.img-answer.ans-long){--ans-font:var(--ans-para)}
 .active-study .question.study-type-image .img-answer.ans-long{line-height:1.4}
@@ -3638,16 +3639,21 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 .game-page{display:grid;gap:14px}.game-head-right{gap:10px;align-items:center}.game-slot{min-height:min(70vh,640px)}.game-host{width:100%;min-height:inherit}
 
 /* 학습 화면 옆 게임창 (2026-12-21): 카드 | 크기 조절 바 | 게임. body.study-split is only there with 게임 모드 on, on a computer, pane shown */
-.study-game-toggle,.study-game-tab{display:none}
+.study-game-toggle{display:none}
 @media(min-width:851px){
- .active-study>.study-top>.study-heading>.study-game-toggle{order:8;display:inline-grid;place-items:center;flex:none;width:38px;height:34px;min-height:34px;padding:0;border-radius:11px;box-shadow:none;color:var(--muted)}
- .active-study>.study-top>.study-heading>.study-game-toggle.on{background:var(--sub);color:var(--ink)}
+ /* the one button that folds and opens the pane: built like ☆ beside it (picture, small word under it); the same button in the corner of the finished screen and on 정오표 */
+ :is(.active-study>.study-top>.study-heading,.summary-view,.batch-actions)>.study-game-toggle{order:8;display:inline-grid;grid-template-rows:auto auto;place-content:center;justify-items:center;gap:2px;flex:none;width:46px;height:40px;min-height:40px;padding:0;border-radius:13px;box-shadow:none;color:var(--ink)}
+ .study-game-toggle>svg{width:18px;height:18px}
+ .study-game-toggle>span{font-size:10.5px;font-weight:700;line-height:13px}
+ :is(.active-study>.study-top>.study-heading,.summary-view,.batch-actions)>.study-game-toggle.on{background:var(--sub)}
+ .summary-view{position:relative}
+ .summary-view>.study-game-toggle{position:absolute;top:14px;right:14px}
  body.study-split main{display:grid;grid-template-columns:minmax(0,1fr) 14px min(var(--sgw,420px),max(320px,100% - 454px));align-items:start}
  body.study-split main>*{grid-column:1;min-width:0}
  body.study-split main>.study-game-resizer{grid-column:2;grid-row:1}
  body.study-split main>.study-game-pane{grid-column:3;grid-row:1}
  .study-game-resizer,.study-game-pane{position:sticky;top:calc(var(--header-h,72px) + 12px);height:calc(100dvh - var(--header-h,72px) - 26px)}
- .study-game-resizer{cursor:col-resize;touch-action:none;outline:0;z-index:3} /* above the card and the pane: its fold button reaches a little over both */
+ .study-game-resizer{cursor:col-resize;touch-action:none;outline:0}
  .study-game-resizer::before{content:"";position:absolute;top:50%;left:50%;width:4px;height:44px;transform:translate(-50%,-50%);border-radius:4px;background:var(--line);transition:background-color .15s,height .15s}
  .study-game-resizer:is(:hover,:focus-visible,.dragging)::before{background:var(--muted);height:72px}
  /* contain: the game's own position:fixed windows stay inside this pane — the card beside it is never covered */
@@ -3657,11 +3663,6 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
  body.study-split .active-study.framed>.study-top{container:study-top/inline-size;padding-inline:16px}
  html.sg-dragging,html.sg-dragging *{cursor:col-resize!important;user-select:none!important}
  html.sg-dragging .study-game-pane{pointer-events:none}
- /* 접기 › between the card and the game (where their rounded corners leave room), and the tab a folded pane leaves at the right edge */
- .study-game-resizer>.sg-fold{position:absolute;top:12px;left:calc(50% - 11px);z-index:2;display:grid;place-items:center;width:22px;height:40px;min-height:0;padding:0;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--muted);box-shadow:none;cursor:pointer}
- .study-game-resizer>.sg-fold:hover,.study-game-tab:hover{background:var(--sub);color:var(--ink)}
- .study-game-tab{position:fixed;right:0;top:calc(var(--header-h,72px) + 24px);z-index:5;display:grid;justify-items:center;gap:5px;width:24px;height:auto;min-height:0;padding:9px 0 10px;border:1px solid var(--line);border-right:0;border-radius:11px 0 0 11px;background:var(--surface);color:var(--muted);font-size:11px;font-weight:700;line-height:1;box-shadow:none}
- .study-game-tab>span{writing-mode:vertical-rl;letter-spacing:1px}
  /* the card column is narrow: the explanation goes under the question, as in a half-screen window */
  body.split-narrow .active-study>.study-stage>.study-fit.has-side-answer{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px;flex:1;min-height:0;overflow:auto}
  body.split-narrow .active-study>.study-stage>.study-fit.has-side-answer>:is(.study-question-body,.answer){flex:0 0 auto;min-width:0;max-height:none;overflow:visible;margin:0}
