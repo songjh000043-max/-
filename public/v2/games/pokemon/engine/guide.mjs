@@ -298,8 +298,8 @@ export function journeyGuide(db, rs, summary) {
   if (summary.lines) return talkAim(db, rs, summary);
   if (summary.waiting) return `${place}에서 ${stage.goalKo}`;
   if (phase === 'starter') return `${place}에서 ${textOf(db, 'starterGuideKo')}`;
-  // A side road of the journey never holds the player: its trainers are a choice.
-  if ((phase === 'wild' || phase === 'trainer') && isWayThrough(db, rs, stage)) {
+  // A side road of the journey never holds the player: its trainers are a choice. Unless the story goes on deep inside this very place.
+  if ((phase === 'wild' || phase === 'trainer') && isWayThrough(db, rs, stage) && !nextStoryHop(db, db.world, rs, stage.id)?.gate.ownLock) {
     const way = wayOn(db, rs, stage);
     if (way) return way;
   }

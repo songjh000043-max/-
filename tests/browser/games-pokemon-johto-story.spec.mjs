@@ -1,4 +1,4 @@
-/** Johto's story as data: the road through its 104 places, every line on screen, the people of the region and its rumours. */
+/** Johto's story as data: the road through its 108 places, every line on screen, the people of the region and its rumours. */
 import { existsSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
@@ -12,7 +12,7 @@ const { species } = gameData('pokedex');
 const byId = Object.fromEntries(stages.map((s) => [s.id, s]));
 const TOWNS = ['new_bark', 'cherrygrove', 'violet', 'azalea', 'goldenrod', 'ecruteak', 'olivine', 'cianwood', 'mahogany', 'blackthorn', 'route32_center', 'safari_gate', 'frontier', 'mt_silver', 'league'];
 /** No line of these is in the original: caves nobody speaks in, and roads where only the Trainers do. */
-const SILENT = ['jh03_union_cave', 'jh06_route_41', 'jpg_mt_silver_cave', 'jrt_dark_cave_west', 'jrt_tohjo_falls'];
+const SILENT = ['jh03_union_cave', 'jh06_route_41', 'jpg_mt_silver_cave', 'jrt_dark_cave_west', 'jrt_tohjo_falls', 'jrt_cliff_edge_gate', 'jrt_cliff_cave', 'jrt_bellchime_trail', 'jrt_mt_mortar'];
 
 const tms = new Set(Object.values(machineCatalog({ moves, items, pokedex: gameData('pokedex') }, { machines: {} })).map((m) => m?.slug));
 const isItem = (slug) => Boolean(items[slug]) || (slug.startsWith('tm-') && Boolean(moves[slug.slice(3)])) || tms.has(slug);
@@ -33,8 +33,8 @@ function linesOf(stage) {
 }
 const said = stages.flatMap(linesOf);
 
-test('104곳: 본 이야기 79곳은 한 줄로 이어져 레드에서 끝나고, 나머지 25곳은 곁길이다', () => {
-  expect([stages.length, Object.keys(byId).length]).toEqual([104, 104]);
+test('108곳: 본 이야기 79곳은 한 줄로 이어져 레드에서 끝나고, 나머지 29곳은 곁길이다', () => {
+  expect([stages.length, Object.keys(byId).length]).toEqual([108, 108]);
   const road = [];
   for (let s = byId.jh01_home_intro; s; s = byId[s.nextStageId]) {
     expect(road, '제자리걸음').not.toContain(s.id);

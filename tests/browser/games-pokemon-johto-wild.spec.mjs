@@ -24,8 +24,8 @@ const hmIds = db.rules.hms.map((h) => h.id);
 
 /* ------------------------------------------------------------------ encounters */
 
-test('야생 51곳: 자리마다 아침·낮·밤 몫의 합이 100이고 종·레벨·배경이 실제로 있다', () => {
-  expect(wild).toHaveLength(51);
+test('야생 54곳: 자리마다 아침·낮·밤 몫의 합이 100이고 종·레벨·배경이 실제로 있다', () => {
+  expect(wild).toHaveLength(54);
   const bad = [];
   for (const { id, encounters: { pool, spots = [] } } of wild) {
     const seen = new Set();
@@ -107,7 +107,7 @@ test('대량발생 11곳과 라디오 사운드: 밀려난 몫만큼만 들어�
     swap(`${s.id} ${spot}`, s.encounters.pool.filter((e) => spotOf(e) === spot), rows, part);
   }
   const loud = wild.filter((s) => s.encounters.radio);
-  expect(loud).toHaveLength(39);
+  expect(loud).toHaveLength(41);
   for (const s of loud) for (const [sound, places] of Object.entries(s.encounters.radio)) for (const [spot, rows] of Object.entries(places)) for (const part of [0, 1, 2]) {
     swap(`${s.id} ${sound} ${spot}`, s.encounters.pool.filter((e) => spotOf(e) === spot), rows, part);
     if (rows.reduce((n, e) => n + Math.max(0, at(e.rate, part)), 0) !== 40) bad.push(`${s.id} ${sound} ${spot}: 40이 아님`);

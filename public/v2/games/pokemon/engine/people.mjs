@@ -52,10 +52,10 @@ function give(rs, items) {
 /* Who is here                                                         */
 /* ------------------------------------------------------------------ */
 
-/** Is what this person waits for here? (`need`: a hidden move, a lost thing that is handed back, a species, a pair of both genders, a fond lead Pokémon) */
+/** Is what this person waits for here? (`need`: a hidden move or several, a lost thing that is handed back, a species, a pair of both genders, a fond lead Pokémon) */
 export function needMet(rs, { need = null } = {}) {
   if (!need) return true;
-  if (need.hm && !hasHM(rs, need.hm)) return false;
+  if (need.hm && [].concat(need.hm).some((hm) => !hasHM(rs, hm))) return false;
   if (need.item && !(rs?.bag?.[need.item] > 0)) return false;
   if (need.party && !fit(rs).some((m) => String(m.key) === need.party)) return false;
   if (need.pair && !['m', 'f'].every((g) => fit(rs).some((m) => String(m.key) === need.pair && m.gender === g))) return false;

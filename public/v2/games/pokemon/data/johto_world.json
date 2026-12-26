@@ -84,13 +84,17 @@
   "jrt_goldenrod_tunnel": "GOLDENROD_TUNNEL",
   "jrt_pokeathlon": "POKEATHLON_DOME",
   "jrt_mt_mortar": "MT_MORTAR",
+  "jrt_mt_mortar_deep": "MT_MORTAR",
   "jrt_dark_cave_west": "DARK_CAVE",
   "jrt_dark_cave_east": "DARK_CAVE",
   "jrt_route_45": "ROUTE_45",
   "jrt_route_46": "ROUTE_46",
   "jrt_bell_tower": "BELL_TOWER",
+  "jrt_bellchime_trail": "BELLCHIME_TRAIL",
   "jrt_whirl_islands": "WHIRL_ISLANDS",
   "jrt_route_47": "ROUTE_47",
+  "jrt_cliff_edge_gate": "CLIFF_EDGE_GATE",
+  "jrt_cliff_cave": "CLIFF_CAVE",
   "jrt_route_48": "ROUTE_48",
   "jrt_safari_gate": "SAFARI_ZONE_GATE",
   "jrt_tohjo_falls": "TOHJO_FALLS",
@@ -427,10 +431,10 @@
     }
    },
    {
-    "to": "jh11_route_27",
-    "labelKo": "27번도로",
+    "to": "jrt_tohjo_falls",
+    "labelKo": "동성폭포",
     "direction": "east",
-    "kind": "route",
+    "kind": "dungeon",
     "unlock": {
      "requireStageCleared": "jh10_cover_legend",
      "lockReasonKo": "전설의 포켓몬을 만나고 오면 열려요",
@@ -1151,13 +1155,13 @@
     }
    },
    {
-    "to": "jrt_bell_tower",
-    "labelKo": "방울탑",
+    "to": "jrt_bellchime_trail",
+    "labelKo": "방울소리좁은길",
     "direction": "forward",
-    "kind": "dungeon",
+    "kind": "route",
     "unlock": {
-     "requireStageCleared": "jh08_radio_tower_top",
-     "lockReasonKo": "라디오타워 사건을 해결하면 열려요"
+     "requireStageCleared": "jh05_ecruteak_gym",
+     "lockReasonKo": "인주시티 체육관에서 이기면 열려요"
     }
    },
    {
@@ -1382,10 +1386,10 @@
     "unlock": null
    },
    {
-    "to": "jrt_route_47",
-    "labelKo": "47번도로",
+    "to": "jrt_cliff_edge_gate",
+    "labelKo": "벼랑끝 게이트",
     "direction": "west",
-    "kind": "route",
+    "kind": "dungeon",
     "unlock": {
      "requireStageCleared": "jh06_olivine_gym",
      "lockReasonKo": "담청시티 체육관에서 이기면 열려요"
@@ -1771,16 +1775,9 @@
   ],
   "jh11_route_27": [
    {
-    "to": "jh01_home_intro",
-    "labelKo": "연두마을",
-    "direction": "west",
-    "kind": "town",
-    "unlock": null
-   },
-   {
     "to": "jrt_tohjo_falls",
     "labelKo": "동성폭포",
-    "direction": "forward",
+    "direction": "west",
     "kind": "dungeon",
     "unlock": null
    },
@@ -1790,9 +1787,7 @@
     "direction": "east",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "requireHm": "waterfall",
-     "hmPath": "tohjo_waterfall"
+     "requireCurrentCleared": true
     }
    }
   ],
@@ -1802,10 +1797,7 @@
     "labelKo": "27번도로",
     "direction": "west",
     "kind": "route",
-    "unlock": {
-     "requireHm": "waterfall",
-     "hmPath": "tohjo_waterfall"
-    }
+    "unlock": null
    },
    {
     "to": "jh11_reception_gate",
@@ -2114,6 +2106,25 @@
     "direction": "back",
     "kind": "route",
     "unlock": null
+   },
+   {
+    "to": "jrt_mt_mortar_deep",
+    "labelKo": "절구산 안쪽",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireHm": "waterfall",
+     "hmPath": "mt_mortar_falls"
+    }
+   }
+  ],
+  "jrt_mt_mortar_deep": [
+   {
+    "to": "jrt_mt_mortar",
+    "labelKo": "절구산",
+    "direction": "back",
+    "kind": "dungeon",
+    "unlock": null
    }
   ],
   "jrt_dark_cave_west": [
@@ -2209,10 +2220,10 @@
   ],
   "jrt_bell_tower": [
    {
-    "to": "jh05_ecruteak_city",
-    "labelKo": "인주시티",
+    "to": "jrt_bellchime_trail",
+    "labelKo": "방울소리좁은길",
     "direction": "back",
-    "kind": "town",
+    "kind": "route",
     "unlock": null
    },
    {
@@ -2220,7 +2231,10 @@
     "labelKo": "방울탑 꼭대기",
     "direction": "forward",
     "kind": "story",
-    "unlock": null,
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "탑을 더 올라가면 열려요"
+    },
     "after": "jh10_kimono_girls",
     "until": "jh10_cover_legend",
     "when": {
@@ -2233,12 +2247,34 @@
     "labelKo": "방울탑 꼭대기",
     "direction": "forward",
     "kind": "story",
-    "unlock": null,
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "탑을 더 올라가면 열려요"
+    },
     "after": "jpg_second_feather",
     "until": "jpg_second_legend",
     "when": {
      "path": "johto.cover",
      "equals": "249"
+    }
+   }
+  ],
+  "jrt_bellchime_trail": [
+   {
+    "to": "jh05_ecruteak_city",
+    "labelKo": "인주시티",
+    "direction": "back",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jrt_bell_tower",
+    "labelKo": "방울탑",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "jh08_radio_tower_top",
+     "lockReasonKo": "라디오타워 사건을 해결하면 열려요"
     }
    }
   ],
@@ -2255,7 +2291,10 @@
     "labelKo": "소용돌이섬 깊은 곳",
     "direction": "forward",
     "kind": "story",
-    "unlock": null,
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "섬을 더 깊이 내려가면 열려요"
+    },
     "after": "jh10_kimono_girls",
     "until": "jh10_cover_legend",
     "when": {
@@ -2268,7 +2307,10 @@
     "labelKo": "소용돌이섬 깊은 곳",
     "direction": "forward",
     "kind": "story",
-    "unlock": null,
+    "unlock": {
+     "requireCurrentCleared": true,
+     "lockReasonKo": "섬을 더 깊이 내려가면 열려요"
+    },
     "after": "jpg_second_feather",
     "until": "jpg_second_legend",
     "when": {
@@ -2279,10 +2321,10 @@
   ],
   "jrt_route_47": [
    {
-    "to": "jh06_cianwood_city",
-    "labelKo": "진청시티",
+    "to": "jrt_cliff_edge_gate",
+    "labelKo": "벼랑끝 게이트",
     "direction": "east",
-    "kind": "town",
+    "kind": "dungeon",
     "unlock": null
    },
    {
@@ -2293,6 +2335,13 @@
     "unlock": null
    },
    {
+    "to": "jrt_cliff_cave",
+    "labelKo": "낭떠러지동굴",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
     "to": "jpg_suicune_47",
     "labelKo": "절벽 끝",
     "direction": "forward",
@@ -2300,6 +2349,31 @@
     "unlock": null,
     "after": "jpg_home",
     "until": "jpg_suicune_47"
+   }
+  ],
+  "jrt_cliff_edge_gate": [
+   {
+    "to": "jh06_cianwood_city",
+    "labelKo": "진청시티",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "jrt_route_47",
+    "labelKo": "47번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "jrt_cliff_cave": [
+   {
+    "to": "jrt_route_47",
+    "labelKo": "47번도로",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
    }
   ],
   "jrt_route_48": [
@@ -2329,11 +2403,21 @@
   ],
   "jrt_tohjo_falls": [
    {
+    "to": "jh01_home_intro",
+    "labelKo": "연두마을",
+    "direction": "west",
+    "kind": "town",
+    "unlock": null
+   },
+   {
     "to": "jh11_route_27",
     "labelKo": "27번도로",
-    "direction": "back",
+    "direction": "east",
     "kind": "route",
-    "unlock": null
+    "unlock": {
+     "requireHm": "waterfall",
+     "hmPath": "tohjo_waterfall"
+    }
    },
    {
     "to": "jpg_giovanni",
@@ -2523,7 +2607,13 @@
   },
   "tohjo_waterfall": {
    "hm": "waterfall",
-   "placeKo": "27번도로 동성폭포",
+   "placeKo": "동성폭포",
+   "lockKo": "폭포가 막고 있어요. 폭포오르기를 얻으면 오를 수 있어요",
+   "passKo": "폭포오르기로 폭포를 올랐다!"
+  },
+  "mt_mortar_falls": {
+   "hm": "waterfall",
+   "placeKo": "절구산 안쪽 폭포",
    "lockKo": "폭포가 막고 있어요. 폭포오르기를 얻으면 오를 수 있어요",
    "passKo": "폭포오르기로 폭포를 올랐다!"
   },
@@ -3200,15 +3290,13 @@
      "id": "burned_tower_1f_f2",
      "item": "antidote",
      "qty": 1,
-     "labelKo": "불탄탑 1층",
-     "afterTrainerIdx": 0
+     "labelKo": "불탄탑 1층"
     },
     {
      "id": "burned_tower_1f_f1",
      "item": "hp-up",
      "qty": 1,
      "labelKo": "불탄탑 1층",
-     "afterTrainerIdx": 1,
      "hm": [
       "rock-smash"
      ]
@@ -3218,7 +3306,6 @@
      "item": "tm-taunt",
      "qty": 1,
      "labelKo": "불탄탑 지하 1층",
-     "afterTrainerIdx": 1,
      "hm": [
       "strength"
      ]
@@ -4435,16 +4522,89 @@
      "id": "mt_mortar_1f_f1",
      "item": "ether",
      "qty": 1,
-     "labelKo": "절구산 1층 입구",
-     "afterTrainerIdx": 0
+     "labelKo": "절구산 1층 입구"
     },
     {
      "id": "mt_mortar_1f_f2",
      "item": "revive",
      "qty": 1,
-     "labelKo": "절구산 1층 입구",
-     "afterTrainerIdx": 0
+     "labelKo": "절구산 1층 입구"
     },
+    {
+     "id": "mt_mortar_b1f_f2",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "절구산 지하 1층",
+     "hm": [
+      "surf"
+     ]
+    },
+    {
+     "id": "mt_mortar_b1f_f3",
+     "item": "full-restore",
+     "qty": 1,
+     "labelKo": "절구산 지하 1층",
+     "hm": [
+      "surf"
+     ]
+    },
+    {
+     "id": "mt_mortar_b1f_f4",
+     "item": "max-ether",
+     "qty": 1,
+     "labelKo": "절구산 지하 1층",
+     "hm": [
+      "surf"
+     ]
+    },
+    {
+     "id": "mt_mortar_b1f_f5",
+     "item": "hyper-potion",
+     "qty": 1,
+     "labelKo": "절구산 지하 1층",
+     "hm": [
+      "surf"
+     ]
+    },
+    {
+     "id": "mt_mortar_b1f_f1",
+     "item": "carbos",
+     "qty": 1,
+     "labelKo": "절구산 지하 1층",
+     "hm": [
+      "surf"
+     ]
+    }
+   ],
+   "hidden": [
+    {
+     "id": "mt_mortar_1f_h1",
+     "item": "hyper-potion",
+     "qty": 1,
+     "labelKo": "절구산 1층 입구"
+    },
+    {
+     "id": "mt_mortar_1f_h2",
+     "item": "revive",
+     "qty": 1,
+     "labelKo": "절구산 1층 입구",
+     "hm": [
+      "rock-climb"
+     ]
+    },
+    {
+     "id": "mt_mortar_b1f_h2",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "절구산 지하 1층",
+     "hm": [
+      "surf"
+     ]
+    }
+   ]
+  },
+  "jrt_mt_mortar_deep": {
+   "field": [
     {
      "id": "mt_mortar_back_f1",
      "item": "escape-rope",
@@ -4519,46 +4679,6 @@
      "hm": [
       "surf",
       "waterfall"
-     ]
-    },
-    {
-     "id": "mt_mortar_b1f_f2",
-     "item": "pp-up",
-     "qty": 1,
-     "labelKo": "절구산 지하 1층",
-     "afterTrainerIdx": 1,
-     "hm": [
-      "surf"
-     ]
-    },
-    {
-     "id": "mt_mortar_b1f_f3",
-     "item": "full-restore",
-     "qty": 1,
-     "labelKo": "절구산 지하 1층",
-     "afterTrainerIdx": 1,
-     "hm": [
-      "surf"
-     ]
-    },
-    {
-     "id": "mt_mortar_b1f_f4",
-     "item": "max-ether",
-     "qty": 1,
-     "labelKo": "절구산 지하 1층",
-     "afterTrainerIdx": 1,
-     "hm": [
-      "surf"
-     ]
-    },
-    {
-     "id": "mt_mortar_b1f_f5",
-     "item": "hyper-potion",
-     "qty": 1,
-     "labelKo": "절구산 지하 1층",
-     "afterTrainerIdx": 1,
-     "hm": [
-      "surf"
      ]
     },
     {
@@ -4647,34 +4767,9 @@
       "surf",
       "waterfall"
      ]
-    },
-    {
-     "id": "mt_mortar_b1f_f1",
-     "item": "carbos",
-     "qty": 1,
-     "labelKo": "절구산 지하 1층",
-     "afterTrainerIdx": 2,
-     "hm": [
-      "surf"
-     ]
     }
    ],
    "hidden": [
-    {
-     "id": "mt_mortar_1f_h1",
-     "item": "hyper-potion",
-     "qty": 1,
-     "labelKo": "절구산 1층 입구"
-    },
-    {
-     "id": "mt_mortar_1f_h2",
-     "item": "revive",
-     "qty": 1,
-     "labelKo": "절구산 1층 입구",
-     "hm": [
-      "rock-climb"
-     ]
-    },
     {
      "id": "mt_mortar_back_h1",
      "item": "max-repel",
@@ -4770,15 +4865,6 @@
      "hm": [
       "surf",
       "waterfall"
-     ]
-    },
-    {
-     "id": "mt_mortar_b1f_h2",
-     "item": "ultra-ball",
-     "qty": 1,
-     "labelKo": "절구산 지하 1층",
-     "hm": [
-      "surf"
      ]
     }
    ]
@@ -5039,6 +5125,29 @@
    ],
    "hidden": [
     {
+     "id": "bell_tower_3f_h1",
+     "item": "max-potion",
+     "qty": 1,
+     "labelKo": "방울탑 3층"
+    },
+    {
+     "id": "bell_tower_5f_h1",
+     "item": "full-restore",
+     "qty": 1,
+     "labelKo": "방울탑 5층"
+    },
+    {
+     "id": "bell_tower_8f_h1",
+     "item": "carbos",
+     "qty": 1,
+     "labelKo": "방울탑 8층"
+    }
+   ]
+  },
+  "jrt_bellchime_trail": {
+   "field": [],
+   "hidden": [
+    {
      "id": "bellchime_trail_h1",
      "item": "tiny-mushroom",
      "qty": 1,
@@ -5067,24 +5176,6 @@
      "item": "tiny-mushroom",
      "qty": 1,
      "labelKo": "방울소리좁은길"
-    },
-    {
-     "id": "bell_tower_3f_h1",
-     "item": "max-potion",
-     "qty": 1,
-     "labelKo": "방울탑 3층"
-    },
-    {
-     "id": "bell_tower_5f_h1",
-     "item": "full-restore",
-     "qty": 1,
-     "labelKo": "방울탑 5층"
-    },
-    {
-     "id": "bell_tower_8f_h1",
-     "item": "carbos",
-     "qty": 1,
-     "labelKo": "방울탑 8층"
     }
    ]
   },
@@ -5245,17 +5336,27 @@
      "item": "pearl",
      "qty": 1,
      "labelKo": "47번도로"
-    },
+    }
+   ]
+  },
+  "jrt_cliff_edge_gate": {
+   "field": [],
+   "hidden": [
     {
      "id": "cliff_edge_gate_h1",
      "item": "big-pearl",
      "qty": 1,
-     "labelKo": "낭떠러지동굴 물가",
+     "labelKo": "벼랑끝 게이트",
      "hm": [
       "surf",
       "rock-climb"
      ]
-    },
+    }
+   ]
+  },
+  "jrt_cliff_cave": {
+   "field": [],
+   "hidden": [
     {
      "id": "cliff_cave_h1",
      "item": "ultra-ball",
@@ -5316,7 +5417,7 @@
      "id": "frontier_access_h1",
      "item": "rare-candy",
      "qty": 1,
-     "labelKo": "프런티어액세스"
+     "labelKo": "프런티어프런트"
     }
    ]
   }
@@ -5348,7 +5449,8 @@
     ]
    },
    "from": "jrt_bell_tower",
-   "placeKo": "전설의 포켓몬을 만난 곳"
+   "placeKo": "전설의 포켓몬을 만난 곳",
+   "atPlace": true
   },
   {
    "stageId": "jpg_suicune_47",
@@ -5423,7 +5525,8 @@
     ]
    },
    "from": "jrt_whirl_islands",
-   "placeKo": "또 하나의 전설이 있는 곳"
+   "placeKo": "또 하나의 전설이 있는 곳",
+   "atPlace": true
   },
   {
    "stageId": "jpg_gs_ball",
@@ -5558,7 +5661,7 @@
    "key": "236",
    "placeKo": "절구산",
    "giverKo": "태권도 대왕",
-   "stageId": "jrt_mt_mortar",
+   "stageId": "jrt_mt_mortar_deep",
    "level": 10
   },
   {
@@ -5951,9 +6054,12 @@
    ],
    "lineKo": "그렇지 너에게도 왕의징표석을 나눠줄게!",
    "afterKo": "관찰하고 나서 알게 되었는데 왕의징표석을 가지고 있는 야돈은 어째서인지 셀러에게 잘 물려",
-   "waitKo": "물 건너편에 누군가 있다. 파도타기로 건너가면 만날 수 있을 것 같다.",
+   "waitKo": "괴력과 파도타기가 있으면 만날 수 있을 것 같다.",
    "need": {
-    "hm": "surf"
+    "hm": [
+     "strength",
+     "surf"
+    ]
    },
    "source": "ko:5214·ko:5214"
   },
@@ -5993,7 +6099,7 @@
   },
   {
    "id": "radio_sunny_day",
-   "at": "goldenrod",
+   "at": "jh08_radio_tower",
    "placeKo": "라디오타워 3층",
    "nameKo": "라디오타워 직원",
    "sprite": "trainers/reporter.png",
@@ -6011,7 +6117,7 @@
   },
   {
    "id": "radio_powder",
-   "at": "goldenrod",
+   "at": "jh08_radio_tower",
    "placeKo": "라디오타워 4층",
    "nameKo": "호두",
    "sprite": "trainers/reporter.png",
@@ -6586,13 +6692,17 @@
    "jrt_goldenrod_tunnel",
    "jrt_pokeathlon",
    "jrt_mt_mortar",
+   "jrt_mt_mortar_deep",
    "jrt_dark_cave_west",
    "jrt_dark_cave_east",
    "jrt_route_45",
    "jrt_route_46",
    "jrt_bell_tower",
+   "jrt_bellchime_trail",
    "jrt_whirl_islands",
    "jrt_route_47",
+   "jrt_cliff_edge_gate",
+   "jrt_cliff_cave",
    "jrt_route_48",
    "jrt_safari_gate",
    "jrt_tohjo_falls",

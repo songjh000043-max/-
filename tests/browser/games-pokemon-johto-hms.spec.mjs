@@ -19,7 +19,7 @@ const db = dbOf('johto');
 const { world } = db;
 const BADGES = db.rules.badges.map((b) => b.id);
 const save = (over = {}) => normalizeRegionState({
-  ...createEmptyRegionState('johto'), started: true, playerName: '금선', playerGender: 'female', starterKey: '152', starterSlug: 'chikorita',
+  ...createEmptyRegionState('johto'), storyRev: db.region.storyRev, started: true, playerName: '금선', playerGender: 'female', starterKey: '152', starterSlug: 'chikorita',
   party: [createMon(db, '152', 30)], stageId: 'jh01_route_29', ...over,
 }, 'johto');
 const NEED = { 'rock-smash': 1, cut: 2, strength: 3, surf: 4, fly: 5, whirlpool: 7, waterfall: 8, 'rock-climb': 8 };
@@ -40,8 +40,8 @@ test('비전기술은 받은 뒤에도 배지가 있어야 쓴다: 여덟 개의
   for (const hm of sinnoh.rules.hms) expect([hasHM({ hms: [hm.id], badges: [] }, hm.id, sinnoh), hasHM({ hms: [] }, hm.id, sinnoh)], hm.id).toEqual([true, false]);
 });
 
-test('비전기술 길 12곳: 기술과 배지가 모두 있어야 열리고, 이름은 공용 표기를 쓴다', () => {
-  expect(Object.keys(world.hmPaths).length).toBe(12);
+test('비전기술 길 13곳: 기술과 배지가 모두 있어야 열리고, 이름은 공용 표기를 쓴다', () => {
+  expect(Object.keys(world.hmPaths).length).toBe(13);
   expect(Object.keys(world.hmUseKo).sort()).toEqual(Object.keys(NEED).filter((id) => id !== 'fly').sort());
   const used = new Set();
   const all = db.story.stages.map((s) => s.id);

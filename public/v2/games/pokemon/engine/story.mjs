@@ -2213,7 +2213,7 @@ export function nextStoryHop(db, world, regionState, fromId = regionState?.stage
         const first = gate || g;
         if (g.to === goalId) {
           const now = assume ? listGates(db, w, rs, fromId, dev).find((x) => x.to === first.to) : first;
-          return { gate: now || { ...first, unlocked: false }, goal: getStage(db, goalId), steps: steps + 1 };
+          return { gate: now || { ...first, unlocked: false }, goal: getStage(db, goalId, rs), steps: steps + 1 };
         }
         seen.add(g.to);
         // Scenes further along the story are not a way through, nor are side spots.
@@ -2253,7 +2253,7 @@ export function getStageGates(db, world, regionState, stageId, devMode = false) 
   // Something is left to do here: walking out to a place already known is a way back, not the way on.
   const busyHere = regionState?.stageId === id && !isStageCleared(db, regionState, id) && !isWayThrough(db, regionState, here);
   return [...gates.map((g) => ({ ...g, isStoryNext: g.to === next && !(busyHere && g.unlocked && g.visited) })),
-    ...leadGates(db, w, regionState, id, dev).filter((l) => !gates.some((g) => g.labelKo === l.labelKo))];
+    ...leadGates(db, w, regionState, id, dev).filter((l) => !gates.some((g) => g.labelKo === l.labelKo || g.to === l.to))];
 }
 
 /**
@@ -2278,7 +2278,7 @@ function townExits(db, w, rs, place, gates, dev) {
  */
 function leadGates(db, w, rs, stageId, dev) {
   const id = placeIn(db, w, rs, stageId);
-  const here = (w?.leads || []).filter((l) => l.from === id && l.stageId !== stageId);
+  const here = (w?.leads || []).filter((l) => (leadPlace(db, w, rs, l) || l.from) === id && l.stageId !== stageId);
   if (!rs || !here.length) return [];
   const states = getLegendLeads(db, w, rs, dev);
   const champion = rs.championCleared || dev;
@@ -2287,6 +2287,9 @@ function leadGates(db, w, rs, stageId, dev) {
     const gate = { to: lead.stageId, labelKo: lead.placeKo, direction: 'forward', kind: lead.gateKind || 'dungeon',
       unlocked: true, ownLock: false, lockReasonKo: null, cleared: false, isStoryNext: false, lead: true };
     if (!champion) return lead.place ? [{ ...gate, unlocked: false, lockReasonKo: '챔피언이 되면 열려요' }] : [];
+    if (now?.state === 'open' && lead.atPlace && !dev && !isStageCleared(db, rs, id)) {
+      return [{ ...gate, unlocked: false, ownLock: true, lockReasonKo: w.gates?.[id]?.find((g) => g.to === lead.stageId)?.unlock?.lockReasonKo || '이곳 이야기를 마치면 열려요' }];
+    }
     if (now?.state === 'open') return [gate];
     if (now?.quiet && !lead.place) return [];
     if (now?.state === 'locked') return [{ ...gate, unlocked: false, lockReasonKo: now.lockReasonKo }];
@@ -2400,6 +2403,9 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
 /** What a lead with a `lock` still waits for ('' = open). */
 const LEAD_LOCKS = Object.freeze({ arceus: arceusLock });
 
+/** `atPlace`: the scene of this lead is told deep inside a place, which another choice may have put elsewhere (`placeIn`). Its mark stands there, and the place is walked first. */
+const leadPlace = (db, w, rs, lead) => (lead?.atPlace ? placeIn(db, w, rs, lead.stageId) : null);
+
 /** Why the place of a lead with a `lock` of its own cannot be used yet, '' = it can. */
 export function leadLock(db, world, regionState, stageId) {
   const lead = (resolveWorld(db, world)?.leads || []).find((l) => l.stageId === stageId && l.lock);
@@ -2426,7 +2432,7 @@ export function getLegendLeads(db, world, regionState, devMode = false) {
   for (const lead of w?.leads || []) {
     const stage = getStage(db, lead.stageId, rs);
     if (!stage || lead.uncaught?.some((key) => isCaught(rs, key))) continue;
-    const base = { stageId: lead.stageId, mapId: lead.mapId, titleKo: lead.titleKo, kind: lead.kind, hintKo: lead.hintKo, lockReasonKo: '' };
+    const base = { stageId: lead.stageId, mapId: w.stageToMapId?.[leadPlace(db, w, rs, lead)] || lead.mapId, titleKo: lead.titleKo, kind: lead.kind, hintKo: lead.hintKo, lockReasonKo: '' };
     const finished = lead.doneItem
       ? rs.bag?.[lead.doneItem] > 0 || isCompleted(rs, lead.doneStage)
       : isCompleted(rs, stage.id) && !(mustCatch(stage, rs) && !isBossCaught(stage, rs));
@@ -2454,7 +2460,7 @@ export function getLegendLeads(db, world, regionState, devMode = false) {
   return [...out, ...running];
 }
 
-/** Goes straight to an open lead from the town map; the stage left behind keeps its progress. */
+/** Goes straight to an open lead from the town map (`atPlace`: to its place, until that is walked); the stage left behind keeps its progress. */
 export function travelToLead(db, world, regionState, stageId, devMode = false) {
   const rs = regionState;
   if (!rs) return { ok: false, reason: '현재 위치를 알 수 없어요.' };
@@ -2470,6 +2476,8 @@ export function travelToLead(db, world, regionState, stageId, devMode = false) {
   // `firstVia`: the first trip starts at the place before it, where the story of the rumour is told.
   const port = raw.via || (raw.firstVia && ![stageId, raw.firstVia].some((id) => isStageVisited(rs, id)) ? raw.firstVia : null);
   if (port && rs.stageId !== stageId) stageId = port;
+  const place = leadPlace(db, resolveWorld(db, world), rs, raw);
+  if (place && rs.stageId !== stageId && devMode !== true && rs.devMode !== true && !isStageCleared(db, rs, place)) stageId = place;
   if (rs.stageId === stageId) {
     landHere(db, rs);
     return { ok: true, to: stageId, stage: getStage(db, stageId), resumed: true };

@@ -1,4 +1,4 @@
-/** 성도 그림: 새 PNG 287장, `sprite_metrics.json`의 새 줄, 타운맵 자료 60곳, `ui/assets.mjs`가 만드는 주소. 마지막에 도감·도구 자료와 맞춰 본다. */
+/** 성도 그림: 새 PNG 287장, `sprite_metrics.json`의 새 줄, 타운맵 자료 63곳, `ui/assets.mjs`가 만드는 주소. 마지막에 도감·도구 자료와 맞춰 본다. */
 import { test, expect } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 
@@ -85,7 +85,7 @@ test('발 위치와 그림자: 새 종 26개와 암컷 2장, 사람 61명, 사�
   expect(metrics.bottomTrim['pokemon/front/330.png']).toBe(0.075);
 });
 
-test('타운맵 자료: 신오와 같은 꼴, 60곳(공중날기 15 + 나머지 45), 모든 칸이 그림 안의 8px 눈금에 있다', () => {
+test('타운맵 자료: 신오와 같은 꼴, 63곳(공중날기 15 + 나머지 48), 모든 칸이 그림 안의 8px 눈금에 있다', () => {
   const older = json('sinnoh_map_info');
   expect(Object.keys(info)).toEqual(Object.keys(older));
   expect(info.region).toBe('johto');
@@ -96,8 +96,8 @@ test('타운맵 자료: 신오와 같은 꼴, 60곳(공중날기 15 + 나머지 
 
   const all = [...info.places, ...info.terrain];
   const ids = all.map((e) => e.id);
-  expect(new Set(ids).size).toBe(60);
-  expect(ids).toHaveLength(60);
+  expect(new Set(ids).size).toBe(63);
+  expect(ids).toHaveLength(63);
   expect(info.places.map((e) => e.id).sort()).toEqual(words(`AZALEA_TOWN BATTLE_FRONTIER BLACKTHORN_CITY CHERRYGROVE_CITY CIANWOOD_CITY ECRUTEAK_CITY
     GOLDENROD_CITY INDIGO_PLATEAU LAKE_OF_RAGE MAHOGANY_TOWN MT_SILVER NEW_BARK_TOWN OLIVINE_CITY SAFARI_ZONE_GATE VIOLET_CITY`));
   // Roads 26 to 48 of this side, none of the other region.
@@ -223,7 +223,7 @@ test('자료와 그림: 새 종 26·승격 3의 앞·뒤·이로치·상자, 새
 });
 
 for (const width of [1200, 390]) {
-  test(`타운맵 화면(${width}): 공용 지도가 성도 그림을 3:2로 펼치고 60곳을 제자리에 놓는다`, async ({ page }) => {
+  test(`타운맵 화면(${width}): 공용 지도가 성도 그림을 3:2로 펼치고 63곳을 제자리에 놓는다`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     const failed = [];
     page.on('response', (r) => { if (r.status() >= 400) failed.push(r.url()); });
@@ -244,7 +244,7 @@ for (const width of [1200, 390]) {
     await expect(map).toHaveAttribute('src', /maps\/johto_fly_map\.png$/);
     await expect(map).toHaveAttribute('alt', '성도지방 타운맵');
     await expect.poll(() => map.evaluate((img) => img.naturalWidth)).toBe(240);
-    await expect(page.locator('[data-pk-map-zone]')).toHaveCount(60);
+    await expect(page.locator('[data-pk-map-zone]')).toHaveCount(63);
     await expect(page.locator('[data-pk-map-player="ROUTE_31"]')).toBeVisible();
     await expect(page.locator('.pk-tmap-name')).toHaveText('31번도로');
     const { ratio, off, wide } = await page.evaluate(() => {
