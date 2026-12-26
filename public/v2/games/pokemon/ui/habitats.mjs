@@ -7,7 +7,8 @@ import { withJosa } from '../engine/josa.mjs';
 import { otherHomeKo, regionOf } from '../engine/region.mjs';
 import { placeNameOf, tradeWantKo } from '../engine/people.mjs';
 import { hasFeature, regionShortKo, textOf } from '../engine/region.mjs';
-import { safariPlace, SAFARI_SPOTS, SAFARI_ZONES, safariHabitats } from '../engine/safari.mjs';
+import { hasSafariAreas, loadSafariAreas, safariAreas, safariPlace, SAFARI_SPOTS, SAFARI_ZONES, safariHabitats } from '../engine/safari.mjs';
+import { facilitiesOf } from '../engine/town_services.mjs';
 import { MAIN_SPOT, partsOf, spotOf, spotsOf, swarmPools, wildPool } from '../engine/wild.mjs';
 import { DAY_PARTS } from '../engine/clock.mjs';
 import { POND_TABLE, RESORT_PLACE } from '../engine/resort.mjs';
@@ -114,7 +115,7 @@ function buildIndex(db) {
     }
   }
   addWild(db, add);
-  for (const { key, spot, zones, minLv, maxLv, rare, when, national } of hasFeature(db, 'safari') ? safariHabitats() : []) {
+  for (const { key, spot, zones, minLv, maxLv, rare, when, national } of hasFeature(db, 'safari') ? safariHabitats(db) : []) {
     const where = zones.length === SAFARI_ZONES.length ? '모든 구역' : `${zones.join('·')}구역`;
     const how = SAFARI_SPOTS.find((x) => x.id === spot)?.nameKo;
     add(key, `사파리 · ${safariPlace(db)} ${rare ? `오늘의 희귀종, ${national ? '전국도감을 받은 뒤 ' : ''}구역은 매일 바뀜` : `${where}${how ? ` ${how}` : ''}`} ${levels(minLv, maxLv, when)}`);
@@ -139,6 +140,10 @@ function buildIndex(db) {
   }
   for (const p of db.world?.people || []) {
     if (p.kind === 'trade') add(p.give.key, `교환 · ${placeNameOf(db, p)} ${withJosa(p.nameKo, '이', '가')} ${p.want ? withJosa(tradeWantKo(db, p), '과', '와') : '어떤 포켓몬이든'} 바꿔 줘요`);
+  }
+  const corner = facilitiesOf(db)?.gameCorner;
+  for (const p of corner?.prizes || []) {
+    if (p.kind === 'mon') add(p.key, `경품 · ${corner.placeKo} (Lv.${p.level}, ${p.coins.toLocaleString('ko-KR')}코인)`);
   }
   const rotomTown = facilityTownKo(db, 'rotom_room');
   if (rotomTown) for (const form of ROTOM_FORMS) {
@@ -181,7 +186,7 @@ function addFamilyLines(db, parents, add) {
       const { eggSpeciesKey } = getDaycareCompatibility(db, { daycare: { slots } });
       if (!eggSpeciesKey) continue;
       parents.add(eggSpeciesKey);
-      add(eggSpeciesKey, `알 · ${facilityTownKo(db, 'daycare')} 키우미집 (${species[key].nameKo} 암컷과 호환되는 수컷)`);
+      add(eggSpeciesKey, `알 · ${`${facilityTownKo(db, 'daycare')} 키우미집`.trim()} (${species[key].nameKo} 암컷과 호환되는 수컷)`);
       break;
     }
   }
@@ -190,8 +195,11 @@ function addFamilyLines(db, parents, add) {
 export function habitatLines(db, regionState, key) {
   key = String(key);
   if (!db.pokedex.species[key]) return [];
-  if (!indexes.has(db)) indexes.set(db, buildIndex(db));
-  const result = veilHidden(db, regionState, [...indexes.get(db).get(key)]);
+  const index = indexes.get(db) || buildIndex(db);
+  // The areas of a Safari Zone are read on their own: without them the list is not finished yet.
+  if (hasSafariAreas(db) && !safariAreas(db)) loadSafariAreas(db).catch(() => {});
+  else indexes.set(db, index);
+  const result = veilHidden(db, regionState, [...index.get(key)]);
   for (const stage of db.story.stages) {
     const roamer = roamersOf(stage).find((r) => r.key === key);
     if (!roamer) continue;

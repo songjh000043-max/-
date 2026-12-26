@@ -32,6 +32,10 @@ ${R} .pk-tt-acts > .pk-pt-btn { flex: 1 1 130px; min-height: 44px; min-width: 0;
 ${R} .pk-fx .pk-tt .pk-ptc.pk-target-card:disabled > :is(.pk-ptc-plate, .pk-ptc-mon) { filter: none; }
 ${R} .pk-tt-items { display: flex; flex-wrap: wrap; gap: 6px; }
 ${R} .pk-tt-items > .pk-pt-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; max-width: 100%; }
+/* The slots of the party screen need its width: three figures of HP beside Lv.100, on systems with wide letters too. */
+@container pk-modal (max-width: 400px) {
+  ${R} .pk-fx > .pk-modal-body .pk-tt .pk-fx-party { margin-inline: -8px; }
+}
 @container pk-modal (max-width: 340px) {
   ${R} .pk-tt-courses { grid-template-columns: minmax(0, 1fr); }
 }

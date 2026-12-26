@@ -2862,6 +2862,8 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .is-pocket .pk-dialogue, .game-host[data-game="pokemon"] .is-pocket .pk-dialogue:not(.is-story) { min-height: var(--pk-talk); padding-block: 7px; row-gap: 1px; }
 .game-host[data-game="pokemon"] .is-pocket[data-pk-talk="over"] .pk-dialogue { position: absolute; left: 0; right: 0; bottom: 0; z-index: 12; }
 .game-host[data-game="pokemon"] .is-pocket[data-pk-talk="off"] .pk-dialogue { display: none; }
+/* The list of a group opens upwards over the picture: over its text box too, which would take the taps on the lowest entries. */
+.game-host[data-game="pokemon"] .pk-ptp-menu.pk-hub-menu.pk-pt-float { z-index: 14; }
 .game-host[data-game="pokemon"] .is-pocket:not([data-pk-talk="flow"]) .pk-evt-line { top: auto !important; min-height: 54px; }
 /* Whoever stands in a place steps up from the line on the lower edge. */
 .game-host[data-game="pokemon"] .is-pocket[data-pk-talk="over"] .pk-stage.is-story { --pk-story-foot: 38%; }

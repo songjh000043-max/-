@@ -299,6 +299,8 @@ async function boot(page, more = {}) {
       ...empty('kanto'), started: true, playerName: '리프', starterKey: '1', starterSlug: 'bulbasaur', money: 5000, stageId: 'kt10_safari_zone',
       completedStages: kanto.story.stages.slice(0, 1 + kanto.story.stages.findIndex((s) => s.id === 'kt10_safari_zone')).map((s) => s.id),
       stageProgress: { dialogueIdx: 200, afterDialogueIdx: 200, trainerIdx: 100, bossDone: true, rivalDone: true, wildBossDone: true }, hms: ['surf'],
+      badges: kanto.rules.badges.slice(0, 5).map((b) => b.id), // Surf works from the fifth on
+      giftsClaimed: ['lapras'], // handed over at Silph, long before
       party: party.map(([key, level]) => make(kanto, key, level)), ...rest,
     };
   }, more);

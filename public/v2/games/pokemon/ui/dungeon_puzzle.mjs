@@ -161,7 +161,7 @@ export function createDungeonPuzzleFeature(ctx) {
         el('div', { className: 'pk-dp-ways', role: 'group', 'aria-label': '문과 워프 패널' }, [
           view.keyHere ? way('key', `${withJosa(itemNameKo(db, cfg.key), '을', '를')} 줍는다`, '바닥에 떨어져 있다', { dataset: { pkTake: '1' }, onClick: () => game.act({ take: true }) }) : null,
           ...view.doors.map((d) => way(`door-${d.i}`, `문 ${d.i + 1}`, d.open ? '열려 있다' : view.hasKey ? `${withJosa(itemNameKo(db, cfg.key), '으로', '로')} 연다` : '잠겨 있다', { disabled: d.open, dataset: { pkDoor: d.i }, onClick: () => game.act({ door: d.i }) })),
-          ...view.warps.map((w) => way(`warp-${w.id}`, `워프 패널 (${w.x}, ${w.y})`, board.seen.includes(w.id) || board.seen.includes(w.id ^ 1) ? `${w.to[0]}로 이어진다` : '아직 밟지 않았다', { dataset: { pkWarp: w.id }, onClick: () => game.act({ warp: w.id }) })),
+          ...view.warps.map((w) => way(`warp-${w.id}`, `워프 패널 (${w.x}, ${w.y})`, board.seen.includes(w.id) || board.seen.includes(w.id ^ 1) ? `${withJosa(w.to[0], '으로', '로')} 이어진다` : '아직 밟지 않았다', { dataset: { pkWarp: w.id }, onClick: () => game.act({ warp: w.id }) })),
         ]),
       ])];
     },
@@ -330,6 +330,9 @@ export function createDungeonPuzzleFeature(ctx) {
     });
     ctx.openModal(backdrop);
     game.paint();
+    // The arrow keys go to the window, not to the button behind it.
+    panel.tabIndex = -1;
+    panel.focus({ preventScroll: true });
   }
 
   /** The way around costs points, so it is asked once. */

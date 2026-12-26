@@ -12,6 +12,7 @@ import { drawLottery, trainerNo } from '../engine/people.mjs';
 import { canPay, costTag, itemUseCost, needPointsKo, payPoints } from '../engine/points.mjs';
 import { regionOf } from '../engine/region.mjs';
 import { checkNickname, formatStoryText, getLearnablePastMoves, NICKNAME_MAX, remindMove, renameMon } from '../engine/story.mjs';
+import { facilityMeta } from './battle_controls.mjs';
 import {
   el, facilityPartyPicker, facilityShell, formatMoney, getItem, getSpecies, itemImg, makeImg, monName, monSprite, renderMoveLearnModal,
 } from './menus.mjs';
@@ -754,6 +755,8 @@ export function createTownServicesFeature(ctx) {
         ...housesAt(all, { town, stage }).map((h) => ({ id: h.id, label: `${h.label}${houseGift(all, rs, h) ? ' · 선물' : ''}`, sub: h.sub })),
         ...((town ? path?.town === town : path?.stageId && path.stageId === stage) ? under : []),
         ...(town && corner?.town === town && hasCoinCase(rs) ? [{ id: CORNER, label: '포켓몬 경품', sub: '게임코너 코인 교환' }] : []),
+        // A window of the game itself whose door is on this road (`elsewhere[].at`).
+        ...(all.elsewhere || []).filter((e) => e.at && e.at === stage).map(({ id }) => ({ id, ...facilityMeta(id) })),
         ...tutors.map((t) => ({ id: t.group || t.id, label: t.label, sub: t.group ? '궁극의 기술' : `기술가르침 · ${db.moves[t.move].nameKo}` })),
       ];
     },

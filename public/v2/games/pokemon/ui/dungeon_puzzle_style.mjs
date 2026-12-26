@@ -11,6 +11,7 @@ export const PUZZLE_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-dp-info { margin: 0; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center; text-shadow: 1px 1px 0 #292929; word-break: keep-all; }
 .game-host[data-game="pokemon"] .pk-dp-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 0; }
 .game-host[data-game="pokemon"] .pk-dp-acts > button { max-width: 100%; white-space: normal; word-break: keep-all; }
+.game-host[data-game="pokemon"] .pk-modal.pk-dp:focus { outline: none; }
 .game-host[data-game="pokemon"] .pk-dp button:focus-visible { outline: 3px solid #f0a030; outline-offset: 1px; }
 
 /* Trash cans */

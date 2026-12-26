@@ -332,6 +332,8 @@
    "hasCenter": true,
    "facilities": [
     "center",
+    "dept_store",
+    "game_corner",
     "mansion_roof"
    ],
    "stageIds": [
@@ -363,7 +365,8 @@
    "mapImage": "maps/kanto_fly_map.png",
    "hasCenter": true,
    "facilities": [
-    "center"
+    "center",
+    "safari"
    ],
    "stageIds": [
     "kt10_fuchsia_city",
@@ -463,7 +466,8 @@
    "mapImage": "maps/sevii_45_fly_map.png",
    "hasCenter": true,
    "facilities": [
-    "center"
+    "center",
+    "daycare"
    ],
    "stageIds": [
     "kpg_four_island"
@@ -505,7 +509,8 @@
    "mapImage": "maps/sevii_67_fly_map.png",
    "hasCenter": true,
    "facilities": [
-    "center"
+    "center",
+    "trainer_tower"
    ],
    "stageIds": [
     "kpg_seven_island"
@@ -8227,8 +8232,31 @@
     "id": "dex",
     "labelKo": "관동도감 완성",
     "rule": "dexComplete"
+   },
+   {
+    "id": "league",
+    "labelKo": "강화 사천왕과 그린 이기기",
+    "rule": "leagueRematch"
+   },
+   {
+    "id": "tower",
+    "labelKo": "트레이너타워 싱글·넉아웃 클리어",
+    "rule": "towerCleared"
+   },
+   {
+    "id": "unown",
+    "labelKo": "아스카나 석실 7곳의 안농 만나기",
+    "rule": "unownChambers"
    }
   ],
+  "departmentStore": {
+   "placeKo": "무지개백화점"
+  },
+  "safari": {
+   "placeKo": "사파리존",
+   "gateStageId": "kt10_safari_zone",
+   "homeStageId": "kt10_fuchsia_city"
+  },
   "legendsLockKo": "챔피언 그린을 이기면 열려요",
   "bankLockKo": "챔피언 그린을 이기면 열려요",
   "fallbackFlyKey": "18",
@@ -8329,6 +8357,7 @@
    ]
   },
   "onClear": {
+   "kt11_pokemon_mansion": "readDiaries",
    "kpg_mansion_journal": "readDiaries"
   }
  }

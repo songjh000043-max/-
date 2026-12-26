@@ -281,6 +281,7 @@ const FACILITY_META = {
   flower: { label: '플라워숍', sub: '열매' },
   herb: { label: '한방약 상점', sub: '한방약' },
   daycare: { label: '포켓몬 키우미집', sub: '맡기기' },
+  daycare_solo: { label: '포켓몬 키우미집', sub: '한 마리 맡기기' },
   dept_store: { label: '백화점', sub: '쇼핑' },
   game_corner: { label: '게임코너', sub: '찌리리공 뒤집기' },
   massage: { label: '마사지', sub: '친밀도' },
@@ -305,6 +306,9 @@ const FACILITY_META = {
 
 /** Has this facility a button of its own here? The other houses come from their features. */
 export const isNamedFacility = (id) => Object.hasOwn(FACILITY_META, id);
+
+/** Name and note of a button that stands here, for a feature that puts it on a road. */
+export const facilityMeta = (id) => FACILITY_META[id];
 
 /** Facilities named after their region. */
 const FACILITY_NAME = { lab: (db) => `${professorKo(db)} 연구소`, dept_store: deptStoreKo, safari: safariPlace };
@@ -707,10 +711,13 @@ function renderBattleAsk(ctx) {
   ]);
 }
 
+/** Nobody can tell what it is (`battle.disguise`): its turns are free, and no button says what works on it. */
+const isVeiled = (ctx) => Boolean(ctx.battle?.disguise);
+
 function renderBattleRoot(ctx, isWild) {
   const disabled = Boolean(ctx.busy);
   const lowPoints = Boolean(ctx.lowPointsMsg);
-  const fightHint = ctx.devMode ? '기술 선택 · 0 P' : (lowPoints ? '포인트가 모자라요' : '기술 선택 · 1 P');
+  const fightHint = ctx.devMode || isVeiled(ctx) ? '기술 선택 · 0 P' : (lowPoints ? '포인트가 모자라요' : '기술 선택 · 1 P');
 
   // Facility battles without a bag (`battle.special.noBag`) and with a retire button (`onForfeit`).
   const noBag = ctx.battle?.special?.noBag === true;
@@ -743,7 +750,7 @@ function renderBattleMoves(ctx) {
   const reasons = moves.map(m => live && !ctx.devMode ? moveBlockReason(ctx.db, ctx.battle, 'player', m.slug) : null);
   const allEmpty = moves.length > 0 && moves.every((m, i) => Number(m.pp) <= 0 || reasons[i]);
   const disabled = Boolean(ctx.busy || ctx.lowPointsMsg);
-  const header = ptHead('싸우기', { note: ctx.devMode ? 'DEV · 0 P · 원킬' : '1 P 사용', onBack: () => ctx.onSetSubView?.('root') });
+  const header = ptHead('싸우기', { note: ctx.devMode ? 'DEV · 0 P · 원킬' : isVeiled(ctx) ? '0 P' : '1 P 사용', onBack: () => ctx.onSetSubView?.('root') });
 
   if (!moves.length || allEmpty) {
     return el('div', { class: 'pk-subctrl pk-pt' }, [
@@ -770,7 +777,7 @@ function renderBattleMoves(ctx) {
         : typeof ctx.getEffectiveness === 'function'
           ? ctx.getEffectiveness(typeKey, enemyTypes)
           : calcEffectiveness(ctx.db, typeKey, enemyTypes);
-      const eff = isDamaging ? effectivenessBadge(mult) : null;
+      const eff = isDamaging && !isVeiled(ctx) ? effectivenessBadge(mult) : null;
 
       return el(
         'button',

@@ -123,6 +123,8 @@ import { createStageUI } from './ui/stage.mjs';
 import { createExchangeFeature } from './ui/exchange.mjs';
 import { pickFlyMon } from './ui/pt_fly.mjs';
 import { createSafariFeature } from './ui/safari.mjs';
+import { createDungeonPuzzleFeature } from './ui/dungeon_puzzle.mjs';
+import { createTrainerTowerFeature } from './ui/trainer_tower.mjs';
 import { createHoneyFeature } from './ui/honey.mjs';
 import { createBerriesFeature } from './ui/berries.mjs';
 import { createUndergroundFeature } from './ui/underground.mjs';
@@ -193,6 +195,7 @@ const FEATURES = [
   ['finds', createFindsFeature], ['townServices', createTownServicesFeature], ['rocketTrap', createRocketTrapFeature], ['bugContest', createBugContestFeature],
   ['alphRuins', createAlphRuinsFeature], ['apricorn', createApricornFeature], ['fieldTools', createFieldToolsFeature],
   ['pokeathlon', createPokeathlonFeature], ['rematch', createBattlegroundFeature], ['people', createPeopleFeature], ['gameCorner', createGameCornerFeature], ['poffin', createPoffinFeature],
+  ['dungeonPuzzle', createDungeonPuzzleFeature], ['trainerTower', createTrainerTowerFeature],
 ];
 
 /**
@@ -559,7 +562,7 @@ export async function mount(host, api) {
 
   /** The Pokédex offers its shiny preview for species that were met as shiny. */
   function noteShinySeen(rs) {
-    for (const mon of [...(rs.party || []), ...(rs.activeBattle?.enemySide?.team || [])]) {
+    for (const mon of [...(rs.party || []), ...(rs.activeBattle?.disguise ? [] : rs.activeBattle?.enemySide?.team || [])]) {
       if (mon?.shiny !== true) continue;
       if (!Array.isArray(rs.shinySeen)) rs.shinySeen = [];
       if (!rs.shinySeen.includes(String(mon.key))) rs.shinySeen.push(String(mon.key));
@@ -1931,6 +1934,9 @@ export async function mount(host, api) {
       case 'daycare':
         openModal(renderDaycareModal(db, rs, { ...base, devMode: devOn() }));
         return;
+      case 'daycare_solo':
+        openModal(renderDaycareModal(db, rs, { ...base, devMode: devOn(), mode: 'raise' }));
+        return;
       case 'dept_store':
         openModal(renderDeptStoreModal(db, rs, base));
         return;
@@ -2809,7 +2815,7 @@ export async function mount(host, api) {
       engineAction = uiAction;
     }
 
-    const costsPoint = !devOn() && engineAction.type !== 'run' && !battle.forcedSwitch && !battle.askSwitch;
+    const costsPoint = !devOn() && !battle.disguise && engineAction.type !== 'run' && !battle.forcedSwitch && !battle.askSwitch;
     const bal = api?.points?.balance?.() ?? 0;
     if (costsPoint && bal < 1) {
       lowPointsMsg = LOW_POINTS_MSG;

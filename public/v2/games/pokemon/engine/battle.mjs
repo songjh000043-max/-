@@ -5141,6 +5141,9 @@ export function battleItemPlan(db, battle, itemSlug) {
   return { ask: true };
 }
 
+/** Played, not used up: the glass flute that clears a confused head. */
+const LASTING_ITEMS = new Set(['yellow-flute']);
+
 function useBattleItem(db, battle, action, regionState, events) {
   const { itemSlug } = action;
   const item = db?.items?.[itemSlug];
@@ -5151,7 +5154,7 @@ function useBattleItem(db, battle, action, regionState, events) {
   if (why) return { invalid: true, msg: why };
   const qty = regionState?.bag?.[itemSlug] || 0;
   if (qty <= 0) return { invalid: true, msg: `가방에 ${withJosa(item.nameKo || itemSlug, '이', '가')} 없어요.` };
-  regionState.bag[itemSlug] = qty - 1;
+  if (!LASTING_ITEMS.has(itemSlug)) regionState.bag[itemSlug] = qty - 1;
   if (regionState.bag[itemSlug] <= 0) delete regionState.bag[itemSlug];
 
   if (kind === 'flee') {
