@@ -258,9 +258,9 @@ test('게임 화면은 어떤 창 크기에서도 세로 스크롤 없이 들어
     await setScreen(page, kind);
     await all(kind);
   }
-  // A town with many places on a small window: the buttons scroll inside their own area only.
+  // A town with many places on a very low window: the buttons scroll inside their own area only.
   await setScreen(page, 'town');
-  await page.setViewportSize({ width: 320, height: 640 });
+  await page.setViewportSize({ width: 320, height: 560 });
   await settle(page);
   const inner = await page.evaluate(async () => {
     const slot = document.querySelector('.pk-controls-slot');

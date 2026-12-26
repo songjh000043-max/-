@@ -998,8 +998,8 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(page.locator('.pk-moves-grid')).toBeVisible();
   await checkScroll('fight');
   await expect(tray).toBeHidden();
-  // The picture is at its smallest here (the site's own head takes the rest): the row of balls gives way to the Pokémon.
-  await expect(playerTray).toBeHidden();
+  // On a phone the picture is the computer's, only smaller: the row of balls has its place above the player's own window.
+  await expect(playerTray).toBeVisible();
   await expect(playerTray.locator('[data-state]')).toHaveCount(6);
   const initialTurns = (await region()).playTurns;
   await clickInViewport(page, page.locator('.pk-move-btn').first());

@@ -300,8 +300,9 @@ for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]])
       await back(page).click();
       await expect(page.locator('.pk-cmd-pad')).toBeVisible();
     }
-    expect(heads[1]).toEqual(heads[0]);
-    expect(heads[2]).toEqual(heads[0]);
+    expect(heads[2]).toEqual(heads[1]);
+    // On a phone the way back stands beside the moves instead of over them.
+    if (!await page.locator('.pk-root.is-pocket').count()) expect(heads[0]).toEqual(heads[1]);
     expect(errors).toEqual([]);
   });
 }

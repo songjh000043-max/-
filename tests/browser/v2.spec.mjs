@@ -2311,7 +2311,7 @@ test('스플릿: 게임 모드 puts the game beside the study card — resize, h
  await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
  const game="data:text/javascript,"+encodeURIComponent("export function mount(host,api){const g=window.__g={mount:(window.__g?.mount||0)+1,pause:0,resume:0,api};host.innerHTML='<input id=\"gIn\"><p id=\"gBox\" style=\"height:1500px\">game</p><i id=\"gFix\" style=\"position:fixed;inset:0;pointer-events:none\"></i>';return{pause(){g.pause++},resume(){g.resume++}}}");
  await page.evaluate(g=>window.__dcSetGames([{id:'t',name:'Test game',entry:g}]),game);
- const study=()=>go(page.locator(DECK).filter({hasText:'Split'}).locator('[data-action="study"][data-mode="continue"]')),pane=page.locator('.study-game-pane'),toggle=page.locator('.study-game-toggle'),fold=page.locator('.sg-fold'),tab=page.locator('.study-game-tab'),card=page.locator('.active-study');
+ const study=()=>go(page.locator(DECK).filter({hasText:'Split'}).locator('[data-action="study"][data-mode="continue"]')),pane=page.locator('.study-game-pane'),toggle=page.locator('.study-game-toggle'),every=page.locator('[data-action="toggle-study-game"]'),card=page.locator('.active-study');
  const g=()=>page.evaluate(()=>({mount:window.__g.mount,pause:window.__g.pause,resume:window.__g.resume,embedded:window.__g.api.isEmbedded()}));
  const still=()=>page.evaluate(()=>({x:document.documentElement.scrollWidth<=innerWidth,y:scrollY}));
  // 게임 모드 off: nothing of it is in the page
@@ -2338,25 +2338,43 @@ test('스플릿: 게임 모드 puts the game beside the study card — resize, h
  await toggle.click();await expect(pane).toHaveCount(0);await expect(page.locator('.study-game-resizer')).toHaveCount(0);expect(Math.abs((await card.boundingBox()).width-full)).toBeLessThan(2);expect(await g()).toMatchObject({mount:1,pause:before.pause+1,embedded:false});expect(await page.evaluate(()=>localStorage.getItem('dc2-study-game-hidden'))).toBe('1');
  await page.keyboard.press('t');await expect(page.locator('.prompt')).toContainText('number 3');await expect(pane).toHaveCount(0);expect((await g()).pause).toBe(before.pause+1);
  await toggle.click();await expect(page.locator('#studyGameSlot #gBox')).toBeVisible();expect(Math.round((await pane.boundingBox()).width)).toBe(400);expect(await g()).toMatchObject({mount:1,pause:before.pause+1,resume:before.resume+1,embedded:true});expect(await page.evaluate(()=>document.querySelector('#studyGameSlot').firstChild===window.__node)).toBe(true);
- // the bar's own ›: pressing it (even moving a little on it) is no resize; the pane goes completely and the tab at the right edge brings it back
- await expect(tab).toHaveCount(0);await expect(fold).toHaveAttribute('aria-label','게임창 접기');await expect(toggle).toHaveAttribute('aria-label','게임창 숨기기');const fb=await fold.boundingBox();
- await page.mouse.move(fb.x+fb.width/2,fb.y+fb.height/2);await page.mouse.down();await page.mouse.move(fb.x+fb.width/2+6,fb.y+fb.height/2,{steps:3});await page.waitForTimeout(60);expect(Math.round((await pane.boundingBox()).width)).toBe(400);await page.mouse.up();
- await expect(pane).toHaveCount(0);await expect(page.locator('.study-game-resizer')).toHaveCount(0);await expect(fold).toHaveCount(0);await expect.poll(()=>page.evaluate(()=>document.body.classList.contains('study-split'))).toBe(false);expect(await page.evaluate(()=>[localStorage.getItem('dc2-study-game-width'),localStorage.getItem('dc2-study-game-hidden')])).toEqual(['400','1']);
- await expect(tab).toBeVisible();await expect(tab).toHaveAttribute('aria-label','게임창 펴기');await expect(toggle).toHaveAttribute('aria-label','게임창 보이기');const tb=await tab.boundingBox();expect(Math.round(tb.x+tb.width)).toBe(1440);expect(await still()).toEqual({x:true,y:0});expect(await g()).toMatchObject({mount:1,pause:before.pause+2,resume:before.resume+1,embedded:false});
- await tab.click();await expect(page.locator('#studyGameSlot #gBox')).toBeVisible();await expect(tab).toHaveCount(0);expect(Math.round((await pane.boundingBox()).width)).toBe(400);expect(await g()).toMatchObject({mount:1,pause:before.pause+2,resume:before.resume+2,embedded:true});expect(await page.evaluate(()=>document.querySelector('#studyGameSlot').firstChild===window.__node)).toBe(true);
+ // one button for both ways, in the same row, and nothing of the game left on the screen while it is folded (2026-12-26)
+ await expect(every).toHaveCount(1);await expect(toggle).toHaveText('게임');await expect(toggle).toHaveAttribute('aria-label','게임창 숨기기');const tb=await toggle.boundingBox();
+ await toggle.click();await expect(pane).toHaveCount(0);await expect(every).toHaveCount(1);await expect(toggle).toHaveAttribute('aria-label','게임창 보이기');const tc=await toggle.boundingBox();expect([tc.y,tc.width,tc.height]).toEqual([tb.y,tb.width,tb.height]);expect(await still()).toEqual({x:true,y:0});
+ await toggle.click();await expect(page.locator('#studyGameSlot #gBox')).toBeVisible();expect(Math.round((await pane.boundingBox()).width)).toBe(400);expect(await g()).toMatchObject({mount:1,pause:before.pause+2,resume:before.resume+2,embedded:true});expect(await page.evaluate(()=>document.querySelector('#studyGameSlot').firstChild===window.__node)).toBe(true);
  // straight to the game page and out
  await navTo(page,'game');await expect(page.locator('#gameSlot #gBox')).toBeVisible();expect(await g()).toMatchObject({mount:1,pause:before.pause+2,embedded:false});await navTo(page,'home');expect((await g()).pause).toBe(before.pause+3);
  // phone width: the study screen has no game
- await study();await expect(pane).toBeVisible();await page.setViewportSize({width:390,height:844});await expect(pane).toHaveCount(0);await expect(toggle).toHaveCount(0);await expect(tab).toHaveCount(0);expect((await g()).pause).toBe(before.pause+4);expect(await still()).toEqual({x:true,y:0});
+ await study();await expect(pane).toBeVisible();await page.setViewportSize({width:390,height:844});await expect(pane).toHaveCount(0);await expect(toggle).toHaveCount(0);expect((await g()).pause).toBe(before.pause+4);expect(await still()).toEqual({x:true,y:0});
 });
 
-test('스플릿: the 접기 button stays under the pointer while it is pressed, so a press anywhere on it folds the pane (2026-12-23)',async({page})=>{
- await page.setViewportSize({width:1440,height:900});await open(page);await seedState(page,{decks:[plainDeck('a','접기 덱')],cards:[plainCard('a1','a','가')]});
+test('스플릿: the finished screen and 정오표 have the same one 게임 button (2026-12-26)',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});await open(page);await seedState(page,{decks:[plainDeck('a','접기 덱'),{...plainDeck('b','시험 덱'),studySettings:{gradingMode:'batch'}}],cards:[plainCard('a1','a','가'),{...plainCard('b1','b','시험 문제'),type:'mcq',options:['하나','둘','셋'],correctIndices:[1],correctIndex:1}]});
  await page.evaluate(g=>window.__dcSetGames([{id:'t',name:'Test game',entry:g}]),"data:text/javascript,"+encodeURIComponent("export function mount(host){host.innerHTML='<p>game</p>';return{pause(){},resume(){}}}"));
- await navTo(page,'settings');await page.locator('#gameModeSwitch').check();await navTo(page,'home');await page.locator(DECK+' .deck-total').click();await page.locator(DECK+' .study-main').click();
- const pane=page.locator('.study-game-pane'),fold=page.locator('.sg-fold');
- for(const at of [.8,.2]){await expect(pane).toBeVisible();await page.waitForTimeout(300);const b=await fold.boundingBox();await page.mouse.move(b.x+b.width*at,b.y+b.height/2);await page.mouse.down();await page.waitForTimeout(120); // as long as a real press
-  const held=await fold.boundingBox();await page.mouse.up();expect(Math.abs(held.x-b.x)).toBeLessThan(2);await expect(pane).toHaveCount(0);await page.locator('.study-game-tab').click()}
+ await navTo(page,'settings');await page.locator('#gameModeSwitch').check();await navTo(page,'home');const deck=n=>page.locator('.decktile:not([data-recent])',{hasText:n});await deck('접기 덱').locator('.deck-total').click();await deck('접기 덱').locator('.study-main').click();
+ const pane=page.locator('.study-game-pane'),every=page.locator('[data-action="toggle-study-game"]'),both=async where=>{const b=page.locator(where+' .study-game-toggle');await expect(every).toHaveCount(1);await expect(b).toBeVisible();await expect(pane).toBeVisible();await b.click();await expect(pane).toHaveCount(0);await expect(every).toHaveCount(1);await b.click();await expect(pane).toBeVisible()};
+ await both('.active-study');await page.keyboard.press('t');await both('.summary-view');
+ if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/end.png'});
+ await navTo(page,'home');await deck('시험 덱').locator('.deck-total').click();await go(deck('시험 덱').locator('.study-main'));
+ await page.locator('.choice').first().click();await page.locator('.study-batch-next').click();await both('.batch-actions');
+ if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/batch.png'});
+});
+
+test('주관식: the answer keeps its size when its own photo is only just read — read ahead on a computer too (2026-12-26)',async({page})=>{
+ await page.setViewportSize({width:1440,height:760});await open(page);
+ // every card has a photo of its own beside the answer: a repeated photo would be ready by itself
+ const pics=await page.evaluate(async()=>{const {hash}=await import('/v2/model.mjs'),out=[];for(let n=0;n<6;n++){const c=document.createElement('canvas');c.width=1000;c.height=600;const g=c.getContext('2d'),d=g.createImageData(1000,600);let x=n+5;for(let i=0;i<d.data.length;i++)d.data[i]=i%4===3?255:(x=(x*1103515245+12345)&0x7fffffff)>>16&255;g.putImageData(d,0,0);const u=c.toDataURL('image/jpeg',.8);out.push([await hash(u),u])}return out});
+ const L='이 구조물은 앞쪽에서 뒤쪽으로 지나가며 신경과 혈관이 함께 지나간다. ';
+ await seedState(page,{decks:[plainDeck('a','사진 답')],media:Object.fromEntries(pics.map(([k,data])=>[k,{data}])),cards:pics.map(([k],i)=>({...plainCard('a'+i,'a',L.repeat(9+i)),back:'위팔근',backMedia:[k],explanation:L.repeat(20)}))});
+ await navTo(page,'home');await page.locator(DECK+' .deck-total').click();await go(page.locator(DECK+' .study-main'));await expect(page.locator('.active-study')).toBeVisible();
+ for(let n=0;n<6;n++){
+  if(n)await page.waitForTimeout(700); // a moment to read the card: the photo is read ahead meanwhile
+  const r=await page.evaluate(async()=>{const Q='.active-study>.study-stage>.question',sizes=new Set(),ask=()=>getComputedStyle(document.querySelector(Q+' .prompt:not(.img-answer)')).fontSize,q0=ask();
+   document.querySelector('[data-action="study-submit"]').click();const im=document.querySelector(Q+' .study-question-body>img'),ready=!!im?.complete&&im.naturalWidth>0;
+   const end=performance.now()+1100;while(performance.now()<end){await new Promise(requestAnimationFrame);const a=document.querySelector(Q+' .img-answer-row:not(.is-pending) .img-answer');if(a)sizes.add(getComputedStyle(a).fontSize)}
+   return{ready,sizes:[...sizes],same:ask()===q0,q0,q1:ask()}});
+  if(n)expect(r.ready,'card '+(n+1)+' photo read ahead').toBe(true);expect(r.sizes,'card '+(n+1)).toHaveLength(1);expect(r.same,r.q0+' → '+r.q1).toBe(true);
+  await page.locator('[data-action="study-rate"][data-rating="known"]').click()}
 });
 
 test('선택 looks the same on the deck list and in deck editing; the 주관식 모드 tag is a plain label, readable under the mouse; 학습/시험 모드 say how they grade',async({page})=>{

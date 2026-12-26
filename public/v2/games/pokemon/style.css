@@ -2487,13 +2487,21 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   .game-host[data-game="pokemon"] .pk-hud-name { font-size: 13px; }
   .game-host[data-game="pokemon"] .pk-hud-lv, .game-host[data-game="pokemon"] .pk-hp-text { font-size: 12px; }
 }
-@container pk-view (max-width: 330px) {
-  .game-host[data-game="pokemon"] .pk-hud { gap: 1px; padding: 2px 5px 3px; }
-  .game-host[data-game="pokemon"] .pk-hud-name { font-size: 12px; }
+/* Smaller than that the two windows shrink with the picture, or ours would reach up to the feet of the foe. */
+@container pk-view (max-width: 340px) {
+  .game-host[data-game="pokemon"] .pk-hud { width: 46%; gap: 1px; padding: 2px 5px 4px; }
+  .game-host[data-game="pokemon"] .pk-hud-enemy { top: 4px; left: 4px; }
+  .game-host[data-game="pokemon"] .pk-hud-player { right: 4px; bottom: 4px; }
+  .game-host[data-game="pokemon"] .pk-hud-name { font-size: 12px; line-height: 1.2; }
+  .game-host[data-game="pokemon"] :is(.pk-hud-lv, .pk-hud-gender, .pk-hp-text) { font-size: 11px; line-height: 1.1; }
+  .game-host[data-game="pokemon"] .pk-hud .pk-hud-hp { margin: 0; }
+  .game-host[data-game="pokemon"] .pk-hud-meta { min-height: 12px; }
+  .game-host[data-game="pokemon"] .pk-exp-track { height: 5px; }
 }
-/* The smallest picture (a phone, a very low window): the two windows would cover the foe. Like the original, its window has no
-   number, and the balls of our own team are left to `포켓몬`. */
+/* The smallest picture (a low window): like the original, the window of the foe has no number, and the balls of our own team are
+   left to `포켓몬`. */
 @container pk-view (max-width: 290px) {
+  .game-host[data-game="pokemon"] .pk-hud { width: 48%; }
   .game-host[data-game="pokemon"] .pk-hud-meta { min-height: 0; }
   .game-host[data-game="pokemon"] .pk-hud-enemy .pk-hp-text, .game-host[data-game="pokemon"] .pk-ball-tray[data-pk-tray="player"] { display: none; }
 }
@@ -2841,6 +2849,59 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   .game-host[data-game="pokemon"] .is-lower .pk-dialogue { --dlg-name: 18px; min-height: calc(var(--dlg-name) + 2px + var(--dlg-font) * var(--dlg-lh) * 2 + 16px); row-gap: 2px; padding-block: 8px; }
 }
 
+/* `is-pocket` (stage.mjs syncFit): a phone. The screen of a computer made small: the picture is as wide as the phone or nearly so,
+   everything on it shrinks with it, and what stands around it is one low row each. `--pk-deck` is the room below the picture:
+   four rows of buttons, or the talk window (`--pk-talk`) and what it leaves. `data-pk-talk` (stage.mjs syncTalk) says which. */
+.game-host[data-game="pokemon"] .pk-root.is-pocket { --pk-deck: 182px; --pk-talk: 54px; gap: 4px; }
+.game-host[data-game="pokemon"] .pk-root.is-pocket:has(.pk-dialogue.is-story) { --pk-talk: 72px; }
+/* Room to spare: both have their own place. */
+.game-host[data-game="pokemon"] .pk-root.is-pocket.is-roomy { --pk-deck: 254px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-controls-slot { min-height: var(--pk-deck); }
+.game-host[data-game="pokemon"] .is-pocket[data-pk-talk="flow"] .pk-controls-slot { min-height: calc(var(--pk-deck) - var(--pk-talk-now, var(--pk-talk))); }
+.game-host[data-game="pokemon"] .is-pocket[data-pk-talk="flow"] .pk-controls-slot.is-under { height: calc(var(--pk-deck) - var(--pk-talk-now, var(--pk-talk))); overflow: hidden; }
+.game-host[data-game="pokemon"] .is-pocket .pk-dialogue, .game-host[data-game="pokemon"] .is-pocket .pk-dialogue:not(.is-story) { min-height: var(--pk-talk); padding-block: 7px; row-gap: 1px; }
+.game-host[data-game="pokemon"] .is-pocket[data-pk-talk="over"] .pk-dialogue { position: absolute; left: 0; right: 0; bottom: 0; z-index: 12; }
+.game-host[data-game="pokemon"] .is-pocket[data-pk-talk="off"] .pk-dialogue { display: none; }
+.game-host[data-game="pokemon"] .is-pocket:not([data-pk-talk="flow"]) .pk-evt-line { top: auto !important; min-height: 54px; }
+/* Whoever stands in a place steps up from the line on the lower edge. */
+.game-host[data-game="pokemon"] .is-pocket[data-pk-talk="over"] .pk-stage.is-story { --pk-story-foot: 38%; }
+.game-host[data-game="pokemon"] .is-pocket[data-pk-talk="over"] .pk-stage.is-story .pk-actor-enemy { height: 56%; }
+
+.game-host[data-game="pokemon"] .is-pocket .pk-header { min-height: 32px; padding: 1px 4px 1px 9px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-header :is(.pk-region-pill, .pk-repel-pill) { display: none; }
+.game-host[data-game="pokemon"] .pk-root.is-pocket > .pk-progress-bar:not(.is-off) { margin-top: -4px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-journey:not(.is-off, .is-folding) { min-height: 34px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-journey .pk-progress-label { display: none; }
+.game-host[data-game="pokemon"] .is-pocket .pk-journey:not(.is-off) .pk-journey-main { padding-block: 1px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-journey-goal { line-height: 15px; }
+.game-host[data-game="pokemon"] .pk-root.is-pocket .pk-quick-btn { min-height: 30px; padding-block: 2px; }
+
+/* The four commands and the four moves in two rows; the way back stands beside the moves, under the thumb. */
+.game-host[data-game="pokemon"] .is-pocket .pk-controls-slot .pk-cmd-pad .pk-cmd-btn { min-height: 40px; padding-block: 2px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-ctrl-battle > .pk-cmd-pad:only-child { min-height: 116px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-ctrl-battle .pk-subctrl:has(> .pk-moves-grid) { display: grid; grid-template-columns: minmax(0, 1fr) 42px; gap: 4px; min-height: 116px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-subctrl > .pk-moves-grid { grid-area: 1 / 1; gap: 4px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-subctrl:has(> .pk-moves-grid) > .pk-pt-head { grid-area: 1 / 2; min-height: 0; align-items: stretch; }
+.game-host[data-game="pokemon"] .is-pocket .pk-subctrl:has(> .pk-moves-grid) > .pk-pt-head > :not(.pk-pt-back) { display: none; }
+.game-host[data-game="pokemon"] .is-pocket .pk-subctrl:has(> .pk-moves-grid) > .pk-pt-head > .pk-pt-back { flex: 1; min-width: 0; min-height: 0; margin: 0; padding: 0; font-size: 13px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-ctrl-battle .pk-move-btn { min-height: 44px; padding: 1px 6px; gap: 2px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-ctrl-battle .pk-move-meta { font-size: 12px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-ctrl-dialogue:not(.pk-ctrl-dialogue-gates) > .pk-next-plate { min-height: min(118px, calc(var(--pk-deck) - var(--pk-talk-now, var(--pk-talk)) - 12px)); }
+.game-host[data-game="pokemon"] .is-pocket .pk-low-points-banner { gap: 3px 8px; padding: 4px 6px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-low-points-text { font-size: 12px; line-height: 1.3; }
+.game-host[data-game="pokemon"] .is-pocket .pk-low-points-actions { flex: 1 1 100%; flex-wrap: nowrap; gap: 4px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-low-points-actions > button { flex: 1; min-height: 34px; padding-block: 0; }
+.game-host[data-game="pokemon"] .is-pocket .pk-cmd-pad { gap: 4px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-low-points-banner ~ .pk-cmd-pad .pk-cmd-btn { padding-block: 0; }
+.game-host[data-game="pokemon"] .is-pocket .pk-low-points-banner ~ .pk-cmd-pad .pk-cmd-btn strong { font-size: 15px; }
+/* Two lines in a plate are as high as one. */
+.game-host[data-game="pokemon"] .is-pocket .pk-controls-slot :is(.pk-hub-btn, .pk-hub-go) { padding-block: 0; }
+.game-host[data-game="pokemon"] .is-pocket .pk-controls-slot .pk-hub-btn strong { line-height: 1.15; }
+.game-host[data-game="pokemon"] .is-pocket .pk-controls-slot .pk-hub-go > small { font-size: 11px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-dev-stack { display: grid; gap: 3px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-controls-slot .pk-dev-stack :is(.pk-cmd-btn, .pk-btn-dev) { min-height: 36px; padding-block: 0; }
+.game-host[data-game="pokemon"] .is-pocket .pk-controls-slot .pk-dev-stack .pk-cmd-btn small { display: none; }
+
 /* Header, menu line and guide bar keep their place and size; the invisible edge makes each at least 40px to hit */
 
 .game-host[data-game="pokemon"] :is(.pk-points-pill, .pk-dev-gear, .pk-quick-btn, .pk-journey-main, .pk-journey-toggle)::after { content: ""; position: absolute; z-index: 1; inset: -9px 0; }
@@ -2863,6 +2924,15 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 @container pk-root (max-width: 350px) {
   .game-host[data-game="pokemon"] .pk-journey .pk-progress-label { display: none; }
 }
+
+/* A phone: the lines are lower than a thumb. The header takes the rest above itself, the guide the gap below it, the menu the upper
+   edge of the picture. */
+.game-host[data-game="pokemon"] .is-pocket .pk-header :is(.pk-points-pill, .pk-dev-gear)::after { inset: -17px 0 -3px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-header-toggles .pk-switch-input { top: -13px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-journey:not(.is-off) :is(.pk-journey-main, .pk-journey-toggle)::after { inset: -3px 0 -4px; }
+.game-host[data-game="pokemon"] .pk-root.is-pocket .pk-quick-menu { z-index: 9; margin: 0 0 -12px; padding: 0 0 12px; pointer-events: none; }
+.game-host[data-game="pokemon"] .pk-root.is-pocket .pk-quick-btn { pointer-events: auto; }
+.game-host[data-game="pokemon"] .pk-root.is-pocket .pk-quick-btn::after { inset: -3px 0 -12px; }
 
 /* While an event line is up nobody stands on the stage: the words are not theirs. */
 .game-host[data-game="pokemon"] .pk-stage.has-evt:not(.is-battle) .pk-actor-enemy:has(.pk-is-trainer) { visibility: hidden; }
