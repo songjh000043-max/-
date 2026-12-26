@@ -21,8 +21,9 @@ service cloud.firestore {
      && request.resource.data.size is int && request.resource.data.size >= 0 && request.resource.data.size <= 900000;
   }
   // Shared drive: every signed-in user may read; only the admin's verified Google account may write.
+  // The account is written as a hash ('cards:' + its email, SHA-256, small hex letters), the same one as SHARED_ADMIN in public/v2/model.mjs: this repository is public.
   function sharedAdmin() {
-   return request.auth != null && request.auth.token.email == 'songjh000043@gmail.com'
+   return request.auth != null && hashing.sha256('cards:' + request.auth.token.email).toHexString().lower() == 'ae56d5ab121bb3daccb70e92e6bb165245396915cb339bed256814badf9ad1c6'
      && request.auth.token.email_verified == true;
   }
   match /shared/drive {

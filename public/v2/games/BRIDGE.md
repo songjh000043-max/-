@@ -28,7 +28,7 @@ export function mount(host, api) {   // async 가능
 |---|---|
 | `api.version` | `2` |
 | `api.game` | 이 게임의 id |
-| `api.user` | `{ email, isAdmin }` — 인증된 관리자 계정 `songjh000043@gmail.com`만 `isAdmin: true`. 게스트는 `email: ''`. mount 때의 값(계정이 바뀌면 다시 mount) |
+| `api.user` | `{ email, isAdmin }` — 인증된 관리자 계정만 `isAdmin: true`. 게스트는 `email: ''`. mount 때의 값(계정이 바뀌면 다시 mount) |
 | `api.points.balance()` | 지금 포인트(정수) |
 | `api.points.spend(n, why)` | n점 쓰기. 모자라면 아무것도 안 바뀌고 `false`, 됐으면 `true` |
 | `api.points.onChange(cb)` | 포인트가 바뀔 때 `cb(balance)`. 해제 함수를 돌려줌 — unmount에서 부를 것 |

@@ -1,6 +1,6 @@
 // The card-file format for AI tools: copied from the deck editor ('AI용 형식 복사') so ChatGPT/Claude etc. write a JSON file this site imports.
 // Plain facts only (user 2026-12-16 '드라이하게'). KEEP IN STEP with model.mjs parseImportJSON and the card types: when a card field or type changes, update this text.
-export const AI_FORMAT_VERSION='2026-12-24';
+export const AI_FORMAT_VERSION='2026-12-27';
 export const AI_FORMAT_PROMPT=`[Daily Cards 카드 JSON 형식]
 
 출력: JSON 배열 하나. [ {카드}, {카드}, … ]  (또는 { "cards": [ … ] })
@@ -32,6 +32,35 @@ export const AI_FORMAT_PROMPT=`[Daily Cards 카드 JSON 형식]
 3) cloze (빈칸): front 안에서 가릴 말을 {{정답}}으로 감싼다. 한 문장에 여러 개 가능. back = 정답 보충 (선택).
 4) text (주관식): front, back(정답), accepted(같이 정답으로 인정할 답 배열, 선택).
 5) image (주관식 — 사진만 있는 문제): frontMedia(사진, 필수), back(정답), front(질문, 선택 — 없으면 사진만 보임), accepted(선택).
+
+사진 한 장을 여러 카드가 쓰기 · 이름표 가리기
+같은 그림에서 묻는 곳만 바꿔 여러 장을 만들 때 쓴다. 사진은 한 번만 넣고, 카드마다 어느 칸을 묻고 어느 칸을 가릴지만 적는다. 사진 파일은 고치지 않는다.
+- 이때는 배열 대신 { "mediaLibrary": { "사진 이름": 사진, … }, "cards": [ … ] } 로 쓴다. 덱을 나누려면 cards 대신 "decks": [ {"name":"덱 이름","cards":[…]}, … ].
+  사진 값: 사진이 많으면 ZIP 안의 경로("media/hand-1.webp"), 적으면 "data:image/…;base64,…". https 주소 사진에는 가림 칸을 쓸 수 없다.
+- 카드의 frontMedia: [ {"ref":"사진 이름","masks":[칸, …],"arrows":[화살표, …]} ]. 유형은 mcq·text·image·basic 모두 된다.
+- masks의 칸 하나: {"x":0.753,"y":0.448,"w":0.214,"h":0.08,"kind":"ask"}
+  x·y는 칸의 왼쪽 위 모서리, w·h는 폭과 높이. 모두 사진의 폭·높이를 1로 본 비율(0~1)이다: x = 왼쪽 픽셀 ÷ 사진 폭, y = 위쪽 픽셀 ÷ 사진 높이.
+  kind "ask": 이 카드가 묻는 칸. 빨간 테두리와 ?로 보인다. 카드 한 장에 하나.
+  kind "hide": 답이 드러나지 않게 같이 가리는 칸. 흰 칸으로 보인다. 같은 사진의 다른 이름표를 모두 넣는다.
+  num (선택): 칸 왼쪽 위에 붙는 번호, "1"처럼 3자까지. 문제 글에서 번호로 부를 때.
+  hint (선택, ask만): ? 뒤에 붙는 짧은 말. "신경"이면 ? (신경). 정답을 쓰지 않는다.
+  shape (선택): "ellipse"면 둥근 칸.
+- arrows (선택): {"x1":0.4,"y1":0.3,"x2":0.55,"y2":0.42}. x1·y1에서 시작해 x2·y2를 가리킨다. 비율은 칸과 같다.
+- 답을 하면 칸이 모두 걷히고 묻던 칸의 빨간 테두리만 남는다. 다시 풀 때는 다시 가려진다.
+- 칸 위치는 짐작하지 않는다. 사진에서 글자 자리를 픽셀로 재고, 글자보다 조금 크게 잡는다. 만든 뒤 칸을 사진 위에 그려 보고, 가려야 할 글자가 다 덮였는지 확인한다.
+- 정답이 사진 이름·파일 이름·문제 글·hint에 드러나지 않게 한다.
+- ZIP: 맨 위에 cards.json, 사진은 media 폴더. 1GB까지, 사진 하나에 30MB까지. cards.json의 경로와 실제 파일 이름이 글자까지 같아야 한다.
+- 단원이 여럿이면 카드마다 source에 단원 이름을 같은 글자로 쓴다. 넣을 때 source별로 덱을 나눌 수 있다.
+- 이 카드를 고칠 때 frontMedia를 쓰지 않으면 사진과 칸이 그대로 남는다. 칸을 고치려면 frontMedia를 칸 전체와 함께 다시 쓴다.
+
+예시 (사진 한 장을 두 카드가 쓰는 ZIP의 cards.json)
+{
+ "mediaLibrary":{"hand-1":"media/hand-1.webp"},
+ "cards":[
+  {"type":"mcq","note":"손목 1","source":"상지","front":"?에 들어갈 구조는?","frontMedia":[{"ref":"hand-1","masks":[{"x":0.75,"y":0.16,"w":0.2,"h":0.08,"kind":"ask"},{"x":0.75,"y":0.45,"w":0.21,"h":0.08,"kind":"hide"}]}],"options":["손배뼈","반달뼈","세모뼈"],"correctIndices":[0]},
+  {"type":"mcq","note":"손목 2","source":"상지","front":"?에 들어갈 구조는?","frontMedia":[{"ref":"hand-1","masks":[{"x":0.75,"y":0.16,"w":0.2,"h":0.08,"kind":"hide"},{"x":0.75,"y":0.45,"w":0.21,"h":0.08,"kind":"ask"}]}],"options":["손배뼈","반달뼈","세모뼈"],"correctIndices":[1]}
+ ]
+}
 
 이미 만든 카드 수정
 - 고칠 카드만, 카드 전체를 위 형식으로 다시 출력한다. 같은 덱에 넣으면 새 카드가 아니라 그 카드가 고쳐진다.
@@ -66,6 +95,7 @@ export const AI_GUIDE=`너는 학습 자료를 Daily Cards 앱용 복습 카드�
 - 카드 제목(note): 출처(시험·연도·번호)나 주제를 넣는다. 카드 위와 목록에 크게 보인다.
 - 해설(explanation): 정답 아래 작게. 표를 넣을 수 있고, 칸 합치기(위 칸과 합치기, 한 항목 옆에 여러 줄)도 된다. 문제 쪽에도 표를 넣을 수 있다(cloze 제외).
 - 검사 수치(labs): 접었다 펼 수 있는 칸에 들어간다. 긴 수치 목록으로 문제가 길어지는 것을 막는다.
+- 가림 칸(frontMedia의 masks): 사진 한 장의 이름표를 가리고 하나씩 묻는 카드를 여러 장 만든다. 사진은 한 번만 넣는다. 해부 그림·도해처럼 이름표가 여러 개인 자료에 쓴다.
 - 미디어: 문제와 정답에 각각 사진·음원·동영상을 붙일 수 있다. 문제의 음원·동영상은 열면 바로, 정답 쪽은 정답을 볼 때 재생된다 (청진음, 영상 소견, 발음 등).
 
 [카드 하나 = 개념 하나]
@@ -80,6 +110,7 @@ export const AI_GUIDE=`너는 학습 자료를 Daily Cards 앱용 복습 카드�
 - 객관식은 선지별 해설로 "왜 틀렸는지"를 적어, 한 카드로 여러 개념을 복습하게 한다. 오답은 실제로 헷갈리는 개념에서 고른다.
 - 비교·감별·분류는 해설에 표로 정리한다.
 - 증례형 문제는 질문을 짧게 두고 수치는 검사 수치 칸으로 뺀다.
+- 이름표가 여러 개인 그림은 가림 칸으로 이름표마다 카드 한 장씩 만든다.
 - 사진 자료는 image로, 소리·영상 자료는 미디어로 붙인다.
 - cloze 빈칸은 꼭 외워야 할 말에만, 너무 많이 두지 않는다.
 

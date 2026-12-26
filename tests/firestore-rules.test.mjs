@@ -5,6 +5,8 @@ import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
 import * as api from 'firebase/firestore';
 import {makeRemote} from '../public/v2/remote.mjs';
+import {createHash} from 'node:crypto';
+import {SHARED_ADMIN} from '../public/v2/model.mjs';
 const old={cards:[{id:'c1',category:'Anatomy',front:'질문',back:'정답'}],ratings:{c1:'known'},events:[{id:'c1',rating:'known',time:1}],decks:['Anatomy']};
 test('Firestore emulator: owner-only access, atomic migration and legacy freeze',async()=>{
  const env=await initializeTestEnvironment({projectId:'demo-daily-cards-v2',firestore:{rules:readFileSync('firestore.rules','utf8')}});
@@ -39,11 +41,13 @@ test('Firestore emulator: owner-only access, atomic migration and legacy freeze'
 });
 
 test('Firestore emulator: shared drive is readable by signed-in users and writable only by the admin',async()=>{
- const env=await initializeTestEnvironment({projectId:'demo-daily-cards-shared',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ // the real admin is only a hash in the rules: the test puts its own account in that place
+ const real=readFileSync('firestore.rules','utf8'),rules=real.replace(SHARED_ADMIN,createHash('sha256').update('cards:admin@example.com').digest('hex'));assert.notEqual(rules,real);
+ const env=await initializeTestEnvironment({projectId:'demo-daily-cards-shared',firestore:{rules}});
  try{
-  const admin=env.authenticatedContext('admin',{email:'songjh000043@gmail.com',email_verified:true}).firestore(),fake=env.authenticatedContext('fake',{email:'songjh000043@gmail.com',email_verified:false}).firestore(),user=env.authenticatedContext('bob',{email:'bob@gmail.com',email_verified:true}).firestore(),anon=env.unauthenticatedContext().firestore();
+  const admin=env.authenticatedContext('admin',{email:'admin@example.com',email_verified:true}).firestore(),fake=env.authenticatedContext('fake',{email:'admin@example.com',email_verified:false}).firestore(),user=env.authenticatedContext('bob',{email:'bob@gmail.com',email_verified:true}).firestore(),nomail=env.authenticatedContext('nomail').firestore(),anon=env.unauthenticatedContext().firestore();
   const manifest={schema:2,revision:1,manifest:{schema:2,totalBytes:0,sections:{},media:{}}},chunk={payload:'[]',hash:'a'.repeat(64),size:2};
-  await assertFails(api.setDoc(api.doc(user,'shared','drive'),manifest));await assertFails(api.setDoc(api.doc(fake,'shared','drive'),manifest));
+  await assertFails(api.setDoc(api.doc(user,'shared','drive'),manifest));await assertFails(api.setDoc(api.doc(fake,'shared','drive'),manifest));await assertFails(api.setDoc(api.doc(nomail,'shared','drive'),manifest));
   await assertSucceeds(api.setDoc(api.doc(admin,'shared','drive','chunks','b_1'),chunk));await assertSucceeds(api.setDoc(api.doc(admin,'shared','drive'),manifest));
   await assertSucceeds(api.getDocFromServer(api.doc(user,'shared','drive')));await assertSucceeds(api.getDocFromServer(api.doc(user,'shared','drive','chunks','b_1')));
   await assertFails(api.getDocFromServer(api.doc(anon,'shared','drive')));

@@ -443,7 +443,11 @@ test('shared drive: admin publishes, everyone mirrors read-only, personal study 
  mine.cards.push({id:'a1',deckId:f.id,type:'basic',front:'Q1',back:'A1',frontMedia:[k1],backMedia:[]},{id:'a2',deckId:f.id,type:'basic',front:'Q2',back:'A2',frontMedia:[],backMedia:[]});
  const {docs,api}=fake();
  const user=makeShared(api,{},{email:'someone@gmail.com',emailVerified:true});assert.equal(user.isAdmin,false);
- const admin=makeShared(api,{},{email:'SongJH000043@gmail.com',emailVerified:true});assert.equal(admin.isAdmin,true);
+ const {adminHash}=await import('../public/v2/shared.mjs'),as={admin:adminHash('admin@example.com')},admin=makeShared(api,{},{email:'Admin@Example.com',emailVerified:true},as);assert.equal(admin.isAdmin,true);
+ for(const u of [{email:'admin@example.com',emailVerified:false},{email:'',emailVerified:true},{emailVerified:true},null])assert.equal(makeShared(api,{},u,as).isAdmin,false);
+ // the admin is written as a hash, the same in the app and in the server rules, and it is a plain SHA-256
+ const {createHash}=await import('node:crypto'),{readFileSync}=await import('node:fs');for(const n of [0,1,20,49,50,57,58,59,120])assert.equal(adminHash('가'+'x'.repeat(n)),createHash('sha256').update('cards:가'+'x'.repeat(n)).digest('hex'));
+ assert.match(M.SHARED_ADMIN,/^[a-f0-9]{64}$/);assert.ok(readFileSync(new URL('../firestore.rules',import.meta.url),'utf8').includes("'"+M.SHARED_ADMIN+"'"));
  let base=await admin.read();assert.equal(base.revision,0);
  const next=structuredClone(base.state);M.publishToShared(next,mine,[{kind:'deck',id:f.id}]);await admin.write(next,base);
  await assert.rejects(()=>user.write(next,{revision:1,manifest:null}),/관리자/);
@@ -1395,3 +1399,88 @@ test('cloud pieces: made a slice at a time they are exactly the pieces of JSON.s
   const e=await encode(s);for(const k of ['cards','events','settings']){const want=[],raw=JSON.stringify(s[k]);let at='',size=0;for(const ch of raw){const b=Buffer.byteLength(ch);if(size+b>300000){want.push(at);at='';size=0}at+=ch;size+=b}want.push(at);
    const got=e.manifest.sections[k].map(r=>e.parts[r.key]);assert.deepEqual(got.map(p=>p.payload),want);for(const p of got){assert.equal(p.size,Buffer.byteLength(p.payload));assert.equal(p.hash,await M.hash(p.payload))}}}
 });
+
+// ── 사진 한 장을 여러 카드가 쓰는 묶음 · 가림 칸 (2026-12-27) ──────────────────────────────────────────
+const tinyPng=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64'),box=(y,kind,o={})=>({x:.7,y,w:.2,h:.08,kind,...o});
+const sharedCards=(n=3)=>Array.from({length:n},(_,i)=>({type:'mcq',note:'구조 '+(i+1),source:i<2?'상지':'하지',front:'',frontMedia:[{ref:'hand',masks:[0,1,2].map(k=>box(.1+k*.3,k===i%3?'ask':'hide'))}],options:['가','나','다'],correctIndices:[i%3]}));
+async function makeZip(files){const {crc32}=await import('../public/v2/pack.mjs'),parts=[],dir=[];let at=0;for(const [name,body,squeeze] of files){const n=Buffer.from(name),raw=Buffer.from(body),b=squeeze?(await import('node:zlib')).deflateRawSync(raw):raw,c=crc32(raw),h=Buffer.alloc(30),d=Buffer.alloc(46);
+  h.writeUInt32LE(0x04034b50,0);h.writeUInt16LE(squeeze?8:0,8);h.writeUInt32LE(c,14);h.writeUInt32LE(b.length,18);h.writeUInt32LE(raw.length,22);h.writeUInt16LE(n.length,26);d.writeUInt32LE(0x02014b50,0);d.writeUInt16LE(squeeze?8:0,10);d.writeUInt32LE(c,16);d.writeUInt32LE(b.length,20);d.writeUInt32LE(raw.length,24);d.writeUInt16LE(n.length,28);d.writeUInt32LE(at,42);parts.push(h,n,b);dir.push(d,n);at+=30+n.length+b.length}
+ const size=dir.reduce((a,x)=>a+x.length,0),e=Buffer.alloc(22);e.writeUInt32LE(0x06054b50,0);e.writeUInt16LE(files.length,8);e.writeUInt16LE(files.length,10);e.writeUInt32LE(size,12);e.writeUInt32LE(at,16);return new File([...parts,...dir,e],'상지.zip')}
+const zipOf=(cards,lib={hand:'media/hand.png'},more=[])=>makeZip([['cards.json',JSON.stringify({mediaLibrary:lib,cards}),true],['media/hand.png',tinyPng],...more]);
+async function bring(s,file,disk,opt={}){const P=await import('../public/v2/pack.mjs'),E=await import('../public/v2/editor.mjs'),p=await P.readPack(file),r=await P.storePhotos(p,async(k,v)=>{const n=!disk.has(k);disk.set(k,v);return n});assert.equal(r.err,null);
+ const made=await E.importDeckFiles({mutate:fn=>fn(s)},[Object.assign(new File([JSON.stringify({cards:p.keyed(r.keys)})],'x.json'),{deckName:p.title,...opt})],null);return{p,r,made}}
+test('묶음: a ZIP and the same cards as JSON bring one photo, kept once and named by its key; covers stay on the cards',async()=>{
+ const s=M.empty(),disk=new Map(),a=await bring(s,await zipOf(sharedCards()),disk,{folderName:'해부'});assert.equal(a.r.added.length,1);assert.equal(s.cards.length,3);assert.equal(s.folders[0].name,'해부');assert.equal(s.decks[0].folderId,s.folders[0].id);
+ const key=Object.keys(s.media)[0];assert.deepEqual(Object.values(s.media),[{cold:true}]);for(const c of s.cards){assert.deepEqual(c.frontMedia,[key]);assert.equal(c.type,'mcq');assert.equal(M.photoMasks(c).filter(m=>m.kind==='ask').length,1)}M.validate(s);
+ const b=await bring(s,new File([JSON.stringify({mediaLibrary:{hand:'data:image/png;base64,'+tinyPng.toString('base64')},cards:sharedCards()})],'상지.json'),disk);assert.equal(b.r.added.length,0);assert.equal(Object.keys(s.media).length,1);assert.equal(s.cards.length,6);
+ // one card leaves: the photo stays for the others; the last one leaves: it goes
+ M.purge(s,[M.trashItems(s,[{kind:'card',id:s.cards[0].id}]).id]);assert.equal(Object.keys(s.media).length,1);M.purge(s,[M.trashItems(s,s.decks.map(d=>({kind:'deck',id:d.id}))).id]);assert.equal(Object.keys(s.media).length,0);
+ // the server gets the cold photo's data from the device
+ const s2=M.empty();await bring(s2,await zipOf(sharedCards()),disk);const enc=await encode(s2,{load:async ks=>new Map(ks.map(k=>[k,disk.get(k)]))});assert.equal(Object.keys(enc.manifest.media).length,1)});
+test('묶음: 출처별 나누기, 내보낸 ZIP은 그대로 돌아온다, 사진 없이 고치면 사진과 칸이 남는다',async()=>{
+ const P=await import('../public/v2/pack.mjs'),s=M.empty(),disk=new Map(),{p}=await bring(s,await zipOf(sharedCards()),disk);assert.deepEqual(P.bySource(p).map(g=>[g.name,g.at.length]),[['상지',2],['하지',1]]);
+ const named={...s,media:Object.fromEntries(Object.keys(s.media).map(k=>[k,{data:k}]))},zip=await P.writePack([{name:'상지',cards:M.exportCards(named,s.cards.map(c=>c.id))}],async ks=>new Map(ks.map(k=>[k,disk.get(k)])));
+ const back=await P.readPack(new File([zip],'나감.zip')),r=await P.storePhotos(back,async k=>!disk.has(k));assert.equal(r.added.length,0);assert.equal(back.groups[0].name,'상지');assert.equal(P.bySource(back),null);
+ const read=M.parseImportJSON({cards:back.keyed(r.keys)});assert.deepEqual(M.matchImport(s,s.decks[0].id,read.cards,read.written).map(x=>x.status),['same','same','same']);
+ const c=s.cards[1],fix=M.parseImportJSON([{id:c.id,note:'새 제목'}],{known:M.deckCardFinder(s,c.deckId)}),plan=M.matchImport(s,c.deckId,fix.cards,fix.written);assert.equal(plan[0].status,'edit');assert.equal(plan[0].card.note,'새 제목');assert.deepEqual(plan[0].card.masks,c.masks);assert.deepEqual(plan[0].card.frontMedia,c.frontMedia)});
+test('묶음: a fault names its cards and nothing is taken; unsafe or broken ZIPs are refused',async()=>{
+ const {readPack}=await import('../public/v2/pack.mjs'),no=async(f,re)=>assert.rejects(async()=>readPack(await f),re),edit=fn=>{const c=sharedCards();fn(c[1]);return c};
+ await no(zipOf(edit(c=>c.frontMedia[0].ref='없음')),/2번 카드 \(구조 2\).*없음/);await no(zipOf(sharedCards(),{hand:'media/other.png'}),/ZIP에 없는 사진.*1번 카드/);await no(zipOf(edit(c=>c.frontMedia[0].masks[0].x=.95)),/2번 카드 \(구조 2\).*사진 밖/);await no(zipOf(edit(c=>c.correctIndices=[3])),/2번 카드 \(구조 2\).*정답 번호/);
+ await no(zipOf(sharedCards(),{hand:'../hand.png'}),/경로/);await no(zipOf(sharedCards(),undefined,[['../x.png','x']]),/경로/);await no(zipOf(sharedCards(),undefined,[['/etc/x.png','x']]),/경로/);const z=await zipOf(sharedCards());await no(new File([z.slice(0,z.size-40)],'a.zip'),/깨졌/);
+ assert.equal(await readPack(new File(['[{"front":"a","back":"b"}]'],'a.json')),null);assert.equal(await readPack(new File(['a,b'],'a.csv')),null)});
+test('가림 칸: covered until answered, then only the asked box outline; the picture tells no name',async()=>{
+ const {coverSvg}=await import('../public/v2/masks.mjs'),d='data:image/png;base64,'+tinyPng.toString('base64'),masks=[box(.1,'ask',{hint:'신경'}),box(.4,'hide',{num:'2'})],shut=coverSvg(d,{masks}),open=coverSvg(d,{masks,open:true});
+ assert.match(shut,/신경/);assert.equal((shut.match(/<rect/g)||[]).length>(open.match(/<rect/g)||[]).length,true);assert.doesNotMatch(open,/신경/);assert.match(open,/rgb\(220,0,0\)/)});
+test('photos: keep tells what is new, a full device is an error, drop gives them back (2026-12-27)',async()=>{
+ const {makePhotos}=await import('../public/v2/photos.mjs'),disk=new Map(),p=makePhotos();let full=false;p.attachDisk({read:async()=>new Map(),write:async(k,v)=>{if(full)throw Object.assign(Error('no room'),{name:'QuotaExceededError'});disk.set(k,v)},remove:async ks=>ks.forEach(k=>disk.delete(k))});
+ assert.equal(await p.keep('a',{data:'x'}),true);assert.equal(await p.keep('a',{data:'x'}),false);full=true;await assert.rejects(()=>p.keep('b',{data:'y'}),{name:'QuotaExceededError'});assert.equal(p.onDisk.has('b'),false);await p.drop(['a']);assert.equal(disk.size,0);assert.equal(p.onDisk.has('a'),false)});
+
+// 잠금 덱 (vault.mjs)
+test('잠금 덱: what is stored holds nothing readable, opens with the password only, and an unchanged card keeps its text',async()=>{
+ const {makeVault,isSealedData}=await import('../public/v2/vault.mjs'),{makePhotos}=await import('../public/v2/photos.mjs'),{encode}=await import('../public/v2/storage.mjs');
+ const device=()=>{const kept=new Map(),notes={v:null},photos=makePhotos(),vault=makeVault();photos.attachDisk({ready:Promise.resolve(),read:async ks=>new Map(ks.filter(k=>kept.has(k)).map(k=>[k,kept.get(k)])),write:async(k,v)=>{kept.set(k,v)},remove:async ks=>{for(const k of ks)kept.delete(k)}});photos.attachOpener(vault.openData);return{kept,photos,vault,ready:vault.attach({photos,disk:{get:async()=>notes.v,put:async v=>{notes.v=v}}})}};
+ const A=device();await A.ready;const pic='data:image/png;base64,'+Buffer.from('비밀사진-그대로').toString('base64'),s=M.empty(),d=M.createDeck(s,'해부'),o=M.createDeck(s,'보통'),k=await M.attachMedia(s,pic);
+ const card=(id,deckId,x)=>({id,deckId,type:'mcq',front:'비밀문제 '+id,options:['비밀선지가','비밀선지나'],correctIndices:[0],explanation:'비밀해설',note:'',star:false,...x});
+ s.cards.push(card('a',d.id,{frontMedia:[k],masks:[{x:.1,y:.1,w:.2,h:.1,kind:'ask',i:0}],source:'비밀출처'}),card('b',d.id,{frontMedia:[k]}),{id:'c',deckId:d.id,type:'image',back:'비밀정답',frontMedia:[k]},card('n',o.id,{front:'보통문제',options:['가','나'],explanation:''}));s.ratings.a='known';
+ assert.equal((await A.vault.seal(s)).raw,s); // no locked deck: the very same library
+ const key=await A.vault.create('비밀번호 열자리');assert.ok(!JSON.stringify(key).includes('비밀번호'));d.lock=key;
+ const {raw,open,gone}=await A.vault.seal(s);M.validate(raw);M.validate(open);const text=JSON.stringify(raw);
+ for(const w of ['비밀문제','비밀선지','비밀해설','비밀출처','비밀정답',Buffer.from('비밀사진-그대로').toString('base64')])assert.ok(!text.includes(w),w);assert.ok(text.includes('보통문제'));assert.deepEqual(gone,[k]);assert.ok(!raw.media[k]);
+ assert.equal(new Set(raw.cards.slice(0,3).flatMap(M.cardRefs)).size,1); // one photo, one encrypted copy
+ assert.equal(open.cards[0].front,'비밀문제 a');assert.equal(open.cards[0].masks[0].kind,'ask');assert.equal(open.cards[2].front,'');
+ // what goes to the server, photos included
+ const sent=await encode(raw,{load:ks=>A.photos.load(ks,{keep:false})}),wire=Object.values(sent.parts).map(p=>p.payload).join('');assert.ok(!/비밀(문제|선지|해설|출처|정답)/.test(wire));assert.ok(!wire.includes(pic.slice(22)));const h=M.cardRefs(raw.cards[0])[0];assert.ok(isSealedData((await A.photos.load([h],{keep:false})).get(h).data));
+ // shown on screen → readable; asked for again to be stored → the encrypted one, though the readable one is in memory
+ assert.equal((await A.photos.load([h])).get(h).data,pic);assert.equal(A.photos.get(h),pic);assert.ok(isSealedData((await A.photos.load([h],{keep:false})).get(h).data));
+ assert.equal((await A.photos.fill(open)).media[h].data,pic);
+ // a study record and a star leave every encrypted card as it is; an edit changes just that one
+ const n=structuredClone(open);n.ratings.b='missed';n.cards[1].star=true;const r1=(await A.vault.seal(n,open)).raw;assert.deepEqual(r1.cards.map(c=>c.enc),raw.cards.map(c=>c.enc));assert.equal(r1.cards[1].star,true);
+ const e=structuredClone(open);e.cards[0].front='비밀문제 고침';delete e.cards[0].masks;const r2=await A.vault.seal(e,open);assert.notEqual(r2.raw.cards[0].enc,raw.cards[0].enc);assert.equal(r2.raw.cards[1].enc,raw.cards[1].enc);assert.equal(r2.open.cards[0].masks,undefined);assert.ok(!JSON.stringify(r2.raw).includes('고침'));
+ // another device: closed cards stand there, keep their place through a save, and open with the password
+ const B=device();await B.ready;for(const [x,v] of A.kept)B.kept.set(x,v);const shut=B.vault.open(structuredClone(raw));assert.ok(shut.cards[0].sealed);assert.ok(!JSON.stringify(shut).includes('비밀문제'));const m=structuredClone(shut);m.ratings.a='missed';m.cards[0].star=true;const rb=(await B.vault.seal(m,shut)).raw;assert.equal(rb.cards[0].enc,raw.cards[0].enc);assert.equal(rb.cards[0].type,'mcq');
+ const bad=structuredClone(shut);bad.cards.push(card('z',d.id));await assert.rejects(B.vault.seal(bad,shut),/잠긴 덱/);
+ assert.equal(await B.vault.unlock(shut,'틀린 비밀번호'),0);assert.equal(await B.vault.unlock(shut,'비밀번호 열자리'),1);await B.vault.prepare(shut);const now=B.vault.open(B.vault.raw(shut));assert.equal(now.cards[0].front,'비밀문제 a');assert.equal((await B.photos.load([h])).get(h).data,pic);
+ // the same card encrypted there gives the same text, so it is not uploaded again
+ const again=structuredClone(now);again.cards[0].front='x';const mid=(await B.vault.seal(again,now)).open,back=structuredClone(mid);back.cards[0].front='비밀문제 a';assert.equal((await B.vault.seal(back,mid)).raw.cards[0].enc,raw.cards[0].enc);
+ // another password: the same cards, the old one no longer opens the new lock
+ assert.equal(await B.vault.rekey(now,'틀림틀림틀림','새 비밀번호 여덟'),null);const re=await B.vault.rekey(now,'비밀번호 열자리','새 비밀번호 여덟'),s2=structuredClone(raw);s2.decks[0].lock=re.get(key.kid);const C=device();await C.ready;assert.equal(await C.vault.unlock(s2,'비밀번호 열자리'),0);assert.equal(await C.vault.unlock(s2,'새 비밀번호 여덟'),1);await C.vault.prepare(s2);assert.equal(C.vault.open(s2).cards[0].front,'비밀문제 a');
+ // a copy in the same deck and in a copied deck stays encrypted; back to an ordinary deck: readable again, photo and all
+ const dup=structuredClone(open),dd=M.duplicate(dup,'deck',d.id);assert.ok((await A.vault.seal(dup,open)).raw.cards.filter(c=>c.deckId===dd.id).every(c=>c.enc&&c.front===undefined));
+ const free=structuredClone(open);delete free.decks[0].lock;const f=await A.vault.seal(free,open);M.validate(f.raw);assert.ok(f.raw.cards.every(c=>!c.enc));assert.equal(f.raw.cards[0].front,'비밀문제 a');assert.deepEqual(f.raw.cards[0].frontMedia,[k]);assert.equal(A.kept.get(k).data,pic);
+ assert.throws(()=>M.publishToShared(M.empty(),open,[{kind:'deck',id:d.id}]),/잠금 덱/)});
+test('잠금 덱: the 휴지통 and a merge of two devices keep encrypted cards whole, lose no typed word and bring no readable photo back',async()=>{
+ const {makeVault}=await import('../public/v2/vault.mjs');const kept=new Map(),photos={onDisk:kept,load:async ks=>new Map(ks.map(k=>[k,kept.get(k)])),keep:async(k,v)=>{kept.set(k,v);return true}},V=makeVault();await V.attach({photos,disk:{get:async()=>null,put:async()=>{}}});
+ const base=M.empty(),d=M.createDeck(base,'덱'),k=await M.attachMedia(base,'data:image/png;base64,QUJD');for(const id of ['a','b','c'])base.cards.push({id,deckId:d.id,type:'basic',front:'앞'+id,back:'뒤',frontMedia:id==='a'?[k]:[],star:false});
+ const lock=await V.create('여덟자리이상임'),L=structuredClone(base);L.decks[0].lock=lock;const server=(await V.seal(L)).raw; // locked on the other device
+ const mine=structuredClone(base);mine.cards[1].back='여기서 고침';mine.cards[2].star=true;mine.ratings.a='known';mine.cards.push({id:'n',deckId:d.id,type:'basic',front:'새 카드',back:'1',star:false});
+ const m=M.mergeStates(base,mine,server);M.validate(m);const by=Object.fromEntries(m.cards.map(c=>[c.id,c]));
+ assert.ok(by.a.enc&&by.a.front===undefined);assert.ok(by.c.enc&&by.c.star===true&&by.c.front===undefined);assert.equal(by.b.back,'여기서 고침');assert.equal(by.b.enc,undefined);assert.equal(m.media[k],undefined);assert.ok(V.loose(m));
+ const again=await V.seal(m);assert.ok(again.raw.cards.every(c=>c.enc&&c.front===undefined));assert.equal(again.open.cards.find(c=>c.id==='b').back,'여기서 고침');assert.ok(!V.loose(again.raw));
+ // both edited a locked card: one whole version, its photo list its own
+ const o=V.open(server),x=structuredClone(o),y=structuredClone(o);x.cards[0].back='왼쪽';y.cards[0].back='오른쪽';y.cards[0].frontMedia=[];const X=(await V.seal(x,o)).raw,Y=(await V.seal(y,o)).raw,z=M.mergeStates(server,X,Y).cards[0],from=[X,Y].map(s=>s.cards[0]).find(c=>c.enc===z.enc);assert.ok(from);assert.deepEqual(z.originalMedia,from.originalMedia);
+ // an answer typed in an exam rides in the deck's place: encrypted there, back on this screen
+ const u=structuredClone(o);u.settings.sessions={[d.id]:{ids:['a','b'],i:1,answer:'쓴답하나',blanks:[],choices:[{index:0,label:'쓴답선지'}],attempts:{a:{answer:'쓴답둘',blanks:['쓴칸'],submitted:true,choices:[{index:1,label:'쓴답선지둘'}]},b:{answer:'',blanks:[]}}}};const U=await V.seal(u,o);assert.ok(!/쓴(답|칸)/.test(JSON.stringify(U.raw)));assert.equal(U.open.settings.sessions[d.id].attempts.a.blanks[0],'쓴칸');assert.equal(U.open.settings.sessions[d.id].choices[0].label,'쓴답선지');const U2=V.open(structuredClone(U.raw)).settings.sessions[d.id];assert.equal(U2.answer,'쓴답하나');assert.equal(U2.attempts.a.answer,'쓴답둘');assert.equal(U2.attempts.a.w,undefined);
+ const lt={...U.open,settings:{...U.open.settings,sessions:{[d.id]:{...U2,answer:'쓴답셋'}}}};const LT=await V.seal(lt,U.open);assert.ok(!/쓴(답|칸)/.test(JSON.stringify(LT.raw)));assert.equal(LT.raw.cards,V.raw(U.open).cards);assert.equal(V.raw(LT.open),LT.raw);
+ // deleted, restored; an ordinary deck taking a locked card is noticed
+ const t=structuredClone(o),e=M.trashItems(t,[{kind:'card',id:'a'}]),T=await V.seal(t,o);assert.ok(!JSON.stringify(T.raw).includes('앞a'));assert.equal(T.open.trash[0].cards[0].item.front,'앞a');const r=structuredClone(T.open);M.restore(r,e.id);assert.equal((await V.seal(r,T.open)).raw.cards.find(c=>c.id==='a').enc,server.cards[0].enc);
+ const w=structuredClone(o),q=M.createDeck(w,'보통');w.cards[0].deckId=q.id;assert.equal(V.leaving(w,o).length,1);assert.equal(V.leaving(structuredClone(o),o).length,0)});

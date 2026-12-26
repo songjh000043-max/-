@@ -25,6 +25,8 @@ export function putMedia(s,key,data){if(typeof s.media[key]?.data!=='string')s.m
 // optionNotes: optional short explanation per MCQ choice, aligned with options (['…','',…]); shown under each choice once answered.
 export function optionNotesFor(c,n){const src=Array.isArray(c?.optionNotes)?c.optionNotes:[];const out=Array.from({length:n??arr(c?.options).length},(_,i)=>String(src[i]??'').trim());return out.some(Boolean)?out:null}
 export const isLink=ref=>typeof ref==='string'&&/^https?:\/\//i.test(ref);
+// 가림 칸 on a card's question photos (masks.mjs): boxes with a kind. A 사진 가리기 card's masks have none and work as before. i: only those of that photo.
+export function photoMasks(c,i=null){return c&&c.type!=='occlusion'?arr(c.masks).filter(m=>(m?.kind==='ask'||m?.kind==='hide')&&(i===null||(m.i||0)===i)):[]}
 export function cardRefs(c){return [...arr(c.frontMedia),...arr(c.backMedia),...arr(c.originalMedia),...arr(c.optionMedia).flatMap(x=>arr(x))].filter(x=>typeof x==='string')}
 export async function migrateLegacy(old){
  // photos are kept as they are (2026-12-22: copying ~54MB of photo text each time the saved copy was opened left two copies in an iPhone's memory)
@@ -265,7 +267,7 @@ export function cardContentPatch(before,after){
 export function linkedEditPlan(s,changes,deckId,{includeShared=false}={}){
  const graph=linkedGraph(s,changes.map(x=>x.after)),entries=[],localIds=new Set(changes.map(x=>x.after?.id));
  for(const {before,after} of changes){if(!before||!after)continue;const patch=cardContentPatch(before,after);if(!Object.keys(patch).length)continue;
-  const linked=graph(after.id),targets=s.cards.filter(c=>c.deckId!==deckId&&!localIds.has(c.id)&&linked.has(c.id)&&(includeShared||!isSharedDeck(s,c.deckId))).map(c=>({id:c.id,deckId:c.deckId,before:JSON.stringify(c)}));
+  const linked=graph(after.id),targets=s.cards.filter(c=>c.deckId!==deckId&&!localIds.has(c.id)&&linked.has(c.id)&&!c.sealed&&(includeShared||!isSharedDeck(s,c.deckId))).map(c=>({id:c.id,deckId:c.deckId,before:JSON.stringify(c)}));
   if(targets.length)entries.push({sourceId:after.id,patch,targets})
  }
  return entries
@@ -308,9 +310,27 @@ function importText(v,where,key){
  throw Error(where+': '+key+' 값은 글자여야 해요.')
 }
 function importList(v){if(v==null||v==='')return [];if(Array.isArray(v))return v;if(typeof v==='object')return Object.values(v);if(typeof v==='string')return v.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);return [v]}
-function importMedia(v,where){
- return importList(v).map(x=>{
-  if(typeof x!=='string')throw Error(where+': 사진·음원·동영상 값은 글자(주소)여야 해요.');const ref=x.trim();
+// 사진을 나눠 쓰는 파일 (2026-12-27): {mediaLibrary:{이름:사진}, cards:[{frontMedia:[{ref:이름,masks:[…],arrows:[…]}]}]}. A name counts only inside its own file.
+// box: {masks, annotations} the question photo's covers and arrows are put in · bad: every fault of the file is listed, not only the first.
+export const packed=new Set(); // photos a 묶음 has just put on this device (pack.mjs): a card may name them by their key. packed.disk: every photo this device has (an attached file read again after a reload)
+const unit=v=>typeof v==='number'&&Number.isFinite(v)?v:NaN;
+function sharedPhoto(x,i,{lib,where,bad,box}){
+ const inline=[x.data,x.src,x.url].find(v=>typeof v==='string'&&v),name=x.ref??x.id??x.name,has=name!=null&&Object.hasOwn(lib,String(name)),v=inline??(has?lib[String(name)]:null),fail=t=>{bad.push(where+': '+t);return null};
+ if(v==null)return fail(name==null?'사진 이름(ref)이 없어요':'사진 "'+String(name).slice(0,60)+'"이(가) mediaLibrary에 없어요');
+ if(typeof v!=='string'||!MEDIA_DATA.test(v)&&!isLink(v)&&!packed.has(v)&&!packed.disk?.has(v))return fail('사진 "'+String(name??'').slice(0,60)+'"을(를) 찾지 못했어요. 사진 파일이 따로 있으면 ZIP을 통째로 넣어 주세요');
+ if(box){
+  for(const [k,m] of arr(x.masks).entries()){const b=['x','y','w','h'].map(n=>unit(m?.[n])),[X,Y,W,H]=b,E=.003;if(b.some(Number.isNaN)||X<-E||Y<-E||W<=0||H<=0||X+W>1+E||Y+H>1+E){fail((k+1)+'번째 가림 칸이 사진 밖이에요 (x·y·w·h는 0~1)');continue}
+   const x0=Math.max(0,X),y0=Math.max(0,Y),r=n=>Math.round(n*1e5)/1e5,t=v=>String(v??'').replace(/\s+/g,' ').trim(),out={x:r(x0),y:r(y0),w:r(Math.min(1-x0,X+W-x0)),h:r(Math.min(1-y0,Y+H-y0)),kind:m.kind==='ask'?'ask':'hide'};
+   if(t(m.num))out.num=t(m.num).slice(0,3);if(out.kind==='ask'&&t(m.hint))out.hint=t(m.hint).slice(0,24);if(m.shape==='ellipse')out.shape='ellipse';if(i)out.i=i;box.masks.push(out)}
+  for(const a of arr(x.arrows)){const p=['x1','y1','x2','y2'].map(n=>unit(a?.[n]));if(p.some(n=>Number.isNaN(n)||n<-.003||n>1.003)){fail('화살표가 사진 밖이에요 (x1·y1·x2·y2는 0~1)');continue}box.annotations.push({side:'front',imageIndex:i,type:'arrow',x:p[0],y:p[1],w:p[2]-p[0],h:p[3]-p[1],color:/^#[0-9a-f]{6}$/i.test(a.color)?a.color:'#0B57D0',text:''})}
+  if(isLink(v)&&box.masks.some(m=>(m.i||0)===i))return fail('인터넷 주소 사진에는 가림 칸을 쓸 수 없어요. 사진 파일을 넣어 주세요')}
+ return v
+}
+function importMedia(v,where,shared=null){
+ let n=0;const lib=shared?.lib;return importList(v).flatMap(x=>{
+  if(shared&&x&&typeof x==='object'&&!Array.isArray(x)){const got=sharedPhoto(x,n,shared);if(got===null)return [];n++;return [got]}
+  if(lib&&typeof x==='string'&&Object.hasOwn(lib,x)){const got=sharedPhoto({ref:x},n,shared);if(got===null)return [];n++;return [got]}
+  n++;if(typeof x!=='string')throw Error(where+': 사진·음원·동영상 값은 글자(주소)여야 해요.');const ref=x.trim();
   if(/^data:(?:image|audio|video)\//i.test(ref)||/^https?:\/\//i.test(ref))return ref;
   throw Error(where+': 사진·음원·동영상 "'+ref.slice(0,40)+'"을(를) 읽을 수 없어요. 파일 이름은 쓸 수 없고, data:image/…·data:audio/…·data:video/…;base64 형식이나 https 주소로 넣어 주세요.')
  })
@@ -346,6 +366,7 @@ function writtenFields(x,mcq){
  if(has('explanation'))w.push('explanation');
  if(has('accepted'))w.push('accepted');
  if(has('frontMedia','frontImage','image','images','audio','video'))w.push('frontMedia');
+ {const o=importList(x.frontMedia).filter(v=>v&&typeof v==='object');if(o.length&&!has('masks'))w.push('masks');if(o.some(v=>arr(v.arrows).length)&&!has('annotations'))w.push('annotations')}
  if(has('backMedia','backImage','backAudio','backVideo'))w.push('backMedia');
  for(const k of ['source','masks','annotations','originalMedia'])if(has(k))w.push(k);
  if(mcq){const objs=importList(x.options??x.choices).some(v=>v&&typeof v==='object'&&!Array.isArray(v));
@@ -367,6 +388,7 @@ function mergeImport(s,t,c,fields){
  if(has.has('accepted'))m.accepted=[...arr(c.accepted)];
  for(const k of ['frontMedia','backMedia','originalMedia'])if(has.has(k))m[k]=arr(c[k]).map(refOf);
  for(const k of ['masks','annotations','source'])if(has.has(k))m[k]=clone(c[k]);
+ if(has.has('frontMedia')&&!has.has('masks')&&photoMasks(m).length)m.masks=photoMasks(m).filter(b=>m.frontMedia[b.i||0]===t.frontMedia?.[b.i||0]); // covers belong to their photo: another photo in its place starts bare
  if(has.has('options'))m.options=[...arr(c.options)];
  if(has.has('optionMedia')){if(c.optionMedia)m.optionMedia=c.optionMedia.map(l=>arr(l).map(refOf));else delete m.optionMedia}
  if(has.has('optionNotes')){if(c.optionNotes)m.optionNotes=[...c.optionNotes];else delete m.optionNotes}
@@ -375,7 +397,7 @@ function mergeImport(s,t,c,fields){
 }
 // A file's photo that this library already has but not in memory (photos.mjs) is matched by its hash, so an unchanged card still counts as unchanged.
 export async function knownPhotos(s,cards){const cold=k=>s.media?.[k]&&typeof s.media[k].data!=='string';if(!Object.keys(s.media||{}).some(cold))return cards;
- const one=async v=>{if(!isDataMedia(v))return v;const k=await hash(v);return cold(k)?k:v},list=l=>Promise.all(arr(l).map(one));
+ const one=async v=>{if(!isDataMedia(v))return v;const k=await hash(v);if(cold(k))return k;const twin=packed.alias?.get(k);return twin&&cold(twin)?twin:v},list=l=>Promise.all(arr(l).map(one));
  return Promise.all(cards.map(async c=>{const n={...c};for(const k of ['frontMedia','backMedia','originalMedia'])if(Array.isArray(c[k]))n[k]=await list(c[k]);if(Array.isArray(c.optionMedia))n.optionMedia=await Promise.all(c.optionMedia.map(list));return n}))}
 // Re-importing into a deck (2026-12-20 '해설 등을 일괄 수정'): a JSON card is the deck's existing card when (a) its id is one of
 // this deck's card ids, or else (b) its type and question text are exactly those of one card — and that text appears once in the deck
@@ -414,11 +436,15 @@ export function exportCards(s,cardIds,extraMedia=null,{photos=true}={}){
   if((c.accepted||[]).length)o.accepted=[...c.accepted];if(c.source)o.source=clone(c.source);
   const fm=imgs(c.frontMedia),bm=imgs(c.backMedia);if(fm.length)o.frontMedia=fm;if(bm.length)o.backMedia=bm;
   if(c.type==='occlusion'){if(c.masks)o.masks=clone(c.masks);if(c.annotations)o.annotations=clone(c.annotations);const om=imgs(c.originalMedia);if(om.length)o.originalMedia=om}
+  if(fm.length&&photos&&photoMasks(c).length)o.frontMedia=(c.frontMedia||[]).map((r,i)=>[look(r),photoMasks(c,i)]).filter(x=>x[0]).map(([data,masks])=>masks.length?{data,masks:masks.map(({i,...m})=>m)}:data); // the photo as it is, and what this card covers of it
   if(!extraMedia&&c.type!=='occlusion'&&c.annotations?.length)o.annotations=clone(c.annotations); // arrows, boxes and words drawn on the photo: '화살표가 가리키는 것은?' came back without its arrow (2026-12-25)
   // formatting, and which mask this card asks (without it every card is split into all its masks again). The AI copy (ai-fix passes extraMedia) stays plain text.
   if(!extraMedia){for(const k of ['frontHtml','backHtml']){const [v]=groupValue(c,[k]);if(v)o[k]=v}if(c.type==='occlusion'){o.targetMask=c.targetMask??0;if(c.maskImageIndex)o.maskImageIndex=c.maskImageIndex}}
   return o})}
 export function exportFile(groups){const meta={format:'daily-cards',version:1,exportedAt:new Date().toISOString()};
+ // covered photos are used by several cards: each is written once, in mediaLibrary, and the cards name it
+ const names=new Map();groups=groups.map(g=>({...g,cards:g.cards.map(c=>arr(c.frontMedia).some(v=>v?.data)?{...c,frontMedia:c.frontMedia.map(v=>{if(!v?.data)return v;if(!names.has(v.data))names.set(v.data,'photo-'+(names.size+1));const {data,...rest}=v;return {ref:names.get(data),...rest}})}:c)}));
+ if(names.size)meta.mediaLibrary=Object.fromEntries([...names].map(([d,n])=>[n,d]));
  return groups.length===1?{...meta,deck:groups[0].name,cards:groups[0].cards}:{...meta,decks:groups.map(g=>({name:g.name,cards:g.cards}))}}
 // known (optional): id → the deck's card. A card written with only its id and the changed fields borrows its type, choices and answer from that card,
 // so an answer like {id, optionNotes} is read as the multiple-choice card it is (2026-12-22).
@@ -429,8 +455,8 @@ export function mendJSON(t){let out='',str=false;for(let i=0;i<t.length;i++){con
  if(ch==='"')str=true;else if(ch===','&&/^\s*[\]}]/.test(t.slice(i+1,i+200)))continue;out+=ch}return out}
 export function parseJSON(t){try{return JSON.parse(t)}catch(e){try{return JSON.parse(mendJSON(t))}catch{throw e}}}
 export function parseImportJSON(text,{known=null}={}){
- const body=stripCodeFence(text);let obj;
- try{obj=parseJSON(body)}catch(e){const m=String(e.message).match(/position (\d+)/),pos=m?Number(m[1]):-1,line=pos>=0?body.slice(0,pos).split('\n').length:0;throw Error('JSON 형식 오류'+(line?' ('+line+'번째 줄 근처)':'')+': 쉼표, 따옴표, 괄호가 맞는지 확인하세요.')}
+ const ready=text&&typeof text==='object',body=ready?'':stripCodeFence(text);let obj;
+ try{obj=ready?text:parseJSON(body)}catch(e){const m=String(e.message).match(/position (\d+)/),pos=m?Number(m[1]):-1,line=pos>=0?body.slice(0,pos).split('\n').length:0;throw Error('JSON 형식 오류'+(line?' ('+line+'번째 줄 근처)':'')+': 쉼표, 따옴표, 괄호가 맞는지 확인하세요.')}
  const list=Array.isArray(obj)?obj:Array.isArray(obj?.cards)?obj.cards:Array.isArray(obj?.decks)&&obj.decks.every(d=>Array.isArray(d?.cards))?obj.decks.flatMap(d=>d.cards):obj&&typeof obj==='object'&&('front' in obj||'question' in obj)?[obj]:null;
  if(!list)throw Error('카드 배열이 필요해요. [ {…}, {…} ] 또는 { "cards": [ … ] } 형식으로 넣어 주세요.');
  if(!list.length)throw Error('가져올 카드가 없어요.');
@@ -441,24 +467,25 @@ export function parseImportJSON(text,{known=null}={}){
  const isMCQ=x=>x&&typeof x==='object'&&(typeOf(x)==='mcq'||!typeOf(x)&&(importList(x.options??x.choices).length>=2||importList(x.optionMedia??x.optionImages??x.choiceImages).length>=2));
  // A literal answer number 0 only makes sense if the file counts options from 0.
  const zeroBased=list.some(x=>isMCQ(x)&&!Array.isArray(x.correctIndices)&&x.correctIndex==null&&answerTokens(x.answerIndex??x.correctAnswer??x.correct??x.answer??x.answers).some(a=>a===0||a==='0'));
- const unresolved=[];
+ const unresolved=[],bad=[],lib=obj&&!Array.isArray(obj)&&obj.mediaLibrary&&typeof obj.mediaLibrary==='object'?obj.mediaLibrary:{},sharing=lib===obj?.mediaLibrary;
  const cards=list.map((x,n)=>{
-  const where=(n+1)+'번 카드';if(!x||typeof x!=='object'||Array.isArray(x))throw Error(where+': { } 형태의 카드 객체여야 해요.');
+  const where=(n+1)+'번 카드',told=where+(typeof x?.note==='string'&&x.note.trim()?' ('+x.note.trim().slice(0,40)+')':'');if(!x||typeof x!=='object'||Array.isArray(x))throw Error(where+': { } 형태의 카드 객체여야 해요.');
   const c={...x},kill=['delete','deleted','remove'].some(k=>x[k]===true||x[k]==='true');for(const k of [...IMPORT_ALIASES,'delete','deleted','remove'])delete c[k];if(kill)c.delete=true;
   const mcq=isMCQ(x),sil=/^(silhouette|shadow|실루엣|그림자)$/i.test(String(x.type||'').trim().replace(/[\s_-]+/g,''))||x.silhouette===true||x.silhouette==='true';c.type=sil?'image':typeOf(x)||(mcq?'mcq':'basic');delete c.silhouette; /* 실루엣 in a file = a 주관식 photo card (2026-12-21) */if(!TYPES.includes(c.type))throw Error(where+': 알 수 없는 카드 유형 "'+c.type+'"');
   c.front=importText(x.front??x.question??x.prompt??x.problem,where,'front');
   c.note=importText(x.note??x.description,where,'note');
   {const labs=x.labs??x.lab??x.labValues;const t=Array.isArray(labs)?labs.map(v=>importText(v,where,'labs')).join('\n'):importText(labs,where,'labs');if(t.trim())c.labs=t;else delete c.labs}c.explanation=importText(x.explanation,where,'explanation');
   if(x.accepted!=null)c.accepted=importList(x.accepted).map(v=>importText(v,where,'accepted'));
-  c.frontMedia=importMedia([...(x.frontMedia!=null?importList(x.frontMedia):[x.frontImage,x.image,...importList(x.images)]),...importList(x.audio),...importList(x.video)].filter(Boolean),where);
-  c.backMedia=importMedia([...(x.backMedia!=null?importList(x.backMedia):[x.backImage]),...importList(x.backAudio),...importList(x.backVideo)].filter(Boolean),where);
+  const box={masks:[],annotations:[]},shared={lib,where:told,bad};c.frontMedia=importMedia([...(x.frontMedia!=null?importList(x.frontMedia):[x.frontImage,x.image,...importList(x.images)]),...importList(x.audio),...importList(x.video)].filter(Boolean),where,{...shared,box});
+  if(c.type!=='occlusion'&&importList(x.frontMedia).some(v=>v&&typeof v==='object')){c.masks=box.masks;if(box.annotations.length)c.annotations=[...arr(x.annotations),...box.annotations]}
+  c.backMedia=importMedia([...(x.backMedia!=null?importList(x.backMedia):[x.backImage]),...importList(x.backAudio),...importList(x.backVideo)].filter(Boolean),where,shared);
   if(c.type==='mcq'){
    // A choice may be plain text or an object: {text|label, image|images|media}.
    // Photo-only choices: optionImages alone (no options) makes one choice per photo; an empty text next to a photo is fine too.
-   const omRaw=x.optionMedia??x.optionImages??x.choiceImages,rawOptions=(()=>{const r=importList(x.options??x.choices);return r.length||omRaw==null?r:importList(omRaw).map(()=>'')})(),inline=rawOptions.map(v=>v&&typeof v==='object'&&!Array.isArray(v)?importMedia([v.image,v.img,v.photo,...importList(v.images??v.media??v.photos)].filter(Boolean),where+' 선지 사진'):[]);
+   const omRaw=x.optionMedia??x.optionImages??x.choiceImages,rawOptions=(()=>{const r=importList(x.options??x.choices);return r.length||omRaw==null?r:importList(omRaw).map(()=>'')})(),inline=rawOptions.map(v=>v&&typeof v==='object'&&!Array.isArray(v)?importMedia([v.image,v.img,v.photo,...importList(v.images??v.media??v.photos)].filter(Boolean),where+' 선지 사진',shared):[]);
    c.options=rawOptions.map((v,i)=>{if(v&&typeof v==='object'&&!Array.isArray(v)){const t=importText(v.text??v.label??v.option??v.value??'',where,'options').trim();return t||(inline[i].length?'사진 '+(i+1):'')}return importText(v,where,'options')});
    if(inline.some(l=>l.length))c.optionMedia=inline;
-   {const om=omRaw;if(om!=null){const lists=(Array.isArray(om)?om:importList(om)).map(v=>v==null||v===''?[]:importMedia(Array.isArray(v)?v:[v],where+' 선지 사진'));if(lists.some(l=>l.length))c.optionMedia=c.options.map((_,i)=>lists[i]||[])}}
+   {const om=omRaw;if(om!=null){const lists=(Array.isArray(om)?om:importList(om)).map(v=>v==null||v===''?[]:importMedia(Array.isArray(v)?v:[v],where+' 선지 사진',shared));if(lists.some(l=>l.length))c.optionMedia=c.options.map((_,i)=>lists[i]||[])}}
    if(c.optionMedia)c.options=c.options.map((t,i)=>String(t).trim()||((c.optionMedia[i]||[]).length?'사진 '+(i+1):t));
    // per-choice explanations: optionNotes (aliases optionExplanations/choiceExplanations/optionComments/choiceNotes) or {text, explanation|note|why} choices
    {const raw=x.optionNotes??x.optionExplanations??x.choiceExplanations??x.optionComments??x.choiceNotes,inl=rawOptions.map(v=>v&&typeof v==='object'&&!Array.isArray(v)?importText(v.explanation??v.note??v.why??v.comment??'',where,'optionNotes'):'');
@@ -470,7 +497,7 @@ export function parseImportJSON(text,{known=null}={}){
    idx=[...new Set(idx)];
    // an empty choice is left out; the answer, notes and photos move with the choices that stay
    {const keep=c.options.map((t,i)=>String(t).trim()?i:-1).filter(i=>i>=0);if(keep.length<c.options.length){idx=idx.map(i=>keep.indexOf(i));for(const k of ['options','optionMedia','optionNotes'])if(c[k])c[k]=keep.map(i=>c[k][i]);if(!c.optionNotes?.some(Boolean))delete c.optionNotes}}
-   if(!idx.length||idx.some(i=>!Number.isInteger(i)||i<0||i>=c.options.length)){idx=[];if(!kill)unresolved.push(n+1)}
+   if(!idx.length||idx.some(i=>!Number.isInteger(i)||i<0||i>=c.options.length)){idx=[];if(!kill){if(sharing)bad.push(told+': 정답 번호(correctIndices)가 선지 범위를 벗어났어요');else unresolved.push(n+1)}}
    c.correctIndices=idx;c.correctIndex=idx[0]??0;
    // For multiple choice, back holds an optional explanation; never copy the answer token into it.
    c.back=importText(x.back,where,'back');if(!c.explanation&&!x.back&&typeof x.answer==='string'&&idx.length&&x.answer.length>40)c.explanation=x.answer
@@ -478,6 +505,7 @@ export function parseImportJSON(text,{known=null}={}){
   for(const k of ['front','back'])if(!sameWords(c[k+'Html'],c[k]))delete c[k+'Html'];
   return c
  });
+ if(bad.length)throw Error(bad.slice(0,3).join(' · ')+(bad.length>3?' · 그 밖에 '+(bad.length-3)+'곳':''));
  // 사진 가리기: a card that says its mask stays one card (oneMask is read while saving, never stored). Older files don't say it: a full set of cards
  // with the same photo and masks is the set the app had made, so its cards take the masks in order; any other card is split into its masks as before.
  {const sets=new Map(),refs=new Map();for(const c of cards){delete c.oneMask;if(c.type!=='occlusion'||!Array.isArray(c.masks)||!c.masks.length)continue;if(!Number.isInteger(c.maskImageIndex)||!c.frontMedia[c.maskImageIndex])delete c.maskImageIndex;
@@ -492,7 +520,7 @@ export function parseImportJSON(text,{known=null}={}){
  Each user keeps a read-only mirror of it inside their own state: folders/decks carry `shared:true`,
  cards belong to a shared deck. Personal study data (ratings, sessions, stars, study settings) stays in
  the user's own state, keyed by the same ids, so it survives every refresh of the mirror. */
-export const SHARED_ADMIN='songjh000043@gmail.com';
+export const SHARED_ADMIN='ae56d5ab121bb3daccb70e92e6bb165245396915cb339bed256814badf9ad1c6'; // the admin's email as a hash (shared.mjs adminHash; firestore.rules has the same): the repository is public (user 2026-12-27)
 const PERSONAL=new Set(['star','studySettings']);
 const sharedDeckIds=s=>new Set(s.decks.filter(d=>d.shared).map(d=>d.id));
 export const isSharedDeck=(s,id)=>!!s.decks.find(d=>d.id===id)?.shared;
@@ -548,6 +576,7 @@ export function publishToShared(shared,mine,items){
  const fset=new Set(),dset=new Set();
  for(const {kind,id:xid} of items){if(kind==='folder'){const f=mine.folders.find(x=>x.id===xid&&!x.shared);if(!f)continue;for(const k of descendants(mine,f.id))fset.add(k);for(const d of mine.decks)if(fset.has(d.folderId)&&!d.shared)dset.add(d.id)}else if(kind==='deck'){const d=mine.decks.find(x=>x.id===xid&&!x.shared);if(d)dset.add(d.id)}}
  if(!fset.size&&!dset.size)throw Error('올릴 덱이나 폴더를 선택하세요.');
+ if(mine.decks.some(d=>dset.has(d.id)&&d.lock))throw Error('잠금 덱은 공유 드라이브에 올릴 수 없어요. 로그인한 사람 모두가 보는 곳이에요.');
  const bySrc=(a,src)=>a.find(x=>x.sourceId===src);
  const folderMap=new Map();for(const fid of fset)folderMap.set(fid,bySrc(shared.folders,fid)?.id||id());
  const mapParent=p=>p==null?null:folderMap.get(p)||bySrc(shared.folders,p)?.id||null;
@@ -635,6 +664,12 @@ export function mergeTimer(a,b,now=Date.now()){const A=timerDoc(a,now),B=timerDo
   const on=tLater([x.t,x.on],[y.t,y.on]),dn=tLater([x.dt,x.done],[y.dt,y.done]);out.items[id]={on:on[1],t:on[0],done:dn[1],dt:dn[0],r:Math.max(x.r,y.r),ms:x.r===y.r?tMax(x.ms,y.ms):x.r>y.r?x.ms:y.ms}}
  for(const L of [A.log,B.log]){if(L.e!==out.log.e)continue;for(const [day,decks] of Object.entries(L.d)){const o=out.log.d[day]||(out.log.d[day]={});for(const [id,sl] of Object.entries(decks))o[id]=tMax(o[id]||{},sl)}}
  return timerDoc(out,now)}
+// 잠금 덱 (vault.mjs): an encrypted card is taken whole from one side, never half of each. Locked on one device while the other changed its words: the changed words win
+// (nothing typed is lost) and are encrypted again with the next save here.
+function mergeLocked(out,base,local,server){if(![base,local,server].some(s=>arr(s?.cards).some(c=>c.enc)))return;const map=s=>new Map(arr(s?.cards).map(c=>[c.id,c])),B=map(base),L=map(local),S=map(server),KEEP=['id','deckId','star','origin','linkedRoot','sourceId'];
+ const core=c=>{const o={...c};for(const k of KEEP)delete o[k];return o};
+ out.cards=out.cards.map(c=>{const l=L.get(c.id),s=S.get(c.id),b=B.get(c.id);if(!l||!s||!l.enc&&!s.enc)return c;let from=s;if(!same(core(l),core(s))){if(!!l.enc===!!s.enc)from=b&&same(core(s),core(b))?l:s;else{const plainSide=l.enc?s:l,sealedSide=l.enc?l:s;from=!b?s:b.enc?(sealedSide.enc!==b.enc?sealedSide:plainSide):!same(core(plainSide),core(b))?plainSide:sealedSide}}
+  const o=clone(core(from));for(const k of KEEP)if(c[k]!==undefined)o[k]=clone(c[k]);return o})}
 const eventKey=e=>[e?.id,e?.time,e?.rating,e?.attemptId??''].join('|');
 export function mergeStates(base,local,server){
  const {media:_m,...rest}=server||{},out=clone(rest); // photos are shared, not copied (a 50 MB+ library copied twice at once crashed iPhones, 2026-12-21)
@@ -645,7 +680,10 @@ export function mergeStates(base,local,server){
  // ratings: per card; when both devices rated the same card differently, the newer rating wins
  const last=(list,id)=>arr(list).reduce((t,e)=>e?.id===id&&Number(e.time)>t?Number(e.time):t,0);
  out.ratings=mergeKeys(base?.ratings,local?.ratings,server?.ratings,(id,l,s)=>last(local?.events,id)>last(server?.events,id)?l:s);
- out.media={...(server?.media||{})};for(const [k,v] of Object.entries(local?.media||{}))if(!out.media[k]&&!isLink(k))out.media[k]=clone(v);
+ mergeLocked(out,base,local,server);
+ // a photo the server let go of since (its deck was locked, a deletion) does not come back with this device's copy unless a card here still uses it
+ const used=new Set([...out.cards,...arr(out.trash).flatMap(e=>arr(e.cards).map(r=>r.item))].flatMap(cardRefs));
+ out.media={...(server?.media||{})};for(const [k,v] of Object.entries(local?.media||{}))if(!out.media[k]&&!isLink(k)&&(used.has(k)||!base?.media?.[k]))out.media[k]=clone(v);
  // settings: key by key; study sessions deck by deck (this device's wins when both moved — it is the one in hand)
  const bs=base?.settings||{},ls=local?.settings||{},ss=server?.settings||{};
  out.settings=mergeKeys(bs,ls,ss,(k,l,s)=>k==='sessions'?s:l);
@@ -714,6 +752,6 @@ export function studyCard(s,c){
  if(!mode&&!sil&&!c.silhouette)return c;const sig=mode+'|'+sil+'|'+n,hit=studyMemo.get(c);if(hit&&hit.sig===sig&&hit.cards===s.cards)return hit.v;
  let v=c;if(v.silhouette){v={...v};delete v.silhouette} // 실루엣 카드는 없앰 (user 2026-12-21 '실루엣 카드들 전부 주관식으로, 실루엣은 그 기능으로'): an old card made as 실루엣 is a plain 주관식 photo card — only the deck's 실루엣으로 학습 shows shadows
  if(mode==='mcq'&&['basic','text','image'].includes(v.type))v=asChoice(s,v,n)||v;else if(mode==='mcq'&&v.type==='mcq')v=resizeChoices(s,v,n);else if(mode==='text'&&v.type==='mcq')v=asWritten(v)||v;
- if(sil&&['basic','text','image'].includes(v.type)&&(v.frontMedia||[]).length&&!v.silhouette)v={...v,silhouette:true};
+ if(sil&&['basic','text','image'].includes(v.type)&&(v.frontMedia||[]).length&&!v.silhouette&&!photoMasks(v).length)v={...v,silhouette:true};
  studyMemo.set(c,{sig,cards:s.cards,v});return v
 }
