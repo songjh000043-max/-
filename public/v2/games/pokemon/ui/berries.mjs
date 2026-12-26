@@ -8,7 +8,7 @@ import { playerArt } from '../engine/region.mjs';
 import { getStage, getTownForStage } from '../engine/story.mjs';
 import { assetUrl } from './assets.mjs';
 import { el, facilityShell, getItem, itemImg } from './menus.mjs';
-import { getPlayerGender, getPlayerName } from './menu_kit.mjs';
+import { getPlayerGender, getPlayerName, isOpen } from './menu_kit.mjs';
 import { openPtMenu, ptButton } from './pt_kit.mjs';
 
 const ID = 'berries';
@@ -279,7 +279,7 @@ export function createBerriesFeature(ctx) {
     }
     paint();
     const timer = setInterval(() => {
-      if (!shell.backdrop.isConnected) { clearInterval(timer); return; }
+      if (!isOpen(shell.backdrop)) { clearInterval(timer); return; }
       if (!menu && !picking && body.querySelector('.pk-bry-fields') && signature(fieldsHere(rs)) !== shown) paint();
     }, TICK_MS);
     ctx.openModal(shell.backdrop);

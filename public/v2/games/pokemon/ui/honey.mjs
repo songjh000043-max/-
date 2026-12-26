@@ -1,4 +1,5 @@
 /** Honey trees: the honey seller in Floaroma Meadow, the tree button of a road, and the list of all 21 trees. */
+import { isOpen } from './menu_kit.mjs';
 import {
   applyHoney, forceHoneyShake, HONEY_PRICE, honeyTimeLeft, honeyTrees, honeyTreeState, refreshHoney,
   takeHoneyMon, tickHoneyTurns,
@@ -225,7 +226,7 @@ export function createHoneyFeature(ctx) {
     const signature = () => honeyTrees(db).map((t) => statusKo(honeyTreeState(rs, t.id))).join('|');
     paint();
     const timer = setInterval(() => {
-      if (!backdrop.isConnected) {
+      if (!isOpen(backdrop)) {
         clearInterval(timer);
         return;
       }

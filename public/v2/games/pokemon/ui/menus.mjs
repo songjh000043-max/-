@@ -38,6 +38,7 @@ import {
   getParty,
   createModal,
   createNotice,
+  isOpen,
   fluidSprite,
   scrollChildIntoView,
   deptStoreKo,
@@ -275,7 +276,7 @@ export function renderPokemonCenter(db, regionState, stock, {
       } finally {
         healing = false;
       }
-      if (!paneEl.isConnected) return;
+      if (!isOpen(paneEl)) return;
       syncHeal(res);
     },
   });

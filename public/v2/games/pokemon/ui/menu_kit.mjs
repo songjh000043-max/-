@@ -1495,3 +1495,11 @@ export function fluidSprite(node, cls) {
   }
   return node;
 }
+
+/** The window is still open. While the game is away its whole page is off the document, so `isConnected` alone cannot tell. (Inert = closed, only fading out.) */
+export const isOpen = (node) => Boolean(node?.closest?.('.game-host')) && !node.closest('.game-host > [inert]');
+/** Waits while the game is away. False: the window was closed. */
+export async function backInView(node) {
+  while (isOpen(node) && !node.isConnected) await new Promise((done) => { setTimeout(done, 250); });
+  return isOpen(node);
+}

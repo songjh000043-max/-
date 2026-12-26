@@ -1,6 +1,6 @@
 /** The Vs. Seeker's window: the player holds it up, and who is around answers with `!` or `!!` (rules: engine/trainers.mjs). */
 import { SEEKER_CHARGE_MS } from '../engine/trainers.mjs';
-import { assetUrl, el, getPlayerGender, makeImg, menuFastAnim } from './menu_kit.mjs';
+import { assetUrl, backInView, el, getPlayerGender, isOpen, makeImg, menuFastAnim } from './menu_kit.mjs';
 import { createPtModal, ptButton, ptSay } from './pt_kit.mjs';
 
 const STYLE_ID = 'pk-seeker-style';
@@ -92,7 +92,7 @@ export function openSeekerWindow({ rs, placeKo, look, seek, found, openModal, cl
     again.firstChild.textContent = left > 0 ? '배터리 충전 중' : '배틀서처를 쓴다';
     if (left > 0) {
       again.lastChild.style.animationDelay = `${left - SEEKER_CHARGE_MS}ms`;
-      timer = setTimeout(() => { if (again.isConnected) charge(); }, left + 20);
+      timer = setTimeout(() => { if (isOpen(again)) charge(); }, left + 20);
     }
   }
 
@@ -117,7 +117,7 @@ export function openSeekerWindow({ rs, placeKo, look, seek, found, openModal, cl
         pose.style.setProperty('--f', f);
         // eslint-disable-next-line no-await-in-loop
         await wait(ms);
-        if (!box.isConnected) return;
+        if (!(await backInView(box))) return;
       }
       for (const [i, r] of rows.entries()) {
         if (r.kind === 'calm') continue;
@@ -125,7 +125,7 @@ export function openSeekerWindow({ rs, placeKo, look, seek, found, openModal, cl
         list.children[i].classList.add('is-answering');
         // eslint-disable-next-line no-await-in-loop
         await wait(ANSWER_MS);
-        if (!box.isConnected) return;
+        if (!(await backInView(box))) return;
       }
       box.classList.remove('is-seeking');
       pose.style.setProperty('--f', 0);

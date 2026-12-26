@@ -1,4 +1,5 @@
 /** Battle Zone roads: the Meister's house (Route 226), the ultimate-move house (Route 228), the white stone (Route 224) and the sandstorm on the stage (facility contract: `features` in main.mjs). */
+import { isOpen } from './menu_kit.mjs';
 import {
   checkMeisterTrade, checkUltimate, claimMeisterGift, MEISTER_TRADE, nextDexTargets, teachUltimate, tradeWithMeister,
 } from '../engine/battlezone.mjs';
@@ -180,7 +181,7 @@ export function createBattlezoneFeature(ctx) {
       ctx.persist();
       // Four moves: the forget window has played the scene already.
       const scene = replaceIdx == null ? playLearn(shell.panel, db, mon, { learned: res.move }) : null;
-      Promise.resolve(scene).then(() => { if (replaceIdx != null || shell.backdrop.isConnected) openTutor('궁극의 기술이다. 소중히 쓰거라.'); });
+      Promise.resolve(scene).then(() => { if (replaceIdx != null || isOpen(shell.backdrop)) openTutor('궁극의 기술이다. 소중히 쓰거라.'); });
     };
 
     const able = rs.party.some((m) => checkUltimate(db, m).ok);

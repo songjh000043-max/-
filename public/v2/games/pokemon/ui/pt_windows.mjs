@@ -8,6 +8,7 @@ import { createTownMapView } from './town_map.mjs';
 import {
   STAT_META, el, getItem, getMove, getParty, getPlayerGender, getPlayerName, getRules, getSpecies, getSpeciesMap,
   isHmUnlocked, itemImg, lvText, makeImg, monName, monSprite, normalizeMoves, regionNameKo, toSet, trainerImg,
+  backInView,
 } from './menu_kit.mjs';
 import { playLearn } from './pt_learn.mjs';
 import { createPtModal, openPtMenu, ptButton, ptCategory, ptGauge, ptMenu, ptRound, ptShiny, ptType } from './pt_kit.mjs';
@@ -289,9 +290,9 @@ export function renderEvolutionModal(db, mon, toKey, { onConfirm, onCancel, appl
     timers.clear();
   };
   const later = (ms, fn) => {
-    const id = setTimeout(() => {
+    const id = setTimeout(async () => {
       timers.delete(id);
-      if (settled || (!applied && !backdrop.isConnected)) return;
+      if (settled || !(await backInView(backdrop)) || settled) return;
       fn();
     }, ms);
     timers.add(id);
@@ -321,7 +322,7 @@ export function renderEvolutionModal(db, mon, toKey, { onConfirm, onCancel, appl
     actionBtn.textContent = '확인';
     actionBtn.dataset.pkEvo = 'confirm';
     actionBtn.style.visibility = '';
-    if (autoMs) later(autoMs, () => { if (backdrop.isConnected) confirm(); });
+    if (autoMs) later(autoMs, confirm);
   }
 
   function pulse(idx) {
@@ -341,10 +342,13 @@ export function renderEvolutionModal(db, mon, toKey, { onConfirm, onCancel, appl
     stageEl.dataset.phase = 'still';
     later(600, finish);
   } else {
-    later(750, () => { stageEl.dataset.phase = 'glow'; });
-    later(1200, () => {
-      stageEl.dataset.phase = 'morph';
-      pulse(0);
+    // One after the other: coming back to the game must not let the second step overtake the first.
+    later(750, () => {
+      stageEl.dataset.phase = 'glow';
+      later(450, () => {
+        stageEl.dataset.phase = 'morph';
+        pulse(0);
+      });
     });
   }
 

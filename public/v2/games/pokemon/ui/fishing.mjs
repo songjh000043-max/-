@@ -5,7 +5,7 @@
 import { castRod } from '../engine/fishing.mjs';
 import { timedArt } from '../engine/clock.mjs';
 import { costTag } from '../engine/points.mjs';
-import { createNotice, el, getItem, itemImg } from './menu_kit.mjs';
+import { backInView, createNotice, el, getItem, isOpen, itemImg } from './menu_kit.mjs';
 import { facModal } from './pt_fac.mjs';
 import { ptButton, ptSay } from './pt_kit.mjs';
 
@@ -331,7 +331,7 @@ export function createFishing(ctx) {
       tell((await secure?.(id)) || LINES.hook);
       await new Promise((resolve) => { setTimeout(resolve, fast ? 0 : LANDING_MS); });
       // Closed meanwhile (or the game was left): nothing comes of it.
-      if (done || !backdrop.isConnected) return;
+      if (done || !(await backInView(backdrop))) return;
       done = true;
       ctx.closeModal();
       if (!ctx.isBusy()) land(id);
@@ -391,7 +391,7 @@ export function createFishing(ctx) {
     }
 
     function frame(now) {
-      if (!node.isConnected) return; // closed: the last frame, and with it everything that was timed
+      if (!isOpen(node)) return; // closed: the last frame, and with it everything that was timed
       if (line && !node.getClientRects().length) finish('late'); // the game was left while the line was out
       if (line) {
         if (drawnAt) {
