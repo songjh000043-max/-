@@ -3325,7 +3325,7 @@ export async function mount(host, api) {
       pendingSpeedBudget = 0;
       return;
     }
-    if (busy || advancing || speedRunning || modalOpen) {
+    if (busy || paying || advancing || speedRunning || modalOpen) {
       scheduleSpeedRun(SPEED_RETRY_MS);
       return;
     }

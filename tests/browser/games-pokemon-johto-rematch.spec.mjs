@@ -102,7 +102,7 @@ test('스피드 모드는 레드를 대신 싸우지 않는다: 첫 승부도 �
   const api = { points: { balance: () => 500, spend: () => true } };
   const res = await runSpeedMode(db, rs, api, { budget: 50 });
   expect([res.reason, res.turns, res.ok, rs.stageProgress.bossDone]).toEqual(['by_hand', 0, true, false]);
-  expect(res.summary).toContain('직접 싸워 주세요');
+  expect(res.holdKo).toContain('직접 싸워 주세요');
   const first = createBattle(db, { ...story.getBossBattle(rs, story.getStageProgressSummary(db, rs)), regionState: rs });
   expect(speedHoldReason(db, rs, first)).toContain('직접');
   expect((await runSpeedMode(db, rs, api, { budget: 50 })).turns).toBe(0);

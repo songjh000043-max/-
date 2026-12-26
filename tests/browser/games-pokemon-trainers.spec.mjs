@@ -1,5 +1,6 @@
 /** Trainers met by choice, the Vs. Seeker and the League taken on again. `PT` at the end: everyone who stands in Platinum, id → team. */
 import { test, expect } from '@playwright/test';
+import { winBattle } from './games-kit.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import * as T from '../../public/v2/games/pokemon/engine/trainers.mjs';
@@ -359,10 +360,10 @@ test('스피드 모드: 선택 승부를 이어 싸워도 이야기 순번은 �
 
 /* ---------------- on screen ---------------- */
 
-async function mountGame(page, rs, { speed = false, hour = 12, fastAnim = true } = {}) {
+async function mountGame(page, rs, { hour = 12, fastAnim = true } = {}) {
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
-  await page.evaluate(async ([regionState, fast, at, skip]) => {
+  await page.evaluate(async ([regionState, at, skip]) => {
     window.__pkFastAnim = skip;
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
     const { setClockHour: stay } = await import('/v2/games/pokemon/engine/clock.mjs');
@@ -372,10 +373,9 @@ async function mountGame(page, rs, { speed = false, hour = 12, fastAnim = true }
     const { createEmptySave: empty } = await import('/v2/games/pokemon/engine/state.mjs');
     const s = empty();
     s.currentRegion = 'sinnoh';
-    if (fast) s.speedMode = true;
     Object.assign(s.regions.sinnoh, regionState);
     await window.__pkDebug.setState(s);
-  }, [rs, speed, hour, fastAnim]);
+  }, [rs, hour, fastAnim]);
 }
 const state = (page) => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
 const more = (page) => page.locator('[data-pk-action="more-trainers"]');
@@ -388,10 +388,15 @@ const seekWindow = (page) => page.locator('[data-pk-modal="seeker"]');
 /** What the Vs. Seeker's dice say from now on. */
 const roll = (page, n) => page.evaluate((v) => { Math.random = () => v; }, n);
 const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-/** Closes the result screen of a skipped battle. */
-async function closeResult(page) {
-  await expect(page.locator('[data-pk-modal]')).toBeVisible({ timeout: 20000 });
-  await page.locator('[data-pk-modal] button:visible').last().click();
+/** Wins the battle just opened and reads whatever is said after it. */
+async function winAndRead(page) {
+  await winBattle(page);
+  const line = page.locator('.pk-evt-line');
+  await expect(async () => {
+    if (await line.isVisible()) await line.click({ timeout: 1000 });
+    expect(await line.isVisible()).toBe(false);
+    expect((await state(page)).activeBattle).toBeFalsy();
+  }).toPass({ timeout: 20000, intervals: [80] });
 }
 
 test('모험하기: 차례인 트레이너는 처음엔 꼭, 진 뒤에는 절반만, 다 이긴 뒤에 나머지가 나오고, 스프레이를 켜면 트레이너만 나온다', () => {
@@ -424,7 +429,7 @@ test('화면: 이야기 승부가 남은 길에서 더 만나고, 이기면 배�
   await page.setViewportSize({ width: 320, height: 640 });
   const id = 'ch05_route_206_207';
   const rs = save(id, { completedStages: before(id), stageProgress: { dialogueIdx: 100, trainerIdx: 0, wildSteps: 0, wildNeed: 0 }, metTrainers: {} });
-  await mountGame(page, rs, { speed: true });
+  await mountGame(page, rs);
   await expect(more(page)).toHaveCount(0); // one button for everybody on the road
   await expect(adventure(page)).toHaveText(new RegExp(`^모험하기\\s*트레이너 ${mustOf(id)}명 남음$`)); // the same number as in the goal line
   await expect(page.locator('.game-host')).toContainText(`트레이너 0/${mustOf(id)}`);
@@ -444,7 +449,7 @@ test('화면: 이야기 승부가 남은 길에서 더 만나고, 이기면 배�
   await expect(adventure(page)).toHaveText(/^모험하기\s*트레이너 3명 남음$/);
   await dice(page, 0.1, 0.5);
   await adventure(page).click();
-  await closeResult(page);
+  await winAndRead(page);
   await expect(adventure(page)).toContainText('트레이너 2명 남음');
   const won = await state(page);
   expect(won.trainerWins).toEqual({ camper_anthony: 0 });
@@ -458,7 +463,7 @@ test('화면: 이야기 승부가 남은 길에서 더 만나고, 이기면 배�
   await expect(seekWindow(page).locator('[data-pk-mark="new"]:disabled')).toHaveCount(0);
   await seekWindow(page).locator('[data-pk-close], .pk-modal-close').first().click();
   await page.locator('[data-pk-trainer-idx="camper_anthony"]').click();
-  await closeResult(page);
+  await winAndRead(page);
   await expect(page.locator('.pk-road-trainers button:visible')).toHaveCount(3);
   expect((await state(page)).seeker.ready).toHaveLength(3);
   await expect(adventure(page)).toContainText('트레이너 2명 남음');
@@ -481,7 +486,7 @@ test('화면: 말을 하고 배틀이 시작되고, 새로고침해도 같은 �
 });
 
 test('화면: 가방의 배틀서처로 다시 겨룰 사람을 찾고, 단계도 알려 준다', async ({ page }) => {
-  await mountGame(page, save('ch03_route_204', { trainerWins: { twins_liv_and_liz: 0 } }), { speed: true });
+  await mountGame(page, save('ch03_route_204', { trainerWins: { twins_liv_and_liz: 0 } }));
   await page.evaluate(() => window.__pkDebug.openMenu('bag'));
   await page.locator('[data-pk-modal="bag"] [aria-label*="중요한 도구"]').first().click();
   await page.locator('[data-pk-modal="bag"]').getByText('배틀서처').first().click();
@@ -490,7 +495,7 @@ test('화면: 가방의 배틀서처로 다시 겨룰 사람을 찾고, 단계�
   await page.getByRole('button', { name: '사용한다' }).last().click();
   await expect(seekWindow(page).locator('[data-pk-mark="ready"]')).toHaveCount(stage('ch03_route_204').trainers.length + 1);
   await seekWindow(page).getByText('사라&사리').click();
-  await closeResult(page);
+  await winAndRead(page);
   expect((await state(page)).stageId).toBe('ch03_route_204');
   expect((await state(page)).seeker.ready).not.toContain('twins_liv_and_liz');
 });
@@ -589,7 +594,7 @@ for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]])
 test('화면: 체육관 안과 끝난 체육관, 마을에서도 더 만난다', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   const gym = 'ch07_pastoria_gym';
-  await mountGame(page, save(gym, { completedStages: before(gym), stageProgress: { dialogueIdx: 100, trainerIdx: 0 }, metTrainers: {} }), { speed: true });
+  await mountGame(page, save(gym, { completedStages: before(gym), stageProgress: { dialogueIdx: 100, trainerIdx: 0 }, metTrainers: {} }));
   // One button for everybody inside, and one number.
   const all = mustOf(gym);
   const next = page.locator('[data-pk-opens="trainer"], [data-pk-opens="boss"]');
@@ -597,26 +602,26 @@ test('화면: 체육관 안과 끝난 체육관, 마을에서도 더 만난다',
   for (let n = 1; n <= all; n += 1) {
     await expect(next).toContainText(`${n}/${all}`);
     await next.click();
-    await closeResult(page);
+    await winAndRead(page);
   }
   // Only then the leader.
   await expect(page.locator('.game-host')).toContainText('커다란 복면을 쓴 남자');
   expect(Object.keys((await state(page)).trainerWins)).toHaveLength(4);
-  await mountGame(page, save(gym, { trainerWins: { tuber_jacky: 0 } }), { speed: true });
+  await mountGame(page, save(gym, { trainerWins: { tuber_jacky: 0 } }));
   await page.locator('[data-pk-facility="gym"]').click();
   const list = page.locator('[data-pk-modal="arrival"]');
   await expect(list).toContainText('아직 겨루지 않은 트레이너 · 3명');
   await expect(list).toContainText('태섭');
   await list.getByText('아직 겨루지 않은 트레이너').click();
-  await closeResult(page);
+  await winAndRead(page);
   expect(Object.keys((await state(page)).trainerWins)).toEqual(['tuber_jacky', 'tuber_caitlyn']);
-  await mountGame(page, save('ch02_jubilife', { bag: {} }), { speed: true });
+  await mountGame(page, save('ch02_jubilife', { bag: {} }));
   await expect(page.locator('[data-pk-more], [data-pk-hub-holds~="more-trainers"]')).toBeVisible();
   expect(await wide(page)).toBeLessThanOrEqual(0);
 });
 
 test('화면: 포켓몬리그 다시 도전 — 다섯 방을 지나 전당등록, 새로고침해도 이어진다', async ({ page }) => {
-  await mountGame(page, champion(LEAGUE, { hallOfFame: [{ date: 1, party: [] }] }), { speed: true });
+  await mountGame(page, champion(LEAGUE, { hallOfFame: [{ date: 1, party: [] }] }));
   await page.locator('[data-pk-facility="league_again"]').click();
   await page.locator('[data-pk-destination="league"]').click();
   const go = page.locator('[data-pk-action="next"]');
@@ -625,7 +630,7 @@ test('화면: 포켓몬리그 다시 도전 — 다섯 방을 지나 전당등�
   for (const [i, name] of ['충호', '들국화', '대엽', '오엽', '난천'].entries()) {
     await expect(go).toContainText(name);
     if (i === 2) {
-      await mountGame(page, await state(page), { speed: true });
+      await mountGame(page, await state(page));
       await expect(go).toContainText('포켓몬리그 3/5');
     }
     const now = await state(page);
@@ -637,7 +642,7 @@ test('화면: 포켓몬리그 다시 도전 — 다섯 방을 지나 전당등�
       });
     }
     await go.click();
-    await closeResult(page);
+    await winAndRead(page);
   }
   await expect(page.locator('[data-pk-modal="hall-of-fame"]')).toBeVisible();
   const end = await state(page);

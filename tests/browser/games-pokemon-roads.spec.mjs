@@ -298,7 +298,8 @@ test('예전 저장: 오박사 장면은 연구소로, 지나온 길은 가 본 
 test('스피드 모드도 한 동네씩 걸어서 다음 이야기로 간다', async () => {
   const rs = save('ch02_oreburgh_gym', 'ch02_oreburgh_gym', { stageProgressMemo: { rt_oreburgh_gate: { ...HUB } } }); // the way in went through the gate
   const res = await runSpeedMode(db, rs, { points: { balance: () => 0, spend: () => false } }, { devMode: false, world: w });
-  expect(res.gatesUsed).toBeGreaterThanOrEqual(3);
+  expect(res).toMatchObject({ reason: 'budget', pointsSpent: 0, turns: 0 }); // the way is free, and the next battle waits at its end
+  expect(rs.activeBattle).toBeTruthy();
   expect(rs.visitedLocations).toEqual(expect.arrayContaining(['ROUTE_203', 'JUBILIFE_CITY']));
   expect(rs.stageId).toBe('ch03_jubilife_galactic');
 });
@@ -312,7 +313,7 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
       const debug = window.__pkDebug;
       const state = debug.getState();
       state.currentRegion = 'sinnoh';
-      Object.assign(state.regions.sinnoh, over);
+      Object.assign(state.regions.sinnoh, { guideOn: true }, over);
       await debug.setState(state);
     }, rs);
     await page.evaluate(async () => {
@@ -360,7 +361,7 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     // Flown to a town: its own roads lead on, and the place left behind stays reachable.
     await show(save('ch08_celestic_ruins', 'ch08_celestic_ruins', { currentFlyId: 'JUBILIFE_CITY' }));
     await expect(place).toHaveText('축복시티');
-    await expect(page.locator('[data-pk-action="next"]')).toHaveText('원래 위치로');
+    await expect(page.locator('[data-pk-action="next"]')).toHaveCount(0);
     await expect(gate('ch09_route_218_canalave')).toHaveAccessibleName(/다음 목적지/);
     await shot('roads-flown');
     await gate('ch09_route_218_canalave').click();

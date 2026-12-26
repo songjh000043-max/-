@@ -166,35 +166,39 @@ test('교체할지 묻기: 그대로 싸우면 같은 포켓몬이 나오고, �
   expect(battle.forcedSwitch).toBe(true);
 });
 
-test('스피드 모드의 결과는 직접 싸운 것과 같고, P가 떨어지면 그 턴에서 멈춘다', () => {
-  const fight = (seed, how) => seeded(seed, () => {
-    const rs = region([mon('392', 9), mon('398', 8)], { bag: { potion: 2 } });
-    const battle = trainer(rs);
-    const wallet = { p: 60 };
-    const api = { points: { balance: () => wallet.p, spend: (n) => { wallet.p -= n; return true; } } };
-    how(battle, rs, wallet, api);
-    return { outcome: battle.outcome, turn: battle.turn, p: wallet.p, money: rs.money, spent: rs.pointsSpent || 0, party: rs.party.map((m) => [m.level, m.exp, m.hp]) };
-  });
+test('스피드 모드의 한 점은 직접 싸운 한 턴과 같고, P가 떨어지면 그 턴에서 멈춘다', async () => {
+  const smart = (battle, rs) => engine.stepBattle(db, battle, speed.chooseSmartPlayerAction(db, battle, rs), rs, { devMode: false });
+  const look = (battle) => [battle.outcome, battle.turn, ...[battle.playerSide, battle.enemySide].flatMap((s) => s.team.map((m) => m.hp))];
+  /** The same dice for the turns of the battle, whatever is rolled between them. */
+  const dice = async (seed, run) => {
+    const real = Math.random;
+    try { Math.random = seeded(seed, () => { const n = Array.from({ length: 400 }, () => Math.random()); return () => n.shift() ?? 0.5; }); return await run(); } finally { Math.random = real; }
+  };
   for (let seed = 1; seed <= 12; seed += 1) {
-    const byHand = fight(seed, (battle, rs, wallet) => {
-      while (!battle.outcome) {
-        const res = engine.stepBattle(db, battle, speed.chooseSmartPlayerAction(db, battle, rs), rs, { devMode: false });
-        wallet.p -= res.turnCost;
-        rs.pointsSpent = (rs.pointsSpent || 0) + res.turnCost;
-      }
-    });
-    const skipped = fight(seed, (battle, rs, wallet, api) => { expect(speed.finishBattle(db, rs, battle, api).reason).toBe('done'); });
-    expect(skipped, `seed ${seed}`).toEqual(byHand);
-    expect(skipped.spent).toBe(60 - skipped.p);
-    expect(skipped.spent).toBeGreaterThan(0);
+    const rs = region([mon('392', 9), mon('398', 8)], { bag: { potion: 2 }, stageProgress: { dialogueIdx: 100, rivalDone: true } });
+    rs.activeBattle = trainer(rs);
+    const auto = structuredClone(rs);
+    let p = 1;
+    const api = { points: { balance: () => p, spend: (n) => { p -= n; return true; } } };
+    const [hand, mine] = [rs.activeBattle, auto.activeBattle];
+    for (let turn = 0; turn < 40 && !hand.outcome; turn += 1) {
+      await dice(seed * 100 + turn, () => { const res = smart(hand, rs); expect(res.turnCost).toBe(1); });
+      p = 1;
+      let seen = null;
+      const run = await dice(seed * 100 + turn, () => speed.runSpeedMode(db, auto, api, { budget: 1, world: db.world, onTurn: (b) => { if (b === mine) seen = look(b); } }));
+      expect([run.pointsSpent, run.turns, p], `seed ${seed}`).toEqual([1, 1, 0]);
+      expect(seen, `seed ${seed} turn ${turn}`).toEqual(look(hand));
+    }
+    expect(hand.outcome, `seed ${seed}`).toBeTruthy();
   }
   const rs = region([mon('392', 5), mon('398', 5)]);
   const battle = trainer(rs);
+  rs.activeBattle = battle;
   for (const foe of battle.enemySide.team) Object.assign(foe, { hp: 900, maxHp: 900 });
   for (const own of battle.playerSide.team) Object.assign(own, { hp: 900, maxHp: 900 });
   let p = 2;
   const api = { points: { balance: () => p, spend: (n) => { p -= n; return true; } } };
-  expect(speed.finishBattle(db, rs, battle, api).reason).toBe('budget');
+  expect((await speed.runSpeedMode(db, rs, api, { world: db.world })).reason).toBe('budget');
   expect([p, battle.outcome, battle.turn]).toEqual([0, null, 3]);
 });
 
@@ -225,7 +229,7 @@ async function open(page, kind, more = {}) {
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
     const { mount } = await import('/v2/games/pokemon/main.mjs');
     await mount(document.querySelector('.game-host'), {
-      store: { key: 'dc-game:pokemon:battleui-test', set() {} }, points: { balance: () => window.bal, spend: (n) => { window.bal -= n; return true; } },
+      store: { key: 'dc-game:pokemon:battleui-test', set() {} }, points: { balance: () => window.bal, spend: (n) => { window.bal -= n; return true; }, onChange: (f) => { window.earn = (n) => { window.bal += n; f(window.bal); }; return () => {}; } },
     });
     const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
     const { createBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
@@ -265,7 +269,6 @@ const back = (page) => page.locator('.pk-ctrl-battle .pk-pt-back');
 const pocket = (page, id) => page.locator(`[data-pk-battle-pocket="${id}"]`).click();
 const item = (page, name) => page.locator('.pk-bagb .pk-bag-item', { hasText: name });
 const slots = (page) => page.locator('.pk-ptb .pk-ptc');
-const result = (page) => page.locator('[data-pk-modal="battle-result"]');
 
 for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]]) {
   test(`배틀 하위 화면 ${width}px: 같은 머리줄, 넘침 없음, 40px 버튼`, async ({ page }) => {
@@ -431,78 +434,69 @@ test('교체할지 묻기를 끄면 상대가 바로 다음 포켓몬을 내보�
 
 const roadBattle = (page) => page.locator('[data-pk-action="wild"][data-pk-opens="trainer"]').click();
 
-test('스피드 모드: 트레이너 배틀이 결과 한 장으로 끝나고, 한 번 누르면 길로 돌아온다', async ({ page }) => {
+test('스피드 모드: 손으로 시작한 배틀은 평소처럼 한 턴씩이고, 모아 둔 포인트는 저절로 쓰이지 않는다', async ({ page }) => {
   const errors = await open(page, null, { speed: true });
-  const before = await live(page);
-  const shown = page.evaluate(() => new Promise((done) => {
-    const seen = new Set();
-    const watch = new MutationObserver(() => {
-      for (const s of ['.pk-vs', '.pk-vs-overlay', '.pk-cmd-pad']) if (document.querySelector(s)) seen.add(s);
-      if (document.querySelector('[data-pk-modal="battle-result"]')) { watch.disconnect(); done([...seen]); }
-    });
-    watch.observe(document.body, { childList: true, subtree: true });
-  }));
   await roadBattle(page);
-  expect(await shown).toEqual([]);
-  const box = result(page);
-  await expect(box.locator('[data-pk-outcome="win"]')).toContainText('승리!');
-  const after = await live(page);
-  const spent = 50 - await page.evaluate(() => window.bal);
-  expect(spent).toBeGreaterThan(0);
-  await expect(box.locator('[data-pk-result="points"]')).toContainText(`${spent} P`);
-  await expect(box.locator('[data-pk-result="money"]')).toContainText(`${(after.money - before.money).toLocaleString('ko-KR')}원`);
-  // The fainted one and the egg get nothing.
-  await expect(box.locator('[data-pk-result-exp]')).toHaveCount(3);
-  expect(after.stageProgress.trainerIdx).toBe(1);
-  await box.locator('.pk-btr-top').click();
-  await expect(box).toHaveCount(0);
-  await expect(page.locator('[data-pk-action="wild"]')).toBeVisible();
+  await expect(page.locator('.pk-cmd-fight')).toBeEnabled({ timeout: 15000 });
+  await page.waitForTimeout(400); // anything automatic would have started by now
+  expect((await live(page)).activeBattle).toMatchObject({ kind: 'trainer', turn: 1 });
+  expect(await page.evaluate(() => window.bal)).toBe(50);
+  await command(page, /싸우기/);
+  await page.locator('.pk-move-btn').first().click();
+  await expect.poll(() => page.evaluate(() => window.bal)).toBe(49);
+  await expect(page.locator('[data-pk-modal]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-test('스피드 모드: P가 모자라면 그 자리에서 멈춰 평소 배틀 화면과 안내를 보여 준다', async ({ page }) => {
-  await open(page, null, { speed: true, bal: 1, rs: { stageProgress: { dialogueIdx: 100, trainerIdx: 1, wildWins: 3, wildSteps: 9, rivalDone: true, scenes: { rival: 99, rivalWon: 99 } } } });
-  await page.evaluate(() => {
-    const db = window.__pkDebug.getDb();
-    for (const t of db.story.stages.find((s) => s.id === 'ch02_route_203').trainers) t.party = Array.from({ length: 4 }, () => ({ key: '113', level: 60 }));
+test('스피드 모드: P가 모자라면 그 자리에서 멈춰 안내를 보여 주고, 1점을 얻으면 바로 다음 턴이 된다', async ({ page }) => {
+  await open(page, 'trainer', { speed: true, bal: 0 });
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    save.regions.sinnoh.party = save.regions.sinnoh.party.filter((m) => !m.isEgg); // the egg here is only a picture: nothing could hatch
+    const b = save.regions.sinnoh.activeBattle;
+    for (const m of [...b.enemySide.team, ...b.playerSide.team]) if (m.hp) Object.assign(m, { hp: 900, maxHp: 900 });
+    await window.__pkDebug.setState(save);
   });
-  await roadBattle(page);
-  await expect(page.locator('.pk-low-points-banner')).toContainText('학습 포인트가 모자라요');
-  await expect(page.locator('.pk-cmd-pad')).toBeVisible();
-  await expect(result(page)).toHaveCount(0);
-  expect(await page.evaluate(() => window.bal)).toBe(0);
-  expect((await live(page)).activeBattle.turn).toBe(2);
-});
-
-test('스피드 모드: 싸우던 중에 켜면 남은 부분을 건너뛰고, 끄면 평소처럼 싸운다', async ({ page }) => {
-  await open(page, 'trainer', { weak: true });
   await command(page, /싸우기/);
   await page.locator('.pk-move-btn').first().click();
-  await expect(page.locator('[data-pk-battle-ask]')).toBeVisible();
-  const toggle = page.locator('.pk-header-toggles .pk-switch-input').first();
-  await toggle.click();
-  await page.getByRole('button', { name: '앞으로 쌓이는 포인트만' }).click();
-  await expect(result(page).locator('[data-pk-outcome="win"]')).toBeVisible();
-  await page.keyboard.press('Enter');
-  await expect(result(page)).toHaveCount(0);
-  await toggle.click();
-  expect(await page.evaluate(() => window.__pkDebug.getState().speedMode)).toBe(false);
-  await roadBattle(page);
-  await expect(page.locator('.pk-cmd-pad')).toBeVisible({ timeout: 15000 });
-  await expect(result(page)).toHaveCount(0);
+  await expect(page.locator('.pk-low-points-banner')).toContainText('학습 포인트가 모자라요');
+  expect((await live(page)).activeBattle.turn).toBe(1);
+  await page.evaluate(() => window.earn(1));
+  await expect.poll(async () => (await live(page)).activeBattle.turn).toBe(2);
+  await expect.poll(() => page.evaluate(() => window.bal)).toBe(0);
+  await expect(page.locator('.pk-cmd-pad')).toBeVisible();
+  await expect(page.locator('.pk-low-points-banner')).toHaveCount(0);
 });
 
-test('스피드 모드: 시설 배틀은 평소대로 싸우고 이유를 한 줄로 알려 준다', async ({ page }) => {
+test('스피드 모드: 싸우던 중에 켜고 꺼도 묻는 창이 없고, 배틀과 포인트는 그대로다', async ({ page }) => {
   await open(page, 'trainer');
+  const was = await live(page);
+  const toggle = page.locator('.pk-header-toggles .pk-switch-input').first();
+  for (const on of [true, false]) {
+    await toggle.click();
+    await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().speedMode)).toBe(on);
+    await page.waitForTimeout(300);
+    await expect(page.locator('[data-pk-modal]')).toHaveCount(0);
+    await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
+    expect((await live(page)).activeBattle.turn).toBe(was.activeBattle.turn);
+    expect(await page.evaluate(() => window.bal)).toBe(50);
+  }
+  // Off: a point earned stays a point.
+  await page.evaluate(() => window.earn(1));
+  await page.waitForTimeout(400);
+  expect([await page.evaluate(() => window.bal), (await live(page)).activeBattle.turn]).toEqual([51, was.activeBattle.turn]);
+});
+
+test('스피드 모드: 시설 배틀은 직접 싸우고, 얻은 포인트는 남기며 이유를 한 줄로 알려 준다', async ({ page }) => {
+  await open(page, 'trainer', { speed: true });
   await page.evaluate(async () => {
     const d = window.__pkDebug;
     const save = d.getState();
     save.regions.sinnoh.activeBattle.special = { kind: 'test' };
     await d.setState(save);
   });
-  await page.locator('.pk-header-toggles .pk-switch-input').first().click();
-  await page.getByRole('button', { name: '앞으로 쌓이는 포인트만' }).click();
+  await page.evaluate(() => window.earn(1));
   await expect(page.locator('.pk-alert, #toast, .pk-notice').filter({ hasText: '직접 싸워 주세요' }).first()).toBeAttached();
   await expect(page.locator('.pk-cmd-pad')).toBeVisible();
-  await expect(result(page)).toHaveCount(0);
+  expect([await page.evaluate(() => window.bal), (await live(page)).activeBattle.turn]).toEqual([51, 1]);
 });

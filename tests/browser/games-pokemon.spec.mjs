@@ -837,26 +837,25 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     await debug.setState(save);
   });
   const speed = page.locator('input[data-pk-switch="speed"]');
-  const speedModal = page.locator('[data-pk-modal="speed"]');
   const beforeSpeed = await region();
+  const chip = page.locator('#pointsChip b');
+  const saved = await chip.textContent();
+  // Switching it on asks nothing and leaves what was saved up alone.
   await speed.click();
-  await expect(speedModal.getByRole('button').filter({ hasText: /앞으로 쌓이는 포인트만|전부 사용|그만두다/ })).toHaveCount(3);
-  await expect(speedModal.getByRole('button', { name: '앞으로 쌓이는 포인트만' })).toBeVisible();
-  await speedModal.getByRole('button', { name: '그만두다' }).click();
-  await expect(speed).not.toBeChecked();
-  await speed.click();
-  await page.evaluate(async () => {
-    const { getStageProgressSummary } = await import('/v2/games/pokemon/engine/story.mjs');
-    // A scene the player is about to read may open with its cut; nothing may stand between the battles.
-    const telling = () => Boolean(getStageProgressSummary(window.__pkDebug.getDb(), window.__pkDebug.getState().regions.sinnoh).lines);
+  await expect(speed).toBeChecked();
+  await page.waitForTimeout(500);
+  await expect(page.locator('[data-pk-modal]:visible')).toHaveCount(0);
+  await expect(chip).toHaveText(saved);
+  expect((await region()).pointsSpent).toBe(beforeSpeed.pointsSpent);
+  // Whatever lies between two battles passes by itself: no scene cut, no opening of a battle, no window.
+  await page.evaluate(() => {
     const random = Math.random;
     Math.random = () => 0.4;
     window.__pkFastAnim = false;
     const interruptions = [];
     const observer = new MutationObserver((records) => {
       for (const { addedNodes, target, attributeName } of records) {
-        if (attributeName === 'hidden' && target.matches('.pk-scene-cut, .pk-vs-banner') && !target.hidden
-          && !(target.matches('.pk-scene-cut') && telling())) {
+        if (attributeName === 'hidden' && target.matches('.pk-scene-cut, .pk-vs-banner') && !target.hidden) {
           interruptions.push(target.className);
         }
         for (const node of addedNodes) {
@@ -876,31 +875,6 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
       return interruptions;
     };
   });
-  await speedModal.getByRole('button', { name: /전부 사용/ }).click();
-  await expect(speedModal).toBeHidden();
-  await expect(speed).toBeChecked();
-  // Every scene waits for the player, with the points kept; read on and speed mode goes on by itself.
-  await expect(page.locator('.game-host')).toContainText('이야기를 읽으면 이어서 싸워요');
-  await expect(page.locator('#pointsChip b')).not.toHaveText('0 P');
-  await expect.poll(async () => {
-    const answer = page.locator('.pk-ctrl-choices button').or(page.getByRole('button', { name: /^체육관$/ })).first();
-    if (await answer.isVisible()) {
-      await page.waitForTimeout(450); // taps in quick succession are held back on a fresh panel
-      await answer.click({ timeout: 1000 }).catch(() => {});
-    }
-    if (await page.locator('#pointsChip b').textContent() !== '0 P') await page.keyboard.press('Enter');
-    return page.locator('#pointsChip b').textContent();
-  }, { timeout: 40000, intervals: [150] }).toBe('0 P');
-  await expect.poll(async () => (await region()).completedStages).toContain('ch02_route_203');
-  await expect.poll(async () => (await region()).party.length).toBeGreaterThan(beforeSpeed.party.length);
-  const afterSpeed = await region();
-  expect(afterSpeed.pointsSpent - beforeSpeed.pointsSpent
-    - (afterSpeed.playTurns - beforeSpeed.playTurns)).toBeGreaterThanOrEqual(1); // a rest at the Center on the way: 1 P
-  expect(afterSpeed.party[0].hp).toBeGreaterThan(1);
-  await expect(page.locator('[data-pk-modal]:visible')).toHaveCount(0);
-  // The rival's battle opens from the scene the player read: it reports back like any battle opened by hand.
-  expect((await page.evaluate(() => window.__pkSpeedModalCheck())).filter((name) => name !== 'battle-result')).toEqual([]);
-
   const spentBeforeStudy = (await region()).pointsSpent;
   await navTo(page, 'home');
   await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('[data-action="study"][data-mode="continue"]').click();
@@ -908,7 +882,12 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await page.locator('[data-action="study-submit"]').click();
   await page.locator('[data-action="study-rate"][data-rating="known"]').click();
   await navTo(page, 'game');
+  // One card known = one point = the next turn: the scenes of the town are behind and a battle waits.
   await expect.poll(async () => (await region()).pointsSpent).toBe(spentBeforeStudy + 1);
+  await expect.poll(async () => Boolean((await region()).activeBattle)).toBe(true);
+  await expect(chip).toHaveText(saved);
+  expect((await region()).stageId).not.toBe('ch02_jubilife');
+  expect(await page.evaluate(() => window.__pkSpeedModalCheck())).toEqual([]);
   await speed.click();
   await expect(speed).not.toBeChecked();
 
@@ -1236,8 +1215,13 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await expect(page.locator('[data-pk-town-map-id="GREAT_MARSH"]')).toBeVisible();
   await snap(page, 'dev_fly_mobile.png');
   await page.setViewportSize(desktop);
-  await page.getByRole('button', { name: /원래 위치로/ }).click();
-  await expect.poll(async () => (await region()).currentFlyId).toBeFalsy();
+  // No way straight back: leaving the place by a road of its own ends the flight.
+  await expect(page.getByRole('button', { name: /원래 위치로/ })).toHaveCount(0);
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    delete save.regions.sinnoh.currentFlyId;
+    await window.__pkDebug.setState(save);
+  });
   expect((await region()).visitedFlyIds).toEqual(original.visitedFlyIds);
   expect((await region()).hms).toEqual(original.hms);
   await page.getByRole('button', { name: 'PC', exact: true }).click();

@@ -1,5 +1,6 @@
 /** Whoever always stands somewhere has to be beaten before the way on opens, everywhere and in every region. Mostly without a browser. */
 import { test, expect } from '@playwright/test';
+import { winBattle } from './games-kit.mjs';
 import { readFileSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import * as T from '../../public/v2/games/pokemon/engine/trainers.mjs';
@@ -401,7 +402,7 @@ async function mountGame(page, rs) {
     await mount(document.querySelector('.game-host'), { store: { key: 'dc-game:pokemon:mustwin', set() {} }, points: { balance: () => 900, spend: () => true } });
     const { createEmptySave: empty } = await import('/v2/games/pokemon/engine/state.mjs');
     const s = empty();
-    Object.assign(s, { currentRegion: 'sinnoh', speedMode: true });
+    Object.assign(s, { currentRegion: 'sinnoh' });
     Object.assign(s.regions.sinnoh, over);
     await window.__pkDebug.setState(s);
   }, rs);
@@ -420,10 +421,13 @@ for (const [name, size] of [['pc', { width: 1280, height: 800 }], ['phone', { wi
     const shot = async (n) => {
       if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/mustwin-${n}-${name}.png` });
     };
-    const ok = async () => {
-      await expect(page.locator('[data-pk-modal]')).toBeVisible({ timeout: 20000 });
-      await page.locator('[data-pk-modal] button:visible').last().click();
-      await expect(page.locator('[data-pk-modal]')).toHaveCount(0);
+    /** Wins the battle just opened and reads on until `there` can be seen (and pressed). */
+    const ok = async (there) => {
+      await winBattle(page);
+      await expect(async () => {
+        if (await page.locator('.pk-dialogue').isVisible() && !(await there.isEnabled({ timeout: 100 }).catch(() => false))) await page.locator('.pk-dialogue').click({ timeout: 1000 });
+        await expect(there).toBeEnabled({ timeout: 300 });
+      }).toPass({ timeout: 20000, intervals: [50] });
     };
     const party = ['445', '376', '248'].map((key) => createMon(db, key, 100));
     const bag = { 'secret-medicine': 1 };
@@ -452,8 +456,7 @@ for (const [name, size] of [['pc', { width: 1280, height: 800 }], ['phone', { wi
       await expect(host).toContainText(`트레이너 ${total - 1}/${total}`);
       await expect(door(TOWN)).toBeDisabled();
       await go.click();
-      await ok();
-      for (let i = 0; i < 12 && !(await door(TOWN).isEnabled()); i += 1) await page.locator('.pk-dialogue').click({ timeout: 2000 }).catch(() => {});
+      await ok(door(TOWN));
       await expect(door(TOWN)).toBeEnabled();
       await expect(host).not.toContainText('명 남음');
     }
@@ -471,7 +474,7 @@ for (const [name, size] of [['pc', { width: 1280, height: 800 }], ['phone', { wi
     for (let n = gym.trainers.length + 1; n <= all; n += 1) {
       await expect(next).toContainText(`${n}/${all}`);
       await next.click();
-      await ok();
+      await ok(next);
     }
     await expect(next).toHaveText('관장에게 도전');
     await shot('gym-leader');
@@ -486,7 +489,7 @@ for (const [name, size] of [['pc', { width: 1280, height: 800 }], ['phone', { wi
       await expect(door('ch02_route_203')).toBeDisabled();
       if (left === 2) await shot('town');
       await street.click();
-      await ok();
+      await ok(left === 2 ? street : door('ch02_route_203'));
     }
     await expect(door('ch02_route_203')).toBeEnabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

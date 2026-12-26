@@ -1,5 +1,6 @@
 /** Floaroma to Eterna in Platinum's order, walking out between two battles, the way past the forest, and rev 7 saves. */
 import { test, expect } from '@playwright/test';
+import { winBattle } from './games-kit.mjs';
 import { readFileSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
@@ -341,8 +342,8 @@ async function open(page, size) {
     region: () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh),
     show: (rs) => page.evaluate(async (over) => {
       const state = window.__pkDebug.getState();
-      Object.assign(state, { currentRegion: 'sinnoh', speedMode: true });
-      Object.assign(state.regions.sinnoh, { currentFlyId: null, stageProgressMemo: {}, activeBattle: null }, over);
+      Object.assign(state, { currentRegion: 'sinnoh' });
+      Object.assign(state.regions.sinnoh, { currentFlyId: null, stageProgressMemo: {}, activeBattle: null, guideOn: true }, over);
       await window.__pkDebug.setState(state);
     }, rs),
     /** The whole party rested, so a long walk never ends in a whiteout. */
@@ -360,14 +361,13 @@ async function open(page, size) {
         expect(wide, id).toBeLessThanOrEqual(0);
       }
     },
-    /** Presses whatever comes next (a line, a battle, its result) until `done(region)`. */
+    /** Presses whatever comes next (a line, a battle) until `done(region)`. */
     async press(done, shots = null) {
       const seen = new Set();
       let still = 0;
       for (let i = 0; i < 900; i += 1) {
         const rs = await ui.region();
-        const ok = page.locator('[data-pk-result-ok]');
-        if (await ok.count()) { await ok.first().click({ timeout: 2000 }).catch(() => {}); continue; }
+        if (rs.activeBattle && !rs.activeBattle.outcome) { await winBattle(page); continue; }
         const skip = page.locator('.pk-modal-backdrop button', { hasText: /^(확인|배우지 않는다|그만둔다|닫기|아니오)$/ });
         if (await skip.count()) { await skip.first().click({ timeout: 2000 }).catch(() => {}); continue; }
         const learn = page.locator('[data-pk-modal="move-learn"] .pk-modal-foot button');

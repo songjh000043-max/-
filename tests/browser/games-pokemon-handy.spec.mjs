@@ -124,7 +124,7 @@ test('무대의 타운맵: 아직 안 가 본 마을은 회색이고, 가 보면
 });
 
 for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }]]) {
-  test(`화면(${label}): 가이드 화살표, 도로 타운맵, 최근 도구, 기술 떠올리기, 민트 매장`, async ({ page }) => {
+  test(`화면(${label}): 가이드 스위치, 도로 타운맵, 최근 도구, 기술 떠올리기, 민트 매장`, async ({ page }) => {
     await page.setViewportSize(size);
     await open(page, { stageId: 'ch02_route_203', bag: { 'rare-candy': 5, potion: 3, 'jolly-mint': 1, 'heart-scale': 1 } });
     // Road = the region map with the player on it.
@@ -134,19 +134,24 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     await expect(page.locator('.pk-town-player')).toBeVisible();
     await expect(page.locator('[data-pk-action="wild"]')).toBeEnabled();
     await shot(page, `road-map-${label}`);
-    // Guide: off and on with the same arrow, right above the game.
+    // Guide: off until it is wanted; on and off with the same switch, right above the game.
     const guide = page.locator('.pk-journey');
     const arrow = page.locator('[data-pk-guide-toggle]');
     const top = () => page.locator('.pk-stage').evaluate((n) => n.getBoundingClientRect().top);
-    const open0 = await top();
+    const shut0 = await top();
+    await expect(guide.locator('.pk-journey-goal')).toBeHidden();
+    await arrow.click();
+    await expect(arrow).toHaveAttribute('aria-checked', 'true');
     await expect(guide.locator('.pk-journey-goal')).toBeVisible();
+    const open0 = await top();
     await arrow.click();
     await expect(guide.locator('.pk-journey-goal')).toBeHidden();
-    await expect(arrow).toHaveAttribute('aria-expanded', 'false');
+    await expect(arrow).toHaveAttribute('aria-checked', 'false');
+    expect(await top()).toBe(shut0);
     // Only a small tab is left, and the game moves up into the room of the line.
     await expect(arrow).toHaveText('가이드');
-    expect(await arrow.evaluate((n) => [n.offsetHeight <= 16, n.offsetWidth < 80])).toEqual([true, true]);
-    expect(open0 - await top()).toBeGreaterThan(18);
+    expect(await arrow.evaluate((n) => [n.offsetHeight <= 20, n.offsetWidth < 90])).toEqual([true, true]);
+    expect(open0 - await top()).toBeGreaterThan(13);
     await shot(page, `guide-off-${label}`);
     await arrow.click();
     await expect(guide.locator('.pk-journey-goal')).toBeVisible();
@@ -235,9 +240,11 @@ test('장막 백화점 지하 1층에서 민트 21종을 모두 판다', async (
 test('가이드 접기: 글이 위로 말려 올라가며 닫히고, 도중에 다시 눌러도 제자리로 펴진다', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 640 });
   await open(page, { stageId: 'ch02_route_203' });
-  await page.evaluate(() => { window.__pkFastAnim = false; });
   const guide = page.locator('.pk-journey');
   const arrow = page.locator('[data-pk-guide-toggle]');
+  await arrow.click();
+  await expect(guide).not.toHaveClass(/is-folding|is-off/);
+  await page.evaluate(() => { window.__pkFastAnim = false; });
   const height = () => guide.evaluate((n) => n.offsetHeight);
   const full = await height();
   // Held still at the start and in the middle: the words are still there, and go up only, however few they are.
