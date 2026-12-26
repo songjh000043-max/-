@@ -412,16 +412,24 @@ const heldBack = (species, level) => (species.evolutions || []).some((evo) => ev
 /**
  * EXP of one Pokémon for one opponent, as in Gen 9: base × level ÷ 5, half of it through the Exp. Share, scaled by the
  * level gap, + 1, and then the multipliers one by one (every step rounded down). No bonus for trainers since Gen 7.
+ * `rate`: the region's own share of it (`storyRate`).
  */
-function expFor(baseExp, foeLv, mon, species, bench) {
+function expFor(baseExp, foeLv, mon, species, bench, rate) {
   if (mon.level >= 100) return 0;
   const base = Math.floor((baseExp * foeLv) / 5);
-  let exp = Math.floor((bench ? Math.floor(base / 2) : base) * ((2 * foeLv + 10) / (foeLv + mon.level + 10)) ** 2.5) + 1;
+  const scaled = Math.floor((bench ? Math.floor(base / 2) : base) * ((2 * foeLv + 10) / (foeLv + mon.level + 10)) ** 2.5);
+  let exp = Math.floor(scaled * rate) + 1;
   if (mon.ot) exp = Math.floor((exp * (mon.ot.foreign ? 17 : 15)) / 10); // a traded Pokémon grows faster
   if (mon.heldItem === 'lucky-egg') exp = Math.floor((exp * 15) / 10);
   if (heldBack(species, mon.level)) exp = Math.floor((exp * 4915) / 4096);
   return exp;
 }
+
+/**
+ * `storyExpRate` of the region, until its Champion is beaten: every trainer of the story has to be fought here, and one Pokémon
+ * that fights them all should still meet each leader at about the level of the leader's best.
+ */
+const storyRate = (db, rs) => (rs.championCleared ? 1 : regionOf(db).storyExpRate ?? 1);
 
 /** Everyone who fought gets all of it, the others half with the Exp. Share on and nothing without. */
 export function grantExpToParty(db, regionState, defeatedMon, participants = null) {
@@ -446,7 +454,7 @@ export function grantExpToParty(db, regionState, defeatedMon, participants = nul
 
     const isParticipant = participantSet ? participantSet.has(mon.uid) : i === firstLivingIdx;
     if (!isParticipant && !sharing) continue;
-    const expGained = expFor(baseExp, defeatedLv, mon, species, !isParticipant);
+    const expGained = expFor(baseExp, defeatedLv, mon, species, !isParticipant, storyRate(db, regionState));
     const oldLevel = mon.level;
     const oldExp = mon.exp ?? 0;
     const maxExp = expForLevel(species.growthRate, 100, db.rules);

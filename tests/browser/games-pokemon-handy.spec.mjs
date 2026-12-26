@@ -240,17 +240,19 @@ test('가이드 접기: 글이 위로 말려 올라가며 닫히고, 도중에 �
   const arrow = page.locator('[data-pk-guide-toggle]');
   const height = () => guide.evaluate((n) => n.offsetHeight);
   const full = await height();
-  // Held still in the middle: the words are still there, higher than the line they stood on.
+  // Held still at the start and in the middle: the words are still there, and go up only, however few they are.
   const mid = await page.evaluate(() => {
     const line = document.querySelector('.pk-journey');
-    const words = document.querySelector('.pk-journey-main');
+    const words = document.querySelector('.pk-journey-goal');
+    words.textContent = '한 줄';
     const before = words.getBoundingClientRect().top;
     document.querySelector('[data-pk-guide-toggle]').click();
     const [run] = line.getAnimations();
     run.pause();
-    run.currentTime = 85;
-    return { height: line.offsetHeight, up: before - words.getBoundingClientRect().top, shown: words.offsetHeight > 0 };
+    const upAt = (ms) => { run.currentTime = ms; return before - words.getBoundingClientRect().top; };
+    return { start: upAt(0), up: upAt(85), height: line.offsetHeight, shown: words.offsetHeight > 0 };
   });
+  expect(Math.abs(mid.start)).toBeLessThan(1);
   expect(mid.shown).toBe(true);
   expect(mid.height).toBeLessThan(full);
   expect(mid.up).toBeGreaterThan(3);
