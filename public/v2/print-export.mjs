@@ -1,7 +1,8 @@
 // PDF 내보내기 (user 2026-12-12): every question of a deck on paper like a 족보 문제지 — 문제 on the left, 정답·해설 right beside it.
 // No PDF library: the sheet is laid out in a hidden #printArea and the browser's print dialog saves it as PDF ("PDF로 저장").
 // Works the same on desktop and iPhone (no pop-up window needed). Shared-drive decks are fine to print (it is only reading).
-import {answerIndices,optionNotesFor,cardInfo} from './model.mjs';
+import {answerIndices,optionNotesFor,cardInfo,photoMasks} from './model.mjs';
+import {coverData,coverName} from './masks.mjs';
 import {explanationHtml,hasTable} from './table-text.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const circled=i=>i<20?String.fromCharCode(0x2460+i):'('+(i+1)+')';
@@ -9,7 +10,7 @@ const circled=i=>i<20?String.fromCharCode(0x2460+i):'('+(i+1)+')';
 export const marksSvg=marks=>!marks?.length?'':'<svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">'+marks.map(a=>{const col=/^#[0-9a-f]{6}$/i.test(a.color)?a.color:'#D34B4B',x=Number(a.x)*1000,y=Number(a.y)*1000,w=Number(a.w)*1000,h=Number(a.h)*1000;if(![x,y,w,h].every(Number.isFinite))return '';if(a.type==='rect')return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="none" stroke="'+col+'" stroke-width="4" vector-effect="non-scaling-stroke"/>';if(a.type==='ellipse')return '<ellipse cx="'+(x+w/2)+'" cy="'+(y+h/2)+'" rx="'+Math.abs(w/2)+'" ry="'+Math.abs(h/2)+'" fill="none" stroke="'+col+'" stroke-width="4" vector-effect="non-scaling-stroke"/>';if(a.type==='text')return '<text x="'+x+'" y="'+y+'" fill="'+col+'" font-size="35" font-weight="bold">'+esc(a.text)+'</text>';const id='mark-tip-'+col.slice(1);return '<defs><marker id="'+id+'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="'+col+'"/></marker></defs><path d="M'+x+' '+y+'L'+(x+w)+' '+(y+h)+'" stroke="'+col+'" stroke-width="4" vector-effect="non-scaling-stroke" marker-end="url(#'+id+')"/>'}).join('')+'</svg>';
 const marksOn=(c,side,i)=>(c?.annotations||[]).filter(a=>(a.side||'front')===side&&(a.imageIndex||0)===i);
 const mediaUrl=(s,ref)=>{if(s.media?.[ref]&&typeof s.media[ref].data!=='string')throw Error('사진을 아직 받지 않았어요. 잠시 뒤 다시 해 주세요.');const v=s.media?.[ref]?.data||ref;return typeof v==='string'&&/^(?:data:image\/(?:png|jpeg|gif|webp);base64,|https?:\/\/)/i.test(v)?v:''};
-const imgs=(s,refs,cls='pq-img',c=null,side='front')=>(Array.isArray(refs)?refs:[]).map((r,i)=>[mediaUrl(s,r),marksOn(c,side,i)]).filter(x=>x[0]).map(([u,marks])=>{const im='<img class="'+cls+'" src="'+esc(u)+'" alt="">';return marks.length?'<div class="pq-occ pq-marked">'+im+marksSvg(marks)+'</div>':im}).join('');
+const imgs=(s,refs,cls='pq-img',c=null,side='front')=>(Array.isArray(refs)?refs:[]).map((r,i)=>{const u=mediaUrl(s,r),marks=marksOn(c,side,i),masks=side==='front'&&/^data:/.test(u)?photoMasks(c,i):[];return masks.length?[coverData(u,coverName({masks,marks})),[]]:[u,marks]}).filter(x=>x[0]).map(([u,marks])=>{const im='<img class="'+cls+'" src="'+esc(u)+'" alt="">';return marks.length?'<div class="pq-occ pq-marked">'+im+marksSvg(marks)+'</div>':im}).join('');
 // the question's photos in an even grid (user 2026-12-21 '사진들이 정렬이 안 되고'): one photo stands alone, several sit in equal cells, centred
 const gallery=(s,refs,c=null)=>{const n=(Array.isArray(refs)?refs:[]).map(r=>mediaUrl(s,r)).filter(Boolean).length;return n?'<div class="pq-imgs'+(n>1?' multi':'')+'" style="--pq-cols:'+(n>1?2:1)+'">'+imgs(s,refs,'pq-img',c)+'</div>':''};
 const text=t=>hasTable(t)?explanationHtml(String(t).trim()):esc(String(t??'').trim()).replace(/\n/g,'<br>');

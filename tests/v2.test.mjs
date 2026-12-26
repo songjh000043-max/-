@@ -1395,3 +1395,38 @@ test('cloud pieces: made a slice at a time they are exactly the pieces of JSON.s
   const e=await encode(s);for(const k of ['cards','events','settings']){const want=[],raw=JSON.stringify(s[k]);let at='',size=0;for(const ch of raw){const b=Buffer.byteLength(ch);if(size+b>300000){want.push(at);at='';size=0}at+=ch;size+=b}want.push(at);
    const got=e.manifest.sections[k].map(r=>e.parts[r.key]);assert.deepEqual(got.map(p=>p.payload),want);for(const p of got){assert.equal(p.size,Buffer.byteLength(p.payload));assert.equal(p.hash,await M.hash(p.payload))}}}
 });
+
+// ── 사진 한 장을 여러 카드가 쓰는 묶음 · 가림 칸 (2026-12-27) ──────────────────────────────────────────
+const tinyPng=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64'),box=(y,kind,o={})=>({x:.7,y,w:.2,h:.08,kind,...o});
+const sharedCards=(n=3)=>Array.from({length:n},(_,i)=>({type:'mcq',note:'구조 '+(i+1),source:i<2?'상지':'하지',front:'',frontMedia:[{ref:'hand',masks:[0,1,2].map(k=>box(.1+k*.3,k===i%3?'ask':'hide'))}],options:['가','나','다'],correctIndices:[i%3]}));
+async function makeZip(files){const {crc32}=await import('../public/v2/pack.mjs'),parts=[],dir=[];let at=0;for(const [name,body,squeeze] of files){const n=Buffer.from(name),raw=Buffer.from(body),b=squeeze?(await import('node:zlib')).deflateRawSync(raw):raw,c=crc32(raw),h=Buffer.alloc(30),d=Buffer.alloc(46);
+  h.writeUInt32LE(0x04034b50,0);h.writeUInt16LE(squeeze?8:0,8);h.writeUInt32LE(c,14);h.writeUInt32LE(b.length,18);h.writeUInt32LE(raw.length,22);h.writeUInt16LE(n.length,26);d.writeUInt32LE(0x02014b50,0);d.writeUInt16LE(squeeze?8:0,10);d.writeUInt32LE(c,16);d.writeUInt32LE(b.length,20);d.writeUInt32LE(raw.length,24);d.writeUInt16LE(n.length,28);d.writeUInt32LE(at,42);parts.push(h,n,b);dir.push(d,n);at+=30+n.length+b.length}
+ const size=dir.reduce((a,x)=>a+x.length,0),e=Buffer.alloc(22);e.writeUInt32LE(0x06054b50,0);e.writeUInt16LE(files.length,8);e.writeUInt16LE(files.length,10);e.writeUInt32LE(size,12);e.writeUInt32LE(at,16);return new File([...parts,...dir,e],'상지.zip')}
+const zipOf=(cards,lib={hand:'media/hand.png'},more=[])=>makeZip([['cards.json',JSON.stringify({mediaLibrary:lib,cards}),true],['media/hand.png',tinyPng],...more]);
+async function bring(s,file,disk,opt={}){const P=await import('../public/v2/pack.mjs'),E=await import('../public/v2/editor.mjs'),p=await P.readPack(file),r=await P.storePhotos(p,async(k,v)=>{const n=!disk.has(k);disk.set(k,v);return n});assert.equal(r.err,null);
+ const made=await E.importDeckFiles({mutate:fn=>fn(s)},[Object.assign(new File([JSON.stringify({cards:p.keyed(r.keys)})],'x.json'),{deckName:p.title,...opt})],null);return{p,r,made}}
+test('묶음: a ZIP and the same cards as JSON bring one photo, kept once and named by its key; covers stay on the cards',async()=>{
+ const s=M.empty(),disk=new Map(),a=await bring(s,await zipOf(sharedCards()),disk,{folderName:'해부'});assert.equal(a.r.added.length,1);assert.equal(s.cards.length,3);assert.equal(s.folders[0].name,'해부');assert.equal(s.decks[0].folderId,s.folders[0].id);
+ const key=Object.keys(s.media)[0];assert.deepEqual(Object.values(s.media),[{cold:true}]);for(const c of s.cards){assert.deepEqual(c.frontMedia,[key]);assert.equal(c.type,'mcq');assert.equal(M.photoMasks(c).filter(m=>m.kind==='ask').length,1)}M.validate(s);
+ const b=await bring(s,new File([JSON.stringify({mediaLibrary:{hand:'data:image/png;base64,'+tinyPng.toString('base64')},cards:sharedCards()})],'상지.json'),disk);assert.equal(b.r.added.length,0);assert.equal(Object.keys(s.media).length,1);assert.equal(s.cards.length,6);
+ // one card leaves: the photo stays for the others; the last one leaves: it goes
+ M.purge(s,[M.trashItems(s,[{kind:'card',id:s.cards[0].id}]).id]);assert.equal(Object.keys(s.media).length,1);M.purge(s,[M.trashItems(s,s.decks.map(d=>({kind:'deck',id:d.id}))).id]);assert.equal(Object.keys(s.media).length,0);
+ // the server gets the cold photo's data from the device
+ const s2=M.empty();await bring(s2,await zipOf(sharedCards()),disk);const enc=await encode(s2,{load:async ks=>new Map(ks.map(k=>[k,disk.get(k)]))});assert.equal(Object.keys(enc.manifest.media).length,1)});
+test('묶음: 출처별 나누기, 내보낸 ZIP은 그대로 돌아온다, 사진 없이 고치면 사진과 칸이 남는다',async()=>{
+ const P=await import('../public/v2/pack.mjs'),s=M.empty(),disk=new Map(),{p}=await bring(s,await zipOf(sharedCards()),disk);assert.deepEqual(P.bySource(p).map(g=>[g.name,g.at.length]),[['상지',2],['하지',1]]);
+ const named={...s,media:Object.fromEntries(Object.keys(s.media).map(k=>[k,{data:k}]))},zip=await P.writePack([{name:'상지',cards:M.exportCards(named,s.cards.map(c=>c.id))}],async ks=>new Map(ks.map(k=>[k,disk.get(k)])));
+ const back=await P.readPack(new File([zip],'나감.zip')),r=await P.storePhotos(back,async k=>!disk.has(k));assert.equal(r.added.length,0);assert.equal(back.groups[0].name,'상지');assert.equal(P.bySource(back),null);
+ const read=M.parseImportJSON({cards:back.keyed(r.keys)});assert.deepEqual(M.matchImport(s,s.decks[0].id,read.cards,read.written).map(x=>x.status),['same','same','same']);
+ const c=s.cards[1],fix=M.parseImportJSON([{id:c.id,note:'새 제목'}],{known:M.deckCardFinder(s,c.deckId)}),plan=M.matchImport(s,c.deckId,fix.cards,fix.written);assert.equal(plan[0].status,'edit');assert.equal(plan[0].card.note,'새 제목');assert.deepEqual(plan[0].card.masks,c.masks);assert.deepEqual(plan[0].card.frontMedia,c.frontMedia)});
+test('묶음: a fault names its cards and nothing is taken; unsafe or broken ZIPs are refused',async()=>{
+ const {readPack}=await import('../public/v2/pack.mjs'),no=async(f,re)=>assert.rejects(async()=>readPack(await f),re),edit=fn=>{const c=sharedCards();fn(c[1]);return c};
+ await no(zipOf(edit(c=>c.frontMedia[0].ref='없음')),/2번 카드 \(구조 2\).*없음/);await no(zipOf(sharedCards(),{hand:'media/other.png'}),/ZIP에 없는 사진.*1번 카드/);await no(zipOf(edit(c=>c.frontMedia[0].masks[0].x=.95)),/2번 카드 \(구조 2\).*사진 밖/);await no(zipOf(edit(c=>c.correctIndices=[3])),/2번 카드 \(구조 2\).*정답 번호/);
+ await no(zipOf(sharedCards(),{hand:'../hand.png'}),/경로/);await no(zipOf(sharedCards(),undefined,[['../x.png','x']]),/경로/);await no(zipOf(sharedCards(),undefined,[['/etc/x.png','x']]),/경로/);const z=await zipOf(sharedCards());await no(new File([z.slice(0,z.size-40)],'a.zip'),/깨졌/);
+ assert.equal(await readPack(new File(['[{"front":"a","back":"b"}]'],'a.json')),null);assert.equal(await readPack(new File(['a,b'],'a.csv')),null)});
+test('가림 칸: covered until answered, then only the asked box outline; the picture tells no name',async()=>{
+ const {coverSvg}=await import('../public/v2/masks.mjs'),d='data:image/png;base64,'+tinyPng.toString('base64'),masks=[box(.1,'ask',{hint:'신경'}),box(.4,'hide',{num:'2'})],shut=coverSvg(d,{masks}),open=coverSvg(d,{masks,open:true});
+ assert.match(shut,/신경/);assert.equal((shut.match(/<rect/g)||[]).length>(open.match(/<rect/g)||[]).length,true);assert.doesNotMatch(open,/신경/);assert.match(open,/rgb\(220,0,0\)/)});
+test('photos: keep tells what is new, a full device is an error, drop gives them back (2026-12-27)',async()=>{
+ const {makePhotos}=await import('../public/v2/photos.mjs'),disk=new Map(),p=makePhotos();let full=false;p.attachDisk({read:async()=>new Map(),write:async(k,v)=>{if(full)throw Object.assign(Error('no room'),{name:'QuotaExceededError'});disk.set(k,v)},remove:async ks=>ks.forEach(k=>disk.delete(k))});
+ assert.equal(await p.keep('a',{data:'x'}),true);assert.equal(await p.keep('a',{data:'x'}),false);full=true;await assert.rejects(()=>p.keep('b',{data:'y'}),{name:'QuotaExceededError'});assert.equal(p.onDisk.has('b'),false);await p.drop(['a']);assert.equal(disk.size,0);assert.equal(p.onDisk.has('a'),false)});

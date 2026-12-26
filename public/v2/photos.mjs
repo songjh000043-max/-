@@ -29,6 +29,9 @@ export function makePhotos({budget=PHONE?90e6:260e6,lanes=12}={}){
   let at=0,err=null,row=0;await Promise.all(Array.from({length:Math.min(lanes,far.length)},async()=>{while(at<far.length&&row<STOP&&go()){const k=far[at++];try{const v=await one(k);await save(k,v);row=0;take(k,v)}catch(e){err=e;row++;failed.set(k,Date.now())}}}));
   if(strict&&out.size<all){const n=all-out.size,e=Error(typeof navigator!=='undefined'&&navigator.onLine===false?'사진 '+n+'장을 아직 받지 않았어요. 인터넷에 연결한 뒤 다시 해 주세요.':/quota|resource-exhausted/i.test(String(err?.code)+err?.message)?'오늘 무료 사용량을 다 써서 사진 '+n+'장을 받지 못했어요. 오후 5시쯤부터 다시 돼요.':'사진 '+n+'장을 받지 못했어요. 잠시 뒤 다시 해 주세요.');e.cause=err;e.code=err?.code||(err?.message==='offline'?'unavailable':undefined); /* a dropped line is tried again by the sync itself (account.mjs) */e.missing=[...new Set(keys)].filter(k=>!out.has(k));throw e}
   return out}
+ // a 묶음 (pack.mjs) puts its photos here before its cards: a fault (no room) is told, not swallowed. → true: this device did not have it
+ async function keep(k,v){await disk?.ready;if(onDisk.has(k))return false;if(!disk){put(k,v);return true}await disk.write(k,v);onDisk.add(k);return true}
+ async function drop(keys){for(const k of keys){cache.has(k)&&(used-=size(cache.get(k)),cache.delete(k))}if(disk?.remove)await disk.remove(keys);for(const k of keys)onDisk.delete(k)}
  // onto this device only (a deck that was opened): nothing is held in memory
  async function download(keys,{go=()=>true,onProgress=null}={}){await disk?.ready;const need=[...new Set(keys)].filter(k=>!onDisk.has(k));let at=0,got=0,row=0;
   await Promise.all(Array.from({length:Math.min(lanes,need.length)},async()=>{while(at<need.length&&row<STOP&&go()){const k=need[at++];try{await save(k,touch(k)||await one(k));if(disk&&!onDisk.has(k))throw Error('not kept');got++;row=0}catch{row++}onProgress?.({done:got,total:need.length})}}));return{got,lost:need.length-got}}
@@ -38,7 +41,7 @@ export function makePhotos({budget=PHONE?90e6:260e6,lanes=12}={}){
  // a photo something on screen needs: asked for together, told to listeners when it is there (data) or cannot be had (null)
  function want(k){if(Date.now()-(failed.get(k)||0)<8000)return false;wanted.add(k);waiting.add(k);if(!flush)flush=setTimeout(async()=>{flush=0;const keys=[...wanted];wanted.clear();const got=await load(keys,{strict:false}).catch(()=>new Map()); /* each one is told as it arrives (take) */for(const k of keys)if(waiting.has(k)){const v=got.get(k)||null;if(!v&&!failed.has(k))failed.set(k,Date.now());tell(k,v)}},0);return true}
  function retry(){const keys=[...failed.keys()];failed.clear();keys.forEach(want)}
- return{get:k=>touch(k)?.data,has:k=>cache.has(k),put,load,fill,download,want,retry,source,listed,isMissing:k=>failed.has(k),
-  forget(){sources.clear()} /* another account: what could not be had is asked for again when its list is known */,attachDisk(d){disk=d},get ready(){return Promise.resolve(disk?.ready)}, /* it is known which photos this device has */onDisk,hear(f){hears.add(f);return()=>hears.delete(f)},get used(){return used},get room(){return 1-used/budget}}
+ return{keep,drop,get:k=>touch(k)?.data,has:k=>cache.has(k),put,load,fill,download,want,retry,source,listed,isMissing:k=>failed.has(k),
+  forget(){sources.clear()} /* another account: what could not be had is asked for again when its list is known */,attachDisk(d){disk=d},get ready(){return Promise.resolve(disk?.ready)}, /* it is known which photos this device has */onDisk,hear(f){hears.add(f);return()=>hears.delete(f)},get stored(){let n=0;for(const refs of Object.values(sources.get('mine')?.media||{}))for(const r of refs)n+=r.size||0;return n}, /* bytes this account's photos take on the server */get used(){return used},get room(){return 1-used/budget}}
 }
 export const photos=makePhotos();
