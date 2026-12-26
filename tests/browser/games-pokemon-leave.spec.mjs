@@ -15,6 +15,7 @@ for (let s = db.story.stages[0]; s; s = stage(s.nextStageId)) chain.push(s.id);
 const before = (id) => chain.slice(0, chain.indexOf(id));
 const [TOWN, DOOR, MEADOW, WORKS, ROAD, FOREST, ETERNA] = ['ch03_floaroma_town', 'ch03_windworks_gate', 'side_floaroma_meadow',
   'ch03_valley_windworks', 'rt_route_205', 'ch04_eterna_forest', 'ch04_eterna_gym'];
+const NORTH = 'rt_route_205_north'; // 영원의숲과 영원시티 사이의 205번도로. ROAD는 숲 남쪽이다
 const READ = { dialogueIdx: 100, trainerIdx: 0, afterDialogueIdx: 0, wildSteps: 100 };
 const HUB = { ...READ, afterDialogueIdx: 100, trainerIdx: 100, bossDone: true, rivalDone: true, wildBossDone: true, rewardClaimed: true };
 
@@ -63,7 +64,7 @@ test('이야기 순서: 마을 → 발전소 앞 → 꽃밭 → 발전소 → 20
   play(early);
   expect(early.completedStages).toContain(ROAD);
   expect(gate(early, FOREST).unlocked).toBe(false);
-  expect(guide(early)).toBe('205번도로 동쪽 골짜기발전소 앞으로 가서 문을 지키는 조무래기를 이기세요');
+  expect(guide(early)).toMatch(/^205번도로( 남쪽)? 동쪽 골짜기발전소 앞으로 가서 문을 지키는 조무래기를 이기세요$/);
   for (const run of [rs, early]) {
     go(run, DOOR);
     expect(gate(run, ROAD)).toMatchObject({ unlocked: true, isStoryNext: false });
@@ -80,10 +81,11 @@ test('이야기 순서: 마을 → 발전소 앞 → 꽃밭 → 발전소 → 20
   }
   expect(gate(early, FOREST)).toMatchObject({ unlocked: true, isStoryNext: true });
   expect(gate(rs, FOREST)).toMatchObject({ unlocked: false, lockReasonKo: '길목에서 트레이너들이 기다리고 있어요. 모두 이기면 지나갈 수 있어요' });
-  expect(guide(rs)).toBe('205번도로의 트레이너를 모두 이기고 북쪽 영원의숲으로 가세요 · 트레이너 0/5');
+  expect(guide(rs)).toBe('205번도로 남쪽의 트레이너를 모두 이기고 북쪽 영원의숲으로 가세요 · 트레이너 0/4');
   play(rs);
   go(rs, FOREST);
   play(rs);
+  go(rs, NORTH);
   go(rs, ETERNA);
 });
 
@@ -91,13 +93,16 @@ test('영원의숲을 거치지 않는 길은 풀베기가 있어야 양쪽에�
   const lock = '나무가 길을 막고 있어요. 풀베기를 얻으면 영원의숲을 거치지 않고 지나갈 수 있어요';
   // Been to both ends, story far ahead, move missing: still shut (the forest is the way round).
   const without = save('ch05_hearthome_intro', ROAD, { hms: ['rock-smash'] });
-  expect(gate(without, ETERNA)).toMatchObject({ unlocked: false, lockReasonKo: lock });
+  expect(gate(without, NORTH)).toMatchObject({ unlocked: false, lockReasonKo: lock });
   expect(gate(without, FOREST).unlocked).toBe(true);
   const back = save('ch05_hearthome_intro', ETERNA, { hms: ['rock-smash'] });
+  go(back, NORTH);
+  expect(gate(back, FOREST).unlocked).toBe(true);
   expect(gate(back, ROAD)).toMatchObject({ unlocked: false, lockReasonKo: lock });
   const rs = save('ch04_galactic_eterna', ETERNA);
-  expect(story.travelThroughGate(db, w, rs, ROAD)).toMatchObject({ ok: true, hmPass: { hm: 'cut', textKo: '풀베기로 205번도로와 영원시티 사이의 나무를 베었다!' } });
-  expect(story.travelThroughGate(db, w, rs, ETERNA)).toMatchObject({ ok: true, hmPass: null });
+  expect(story.travelThroughGate(db, w, rs, NORTH)).toMatchObject({ ok: true, hmPass: null });
+  expect(story.travelThroughGate(db, w, rs, ROAD)).toMatchObject({ ok: true, hmPass: { hm: 'cut', textKo: '풀베기로 205번도로 남쪽과 북쪽 사이의 나무를 베었다!' } });
+  expect(story.travelThroughGate(db, w, rs, NORTH)).toMatchObject({ ok: true, hmPass: null });
 });
 
 /** Every place of the main story outside gyms and the League where a battle waits (after the Champion there is no fixed next place). */
@@ -135,7 +140,8 @@ test('본편 배틀 사이 어디서든 걸어 나갔다가 돌아오면 다음 
       // (A road with trainers of its own left speaks of those first.)
       if (rs.completedStages.includes(out.to)) expect(guide(rs), name).toMatch(s.id === 'ch09_iron_island' ? /강철섬행 배를 타세요$/ : /돌아가 .*요( · \d+\/\d+)?$/);
       for (let i = 0; i < 20 && rs.stageId !== s.id; i += 1) {
-        const next = gate(rs, s.id) || story.getStageGates(db, w, rs).find((g) => g.isStoryNext);
+        // (From Oreburgh the slope up to Route 207 stays shut until the story has come down it: round by the Cycling Road.)
+        const next = [gate(rs, s.id), story.getStageGates(db, w, rs).find((g) => g.isStoryNext)].find((g) => g?.unlocked);
         expect(next?.unlocked, `${name} 돌아가기 ${rs.stageId}`).toBe(true);
         go(rs, next.to);
       }
@@ -147,7 +153,7 @@ test('본편 배틀 사이 어디서든 걸어 나갔다가 돌아오면 다음 
         expect(guide(rs), name).toMatch(/돌아가 /);
         for (let i = 0; i < 20 && (rs.currentFlyId || rs.stageId !== s.id); i += 1) {
           // Someone in the way speaks first (Cyrus inside Mt. Coronet).
-          if (!rs.currentFlyId && rs.stageId === 'rt_mt_coronet_1f') until(rs, (now0) => now0.phase !== 'dialogue');
+          if (!rs.currentFlyId && stage(rs.stageId).passage) until(rs, (now0) => now0.phase !== 'dialogue');
           const from = rs.currentFlyId ? story.flyHubStage(db, w, rs).id : rs.stageId;
           go(rs, story.getStageGates(db, w, rs, from).find((g) => g.isStoryNext).to);
         }
@@ -267,7 +273,7 @@ test('예전 저장(rev 7): 발전소·205번도로·숲·그 너머 어디서�
   goesOn(old(WORKS, { dialogueIdx: 1, trainerIdx: 2 }, { stageId: ROAD }), 'road before');
   const after = old(WORKS, { dialogueIdx: 1, trainerIdx: 2 }, { stageId: ROAD, completedStages: [...before(WORKS).filter((x) => x !== DOOR && x !== MEADOW), WORKS] });
   expect(now(after).lines).toBeUndefined();
-  expect(guide(after)).toBe('205번도로의 트레이너를 모두 이기고 북쪽 영원의숲으로 가세요 · 트레이너 2/5');
+  expect(guide(after)).toBe('205번도로 남쪽의 트레이너를 모두 이기고 북쪽 영원의숲으로 가세요 · 트레이너 2/4');
   goesOn(after, 'road after');
   const straight = old(WORKS, { ...HUB }, { completedStages: [...before(WORKS).filter((x) => x !== DOOR && x !== MEADOW), WORKS] });
   expect(straight.stageProgressMemo[ROAD]).toMatchObject({ dialogueIdx: 100 });
@@ -283,7 +289,7 @@ test('예전 저장(rev 7): 발전소·205번도로·숲·그 너머 어디서�
   // The two trainers nobody fought are still there, and hold nobody.
   expect(far.stageProgressMemo[ROAD]).toMatchObject({ trainerIdx: 3 });
   const road = Object.assign(far, { stageId: ROAD, stageProgress: far.stageProgressMemo[ROAD] });
-  expect(story.getStageGates(db, w, road).every((g) => g.unlocked)).toBe(true);
+  expect(story.getStageGates(db, w, road).filter((g) => !g.unlocked).map((g) => g.to)).toEqual(['rt_fuego_ironworks']); // across the water, no Surf yet
   expect(guide(road)).not.toContain('트레이너');
 
   // Already in the meadow as it was: a finished place, nothing to fight.
@@ -387,6 +393,12 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     await ui.travel('ch03_jubilife_galactic');
     expect((await ui.region()).stageProgress.trainerIdx).toBe(1);
     await ui.press(did('ch03_jubilife_galactic'));
+    await ui.travel('ch03_route_204_south');
+    await ui.press(did('ch03_route_204_south'));
+    await shot('b0-204-south');
+    await ui.travel('rt_ravaged_path');
+    await ui.press((rs) => rs.stageProgress.dialogueIdx >= stage('rt_ravaged_path').dialogues.length);
+    await shot('b0-path');
     await ui.travel('ch03_route_204');
     await ui.press(did('ch03_route_204'));
     await shot('b1-204');
@@ -402,7 +414,8 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     await ui.travel(ROAD);
     await ui.press((rs) => rs.stageProgress.dialogueIdx >= 3, 'c1');
     await expect(ui.gate(FOREST)).toBeDisabled();
-    await expect(ui.gate(ETERNA)).toBeDisabled();
+    await expect(ui.gate(NORTH)).toBeDisabled();
+    await expect(ui.gate('rt_fuego_ironworks')).toBeDisabled();
     await expect(page.locator('[data-pk-facility="center"], [data-pk-facility="flower"]')).toHaveCount(0);
     await shot('c2-205');
     await ui.travel(DOOR);
@@ -451,14 +464,17 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     await ui.travel(FOREST);
     await ui.press(did(FOREST));
     await shot('h1-forest');
+    await ui.travel(NORTH);
+    await expect(ui.gate(ROAD)).toBeDisabled();
+    await shot('h2-205-north');
     await ui.travel(ETERNA);
     await ui.press((rs) => rs.stageProgress.dialogueIdx >= stage(ETERNA).visits[0].at);
-    await expect(ui.gate(ROAD)).toBeDisabled();
+    await expect(ui.gate(NORTH)).toBeEnabled();
     await shot('i1-eterna');
-    await ui.show(save('ch04_galactic_eterna', ETERNA));
-    await shot('i2-eterna-cut');
+    await ui.show(save('ch04_galactic_eterna', NORTH, { stageProgressMemo: { [ROAD]: { ...HUB } } }));
+    await shot('i2-205-cut');
     await ui.travel(ROAD);
-    await expect(page.locator('body')).toContainText('풀베기로 205번도로와 영원시티 사이의 나무를 베었다!');
+    await expect(page.locator('body')).toContainText('풀베기로 205번도로 남쪽과 북쪽 사이의 나무를 베었다!');
     await shot('i3-205-back');
     await ui.travel(TOWN);
     await shot('i4-town-back');
@@ -511,7 +527,7 @@ test('화면: 받은 도구는 한 줄로 말하고, 자리를 떠나면 남은 
   });
   await expect(line).toBeHidden();
   // What an arrival brings is still said there.
-  await ui.show(save('ch04_galactic_eterna', ETERNA));
+  await ui.show(save('ch04_galactic_eterna', NORTH));
   await ui.travel(ROAD);
   await expect(line).toContainText('나무를 베었다!');
 });
@@ -540,7 +556,8 @@ test('화면: 갤럭시단 장소마다 나가는 버튼이 하나의 모양으�
     const scenes = Object.fromEntries(Object.keys(s.scenes || {}).map((k) => [k, 99]));
     for (const trainerIdx of new Set([0, Math.max(0, n - 1), n])) {
       if (trainerIdx === n && !s.boss && !s.starterRival && !s.wildBoss) continue;
-      await ui.show(save(id, id, { stageProgress: { ...READ, dialogueIdx: 100, enteredAt: s.visits?.at(-1)?.at, trainerIdx, scenes }, stageProgressMemo: { [ROAD]: { ...READ } } }));
+      await ui.show(save(id, id, { stageProgress: { ...READ, dialogueIdx: 100, enteredAt: s.visits?.at(-1)?.at, trainerIdx, scenes },
+        stageProgressMemo: Object.fromEntries([ROAD, ...db.story.stages.filter((x) => x.passage).map((x) => x.id)].map((x) => [x, { ...READ }])) })); // walked through on the way here
       const back = page.locator('.pk-gate-btn.is-return').first();
       const name = `${id} ${trainerIdx}/${n}`;
       await expect(back, name).toBeEnabled();

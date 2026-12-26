@@ -22,7 +22,8 @@ const old = (stageId, stageProgress = {}, extra = {}) => normalizeRegionState({
   completedStages: chain.slice(0, chain.indexOf(stageId)).filter((id) => !NEW.includes(id)), ...extra,
 });
 const HOME = ['ch01_home_rest', 'ch01_home_farewell']; // rev 5
-const NEW = [...HOME, 'ch03_jubilife_galactic', 'ch06_veilstone_galactic', 'ch07_pastoria_galactic', 'ch08_celestic_town', 'pg_survival_rival'];
+const SPLIT = ['ch03_route_204_south', 'ch06_solaceon_ruins', 'ch07_route_214', 'ch11_route_216']; // rev 13: the four halves the story itself walks through
+const NEW = [...HOME, 'ch03_jubilife_galactic', 'ch06_veilstone_galactic', 'ch07_pastoria_galactic', 'ch08_celestic_town', 'pg_survival_rival', ...SPLIT];
 const team = (t) => t.party.map((p) => `${p.key}@${p.level}`).join(' ');
 const gate = (rs, to, from) => story.getStageGates(db, w, rs, from).find((g) => g.to === to);
 /** Plays a stage to its end without fighting: every step is a win. */
@@ -37,14 +38,14 @@ const play = (rs) => {
 };
 
 test('이야기 순서: 갤럭시단 장면이 원작 자리에 있고 예전 단계 이름은 모두 남아 있다', () => {
-  expect(chain.slice(7, 14)).toEqual(['ch02_jubilife', 'ch02_route_203', 'ch02_oreburgh_city', 'ch02_oreburgh_mine', 'ch02_oreburgh_gym', 'ch03_jubilife_galactic', 'ch03_route_204']);
+  expect(chain.slice(7, 15)).toEqual(['ch02_jubilife', 'ch02_route_203', 'ch02_oreburgh_city', 'ch02_oreburgh_mine', 'ch02_oreburgh_gym', 'ch03_jubilife_galactic', 'ch03_route_204_south', 'ch03_route_204']);
   for (const [a, b] of [['ch06_veilstone_gym', 'ch06_veilstone_galactic'], ['ch07_pastoria_gym', 'ch07_pastoria_galactic'], ['ch07_pastoria_galactic', 'ch08_celestic_town'],
-    ['ch08_celestic_town', 'ch08_celestic_ruins'], ['pg_stark_mountain', 'pg_survival_rival'], ['pg_survival_rival', 'pg_cynthia_rematch']]) expect(stage(a).nextStageId, a).toBe(b);
+    ['ch08_celestic_town', 'ch08_celestic_ruins'], ['ch06_solaceon_town', 'ch06_solaceon_ruins'], ['ch07_route_214', 'ch07_route_214_213'], ['ch11_route_216', 'ch11_route_216_217'], ['pg_stark_mountain', 'pg_survival_rival'], ['pg_survival_rival', 'pg_cynthia_rematch']]) expect(stage(a).nextStageId, a).toBe(b);
   for (const id of NEW) {
     expect(w.stageToMapId[id], id).toBeTruthy();
     expect(existsSync(new URL(`assets/${stage(id).bg}`, ROOT)), id).toBe(true);
   }
-  expect(db.story.stages).toHaveLength(88 + NEW.length + 3 + 5 + 3 + 4 + 1); // 219·220·221번도로 + 꽃향기마을, 신수마을 (rev 7), 골짜기발전소 앞 (rev 8), 미혹의동굴 등 다섯 곳 (rev 9), 사이클링로드 (rev 10)
+  expect(db.story.stages).toHaveLength(88 + NEW.length + 3 + 5 + 3 + 4 + 1 + 13); // 219·220·221번도로 + 꽃향기마을, 신수마을 (rev 7), 골짜기발전소 앞 (rev 8), 미혹의동굴 등 다섯 곳 (rev 9), 사이클링로드 (rev 10), 로스트타워와 지나가는 길 열두 곳 (rev 13)
   const city = stage('ch02_jubilife');
   expect(JSON.stringify(city)).not.toContain('갤럭시단');
   expect(city.trainers).toEqual([]);
@@ -120,16 +121,16 @@ test('게이트: 갤럭시단을 물리쳐야 다음 길이 열리고, 끝난 �
   expect(gate(at('ch02_jubilife', 'ch02_jubilife'), 'ch03_jubilife_galactic')).toBeUndefined();
   const back = at('ch02_oreburgh_gym', 'ch02_jubilife');
   expect(gate(back, 'ch03_jubilife_galactic')).toMatchObject({ unlocked: true, isStoryNext: true });
-  expect(gate(back, 'ch03_route_204')).toBeUndefined();
+  expect(gate(back, 'ch03_route_204_south')).toBeUndefined();
   const free = at('ch03_jubilife_galactic', 'ch02_jubilife');
   expect(gate(free, 'ch03_jubilife_galactic')).toBeUndefined();
-  expect(gate(free, 'ch03_route_204')).toMatchObject({ unlocked: true });
-  expect(gate(at('ch06_veilstone_gym', 'ch06_veilstone_gym'), 'ch07_route_214_213')).toMatchObject({ unlocked: false, lockReasonKo: '갤럭시단 창고에 다녀오면 열려요' });
-  expect(gate(at('ch06_veilstone_galactic', 'ch06_veilstone_gym'), 'ch07_route_214_213')).toMatchObject({ unlocked: true });
+  expect(gate(free, 'ch03_route_204_south')).toMatchObject({ unlocked: true });
+  expect(gate(at('ch06_veilstone_gym', 'ch06_veilstone_gym'), 'ch07_route_214')).toMatchObject({ unlocked: false, lockReasonKo: '갤럭시단 창고에 다녀오면 열려요' });
+  expect(gate(at('ch06_veilstone_galactic', 'ch06_veilstone_gym'), 'ch07_route_214')).toMatchObject({ unlocked: true });
   expect(gate(at('ch07_pastoria_rival', 'ch07_pastoria_rival'), 'ch07_pastoria_gym')).toMatchObject({ unlocked: true, isStoryNext: true });
   // Finished in the streets: the screen is the town's own, so its real exits stand there, not a door into the same town.
-  for (const [id, town, exits] of [['ch03_jubilife_galactic', 'ch02_jubilife', ['ch03_route_204', 'ch02_route_203', 'ch01_route_202', 'ch09_route_218_canalave']],
-    ['ch06_veilstone_galactic', 'ch06_veilstone_gym', ['ch07_route_214_213', 'ch12_galactic_cyrus', 'ch06_route_210_215']],
+  for (const [id, town, exits] of [['ch03_jubilife_galactic', 'ch02_jubilife', ['ch03_route_204_south', 'ch02_route_203', 'ch01_route_202', 'ch09_route_218_canalave']],
+    ['ch06_veilstone_galactic', 'ch06_veilstone_gym', ['ch07_route_214', 'ch12_galactic_cyrus', 'ch06_route_210_215']],
     ['ch07_pastoria_galactic', 'ch07_pastoria_gym', ['ch07_route_214_213', 'rt_route_212', 'side_great_marsh']]]) {
     const done = at(id, id);
     expect(story.getStageGates(db, w, done).map((g) => g.to), id).toEqual(exits);
@@ -141,7 +142,8 @@ test('게이트: 갤럭시단을 물리쳐야 다음 길이 열리고, 끝난 �
     busy.stageProgress = { dialogueIdx: 0, trainerIdx: 0 };
     expect(gate(busy, town), id).toMatchObject({ unlocked: true });
   }
-  expect(gate(at('ch07_pastoria_gym', 'ch06_route_210_215'), 'ch08_celestic_town')).toMatchObject({ unlocked: false });
+  expect(gate(at('ch07_pastoria_gym', 'rt_route_210'), 'rt_route_210_north')).toMatchObject({ unlocked: false });
+  expect(gate(at('ch07_pastoria_galactic', 'rt_route_210'), 'rt_route_210_north')).toMatchObject({ unlocked: true });
   expect(gate(at('pg_stark_mountain', 'bz_survival_area'), 'pg_survival_rival')).toMatchObject({ unlocked: true });
 });
 

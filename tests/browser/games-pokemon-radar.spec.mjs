@@ -111,20 +111,26 @@ test('대량발생하는 곳에서는 그 포켓몬이 열에 넷, 다른 날에
 });
 
 test('모험하기는 대량발생하는 곳으로 넷 중 셋이 이어지고, 다른 날에는 어디든 똑같다', () => {
-  const road = stage('ch05_route_206_207');
+  // Every outbreak of Platinum has a place of its own now; the rule is shown on Route 212, which has two patches of grass.
+  const road = structuredClone(stage('rt_route_212'));
+  const [north, south] = ['north', 'south'];
+  const other = stage('ch02_route_203');
   const rs = save(road.id);
   const real = Date.now;
   try {
     setClockHour(12);
-    const there = () => shares(() => drawWild(db, road, rs).spot.id);
-    for (const spot of ['r206', 'r207']) {
-      const day = Array.from({ length: 80 }, (_, i) => NOON + i * DAY).find((t) => ((s) => s.stage.id === road.id && s.spot === spot)(swarmToday(db, rs, t)));
+    const own = { ...db, story: { ...db.story, stages: [road, other] } };
+    const there = () => shares(() => drawWild(own, road, rs).spot.id);
+    const days = Array.from({ length: 8 }, (_, i) => NOON + i * DAY);
+    for (const spot of [north, south]) {
+      road.encounters.swarms = [{ key: '104', spot, pool: [{ key: '104', minLv: 20, maxLv: 21, rate: 40 }] }];
+      const day = days.find((t) => swarmToday(own, rs, t).stage.id === road.id);
       Date.now = () => day;
       expect(Math.abs(there()[spot] - 75), spot).toBeLessThan(6);
     }
-    const quiet = Array.from({ length: 80 }, (_, i) => NOON + i * DAY).find((t) => swarmToday(db, rs, t).stage.id !== road.id);
+    const quiet = days.find((t) => swarmToday(own, rs, t).stage.id !== road.id);
     Date.now = () => quiet;
-    expect(Math.abs(there().r206 - 50)).toBeLessThan(6);
+    expect(Math.abs(there()[north] - 50)).toBeLessThan(6);
   } finally {
     Date.now = real;
   }
@@ -141,10 +147,11 @@ test('포켓트레: 세게 흔들리는 풀숲에만 숨은 종이 있고, 동�
   expect([soft[29], soft[32]]).toEqual([undefined, undefined]);
   for (const id of ['ch02_oreburgh_mine', 'rt_mt_coronet_1f', 'ch16_route_223', 'ev_rotom']) expect(radarSpots(db, stage(id), save(id)), id).toEqual([]);
   // Two roads in one place: that of the chain, else the player is asked.
-  const two = save('ch05_route_206_207');
-  expect(radarSpot(db, stage('ch05_route_206_207'), two)).toBeNull();
-  two.radar = { stageId: 'ch05_route_206_207', spot: 'r207' };
-  expect(radarSpot(db, stage('ch05_route_206_207'), two).id).toBe('r207');
+  const two = save('rt_route_212');
+  expect(radarSpot(db, stage('rt_route_212'), two)).toBeNull();
+  two.radar = { stageId: 'rt_route_212', spot: 'south' };
+  expect(radarSpot(db, stage('rt_route_212'), two).id).toBe('south');
+  for (const id of ['rt_route_206', 'ch05_route_206_207']) expect(radarSpot(db, stage(id), save(id)).id, id).toBe('main'); // one road, nothing to choose
   for (const s of db.story.stages) for (const pool of Object.values(s.encounters?.radar || {})) for (const r of pool) expect(db.pokedex.species[r.key], `${s.id} ${r.key}`).toBeTruthy();
 });
 

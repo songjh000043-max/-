@@ -114,7 +114,7 @@ test('선택 승부 상대: 배틀을 시작할 수 있고, 도구·기술·그�
     const battle = createBattle(db, { kind: 'trainer', regionState: { party: [createMon(db, '387', 50)] }, enemyTrainer: t });
     expect(teamOf({ party: battle.enemySide.team }), at).toBe(teamOf(t));
   }
-  expect(seen.size).toBe(232);
+  expect(seen.size).toBe(229); // 232, five of the Lost Tower and the ruins now the story's own, two of the roads met by choice (rev 13)
   expect(lines.filter((x) => !x)).toEqual([]);
   expect(lines.filter((x, i) => lines.indexOf(x) !== i)).toEqual([]);
   const told = new Set(db.story.stages.flatMap((s) => (s.trainers || []).flatMap((t) => [t.intro, t.outro, t.rematchLineKo])));
@@ -124,12 +124,13 @@ test('선택 승부 상대: 배틀을 시작할 수 있고, 도구·기술·그�
 test('만나는 조건: 비전기술·시각·요일·차례·자리', () => {
   setClockHour(12);
   const at = (rs, id = rs.stageId) => ids(T.waitingTrainers(db, rs, { stage: stage(id) }, THURSDAY));
-  const pass = save('ch02_route_203', { hms: [] });
-  expect(at(pass)).toEqual(['camper_curtis']);
+  const pass = save('rt_oreburgh_gate', { hms: [] });
+  expect(at(pass)).toEqual(['camper_curtis', 'picnicker_diana']);
   pass.hms = ['rock-smash'];
-  expect(at(pass)).toEqual(['camper_curtis']);
+  expect(at(pass)).toEqual(['camper_curtis', 'picnicker_diana']);
   pass.hms = ['rock-smash', 'strength'];
-  expect(at(pass)).toEqual(['camper_curtis', 'veteran_grant']);
+  expect(at(pass)).toEqual(['camper_curtis', 'picnicker_diana', 'veteran_grant']);
+  expect(at(save('ch02_route_203'))).toEqual([]); // nobody of the cave stands on the road before it
   // Joggers run in the morning, policemen walk at night.
   const road = save('ch06_route_209');
   expect(at(road)).not.toContain('jogger_raul');
@@ -137,9 +138,11 @@ test('만나는 조건: 비전기술·시각·요일·차례·자리', () => {
   expect(at(road)).toContain('jogger_raul');
   setClockHour(10);
   expect(at(road)).not.toContain('jogger_raul');
-  const mansion = save('rt_route_212');
-  expect(at(mansion)).not.toContain('policeman_bobby');
-  for (const hour of [18, 23, 0, 5]) { setClockHour(hour); expect(at(mansion), String(hour)).toContain('policeman_bobby'); }
+  const night = save('rt_route_212');
+  expect(at(night)).not.toContain('policeman_bobby');
+  for (const hour of [18, 23, 0, 5]) { setClockHour(hour); expect(at(night), String(hour)).toContain('policeman_bobby'); }
+  const mansion = save('rt_pokemon_mansion');
+  expect(at(night).filter((x) => at(mansion).includes(x))).toEqual([]);
   // The maids one after the other, their master last.
   const maids = ['maid_belinda', 'maid_sophie', 'maid_emily', 'maid_elena', 'maid_clare'];
   for (const id of maids) {
@@ -149,7 +152,7 @@ test('만나는 조건: 비전기술·시각·요일·차례·자리', () => {
   expect(at(mansion)).toEqual(expect.arrayContaining(['rich_boy_liam', 'lady_celeste']));
   // Five tables a day, all nine pairs within two days.
   setClockHour(12);
-  const lake = save('ch07_route_214_213');
+  const lake = save('rt_valor_lakefront');
   const guests = (now) => ids(T.waitingTrainers(db, lake, { stage: stage(lake.stageId) }, now)).filter((id) => extra(id).seatOf);
   expect(guests(THURSDAY)).toHaveLength(5);
   expect(new Set([...guests(THURSDAY), ...guests(THURSDAY + DAY)]).size).toBe(9);
@@ -177,13 +180,13 @@ test('이겨도 이야기는 그대로: id로 남고, 다시 겨룰 수 있고, 
   const now = story.getStageProgressSummary(db, rs);
   expect(journeyGuide(db, rs, now)).toContain('트레이너 2/3');
   const [first] = T.waitingTrainers(db, rs, { stage: stage(id) });
-  expect(count(rs)).toBe(4);
+  expect(count(rs)).toBe(3);
   const res = win(rs, T.meetOptions(db, rs, first.trainer, first.place));
   expect(res).toMatchObject({ ok: true, rematch: true, stageCompleted: false });
   expect(rs.trainerWins).toEqual({ [first.trainer.id]: 0 });
   expect(JSON.stringify([rs.stageProgress, rs.completedStages, rs.metTrainers])).toBe(was);
   expect(rs.repelRemaining).toBe(1); // the spray lasts for so many trainers, whoever they are
-  expect(count(rs)).toBe(3);
+  expect(count(rs)).toBe(2);
   expect(ids(T.beatenTrainers(db, rs, { stage: stage(id) }))).toEqual([first.trainer.id]);
 
   const cleared = normalizeRegionState({ ...save(id), trainerWins: rs.trainerWins });
@@ -250,7 +253,7 @@ test('배틀서처: 원작 다섯 단계와 조건, 단계에 맞는 팀', () =>
 });
 
 test('배틀서처: 이긴 사람이 절반 확률로 다시 겨루려 하고, 이기거나 그곳을 떠나면 가라앉는다', () => {
-  const id = 'ch03_route_204';
+  const id = 'ch07_route_214';
   const people = stage(id).trainers;
   const rs = save(id);
   expect([rs.seeker, T.seekerReady(rs)]).toEqual([null, []]);
@@ -272,7 +275,7 @@ test('배틀서처: 이긴 사람이 절반 확률로 다시 겨루려 하고, �
   const loaded = normalizeRegionState(structuredClone(rs));
   T.dropSeekerElsewhere(loaded);
   expect(T.seekerReady(loaded)).toEqual([people[1].id]);
-  loaded.stageId = 'ch03_ravaged_path';
+  loaded.stageId = 'rt_maniac_tunnel'; // even the cave right beside it
   expect(T.seekerReady(loaded)).toEqual([]);
   T.dropSeekerElsewhere(loaded);
   expect(loaded.seeker).toBeNull();
@@ -338,16 +341,16 @@ test('포켓몬리그 다시 도전: 다섯 번 연속, 하드마운틴 뒤에�
 test('스피드 모드: 선택 승부를 이어 싸워도 이야기 순번은 그대로다', async () => {
   const id = 'ch05_route_206_207';
   const rs = save(id, { completedStages: before(id), stageProgress: { dialogueIdx: 100, trainerIdx: 2, wildSteps: 0, wildNeed: 3 }, metTrainers: { [id]: [0, 1] } });
-  const t = extra('hiker_theodore');
+  const t = extra('camper_anthony');
   const opts = T.meetOptions(db, rs, t, stage(id));
   const battle = createBattle(db, { ...opts, regionState: rs });
   battle.meet = opts.meet;
   let points = 1;
-  for (let i = 0; i < 20 && rs.trainerWins.hiker_theodore == null; i += 1) {
+  for (let i = 0; i < 20 && rs.trainerWins.camper_anthony == null; i += 1) {
     points = 1;
     await runSpeedMode(db, rs, { points: { balance: () => points, spend: (n) => { points -= n; return true; } } }, { budget: 1, world: db.world });
   }
-  expect(rs.trainerWins).toEqual({ hiker_theodore: 0 });
+  expect(rs.trainerWins).toEqual({ camper_anthony: 0 });
   expect(rs.stageProgress.trainerIdx).toBe(2);
 });
 
@@ -435,27 +438,27 @@ test('화면: 이야기 승부가 남은 길에서 더 만나고, 이기면 배�
     Object.assign(rs.stageProgress, { trainerIdx: 3, afterDialogueIdx: 100, rewardClaimed: true });
     await window.__pkDebug.setState(s);
   }, id);
-  await expect(adventure(page)).toHaveText(/^모험하기\s*트레이너 4명 더 있음$/);
+  await expect(adventure(page)).toHaveText(/^모험하기\s*트레이너 3명 더 있음$/);
   await dice(page, 0.1, 0.5);
   await adventure(page).click();
   await closeResult(page);
-  await expect(adventure(page)).toContainText('트레이너 3명 더 있음');
+  await expect(adventure(page)).toContainText('트레이너 2명 더 있음');
   const won = await state(page);
-  expect(won.trainerWins).toEqual({ hiker_theodore: 0 });
+  expect(won.trainerWins).toEqual({ camper_anthony: 0 });
   expect(won.stageProgress.trainerIdx).toBe(3);
   // Nobody asks for another battle by themselves.
   await expect(page.locator('.pk-road-trainers button:visible')).toHaveCount(0);
   await roll(page, 0.2);
   await openPlace(page, 'vs-seeker');
-  await expect(seekWindow(page).locator('[data-pk-mark="ready"]')).toHaveCount(4); // the three of the story and the hiker
-  await expect(seekWindow(page).locator('[data-pk-mark="new"]:enabled')).toHaveCount(3);
+  await expect(seekWindow(page).locator('[data-pk-mark="ready"]')).toHaveCount(4); // the three of the story and the one just beaten
+  await expect(seekWindow(page).locator('[data-pk-mark="new"]:enabled')).toHaveCount(2);
   await expect(seekWindow(page).locator('[data-pk-mark="new"]:disabled')).toHaveCount(0);
   await seekWindow(page).locator('[data-pk-close], .pk-modal-close').first().click();
-  await page.locator('[data-pk-trainer-idx="hiker_theodore"]').click();
+  await page.locator('[data-pk-trainer-idx="camper_anthony"]').click();
   await closeResult(page);
   await expect(page.locator('.pk-road-trainers button:visible')).toHaveCount(3);
   expect((await state(page)).seeker.ready).toHaveLength(3);
-  await expect(adventure(page)).toContainText('트레이너 3명 더 있음');
+  await expect(adventure(page)).toContainText('트레이너 2명 더 있음');
   expect(errors).toEqual([]);
 });
 
@@ -554,7 +557,7 @@ for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]])
   test(`화면: 배틀서처 창과 길의 단추가 폭에 맞는다 (${width})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const id = 'ch05_route_206_207';
-    await mountGame(page, save(id, { trainerWins: { hiker_theodore: 0 } }));
+    await mountGame(page, save(id, { trainerWins: { camper_anthony: 0 } }));
     const shot = (name) => (process.env.PK_SHOTS_DIR ? page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/seeker-${name}-${width}.png` }) : null);
     let n = 0;
     await page.evaluate(() => { let i = 0; Math.random = () => ((i += 1) % 2 ? 0.2 : 0.8); });

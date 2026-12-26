@@ -51,11 +51,11 @@ test('모습 정하기: 암수·플레이트는 그 포켓몬에서, 나머지�
     .toEqual(['서쪽바다', '?', '슈레도롱', '히트로토무', '', '']);
 });
 
-test('깝질무·트리토돈: 214번도로 남쪽 바다와 들판시티·212·224번도로는 동쪽바다, 나머지는 서쪽바다', () => {
+test('깝질무·트리토돈: 213번도로 바다와 들판시티·212·224번도로는 동쪽바다, 나머지는 서쪽바다', () => {
   const seas = {};
   for (const place of [...db.story.stages, ...db.world.towns]) for (const e of place.encounters?.pool || []) if (['422', '423'].includes(e.key)) (seas[(e.looks || ['']).join()] ??= new Set()).add(place.id);
   expect([...seas.east].sort()).toEqual(['bz_route_224', 'ch07_route_214_213', 'pastoria', 'rt_route_212']);
-  expect([...seas['']].sort()).toEqual(['canalave', 'ch03_windworks_gate', 'ch09_route_218_canalave', 'rt_route_205']);
+  expect([...seas['']].sort()).toEqual(['canalave', 'ch03_windworks_gate', 'ch09_route_218_canalave', 'rt_fuego_ironworks', 'rt_route_205']);
   const rs = save({ hms: ['surf'] });
   let met = null;
   for (let i = 0; i < 400 && met?.key !== '422'; i += 1) met = drawWild(db, stage('rt_route_212'), rs, { spotId: 'south' }).mon;
@@ -64,13 +64,13 @@ test('깝질무·트리토돈: 214번도로 남쪽 바다와 들판시티·212·
 
 test('안농: 막다른 방 20글자, 안쪽 방 FRIEND, 글자 26개를 다 만나야 매니아 터널 끝 방의 !와 ?', () => {
   const rs = save();
-  const route = stage('ch07_route_214_213');
+  const [route, ruins] = [stage('rt_maniac_tunnel'), stage('ch06_solaceon_ruins')];
   const room = () => wildSpots(db, route, rs).find((s) => s.id === 'maniac_room');
   expect(room()).toMatchObject({ open: false });
   expect(drawWild(db, route, rs, { spotId: 'maniac_room' })).toBe(null);
   const got = { ruins: new Set(), ruins_deep: new Set() };
   for (let i = 0; i < 1500; i += 1) {
-    const { mon: m, spot } = drawWild(db, town('solaceon'), rs);
+    const { mon: m, spot } = drawWild(db, ruins, rs);
     got[spot.id].add(L.lookKo(db, m));
   }
   expect([...got.ruins].sort().join('')).toBe('ABCGHJKLMOPQSTUVWXYZ');

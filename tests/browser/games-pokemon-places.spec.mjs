@@ -70,7 +70,7 @@ test('쐐기돌을 주워야 돌탑이 열리고, 잡으면 쐐기돌이 사라�
   const rs = start('ch06_route_209', { completedStages: ['ch06_route_209'] });
   expect(gate(rs, 'ev_spiritomb')).toMatchObject({ unlocked: false });
   expect(gate(rs, 'ev_spiritomb').lockReasonKo).toContain('쐐기돌');
-  expect(rollHiddenFind(db, w, rs, 'ch06_route_210_215', () => 0)).toMatchObject({ slug: 'odd-keystone' });
+  expect(rollHiddenFind(db, w, rs, 'rt_route_210', () => 0)).toMatchObject({ slug: 'odd-keystone' });
   expect(story.travelThroughGate(db, w, rs, 'ev_spiritomb').ok).toBe(true);
   const stage = story.getStage(db, 'ev_spiritomb');
   stage.dialogues.forEach(() => story.advanceStage(db, rs));
@@ -246,15 +246,18 @@ test('신오 본편 진행 · 8개 체육관, 마을 방문, 항구와 리그가
   }
   expect(rs.championCleared).toBe(true);
   expect(rs.badges.length).toBe(8);
-  expect(visits).toEqual(['체육관','체육관','포켓몬 애호가 클럽','체육관','신수유적','체육관','체육관','유적 입구','벽화 조사','체육관','운하도서관','체육관','해변등대','체육관']);
+  expect(visits).toEqual(['체육관','체육관','포켓몬 애호가 클럽','체육관','체육관','체육관','유적 입구','벽화 조사','체육관','운하도서관','체육관','해변등대','체육관']);
 });
 
-test('203번도로 다음은 무쇠시티이고, 탄갱에서 관장을 만나야 체육관이 열린다', () => {
+test('203번도로 다음은 무쇠게이트를 지나 무쇠시티이고, 탄갱에서 관장을 만나야 체육관이 열린다', () => {
   const done = { dialogueIdx: 99, afterDialogueIdx: 99, trainerIdx: 99, bossDone: true, rivalDone: true };
   const rs = start('ch02_route_203', {
     completedStages: db.story.stages.slice(0, 8).map(s => s.id).concat('ch02_route_203'), stageProgress: { ...done },
   });
   expect(story.getStage(db, 'ch02_route_203').nextStageId).toBe('ch02_oreburgh_city');
+  expect(gate(rs, 'rt_oreburgh_gate')).toMatchObject({ labelKo: '무쇠게이트', unlocked: true });
+  expect(gate(rs, 'ch02_oreburgh_city')).toBeUndefined();
+  expect(story.travelThroughGate(db, w, rs, 'rt_oreburgh_gate').ok).toBe(true);
   expect(gate(rs, 'ch02_oreburgh_city')).toMatchObject({ labelKo: '무쇠시티', unlocked: true });
   expect(gate(rs, 'ch02_oreburgh_mine')).toBeUndefined();
   expect(story.travelThroughGate(db, w, rs, 'ch02_oreburgh_city').ok).toBe(true);
@@ -284,10 +287,10 @@ test('예전 저장은 무쇠시티가 생긴 순서에 맞게 한 번만 옮겨
   expect(talking).toMatchObject({ stageId: city, storyRev: STORY_REV });
   expect(talking.stageProgress.dialogueIdx).toBe(1);
   expect(talking.completedStages).not.toContain(city);
-  // 탄갱 안쪽까지 간 저장 → 빠진 대사 세 줄만큼 당기고, 무쇠시티는 지난 곳이 된다.
+  // 탄갱 안쪽까지 간 저장 → 처음 말은 다 들은 것으로 하고(이제 두 줄, rev 13), 무쇠시티는 지난 곳이 된다.
   const inside = old({ stageId: 'ch02_oreburgh_mine', stageProgress: { dialogueIdx: 9, trainerIdx: 1 }, completedStages: ['ch02_route_203'] });
   expect(inside.stageId).toBe('ch02_oreburgh_mine');
-  expect(inside.stageProgress).toMatchObject({ dialogueIdx: 6, trainerIdx: 1 });
+  expect(inside.stageProgress).toMatchObject({ dialogueIdx: 2, trainerIdx: 1 });
   expect(inside.completedStages).toContain(city);
   // 한참 뒤의 저장 → 무쇠시티만 지난 곳으로 채운다.
   const far = old({ stageId: 'ch06_route_209', badges: ['coal', 'forest', 'relic'], completedStages: ['ch02_oreburgh_mine', 'ch02_oreburgh_gym'] });
@@ -299,7 +302,7 @@ test('예전 저장은 무쇠시티가 생긴 순서에 맞게 한 번만 옮겨
   expect(early.storyRev).toBe(STORY_REV);
   // 다시 불러와도 두 번 옮기지 않는다.
   const again = normalizeRegionState(JSON.parse(JSON.stringify(inside)));
-  expect(again.stageProgress.dialogueIdx).toBe(6);
+  expect(again.stageProgress.dialogueIdx).toBe(2);
   expect(again.completedStages.filter(id => id === city)).toHaveLength(1);
 });
 

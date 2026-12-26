@@ -26,10 +26,10 @@
   "ch05_hearthome_gym": "HEARTHOME_CITY",
   "ch06_route_209": "ROUTE_209",
   "ch06_solaceon_town": "SOLACEON_TOWN",
-  "ch06_route_210_215": "ROUTE_210",
+  "ch06_route_210_215": "ROUTE_215",
   "ch06_veilstone_gym": "VEILSTONE_CITY",
   "ch06_veilstone_galactic": "VEILSTONE_CITY",
-  "ch07_route_214_213": "ROUTE_214",
+  "ch07_route_214_213": "ROUTE_213",
   "ch07_pastoria_rival": "PASTORIA_CITY",
   "ch07_pastoria_gym": "PASTORIA_CITY",
   "ch07_pastoria_galactic": "PASTORIA_CITY",
@@ -40,7 +40,7 @@
   "ch09_iron_island": "IRON_ISLAND",
   "ch10_lake_valor": "LAKE_VALOR",
   "ch10_lake_verity": "LAKE_VERITY",
-  "ch11_route_216_217": "ROUTE_216",
+  "ch11_route_216_217": "ROUTE_217",
   "ch11_snowpoint_gym": "SNOWPOINT_CITY",
   "ch11_lake_acuity": "LAKE_ACUITY",
   "ch12_galactic_cyrus": "VEILSTONE_CITY",
@@ -111,7 +111,24 @@
   "ch03_windworks_gate": "VALLEY_WINDWORKS",
   "rt_route_219": "ROUTE_219",
   "rt_route_220": "ROUTE_220",
-  "rt_route_221": "ROUTE_221"
+  "rt_route_221": "ROUTE_221",
+  "rt_oreburgh_gate": "ROUTE_203",
+  "ch03_route_204_south": "ROUTE_204",
+  "rt_ravaged_path": "ROUTE_204",
+  "rt_route_205_north": "ROUTE_205",
+  "rt_fuego_ironworks": "FUEGO_IRONWORKS",
+  "rt_route_206": "ROUTE_206",
+  "side_lost_tower": "ROUTE_209",
+  "ch06_solaceon_ruins": "SOLACEON_TOWN",
+  "rt_route_210": "ROUTE_210",
+  "rt_route_210_north": "ROUTE_210",
+  "ch07_route_214": "ROUTE_214",
+  "rt_maniac_tunnel": "ROUTE_214",
+  "rt_valor_lakefront": "ROUTE_213",
+  "rt_pokemon_mansion": "ROUTE_212",
+  "ch11_route_216": "ROUTE_216",
+  "rt_acuity_lakefront": "ROUTE_217",
+  "rt_sendoff_spring": "ROUTE_214"
  },
  "stageToTownId": {
   "ch01_rowan_intro": "twinleaf",
@@ -710,101 +727,7 @@
    "stageIds": [
     "ch06_solaceon_town"
    ],
-   "encounters": {
-    "pool": [
-     {
-      "key": "201",
-      "minLv": 20,
-      "maxLv": 30,
-      "rate": 100,
-      "spot": "ruins",
-      "looks": [
-       "",
-       "b",
-       "c",
-       "g",
-       "h",
-       "j",
-       "k",
-       "l",
-       "m",
-       "o",
-       "p",
-       "q",
-       "s",
-       "t",
-       "u",
-       "v",
-       "w",
-       "x",
-       "y",
-       "z"
-      ]
-     },
-     {
-      "key": "201",
-      "minLv": 20,
-      "maxLv": 30,
-      "rate": 100,
-      "spot": "ruins_deep",
-      "looks": [
-       "f",
-       "r",
-       "i",
-       "e",
-       "n",
-       "d"
-      ]
-     }
-    ],
-    "spots": [
-     {
-      "id": "ruins",
-      "nameKo": "신수유적 막다른 방",
-      "kind": "walk",
-      "bg": "bg/cave_2_day.png",
-      "enemyGround": "grounds/cave_enemy_all.png",
-      "playerGround": "grounds/cave_player_all.png"
-     },
-     {
-      "id": "ruins_deep",
-      "nameKo": "신수유적 안쪽 방",
-      "kind": "walk",
-      "bg": "bg/cave_2_day.png",
-      "enemyGround": "grounds/cave_enemy_all.png",
-      "playerGround": "grounds/cave_player_all.png"
-     }
-    ]
-   },
    "extraTrainers": [
-    {
-     "id": "ruin_maniac_karl",
-     "nameKo": "동수",
-     "titleKo": "유적마니아",
-     "sprite": "trainers/ruin_maniac.png",
-     "role": "trainer",
-     "prizeMult": 12,
-     "intro": "벽에 적힌 글자가 안농을 닮았지? 나는 그 뜻을 밝혀낼 거야!",
-     "outro": "글자는 못 읽어도 네가 강한 건 읽었다!",
-     "rematchLineKo": "드디어 한 글자를 해독했어! '배틀'이라고 쓰여 있더군!",
-     "party": [
-      {
-       "key": "74",
-       "level": 19
-      },
-      {
-       "key": "74",
-       "level": 21
-      },
-      {
-       "key": "436",
-       "level": 23
-      }
-     ],
-     "bg": "bg/cave_2_day.png",
-     "enemyGround": "grounds/cave_enemy_all.png",
-     "playerGround": "grounds/cave_player_all.png"
-    },
     {
      "id": "poke_kid_ariel",
      "nameKo": "포켓몬놀이",
@@ -1931,16 +1854,11 @@
     "kind": "route"
    },
    {
-    "to": "ch03_route_204",
+    "to": "ch03_route_204_south",
     "labelKo": "204번도로",
     "direction": "north",
     "kind": "route",
-    "unlock": {
-     "requireBadgeCount": 1,
-     "lockReasonKo": "배지 1개를 모으면 열려요",
-     "requireHm": "rock-smash",
-     "hmPath": "ravaged_path"
-    },
+    "unlock": null,
     "until": "ch02_oreburgh_gym"
    },
    {
@@ -1953,14 +1871,11 @@
     "until": "ch03_jubilife_galactic"
    },
    {
-    "to": "ch03_route_204",
+    "to": "ch03_route_204_south",
     "labelKo": "204번도로",
     "direction": "north",
     "kind": "route",
-    "unlock": {
-     "requireHm": "rock-smash",
-     "hmPath": "ravaged_path"
-    },
+    "unlock": null,
     "after": "ch03_jubilife_galactic"
    },
    {
@@ -1979,24 +1894,13 @@
   ],
   "ch02_route_203": [
    {
-    "to": "ch02_oreburgh_city",
-    "labelKo": "무쇠시티",
+    "to": "rt_oreburgh_gate",
+    "labelKo": "무쇠게이트",
     "direction": "east",
-    "kind": "town",
+    "kind": "dungeon",
     "unlock": {
      "requireCurrentCleared": true
-    },
-    "until": "ch02_oreburgh_gym"
-   },
-   {
-    "to": "ch02_oreburgh_gym",
-    "labelKo": "무쇠시티",
-    "direction": "east",
-    "kind": "town",
-    "unlock": {
-     "requireCurrentCleared": true
-    },
-    "after": "ch02_oreburgh_gym"
+    }
    },
    {
     "to": "ch02_jubilife",
@@ -2027,10 +1931,11 @@
     }
    },
    {
-    "to": "ch02_route_203",
-    "labelKo": "203번도로",
+    "to": "rt_oreburgh_gate",
+    "labelKo": "무쇠게이트",
     "direction": "west",
-    "kind": "route"
+    "kind": "dungeon",
+    "unlock": null
    },
    {
     "to": "ch05_route_206_207",
@@ -2054,10 +1959,10 @@
   ],
   "ch02_oreburgh_gym": [
    {
-    "to": "ch02_route_203",
-    "labelKo": "203번도로",
+    "to": "rt_oreburgh_gate",
+    "labelKo": "무쇠게이트",
     "direction": "west",
-    "kind": "route",
+    "kind": "dungeon",
     "unlock": null
    },
    {
@@ -2080,14 +1985,12 @@
   ],
   "ch03_jubilife_galactic": [
    {
-    "to": "ch03_route_204",
+    "to": "ch03_route_204_south",
     "labelKo": "204번도로",
     "direction": "north",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
-     "requireHm": "rock-smash",
-     "hmPath": "ravaged_path"
+     "requireCurrentCleared": true
     }
    },
    {
@@ -2109,10 +2012,10 @@
     }
    },
    {
-    "to": "ch02_jubilife",
-    "labelKo": "축복시티",
-    "direction": "south",
-    "kind": "town",
+    "to": "rt_ravaged_path",
+    "labelKo": "험한 샛길",
+    "direction": "back",
+    "kind": "dungeon",
     "unlock": null
    }
   ],
@@ -2155,17 +2058,17 @@
   ],
   "ch04_eterna_forest": [
    {
-    "to": "ch04_eterna_gym",
-    "labelKo": "영원시티",
+    "to": "rt_route_205_north",
+    "labelKo": "205번도로 북쪽",
     "direction": "east",
-    "kind": "town",
+    "kind": "route",
     "unlock": {
      "requireCurrentCleared": true
     }
    },
    {
     "to": "rt_route_205",
-    "labelKo": "205번도로",
+    "labelKo": "205번도로 남쪽",
     "direction": "south",
     "kind": "route",
     "unlock": null
@@ -2214,21 +2117,11 @@
     }
    },
    {
-    "to": "ch04_eterna_forest",
-    "labelKo": "영원의숲",
+    "to": "rt_route_205_north",
+    "labelKo": "205번도로",
     "direction": "west",
     "kind": "route",
     "unlock": null
-   },
-   {
-    "to": "rt_route_205",
-    "labelKo": "205번도로",
-    "direction": "southwest",
-    "kind": "route",
-    "unlock": {
-     "requireHm": "cut",
-     "hmPath": "route_205_trees"
-    }
    }
   ],
   "ch04_galactic_eterna": [
@@ -2242,7 +2135,7 @@
   ],
   "ch05_cycling_road": [
    {
-    "to": "ch05_route_206_207",
+    "to": "rt_route_206",
     "labelKo": "206번도로",
     "direction": "south",
     "kind": "route",
@@ -2269,8 +2162,8 @@
     }
    },
    {
-    "to": "ch05_cycling_road",
-    "labelKo": "사이클링로드",
+    "to": "rt_route_206",
+    "labelKo": "206번도로",
     "direction": "north",
     "kind": "route",
     "unlock": null
@@ -2283,14 +2176,6 @@
     "unlock": {
      "requireCurrentCleared": true
     }
-   },
-   {
-    "to": "ch05_wayward_cave",
-    "labelKo": "미혹의동굴",
-    "direction": "north",
-    "kind": "dungeon",
-    "hidden": true,
-    "unlock": null
    }
   ],
   "ch05_hearthome_intro": [
@@ -2376,6 +2261,13 @@
     "kind": "town"
    },
    {
+    "to": "side_lost_tower",
+    "labelKo": "로스트타워",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
     "to": "ev_spiritomb",
     "labelKo": "부서진 돌탑",
     "direction": "forward",
@@ -2389,12 +2281,21 @@
   ],
   "ch06_solaceon_town": [
    {
-    "to": "ch06_route_210_215",
+    "to": "ch06_solaceon_ruins",
+    "labelKo": "신수유적",
+    "direction": "east",
+    "kind": "dungeon",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   },
+   {
+    "to": "rt_route_210",
     "labelKo": "210번도로",
     "direction": "north",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true,
+     "requireStageCleared": "ch06_solaceon_ruins",
      "lockReasonKo": "신수유적을 둘러보면 열려요"
     }
    },
@@ -2417,23 +2318,11 @@
     }
    },
    {
-    "to": "ch06_solaceon_town",
-    "labelKo": "신수마을",
-    "direction": "south",
-    "kind": "town",
+    "to": "rt_route_210",
+    "labelKo": "210번도로",
+    "direction": "west",
+    "kind": "route",
     "unlock": null
-   },
-   {
-    "to": "ch08_celestic_town",
-    "labelKo": "봉신마을",
-    "direction": "northwest",
-    "kind": "town",
-    "unlock": {
-     "requireStageCleared": "ch07_pastoria_galactic",
-     "lockReasonKo": "고라파덕 무리가 길을 막고 있어요. 비전신약을 얻으면 지나갈 수 있어요",
-     "requireHm": "defog",
-     "hmPath": "route_210_fog"
-    }
    }
   ],
   "ch06_veilstone_gym": [
@@ -2458,7 +2347,7 @@
     "until": "ch12_galactic_hq"
    },
    {
-    "to": "ch07_route_214_213",
+    "to": "ch07_route_214",
     "labelKo": "214번도로",
     "direction": "south",
     "kind": "route",
@@ -2468,7 +2357,7 @@
     "until": "ch06_veilstone_gym"
    },
    {
-    "to": "ch07_route_214_213",
+    "to": "ch07_route_214",
     "labelKo": "214번도로",
     "direction": "south",
     "kind": "route",
@@ -2497,7 +2386,7 @@
   ],
   "ch06_veilstone_galactic": [
    {
-    "to": "ch07_route_214_213",
+    "to": "ch07_route_214",
     "labelKo": "214번도로",
     "direction": "south",
     "kind": "route",
@@ -2535,37 +2424,11 @@
     "after": "ch07_pastoria_gym"
    },
    {
-    "to": "ch06_veilstone_gym",
-    "labelKo": "장막시티",
-    "direction": "north",
-    "kind": "town",
-    "unlock": null
-   },
-   {
-    "to": "ch10_lake_valor",
-    "labelKo": "입지호수",
-    "direction": "west",
-    "kind": "dungeon",
-    "unlock": {
-     "requireStageCleared": "ch09_canalave_library",
-     "lockReasonKo": "운하시티 도서관에 다녀오면 열려요"
-    }
-   },
-   {
-    "to": "ch15_route_222",
-    "labelKo": "222번도로",
-    "direction": "east",
+    "to": "rt_valor_lakefront",
+    "labelKo": "입지호수 근처",
+    "direction": "northeast",
     "kind": "route",
-    "unlock": {
-     "requireStageCleared": [
-      "ch14_distortion_giratina",
-      "ch14_home_lab"
-     ],
-     "lockReasonKo": [
-      "물가시티의 정전이 풀리면 열려요",
-      "잔모래마을 연구소에 다녀오면 열려요"
-     ]
-    }
+    "unlock": null
    }
   ],
   "ch07_pastoria_rival": [
@@ -2668,7 +2531,7 @@
     }
    },
    {
-    "to": "ch06_route_210_215",
+    "to": "rt_route_210_north",
     "labelKo": "210번도로",
     "direction": "southeast",
     "kind": "route",
@@ -2742,27 +2605,11 @@
   ],
   "ch10_lake_valor": [
    {
-    "to": "ch07_route_214_213",
-    "labelKo": "213번도로",
+    "to": "rt_valor_lakefront",
+    "labelKo": "입지호수 근처",
     "direction": "east",
     "kind": "route",
     "unlock": null
-   },
-   {
-    "to": "ch15_route_222",
-    "labelKo": "222번도로",
-    "direction": "east",
-    "kind": "route",
-    "unlock": {
-     "requireStageCleared": [
-      "ch14_distortion_giratina",
-      "ch14_home_lab"
-     ],
-     "lockReasonKo": [
-      "물가시티의 정전이 풀리면 열려요",
-      "잔모래마을 연구소에 다녀오면 열려요"
-     ]
-    }
    }
   ],
   "ch10_lake_verity": [
@@ -2776,50 +2623,27 @@
   ],
   "ch11_route_216_217": [
    {
-    "to": "ch11_snowpoint_gym",
-    "labelKo": "선단시티",
+    "to": "rt_acuity_lakefront",
+    "labelKo": "예지호수 근처",
     "direction": "north",
-    "kind": "town",
+    "kind": "route",
     "unlock": {
      "requireCurrentCleared": true
     }
    },
    {
-    "to": "ch11_lake_acuity",
-    "labelKo": "예지호수",
-    "direction": "north",
-    "kind": "dungeon",
-    "unlock": {
-     "requireStageCleared": "ch11_snowpoint_gym",
-     "lockReasonKo": "선단시티 관장에게 이기면 열려요",
-     "requireHm": "rock-climb",
-     "hmPath": "lake_acuity_cliff"
-    }
-   },
-   {
-    "to": "rt_mt_coronet_1f",
-    "labelKo": "천관산 1층",
+    "to": "ch11_route_216",
+    "labelKo": "216번도로",
     "direction": "south",
-    "kind": "dungeon",
+    "kind": "route",
     "unlock": null
    }
   ],
   "ch11_snowpoint_gym": [
    {
-    "to": "ch11_lake_acuity",
-    "labelKo": "예지호수",
+    "to": "rt_acuity_lakefront",
+    "labelKo": "예지호수 근처",
     "direction": "west",
-    "kind": "story",
-    "unlock": {
-     "requireCurrentCleared": true,
-     "requireHm": "rock-climb",
-     "hmPath": "lake_acuity_cliff"
-    }
-   },
-   {
-    "to": "ch11_route_216_217",
-    "labelKo": "217번도로",
-    "direction": "south",
     "kind": "route",
     "unlock": null
    },
@@ -2842,15 +2666,8 @@
   ],
   "ch11_lake_acuity": [
    {
-    "to": "ch11_snowpoint_gym",
-    "labelKo": "선단시티",
-    "direction": "east",
-    "kind": "town",
-    "unlock": null
-   },
-   {
-    "to": "ch11_route_216_217",
-    "labelKo": "217번도로",
+    "to": "rt_acuity_lakefront",
+    "labelKo": "예지호수 근처",
     "direction": "south",
     "kind": "route",
     "unlock": null
@@ -2936,8 +2753,8 @@
   ],
   "ch14_distortion_giratina": [
    {
-    "to": "ch07_route_214_213",
-    "labelKo": "214번도로",
+    "to": "rt_sendoff_spring",
+    "labelKo": "송별의 샘",
     "direction": "forward",
     "kind": "route",
     "unlock": {
@@ -2965,16 +2782,10 @@
     }
    },
    {
-    "to": "ch07_route_214_213",
-    "labelKo": "213번도로",
+    "to": "rt_valor_lakefront",
+    "labelKo": "입지호수 근처",
     "direction": "west",
-    "kind": "route"
-   },
-   {
-    "to": "ch10_lake_valor",
-    "labelKo": "입지호수",
-    "direction": "west",
-    "kind": "dungeon",
+    "kind": "route",
     "unlock": null
    }
   ],
@@ -3303,8 +3114,8 @@
   ],
   "pg_giratina": [
    {
-    "to": "ch07_route_214_213",
-    "labelKo": "214번도로",
+    "to": "rt_sendoff_spring",
+    "labelKo": "송별의 샘",
     "direction": "back",
     "kind": "route",
     "unlock": null
@@ -3597,13 +3408,23 @@
     "unlock": null
    },
    {
-    "to": "ch04_eterna_gym",
-    "labelKo": "영원시티",
-    "direction": "northeast",
-    "kind": "town",
+    "to": "rt_route_205_north",
+    "labelKo": "205번도로 북쪽",
+    "direction": "forward",
+    "kind": "route",
     "unlock": {
      "requireHm": "cut",
      "hmPath": "route_205_trees"
+    }
+   },
+   {
+    "to": "rt_fuego_ironworks",
+    "labelKo": "골풀무제철소",
+    "direction": "northwest",
+    "kind": "dungeon",
+    "unlock": {
+     "requireHm": "surf",
+     "hmPath": "fuego_water"
     }
    },
    {
@@ -3654,7 +3475,7 @@
     }
    },
    {
-    "to": "ch11_route_216_217",
+    "to": "ch11_route_216",
     "labelKo": "216번도로",
     "direction": "north",
     "kind": "route",
@@ -3718,6 +3539,13 @@
     "direction": "east",
     "kind": "town",
     "unlock": null
+   },
+   {
+    "to": "rt_pokemon_mansion",
+    "labelKo": "포켓몬저택",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
    }
   ],
   "rt_route_211": [
@@ -3771,7 +3599,7 @@
   ],
   "ch05_wayward_cave": [
    {
-    "to": "ch05_route_206_207",
+    "to": "rt_route_206",
     "labelKo": "206번도로",
     "direction": "south",
     "kind": "route",
@@ -3863,21 +3691,356 @@
     "kind": "route",
     "unlock": null
    }
+  ],
+  "rt_oreburgh_gate": [
+   {
+    "to": "ch02_oreburgh_city",
+    "labelKo": "무쇠시티",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null,
+    "until": "ch02_oreburgh_gym"
+   },
+   {
+    "to": "ch02_oreburgh_gym",
+    "labelKo": "무쇠시티",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null,
+    "after": "ch02_oreburgh_gym"
+   },
+   {
+    "to": "ch02_route_203",
+    "labelKo": "203번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "ch03_route_204_south": [
+   {
+    "to": "rt_ravaged_path",
+    "labelKo": "험한 샛길",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "ch02_jubilife",
+    "labelKo": "축복시티",
+    "direction": "south",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "rt_ravaged_path": [
+   {
+    "to": "ch03_route_204",
+    "labelKo": "204번도로 북쪽",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "rock-smash",
+     "hmPath": "ravaged_path"
+    }
+   },
+   {
+    "to": "ch03_route_204_south",
+    "labelKo": "204번도로 남쪽",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "rt_route_205_north": [
+   {
+    "to": "ch04_eterna_gym",
+    "labelKo": "영원시티",
+    "direction": "east",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "ch04_eterna_forest",
+    "labelKo": "영원의숲",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "rt_route_205",
+    "labelKo": "205번도로 남쪽",
+    "direction": "back",
+    "kind": "route",
+    "unlock": {
+     "requireHm": "cut",
+     "hmPath": "route_205_trees"
+    }
+   }
+  ],
+  "rt_fuego_ironworks": [
+   {
+    "to": "rt_route_205",
+    "labelKo": "205번도로 남쪽",
+    "direction": "southeast",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "rt_route_206": [
+   {
+    "to": "ch05_route_206_207",
+    "labelKo": "207번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "ch05_cycling_road",
+    "labelKo": "사이클링로드",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "ch05_wayward_cave",
+    "labelKo": "미혹의동굴",
+    "direction": "north",
+    "kind": "dungeon",
+    "hidden": true,
+    "unlock": null
+   }
+  ],
+  "side_lost_tower": [
+   {
+    "to": "ch06_route_209",
+    "labelKo": "209번도로",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "ch06_solaceon_ruins": [
+   {
+    "to": "ch06_solaceon_town",
+    "labelKo": "신수마을",
+    "direction": "west",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "rt_route_210": [
+   {
+    "to": "ch06_route_210_215",
+    "labelKo": "215번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireTalk": true
+    }
+   },
+   {
+    "to": "rt_route_210_north",
+    "labelKo": "210번도로 북쪽",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": "ch07_pastoria_galactic",
+     "lockReasonKo": "고라파덕 무리가 길을 막고 있어요. 비전신약을 얻으면 지나갈 수 있어요",
+     "requireHm": "defog",
+     "hmPath": "route_210_fog"
+    }
+   },
+   {
+    "to": "ch06_solaceon_town",
+    "labelKo": "신수마을",
+    "direction": "south",
+    "kind": "town",
+    "unlock": null
+   }
+  ],
+  "rt_route_210_north": [
+   {
+    "to": "ch08_celestic_town",
+    "labelKo": "봉신마을",
+    "direction": "northwest",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "rt_route_210",
+    "labelKo": "210번도로 남쪽",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "ch07_route_214": [
+   {
+    "to": "rt_valor_lakefront",
+    "labelKo": "입지호수 근처",
+    "direction": "south",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   },
+   {
+    "to": "ch06_veilstone_gym",
+    "labelKo": "장막시티",
+    "direction": "north",
+    "kind": "town",
+    "unlock": null
+   },
+   {
+    "to": "rt_maniac_tunnel",
+    "labelKo": "매니아 터널",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null
+   },
+   {
+    "to": "rt_sendoff_spring",
+    "labelKo": "송별의 샘",
+    "direction": "east",
+    "kind": "route",
+    "unlock": null,
+    "after": "ch14_distortion_giratina"
+   }
+  ],
+  "rt_maniac_tunnel": [
+   {
+    "to": "ch07_route_214",
+    "labelKo": "214번도로",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "rt_valor_lakefront": [
+   {
+    "to": "ch07_route_214_213",
+    "labelKo": "213번도로",
+    "direction": "southwest",
+    "kind": "route",
+    "unlock": {
+     "requireTalk": true
+    }
+   },
+   {
+    "to": "ch07_route_214",
+    "labelKo": "214번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": null
+   },
+   {
+    "to": "ch10_lake_valor",
+    "labelKo": "입지호수",
+    "direction": "west",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "ch09_canalave_library",
+     "lockReasonKo": "운하시티 도서관에 다녀오면 열려요"
+    }
+   },
+   {
+    "to": "ch15_route_222",
+    "labelKo": "222번도로",
+    "direction": "east",
+    "kind": "route",
+    "unlock": {
+     "requireStageCleared": [
+      "ch14_distortion_giratina",
+      "ch14_home_lab"
+     ],
+     "lockReasonKo": [
+      "물가시티의 정전이 풀리면 열려요",
+      "잔모래마을 연구소에 다녀오면 열려요"
+     ]
+    }
+   }
+  ],
+  "rt_sendoff_spring": [
+   {
+    "to": "ch07_route_214",
+    "labelKo": "214번도로",
+    "direction": "west",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "rt_pokemon_mansion": [
+   {
+    "to": "rt_route_212",
+    "labelKo": "212번도로",
+    "direction": "back",
+    "kind": "route",
+    "unlock": null
+   }
+  ],
+  "ch11_route_216": [
+   {
+    "to": "ch11_route_216_217",
+    "labelKo": "217번도로",
+    "direction": "north",
+    "kind": "route",
+    "unlock": {
+     "requireCurrentCleared": true
+    }
+   },
+   {
+    "to": "rt_mt_coronet_1f",
+    "labelKo": "천관산 1층",
+    "direction": "south",
+    "kind": "dungeon",
+    "unlock": null
+   }
+  ],
+  "rt_acuity_lakefront": [
+   {
+    "to": "ch11_snowpoint_gym",
+    "labelKo": "선단시티",
+    "direction": "east",
+    "kind": "town",
+    "unlock": {
+     "requireTalk": true
+    }
+   },
+   {
+    "to": "ch11_lake_acuity",
+    "labelKo": "예지호수",
+    "direction": "north",
+    "kind": "dungeon",
+    "unlock": {
+     "requireStageCleared": "ch11_snowpoint_gym",
+     "lockReasonKo": "선단시티 관장에게 이기면 열려요",
+     "requireHm": "rock-climb",
+     "hmPath": "lake_acuity_cliff"
+    }
+   },
+   {
+    "to": "ch11_route_216_217",
+    "labelKo": "217번도로",
+    "direction": "south",
+    "kind": "route",
+    "unlock": null
+   }
   ]
  },
  "hmPaths": {
   "ravaged_path": {
    "hm": "rock-smash",
-   "placeKo": "204번도로 험한 샛길",
+   "placeKo": "험한 샛길 북쪽 출구",
    "lockKo": "바위가 길을 막고 있어요. 바위깨기를 얻으면 지나갈 수 있어요",
    "passKo": "바위깨기로 길을 막은 바위를 부쉈다!"
   },
   "route_205_trees": {
    "hm": "cut",
    "strict": true,
-   "placeKo": "205번도로 북쪽",
+   "placeKo": "205번도로 남쪽과 북쪽 사이",
    "lockKo": "나무가 길을 막고 있어요. 풀베기를 얻으면 영원의숲을 거치지 않고 지나갈 수 있어요",
-   "passKo": "풀베기로 205번도로와 영원시티 사이의 나무를 베었다!"
+   "passKo": "풀베기로 205번도로 남쪽과 북쪽 사이의 나무를 베었다!"
   },
   "eterna_building": {
    "hm": "cut",
@@ -3923,7 +4086,7 @@
   },
   "lake_acuity_cliff": {
    "hm": "rock-climb",
-   "placeKo": "예지호수 앞 절벽",
+   "placeKo": "예지호수 근처 절벽",
    "lockKo": "가파른 절벽이 길을 막고 있어요. 록클라임을 얻으면 지나갈 수 있어요",
    "passKo": "록클라임으로 가파른 절벽을 올랐다!"
   },
@@ -3974,6 +4137,12 @@
    "placeKo": "219번도로",
    "lockKo": "바다가 길을 막고 있어요. 파도타기를 얻으면 건널 수 있어요",
    "passKo": "파도타기로 219번도로의 바다로 나아갔다!"
+  },
+  "fuego_water": {
+   "hm": "surf",
+   "placeKo": "205번도로 남쪽의 물길",
+   "lockKo": "물길이 길을 막고 있어요. 파도타기를 얻으면 건널 수 있어요",
+   "passKo": "파도타기로 골풀무제철소로 가는 물길을 건넜다!"
   }
  },
  "hmUseKo": {
@@ -4126,24 +4295,6 @@
      "item": "rare-candy",
      "qty": 1,
      "labelKo": "신수마을"
-    },
-    {
-     "id": "solaceon_ruins_room_7_f1",
-     "item": "mind-plate",
-     "qty": 1,
-     "labelKo": "신수유적"
-    },
-    {
-     "id": "solaceon_ruins_room_7_f2",
-     "item": "odd-incense",
-     "qty": 1,
-     "labelKo": "신수유적"
-    },
-    {
-     "id": "solaceon_ruins_room_7_f3",
-     "item": "nugget",
-     "qty": 1,
-     "labelKo": "신수유적"
     }
    ],
    "hidden": [
@@ -4152,24 +4303,6 @@
      "item": "big-mushroom",
      "qty": 1,
      "labelKo": "신수마을"
-    },
-    {
-     "id": "solaceon_ruins_room_1_northwest_dead_end_h1",
-     "item": "fire-stone",
-     "qty": 1,
-     "labelKo": "신수유적"
-    },
-    {
-     "id": "solaceon_ruins_room_3_southwest_dead_end_h1",
-     "item": "water-stone",
-     "qty": 1,
-     "labelKo": "신수유적"
-    },
-    {
-     "id": "solaceon_ruins_room_5_southeast_deadend_h1",
-     "item": "thunder-stone",
-     "qty": 1,
-     "labelKo": "신수유적"
     }
    ]
   },
@@ -4186,12 +4319,6 @@
      "item": "star-piece",
      "qty": 1,
      "labelKo": "장막시티"
-    },
-    {
-     "id": "veilstone_city_galactic_warehouse_f1",
-     "item": "dusk-stone",
-     "qty": 1,
-     "labelKo": "갤럭시단 창고"
     },
     {
      "id": "veilstone_city_f1",
@@ -4224,6 +4351,7 @@
     }
    ],
    "from": [
+    "ch06_veilstone_galactic",
     "ch12_galactic_cyrus",
     "ch12_galactic_hq"
    ]
@@ -4439,61 +4567,6 @@
      "qty": 1,
      "labelKo": "203번도로",
      "afterTrainerIdx": 1
-    },
-    {
-     "id": "oreburgh_gate_b1f_f1",
-     "item": "tm-focus-punch",
-     "qty": 1,
-     "labelKo": "무쇠게이트 지하 1층",
-     "hm": [
-      "rock-smash",
-      "surf",
-      "strength"
-     ],
-     "afterTrainerIdx": 1
-    },
-    {
-     "id": "oreburgh_gate_b1f_f2",
-     "item": "earth-plate",
-     "qty": 1,
-     "labelKo": "무쇠게이트 지하 1층",
-     "hm": [
-      "rock-smash",
-      "surf",
-      "strength"
-     ],
-     "afterTrainerIdx": 2
-    },
-    {
-     "id": "oreburgh_gate_b1f_f3",
-     "item": "tm-brick-break",
-     "qty": 1,
-     "labelKo": "무쇠게이트 지하 1층",
-     "hm": [
-      "rock-smash",
-      "surf"
-     ],
-     "afterTrainerIdx": 3
-    },
-    {
-     "id": "oreburgh_gate_b1f_f4",
-     "item": "tm-flash",
-     "qty": 1,
-     "labelKo": "무쇠게이트 지하 1층",
-     "hm": [
-      "rock-smash"
-     ],
-     "afterTrainerIdx": 3
-    },
-    {
-     "id": "oreburgh_gate_b1f_f5",
-     "item": "big-pearl",
-     "qty": 1,
-     "labelKo": "무쇠게이트 지하 1층",
-     "hm": [
-      "rock-smash"
-     ],
-     "afterTrainerIdx": 4
     }
    ],
    "hidden": []
@@ -4519,7 +4592,7 @@
      "item": "potion",
      "qty": 1,
      "labelKo": "무쇠탄갱 지하 2층",
-     "afterTrainerIdx": 2
+     "afterTrainerIdx": 1
     }
    ],
    "hidden": []
@@ -4527,79 +4600,18 @@
   "ch03_route_204": {
    "field": [
     {
-     "id": "route_204_south_f3",
-     "item": "paralyze-heal",
-     "qty": 1,
-     "labelKo": "204번도로 남쪽",
-     "afterTrainerIdx": 0
-    },
-    {
-     "id": "ravaged_path_f1",
-     "item": "tm-rock-tomb",
-     "qty": 1,
-     "labelKo": "험한 샛길",
-     "afterTrainerIdx": 0
-    },
-    {
-     "id": "ravaged_path_f4",
-     "item": "potion",
-     "qty": 1,
-     "labelKo": "험한 샛길",
-     "afterTrainerIdx": 1
-    },
-    {
      "id": "route_204_north_f1",
      "item": "tm-bullet-seed",
      "qty": 1,
      "labelKo": "204번도로 북쪽",
-     "afterTrainerIdx": 1
+     "afterTrainerIdx": 0
     },
     {
      "id": "route_204_north_f2",
      "item": "awakening",
      "qty": 1,
      "labelKo": "204번도로 북쪽",
-     "afterTrainerIdx": 2
-    },
-    {
-     "id": "route_204_south_f1",
-     "item": "sea-incense",
-     "qty": 1,
-     "labelKo": "204번도로 남쪽",
-     "hm": [
-      "surf"
-     ],
-     "afterTrainerIdx": 2
-    },
-    {
-     "id": "route_204_south_f2",
-     "item": "hp-up",
-     "qty": 1,
-     "labelKo": "204번도로 남쪽",
-     "hm": [
-      "surf"
-     ],
-     "afterTrainerIdx": 3
-    },
-    {
-     "id": "ravaged_path_f2",
-     "item": "luck-incense",
-     "qty": 1,
-     "labelKo": "험한 샛길",
-     "hm": [
-      "surf"
-     ],
-     "afterTrainerIdx": 3
-    },
-    {
-     "id": "ravaged_path_f3",
-     "item": "tm-water-pulse",
-     "qty": 1,
-     "labelKo": "험한 샛길",
-     "hm": [
-      "surf"
-     ],
-     "afterTrainerIdx": 4
+     "afterTrainerIdx": 0
     }
    ],
    "hidden": []
@@ -4775,93 +4787,6 @@
      "qty": 1,
      "labelKo": "205번도로 남쪽",
      "afterTrainerIdx": 1
-    },
-    {
-     "id": "route_205_north_f1",
-     "item": "guard-spec",
-     "qty": 1,
-     "labelKo": "205번도로 북쪽",
-     "afterTrainerIdx": 1
-    },
-    {
-     "id": "fuego_ironworks_building_f1",
-     "item": "tm-flamethrower",
-     "qty": 1,
-     "labelKo": "골풀무제철소 안",
-     "hm": [
-      "surf"
-     ],
-     "afterTrainerIdx": 1
-    },
-    {
-     "id": "fuego_ironworks_building_f2",
-     "item": "calcium",
-     "qty": 1,
-     "labelKo": "골풀무제철소 안",
-     "hm": [
-      "surf"
-     ],
-     "afterTrainerIdx": 2
-    },
-    {
-     "id": "fuego_ironworks_building_f3",
-     "item": "rock-incense",
-     "qty": 1,
-     "labelKo": "골풀무제철소 안",
-     "hm": [
-      "surf"
-     ],
-     "afterTrainerIdx": 2
-    },
-    {
-     "id": "fuego_ironworks_building_f4",
-     "item": "fire-stone",
-     "qty": 1,
-     "labelKo": "골풀무제철소 안",
-     "hm": [
-      "surf"
-     ],
-     "afterTrainerIdx": 3
-    },
-    {
-     "id": "fuego_ironworks_building_f5",
-     "item": "blue-shard",
-     "qty": 1,
-     "labelKo": "골풀무제철소 안",
-     "hm": [
-      "surf"
-     ],
-     "afterTrainerIdx": 3
-    },
-    {
-     "id": "fuego_ironworks_building_f6",
-     "item": "red-shard",
-     "qty": 1,
-     "labelKo": "골풀무제철소 안",
-     "hm": [
-      "surf"
-     ],
-     "afterTrainerIdx": 3
-    },
-    {
-     "id": "fuego_ironworks_building_f7",
-     "item": "green-shard",
-     "qty": 1,
-     "labelKo": "골풀무제철소 안",
-     "hm": [
-      "surf"
-     ],
-     "afterTrainerIdx": 4
-    },
-    {
-     "id": "fuego_ironworks_building_f8",
-     "item": "yellow-shard",
-     "qty": 1,
-     "labelKo": "골풀무제철소 안",
-     "hm": [
-      "surf"
-     ],
-     "afterTrainerIdx": 4
     }
    ],
    "hidden": [
@@ -4870,48 +4795,6 @@
      "item": "stardust",
      "qty": 1,
      "labelKo": "205번도로 남쪽"
-    },
-    {
-     "id": "fuego_ironworks_outside_h1",
-     "item": "ultra-ball",
-     "qty": 1,
-     "labelKo": "골풀무제철소",
-     "hm": [
-      "surf"
-     ]
-    },
-    {
-     "id": "fuego_ironworks_outside_h2",
-     "item": "big-mushroom",
-     "qty": 1,
-     "labelKo": "골풀무제철소",
-     "hm": [
-      "surf"
-     ]
-    },
-    {
-     "id": "fuego_ironworks_building_h1",
-     "item": "star-piece",
-     "qty": 1,
-     "labelKo": "골풀무제철소 안",
-     "hm": [
-      "surf"
-     ]
-    },
-    {
-     "id": "fuego_ironworks_building_h2",
-     "item": "protein",
-     "qty": 1,
-     "labelKo": "골풀무제철소 안",
-     "hm": [
-      "surf"
-     ]
-    },
-    {
-     "id": "route_205_north_h1",
-     "item": "super-potion",
-     "qty": 1,
-     "labelKo": "205번도로 북쪽"
     }
    ],
    "from": [
@@ -5201,27 +5084,6 @@
   "ch05_route_206_207": {
    "field": [
     {
-     "id": "route_206_f1",
-     "item": "poison-barb",
-     "qty": 1,
-     "labelKo": "206번도로",
-     "afterTrainerIdx": 0
-    },
-    {
-     "id": "route_206_f2",
-     "item": "pp-up",
-     "qty": 1,
-     "labelKo": "206번도로",
-     "afterTrainerIdx": 0
-    },
-    {
-     "id": "route_206_f4",
-     "item": "super-repel",
-     "qty": 1,
-     "labelKo": "206번도로",
-     "afterTrainerIdx": 0
-    },
-    {
      "id": "route_207_f1",
      "item": "poke-ball",
      "qty": 1,
@@ -5266,18 +5128,6 @@
     }
    ],
    "hidden": [
-    {
-     "id": "route_206_h1",
-     "item": "ether",
-     "qty": 1,
-     "labelKo": "206번도로"
-    },
-    {
-     "id": "route_206_h2",
-     "item": "tiny-mushroom",
-     "qty": 1,
-     "labelKo": "206번도로"
-    },
     {
      "id": "route_207_h1",
      "item": "rare-candy",
@@ -5625,20 +5475,6 @@
      "afterTrainerIdx": 2
     },
     {
-     "id": "route_209_lost_tower_2f_f1",
-     "item": "oval-stone",
-     "qty": 1,
-     "labelKo": "로스트타워 2층",
-     "afterTrainerIdx": 3
-    },
-    {
-     "id": "route_209_lost_tower_3f_f1",
-     "item": "revive",
-     "qty": 1,
-     "labelKo": "로스트타워 3층",
-     "afterTrainerIdx": 3
-    },
-    {
      "id": "route_209_f5",
      "item": "tm-giga-drain",
      "qty": 1,
@@ -5646,7 +5482,7 @@
      "hm": [
       "surf"
      ],
-     "afterTrainerIdx": 4
+     "afterTrainerIdx": 2
     }
    ],
    "hidden": [
@@ -5673,51 +5509,11 @@
      "item": "super-repel",
      "qty": 1,
      "labelKo": "209번도로"
-    },
-    {
-     "id": "route_209_lost_tower_2f_h1",
-     "item": "honey",
-     "qty": 3,
-     "labelKo": "로스트타워 2층"
-    },
-    {
-     "id": "route_209_lost_tower_4f_h1",
-     "item": "great-ball",
-     "qty": 1,
-     "labelKo": "로스트타워 4층"
     }
    ]
   },
   "ch06_route_210_215": {
    "field": [
-    {
-     "id": "route_210_south_f1",
-     "item": "max-repel",
-     "qty": 1,
-     "labelKo": "210번도로 남쪽",
-     "afterTrainerIdx": 0
-    },
-    {
-     "id": "route_210_south_f2",
-     "item": "super-repel",
-     "qty": 1,
-     "labelKo": "210번도로 남쪽",
-     "afterTrainerIdx": 0
-    },
-    {
-     "id": "route_210_south_f3",
-     "item": "nest-ball",
-     "qty": 1,
-     "labelKo": "210번도로 남쪽",
-     "afterTrainerIdx": 0
-    },
-    {
-     "id": "route_210_south_f4",
-     "item": "hyper-potion",
-     "qty": 1,
-     "labelKo": "210번도로 남쪽",
-     "afterTrainerIdx": 1
-    },
     {
      "id": "route_215_f1",
      "item": "hyper-potion",
@@ -5752,93 +5548,9 @@
      "qty": 1,
      "labelKo": "215번도로",
      "afterTrainerIdx": 3
-    },
-    {
-     "id": "route_210_north_f1",
-     "item": "smoke-ball",
-     "qty": 1,
-     "labelKo": "210번도로 북쪽",
-     "hm": [
-      "defog",
-      "surf"
-     ],
-     "afterTrainerIdx": 3
-    },
-    {
-     "id": "route_210_north_f2",
-     "item": "wave-incense",
-     "qty": 1,
-     "labelKo": "210번도로 북쪽",
-     "hm": [
-      "defog",
-      "surf"
-     ],
-     "afterTrainerIdx": 4
-    },
-    {
-     "id": "route_210_north_f3",
-     "item": "tm-shadow-ball",
-     "qty": 1,
-     "labelKo": "210번도로 북쪽",
-     "hm": [
-      "defog",
-      "surf"
-     ],
-     "afterTrainerIdx": 4
-    },
-    {
-     "id": "route_210_north_f4",
-     "item": "zinc",
-     "qty": 1,
-     "labelKo": "210번도로 북쪽",
-     "hm": [
-      "defog",
-      "rock-climb"
-     ],
-     "afterTrainerIdx": 5
-    },
-    {
-     "id": "route_210_north_f5",
-     "item": "red-shard",
-     "qty": 1,
-     "labelKo": "210번도로 북쪽",
-     "hm": [
-      "defog"
-     ],
-     "afterTrainerIdx": 5
     }
    ],
    "hidden": [
-    {
-     "id": "route_210_south_h1",
-     "item": "full-heal",
-     "qty": 1,
-     "labelKo": "210번도로 남쪽"
-    },
-    {
-     "id": "route_210_south_h2",
-     "item": "ultra-ball",
-     "qty": 1,
-     "labelKo": "210번도로 남쪽"
-    },
-    {
-     "id": "route_210_south_h3",
-     "item": "rare-candy",
-     "qty": 1,
-     "labelKo": "210번도로 남쪽"
-    },
-    {
-     "id": "route_210_south_h4",
-     "item": "hyper-potion",
-     "qty": 1,
-     "labelKo": "210번도로 남쪽"
-    },
-    {
-     "id": "route_210_south_h5",
-     "item": "ultra-ball",
-     "qty": 1,
-     "labelKo": "210번도로 남쪽"
-    },
     {
      "id": "route_215_h1",
      "item": "revive",
@@ -5856,123 +5568,31 @@
      "item": "iron",
      "qty": 1,
      "labelKo": "215번도로"
-    },
-    {
-     "id": "route_210_north_h1",
-     "item": "shiny-stone",
-     "qty": 1,
-     "labelKo": "210번도로 북쪽",
-     "hm": [
-      "defog",
-      "rock-climb"
-     ]
-    },
-    {
-     "id": "route_210_north_h2",
-     "item": "meadow-plate",
-     "qty": 1,
-     "labelKo": "210번도로 북쪽",
-     "hm": [
-      "defog",
-      "surf"
-     ]
     }
    ]
   },
   "ch07_route_214_213": {
    "field": [
     {
-     "id": "route_214_f2",
-     "item": "max-repel",
-     "qty": 1,
-     "labelKo": "214번도로",
-     "afterTrainerIdx": 0
-    },
-    {
-     "id": "route_214_f3",
-     "item": "red-shard",
-     "qty": 1,
-     "labelKo": "214번도로",
-     "afterTrainerIdx": 0
-    },
-    {
-     "id": "route_214_f4",
-     "item": "big-root",
-     "qty": 1,
-     "labelKo": "214번도로",
-     "afterTrainerIdx": 0
-    },
-    {
-     "id": "route_214_f5",
-     "item": "magmarizer",
-     "qty": 1,
-     "labelKo": "214번도로",
-     "afterTrainerIdx": 1
-    },
-    {
-     "id": "ruin_maniac_cave_long_f1",
-     "item": "tm-dig",
-     "qty": 1,
-     "labelKo": "매니아 터널",
-     "afterTrainerIdx": 1
-    },
-    {
-     "id": "valor_lakefront_f2",
-     "item": "ultra-ball",
-     "qty": 1,
-     "labelKo": "입지호수 앞",
-     "afterTrainerIdx": 1
-    },
-    {
      "id": "route_213_f1",
      "item": "tm-aerial-ace",
      "qty": 1,
      "labelKo": "213번도로",
-     "afterTrainerIdx": 2
+     "afterTrainerIdx": 0
     },
     {
      "id": "route_213_f2",
      "item": "yellow-shard",
      "qty": 1,
      "labelKo": "213번도로",
-     "afterTrainerIdx": 2
+     "afterTrainerIdx": 0
     },
     {
      "id": "route_213_f6",
      "item": "pp-up",
      "qty": 1,
      "labelKo": "213번도로",
-     "afterTrainerIdx": 3
-    },
-    {
-     "id": "route_214_f1",
-     "item": "rare-candy",
-     "qty": 1,
-     "labelKo": "214번도로",
-     "hm": [
-      "surf"
-     ],
-     "afterTrainerIdx": 3
-    },
-    {
-     "id": "valor_lakefront_f1",
-     "item": "tm-dream-eater",
-     "qty": 1,
-     "labelKo": "입지호수 앞",
-     "hm": [
-      "rock-climb"
-     ],
-     "afterTrainerIdx": 3
-    },
-    {
-     "id": "valor_lakefront_f3",
-     "item": "iron",
-     "qty": 1,
-     "labelKo": "입지호수 앞",
-     "hm": [
-      "rock-climb"
-     ],
-     "afterTrainerIdx": 4
+     "afterTrainerIdx": 0
     },
     {
      "id": "route_213_f3",
@@ -5982,7 +5602,7 @@
      "hm": [
       "surf"
      ],
-     "afterTrainerIdx": 4
+     "afterTrainerIdx": 0
     },
     {
      "id": "route_213_f4",
@@ -5992,7 +5612,7 @@
      "hm": [
       "surf"
      ],
-     "afterTrainerIdx": 4
+     "afterTrainerIdx": 0
     },
     {
      "id": "route_213_f5",
@@ -6002,7 +5622,7 @@
      "hm": [
       "rock-climb"
      ],
-     "afterTrainerIdx": 5
+     "afterTrainerIdx": 1
     },
     {
      "id": "route_213_f7",
@@ -6012,55 +5632,10 @@
      "hm": [
       "rock-climb"
      ],
-     "afterTrainerIdx": 5
+     "afterTrainerIdx": 1
     }
    ],
    "hidden": [
-    {
-     "id": "route_214_h1",
-     "item": "carbos",
-     "qty": 1,
-     "labelKo": "214번도로"
-    },
-    {
-     "id": "route_214_h2",
-     "item": "big-mushroom",
-     "qty": 1,
-     "labelKo": "214번도로"
-    },
-    {
-     "id": "route_214_h3",
-     "item": "razor-fang",
-     "qty": 1,
-     "labelKo": "214번도로"
-    },
-    {
-     "id": "valor_lakefront_h1",
-     "item": "sun-stone",
-     "qty": 1,
-     "labelKo": "입지호수 앞",
-     "hm": [
-      "rock-climb"
-     ]
-    },
-    {
-     "id": "valor_lakefront_h2",
-     "item": "pp-up",
-     "qty": 1,
-     "labelKo": "입지호수 앞"
-    },
-    {
-     "id": "valor_lakefront_h3",
-     "item": "max-revive",
-     "qty": 1,
-     "labelKo": "입지호수 앞"
-    },
-    {
-     "id": "valor_lakefront_h4",
-     "item": "big-mushroom",
-     "qty": 1,
-     "labelKo": "입지호수 앞"
-    },
     {
      "id": "route_213_h1",
      "item": "hp-up",
@@ -6152,9 +5727,6 @@
       "rock-climb"
      ]
     }
-   ],
-   "from": [
-    "ch10_lake_valor"
    ]
   },
   "side_great_marsh": {
@@ -6336,20 +5908,6 @@
      "afterTrainerIdx": 0
     },
     {
-     "id": "pokemon_mansion_office_f1",
-     "item": "tm-swagger",
-     "qty": 1,
-     "labelKo": "포켓몬저택",
-     "afterTrainerIdx": 0
-    },
-    {
-     "id": "pokemon_mansion_maids_room_f1",
-     "item": "luxury-ball",
-     "qty": 1,
-     "labelKo": "포켓몬저택",
-     "afterTrainerIdx": 1
-    },
-    {
      "id": "route_212_south_f1",
      "item": "full-heal",
      "qty": 1,
@@ -6441,12 +5999,6 @@
      "item": "pearl",
      "qty": 1,
      "labelKo": "212번도로 북쪽"
-    },
-    {
-     "id": "pokemon_mansion_maids_room_h1",
-     "item": "protein",
-     "qty": 1,
-     "labelKo": "포켓몬저택"
     },
     {
      "id": "route_212_south_h1",
@@ -6704,20 +6256,6 @@
   "ch11_route_216_217": {
    "field": [
     {
-     "id": "route_216_f2",
-     "item": "full-heal",
-     "qty": 1,
-     "labelKo": "216번도로",
-     "afterTrainerIdx": 0
-    },
-    {
-     "id": "route_216_f6",
-     "item": "revive",
-     "qty": 1,
-     "labelKo": "216번도로",
-     "afterTrainerIdx": 0
-    },
-    {
      "id": "route_217_f2",
      "item": "iron",
      "qty": 1,
@@ -6744,82 +6282,9 @@
      "qty": 1,
      "labelKo": "217번도로",
      "afterTrainerIdx": 2
-    },
-    {
-     "id": "acuity_lakefront_f1",
-     "item": "ultra-ball",
-     "qty": 1,
-     "labelKo": "예지호수 앞",
-     "afterTrainerIdx": 2
-    },
-    {
-     "id": "route_216_f1",
-     "item": "tm-ice-beam",
-     "qty": 1,
-     "labelKo": "216번도로",
-     "hm": [
-      "rock-climb"
-     ],
-     "afterTrainerIdx": 3
-    },
-    {
-     "id": "route_216_f3",
-     "item": "mental-herb",
-     "qty": 1,
-     "labelKo": "216번도로",
-     "hm": [
-      "rock-climb"
-     ],
-     "afterTrainerIdx": 3
-    },
-    {
-     "id": "route_216_f4",
-     "item": "hp-up",
-     "qty": 1,
-     "labelKo": "216번도로",
-     "hm": [
-      "rock-climb"
-     ],
-     "afterTrainerIdx": 4
-    },
-    {
-     "id": "route_216_f5",
-     "item": "max-potion",
-     "qty": 1,
-     "labelKo": "216번도로",
-     "hm": [
-      "rock-climb"
-     ],
-     "afterTrainerIdx": 4
-    },
-    {
-     "id": "acuity_lakefront_f2",
-     "item": "reaper-cloth",
-     "qty": 1,
-     "labelKo": "예지호수 앞",
-     "hm": [
-      "rock-climb"
-     ],
-     "afterTrainerIdx": 5
-    },
-    {
-     "id": "lake_acuity_f1",
-     "item": "tm-blizzard",
-     "qty": 1,
-     "labelKo": "예지호수",
-     "hm": [
-      "rock-climb"
-     ],
-     "afterTrainerIdx": 5
     }
    ],
    "hidden": [
-    {
-     "id": "route_216_h1",
-     "item": "pp-up",
-     "qty": 1,
-     "labelKo": "216번도로"
-    },
     {
      "id": "route_217_h1",
      "item": "iron",
@@ -8274,6 +7739,740 @@
      "labelKo": "선단신전 지하 3층"
     }
    ]
+  },
+  "rt_oreburgh_gate": {
+   "field": [
+    {
+     "id": "oreburgh_gate_b1f_f1",
+     "item": "tm-focus-punch",
+     "qty": 1,
+     "labelKo": "무쇠게이트 지하 1층",
+     "hm": [
+      "rock-smash",
+      "surf",
+      "strength"
+     ]
+    },
+    {
+     "id": "oreburgh_gate_b1f_f2",
+     "item": "earth-plate",
+     "qty": 1,
+     "labelKo": "무쇠게이트 지하 1층",
+     "hm": [
+      "rock-smash",
+      "surf",
+      "strength"
+     ]
+    },
+    {
+     "id": "oreburgh_gate_b1f_f3",
+     "item": "tm-brick-break",
+     "qty": 1,
+     "labelKo": "무쇠게이트 지하 1층",
+     "hm": [
+      "rock-smash",
+      "surf"
+     ]
+    },
+    {
+     "id": "oreburgh_gate_b1f_f4",
+     "item": "tm-flash",
+     "qty": 1,
+     "labelKo": "무쇠게이트 지하 1층",
+     "hm": [
+      "rock-smash"
+     ]
+    },
+    {
+     "id": "oreburgh_gate_b1f_f5",
+     "item": "big-pearl",
+     "qty": 1,
+     "labelKo": "무쇠게이트 지하 1층",
+     "hm": [
+      "rock-smash"
+     ]
+    }
+   ],
+   "hidden": []
+  },
+  "ch03_route_204_south": {
+   "field": [
+    {
+     "id": "route_204_south_f3",
+     "item": "paralyze-heal",
+     "qty": 1,
+     "labelKo": "204번도로 남쪽",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "route_204_south_f1",
+     "item": "sea-incense",
+     "qty": 1,
+     "labelKo": "204번도로 남쪽",
+     "hm": [
+      "surf"
+     ],
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "route_204_south_f2",
+     "item": "hp-up",
+     "qty": 1,
+     "labelKo": "204번도로 남쪽",
+     "hm": [
+      "surf"
+     ],
+     "afterTrainerIdx": 2
+    }
+   ],
+   "hidden": []
+  },
+  "rt_ravaged_path": {
+   "field": [
+    {
+     "id": "ravaged_path_f1",
+     "item": "tm-rock-tomb",
+     "qty": 1,
+     "labelKo": "험한 샛길",
+     "hm": [
+      "rock-smash"
+     ]
+    },
+    {
+     "id": "ravaged_path_f4",
+     "item": "potion",
+     "qty": 1,
+     "labelKo": "험한 샛길"
+    },
+    {
+     "id": "ravaged_path_f2",
+     "item": "luck-incense",
+     "qty": 1,
+     "labelKo": "험한 샛길",
+     "hm": [
+      "rock-smash",
+      "surf"
+     ]
+    },
+    {
+     "id": "ravaged_path_f3",
+     "item": "tm-water-pulse",
+     "qty": 1,
+     "labelKo": "험한 샛길",
+     "hm": [
+      "rock-smash",
+      "surf"
+     ]
+    }
+   ],
+   "hidden": []
+  },
+  "rt_route_205_north": {
+   "field": [
+    {
+     "id": "route_205_north_f1",
+     "item": "guard-spec",
+     "qty": 1,
+     "labelKo": "205번도로 북쪽"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "route_205_north_h1",
+     "item": "super-potion",
+     "qty": 1,
+     "labelKo": "205번도로 북쪽"
+    }
+   ]
+  },
+  "rt_fuego_ironworks": {
+   "field": [
+    {
+     "id": "fuego_ironworks_building_f1",
+     "item": "tm-flamethrower",
+     "qty": 1,
+     "labelKo": "골풀무제철소 안"
+    },
+    {
+     "id": "fuego_ironworks_building_f2",
+     "item": "calcium",
+     "qty": 1,
+     "labelKo": "골풀무제철소 안"
+    },
+    {
+     "id": "fuego_ironworks_building_f3",
+     "item": "rock-incense",
+     "qty": 1,
+     "labelKo": "골풀무제철소 안"
+    },
+    {
+     "id": "fuego_ironworks_building_f4",
+     "item": "fire-stone",
+     "qty": 1,
+     "labelKo": "골풀무제철소 안"
+    },
+    {
+     "id": "fuego_ironworks_building_f5",
+     "item": "blue-shard",
+     "qty": 1,
+     "labelKo": "골풀무제철소 안"
+    },
+    {
+     "id": "fuego_ironworks_building_f6",
+     "item": "red-shard",
+     "qty": 1,
+     "labelKo": "골풀무제철소 안"
+    },
+    {
+     "id": "fuego_ironworks_building_f7",
+     "item": "green-shard",
+     "qty": 1,
+     "labelKo": "골풀무제철소 안"
+    },
+    {
+     "id": "fuego_ironworks_building_f8",
+     "item": "yellow-shard",
+     "qty": 1,
+     "labelKo": "골풀무제철소 안"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "fuego_ironworks_outside_h1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "골풀무제철소"
+    },
+    {
+     "id": "fuego_ironworks_outside_h2",
+     "item": "big-mushroom",
+     "qty": 1,
+     "labelKo": "골풀무제철소"
+    },
+    {
+     "id": "fuego_ironworks_building_h1",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "골풀무제철소 안"
+    },
+    {
+     "id": "fuego_ironworks_building_h2",
+     "item": "protein",
+     "qty": 1,
+     "labelKo": "골풀무제철소 안"
+    }
+   ]
+  },
+  "rt_route_206": {
+   "field": [
+    {
+     "id": "route_206_f1",
+     "item": "poison-barb",
+     "qty": 1,
+     "labelKo": "206번도로"
+    },
+    {
+     "id": "route_206_f2",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "206번도로"
+    },
+    {
+     "id": "route_206_f4",
+     "item": "super-repel",
+     "qty": 1,
+     "labelKo": "206번도로"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "route_206_h1",
+     "item": "ether",
+     "qty": 1,
+     "labelKo": "206번도로"
+    },
+    {
+     "id": "route_206_h2",
+     "item": "tiny-mushroom",
+     "qty": 1,
+     "labelKo": "206번도로"
+    }
+   ]
+  },
+  "side_lost_tower": {
+   "field": [
+    {
+     "id": "route_209_lost_tower_2f_f1",
+     "item": "oval-stone",
+     "qty": 1,
+     "labelKo": "로스트타워 2층",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "route_209_lost_tower_3f_f1",
+     "item": "revive",
+     "qty": 1,
+     "labelKo": "로스트타워 3층",
+     "afterTrainerIdx": 1
+    }
+   ],
+   "hidden": [
+    {
+     "id": "route_209_lost_tower_2f_h1",
+     "item": "honey",
+     "qty": 3,
+     "labelKo": "로스트타워 2층"
+    },
+    {
+     "id": "route_209_lost_tower_4f_h1",
+     "item": "great-ball",
+     "qty": 1,
+     "labelKo": "로스트타워 4층"
+    }
+   ]
+  },
+  "ch06_solaceon_ruins": {
+   "field": [
+    {
+     "id": "solaceon_ruins_room_7_f1",
+     "item": "mind-plate",
+     "qty": 1,
+     "labelKo": "신수유적",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "solaceon_ruins_room_7_f2",
+     "item": "odd-incense",
+     "qty": 1,
+     "labelKo": "신수유적",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "solaceon_ruins_room_7_f3",
+     "item": "nugget",
+     "qty": 1,
+     "labelKo": "신수유적",
+     "afterTrainerIdx": 0
+    }
+   ],
+   "hidden": [
+    {
+     "id": "solaceon_ruins_room_1_northwest_dead_end_h1",
+     "item": "fire-stone",
+     "qty": 1,
+     "labelKo": "신수유적"
+    },
+    {
+     "id": "solaceon_ruins_room_3_southwest_dead_end_h1",
+     "item": "water-stone",
+     "qty": 1,
+     "labelKo": "신수유적"
+    },
+    {
+     "id": "solaceon_ruins_room_5_southeast_deadend_h1",
+     "item": "thunder-stone",
+     "qty": 1,
+     "labelKo": "신수유적"
+    }
+   ]
+  },
+  "rt_route_210": {
+   "field": [
+    {
+     "id": "route_210_south_f1",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "210번도로 남쪽"
+    },
+    {
+     "id": "route_210_south_f2",
+     "item": "super-repel",
+     "qty": 1,
+     "labelKo": "210번도로 남쪽"
+    },
+    {
+     "id": "route_210_south_f3",
+     "item": "nest-ball",
+     "qty": 1,
+     "labelKo": "210번도로 남쪽"
+    },
+    {
+     "id": "route_210_south_f4",
+     "item": "hyper-potion",
+     "qty": 1,
+     "labelKo": "210번도로 남쪽"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "route_210_south_h1",
+     "item": "full-heal",
+     "qty": 1,
+     "labelKo": "210번도로 남쪽"
+    },
+    {
+     "id": "route_210_south_h2",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "210번도로 남쪽"
+    },
+    {
+     "id": "route_210_south_h3",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "210번도로 남쪽"
+    },
+    {
+     "id": "route_210_south_h4",
+     "item": "hyper-potion",
+     "qty": 1,
+     "labelKo": "210번도로 남쪽"
+    },
+    {
+     "id": "route_210_south_h5",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "210번도로 남쪽"
+    }
+   ]
+  },
+  "rt_route_210_north": {
+   "field": [
+    {
+     "id": "route_210_north_f1",
+     "item": "smoke-ball",
+     "qty": 1,
+     "labelKo": "210번도로 북쪽",
+     "hm": [
+      "surf"
+     ]
+    },
+    {
+     "id": "route_210_north_f2",
+     "item": "wave-incense",
+     "qty": 1,
+     "labelKo": "210번도로 북쪽",
+     "hm": [
+      "surf"
+     ]
+    },
+    {
+     "id": "route_210_north_f3",
+     "item": "tm-shadow-ball",
+     "qty": 1,
+     "labelKo": "210번도로 북쪽",
+     "hm": [
+      "surf"
+     ]
+    },
+    {
+     "id": "route_210_north_f4",
+     "item": "zinc",
+     "qty": 1,
+     "labelKo": "210번도로 북쪽",
+     "hm": [
+      "rock-climb"
+     ]
+    },
+    {
+     "id": "route_210_north_f5",
+     "item": "red-shard",
+     "qty": 1,
+     "labelKo": "210번도로 북쪽"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "route_210_north_h1",
+     "item": "shiny-stone",
+     "qty": 1,
+     "labelKo": "210번도로 북쪽",
+     "hm": [
+      "rock-climb"
+     ]
+    },
+    {
+     "id": "route_210_north_h2",
+     "item": "meadow-plate",
+     "qty": 1,
+     "labelKo": "210번도로 북쪽",
+     "hm": [
+      "surf"
+     ]
+    }
+   ]
+  },
+  "ch07_route_214": {
+   "field": [
+    {
+     "id": "route_214_f2",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "214번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "route_214_f3",
+     "item": "red-shard",
+     "qty": 1,
+     "labelKo": "214번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "route_214_f4",
+     "item": "big-root",
+     "qty": 1,
+     "labelKo": "214번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "route_214_f5",
+     "item": "magmarizer",
+     "qty": 1,
+     "labelKo": "214번도로",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "route_214_f1",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "214번도로",
+     "hm": [
+      "surf"
+     ],
+     "afterTrainerIdx": 3
+    }
+   ],
+   "hidden": [
+    {
+     "id": "route_214_h1",
+     "item": "carbos",
+     "qty": 1,
+     "labelKo": "214번도로"
+    },
+    {
+     "id": "route_214_h2",
+     "item": "big-mushroom",
+     "qty": 1,
+     "labelKo": "214번도로"
+    },
+    {
+     "id": "route_214_h3",
+     "item": "razor-fang",
+     "qty": 1,
+     "labelKo": "214번도로"
+    }
+   ]
+  },
+  "rt_maniac_tunnel": {
+   "field": [
+    {
+     "id": "ruin_maniac_cave_long_f1",
+     "item": "tm-dig",
+     "qty": 1,
+     "labelKo": "매니아 터널"
+    }
+   ],
+   "hidden": []
+  },
+  "rt_valor_lakefront": {
+   "field": [
+    {
+     "id": "valor_lakefront_f2",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "입지호수 근처"
+    },
+    {
+     "id": "valor_lakefront_f1",
+     "item": "tm-dream-eater",
+     "qty": 1,
+     "labelKo": "입지호수 근처",
+     "hm": [
+      "rock-climb"
+     ]
+    },
+    {
+     "id": "valor_lakefront_f3",
+     "item": "iron",
+     "qty": 1,
+     "labelKo": "입지호수 근처",
+     "hm": [
+      "rock-climb"
+     ]
+    }
+   ],
+   "hidden": [
+    {
+     "id": "valor_lakefront_h1",
+     "item": "sun-stone",
+     "qty": 1,
+     "labelKo": "입지호수 근처",
+     "hm": [
+      "rock-climb"
+     ]
+    },
+    {
+     "id": "valor_lakefront_h2",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "입지호수 근처"
+    },
+    {
+     "id": "valor_lakefront_h3",
+     "item": "max-revive",
+     "qty": 1,
+     "labelKo": "입지호수 근처"
+    },
+    {
+     "id": "valor_lakefront_h4",
+     "item": "big-mushroom",
+     "qty": 1,
+     "labelKo": "입지호수 근처"
+    }
+   ],
+   "from": [
+    "ch10_lake_valor"
+   ]
+  },
+  "rt_pokemon_mansion": {
+   "field": [
+    {
+     "id": "pokemon_mansion_office_f1",
+     "item": "tm-swagger",
+     "qty": 1,
+     "labelKo": "포켓몬저택"
+    },
+    {
+     "id": "pokemon_mansion_maids_room_f1",
+     "item": "luxury-ball",
+     "qty": 1,
+     "labelKo": "포켓몬저택"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "pokemon_mansion_maids_room_h1",
+     "item": "protein",
+     "qty": 1,
+     "labelKo": "포켓몬저택"
+    }
+   ]
+  },
+  "ch11_route_216": {
+   "field": [
+    {
+     "id": "route_216_f2",
+     "item": "full-heal",
+     "qty": 1,
+     "labelKo": "216번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "route_216_f6",
+     "item": "revive",
+     "qty": 1,
+     "labelKo": "216번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "route_216_f1",
+     "item": "tm-ice-beam",
+     "qty": 1,
+     "labelKo": "216번도로",
+     "hm": [
+      "rock-climb"
+     ],
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "route_216_f3",
+     "item": "mental-herb",
+     "qty": 1,
+     "labelKo": "216번도로",
+     "hm": [
+      "rock-climb"
+     ],
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "route_216_f4",
+     "item": "hp-up",
+     "qty": 1,
+     "labelKo": "216번도로",
+     "hm": [
+      "rock-climb"
+     ],
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "route_216_f5",
+     "item": "max-potion",
+     "qty": 1,
+     "labelKo": "216번도로",
+     "hm": [
+      "rock-climb"
+     ],
+     "afterTrainerIdx": 2
+    }
+   ],
+   "hidden": [
+    {
+     "id": "route_216_h1",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "216번도로"
+    }
+   ]
+  },
+  "rt_acuity_lakefront": {
+   "field": [
+    {
+     "id": "acuity_lakefront_f1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "예지호수 근처"
+    },
+    {
+     "id": "acuity_lakefront_f2",
+     "item": "reaper-cloth",
+     "qty": 1,
+     "labelKo": "예지호수 근처",
+     "hm": [
+      "rock-climb"
+     ]
+    }
+   ],
+   "hidden": [],
+   "from": [
+    "ch11_lake_acuity"
+   ]
+  },
+  "ch11_lake_acuity": {
+   "field": [
+    {
+     "id": "lake_acuity_f1",
+     "item": "tm-blizzard",
+     "qty": 1,
+     "labelKo": "예지호수",
+     "hm": [
+      "rock-climb"
+     ]
+    }
+   ],
+   "hidden": []
+  },
+  "ch06_veilstone_galactic": {
+   "field": [
+    {
+     "id": "veilstone_city_galactic_warehouse_f1",
+     "item": "dusk-stone",
+     "qty": 1,
+     "labelKo": "갤럭시단 창고",
+     "afterTrainerIdx": 1
+    }
+   ],
+   "hidden": []
   }
  },
  "leads": [
@@ -8591,7 +8790,7 @@
     "487-origin",
     "487"
    ],
-   "from": "ch07_route_214_213",
+   "from": "rt_sendoff_spring",
    "placeKo": "귀혼동굴"
   },
   {
@@ -8750,7 +8949,7 @@
    "afterStage": "pg_snowpoint_temple",
    "untilStage": "pg_regigigas"
   },
-  "ch06_route_210_215": {
+  "rt_route_210": {
    "id": "odd_keystone",
    "item": "odd-keystone",
    "afterStage": "ch06_route_209",
@@ -8806,7 +9005,7 @@
   {
    "id": "honey_205_north",
    "nameKo": "205번도로 북쪽",
-   "stageId": "rt_route_205"
+   "stageId": "rt_route_205_north"
   },
   {
    "id": "honey_windworks",
@@ -8816,7 +9015,7 @@
   {
    "id": "honey_ironworks",
    "nameKo": "골풀무제철소",
-   "stageId": "ch03_windworks_gate"
+   "stageId": "rt_fuego_ironworks"
   },
   {
    "id": "honey_meadow",
@@ -8831,7 +9030,7 @@
   {
    "id": "honey_206",
    "nameKo": "206번도로",
-   "stageId": "ch05_route_206_207"
+   "stageId": "rt_route_206"
   },
   {
    "id": "honey_207",
@@ -8851,12 +9050,12 @@
   {
    "id": "honey_210_south",
    "nameKo": "210번도로 남쪽",
-   "stageId": "ch06_route_210_215"
+   "stageId": "rt_route_210"
   },
   {
    "id": "honey_210_north",
    "nameKo": "210번도로 북쪽",
-   "stageId": "ch06_route_210_215"
+   "stageId": "rt_route_210_north"
   },
   {
    "id": "honey_211",
@@ -8881,7 +9080,7 @@
   {
    "id": "honey_214",
    "nameKo": "214번도로",
-   "stageId": "ch07_route_214_213"
+   "stageId": "ch07_route_214"
   },
   {
    "id": "honey_215",
@@ -9079,14 +9278,11 @@
   },
   {
    "id": "fuego",
-   "at": "rt_route_205",
+   "at": "rt_fuego_ironworks",
    "placeKo": "골풀무제철소",
    "nameKo": "골풀무",
    "sprite": "trainers/worker.png",
    "kind": "shards",
-   "need": {
-    "hm": "surf"
-   },
    "items": [
     {
      "slug": "star-piece",
@@ -9233,7 +9429,8 @@
   },
   {
    "id": "tower_spell",
-   "at": "ch06_route_209",
+   "at": "side_lost_tower",
+   "after": "side_lost_tower",
    "placeKo": "로스트타워 5층",
    "nameKo": "기도하는 할머니",
    "sprite": "trainers/psychic_female.png",
@@ -9253,7 +9450,8 @@
   },
   {
    "id": "tower_cleanse",
-   "at": "ch06_route_209",
+   "at": "side_lost_tower",
+   "after": "side_lost_tower",
    "placeKo": "로스트타워 5층",
    "nameKo": "꽃을 든 할머니",
    "sprite": "trainers/aroma_lady.png",
@@ -9281,7 +9479,7 @@
   },
   {
    "id": "r210_roost",
-   "at": "ch06_route_210_215",
+   "at": "rt_route_210",
    "placeKo": "210번도로 남쪽",
    "nameKo": "쉬고 있는 엘리트트레이너",
    "sprite": "trainers/ace_trainer_female.png",
@@ -9329,8 +9527,8 @@
   },
   {
    "id": "valor_flute",
-   "at": "ch07_route_214_213",
-   "placeKo": "입지호수 앞",
+   "at": "rt_valor_lakefront",
+   "placeKo": "입지호수 근처",
    "nameKo": "열쇠를 찾는 아가씨",
    "sprite": "trainers/beauty.png",
    "kind": "gift",
@@ -9380,7 +9578,7 @@
   },
   {
    "id": "mansion_bell",
-   "at": "rt_route_212",
+   "at": "rt_pokemon_mansion",
    "placeKo": "포켓몬저택 메이드의 방",
    "nameKo": "메이드",
    "sprite": "trainers/maid.png",
@@ -9446,7 +9644,7 @@
   },
   {
    "id": "marsh_shard",
-   "at": "pastoria",
+   "at": "side_great_marsh",
    "placeKo": "대습초원 제6구역",
    "nameKo": "진흙투성이 아이",
    "sprite": "trainers/tuber_male.png",
@@ -9891,7 +10089,7 @@
    ]
   },
   {
-   "at": "rt_route_205",
+   "at": "rt_route_205_north",
    "placeKo": "205번도로 북쪽",
    "soils": [
     [
@@ -9917,11 +10115,8 @@
    ]
   },
   {
-   "at": "rt_route_205",
+   "at": "rt_fuego_ironworks",
    "placeKo": "골풀무제철소 앞",
-   "hm": [
-    "surf"
-   ],
    "soils": [
     [
      10,
@@ -9975,7 +10170,7 @@
    ]
   },
   {
-   "at": "ch05_route_206_207",
+   "at": "rt_route_206",
    "placeKo": "206번도로",
    "soils": [
     [
@@ -10105,7 +10300,7 @@
    ]
   },
   {
-   "at": "ch06_route_210_215",
+   "at": "rt_route_210",
    "placeKo": "210번도로 남쪽",
    "soils": [
     [
@@ -10157,10 +10352,9 @@
    ]
   },
   {
-   "at": "ch06_route_210_215",
+   "at": "rt_route_210_north",
    "placeKo": "210번도로 북쪽",
    "hm": [
-    "defog",
     "surf"
    ],
    "soils": [
@@ -10303,7 +10497,7 @@
    ]
   },
   {
-   "at": "ch07_route_214_213",
+   "at": "ch07_route_214",
    "placeKo": "214번도로",
    "soils": [
     [
