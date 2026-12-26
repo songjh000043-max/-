@@ -5,6 +5,7 @@
 import { berryFieldLines } from './berries.mjs';
 import { MEISTER_GIFT, MEISTER_TRADE } from './battlezone.mjs';
 import { bpShop } from './frontier.mjs';
+import { goodsEver } from './exchange.mjs';
 import { BONUS_HIDDEN_ITEMS } from './finds.mjs';
 import { gameCornerLines } from './game_corner.mjs';
 import { GRACIDEA } from './gifts.mjs';
@@ -258,6 +259,8 @@ function buildIndex(db) {
   if (hasFeature(db, 'resort')) for (const g of GUESTS) {
     if (Array.isArray(g.gift)) add(g.gift[0], `${RESORT_PLACE} 별장에 놀러 온 ${g.id === 'partner' ? g.roleKo : g.nameKo}의 선물${many(g.gift[1])}`);
   }
+  // Last: it only has a few of them a day.
+  for (const [slug, cost, later] of goodsEver(db)) add(slug, ['포인트 교환소에 가끔 나와요', later ? LATER.league : '', `${cost} P`].filter(Boolean).join(' · '));
   return lines;
 }
 

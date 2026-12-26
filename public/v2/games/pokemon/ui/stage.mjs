@@ -294,12 +294,13 @@ export function createStageUI(host, callbacks = {}) {
   const pointsBtn = el('button', {
     type: 'button',
     class: 'pk-stat-pill pk-points-pill',
-    title: '카드를 학습하면 포인트가 쌓여요',
-    onClick: () => onOpenMenu('study'),
+    title: '포인트 교환소 열기',
+    onClick: () => onOpenMenu('points'),
   }, ['0 P']);
   const moneyEl = el('span', { class: 'pk-stat-pill pk-money-pill' }, ['0원']);
   const badgeEl = el('span', { class: 'pk-stat-pill pk-badge-pill', hidden: true }, ['']);
   const repelEl = el('span', { class: 'pk-stat-pill pk-repel-pill', hidden: true });
+  const boostEl = el('span', { class: 'pk-stat-pill pk-boost-pill', hidden: true });
   // Admin-only developer mode switch + tools button (never rendered unless the caller opts in).
   const devSwitch = callbacks.showDev === true
     ? createPkSwitch({
@@ -333,7 +334,7 @@ export function createStageUI(host, callbacks = {}) {
   const headerToggles = speedSwitch || devCtl
     ? el('div', { class: 'pk-header-toggles' }, [speedSwitch, devCtl])
     : null;
-  const headerRight = el('div', { class: 'pk-header-right' }, [repelEl, badgeEl, moneyEl, pointsBtn, headerToggles]);
+  const headerRight = el('div', { class: 'pk-header-right' }, [repelEl, boostEl, badgeEl, moneyEl, pointsBtn, headerToggles]);
   let headerDevMode = false;
 
   const headerBar = el('div', { class: 'pk-header' }, [headerLeft, headerRight]);
@@ -1778,6 +1779,11 @@ export function createStageUI(host, callbacks = {}) {
       const b = Math.max(0, Math.floor(Number(info.badgesCount) || 0));
       badgeEl.textContent = `배지 ${b}/${regionOf().totalBadges}`;
       badgeEl.hidden = false;
+    }
+    if (info.shinyBoost !== undefined) {
+      boostEl.hidden = !(info.shinyBoost > 0);
+      boostEl.textContent = info.shinyBoost > 0 ? `이로치 ${info.shinyBoost}` : '';
+      boostEl.title = info.shinyBoostKo || '';
     }
     if (speedSwitch && info.speedMode !== undefined) {
       speedSwitch.setChecked(Boolean(info.speedMode));

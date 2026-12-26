@@ -46,7 +46,10 @@ async function open(page, { width = 1280, height = 800, theme = 'light', admin =
 const shot = (page, name) => (process.env.PK_SHOTS_DIR
   ? page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/menubar-${name}.png` }) : null);
 
-const MENUS = ['map', 'bag', 'party', 'pc', 'pokedex', 'cards', 'regions'];
+const MENUS = ['map', 'bag', 'party', 'pc', 'pokedex', 'cards', 'regions', 'points'];
+/** The points of the header open a window like the menus, but do not stand in their line. */
+const LINE = MENUS.filter((id) => id !== 'points');
+const opener = (id) => (id === 'points' ? '.pk-points-pill' : `.pk-quick-btn[data-menu="${id}"]`);
 
 for (const [width, height, theme] of [[1280, 800, 'light'], [390, 844, 'dark'], [320, 640, 'light']]) {
   test(`${width}px ${theme}: 모든 메뉴와 포켓몬 상세의 제목·× 바가 똑같다`, async ({ page }) => {
@@ -139,15 +142,15 @@ test('큰 화면: 열린 창 뒤로 보이는 메뉴 줄을 누르면 한 번에
   };
   const shown = () => page.evaluate(() => [...document.querySelectorAll('[data-pk-modal]')].map((n) => n.dataset.pkModal).join());
   const name = {};
-  for (const id of MENUS) {
+  for (const id of LINE) {
     await press(id);
     await expect.poll(shown).not.toBe('');
     name[id] = await shown();
     await page.keyboard.press('Escape');
     await expect.poll(shown).toBe('');
   }
-  expect(new Set(Object.values(name)).size).toBe(MENUS.length);
-  for (const from of MENUS) for (const to of MENUS) {
+  expect(new Set(Object.values(name)).size).toBe(LINE.length);
+  for (const from of LINE) for (const to of LINE) {
     if (from === to) continue;
     await press(from);
     await expect.poll(shown, `${from}`).toBe(name[from]);
@@ -165,7 +168,7 @@ test('창 바깥을 눌러도 창이 닫히지 않는다: 메뉴, 그 안의 능
     await page.waitForTimeout(60);
   };
   for (const id of MENUS) {
-    await page.locator(`.pk-quick-btn[data-menu="${id}"]`).click();
+    await page.locator(opener(id)).click();
     await expect.poll(shown).not.toBe('');
     const name = await shown();
     await outside();

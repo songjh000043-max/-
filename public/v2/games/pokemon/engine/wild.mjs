@@ -14,7 +14,7 @@ import { shinyRolls } from './charms.mjs';
 import { dayNumber, dayPartIndex } from './clock.mjs';
 import { withJosa } from './josa.mjs';
 import { openLetters } from './alph_ruins.mjs';
-import { giveWildLook, lettersMet, seeMon } from './looks.mjs';
+import { giveWildLook, lettersMet, seeMon, UNOWN } from './looks.mjs';
 import { createMon, giveWildItem } from './pokemon.mjs';
 import { hasNationalDex } from './state.mjs';
 
@@ -230,6 +230,51 @@ export function wildMon(db, place, rs, spot, key, level, opts = {}) {
   giveWildLook(mon, looks.length ? { looks } : wildPool(place).find((e) => e.key === mon.key && e.looks && spotOf(e) === spot.id));
   if (rs) seeMon(db, rs, mon);
   return mon;
+}
+
+/**
+ * Who can be called by name here at this hour (the point exchange): `{ met, unmet }`. `met` = the species already in the Pokédex, one row
+ * each `{ key, spot, entries, minLv, maxLv }` at the open spot where it is the most common; `unmet` = how many others there are.
+ * Trees, Unown and legends are left out. `land: false` = only the water of this place.
+ */
+export function callable(db, place, rs, { land = true } = {}) {
+  const now = entriesNow(db, place, rs);
+  const best = new Map();
+  for (const spot of wildSpots(db, place, rs)) {
+    if (!spot.open || spot.kind === 'headbutt' || (!land && spot.kind === 'walk')) continue;
+    const here = now.filter((e) => spotOf(e) === spot.id);
+    const all = here.reduce((sum, e) => sum + e.rate, 0);
+    for (const key of new Set(here.map((e) => String(e.key)))) {
+      const { isLegendary, isMythical } = db.pokedex.species[key];
+      if (key === UNOWN || isLegendary || isMythical) continue;
+      const entries = here.filter((e) => String(e.key) === key);
+      const share = entries.reduce((sum, e) => sum + e.rate, 0) / all;
+      if (best.get(key)?.share >= share) continue;
+      const lows = entries.map((e) => e.minLv ?? 2);
+      best.set(key, { key, spot, entries, share, minLv: Math.min(...lows), maxLv: Math.max(...entries.map((e, i) => e.maxLv ?? lows[i])) });
+    }
+  }
+  const rows = [...best.values()];
+  const met = rows.filter((r) => rs.pokedexSeen?.includes(r.key));
+  return { met, unmet: rows.length - met.length };
+}
+
+/** What is special about a called `key`: `{ ability, ivs }`, its hidden ability (null: the species has none) and how many IVs are 31. */
+export function callPerks(db, key) {
+  const ability = db.pokedex.species[key]?.hiddenAbility || null;
+  const { callIvs = 3, callIvsPlain = 4 } = db.rules.pointShop || {};
+  return { ability, ivs: ability ? callIvs : callIvsPlain };
+}
+
+/** The Pokémon that answers the call: `{ mon, spot }` for a row of `callable`. */
+export function callWild(db, place, rs, { key, spot, entries }, rng = Math.random) {
+  const { ability, ivs } = callPerks(db, key);
+  const stats = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+  const best = Array.from({ length: ivs }, () => stats.splice(Math.floor(rng() * stats.length), 1)[0]);
+  const mon = wildMon(db, place, rs, spot, key, drawEntry(entries, rng).level, {
+    ivs: Object.fromEntries(best.map((s) => [s, 31])), ...(ability ? { ability } : {}),
+  });
+  return { mon, spot };
 }
 
 /** `createBattle` options of a wild Pokémon found at `spot`. */

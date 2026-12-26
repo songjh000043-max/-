@@ -406,6 +406,7 @@ export function speedHoldReason(db, rs, battle) {
   if (battle.special && !WILD_SPECIALS.has(battle.special.kind)) return BY_HAND;
   if (battle.kind === 'boss' && battle.enemyTrainer && isLastBoss(getStage(db, battle.stageId, rs), battle.enemyTrainer)) return BY_HAND;
   if (battle.kind === 'wildBoss' && mustCatch(getStage(db, battle.stageId, rs), rs)) return '여기 포켓몬은 직접 만나 보세요';
+  if (battle.lure === true) return '불러낸 포켓몬은 직접 만나 보세요';
   const foe = battle.enemySide?.team?.[0];
   if (battle.kind === 'wild' && foe && rs?.roamers?.[foe.key]?.uid === foe.uid) return '떠돌아다니는 포켓몬은 직접 만나 보세요';
   if (!battle.enemyTrainer && foe?.shiny === true) return '이로치 포켓몬은 직접 만나 보세요';
