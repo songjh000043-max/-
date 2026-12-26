@@ -603,7 +603,9 @@
     "direction": "north",
     "kind": "route",
     "unlock": {
-     "requireCurrentCleared": true
+     "requireCurrentCleared": true,
+     "requireStageCleared": "jh01_catch_lesson",
+     "lockReasonKo": "포켓몬 잡는 법을 배우면 열려요"
     }
    },
    {
@@ -940,7 +942,10 @@
     "labelKo": "라디오타워",
     "direction": "forward",
     "kind": "dungeon",
-    "unlock": null
+    "unlock": {
+     "requireStageCleared": "jh07_mahogany_gym",
+     "lockReasonKo": "황토마을 체육관에서 이기면 열려요"
+    }
    },
    {
     "to": "jh05_route_35",
@@ -2127,7 +2132,10 @@
     "labelKo": "검은먹시티",
     "direction": "north",
     "kind": "town",
-    "unlock": null
+    "unlock": {
+     "requireStageCleared": "jh09_ice_path",
+     "lockReasonKo": "얼음샛길을 지나면 열려요"
+    }
    },
    {
     "to": "jrt_route_46",

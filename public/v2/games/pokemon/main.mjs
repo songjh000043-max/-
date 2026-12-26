@@ -1316,6 +1316,16 @@ export async function mount(host, api) {
       showTown(town, { message: summary.visit.hint, stage, showNext: false });
       return;
     }
+    if (summary.phase === 'visit') {
+      // Not in a town (ruins, a forest): the next spot of this very place is one button, on the scene of the line before it.
+      const { bg, enemyGround, playerGround } = stage.dialogues?.[summary.visit.at - 1] || {};
+      stageUI.showSpeaker({
+        ...speakerPropsFromLine({ sprite: '', nameKo: stage.locationKo || stage.nameKo, text: summary.visit.hint, bg, enemyGround, playerGround }, stage, rs),
+        instant,
+      });
+      renderControlsForCurrent('story', { nextLabel: summary.visit.label, gates: getWaysOut(db, world(), rs, devOn()), onTravelGate: handleTravelGate });
+      return;
+    }
     if (town && (summary.phase === 'town' || (summary.phase === 'complete' && !summary.road))) {
       const npc = summary.phase === 'town'
         ? (stage.townNpc
@@ -2000,6 +2010,19 @@ export async function mount(host, api) {
         return;
       }
       await showNextStep(rs, summary);
+      return;
+    }
+
+    if (summary.phase === 'visit') {
+      pushDevHistory('방문');
+      if (!enterVisit(db, rs)) return;
+      advancing = true;
+      try {
+        await persist();
+      } finally {
+        advancing = false;
+      }
+      renderCurrentView();
       return;
     }
 

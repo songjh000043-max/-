@@ -691,6 +691,9 @@ function unlockFlyId(regionState, flyId) {
   return flyId;
 }
 
+/** The badge a stage gives (`unlockBadge` = its number or its id). */
+const badgeOf = (db, stage) => (db?.rules?.badges || []).find((b) => b.index === stage.unlockBadge || b.id === stage.unlockBadge);
+
 /** What a stage does when it is over the first time besides its rewards: `stage.onClear`, or `config.onClear[stage.id]`. */
 const CLEAR_ACTIONS = Object.freeze({ leaveDistortion: (db, rs) => leaveDistortion(db, rs) });
 
@@ -705,9 +708,7 @@ function finalizeStage(db, regionState, stage, { stay = false, world = null } = 
   unlocked.rewards = claimStageRewards(regionState, stage);
 
   if (stage.unlockBadge != null) {
-    const badgeInfo = (db?.rules?.badges || []).find(
-      (b) => b.index === stage.unlockBadge || b.id === stage.unlockBadge
-    );
+    const badgeInfo = badgeOf(db, stage);
     const badgeId = badgeInfo?.id ?? String(stage.unlockBadge);
     if (!Array.isArray(regionState.badges)) regionState.badges = [];
     if (!regionState.badges.includes(badgeId)) {
@@ -2006,7 +2007,7 @@ export function isStageCleared(db, regionState, stageId) {
 const ferryStoryOf = (db) => configOf(db).ferryStory || null;
 const chains = new WeakMap();
 
-/** Main story order: the first stage, then every `nextStageId`. */
+/** Main story order: the first stage, then every `nextStageId`. `keys` = the parts the rest cannot do without (`isOwed`). */
 function storyChain(db) {
   const { story } = db;
   if (!chains.has(story)) {
@@ -2016,21 +2017,38 @@ function storyChain(db) {
       at.set(st.id, ids.length);
       ids.push(st.id);
     }
-    chains.set(story, { ids, at });
+    const keys = ids.filter((id) => getStage(db, id).unlockBadge != null || getStage(db, id).mustPlay);
+    chains.set(story, { ids, at, keys });
   }
   return chains.get(story);
 }
 
+/**
+ * A part the story cannot go on without, still to be played: a Gym whose badge is missing, or a scene that gives what later
+ * parts need (`mustPlay`). Jumping about in dev mode leaves such holes on purpose.
+ */
+function isOwed(db, rs, id) {
+  if (rs?.devMode || isCompleted(rs, id)) return false;
+  const stage = getStage(db, id);
+  return stage.mustPlay === true || ![badgeOf(db, stage)?.id, String(stage.unlockBadge)].some((b) => rs?.badges?.includes(b));
+}
+
 /** Place of the last finished story in the chain (-1 = none). `assume`: a stage taken as finished. */
 function storyPos(db, rs, assume = null) {
-  const { ids, at } = storyChain(db);
-  let pos = -1;
+  const { ids, at, keys } = storyChain(db);
   // A road walked before its own part of the story (`storyAfter`) does not carry the story past what is still open.
   const early = (id) => {
     const need = getStage(db, id)?.storyAfter;
     return Boolean(need) && need !== assume && !isCompleted(rs, need);
   };
-  for (const id of [...(rs?.completedStages || []), assume]) if (id && at.has(id) && !early(id)) pos = Math.max(pos, at.get(id));
+  const placesOf = (list) => list.filter((id) => id && at.has(id) && !early(id)).map((id) => at.get(id));
+  let done = placesOf(rs?.completedStages || []);
+  // Whoever walked past such a part goes on where they left the story. What was done out of turn stays done.
+  const far = Math.max(-1, ...done);
+  const owed = keys.find((id) => at.get(id) < far && id !== assume && isOwed(db, rs, id));
+  if (assume) done.push(...placesOf([assume]));
+  if (owed) done = done.filter((i) => i < at.get(owed));
+  let pos = Math.max(-1, ...done);
   while (isCompleted(rs, ids[pos + 1])) pos += 1;
   // Older saves read that scene as the end of the island.
   const ferry = ferryStoryOf(db);
@@ -2184,25 +2202,30 @@ export function nextStoryHop(db, world, regionState, fromId = regionState?.stage
   const past = makePast(db, rs, assume);
   // A scene can wait at a place whose own part of the story comes later.
   const goalPlace = placeIn(db, w, rs, goalId);
-  const seen = new Set([fromId]);
-  const queue = [{ id: fromId, gate: null, steps: 0 }];
-  for (const { id, gate, steps } of queue) {
-    for (const g of listGates(db, w, rs, id, dev, assume, past)) {
-      if (seen.has(g.to) || !(g.unlocked || g.ownLock)) continue;
-      const first = gate || g;
-      if (g.to === goalId) {
-        const now = assume ? listGates(db, w, rs, fromId, dev).find((x) => x.to === first.to) : first;
-        return { gate: now || { ...first, unlocked: false }, goal: getStage(db, goalId), steps: steps + 1 };
+  const search = (anyPlace) => {
+    const seen = new Set([fromId]);
+    const queue = [{ id: fromId, gate: null, steps: 0 }];
+    for (const { id, gate, steps } of queue) {
+      for (const g of listGates(db, w, rs, id, dev, assume, past)) {
+        if (seen.has(g.to) || !(g.unlocked || g.ownLock)) continue;
+        const first = gate || g;
+        if (g.to === goalId) {
+          const now = assume ? listGates(db, w, rs, fromId, dev).find((x) => x.to === first.to) : first;
+          return { gate: now || { ...first, unlocked: false }, goal: getStage(db, goalId), steps: steps + 1 };
+        }
+        seen.add(g.to);
+        // Scenes further along the story are not a way through, nor are side spots.
+        const spot = getStage(db, g.to);
+        const wait = at.has(g.to) && !past(g.to) && g.to !== rs.stageId && !spot?.storyAfter && g.to !== goalPlace;
+        if (!anyPlace && (wait || spot?.side)) continue;
+        queue.push({ id: g.to, gate: first, steps: steps + 1 });
       }
-      seen.add(g.to);
-      // Scenes further along the story are not a way through.
-      const spot = getStage(db, g.to);
-      if (at.has(g.to) && !past(g.to) && g.to !== rs.stageId && !spot?.storyAfter && g.to !== goalPlace) continue;
-      if (spot?.side) continue;
-      queue.push({ id: g.to, gate: first, steps: steps + 1 });
     }
-  }
-  return null;
+    return null;
+  };
+  // Whoever was further along before (out of turn) has only such places between them and the one where the story goes on.
+  const beyond = (rs.completedStages || []).some((id) => at.get(id) > at.get(goalId));
+  return search(false) || (beyond ? search(true) : null);
 }
 
 /**
