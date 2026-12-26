@@ -356,9 +356,9 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
         el('div', { className: 'pk-dexx-side' }, [
           el('div', { className: 'pk-dexx-facts' }, [
             fact('타입', [el('span', { className: 'pk-dexx-types' }, known ? (sp.types || []).map((t) => ptType(db, t)) : [el('strong', { text: '???' })])]),
-            fact('키', [el('strong', { text: isCaught ? `${sp.heightM ?? '-'} m` : '??? m' })]),
-            fact('몸무게', [el('strong', { text: isCaught ? `${sp.weightKg ?? '-'} kg` : '??? kg' })]),
-            fact('영어 이름', [el('strong', { text: known ? englishName(entrySp) : '???' })]),
+            fact('키', [el('strong', { text: isCaught ? `${sp.heightM ?? '-'}\u00a0m` : '???\u00a0m' })]),
+            fact('몸무게', [el('strong', { text: isCaught ? `${sp.weightKg ?? '-'}\u00a0kg` : '???\u00a0kg' })]),
+            fact('영어 이름', [el('strong', { className: known && englishName(entrySp).split(/[ -]/).some((w) => w.length > 7) ? 'is-long' : '', text: known ? englishName(entrySp) : '???' })]),
           ]),
           canShiny ? ptButton(shinyOn ? '원래 색 보기' : '이로치 보기', {
             tone: shinyOn ? 'main' : '',

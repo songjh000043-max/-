@@ -2916,12 +2916,12 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .is-pocket .pk-ctrl-battle .pk-move-meta { font-size: 12px; }
 /* The smallest phones: the name has the first line to itself (and how well it works), type · category · PP the second. */
 @container pk-ctrl (max-width: 355px) {
-  .game-host[data-game="pokemon"] .is-pocket .pk-ctrl-battle .pk-move-btn { grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 3px; padding-inline: 4px; }
+  .game-host[data-game="pokemon"] .is-pocket .pk-ctrl-battle .pk-move-btn { grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 3px 2px; padding-inline: 3px; }
   .game-host[data-game="pokemon"] .is-pocket .pk-ctrl-battle :is(.pk-move-top, .pk-move-bottom) { display: contents; }
   .game-host[data-game="pokemon"] .is-pocket .pk-ctrl-battle .pk-move-name { grid-area: 1 / 1 / 2 / 4; font-size: 13px; white-space: nowrap; }
   .game-host[data-game="pokemon"] .is-pocket .pk-ctrl-battle .pk-eff-badge { grid-area: 1 / 4; min-width: 20px; padding: 0 2px; }
-  .game-host[data-game="pokemon"] .is-pocket .pk-ctrl-battle .pk-move-btn .pk-pt-type { grid-area: 2 / 1; }
-  .game-host[data-game="pokemon"] .is-pocket .pk-ctrl-battle .pk-move-btn .pk-pt-cat { grid-area: 2 / 2; min-width: 0; padding-inline: 3px; }
+  .game-host[data-game="pokemon"] .is-pocket .pk-ctrl-battle .pk-move-btn .pk-pt-type { grid-area: 2 / 1; padding-inline: 2px; }
+  .game-host[data-game="pokemon"] .is-pocket .pk-ctrl-battle .pk-move-btn .pk-pt-cat { grid-area: 2 / 2; min-width: 0; padding-inline: 2px; }
   .game-host[data-game="pokemon"] .is-pocket .pk-ctrl-battle .pk-move-meta { grid-area: 2 / 3 / 3 / 5; text-align: right; }
   .game-host[data-game="pokemon"] .is-pocket .pk-ctrl-battle .pk-move-btn:has(.is-why) .pk-pt-cat { display: none; }
 }
