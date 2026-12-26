@@ -445,8 +445,8 @@ test('화면: 연못에서 낚아 배틀하고, 새로고침해도 걸린 포켓
     expect((await g.region()).activeBattle).toBeNull();
   }).toPass({ timeout: 25000 });
   await expect(async () => {
-    const skip = page.getByRole('button', { name: /배우지 않|포기/ });
-    if (await skip.count()) await skip.first().click({ timeout: 1000 });
+    const skip = page.locator('[data-pk-learn-skip="yes"], [data-pk-modal="move-learn"] .pk-modal-foot button');
+    if (await skip.count()) await skip.last().click({ timeout: 1000 });
     await expect(page.locator('.pk-rs-pond .pk-ptp-say')).toContainText('한 번 더', { timeout: 1000 });
   }).toPass({ timeout: 15000 });
   rs = await g.region();

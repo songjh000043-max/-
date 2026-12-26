@@ -98,6 +98,53 @@ for (const [gender, width, cell] of [['male', 1280, 192], ['female', 390, 128]])
   });
 }
 
+test('가방 검색: 어느 주머니에서든 가방 전체에서 찾고, 전체 칸은 글자, 도구 칸은 주머니 그림이다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  await page.locator('[data-menu="bag"]').click();
+  const bag = page.locator('[data-pk-modal="bag"]');
+  const tab = (id) => bag.locator(`[data-pk-bag-tab="${id}"]`);
+  await expect(tab('all')).toHaveText('전체');
+  await expect(tab('held').locator('.pk-bagx-ico')).toHaveCSS('background-position', '0px 0px');
+  expect(new Set(await bag.locator('.pk-bagx-tabs .pk-bagx-ico').evaluateAll((all) => all.map((n) => n.style.backgroundPosition))).size).toBe(8);
+
+  const box = bag.locator('[data-pk-bag-search]');
+  const names = bag.locator('.pk-bagx-name');
+  const name = bag.locator('.pk-bagx-pocketname');
+  // From another pocket: the whole bag, and the box keeps the focus while typing.
+  await tab('berries').click();
+  await box.click();
+  await page.keyboard.type('볼');
+  await expect(names).toHaveText(['몬스터볼']);
+  await expect(name).toHaveText('전체');
+  await expect(box).toBeFocused();
+  await expect(bag.locator('.pk-bagx-detail')).toContainText('몬스터볼');
+  // Spaces do not matter; machines are found by the name of their move.
+  await box.fill('상 처');
+  await expect(names).toHaveText(['상처약']);
+  await box.fill('지진');
+  await expect(bag.locator('[data-pk-bag-peek="tm:earthquake"]')).toBeVisible();
+  await expect(names).toHaveCount(1);
+  await shot(page, 'ptbag-search');
+  await box.fill('없는도구');
+  await expect(bag.locator('.pk-bagx-list')).toContainText('그런 이름의 도구는 가방에 없어요.');
+  // What was found is used like anything else.
+  await box.fill('상처약');
+  await bag.locator('[data-pk-bag-peek="item:potion"]').click();
+  await page.locator('[data-pk-bag-act="use"]').click();
+  await expect(bag.locator('.pk-bagx-picker')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(names).toHaveText(['상처약']);
+  // Another pocket empties the box; so does clearing it.
+  await tab('all').click();
+  await expect(box).toHaveValue('');
+  await expect.poll(() => names.count()).toBeGreaterThan(5);
+  await box.fill('볼');
+  await tab('medicine').click();
+  await expect(box).toHaveValue('');
+  await expect(name).toHaveText('회복');
+});
+
 test('가방에서 사용한다: 대상 고르기, 취소, Escape 단계 닫기, 최근 도구', async ({ page }) => {
   await open(page);
   await page.locator('[data-menu="bag"]').click();

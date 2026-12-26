@@ -123,8 +123,7 @@ export function seenLooks(db, rs, key) {
   return dexLooks(db, base).map((l) => l.id).filter((id) => met.has(id));
 }
 
-/** Letters of Unown met, without ! and ?. All 26 open the last room of the Maniac Tunnel. */
-export const LETTERS = 26;
+/** Letters of Unown met, without ! and ?. All 26 (`spots[].letters`) open the last room of the Maniac Tunnel. */
 export const lettersMet = (db, rs) => seenLooks(db, rs, UNOWN).filter((id) => id.length < 2).length;
 
 export function normalizeLooksSeen(raw) {

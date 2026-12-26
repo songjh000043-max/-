@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { EMPTY_FRAMES, biteChance, castRod } from '../../public/v2/games/pokemon/engine/fishing.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
-import { chosenSpot, rodSpots } from '../../public/v2/games/pokemon/engine/wild.mjs';
+import { rodSpots, searchSpots } from '../../public/v2/games/pokemon/engine/wild.mjs';
 import { rollPond } from '../../public/v2/games/pokemon/engine/resort.mjs';
 import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -80,10 +80,10 @@ test('규칙: 제때 당기면 낚이고, 느낌표 전이면 이르고, 지나�
   expect(emptyEarly.pull(CAST + 2000)).toBe('early');
 });
 
-test('낚싯대는 찾을 곳으로 기억되지 않고, 연못은 낚싯대마다 다르다', () => {
+test('모험하기는 낚싯대를 던지지 않고, 연못은 낚싯대마다 다르다', () => {
   const place = story.getStage(db, ROAD);
   const rs = { ...createEmptyRegionState('sinnoh'), stageId: ROAD, bag: { 'old-rod': 1, 'super-rod': 1 }, stageProgress: { spot: 'old' } };
-  expect(chosenSpot(db, place, rs)).toBeNull();
+  expect(searchSpots(db, place, rs).every((s) => s.kind === 'walk')).toBe(true);
   expect(story.findWild(db, place, rs, { roamers: false }).spot.kind).toBe('walk');
   expect(rodSpots(db, place, rs).map((s) => s.id)).toEqual(['old', 'super']);
   expect(rodSpots(db, story.getStage(db, 'ch01_route_201'), rs)).toEqual([]);
@@ -176,11 +176,9 @@ async function open(page, { size = { width: 1280, height: 800 }, fast = true } =
 for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
   test(`화면(${size.width}): 낚싯대를 고르고, 이르거나 늦거나 안 물면 그 자리에서 다시, 제때 당기면 배틀`, async ({ page }) => {
     const g = await open(page, { size });
-    await g.show(save({ stageProgress: { ...save().stageProgress, spot: 'old' } }));
-    expect((await g.region()).stageProgress.spot).toBeUndefined();
+    await g.show(save());
     const button = page.locator('.pk-controls-slot [data-pk-facility="wild_fish"]');
     await expect(button).toHaveText('낚시');
-    await expect(page.locator('.pk-controls-slot [data-pk-facility="wild_spot"]')).toHaveText('장소 고르기');
     await g.fish();
     await expect(page.locator('.pk-fish-pick')).toHaveText(['낡은낚싯대', '좋은낚싯대', '대단한낚싯대']);
     await expect(page.locator('.pk-fish-pick img')).toHaveCount(3);

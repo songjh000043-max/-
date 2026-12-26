@@ -5,7 +5,7 @@
  * State: `rs.radar = { stageId, spot, key, level, count, hard, patches: [{ x, y, hard, go, shiny }] }`. `patches[0]` is
  * the outermost ring. Pure ES module, no DOM.
  */
-import { chosenSpot, drawPatch, wildMon, wildSpots } from './wild.mjs';
+import { drawPatch, wildMon, wildSpots } from './wild.mjs';
 
 export const POKE_RADAR = 'poke-radar';
 export const RADAR_SIZE = 9;
@@ -25,11 +25,10 @@ export const hasRadar = (rs) => Number(rs?.bag?.[POKE_RADAR]) > 0;
 export const radarSpots = (db, place, rs) => (place?.encounters?.radar
   ? wildSpots(db, place, rs).filter((s) => s.open && place.encounters.radar[s.id]) : []);
 
-/** The spot the radar searches here: the chosen one, the only one, or null = ask. */
+/** The spot the radar searches here: that of the chain, the only one, or null = ask. */
 export function radarSpot(db, place, rs) {
   const spots = radarSpots(db, place, rs);
-  const at = chosenSpot(db, place, rs)?.id;
-  return spots.find((s) => s.id === rs.radar?.spot && rs.radar.stageId === place.id) || spots.find((s) => s.id === at) || (spots.length === 1 ? spots[0] : null);
+  return spots.find((s) => s.id === rs.radar?.spot && rs.radar.stageId === place.id) || (spots.length === 1 ? spots[0] : null);
 }
 
 /** 1 in this many for each patch that holds the chain. */

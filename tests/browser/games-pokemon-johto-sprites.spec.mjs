@@ -105,7 +105,9 @@ test('타운맵 자료: 신오와 같은 꼴, 60곳(공중날기 15 + 나머지 
 
   for (const e of all) {
     for (const [x, y, w, h] of [e.rect, ...(e.rects || [])]) {
-      expect([x, y, w, h].every((n) => Number.isInteger(n) && n % 8 === 0), e.id).toBe(true);
+      // Two green markers are round and smaller than their cell.
+      const grid = ['BATTLE_FRONTIER', 'SAFARI_ZONE_GATE'].includes(e.id) ? 2 : 8;
+      expect([x, y, w, h].every((n) => Number.isInteger(n) && n % grid === 0), e.id).toBe(true);
       expect(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 240 && y + h <= 160, `${e.id} ${[x, y, w, h]}`).toBe(true);
     }
     expect(e.nameKo && e.summaryKo, e.id).toBeTruthy();
@@ -116,6 +118,7 @@ test('타운맵 자료: 신오와 같은 꼴, 60곳(공중날기 15 + 나머지 
   // Spot checks against the original table.
   const at = (id) => all.find((e) => e.id === id);
   expect(at('GOLDENROD_CITY').rect).toEqual([72, 96, 24, 16]);
+  expect(at('AZALEA_TOWN').rect).toEqual([96, 128, 16, 8]); // the well stands on its right half
   expect(at('ROUTE_26').rect).toEqual([224, 88, 8, 32]);
   expect(at('DARK_CAVE').rects).toEqual([[136, 80, 8, 8], [152, 96, 8, 8], [160, 64, 8, 8]]);
 });

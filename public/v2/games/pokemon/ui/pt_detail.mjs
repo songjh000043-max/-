@@ -543,9 +543,6 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
         'aria-modal': 'true',
         'aria-label': '포켓몬 상세',
         dataset: { pkPcLayer: 'detail', pkDetailLayer: '1' },
-        onClick: (e) => {
-          if (e.target === layer) close();
-        },
       });
       layerNotice = createNotice(layer);
       root.appendChild(layer);

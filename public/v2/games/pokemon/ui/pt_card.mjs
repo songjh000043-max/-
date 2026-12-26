@@ -9,7 +9,7 @@ import { resortSummary } from '../engine/resort.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import {
   createModal, el, formatMoney, getBadgeCount, getDexSets, getMoney, getPlayerGender, getPlayerName, getPointsSpent,
-  getRules, getTotalTurns, getWonBattles, hasBadge, makeImg, monName, monSprite,
+  getRules, getTotalTurns, getWonBattles, hasBadge, makeImg, monName, monSprite, scrollChildIntoView,
 } from './menu_kit.mjs';
 
 /** Rules a star of the card can ask for (`rule` of `config.cardStars`). */
@@ -128,6 +128,7 @@ function buildBadgeCase(db, regionState) {
         caption.textContent = earned
           ? `${badge.nameKo} · ${badge.cityKo} 관장 ${badge.leaderNameKo}`
           : `아직 없는 배지 · ${badge.cityKo} 관장 ${withJosa(badge.leaderNameKo, '을', '를')} 이기면 받아요`;
+        scrollChildIntoView(caption.closest('.pk-modal-body'), caption);
       },
     }, [makeImg(badge.icon || `ui/badge_${badge.index}.png`, badge.nameKo, { pixel: true })]));
   });

@@ -233,7 +233,7 @@ function talkAim(db, rs, summary) {
   const { stage, phase, scene } = summary;
   const place = placeKo(stage);
   const line = summary.lines[summary.current];
-  if (line?.ask) return `${place}에서 ${professorKo(db)}의 질문에 대답해 이름을 정하세요`;
+  if (line?.ask) return `${place}에서 ${line.nameKo || professorKo(db)}의 질문에 대답해 이름을 정하세요`;
   const speaker = formatStoryText(line?.nameKo || '', rs, db).replace(`${stage.locationKo.split(' · ')[0]} `, '');
   // Only people are talked to: a broadcast or a Pokémon on screen is something to watch.
   const person = speaker && !String(line.sprite || '').startsWith('pokemon/') && !speaker.endsWith('방송') && !speaker.endsWith('무리') ? speaker : '';

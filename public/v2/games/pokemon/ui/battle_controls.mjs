@@ -343,10 +343,10 @@ function openFacility(ctx, id) {
 }
 
 /** What is done outside, in this order. It opens out of `야외 활동`; everything else a feature adds is a house: `마을 시설`. */
-const OUTDOORS = ['wild_fish', 'resort_pond', 'wild_surf', /^wild_walk_/, 'finds', 'berries', 'honey_trees', 'radar', 'vs-seeker', 'underground', 'wild_swarm'];
+const OUTDOORS = ['wild_fish', 'resort_pond', 'wild_surf', /^wild_walk_/, 'headbutt_trees', 'alph_rocks', 'finds', 'berries', 'honey_trees', 'radar', 'gear_radio', 'vs-seeker', 'underground', 'wild_swarm'];
 const outdoorRank = (id) => OUTDOORS.findIndex((x) => (typeof x === 'string' ? x === id : x.test(id)));
 /** On a road these stand on the board itself. */
-const ON_THE_ROAD = ['finds', 'wild_spot'];
+const ON_THE_ROAD = ['finds'];
 
 /** One facility as an entry of the board. A feature may join a state to its label (`꿀나무 · 빈 나무`): that is the note. */
 function facilityEntry(ctx, id) {
@@ -581,7 +581,7 @@ function adventureAction(ctx) {
   return {
     opens: ctx.nextAction?.opensBattle === 'trainer' ? 'trainer' : wildOff && left ? 'trainer' : 'wild',
     label: '모험하기',
-    note: ctx.searchSpotKo && !wildOff ? ctx.searchSpotKo : who,
+    note: ctx.searchNoteKo && !wildOff ? ctx.searchNoteKo : who,
     tip: ctx.noWild ? '트레이너를 만나요' : wildOff ? '스프레이를 뿌려서 트레이너만 만나요'
       : [left ? '야생 포켓몬이나 트레이너를 만나요' : '야생 포켓몬을 만나요', ctx.dayKo ? `지금은 ${ctx.dayKo}` : ''].filter(Boolean).join(' · '),
   };
@@ -616,7 +616,7 @@ function searchButton(ctx) {
   const closed = ctx.searchBlocked && !more;
   return hubButton({
     label: '모험하기',
-    note: more ? moreKo(more) : ctx.searchBlocked ? '' : ctx.searchSpotKo,
+    note: more ? moreKo(more) : ctx.searchBlocked ? '' : ctx.searchNoteKo,
     lockKo: closed ? (ctx.devMode ? '야생 포켓몬 차단을 켜 두었어요' : '스프레이를 뿌려서 야생 포켓몬이 나오지 않아요') : '',
     tip: '승부는 나중에 해도 돼요',
     data: { pkAction: 'search' },
@@ -959,8 +959,9 @@ export function renderControls(slot, ctx = {}) {
 }
 
 const TAP_THROUGH_FROM = new Set(['story', 'dialogue']);
-const TAP_GUARD_MS = 300;
+const TAP_GUARD_MS = 320; // sooner than this after a board appears nobody has seen it yet
 const TAP_RECENT_MS = 400;
+const TAP_SPOT_PX = 30;
 /** Remembers the last two taps on the game (stage, dialogue box, buttons): two close together = rapid tapping. */
 function watchTaps(slot) {
   if (slot.pkTapWatch) return;
@@ -969,26 +970,30 @@ function watchTaps(slot) {
   (slot.closest?.('.pk-root') || slot).addEventListener('pointerdown', (ev) => {
     if (!ev.isTrusted || !win) return;
     slot.pkPrevTap = slot.pkLastTap;
-    slot.pkLastTap = win.performance.now();
+    slot.pkLastTap = { at: win.performance.now(), x: ev.clientX, y: ev.clientY };
   }, true);
 }
-/** Swallows pointer taps on a freshly swapped-in panel for a moment while taps keep coming. */
+/**
+ * Swallows the taps that were on their way to the line before: at the very spot being tapped, in the first moment of the
+ * new board. The moment is never made longer (whoever presses again because nothing happened must get through), and a
+ * press anywhere else is meant for the button under it.
+ */
 function armTapGuard(slot) {
   const win = slot.ownerDocument?.defaultView;
   if (!win || win.__pkFastAnim) return;
   const now = win.performance.now();
   // Only while the player is tapping rapidly: one deliberate tap (or a panel that appears by itself)
   // leaves the new buttons free at once.
-  const last = slot.pkLastTap ?? -Infinity;
-  if (!(now - last < TAP_RECENT_MS && last - (slot.pkPrevTap ?? -Infinity) < TAP_RECENT_MS)) return;
-  slot.pkTapGuardUntil = now + TAP_GUARD_MS;
-  if (slot.pkTapGuard) return;
-  slot.pkTapGuard = true;
+  const last = slot.pkLastTap;
+  if (!last || now - last.at >= TAP_RECENT_MS || last.at - (slot.pkPrevTap?.at ?? -Infinity) >= TAP_RECENT_MS) return;
+  const armed = Boolean(slot.pkTapGuard);
+  slot.pkTapGuard = { until: now + TAP_GUARD_MS, x: last.x, y: last.y };
+  if (armed) return;
   slot.addEventListener('click', (ev) => {
-    const now = win.performance.now();
+    const { until, x, y } = slot.pkTapGuard;
     // Script clicks and Enter/Space on a focused button (detail 0) are deliberate.
-    if (!ev.isTrusted || ev.detail === 0 || !(now < slot.pkTapGuardUntil)) return;
-    slot.pkTapGuardUntil = now + TAP_GUARD_MS;
+    if (!ev.isTrusted || ev.detail === 0 || win.performance.now() >= until) return;
+    if (Math.hypot(ev.clientX - x, ev.clientY - y) > TAP_SPOT_PX) return;
     ev.stopPropagation();
     ev.preventDefault();
   }, true);

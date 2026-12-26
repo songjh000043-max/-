@@ -97,7 +97,23 @@ test('장막백화점에서 구매, 가방에서 기술 교체 취소와 학습,
   await expect(targets.first().locator('.pk-pt-shiny')).toBeVisible();
   await shot(page, 'tm-bag');
   await targets.first().click();
-  await page.getByText('배우지 않기', { exact: true }).click();
+  // Giving the move up is asked once more: the button, × and Escape all go through the question.
+  const learn = page.locator('[data-pk-modal="move-learn"]');
+  const sure = learn.getByRole('group', { name: '배우지 않기' });
+  await learn.getByRole('button', { name: '배우지 않기' }).click();
+  await expect(sure).toContainText('정말 구멍파기를 배우지 않을까요?');
+  await shot(page, 'tm-skip-ask');
+  await sure.getByRole('button', { name: '다시 고른다' }).click();
+  await expect(sure).toHaveCount(0);
+  await learn.locator('[data-pk-close]').click();
+  await expect(sure).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sure).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(sure).toBeVisible();
+  await expect(learn.locator('.is-pick')).toHaveCount(4);
+  await sure.getByRole('button', { name: '배우지 않는다' }).click();
+  await expect(learn).toHaveCount(0);
   await expect(page.locator('[data-pk-tm="dig"]')).toContainText('×1');
   await teach();
   await targets.first().click();

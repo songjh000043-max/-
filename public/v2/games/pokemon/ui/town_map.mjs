@@ -115,6 +115,13 @@ export function locateOnMap(info, id) {
   };
 }
 
+/** The markers of the towns not in `visited` (fly ids), in % of the whole map image; never the place `hereId` itself. */
+export function unseenOnMap(info, visited, hereId = '') {
+  const { width, height } = info.image;
+  return info.places.filter((e) => e.flyable && !visited.has(e.flyId) && e.id !== hereId).flatMap((e) => e.rects)
+    .map(([x, y, w, ht]) => ({ left: pct(x, width), top: pct(y, height), width: pct(w, width), height: pct(ht, height) }));
+}
+
 /** Small copy of a town marker. */
 function swatch(color) {
   const node = h('span', `pk-tmap-swatch is-${color}`);

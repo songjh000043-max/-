@@ -112,6 +112,17 @@ test('야생이 지닌 도구는 잡으면 그대로 따라오고, 도둑질로 
   expect(fair.rs.party[0].heldItem || null).toBeNull();
 });
 
+test('배틀 중에는 메뉴의 가방으로 쓰는 도구가 사라지지 않는다: 배틀이 끝난 뒤에 쓴다', () => {
+  const rs = region([mon('143', 50, { hp: 20 }), mon('446', 20)], { bag: { potion: 2, 'rare-candy': 1, 'sacred-ash': 1, repel: 1 } });
+  const battle = createBattle(db, { kind: 'wild', wildMon: mon('143', 50), catchable: true, stageId: ROAD, regionState: rs });
+  rs.activeBattle = battle;
+  for (const slug of ['potion', 'rare-candy', 'sacred-ash']) expect(story.useFieldItem(db, rs, slug, 0), slug).toEqual({ ok: false, msg: '배틀이 끝난 뒤에 할 수 있어요.' });
+  expect([rs.bag, rs.party[0].hp, rs.party[0].level]).toEqual([{ potion: 2, 'rare-candy': 1, 'sacred-ash': 1, repel: 1 }, 20, 50]);
+  battle.outcome = 'run';
+  expect(story.useFieldItem(db, rs, 'potion', 0).ok).toBe(true);
+  expect([rs.bag.potion, rs.party[0].hp]).toEqual([1, 40]);
+});
+
 /* ---------------------------- battle ---------------------------- */
 
 test('위력을 올리는 도구: 힘의머리띠·박식안경·전용 도구·메트로놈', () => {

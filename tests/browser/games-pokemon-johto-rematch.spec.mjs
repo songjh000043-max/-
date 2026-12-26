@@ -216,7 +216,9 @@ async function backInDojo(page) {
   const dojo = page.locator('[data-pk-modal="dojo"]');
   for (let i = 0; i < 40 && !await dojo.isVisible(); i += 1) {
     const ok = page.locator('[data-pk-result-ok], .pk-modal-backdrop button:text-matches("^(확인|배우지 않는다|그만둔다|아니오)$")').first();
+    const learn = page.locator('[data-pk-modal="move-learn"] .pk-modal-foot button');
     if (await ok.isVisible()) await ok.click().catch(() => {});
+    else if (await learn.isVisible()) await learn.click().catch(() => {});
     else await page.waitForTimeout(100);
   }
   await expect(dojo).toBeVisible();

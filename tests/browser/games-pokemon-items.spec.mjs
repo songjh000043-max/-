@@ -1,7 +1,7 @@
 /** 도구·상점·도감·학습장치: 개수 입력, 학습장치 경험치, 순백떡, 못 만난 종 찾기, 도구 도감, 상호교류광장. */
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
-import { createEmptyRegionState, normalizeRegionState, STORY_REV } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon, evTotal, expShareOn, grantExpToParty } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
@@ -173,7 +173,7 @@ test('이야기에서 받는 도구: 주는 대사가 먼저 나오고, 끝까�
 });
 
 test('이미 그 장면을 지난 저장에도 한 번만 들어가고, 아직이면 들어가지 않는다', () => {
-  const save = (over) => normalizeRegionState({ started: true, storyRev: STORY_REV - 1, stageId: 'pg_stark_mountain', party: [createMon(db, '392', 60)], bag: {}, ...over });
+  const save = (over) => normalizeRegionState({ started: true, storyRev: 10, stageId: 'pg_stark_mountain', party: [createMon(db, '392', 60)], bag: {}, ...over });
   const old = save({ completedStages: GIFTS.map(([id]) => id) });
   for (const [, slug] of GIFTS) expect(old.bag[slug], slug).toBe(1);
   for (const slug of ['nest-ball', 'nugget', 'lucky-egg', 'rocky-helmet']) expect(old.bag[slug], slug).toBeUndefined();

@@ -313,7 +313,10 @@ test('진화 축하는 진화 창에서만 하고, 다음 트레이너를 만나
   await expect(evo).toHaveCount(0);
   const learn = page.locator('[data-pk-modal="move-learn"]');
   await page.waitForTimeout(500);
-  if (await learn.count()) await learn.getByRole('button', { name: '배우지 않기' }).click();
+  if (await learn.count()) {
+    await learn.getByRole('button', { name: '배우지 않기' }).click();
+    await learn.getByRole('button', { name: '배우지 않는다' }).click();
+  }
   const next = await page.evaluate((road) => {
     const p = rs().stageProgress;
     return { name: db.story.stages.find((s) => s.id === road).trainers[p.trainerIdx]?.nameKo, idx: p.trainerIdx };

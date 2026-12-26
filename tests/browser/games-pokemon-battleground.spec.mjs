@@ -307,7 +307,7 @@ test('화면: 서바이벌에리어 → 승부처 → 새로고침 → 승리 �
   await finish(page, g, true);
   // EXP may bring move questions first.
   for (let i = 0; i < 12 && !(await bg('talk').isVisible()); i += 1) {
-    const skip = page.getByRole('button', { name: '배우지 않기' }).first();
+    const skip = page.locator('[data-pk-learn-skip="yes"], [data-pk-modal="move-learn"] .pk-modal-foot button').last();
     if (await skip.isVisible()) await skip.click();
     await page.waitForTimeout(100);
   }

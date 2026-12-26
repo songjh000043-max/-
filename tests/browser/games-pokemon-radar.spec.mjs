@@ -110,6 +110,26 @@ test('대량발생하는 곳에서는 그 포켓몬이 열에 넷, 다른 날에
   }
 });
 
+test('모험하기는 대량발생하는 곳으로 넷 중 셋이 이어지고, 다른 날에는 어디든 똑같다', () => {
+  const road = stage('ch05_route_206_207');
+  const rs = save(road.id);
+  const real = Date.now;
+  try {
+    setClockHour(12);
+    const there = () => shares(() => drawWild(db, road, rs).spot.id);
+    for (const spot of ['r206', 'r207']) {
+      const day = Array.from({ length: 80 }, (_, i) => NOON + i * DAY).find((t) => ((s) => s.stage.id === road.id && s.spot === spot)(swarmToday(db, rs, t)));
+      Date.now = () => day;
+      expect(Math.abs(there()[spot] - 75), spot).toBeLessThan(6);
+    }
+    const quiet = Array.from({ length: 80 }, (_, i) => NOON + i * DAY).find((t) => swarmToday(db, rs, t).stage.id !== road.id);
+    Date.now = () => quiet;
+    expect(Math.abs(there().r206 - 50)).toBeLessThan(6);
+  } finally {
+    Date.now = real;
+  }
+});
+
 test('포켓트레: 세게 흔들리는 풀숲에만 숨은 종이 있고, 동굴과 물에서는 쓸 수 없다', () => {
   setClockHour(12);
   const road = stage('ch01_starter_pick');
@@ -120,10 +140,10 @@ test('포켓트레: 세게 흔들리는 풀숲에만 숨은 종이 있고, 동�
   expect(hard[29] + hard[32]).toBeLessThan(26);
   expect([soft[29], soft[32]]).toEqual([undefined, undefined]);
   for (const id of ['ch02_oreburgh_mine', 'rt_mt_coronet_1f', 'ch16_route_223', 'ev_rotom']) expect(radarSpots(db, stage(id), save(id)), id).toEqual([]);
-  // Two roads in one place: the chosen one, else the player is asked.
+  // Two roads in one place: that of the chain, else the player is asked.
   const two = save('ch05_route_206_207');
   expect(radarSpot(db, stage('ch05_route_206_207'), two)).toBeNull();
-  two.stageProgress.spot = 'r207';
+  two.radar = { stageId: 'ch05_route_206_207', spot: 'r207' };
   expect(radarSpot(db, stage('ch05_route_206_207'), two).id).toBe('r207');
   for (const s of db.story.stages) for (const pool of Object.values(s.encounters?.radar || {})) for (const r of pool) expect(db.pokedex.species[r.key], `${s.id} ${r.key}`).toBeTruthy();
 });
@@ -248,12 +268,12 @@ test('화면: 연쇄가 몇 마리인지, 언제 왜 끊어졌는지 보인다',
   const chain = (go, key = '396') => save('ch03_route_204', { radar: { stageId: 'ch03_route_204', spot: 'main', key, level: 6, count: 12, hard: false, patches: patches(go) } });
   const box = page.locator('[data-pk-modal="radar"]');
   const tag = page.locator('.pk-radar-tag');
-  const button = page.locator('[data-pk-facility="radar"]');
+  const button = page.locator('[data-pk-facility="radar"], [data-pk-hub-holds~="radar"]').first(); // alone, or in `야외 활동`
   const run = () => page.locator('.pk-controls-slot button', { hasText: '도망' }).first().click();
   const enter = async (rs) => {
     await mountGame(page, rs);
-    await expect(button).toContainText('연쇄 12');
-    await button.click();
+    await expect(button).toContainText('연쇄 12!');
+    await openPlace(page, 'radar');
     await expect(box.locator('[data-pk-chain="12"]')).toBeVisible();
     await box.locator('[data-pk-patch="0"]').click();
   };
@@ -277,7 +297,7 @@ test('화면: 연쇄가 몇 마리인지, 언제 왜 끊어졌는지 보인다',
   await expect(box.locator('[data-pk-chain="lost"]')).toHaveText('잠만보 연쇄 끊어짐12마리');
   await expect(box).toContainText('다른 포켓몬이 나와서 연쇄가 끊어졌다');
   await box.locator('[data-pk-close]').click();
-  await expect(button).toHaveText(/^포켓트레(?!.*연쇄)/);
+  await expect(button).not.toContainText('연쇄');
   // Left behind in another place.
   await mountGame(page, { ...chain(true), stageId: 'ch02_route_203' });
   await expect(page.locator('.pk-alert')).toHaveText('찌르꼬 연쇄가 12마리에서 끊어졌어요.');

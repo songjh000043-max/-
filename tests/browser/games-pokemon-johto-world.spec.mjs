@@ -174,7 +174,7 @@ for (const width of [1200, 390]) {
     await expect(page.locator('.pk-tmap-name')).toHaveText('도라지시티');
     // Every place that lies under a town can be reached from it.
     const hidden = map.terrain.filter((t) => map.places.some((p) => t.rect[0] >= p.rect[0] && t.rect[1] >= p.rect[1] && t.rect[0] + t.rect[2] <= p.rect[0] + p.rect[2] && t.rect[1] + t.rect[3] <= p.rect[1] + p.rect[3]));
-    expect(hidden.length).toBe(10);
+    expect(hidden.length).toBe(11);
     const found = [];
     for (const p of map.places) {
       await page.locator(`[data-pk-map-zone="${p.id}"]`).focus();

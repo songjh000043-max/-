@@ -341,6 +341,8 @@ async function open(page, size) {
         if (await ok.count()) { await ok.first().click({ timeout: 2000 }).catch(() => {}); continue; }
         const skip = page.locator('.pk-modal-backdrop button', { hasText: /^(확인|배우지 않는다|그만둔다|닫기|아니오)$/ });
         if (await skip.count()) { await skip.first().click({ timeout: 2000 }).catch(() => {}); continue; }
+        const learn = page.locator('[data-pk-modal="move-learn"] .pk-modal-foot button');
+        if (await learn.count()) { await learn.first().click({ timeout: 2000 }).catch(() => {}); continue; }
         // Done only once no window is on its way any more.
         if (done(rs)) {
           if ((still += 1) > 4) return;

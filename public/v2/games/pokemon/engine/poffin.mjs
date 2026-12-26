@@ -217,7 +217,8 @@ export function cookBlock(db, rs) {
   return berriesOf(db, rs).length ? '' : 'berry';
 }
 
-export const berriesOf = (db, rs) => Object.values(db.items).filter((i) => i.pocket === 'berries' && Number(rs?.bag?.[i.slug]) > 0).sort((a, b) => a.id - b.id);
+/** Berries to cook: the pocket also holds Apricorns, which have no flavour. */
+export const berriesOf = (db, rs) => Object.values(db.items).filter((i) => i.pocket === 'berries' && i.numbers?.flavors && Number(rs?.bag?.[i.slug]) > 0).sort((a, b) => a.id - b.id);
 
 /** Puts one Berry into the pot and the Poffin into the case. `run` = `{ time, burned, spilled }` of the pot. */
 export function bake(db, rs, slug, run = {}, rng = Math.random) {

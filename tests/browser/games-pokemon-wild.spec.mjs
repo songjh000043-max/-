@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
-import { drawWild, spotsOf, wildIntroKo, wildPool, wildSpots } from '../../public/v2/games/pokemon/engine/wild.mjs';
+import { drawWild, searchSpots, spotsOf, wildIntroKo, wildPool, wildSpots } from '../../public/v2/games/pokemon/engine/wild.mjs';
 import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { setClockHour } from '../../public/v2/games/pokemon/engine/clock.mjs';
@@ -77,15 +77,15 @@ test('204번도로와 영원의숲은 원작 표 그대로이고, 샛길·물·�
   for (const key of ['406', '427', '399', '265', '401', '266', '268', '92', '163', '267', '269', '10', '11', '13', '14', '204', '273']) expect(keysOf(stage(FOREST), 'main')).toContain(key);
   const rs = save(ROAD, ROAD, { hms: ['surf'], bag: { ...RODS } });
   for (const spot of ['main', 'path', 'surf', 'old', 'good', 'super']) expect(met(stage(ROAD), rs, spot), spot).toEqual(keysOf(stage(ROAD), spot));
-  // Without a choice: anywhere on foot, never the water.
+  // `모험하기`: anywhere on foot, never the water.
   expect(met(stage(ROAD), rs)).toEqual([...new Set([...keysOf(stage(ROAD), 'main'), '54'])].sort());
 });
 
-test('물은 파도타기와 가진 낚싯대만큼 열리고, 고른 곳에서만 나온다', () => {
+test('물은 파도타기와 가진 낚싯대만큼 열리고, 모험하기는 걸어서 가는 모든 곳을 찾는다', () => {
   const s = stage('rt_route_205');
   const rs = save('rt_route_205');
-  const spots = () => wildSpots(db, s, rs).map((x) => `${x.id}${x.open ? '' : ` ${x.lockKo}`}`);
-  expect(spots()).toEqual(['south', 'north', 'ironworks 파도타기를 얻으면 열려요', 'surf 비전기술을 얻으면 열려요']);
+  const spots = () => wildSpots(db, s, rs).map((x) => `${x.id}${x.open ? '' : ' -'}`);
+  expect(spots()).toEqual(['south', 'north', 'ironworks -', 'surf -']);
   rs.bag = { 'old-rod': 1 };
   expect(spots().at(-1)).toBe('old');
   rs.hms.push('surf');
@@ -95,11 +95,15 @@ test('물은 파도타기와 가진 낚싯대만큼 열리고, 고른 곳에서�
     expect(found.mon.key).toBe('129');
     expect(wildIntroKo(found)).toBe('낚아 올린 야생 잉어킹이 나타났다!');
   }
-  // A spot that is not open (a borrowed save) falls back to walking.
+  // An old save may still remember a spot once chosen: nobody asks for it any more.
   rs.stageProgress.spot = 'surf';
-  expect(story.findWild(db, s, rs, { roamers: false }).spot.kind).toBe('surf');
+  expect(searchSpots(db, s, rs).map((x) => x.id)).toEqual(['south', 'north', 'ironworks']);
+  const seen = new Set(Array.from({ length: 200 }, () => story.findWild(db, s, rs, { roamers: false }).spot.id));
+  expect([...seen].sort()).toEqual(['ironworks', 'north', 'south']);
+  expect(story.findWild(db, s, rs, { roamers: false, spotId: 'surf' }).spot.kind).toBe('surf');
   rs.hms = [];
-  expect(story.findWild(db, s, rs, { roamers: false }).spot.kind).toBe('walk');
+  expect(story.findWild(db, s, rs, { roamers: false, spotId: 'surf' })).toBeNull();
+  expect(searchSpots(db, s, rs).map((x) => x.id)).toEqual(['south', 'north']);
 });
 
 test('트레이너가 기다려도 야생을 찾을 수 있고, 스프레이를 뿌리면 쉬며, 이야기는 그대로다', () => {
@@ -174,7 +178,6 @@ async function open(page, size) {
       Object.assign(state.regions.sinnoh, { currentFlyId: null, stageProgressMemo: {}, activeBattle: null, repelRemaining: 0 }, over);
       await window.__pkDebug.setState(state);
     }, rs),
-    pick: (id) => page.locator(`[data-pk-destination="${id}"]`).click(),
     /** The wild battle that is on: checked, then run from until the place is back. */
     async wild(check) {
       await expect.poll(async () => (await region()).activeBattle?.kind).toBe('wild');
@@ -196,7 +199,7 @@ async function open(page, size) {
 }
 
 for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) {
-  test(`화면(${size.width}): 트레이너 앞에서 야생을 찾고, 찾을 곳을 고르고, 마을 물가와 신수유적에도 간다`, async ({ page }) => {
+  test(`화면(${size.width}): 트레이너 앞에서 야생을 찾고, 물 위로 나가고, 마을 물가와 신수유적에도 간다`, async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const ui = await open(page, size);
@@ -218,22 +221,38 @@ for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) 
     await expect(ui.button('wild')).toContainText(/모험하기\s*트레이너 \d+명 남음/);
     expect((await ui.region()).stageProgress).toMatchObject({ trainerIdx: before.trainerIdx });
 
-    await ui.button('wild_spot').click();
-    await expect(page.locator('[data-pk-destination="old"]')).toHaveCount(0); // rods have their own button
-    await expect(page.locator('[data-pk-destination]', { hasText: '지금 찾는 곳' })).toHaveCount(1);
-    await ui.shot('wild-spots');
-    await ui.pick('surf');
+    // The player is where they are: nothing to choose. The water has a button of its own, and the search stays on foot.
+    await expect(page.locator('.pk-controls-slot')).not.toContainText('장소 고르기');
+    await openPlace(page, 'wild_surf');
     await ui.wild((b) => {
+      expect(b.stageId).toBe(ROAD);
       expect(['41', '42', '54', '55']).toContain(b.enemySide.team[0].key);
       expect(b.bg).toContain('water');
     });
-    await expect(ui.button('wild')).toContainText('파도타기');
+    expect((await ui.region()).stageProgress).toMatchObject({ trainerIdx: before.trainerIdx });
+    await expect(ui.button('wild')).toContainText(/모험하기\s*트레이너 \d+명 남음/);
     await expect(ui.button('wild_fish')).toBeVisible();
-    await expect(ui.button('wild_spot')).toHaveText('장소 고르기');
+    await ui.button('wild_surf').click();
+    await ui.shot('wild-outdoors');
+    await page.keyboard.press('Escape');
 
-    await ui.button('repel').click().catch(() => {});
-    await ui.show(save(ROAD, ROAD, { repelRemaining: 2 }));
+    await ui.show(save(ROAD, ROAD, { repelRemaining: 2, hms: ['surf'] }));
     await expect(ui.button('wild')).toContainText(/트레이너 \d+명 남음/);
+    await openPlace(page, 'wild_surf');
+    await expect(page.locator('.pk-alert').filter({ hasText: '스프레이를 뿌려서' })).toBeVisible();
+    expect((await ui.region()).activeBattle).toBeFalsy();
+    await ui.show(save(ROAD, ROAD));
+    await expect(ui.button('wild')).toBeVisible();
+    await expect(ui.button('wild_surf')).toHaveCount(0); // not learned yet
+
+    // Every trainer beaten: only wild Pokémon are left on the road.
+    const trainerWins = Object.fromEntries((stage(ROAD).extraTrainers || []).map((t) => [t.id, 0]));
+    await ui.show(save('ALL', ROAD, { trainerWins }));
+    await expect(ui.button('wild')).toHaveText('모험하기');
+    await page.evaluate(() => { Math.random = () => 0; }); // somebody beside the road would step up at this roll
+    await ui.button('wild').click();
+    await ui.wild((b) => expect(b.stageId).toBe(ROAD));
+    await page.evaluate(() => { Math.random = () => 0.9; });
 
     // A lake after its story: the search is there, without a spray.
     await ui.show(save('ch11_route_216_217', 'ch10_lake_verity'));

@@ -196,7 +196,7 @@ ${X} .pk-fx-wide { width: 100%; }
   ${X} .pk-shopx-pay .pk-qty-group { display: flex; }
   ${X} .pk-shopx-pay .pk-qty-input { flex: 1 1 0; }
   ${X} .pk-shopx-go { justify-content: space-between; }
-  ${X} .pk-shopx-list { max-height: min(36dvh, 256px); }
+  ${X} .pk-shopx-list { max-height: min(26dvh, 184px); }
   ${X} .pk-fx-moves { grid-template-columns: minmax(0, 1fr); }
   ${X} .pk-fx-hint { right: 10px; left: 62px; font-size: 13px; }
   ${X} .pk-shopx-price { min-width: 56px; }

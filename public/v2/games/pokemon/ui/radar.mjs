@@ -270,7 +270,7 @@ export function createRadarFeature(ctx) {
       const stage = placeHere(rs);
       if (!stage) return [];
       const n = rs.radar?.stageId === stage.id ? rs.radar.count : 0;
-      return [{ id: 'radar', label: n ? `포켓트레 · 연쇄 ${n}` : '포켓트레', sub: '흔들리는 풀숲 찾기' }];
+      return [{ id: 'radar', label: n ? `포켓트레 · 연쇄 ${n}!` : '포켓트레', sub: '흔들리는 풀숲 찾기' }];
     },
     /** Every redraw: a chain left behind is over, and a radar battle carries the length of its chain. */
     onView(rs) {

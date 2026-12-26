@@ -42,9 +42,8 @@ import {
 } from './state.mjs';
 import { isBeaten, isLeagueStronger, leagueRooms, recordDailyWin, recordTrainerWin, rematchTeam } from './trainers.mjs';
 import { configOf, dexGoalOf, hasHM, hasHmBadge, hmBadgeLockKo, isVillainStage, ownOf, playerArt, professorKo, regionOf, regionRule, roamOf, textOf } from './region.mjs';
-import { shakeAny } from './headbutt.mjs';
 import { moveRoamers, roamerNews, roamersOf, rollRoamer, settleRoamerTurn, startRoamer } from './roam.mjs';
-import { chosenSpot, drawWild, wildPool, wildSpots } from './wild.mjs';
+import { drawWild, wildPool, wildSpots } from './wild.mjs';
 
 export { REPEL_TRAINER_COUNTS, hasHM, roamersOf, settleRoamerTurn };
 
@@ -1262,22 +1261,18 @@ export function wildBlocked(regionState, stage) {
 }
 
 /**
- * Looks for a wild Pokémon at `stage`: `{ mon, spot }` or null. `spotId` = that spot only; otherwise the spot the
- * player chose on this road, else any spot on foot. Roaming legends pass by on foot, never on a hook.
+ * Looks for a wild Pokémon at `stage`: `{ mon, spot }` or null. `spotId` = that spot only (`surf`), otherwise anywhere
+ * on this road. Roaming legends pass by on foot and over the water, never on a hook.
  */
-export function findWild(db, stage, regionState, { roamers = true, rng = Math.random, spotId } = {}) {
+export function findWild(db, stage, regionState, { roamers = true, rng = Math.random, spotId = null } = {}) {
   if (!wildPool(stage).length) return null;
   if (wildBlocked(regionState, stage)) {
     // Where roaming Pokémon have roads of their own, a strong lead still meets them behind a spray.
     const bold = roamers && roamOf(db) && regionState.devNoWild !== true && rollRoamer(db, regionState, rng, { stageId: stage.id, sprayed: true });
-    const spot = bold && wildSpots(db, stage, regionState).find((s) => s.open && ['walk', 'surf'].includes(s.kind));
+    const spot = bold && wildSpots(db, stage, regionState).find((s) => s.open && (spotId ? s.id === spotId : ['walk', 'surf'].includes(s.kind)));
     return spot ? { mon: bold, spot } : null;
   }
-  const picked = spotId || regionState?.stageId !== stage.id ? null : chosenSpot(db, stage, regionState);
-  // Trees are run into by hand only: whatever plays on by itself (`roamers: false`) walks past them.
-  if (picked?.kind === 'headbutt' && roamers) return shakeAny(db, stage, regionState, rng);
-  const chosen = spotId ?? (picked?.kind === 'headbutt' ? null : picked?.id ?? null);
-  const found = drawWild(db, stage, regionState, { spotId: chosen, rng });
+  const found = drawWild(db, stage, regionState, { spotId, rng });
   const roamer = roamers && found && ['walk', 'surf'].includes(found.spot.kind) ? rollRoamer(db, regionState, rng, { stageId: stage.id }) : null;
   return roamer ? { mon: roamer, spot: found.spot } : found;
 }
@@ -1763,6 +1758,8 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, part =
     return applyRepel(db, regionState, itemSlug);
   }
   if (item.flute) return playFlute(db, regionState, itemSlug);
+  // A battle works on its own copy of the party and writes it back every turn: the item would be spent for nothing.
+  if (regionState.activeBattle && !regionState.activeBattle.outcome) return { ok: false, msg: '배틀이 끝난 뒤에 할 수 있어요.' };
 
   // Sacred Ash: the whole party at once, whoever fainted too.
   if (item.reviveAllPct) {
@@ -2462,8 +2459,8 @@ export function isStageVisited(regionState, stageId) {
     || Boolean(regionState?.stageProgressMemo?.[stageId]);
 }
 
-/** A place with a hidden way in (`gates[].hidden`): has the player found it? Whoever has been inside has. */
-export const isPlaceFound = (regionState, stageId) => Boolean(regionState?.foundPlaces?.includes(stageId)) || isStageVisited(regionState, stageId);
+/** A place with a hidden way in (`gates[].hidden`): has the player found it? Having been there in the days when it was not hidden does not count. */
+export const isPlaceFound = (regionState, stageId) => Boolean(regionState?.foundPlaces?.includes(stageId)) || regionState?.stageId === stageId;
 
 /** The hidden place reached from `stageId`, found or not; null = none. */
 export function hiddenPlaceFrom(db, world, stageId) {

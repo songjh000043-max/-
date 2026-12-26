@@ -99,6 +99,7 @@ const MENU_CSS = `
   align-items: center;
   justify-content: center;
   padding: 12px;
+  padding-left: calc(12px + clamp(0px, var(--pk-mid, 0px), 100vw - 884px)); /* over the game's middle; never at the cost of the widest window */
   background: rgba(16, 22, 18, 0.44);
   backdrop-filter: blur(2px);
   box-sizing: border-box;
@@ -1146,11 +1147,15 @@ export function getTargetHint(db, mon, item, regionState) {
 // Modal Shell
 // ---------------------------------------------------------------------------
 
-export function createModal({ name, title, subtitle, size = '', allowClose = true, onClose, bodyChildren = [], footChildren = [] }) {
+/**
+ * The window of every menu. Only its × (or Escape) closes it, never a press beside it. `beforeClose()` true = not yet
+ * (the window asks something first).
+ */
+export function createModal({ name, title, subtitle, size = '', allowClose = true, beforeClose, onClose, bodyChildren = [], footChildren = [] }) {
   ensureMenuStyles();
   let closed = false;
   const close = () => {
-    if (closed || !allowClose) return;
+    if (closed || !allowClose || beforeClose?.()) return;
     closed = true;
     if (typeof onClose === 'function') onClose();
     else backdrop.remove();
@@ -1189,9 +1194,6 @@ export function createModal({ name, title, subtitle, size = '', allowClose = tru
   const backdrop = el('div', {
     className: 'pk-modal-backdrop',
     dataset: { pkModal: name },
-    onClick: (e) => {
-      if (e.target === backdrop && allowClose) close();
-    },
   }, [panel]);
 
   return { backdrop, panel, head, body, foot, close };

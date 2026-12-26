@@ -47,7 +47,7 @@ test('미혹의동굴: 찾기 전에는 갈 곳·가이드·도감 어디에도 
   expect(gate(rs, CAVE).unlocked).toBe(true);
 });
 
-test('예전 저장: 동굴에 가 본 사람은 이미 찾은 것이고, 이야기는 어디서도 끊기지 않는다', () => {
+test('예전 저장: 숨기기 전에 가 본 사람도 다시 찾고, 동굴 안에 서 있던 사람만 길을 안다', () => {
   const old = (stageId, over) => save(stageId, { storyRev: 10, ...over });
   const inside = old(GROUND, { stageId: CAVE, stageProgress: { dialogueIdx: 100, trainerIdx: 1 } });
   expect(inside.storyRev).toBe(STORY_REV);
@@ -55,8 +55,17 @@ test('예전 저장: 동굴에 가 본 사람은 이미 찾은 것이고, 이야
   expect(guide(inside)).toContain('미루');
   expect(story.travelThroughGate(db, w, inside, GROUND).ok).toBe(true);
   expect(gate(inside, CAVE)?.unlocked).toBe(true);
-  const done = old(GROUND, { completedStages: [...before(GROUND), CAVE] });
-  expect(gate(done, CAVE)).toMatchObject({ unlocked: true, cleared: true });
+  // Cleared or left half-way while it was part of the story: hidden all the same, and whatever was done there stays done.
+  for (const rev of [10, 11]) {
+    const done = old(GROUND, { storyRev: rev, completedStages: [...before(GROUND), CAVE] });
+    expect(gate(done, CAVE), `rev ${rev}`).toBeUndefined();
+    expect(story.veilHidden(db, done, itemSources(db, 'tm-earthquake')).join(' ')).not.toContain('미혹의동굴');
+    expect(story.findPlace(done, CAVE)).toBe(true);
+    expect(gate(done, CAVE)).toMatchObject({ unlocked: true, cleared: true });
+    const half = old(GROUND, { storyRev: rev, stageProgressMemo: { [CAVE]: { dialogueIdx: 100, trainerIdx: 1 } } });
+    expect(gate(half, CAVE), `rev ${rev}`).toBeUndefined();
+  }
+  expect(gate(old(GROUND, { storyRev: 11, foundPlaces: [CAVE] }), CAVE)?.unlocked).toBe(true);
   // On the road above, not yet below: the next stop is simply Route 206.
   const above = old('ch05_cycling_road', { stageProgress: { dialogueIdx: 100, trainerIdx: 8 }, completedStages: [...before('ch05_cycling_road'), 'ch05_cycling_road'] });
   expect(gate(above, GROUND)).toMatchObject({ unlocked: true, isStoryNext: true });
