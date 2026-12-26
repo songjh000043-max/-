@@ -3,6 +3,7 @@ import { evaluatePokedex } from '../engine/story.mjs';
 import { coinsOf, hasCoinCase } from '../engine/game_corner.mjs';
 import { FACILITIES, FACILITY_IDS, PRINT_KO } from '../engine/frontier.mjs';
 import { TRAINER_IDS } from '../engine/battleground.mjs';
+import { COURSES } from '../engine/trainer_tower.mjs';
 import { trainerNo } from '../engine/people.mjs';
 import { assetOf, configOf, hasFeature, playerArt, regionOf, regionRule, regionShortKo, textOf } from '../engine/region.mjs';
 import { resortSummary } from '../engine/resort.mjs';
@@ -12,7 +13,7 @@ import {
   getRules, getTotalTurns, getWonBattles, hasBadge, makeImg, monName, monSprite, scrollChildIntoView,
 } from './menu_kit.mjs';
 
-/** Rules a star of the card can ask for (`rule` of `config.cardStars`). */
+/** Rules every region shares that a star of the card can ask for (`rule` of `config.cardStars`). */
 const STAR_RULES = {
   championCleared: (db, rs) => Boolean(rs?.championCleared),
   dexComplete: (db, rs) => {
@@ -25,12 +26,12 @@ const STAR_RULES = {
     const resort = resortSummary(rs);
     return Boolean(resort?.villa && resort.placed >= resort.total);
   },
-  rematchAll: (db, rs) => regionRule(db, rs, 'rematchAll'),
-  athlonRecords: (db, rs) => regionRule(db, rs, 'athlonRecords'),
 };
+/** A name that is not in the table above is a rule of the region itself (`rules` of its module). */
+const starDone = (db, rs, rule) => Boolean(Object.hasOwn(STAR_RULES, rule) ? STAR_RULES[rule](db, rs) : regionRule(db, rs, rule));
 
 /** One star each, as many as the card art has: [done, what to do]. */
-const cardStars = (db, rs) => (configOf(db).cardStars || []).map(({ rule, labelKo }) => [Boolean(STAR_RULES[rule]?.(db, rs)), labelKo]);
+const cardStars = (db, rs) => (configOf(db).cardStars || []).map(({ rule, labelKo }) => [starDone(db, rs, rule), labelKo]);
 
 /** Middle and width of each badge on the 256×192 case; without a case of its own a region has them in rows of four. */
 const badgeSlots = (db, count) => configOf(db).badgeCase?.slots
@@ -80,6 +81,14 @@ function battleZoneSummary(db, regionState) {
   if (resort?.villa) add('villa', '별장 가구', `${resort.placed}/${resort.total}`);
   if (resort) add('ribbons', '포켓몬 리본', `${resort.ribbons}개`);
   return rows.length ? group('배틀존', rows, { pkZoneSummary: '1' }) : null;
+}
+
+/** Fewest turns up the Trainer Tower, one line for each course finished so far. */
+function towerRecords(db, regionState) {
+  if (!hasFeature(db, 'trainerTower')) return null;
+  const best = regionState?.trainerTower?.best;
+  const rows = Object.values(COURSES).filter(({ id }) => best?.[id] > 0).map(({ id, nameKo }) => row(nameKo, `${num(best[id])}턴`, { pkTower: `${id}:${best[id]}` }));
+  return rows.length ? group('트레이너타워 최고 기록', rows, { pkTowerRecords: '1' }) : null;
 }
 
 /** Hall of Fame entries on the white signature pad of the card's back. */
@@ -171,6 +180,7 @@ export function renderTrainerCard(db, regionState, { onClose } = {}) {
     ]),
     frontierPrints(db, regionState),
     battleZoneSummary(db, regionState),
+    towerRecords(db, regionState),
     hallOfFame(db, regionState),
   ]);
 
