@@ -101,7 +101,8 @@ const afterStory = (db, stage) => Boolean(stage.battleZone || stage.quest || con
 /** `203번도로를 지나 축복시티로`: the next stops from a place, without its own name. */
 function route(hop, fromKo = '') {
   const { gate, goal, steps } = hop;
-  const side = WAY[gate.direction] ? `${fromKo ? `${fromKo} ` : ''}${WAY[gate.direction]} ` : '';
+  // `210번도로 남쪽` going east: `210번도로 동쪽 215번도로로`, one word of direction is enough.
+  const side = WAY[gate.direction] ? `${fromKo ? `${fromKo.replace(/ [동서남북]쪽$/, '')} ` : ''}${WAY[gate.direction]} ` : '';
   const label = gate.labelKo.startsWith(fromKo) && fromKo ? gate.labelKo : side + gate.labelKo;
   const end = roadIn(goal);
   if (gate.kind === 'ferry') {

@@ -212,7 +212,7 @@ test('쐐기돌은 하나만: 이미 있거나 화강돌을 잡았으면 묻히�
   for (const [x, y] of [[1, 1], [2, 2], [1, 2], [2, 1], [0, 0], [3, 0], [0, 3], [3, 3]]) ug.hitWall(db, rs, at(x, y), 'hammer');
   expect(rs.bag['odd-keystone']).toBe(1);
   expect(getStageGates(db, db.world, rs, rs.stageId).find((g) => g.to === 'ev_spiritomb').unlocked).toBe(true);
-  expect(rollHiddenFind(db, db.world, rs, 'ch06_route_210_215', () => 0)?.slug).not.toBe('odd-keystone');
+  expect(rollHiddenFind(db, db.world, rs, 'rt_route_210', () => 0)?.slug).not.toBe('odd-keystone');
   // 파는 사이에 도로에서 먼저 주웠으면, 아직 못 본 쐐기돌은 화석이 된다.
   const other = fresh();
   other.underground.activeWall = wallOf([{ id: 'odd-keystone', x: 0, y: 0 }]);

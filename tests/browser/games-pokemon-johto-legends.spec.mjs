@@ -58,6 +58,7 @@ test('떠돌이 두 마리: 불탄탑 뒤 풀려나 서로 다른 길을 이웃 
   expect(apart).toBeGreaterThan(3000);
   // Walking to another place moves them, staying does not.
   rs.stageId = 'jh01_route_29';
+  rs.completedStages.push('jh01_route_29');
   const at = () => [rs.roamers[243].at, rs.roamers[244].at].join();
   const seen = new Set();
   for (let i = 0; i < 12; i += 1) {

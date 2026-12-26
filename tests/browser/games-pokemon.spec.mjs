@@ -998,8 +998,8 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(page.locator('.pk-moves-grid')).toBeVisible();
   await checkScroll('fight');
   await expect(tray).toBeHidden();
-  // The picture is at its smallest here (the site's own head takes the rest): the row of balls gives way to the Pokémon.
-  await expect(playerTray).toBeHidden();
+  // On a phone the picture is the computer's, only smaller: the row of balls has its place above the player's own window.
+  await expect(playerTray).toBeVisible();
   await expect(playerTray.locator('[data-state]')).toHaveCount(6);
   const initialTurns = (await region()).playTurns;
   await clickInViewport(page, page.locator('.pk-move-btn').first());
@@ -1205,11 +1205,11 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await expect(page.locator('.pk-header')).toContainText('선단시티');
   await expect(page.locator('[data-pk-gate="pg_regigigas"]')).toBeEnabled();
   // The city's own roads are there too, and so are a road's when flown straight to it.
-  for (const id of ['ch11_lake_acuity', 'ch11_route_216_217']) await expect(page.locator(`[data-pk-gate="${id}"]`)).toBeEnabled();
+  await expect(page.locator('[data-pk-gate="rt_acuity_lakefront"]')).toBeEnabled();
   await snap(page, 'dev_snowpoint.png');
   await openMap();
   await zone('LAKE_ACUITY').click();
-  await expect(page.locator('[data-pk-gate="ch11_route_216_217"]')).toBeEnabled();
+  await expect(page.locator('[data-pk-gate="rt_acuity_lakefront"]')).toBeEnabled();
   await snap(page, 'dev_lake_acuity.png');
   await page.locator('.pk-dev-row [data-pk-dev="back"]').click();
   await expect(page.locator('.pk-header')).toContainText('선단시티');
@@ -1833,7 +1833,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
         Math.random = () => 0.05;
         await debug.setState(save);
       });
-      const gate = page.locator('[data-pk-gate="ch06_route_210_215"]');
+      const gate = page.locator('[data-pk-gate="rt_route_210"]');
       await gate.click();
       await expect.poll(async () => Boolean((await region()).daycare.egg)).toBe(true);
       await visit(stage);
@@ -2844,13 +2844,13 @@ test('Pokémon battle: EXP bar fills and hit lines read like the originals (no d
     const growth = db.pokedex.species['445'].growthRate;
     const a = expForLevel(growth, 30, db.rules);
     const b = expForLevel(growth, 31, db.rules);
-    mon.exp = a + Math.round((b - a) * 0.98); // 98% of the way: the win levels it up
+    mon.exp = a + Math.round((b - a) * 0.995); // all but there: even a far weaker opponent levels it up
     Object.assign(save.regions.sinnoh, {
       stageId: 'ch01_route_202', activeBattle: null, stageProgress: { dialogueIdx: 100 }, party: [mon],
     });
     Math.random = () => 0.05;
     await debug.setState(save);
-    return 98;
+    return 99.5;
   });
   await page.locator('[data-pk-action="wild"]').click();
   await page.locator('.pk-stage.is-battle').waitFor();
@@ -3118,8 +3118,8 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
     await clearLines();
     const fight = page.locator('[data-pk-opens="wildBoss"]');
     await expect(fight).toBeVisible();
-    // 온 길로 돌아가고, 호수의 장면에서는 호수의 길이 모두 보인다.
-    await expect(page.locator('.pk-gate-btn')).toHaveCount(id === 'pg_uxie' || id === 'pg_azelf' ? 2 : 1);
+    // 온 길로 돌아간다. 세 호수도 나가는 길은 호수 근처 하나뿐이다.
+    await expect(page.locator('.pk-gate-btn')).toHaveCount(1);
     if (id === 'pg_shaymin') await expect(page.locator('[data-pk-gate="bz_route_224"]')).toBeVisible();
     if (id === 'pg_shaymin') await snap(page, 'legend_shaymin_intro.png');
     await fight.click();

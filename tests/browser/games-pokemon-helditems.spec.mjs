@@ -567,7 +567,7 @@ test('화면: 212번도로·선단시티 기술가르침 집과 윌마의 집', 
   await modal.locator('.pk-ptc').first().click();
   await expect(modal.locator('[data-bg-have="shard"]')).toContainText('초록 9');
   await fits('tutor-survival');
-  await visit('ch06_route_210_215', { bag: {}, currentFlyId: null }, [['445', 60], ['143', 60]]);
+  await visit('rt_route_210_north', { bag: {}, currentFlyId: null }, [['445', 60], ['143', 60]]);
   await page.evaluate(async () => {
     const save = window.__pkDebug.getState();
     save.regions.sinnoh.party[0].happiness = 255;

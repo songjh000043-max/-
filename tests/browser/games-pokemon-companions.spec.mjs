@@ -326,6 +326,7 @@ test('화면: 모미의 회복과 선물은 그 자리에서만 말하고, 숲�
     await expect(line).toContainText('평온의방울', { timeout: 400 });
   }).toPass();
   expect((await region()).stageId).toBe(FOREST);
+  await walk('rt_route_205_north');
   await walk('ch04_eterna_gym');
   await expect(line).toContainText('영원시티');
 });

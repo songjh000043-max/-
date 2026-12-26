@@ -3874,23 +3874,46 @@ function awardEnemyFaintEvs(db, battle, defeatedEnemy, regionState, events) {
   });
 }
 
+// About one line of the talk window on a phone, counted in Hangul letters (Latin letters, digits and spaces are half as wide).
+const BENCH_LINE = 25;
+const textWidth = (s) => [...s].reduce((w, ch) => w + (ch >= '가' && ch <= '힣' ? 1 : 0.55), 0);
+
+/** `120` when every one of them got the same EXP, else `84~120`. */
+export function expRange(values) {
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  return low === high ? `${high}` : `${low}~${high}`;
+}
+
+/** Exp. Share: one line for everyone who only watched, level-ups included (two lines of the talk window at most). */
+function benchExpText(gains) {
+  const exp = expRange(gains.map((g) => g.expGained));
+  const said = `나머지 포켓몬은 경험치를 ${exp}${exp.includes('~') ? '' : '씩'} 얻었다!`;
+  const up = gains.filter((g) => g.leveledUp);
+  if (!up.length) return said;
+  const names = `${withJosa(up.map((g) => `${g.nameKo} Lv.${g.newLevel}`).join(', '), '으로', '로')} 올랐다!`;
+  if (up.length === 1 || (up.length <= 3 && textWidth(names) <= BENCH_LINE)) return `${said} ${names}`;
+  return `${said} ${up[0].nameKo} 외 ${up.length - 1}마리의 레벨이 올랐다!`;
+}
+
 function awardEnemyFaintExp(db, battle, defeatedEnemy, regionState, events) {
   syncPlayerTeamToRegion(battle, regionState);
   if (battle.noGain) return;
   // Developer mode never grants EXP, so no level-up, move or evolution can follow either.
   if (battle.devMode === true || regionState?.devMode === true) return;
   awardEnemyFaintEvs(db, battle, defeatedEnemy, regionState, events);
-  const isTrainer = battle.kind === 'trainer' || battle.kind === 'boss';
-  const isWildBoss = battle.kind === 'wildBoss';
   // Eggs are left out of the EXP share (the party list itself is never reordered).
   const party = Array.isArray(regionState?.party) ? regionState.party : [];
   const expView = party.some((m) => m?.isEgg === true)
     ? { ...regionState, party: party.filter((m) => m?.isEgg !== true) }
     : regionState;
-  const expRes = grantExpToParty(db, expView, defeatedEnemy, isTrainer, isWildBoss, battle.participants);
+  const expRes = grantExpToParty(db, expView, defeatedEnemy, battle.participants);
   pullNewStatsIntoBattleMon(regionState, battle);
+  battle.expGains.push(...expRes.gains);
+  const bench = expRes.gains.filter((g) => g.bench && g.expGained > 0);
+  // A single one waiting is told by name, like the fighters.
+  const together = bench.length > 1;
   for (const g of expRes.gains) {
-    battle.expGains.push(g);
+    if (g.bench && (together || g.expGained <= 0)) continue;
     let txt = `${withJosa(g.nameKo, '은', '는')} 경험치 ${withJosa(String(g.expGained), '을', '를')} 얻었다!`;
     if (g.leveledUp) txt += ` 레벨이 ${withJosa(String(g.newLevel), '으로', '로')} 올랐다!`;
     // The on-field mon's EXP bar fills along with its line (wrapping once per level gained).
@@ -3911,6 +3934,7 @@ function awardEnemyFaintExp(db, battle, defeatedEnemy, regionState, events) {
       text: txt,
     });
   }
+  if (together) pushEvent(events, battle, { type: 'text', side: 'player', value: bench, text: benchExpText(bench) });
 }
 
 /** Amulet Coin / Luck Incense on anyone who took part: money is doubled. */
