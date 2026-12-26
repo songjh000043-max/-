@@ -203,10 +203,13 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     await g.phase('ask');
     await g.go('[data-pk-fish-rod="super"]', 0); // nobody presses
     await g.phase('bite');
-    await g.phase('late');
+    // A press meant for the `!` does not throw the line again: it comes with the very change to "too late".
+    await page.evaluate(async () => {
+      const box = document.querySelector('.pk-fish');
+      while (box.dataset.pkFish !== 'late') await new Promise(requestAnimationFrame);
+      document.querySelector('[data-pk-fish-act="again"]').click();
+    });
     await expect(g.say).toContainText('한발 늦었어요');
-    // A press meant for the `!` does not throw the line again.
-    await g.go('[data-pk-fish-act="again"]', 0);
     await g.phase('late');
     expect((await g.region()).activeBattle).toBeFalsy();
     await page.waitForTimeout(450);

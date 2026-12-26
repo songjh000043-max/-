@@ -642,7 +642,11 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(mapModal.locator('.pk-tmap-player-head')).toBeVisible();
   await snap(page, '07_town_map_player_head.png');
   await page.keyboard.press('Escape');
-  await controls.locator('[data-pk-action="next"]').click();
+  // The way back to the story is the player's own, by the same map.
+  await expect(controls.locator('[data-pk-action="next"]')).toHaveCount(0);
+  await page.locator('.pk-quick-menu button', { hasText: '타운맵' }).click();
+  await mapModal.locator('[data-pk-map-zone="JUBILIFE_CITY"] .pk-tmap-piece').first().click();
+  await expect(mapModal).toBeHidden();
   await expect(page.locator('.pk-header')).toContainText('축복시티');
 
   // Bag + HM Field Skills tab
@@ -886,7 +890,10 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect.poll(async () => (await region()).pointsSpent).toBe(spentBeforeStudy + 1);
   await expect.poll(async () => Boolean((await region()).activeBattle)).toBe(true);
   await expect(chip).toHaveText(saved);
-  expect((await region()).stageId).not.toBe('ch02_jubilife');
+  const later = await region();
+  expect(later.stageId !== 'ch02_jubilife' || later.stageProgress.dialogueIdx > quizIndex).toBe(true); // two people in its streets want a battle first
+  // The lead was down to 1 HP: the point went to a rest at the Center, no turn was played yet.
+  expect([later.playTurns, later.party[0].hp]).toEqual([beforeSpeed.playTurns, later.party[0].maxHp]);
   expect(await page.evaluate(() => window.__pkSpeedModalCheck())).toEqual([]);
   await speed.click();
   await expect(speed).not.toBeChecked();
@@ -1067,14 +1074,15 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   expect(mobileOverflowHub, 'Mobile region hub should not overflow horizontally').toBe(true);
   await page.keyboard.press('Escape');
 
+  const resetPoints = page.locator('#pointsChip b');
+  const oneMore = `${parseInt(await resetPoints.textContent(), 10) + 1} P`;
   await navTo(page, 'home');
   await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('[data-action="study"][data-mode="continue"]').click();
   await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('.study-how [data-as=""]').click();
   await page.locator('[data-action="study-submit"]').click();
   await page.locator('[data-action="study-rate"][data-rating="known"]').click();
   await navTo(page, 'game');
-  const resetPoints = page.locator('#pointsChip b');
-  await expect(resetPoints).toHaveText('1 P');
+  await expect(resetPoints).toHaveText(oneMore);
   await page.locator('.pk-quick-menu button', { hasText: '지방' }).click();
   await hub.getByRole('button', { name: '현재 지방 초기화' }).click();
   await expect(hub.getByRole('button', { name: '초기화하기' })).toHaveCount(0);
@@ -1082,7 +1090,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   expect((await region()).party.length).toBeGreaterThanOrEqual(1);
   await hub.getByRole('button', { name: '초기화하기' }).click();
   await expect.poll(async () => (await region()).party).toHaveLength(0);
-  await expect(resetPoints).toHaveText('1 P');
+  await expect(resetPoints).toHaveText(oneMore);
 
   // 8. Unmount cleanly when Game Mode turned off
   await hub.getByRole('button', { name: '신오 모험 시작' }).click();
@@ -3083,6 +3091,8 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
       expect(await line.count()).toBe(0);
     }).toPass({ timeout: 15000 });
   };
+  // Twelve journeys: more points than were studied for here.
+  await page.evaluate(() => { window.__pkDebug.getDb().rules.pointCosts.gate = 0; });
   for (const [id, key] of Object.entries({ ...bosses, ...roamers })) {
     await setUp(true, id === 'pg_arceus');
     await openMap();
@@ -3299,6 +3309,8 @@ test('Pokémon gym visits, saved trainer wins, story log and guide settings', as
   const first = 'ch02_oreburgh_gym';
   await setup(first);
   await expect(gym).toBeEnabled();
+  await expect(guide.locator('.pk-journey-goal')).toBeHidden(); // off until it is wanted
+  await page.locator('[data-pk-guide-toggle]').click();
   await expect(guide).toContainText('체육관');
   await page.keyboard.press('ArrowRight');
   await expect(gym).toBeVisible();

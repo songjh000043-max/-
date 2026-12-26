@@ -155,7 +155,7 @@ test('한 줄 배치: 메뉴·가이드·그림·버튼의 너비가 같고, 낮
 
 for (const size of [{ width: 1100, height: 505 }, { width: 366, height: 440 }]) {
   test(`${size.width}×${size.height} 가장 낮은 창: 그림이 더 작아지지 않는 대신 단추가 잘리지 않는다`, async ({ page }) => {
-    const errors = await open(page, { size, at: 'ch03_route_204', rs: { repelRemaining: 12, repelActiveType: 'super-repel' } });
+    const errors = await open(page, { size, at: 'ch03_route_204', rs: { guideOn: true, repelRemaining: 12, repelActiveType: 'super-repel' } });
     await expect.poll(() => onRoad(page)).toBe(true);
     const hidden = () => page.locator('.pk-controls-slot').evaluate((n) => n.scrollHeight - n.clientHeight);
     await expect(page.locator('.pk-root')).toHaveClass(/is-lowest/);

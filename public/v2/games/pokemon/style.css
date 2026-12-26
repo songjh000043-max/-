@@ -2317,7 +2317,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .pk-journey.is-off { min-height: 0; height: 20px; margin: -6px 0 -4px; border-color: transparent; background: none; pointer-events: none; }
 
 .game-host[data-game="pokemon"] .pk-journey.is-off .pk-journey-toggle {
-  gap: 6px; margin: -1px -1px -1px auto; padding: 0 10px; border: 1px solid var(--pk-line); border-top: 0; border-radius: 0 0 5px 5px;
+  gap: 6px; margin: 0 -1px -1px auto; padding: 0 10px; border: 1px solid var(--pk-line); border-top: 0; border-radius: 0 0 5px 5px;
   background: var(--pk-card-bg); font-size: 11px; line-height: 1; pointer-events: auto;
 }
 
@@ -2917,13 +2917,16 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 /* Header, menu line and guide bar keep their place and size; the invisible edge makes each at least 40px to hit */
 
 .game-host[data-game="pokemon"] :is(.pk-points-pill, .pk-dev-gear, .pk-quick-btn, .pk-journey-main, .pk-journey-toggle)::after { content: ""; position: absolute; z-index: 1; inset: -9px 0; }
+.game-host[data-game="pokemon"] .pk-dev-gear::after { top: -11px; }
 .game-host[data-game="pokemon"] .pk-header-toggles > .pk-switch, .game-host[data-game="pokemon"] .pk-dev-ctl > .pk-switch { min-height: 28px; }
 .game-host[data-game="pokemon"] .pk-header-toggles .pk-switch-input { inset: -7px 0; height: 42px; }
-.game-host[data-game="pokemon"] .pk-root .pk-quick-menu { margin: -7px 0 -5px; padding: 7px 0 5px; }
-.game-host[data-game="pokemon"] .pk-quick-btn::after { inset: -7px 0 -5px; }
+.game-host[data-game="pokemon"] .pk-root .pk-quick-menu { margin: -8px 0 -5px; padding: 8px 0 5px; }
+.game-host[data-game="pokemon"] .pk-quick-btn::after { inset: -8px 0 -5px; }
 .game-host[data-game="pokemon"] .pk-journey { position: relative; z-index: 10; }
 .game-host[data-game="pokemon"] :is(.pk-journey-main, .pk-journey-toggle) { position: relative; }
 .game-host[data-game="pokemon"] :is(.pk-journey-main, .pk-journey-toggle)::after { inset: -4px 0 -10px; }
+/* The tab leaves the menu line above it whole and takes the upper edge of the picture instead. */
+.game-host[data-game="pokemon"] .pk-journey.is-off .pk-journey-toggle::after { inset: 0 0 -22px; }
 /* Two lines of guide in a column under its full width. The room is always kept, so a shorter line never resizes the stage. */
 @container pk-root (max-width: 599px) {
   .game-host[data-game="pokemon"] .pk-journey:not(.is-off, .is-folding) { min-height: 40px; }
