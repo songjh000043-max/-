@@ -1361,6 +1361,7 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 .active-study .sx-warm .text-table-wrap{overflow:hidden!important} /* a scroll bar is not text: it stayed visible, lying across the photo (user 2026-12-25) */
 .active-study .sx-warm,.active-study .sx-warm *{color:rgb(128 128 128/.004)!important;background:none!important;border-color:transparent!important;box-shadow:none!important}
 .fit-measuring,.fit-measuring *{transform:none!important;translate:none!important;scale:none!important}
+.fit-measuring .sx-split{overflow:hidden} /* its fold button is held in place by translate: without it, it stuck 18px out of the card at the edge (explanation folded) and every text was shrunk to its smallest (14px instead of 22, 2026-12-26) */
 /* never squeeze revealed flashcard parts (squeezed children hide overflow from fitText) */
 .active-study .flash-revealed>*{flex-shrink:0}
 .active-study .study-type-basic .study-question-body{grid-auto-rows:max-content}
@@ -3001,9 +3002,9 @@ html.file-drop main#main::after{content:'놓으면 새 덱이 돼요 · 수정�
 .question.study-type-image.no-photo .study-question-body>:last-child{margin-bottom:auto}
 @media(max-width:850px){.question.study-type-image.no-photo .study-question-body>:is(.prompt,.sq-q){font-size:var(--study-fit-font,clamp(18px,5vw,24px))}}
 /* 정답 글씨는 카드마다 같은 크기 (user 2026-12-26 '작아졌다 커졌다 왔다갔다 … 웬만하면 크기 통일해'): it used to go by the answer's length and by whether the card
-   has a photo — 48, 38, 36, 32, 26px from one card to the next. One size per window (--ans-one); it only gives way when the question itself had to shrink under 20px,
+   has a photo — 48, 38, 36, 32, 26px from one card to the next. One size per window (--ans-one), whatever the question and the photo do; a name too long for the line gives way (--ans-line, app answerLine),
    and a paragraph (over 120 letters, over 60 on a phone — study answerSize) shrinks with the question so that it fits. */
-.active-study .question.study-type-image{--ans-one:clamp(24px,calc(16px + 1.65vw),40px);--ans-para:min(var(--ans-one),var(--ans-line,100px),max(16px,calc(var(--study-fit-font,22px)*1.5 - 8px)));--ans-font:min(var(--ans-one),max(24px,calc(var(--study-fit-font,22px)*2)),var(--ans-line,100px))}
+.active-study .question.study-type-image{--ans-one:clamp(24px,calc(20px + .7vw),32px);--ans-para:min(var(--ans-one),var(--ans-line,100px),var(--ans-cap,100px),max(16px,calc(var(--study-fit-font,22px)*1.5 - 8px)));--ans-font:min(var(--ans-one),var(--ans-line,100px),var(--ans-cap,100px))} /* 32px: 96% of the real answers fit one line beside the explanation and the game (40px: 80%, the rest came out at 29–39px, user 2026-12-26 '아직도 글씨 크기 이상하다'). --ans-cap: app holdAnswer */
 .active-study .question.fit-measuring .study-question-body img.img-late{height:var(--fit-img-h,90px)!important;min-height:0}.active-study .question.fit-measuring .choice-media img.img-late{height:var(--choice-img-h,84px)!important} /* app makeFitter: a photo still on its way holds its room */
 .active-study .question.fit-ansline{--ans-font:var(--ans-try,24px)!important}.active-study .question.fit-ansline .img-answer-row .img-answer{white-space:nowrap!important;flex:none!important;overflow-wrap:normal} /* app answerLine: how wide the answer is on one line */
 .active-study .question.study-type-image:has(.img-answer.ans-long){--ans-font:var(--ans-para)}

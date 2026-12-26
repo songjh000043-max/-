@@ -3089,8 +3089,22 @@ for(const [w,h] of [[1710,890],[390,760]])test('주관식 정답: one text size 
  for(const c of cards){await page.locator('[data-action="study-submit"]').first().click();await expect(page.locator(R+'.img-answer')).toHaveText(c.back);ans.push(await page.locator(R+'.img-answer').evaluate(e=>getComputedStyle(e).fontSize));if(c.explanation&&w>850)exp.push(await page.locator(R+'.sx-panel .explanation-text').evaluate(e=>getComputedStyle(e).fontSize));await page.locator('[data-action="study-rate"][data-rating="known"]').first().click();if(c!==cards.at(-1))await expect(page.locator(R+'.img-answer')).toHaveCount(0)}
  expect(new Set(ans).size,ans.join()).toBe(1);expect(new Set(exp).size,exp.join()).toBeLessThanOrEqual(1)
 });
-/* 두 줄이 되는 답은 한 줄에 들어갈 만큼만 줄이고, 아주 긴 답은 28px(폰 19px)에서 멈춘다 (user 2026-12-26). 공개 전에 정해지고, 나오는 동안 카드 끝에 잘리지 않는다. */
-for(const [w,h,floor] of [[1710,890,28],[390,760,19]])test('주관식 정답: shrinks to one line, stops at a floor, and is whole from the first frame it shows ('+w+')',async({page})=>{
+/* 보인 답은 커지지 않는다 (user 2026-12-26 '공개될 때 작았다가 커지기도 하네'): 카드가 넓어져도(게임 칸·메뉴), 다시 그려도, 해설을 접고 펴도 같은 크기. 접은 채로도 문제·답 글씨가 편 것과 같다. */
+test('주관식 정답: an answer on screen never gets bigger — wider card, redraw, explanation folded or open (2026-12-26)',async({page})=>{
+ await page.setViewportSize({width:1710,height:890});await open(page);const LONG='Descending branch of the lateral circumflex femoral artery and vein',Q='.active-study>.study-stage:not(.swipe-peek-stage)>.question';
+ await seedState(page,{media:{},settings:{sort:'manual',layout:'grid',theme:'system'},decks:[{id:'d1',name:'답 덱',folderId:null,color:'none'}],cards:[LONG,'위팔근','Flexor carpi radialis','Tongue'].map((back,i)=>({id:'c'+i,deckId:'d1',type:'text',front:'이 구조물의 이름은?',back,frontMedia:[],backMedia:[],explanation:'| 항목 | 내용 |\n|---|---|\n| 설명 | '+'해설이 있는 카드. '.repeat(12)+' |'}))});
+ await page.evaluate(()=>{document.querySelector('#main').style.maxWidth='900px'});await go(page.locator('.decktile:not([data-recent]) [data-action="study"][data-mode="continue"]'));await page.waitForTimeout(500);
+ const px=()=>page.locator(Q+' .img-answer').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)),ask=()=>page.locator(Q+' :is(.prompt:not(.img-answer),.sq-q)').first().evaluate(e=>getComputedStyle(e).fontSize);
+ await page.locator('[data-action="study-submit"]').first().click();await page.waitForTimeout(80);const a=await px();
+ await page.evaluate(()=>{document.querySelector('#main').style.maxWidth=''});await page.waitForTimeout(900);expect(await px(),'wider card').toBe(a);
+ await page.keyboard.press('KeyD');await page.waitForTimeout(500);expect(await px(),'drawn again').toBe(a);
+ const next=async()=>{await page.locator('[data-action="study-rate"][data-rating="known"]').first().click();await expect(page.locator(Q+' .img-answer')).toHaveCount(0);await page.waitForTimeout(400);const q=await ask();await page.locator('[data-action="study-submit"]').first().click();await page.waitForTimeout(700);return[q,await ask(),await px()].join()};
+ const open1=await next();await page.locator(Q+' .sx-fold').click();await page.waitForTimeout(900);expect([await ask(),await ask(),await px()].join(),'folded').toBe(open1);
+ expect(await next(),'next card, folded').toBe(open1);await page.locator(Q+' .sx-fold').click();await page.waitForTimeout(900);expect([await ask(),await ask(),await px()].join(),'open again').toBe(open1);
+ expect(await next(),'next card, open').toBe(open1)
+});
+/* 두 줄이 되는 답은 한 줄에 들어갈 만큼만 줄이고, 아주 긴 답은 26px(폰 19px)에서 멈춘다 (user 2026-12-26). 공개 전에 정해지고, 나오는 동안 카드 끝에 잘리지 않는다. */
+for(const [w,h,floor] of [[1710,890,26],[390,760,19]])test('주관식 정답: shrinks to one line, stops at a floor, and is whole from the first frame it shows ('+w+')',async({page})=>{
  await page.setViewportSize({width:1200,height:890});await open(page);
  const px='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',k=await page.evaluate(async d=>(await import('./model.mjs')).hash(d),px),wide=w>850;
  const cards=[{back:'방광',lines:1},{back:wide?'Cochlear branch of vestibulocochlear nerve':'Extensor carpi radialis br',lines:1,small:1},{back:'Lateral cutaneous branch of the anterior ramus of the intercostal nerve that supplies the skin of the axilla',floor:1}].map((c,i)=>({c,card:{id:'c'+i,deckId:'d1',type:'image',front:'이 구조물의 이름은?',back:c.back,frontMedia:[k],backMedia:[],explanation:'해설이 있는 카드. '.repeat(20)}}));
@@ -3099,6 +3113,6 @@ for(const [w,h,floor] of [[1710,890,28],[390,760,19]])test('주관식 정답: sh
  for(const {c} of cards){const o=await page.evaluate(async()=>{const Q='.active-study>.study-stage:not(.swipe-peek-stage)>.question',sizes=new Set();let cut=0;document.querySelector('[data-action="study-submit"]').click();const t0=performance.now();
    await new Promise(ok=>{const f=()=>{const q=document.querySelector(Q),e=q?.querySelector('.img-answer');if(e){sizes.add(getComputedStyle(e).fontSize);if(+getComputedStyle(e.closest('.img-answer-main')).opacity>.02){const b=e.getBoundingClientRect().bottom;for(const x of [q,q.querySelector('.study-question-body')])if(getComputedStyle(x).overflowY!=='visible')cut=Math.max(cut,b-x.getBoundingClientRect().bottom)}}performance.now()-t0<900?requestAnimationFrame(f):ok()};f()});
    const e=document.querySelector(Q+' .img-answer'),g=document.createRange();g.selectNodeContents(e);return{sizes:[...sizes],cut:Math.round(cut),lines:new Set([...g.getClientRects()].map(r=>Math.round(r.top/6))).size}});
-  expect(o.sizes,c.back).toHaveLength(1);expect(o.cut,c.back).toBeLessThanOrEqual(1);const n=parseFloat(o.sizes[0]);if(c.lines)expect(o.lines,c.back+' '+n).toBe(1);if(c.small){expect(n).toBeLessThan(wide?40:24);expect(n).toBeGreaterThanOrEqual(floor)}if(c.floor)expect(n).toBeLessThanOrEqual(floor);
+  expect(o.sizes,c.back).toHaveLength(1);expect(o.cut,c.back).toBeLessThanOrEqual(1);const n=parseFloat(o.sizes[0]);if(c.lines)expect(o.lines,c.back+' '+n).toBe(1);if(c.small){expect(n).toBeLessThan(wide?32:24);expect(n).toBeGreaterThanOrEqual(floor)}if(c.floor)expect(n).toBeLessThanOrEqual(floor);
   await page.locator('[data-action="study-rate"][data-rating="known"]').first().click();if(c!==cards.at(-1).c)await expect(page.locator('.active-study>.study-stage:not(.swipe-peek-stage)>.question .img-answer')).toHaveCount(0)}
 });
