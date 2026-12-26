@@ -124,7 +124,7 @@ test('교환: 원작의 세 사람, 레벨은 그대로, 어버이가 달라 경
     expect(normalizeRegionState(structuredClone(rs)).party[1].ot).toEqual(p.give.ot);
     expect(habitatLines(db, {}, p.give.key).some((l) => l.startsWith('교환 · '))).toBe(true);
     const own = save([mon(p.give.key, 33)]);
-    const gain = (r) => { const from = r.party.at(-1).exp; grantExpToParty(db, r, { key: '399', level: 30 }, false, false, [r.party.at(-1).uid]); return r.party.at(-1).exp - from; };
+    const gain = (r) => { const from = r.party.at(-1).exp; grantExpToParty(db, r, { key: '399', level: 30 }, [r.party.at(-1).uid]); return r.party.at(-1).exp - from; };
     expect(gain(rs) / gain(own)).toBeCloseTo(1.5, 1);
   }
 });
