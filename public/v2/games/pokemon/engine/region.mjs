@@ -251,13 +251,14 @@ function normalizeMapInfo(raw) {
     places: (src?.places || []).map((e) => fix(e, true)).filter(Boolean),
     terrain: (src?.terrain || []).map((e) => fix(e, false)).filter(Boolean),
   });
-  if (!Array.isArray(raw?.pages) || !raw.pages.length) return sheet(raw);
+  const sea = raw?.seaColor ? { seaColor: raw.seaColor } : {}; // the colour around the picture
+  if (!Array.isArray(raw?.pages) || !raw.pages.length) return { ...sea, ...sheet(raw) };
   const pages = raw.pages.map((page) => {
     const { image, places, terrain } = sheet(page);
     const mine = (e) => ({ ...e, pageId: page.id });
     return { id: page.id, nameKo: page.nameKo || '', labelKo: page.labelKo || page.nameKo || '', gate: page.gate || null, image, places: places.map(mine), terrain: terrain.map(mine) };
   });
-  return { image: pages[0].image, places: pages.flatMap((p) => p.places), terrain: pages.flatMap((p) => p.terrain), pages };
+  return { ...sea, image: pages[0].image, places: pages.flatMap((p) => p.places), terrain: pages.flatMap((p) => p.terrain), pages };
 }
 
 /**

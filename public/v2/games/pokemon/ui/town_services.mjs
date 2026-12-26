@@ -9,7 +9,7 @@ import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { buyMachine, machineCount, MACHINE_MAX, TM_PRICE } from '../engine/machines.mjs';
 import { drawLottery, trainerNo } from '../engine/people.mjs';
-import { canPay, costTag, itemUseCost, needPointsKo, payPoints } from '../engine/points.mjs';
+import { canPay, costTag, itemUseCost, needPointsKo } from '../engine/points.mjs';
 import { regionOf } from '../engine/region.mjs';
 import { checkNickname, formatStoryText, getLearnablePastMoves, NICKNAME_MAX, remindMove, renameMon } from '../engine/story.mjs';
 import { facilityMeta } from './battle_controls.mjs';
@@ -412,7 +412,6 @@ export function createTownServicesFeature(ctx) {
     const cost = ctx.devOn() ? 0 : db.rules?.pointCosts?.rename ?? 3;
     const shell = counter({ name: 'town-house', title: house.title, who: house.who, line: linesOf(house).join(' '), money: false });
     shell.panel.dataset.pkHouse = house.id;
-    let paying = false;
     const list = () => facilityPartyPicker(db, rs, {
       check: (mon) => ({ ok: !nameBlock(mon), label: nameBlock(mon) || monName(db, mon) }),
       onPick: (idx) => {
@@ -420,7 +419,6 @@ export function createTownServicesFeature(ctx) {
         const mon = rs.party[idx];
         const input = el('input', { type: 'text', maxLength: NICKNAME_MAX, value: mon.nickname, 'aria-label': '새 별명', dataset: { pkServiceName: '1' } });
         const go = async () => {
-          if (paying) return;
           const check = checkNickname(rs, { area: 'party', idx }, input.value);
           if (!check.ok) {
             shell.notice(check.reason, true);
@@ -431,14 +429,12 @@ export function createTownServicesFeature(ctx) {
             shell.show(list());
             return;
           }
-          paying = true;
-          const paid = await payPoints(rs, ctx.api, cost, { reasonKo: '포켓몬 별명 바꾸기', whatKo: '별명을 바꾸려면', devMode: ctx.devOn() });
-          paying = false;
-          if (!paid.ok) {
-            shell.notice(paid.msg, true);
+          const res = await ctx.payFor({ cost, reasonKo: '포켓몬 별명 바꾸기', whatKo: '별명을 바꾸려면', run: (r) => renameMon(r, { area: 'party', idx }, check.nickname) });
+          if (!res) return;
+          if (!res.ok) {
+            shell.notice(res.reason, true);
             return;
           }
-          renameMon(rs, { area: 'party', idx }, input.value);
           saved();
           shell.say(fill(house.say.done, { new: check.nickname }));
           shell.show(list());

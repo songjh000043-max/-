@@ -545,3 +545,33 @@ test('구애 도구: 고른 기술 말고는 꺼지고, 그 기술까지 막히�
   expect(after.playerSide.team[0].moves.map((m) => m.pp)).toEqual(before.playerSide.team[0].moves.map((m) => m.pp));
   expect(errors).toEqual([]);
 });
+
+for (const width of [320, 390, 402, 420, 600]) {
+  test(`날씨 알림 ${width}px: 남은 턴까지 말하고, 상대 HP 창과 겹치지 않는다`, async ({ page }) => {
+    const errors = await open(page, 'wild', { size: { width, height: 800 } });
+    const show = async (over) => {
+      await page.evaluate(async (more) => {
+        const save = window.__pkDebug.getState();
+        Object.assign(save.regions.sinnoh.activeBattle, more);
+        await window.__pkDebug.setState(save);
+      }, over);
+      await expect(page.locator('.pk-cmd-pad')).toBeVisible();
+      return page.evaluate(() => {
+        const [pill, foe, stage] = ['.pk-weather-pill', '.pk-hud-enemy', '.pk-stage'].map((s) => document.querySelector(s).getBoundingClientRect());
+        return {
+          text: document.querySelector('.pk-weather-pill').textContent,
+          cross: Math.max(0, Math.min(pill.right, foe.right) - Math.max(pill.left, foe.left)) * Math.max(0, Math.min(pill.bottom, foe.bottom) - Math.max(pill.top, foe.top)),
+          out: pill.left < stage.left || pill.right > stage.right || pill.bottom > stage.bottom,
+        };
+      });
+    };
+    const all = await show({ weather: 'rain', weatherTurns: 5, terrain: 'electric', terrainTurns: 4, trickRoomTurns: 3, gravityTurns: 2 });
+    expect(all.text.split('\u00a0· ')).toEqual(['비\u00a05턴', '일렉트릭필드\u00a04턴', '트릭룸\u00a03턴', '중력\u00a02턴']);
+    expect([all.cross, all.out]).toEqual([0, false]);
+    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/weather-${width}.png` });
+    // The weather of the place itself never ends, whatever number the battle still holds.
+    const base = await show({ weather: 'sand', baseWeather: 'sand', weatherTurns: 5, terrain: null, terrainTurns: 0, trickRoomTurns: 0, gravityTurns: 0 });
+    expect(base).toEqual({ text: '모래바람', cross: 0, out: false });
+    expect(errors).toEqual([]);
+  });
+}

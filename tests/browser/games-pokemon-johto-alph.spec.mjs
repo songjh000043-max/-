@@ -1,4 +1,5 @@
 /** Johto: the Ruins of Alph — tablets, letters, hidden rooms, notebook, fossils, and the window played by hand. */
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -213,6 +214,12 @@ for (const width of [1200, 390]) {
     await expect(win.locator('[data-pk-tile]')).toHaveCount(16);
     await expect(win.locator('[data-pk-tile-cell]')).toHaveCount(36);
     await expectNoOverflow(page);
+    // The tools are buttons of the kit: high enough, on one line, and readable while they are off.
+    const tools = await win.locator('.pk-alph-tools > button').evaluateAll((list) => list.map((b) => {
+      const css = getComputedStyle(b);
+      return { id: b.dataset.pkAlph, kit: b.classList.contains('pk-pt-btn'), low: b.offsetHeight < 44, cut: b.scrollWidth > b.clientWidth, off: b.disabled, faint: css.opacity !== '1' };
+    }));
+    expect(tools).toEqual(['turn', 'undo', 'reset'].map((id) => ({ id, kit: true, low: false, cut: false, off: true, faint: false })));
     // A drag, then undo.
     const board = async () => (await region(page)).alphRuins.boards.kabuto;
     let b = await board();
@@ -315,4 +322,15 @@ test('지하에서 안농을 잡으면 노트의 글자로 남고, 화석은 연
   await win.locator('[data-pk-fossil-restore="old-amber"]').click();
   await expect(win.locator('[data-pk-fossil-done="142"]')).toBeVisible();
   expect((await region(page)).party.at(-1)).toMatchObject({ key: '142', level: 20, metLocation: '알프의 유적 연구소' });
+});
+
+test('석판 그림: 고른 조각처럼 보이는 새빨간 테두리가 없다', () => {
+  for (const room of data.alphRuins.rooms) {
+    const png = readFileSync(new URL(`../../public/v2/games/pokemon/assets/${room.image}`, import.meta.url));
+    const at = png.indexOf('PLTE');
+    expect(at, room.id).toBeGreaterThan(0);
+    const colours = Array.from({ length: png.readUInt32BE(at - 4) / 3 }, (_, i) => png.toString('hex', at + 4 + i * 3, at + 7 + i * 3));
+    expect(colours, room.id).not.toContain('ff0000');
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)], room.id).toEqual([32, 512]);
+  }
 });

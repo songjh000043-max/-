@@ -161,7 +161,7 @@ export function createDungeonPuzzleFeature(ctx) {
         el('div', { className: 'pk-dp-ways', role: 'group', 'aria-label': '문과 워프 패널' }, [
           view.keyHere ? way('key', `${withJosa(itemNameKo(db, cfg.key), '을', '를')} 줍는다`, '바닥에 떨어져 있다', { dataset: { pkTake: '1' }, onClick: () => game.act({ take: true }) }) : null,
           ...view.doors.map((d) => way(`door-${d.i}`, `문 ${d.i + 1}`, d.open ? '열려 있다' : view.hasKey ? `${withJosa(itemNameKo(db, cfg.key), '으로', '로')} 연다` : '잠겨 있다', { disabled: d.open, dataset: { pkDoor: d.i }, onClick: () => game.act({ door: d.i }) })),
-          ...view.warps.map((w) => way(`warp-${w.id}`, `워프 패널 (${w.x}, ${w.y})`, board.seen.includes(w.id) || board.seen.includes(w.id ^ 1) ? `${withJosa(w.to[0], '으로', '로')} 이어진다` : '아직 밟지 않았다', { dataset: { pkWarp: w.id }, onClick: () => game.act({ warp: w.id }) })),
+          ...view.warps.map((w) => way(`warp-${w.id}`, `워프 패널 ${w.no}`, board.seen.includes(w.id) || board.seen.includes(w.id ^ 1) ? `${withJosa(w.to[0], '으로', '로')} 이어진다` : '아직 밟지 않았다', { dataset: { pkWarp: w.id }, onClick: () => game.act({ warp: w.id }) })),
         ]),
       ])];
     },
@@ -172,7 +172,7 @@ export function createDungeonPuzzleFeature(ctx) {
       const now = board.room ?? cfg.start;
       const trail = [...board.trail, now];
       return [
-        info(`지나온 방 ${trail.slice(-8).join(' → ')}`),
+        info(`지금 ${now}번 방${board.trail.length ? ` · 지나온 길 ${trail.slice(-8).join(' → ')}` : ''}`),
         el('div', { className: 'pk-dp-rooms' }, Array.from({ length: cfg.cols.length * cfg.rows.length }, (_, n) => {
           const room = n + 1;
           const isHere = room === now;
@@ -183,7 +183,7 @@ export function createDungeonPuzzleFeature(ctx) {
               const known = board.seen.includes(p.id) || board.seen.includes(p.id ^ 1);
               return el('button', { type: 'button', 'aria-label': `워프 패널 ${mine.indexOf(p) + 1}, ${known ? `방 ${p.to}` : '어디로 갈지 모름'}`, dataset: { pkPad: p.id, pkDp: `pad-${p.id}`, pkPick: '1' }, text: known ? String(p.to) : '?', onClick: () => game.act({ pad: p.id }) });
             }),
-            isHere && mine.length > 1 && !game.done ? null : el('b', { 'aria-hidden': 'true', text: room === cfg.goal ? '관장' : isHere && !game.done ? '' : String(room) }),
+            isHere && !game.done ? null : el('b', { 'aria-hidden': 'true', text: room === cfg.goal ? '관장' : String(room) }),
           ]);
         })),
       ];

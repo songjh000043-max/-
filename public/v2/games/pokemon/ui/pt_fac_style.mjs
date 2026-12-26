@@ -41,7 +41,7 @@ ${X} .pk-fx-npc { position: relative; flex: none; width: 64px; height: 80px; }
 ${X} .pk-fx-npc > img { position: absolute; left: 50%; bottom: 0; width: 80px; height: 80px; max-width: none; margin-left: -40px; object-fit: contain; object-position: 50% 100%; image-rendering: pixelated; }
 ${X} .pk-fx-top > .pk-ptp-say { min-height: 64px; font-size: 16px; }
 ${X} .pk-fx-wallet { display: grid; align-content: end; gap: 4px; min-width: 0; }
-${X} .pk-fx-coin { --px: 1; display: flex; align-items: center; justify-content: flex-end; min-width: 96px; min-height: 30px; padding: 0 6px; font-size: 14px; font-weight: 700; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
+${X} .pk-fx-coin { --px: 1; display: flex; align-items: center; justify-content: flex-end; min-width: 96px; min-height: 30px; padding: 0 6px; font-size: 14px; font-weight: 700; line-height: 1.2; text-shadow: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
 ${X} .pk-fx-coin:empty { display: none; }
 
 /* What was handed over: pictures and the line beside them */
@@ -74,7 +74,7 @@ ${G} :is(.pk-pt-tab, .pk-fx .pk-tab, .pk-fx .pk-fac-chip) {
 }
 ${G} :is(.pk-pt-tab, .pk-fx .pk-tab, .pk-fx .pk-fac-chip):is(.is-active, [aria-selected="true"], [aria-pressed="true"]) { background: #fff; box-shadow: inset 0 0 0 3px #e83820; color: #282840; text-shadow: none; }
 ${G} :is(.pk-pt-tab, .pk-fx .pk-tab, .pk-fx .pk-fac-chip):focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
-${G} :is(.pk-pt-tab, .pk-fx .pk-tab, .pk-fx .pk-fac-chip):disabled { background: #737b94; color: #c8d0dc; text-shadow: none; cursor: default; }
+${G} :is(.pk-pt-tab, .pk-fx .pk-tab, .pk-fx .pk-fac-chip):disabled { opacity: 1; background: #4a5068; color: #c8d0dc; text-shadow: none; cursor: default; }
 @media (hover: hover) {
   ${G} :is(.pk-pt-tab, .pk-fx .pk-tab, .pk-fx .pk-fac-chip):hover:not(:disabled, .is-active, [aria-selected="true"], [aria-pressed="true"]) { background: #737b94; color: #fff; }
 }
@@ -110,7 +110,7 @@ ${X} .pk-qty-input { border-right: 2px solid #acbdc5; background: #fff; color: #
 ${X} .pk-qty-input:focus { outline: 3px solid #f05800; outline-offset: -3px; }
 ${X} .pk-qty-btn { border-right: 2px solid #acbdc5; border-radius: 0; background: #e4ecf0; color: #283038; font-size: 14px; font-weight: 700; }
 ${X} .pk-qty-btn:last-child { border-right: 0; }
-${X} .pk-qty-btn:disabled { opacity: 1; color: #8c989f; }
+${X} .pk-qty-btn:disabled { opacity: 1; color: #5f6b73; }
 @media (hover: hover) { ${X} .pk-qty-btn:hover:not(:disabled) { background: #fff; } }
 
 /* ------------------------------- Shop -------------------------------- */
@@ -195,7 +195,7 @@ ${X} .pk-fx-move > .pk-pt-type { grid-row: 1 / 3; }
 ${X} .pk-fx-move > strong { font-size: 15px; line-height: 1.25; word-break: keep-all; }
 ${X} .pk-fx-move > small { grid-column: 2; color: #506070; font-size: 12px; font-weight: 600; line-height: 1.3; word-break: keep-all; }
 ${X} .pk-fx-move.is-active::before { content: ""; position: absolute; inset: 0; border: 3px solid #f05800; pointer-events: none; }
-${X} .pk-fx-move:disabled { color: #737b7b; cursor: default; }
+${X} .pk-fx-move:disabled { opacity: 1; color: #737b7b; cursor: default; }
 @media (hover: hover) { ${X} .pk-fx-move:hover:not(:disabled) { background: #e4f4f8; } }
 
 /* Buttons in a row under the content; one wide button */

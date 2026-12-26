@@ -715,13 +715,13 @@ export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}
   return shell.backdrop;
 }
 
-/** 무쇠시티 화석 복원소. `cost` = its price in points, `pay({ cost, reasonKo, whatKo, run })` takes them and runs it. */
+/** The fossil laboratory of the region. `cost` = its price in points, `pay({ cost, reasonKo, whatKo, run })` takes them and runs it. */
 export function renderFossilModal(db, regionState, { onChange, onClose, cost = 0, pay = async ({ run }) => run(regionState) } = {}) {
   const rs = regionState;
   const shell = facilityShell(rs, {
     name: 'fossil',
     title: '화석 복원소',
-    subtitle: '무쇠시티 탄갱박물관',
+    subtitle: facilityTownKo(db, 'fossil'),
     npc: 'fossil',
     line: '화석을 가져오면 옛날 포켓몬으로 되살려 주지! 레벨은 모두 20이야.',
     money: false,

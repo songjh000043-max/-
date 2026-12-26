@@ -719,6 +719,7 @@ test('화면: 화석 복원소에 화석 일곱 가지가 나오고, 되살린 �
     await page.setViewportSize({ width, height });
     await open();
     await expect(modal.locator('[data-pk-fossil]')).toHaveCount(7);
+    await expect(modal).toContainText('무쇠시티'); // the town of `towns[].facilities`
     await expect(modal.locator('[data-pk-fossil="old-amber"]')).toContainText('프테라로 되살아나요');
     await expect(button('old-amber')).toBeEnabled();
     await expect(button('helix-fossil')).toBeDisabled();

@@ -137,6 +137,11 @@ test('폰: 포인트가 모자랄 때도 그림은 그대로, 스프레이 남�
   await expect(page.locator('.pk-low-points-banner')).toBeVisible();
   const low = await look(page);
   expect([low.stage, low.cut, low.page]).toEqual([road.stage, false, '0,0']);
+  // 34px to see, 40px to hit: a press just beyond the border still counts.
+  expect(await page.locator('.pk-low-points-actions > button').evaluateAll((list) => list.map((b) => {
+    const r = b.getBoundingClientRect();
+    return [r.top - 2, r.bottom + 2].every((y) => document.elementFromPoint(r.left + r.width / 2, y) === b);
+  }))).toEqual([true, true, true]);
   expect(errors).toEqual([]);
 });
 

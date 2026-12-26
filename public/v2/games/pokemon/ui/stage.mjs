@@ -14,7 +14,7 @@ import { timedScene } from '../engine/clock.mjs';
 import { lookOf } from '../engine/looks.mjs';
 import { playerArt, regionOf } from '../engine/region.mjs';
 import { keepScroll, nextPlate } from './battle_controls.mjs';
-import { cropTownMap, getTownMap, loadTownMap, locateOnMap, unseenOnMap } from './town_map.mjs';
+import { paintSea, cropTownMap, getTownMap, loadTownMap, locateOnMap, unseenOnMap } from './town_map.mjs';
 import { playFly } from './pt_fly.mjs';
 import { shownGender } from './pt_kit.mjs';
 
@@ -1628,23 +1628,25 @@ export function createStageUI(host, callbacks = {}) {
 
   function updateWeatherPill(battle) {
     const parts = [];
+    /** `\u00a04턴`: a name and its turns stay on one line. */
+    const left = (turns) => (turns > 0 ? `\u00a0${turns}턴` : '');
     const wRaw = typeof battle?.weather === 'object' ? battle.weather?.type : battle?.weather;
     const tRaw = typeof battle?.terrain === 'object' ? battle.terrain?.type : battle?.terrain;
     if (wRaw && WEATHER_LABELS[String(wRaw).toLowerCase()]) {
-      parts.push(WEATHER_LABELS[String(wRaw).toLowerCase()]);
+      // The weather of the place itself never ends: only its name.
+      parts.push(WEATHER_LABELS[String(wRaw).toLowerCase()] + (wRaw === battle.baseWeather ? '' : left(battle.weatherTurns)));
     }
     if (tRaw && TERRAIN_LABELS[String(tRaw).toLowerCase()]) {
-      const remaining = battle.terrainTurns > 0 ? ` ${battle.terrainTurns}턴` : '';
-      parts.push(TERRAIN_LABELS[String(tRaw).toLowerCase()] + remaining);
+      parts.push(TERRAIN_LABELS[String(tRaw).toLowerCase()] + left(battle.terrainTurns));
     }
     for (const [key, label] of [['trickRoomTurns', '트릭룸'], ['wonderRoomTurns', '원더룸'], ['gravityTurns', '중력'], ['waterSportTurns', '물놀이']]) {
-      if (battle?.[key] > 0) parts.push(`${label} ${battle[key]}턴`);
+      if (battle?.[key] > 0) parts.push(label + left(battle[key]));
     }
     if (!parts.length) {
       weatherPill.hidden = true;
       weatherPill.textContent = '';
     } else {
-      weatherPill.textContent = parts.join(' · ');
+      weatherPill.textContent = parts.join('\u00a0· ');
       weatherPill.hidden = false;
     }
   }
@@ -2112,6 +2114,7 @@ export function createStageUI(host, callbacks = {}) {
     const token = ++townMapToken;
     const put = (info) => {
       if (token !== townMapToken) return;
+      paintSea(townLayer, info);
       fitTownMap(info.image);
       const spot = locateOnMap(info, mapId);
       if (spot?.image) setImgIfChanged(townArt, assetUrlFn(spot.image.src)); // a map of several pages: the page of the place, also when the map is read only now
@@ -2694,6 +2697,8 @@ export function createStageUI(host, callbacks = {}) {
           ...battle,
           weather: ev.weather !== undefined ? ev.weather : battle?.weather,
           terrain: ev.terrain !== undefined ? ev.terrain : battle?.terrain,
+          // What has just begun or ended has no turns to tell yet; the ones of the board belong to another moment.
+          [`${kind}Turns`]: 0,
         });
         if (ev.text) await emitText(ev.text);
         if (!(await wait(160, token))) return false;

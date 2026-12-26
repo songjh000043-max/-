@@ -39,7 +39,7 @@ ${root} .pk-sfr-caught { margin-left: auto; }
 ${root} .pk-sfr-zones { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 ${root} .pk-controls-slot .pk-sfr-zone { display: grid; place-content: center; justify-items: center; min-height: 42px; padding: 4px 2px; font-size: 13px; line-height: 1.2; }
 ${root} .pk-sfr-zone img { width: 32px; height: 24px; object-fit: contain; image-rendering: pixelated; }
-${root} .pk-sfr-zone.is-active, ${root} .pk-sfr-zone.is-active:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+${root} .pk-sfr-zone.is-active, ${root} .pk-sfr-zone.is-active:hover:not(:disabled) { background: #fff0c8; border-color: #f05800; color: #283038; }
 ${root} .pk-sfr-spots { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 6px; }
 ${root} .pk-controls-slot .pk-sfr-spots .pk-btn { min-width: 0; min-height: 42px; padding: 4px 6px; font-size: 13px; }
 ${root} .pk-controls-slot .pk-sfr-dev .pk-btn-dev { min-height: 40px; }
@@ -495,7 +495,7 @@ function ensureAreaStyles() {
   style.textContent = `
 ${root} .pk-sfa-map { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 ${root} .pk-controls-slot .pk-sfa-map .pk-btn { min-width: 0; min-height: 42px; padding: 4px 2px; font-size: 13px; }
-${root} .pk-sfa-map .pk-btn.is-active, ${root} .pk-sfa-map .pk-btn.is-active:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+${root} .pk-sfa-map .pk-btn.is-active, ${root} .pk-sfa-map .pk-btn.is-active:hover:not(:disabled) { background: #fff0c8; border-color: #f05800; color: #283038; }
 ${root} .pk-sfa-area { ${frame} position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 52px; margin: 0; padding: 4px; color: #283038; font: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; text-align: center; word-break: keep-all; }
 ${root} button.pk-sfa-area { cursor: pointer; touch-action: manipulation; }
 ${root} .pk-sfa-area > img { width: 100%; max-width: 88px; height: 20px; object-fit: contain; image-rendering: pixelated; }
@@ -530,7 +530,7 @@ ${root} .pk-sfa-count strong { color: #fff; font-variant-numeric: tabular-nums; 
 ${root} .pk-sfa-count.is-caught { justify-items: end; }
 ${root} .pk-sfa-cmds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 ${root} .pk-controls-slot .pk-sfa-cmds .pk-btn { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 44px; padding: 2px; font-size: 14px; white-space: nowrap; }
-${root} .pk-sfa-cmds .pk-btn[aria-disabled="true"] { opacity: 0.6; }
+${root} .pk-sfa-cmds .pk-btn[aria-disabled="true"] { background: #a8b4bc; color: #303c44; }
 ${root} .pk-sfa-cmds .pk-btn > svg { flex: none; width: 12px; height: 12px; }
 @container pk-modal (max-width: 420px) {
   ${root} .pk-sfa-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); }

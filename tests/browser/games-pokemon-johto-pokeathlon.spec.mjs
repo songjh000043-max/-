@@ -303,6 +303,7 @@ test('화면: 지시 한 번에 1P, 포인트가 없으면 그대로다', async 
     });
   });
   await openDome(page);
+  expect(await page.locator('.pk-ath .pk-fx-coin').first().evaluate((n) => getComputedStyle(n).textShadow)).toBe('none');
   await act(page, 'suggest').click();
   await act(page, 'enter').click();
   await page.locator('[data-pk-tactic="steady"]').click();

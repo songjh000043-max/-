@@ -108,9 +108,9 @@ export const PT_PC_CSS = String.raw`
   flex: 1 1 0;
   width: 0;
   min-width: 0;
-  height: 28px;
+  height: 40px;
   min-height: 0;
-  margin: 0;
+  margin: -6px 0; /* the whole height of the title window, as the name it stands for */
   padding: 0 6px;
   border: 2px solid #5a5a6b;
   border-radius: 0;
@@ -226,7 +226,7 @@ export const PT_PC_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-pcx-dragitem { display: grid; place-items: center; width: 48px; height: 48px; }
 
 /* Rows of the command windows */
-.game-host[data-game="pokemon"] .pk-ptp-cmd > .pk-pcx-markart { width: 24px; justify-self: center; background-color: #a4adb4; }
+.game-host[data-game="pokemon"] .pk-ptp-cmd > .pk-pcx-markart { width: 24px; justify-self: center; background-color: #7a858d; }
 .game-host[data-game="pokemon"] .pk-ptp-cmd.is-on > .pk-pcx-markart { background-color: #d54139; }
 
 /* Bottom keys */
@@ -370,7 +370,7 @@ export const PT_PC_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-pcx-itypes { display: flex; flex-wrap: wrap; gap: 4px; }
 .game-host[data-game="pokemon"] .pk-pcx-marks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
 .game-host[data-game="pokemon"] .pk-pcx-markrow { flex: none; min-width: 0; }
-.game-host[data-game="pokemon"] .pk-pcx-mark { display: grid; place-items: center; height: 40px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 2px solid #5a5a6b; border-radius: 0; background: #d6e6ef; color: #8494a0; }
+.game-host[data-game="pokemon"] .pk-pcx-mark { display: grid; place-items: center; height: 40px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 2px solid #5a5a6b; border-radius: 0; background: #d6e6ef; color: #5c6c78; }
 .game-host[data-game="pokemon"] .pk-pcx-mark .pk-pcx-markart { width: 24px; }
 .game-host[data-game="pokemon"] .pk-pcx-mark.is-on { background: #fff; color: #d54139; }
 .game-host[data-game="pokemon"] .pk-pcx-eggline { margin: 0; padding: 12px 10px; background: #fff; font-size: 14px; font-weight: 600; line-height: 1.5; word-break: keep-all; }

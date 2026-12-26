@@ -53,14 +53,16 @@ export const PUZZLE_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-dp-ways { display: grid; gap: 4px; }
 .game-host[data-game="pokemon"] .pk-dp-way { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; min-width: 0; min-height: 44px; padding: 6px 10px; border: 2px solid #acbdc5; border-radius: 0; background: #fff; color: #283038; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 .game-host[data-game="pokemon"] .pk-dp-way > small { color: #4a5862; font-size: 12px; font-weight: 600; word-break: keep-all; }
-.game-host[data-game="pokemon"] .pk-dp-way:disabled { background: #dfe5e8; cursor: default; }
+.game-host[data-game="pokemon"] .pk-dp-way:disabled { opacity: 1; background: #dfe5e8; cursor: default; }
 .game-host[data-game="pokemon"] .pk-dp-rooms { display: grid; grid-template-columns: repeat(3, 88px); gap: 6px; }
 .game-host[data-game="pokemon"] .pk-dp-room { position: relative; box-sizing: border-box; display: grid; grid-template-columns: repeat(2, 38px); grid-template-rows: repeat(2, 38px); place-content: center; gap: 4px; width: 88px; height: 88px; border: 2px solid #4a627b; background: #8fa6b8; }
-.game-host[data-game="pokemon"] .pk-dp-room > b { position: absolute; inset: 0; display: grid; place-items: center; color: #182028; font-size: 14px; pointer-events: none; }
+/* The number stands on a plate in the colour of its room, over the dashed places of the panels */
+.game-host[data-game="pokemon"] .pk-dp-room > b { position: absolute; z-index: 1; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 1px 4px; background: inherit; color: #182028; font-size: 14px; line-height: 1.2; white-space: nowrap; pointer-events: none; }
 .game-host[data-game="pokemon"] .pk-dp-room.is-goal { background: #e8d8a0; }
 .game-host[data-game="pokemon"] .pk-dp-room.is-here { border: 3px solid #f05800; background: #fff0c8; }
-.game-host[data-game="pokemon"] .pk-dp-room.is-here > b { place-items: center; font-size: 12px; }
-.game-host[data-game="pokemon"] .pk-dp-room > button { width: 38px; height: 38px; padding: 0; border: 2px solid #30507a; border-radius: 0; background: #b8dcff; box-shadow: inset 0 0 0 3px #e8f4ff; color: #182028; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.game-host[data-game="pokemon"] .pk-dp-room > button { position: relative; width: 38px; height: 38px; min-height: 0; padding: 0; border: 2px solid #30507a; border-radius: 0; background: #b8dcff; box-shadow: inset 0 0 0 3px #e8f4ff; color: #182028; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+/* 2px beyond the border: 42px to hit, and with 4px between two panels the neighbours only touch */
+.game-host[data-game="pokemon"] .pk-dp-room > button::after { content: ""; position: absolute; inset: -4px; }
 .game-host[data-game="pokemon"] .pk-dp-room > i { width: 38px; height: 38px; box-sizing: border-box; border: 2px dashed #6a8298; }
 
 /* Braille */

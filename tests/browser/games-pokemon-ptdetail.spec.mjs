@@ -459,3 +459,55 @@ test('1180×600: 긴 특성 설명이 있는 포켓몬도 상세가 한 화면�
   expect(over).toEqual([]);
   expect(g.errors).toEqual([]);
 });
+
+test('1180×600: 리본이 몇 개든 트레이너 메모가 안에서 스크롤되지 않고 특성을 덮지 않는다', async ({ page }) => {
+  test.setTimeout(180000);
+  const g = await open(page, { width: 1180, height: 600 });
+  const over = [];
+  const PLACE = '포켓몬리그 챔피언룸';
+  // Every number of ribbons with the longest memo, and the four ways a memo grows for the counts where the layout changes.
+  const cases = [
+    ...Array.from({ length: 14 }, (_, n) => [n, true, true, true]),
+    ...[0, 3, 4, 13].flatMap((n) => [[n, false, false, false], [n, true, false, false], [n, false, true, false], [n, false, false, true]]),
+  ];
+  for (const [n, mint, ot, long] of cases) {
+    await page.evaluate(async ([n, mint, ot, place]) => {
+      const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+      const { RIBBONS } = await import('/v2/games/pokemon/engine/resort.mjs');
+      const save = window.__pkDebug.getState();
+      const rs = save.regions.sinnoh;
+      const mon = createMon(window.__pkDebug.getDb(), '445', 62, { shiny: false, nature: 'jolly' });
+      const bought = RIBBONS.map((r) => r.id).filter((id) => !['champion', 'effort'].includes(id));
+      mon.ribbons = bought.slice(0, n);
+      if (n >= 12) mon.evs = { hp: 6, atk: 252, def: 0, spa: 0, spd: 0, spe: 252 };
+      rs.hallOfFame = n >= 13 ? [{ party: [{ uid: mon.uid, key: mon.key, level: 62 }] }] : [];
+      if (mint) mon.mint = 'adamant';
+      if (ot) mon.ot = { name: '가나다라마바', id: 12345 };
+      if (place) Object.assign(mon, { metLocation: place, metLevel: 50 });
+      rs.party[0] = mon;
+      await window.__pkDebug.setState(save);
+    }, [n, mint, ot, long ? PLACE : '']);
+    const layer = await openDetail(page);
+    const found = await layer.evaluate((root) => {
+      const memo = root.querySelector('.pk-mdv-card.is-memo');
+      const card = root.querySelector('.pk-pcx-layer-card');
+      const [m, a] = [memo, root.querySelector('.pk-mdv-card.is-ability')].map((x) => x.getBoundingClientRect());
+      const badges = [...memo.querySelectorAll('[data-pk-ribbon-badge]')];
+      return {
+        shown: badges.length, lines: new Set(badges.map((b) => Math.round(b.getBoundingClientRect().top))).size, named: badges.every((b) => b.getAttribute('aria-label')),
+        scroll: memo.scrollHeight - memo.clientHeight, cover: Math.round(m.bottom - a.top), page: card.scrollHeight - card.clientHeight,
+      };
+    });
+    const name = `리본 ${n}${mint ? ' 민트' : ''}${ot ? ' 어버이' : ''}${long ? ' 긴 장소' : ''}`;
+    expect(found.shown, name).toBe(n);
+    expect(found.named, name).toBe(true);
+    if (found.scroll > 0 || found.cover > 0 || found.page > 0 || found.lines > 2) over.push(`${name} ${JSON.stringify(found)}`);
+    if (n === 13 && mint) await g.shot('1180x600-ribbons');
+    await layer.locator('[data-pk-detail="close"]').click();
+    await expect(layer).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-pk-modal="party"]')).toHaveCount(0);
+  }
+  expect(over).toEqual([]);
+  expect(g.errors).toEqual([]);
+});

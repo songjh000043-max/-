@@ -520,7 +520,7 @@ test('화면: 228번도로는 모래가 날리고, 동작 줄이기·빠른 진�
   expect(await page.locator('.pk-bz-sand').evaluate((n) => getComputedStyle(n).pointerEvents)).toBe('none');
   await fits(`${CONTROLS}, [data-pk-facility="ultimate_tutor"]`, 'route-228');
   await page.locator('[data-pk-action="wild"]').click();
-  await expect(page.locator('.pk-weather-pill')).toContainText('모래바람');
+  await expect(page.locator('.pk-weather-pill')).toHaveText('모래바람'); // it never ends: no turns
   await expect(page.locator('.pk-bz-sand')).toHaveCount(1);
   await expect(page.locator('.pk-dialogue')).toContainText('무엇을 할까', { timeout: 20000 });
   await shot('route-228-battle-1280');

@@ -28,10 +28,13 @@ ${G} .pk-apr-where .pk-apr-row small { font-size: 12px; }
 ${G} .pk-apr-box { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; min-width: 0; }
 ${G} .pk-apr-cell { ${FRAME} display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 0; min-height: 76px; margin: 0; padding: 4px 2px; color: #283038; font: inherit; font-size: 13px; font-weight: 700; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
 ${G} button.pk-apr-cell { cursor: pointer; touch-action: manipulation; }
-${G} button.pk-apr-cell:disabled { background: #e4ecf0; color: #667080; cursor: default; }
+${G} button.pk-apr-cell:disabled { opacity: 1; background: #e4ecf0; color: #505a68; cursor: default; }
+${G} button.pk-apr-cell:disabled img { opacity: .5; }
 ${G} .pk-apr-cell[aria-pressed="true"] { box-shadow: inset 0 0 0 3px #e83820; }
 ${G} .pk-apr-cell:focus-visible { ${RING} }
 ${G} .pk-apr-cell > img { image-rendering: pixelated; }
+/* The fruit is drawn in the upper left of its 32 × 32 picture. */
+${G} .pk-apr-cell > img, ${G} .pk-apr-shaker img { transform: translate(4px, 4px); }
 ${G} .pk-apr-make { ${FRAME} display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 12px; padding: 10px 12px; color: #283038; }
 ${G} .pk-apr-swap { display: flex; align-items: center; gap: 6px; font-weight: 700; }
 ${G} .pk-apr-make p { margin: 0; font-size: 13px; line-height: 1.45; word-break: keep-all; }

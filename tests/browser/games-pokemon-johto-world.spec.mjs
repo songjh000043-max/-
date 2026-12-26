@@ -185,6 +185,12 @@ for (const width of [1200, 390]) {
     const inner = page.locator('[data-pk-map-inner="SPROUT_TOWER"]');
     await expect(inner).toHaveText('모다피의 탑');
     await expect(page.locator('.pk-tmap-tag')).toHaveCount(4);
+    // The names to press are 28px high and take a press 5px beyond their border.
+    expect(await page.locator('button.pk-tmap-tag').evaluateAll((list) => list.flatMap((b) => {
+      b.scrollIntoView({ block: 'center' });
+      const r = b.getBoundingClientRect();
+      return [r.top - 5, r.bottom + 5].map((y) => document.elementFromPoint(r.left + r.width / 2, y) === b);
+    }))).not.toContain(false);
     await inner.click();
     await expect(page.locator('.pk-tmap-name')).toHaveText('모다피의 탑');
     await page.locator('[data-pk-map-inner="VIOLET_CITY"]').click();
@@ -233,4 +239,13 @@ test('신오 타운맵은 그대로다: 머리 그림, 건물 이름은 글자�
     await expect(page.locator('[data-pk-map-inner]'), p.id).toHaveCount(0);
   }
   expect(failed).toEqual([]);
+});
+
+test('타운맵의 바다: 관동은 지도 그림의 바다색이고, 신오와 성도는 그대로다', async ({ page }) => {
+  const sea = async (region) => {
+    await mountMap(page, region, { visited: [], flyUnlocked: true });
+    await expect(page.locator('.pk-tmap-img')).toHaveAttribute('src', /./);
+    return page.locator('.pk-tmap-frame').evaluate((n) => getComputedStyle(n).backgroundColor);
+  };
+  expect([await sea('kanto'), await sea('sinnoh'), await sea('johto')]).toEqual(['rgb(160, 197, 255)', 'rgb(24, 164, 189)', 'rgb(24, 164, 189)']);
 });

@@ -1,5 +1,6 @@
 {
   "region": "kanto",
+  "seaColor": "#a0c5ff",
   "note": "rect/rects = [x, y, w, h] in the picture of the page (240x160), on the 8px grid that starts at (32, 32). places = the 20 Fly points, terrain = every other place. A place of several cells has them all in rects, its first one in rect. 18 inside places have no cell of their own in the original and borrow the one they are entered from.",
   "pages": [
     {

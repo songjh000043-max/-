@@ -126,7 +126,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-mdv-head .pk-pt-gend
   border: 2px solid #5a5a6b;
   border-radius: 0;
   background: #d6e6ef;
-  color: #8494a0;
+  color: #5c6c78;
   touch-action: manipulation;
 }
 .game-host[data-game="pokemon"] .pk-mdv-mark > i { width: 24px; height: 24px; background: currentColor; -webkit-mask-size: 144px 24px; mask-size: 144px 24px; image-rendering: pixelated; }
@@ -316,8 +316,15 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-mdv-head .pk-pt-gend
     .game-host[data-game="pokemon"] .pk-mdv { position: relative; padding: 4px 0; }
     .game-host[data-game="pokemon"] .pk-mdv-col { gap: 4px; }
     .game-host[data-game="pokemon"] .pk-mdv-bar { min-height: 24px; }
-    .game-host[data-game="pokemon"] .pk-mdv-card.is-memo { position: absolute; top: 4px; left: 328px; width: 254px; max-height: 214px; overflow-y: auto; }
-    .game-host[data-game="pokemon"] .is-memo > .pk-mdv-fact { grid-template-columns: 74px minmax(0, 1fr); }
+    .game-host[data-game="pokemon"] .pk-mdv-card.is-memo { position: absolute; top: 4px; left: 328px; width: 254px; max-height: 200px; overflow-y: auto; }
+    .game-host[data-game="pokemon"] .is-memo > .pk-mdv-fact { grid-template-columns: 74px minmax(0, 1fr); line-height: 1.25; }
+    .game-host[data-game="pokemon"] .is-memo > .pk-mdv-fact > div { min-height: 20px; }
+    /* All thirteen ribbons in two lines of seven and six, over the whole width; their names stay in the tooltip and for screen readers */
+    .game-host[data-game="pokemon"] .is-memo > [data-pk-detail="ribbons"] { grid-template-columns: minmax(0, 1fr); }
+    .game-host[data-game="pokemon"] .is-memo > [data-pk-detail="ribbons"] > span { display: none; }
+    .game-host[data-game="pokemon"] .is-memo .pk-ribbons { gap: 0; }
+    .game-host[data-game="pokemon"] .is-memo .pk-mdv-ribbon { gap: 0; font-size: 0; }
+    .game-host[data-game="pokemon"] .is-memo .pk-mdv-ribbon > .pk-ribbon { margin: -1px 0; }
     .game-host[data-game="pokemon"] .pk-mdv-card.is-stats { margin-left: 260px; }
     .game-host[data-game="pokemon"] .pk-ivev-row { min-height: 21px; }
     .game-host[data-game="pokemon"] .pk-ivev-row.is-head { min-height: 20px; }
