@@ -454,6 +454,7 @@ export async function mount(host, api) {
 
   let unsaved = false; // the last save did not reach the disk
   let cloudNote = null; // waits for it (`writeCloudNote`)
+  let lastNote = null; // the newest one asked for
   /** Writes the save. Never rejects, so that no caller stops half way: a failure is told once, until a save gets through again. */
   function writeSave() {
     return saveState(api, save).then((saved) => {
@@ -467,10 +468,14 @@ export async function mount(host, api) {
       return null;
     });
   }
-  /** The note tells which shared version the save on the disk matches, so it waits while that save is behind. */
+  /** The note tells which shared version the save on the disk matches, so it waits while that save is behind. One that fails is written again with the next save. */
   async function writeCloudNote(meta) {
+    lastNote = meta;
     cloudNote = unsaved ? meta : null;
-    if (!unsaved) await writeSaveNote(api, 'cloud', meta).catch((err) => console.error('pokemon save error', err));
+    if (!unsaved) await writeSaveNote(api, 'cloud', meta).catch((err) => {
+      console.error('pokemon save error', err);
+      if (lastNote === meta) cloudNote = meta; // an older one that fails late never replaces a newer one
+    });
   }
 
   /** Progress shared between devices (`api.cloud`; without it nothing happens). */
@@ -2736,6 +2741,7 @@ export async function mount(host, api) {
     } else {
       setClockHour(null);
       disableDevMode(save);
+      repairHatchlings(save, makeMon); // the copy kept from before may hold one
       // A region still being built is closed again.
       if (!canEnterRegion(db.region, false)) {
         save.currentRegion = null;

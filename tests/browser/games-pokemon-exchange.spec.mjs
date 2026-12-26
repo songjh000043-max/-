@@ -183,7 +183,7 @@ test('오늘의 물건: 1년 내내 여섯 개, 겹치지 않고, 묶음·값·�
       const rs = { championCleared: champion, bag: {} };
       const seen = new Set();
       for (let d = 0; d < 365; d += 1) {
-        const now = NOON + d * DAY;
+        const now = new Date(2026, 0, 5 + d, 12).getTime(); // noon by the clock, also where summer time moves it
         const rows = goodsToday(db, rs, now);
         expect(rows.map((r) => r.groupKo)).toEqual(['키우기', '키우기', '진화 도구', '지닌 도구', '지닌 도구', '귀한 것']);
         expect(new Set(rows.map((r) => r.slug)).size).toBe(6);

@@ -345,3 +345,103 @@ test('화면: 저장을 읽지 못하면 한 번 더 읽고, 그래도 안 되�
   expect(await money()).toBe(700);
   expect(errors).toEqual([]);
 });
+
+test('화면: 백업을 쓰지 못하면 어느 쪽을 골라도 이 기기·디스크·서버의 진행이 모두 그대로다', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async () => {
+    window.__pkFastAnim = true;
+    window.server = { doc: null, saves: 0, online: true };
+    const cloud = {
+      load: async () => window.server.doc && { ...window.server.doc },
+      save: async (data, base) => {
+        if (!window.server.online) throw new Error('offline');
+        if ((window.server.doc?.rev ?? null) !== base) return { ok: false, conflict: true };
+        window.server.saves += 1;
+        window.server.doc = { rev: window.server.saves, savedAt: Date.now(), data };
+        return { ok: true, rev: window.server.saves };
+      },
+    };
+    const KEY = 'dc-game:pokemon:cloud-backup';
+    const put = IDBObjectStore.prototype.put;
+    window.brokenNote = ''; // the note that cannot be written
+    window.refused = 0;
+    IDBObjectStore.prototype.put = function broken(value, key) {
+      if (window.brokenNote && key === `${KEY}:${window.brokenNote}`) {
+        window.refused += 1;
+        throw new DOMException('full', 'QuotaExceededError');
+      }
+      return put.call(this, value, key);
+    };
+    window.disk = async (note) => {
+      const db = await new Promise((ok) => { const r = indexedDB.open('dc-game-pokemon'); r.onsuccess = () => ok(r.result); });
+      const value = await new Promise((ok) => { const r = db.transaction('saves').objectStore('saves').get(note ? `${KEY}:${note}` : KEY); r.onsuccess = () => ok(r.result); });
+      db.close();
+      return value;
+    };
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    window.open_ = async () => {
+      await window.game?.unmount();
+      document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+      window.game = await mount(document.querySelector('.game-host'), {
+        cloud, store: { key: KEY, set() {} }, points: { balance: () => 50, spend: () => true },
+      });
+    };
+    window.earn = async (money, cleared = []) => {
+      const save = window.__pkDebug.getState();
+      save.currentRegion = 'sinnoh';
+      Object.assign(save.regions.sinnoh, { started: true, money, completedStages: cleared });
+      await window.__pkDebug.setState(save);
+    };
+  });
+  const open = () => page.evaluate(() => window.open_());
+  const note = () => page.evaluate(() => window.disk('cloud'));
+  const everywhere = () => page.evaluate(async () => ({
+    here: window.__pkDebug.getState().regions.sinnoh.money,
+    disk: (await window.disk()).regions.sinnoh.money,
+    server: JSON.parse(window.server.doc.data).save.regions.sinnoh.money,
+    rev: window.server.doc.rev,
+  }));
+
+  await open();
+  await page.evaluate(() => window.earn(100, ['ch01_rowan_intro']));
+  await expect.poll(note).toEqual({ rev: 1, dirty: false });
+  // Offline, and only the note fails: it is written with the next save. Lost, the other device's progress would be replaced unasked.
+  await page.evaluate(async () => { window.server.online = false; window.brokenNote = 'cloud'; await window.earn(200, ['ch01_rowan_intro']); });
+  await expect.poll(() => page.evaluate(() => window.refused)).toBeGreaterThan(0);
+  expect(await note()).toEqual({ rev: 1, dirty: false });
+  await page.evaluate(async () => { window.brokenNote = ''; await window.earn(300, ['ch01_rowan_intro']); });
+  await expect.poll(note).toEqual({ rev: 1, dirty: true });
+
+  await page.evaluate(() => {
+    const doc = JSON.parse(window.server.doc.data);
+    doc.save.regions.sinnoh.money = 900;
+    window.server.doc = { rev: 'other', savedAt: Date.now(), data: JSON.stringify(doc) };
+    window.server.online = true;
+    window.brokenNote = 'backup';
+  });
+  const modal = page.locator('[data-pk-modal="save-choice"]');
+  const untouched = { here: 300, disk: 300, server: 900, rev: 'other' };
+  for (const pick of ['remote', 'local']) {
+    await open();
+    await modal.locator(`[data-pk-save-pick="${pick}"]`).click();
+    await expect(page.locator('.pk-alert'), pick).toContainText('저장하지 못했어요');
+    await expect(modal).toHaveCount(0);
+    expect(await everywhere(), pick).toEqual(untouched);
+    expect(await note(), pick).toEqual({ rev: 1, dirty: true });
+    if (process.env.PK_SHOTS_DIR) {
+      const width = pick === 'remote' ? 320 : 390;
+      await page.setViewportSize({ width, height: 700 });
+      await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/save-failed-${width}.png` });
+    }
+  }
+  // With room again the same question ends as chosen, and the other progress is kept.
+  await page.evaluate(() => { window.brokenNote = ''; });
+  await open();
+  await modal.locator('[data-pk-save-pick="remote"]').click();
+  await expect.poll(everywhere).toEqual({ here: 900, disk: 900, server: 900, rev: 'other' });
+  expect(await page.evaluate(async () => { const b = await window.disk('backup'); return [b.which, b.save.regions.sinnoh.money]; })).toEqual(['local', 300]);
+  expect(errors).toEqual([]);
+});
