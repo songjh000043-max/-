@@ -205,9 +205,13 @@ test('이야기 안내와 스피드 모드는 새 도로로 끌려가지 않는�
   for (const id of ['pg_fight_area', ...Object.keys(NAMES)]) {
     const rs = start(id, { completedStages: [...upToChampion, 'pg_fight_area', id], stageProgress: done });
     const guide = journeyGuide(db, rs, story.getStageProgressSummary(db, rs));
+    expect(story.getLegendLeads(db, w, rs).some((l) => NAMES[l.stageId])).toBe(false);
+    if (id === 'bz_route_227') { // the mountain of the story is its very next door
+      expect(guide).toBe('227번도로 북쪽 하드마운틴으로 가세요');
+      continue;
+    }
     expect(guide, id).toMatch(/^타운맵의 \? 표시를 눌러 .+ 가서 소문을 확인하세요$/);
     for (const name of Object.values(NAMES)) expect(guide).not.toContain(name);
-    expect(story.getLegendLeads(db, w, rs).some((l) => NAMES[l.stageId])).toBe(false);
   }
   const api = { points: { balance: () => 400, spend: () => true } };
   for (const id of Object.keys(NAMES)) {
