@@ -25,6 +25,7 @@ async function mountGame(page) {
   await page.evaluate(async () => {
     window.__pkFastAnim = true;
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+    document.body.style.paddingTop = '20px'; // on the site its own head is above the game: a finger may miss the header upwards
     const { mount } = await import('/v2/games/pokemon/main.mjs');
     let points = 50;
     await mount(document.querySelector('.game-host'), {

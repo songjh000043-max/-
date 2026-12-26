@@ -844,7 +844,7 @@ export async function mount(host, api) {
   /** A line about the choice at hand (why it is refused, what is asked): the dialogue box is the only message window. */
   function sayInBattle(text) {
     lastBattleText = text;
-    stageUI.showBattlePrompt(text);
+    stageUI.showBattlePrompt(text, text === battlePromptText(getRegionState().activeBattle));
   }
 
   /** Player's turn starts: the last turn's lines make way for the prompt (also kept for re-renders). */

@@ -67,6 +67,10 @@ const FIT_MIN_CARD_W = FIT_MIN_STAGE_H * 1.6;
 const FIT_MIN_STAGE_TALL_H = 106; // …and under a taller-than-usual buttons panel outside battle (a town: no HUD to keep readable)
 const FIT_NARROW_W = 440; // the talk window has its narrow look up to this stage width (style.css, `pk-view`)
 const FIT_BATTLE_STAGE_H = 170; // below this the HP windows cover the Pokémon of a battle
+const HUB_BOARD = /^(town|route|road|field|dungeon|galactic|postgame)$/; // boards of a place (`renderControls` mode)
+const LIST_BOARD = /^battle:(bag|party|target)$/;
+const HUB_LINE_MS = 2400; // how long a line lies on the picture of a phone
+const HUB_LINE_PER_CHAR_MS = 90;
 const FIT_MIN_CTRL_H = 96; // smallest height (px) of the buttons area when it has to scroll inside
 const CARD_MAX_W = 600; // widest stage card, and the whole column (style.css, `--pk-card-full`)
 const COL_MIN_W = 444; // the column follows a card made narrow by a low window down to here: above 440 the header is one row
@@ -613,6 +617,7 @@ export function createStageUI(host, callbacks = {}) {
       onClick: () => {
         clearSelection();
         if (dismissOverlay()) return;
+        if (root.dataset.pkTalk === 'over' && !typeTimer && !textHold?.queued) readHubLine();
         // The next line is about to appear with the new picture: the tap must not skip it.
         if (textHold?.queued) return;
         if (typeTimer) finishTypewriter();
@@ -675,6 +680,43 @@ export function createStageUI(host, callbacks = {}) {
   function setPlaying(on) {
     playingWanted = Boolean(on);
     syncCover();
+    syncTalk();
+  }
+
+  // On a phone (`is-pocket`) the talk window takes room only while somebody talks. Over the boards of a place, and over any other
+  // that needs the room, its line lies on the lower edge of the picture for as long as it takes to read, once; the lists of a
+  // battle (bag, team) do without the question. The buttons get what it leaves (`--pk-deck`, style.css): the picture is the
+  // same size in every state.
+  let hubLineRead = null;
+  let hubLineTimer = null;
+  let battleQuestion = null; // `…은 무엇을 할까?`: the buttons say as much
+  function syncTalk() {
+    const board = controlsSlot.dataset.pkCtl || '';
+    const pocket = root.classList.contains('is-pocket');
+    const battle = board.startsWith('battle');
+    const px = (name) => parseFloat(globalThis.getComputedStyle(root).getPropertyValue(name)) || 0;
+    const tall = () => pocket && !playingWanted && (controlsSlot.firstElementChild?.offsetHeight || 0) > px('--pk-deck') - px('--pk-talk') + 1;
+    const hub = !battle && (HUB_BOARD.test(board) || stageEl.classList.contains('is-town'));
+    const short = !root.classList.contains('is-roomy');
+    let talk = 'flow';
+    if (short && (hub || (battle && !playingWanted && LIST_BOARD.test(board)) || tall())) {
+      talk = fullDialogueText && ![hubLineRead, battleQuestion].includes(fullDialogueText) ? 'over' : 'off';
+    }
+    if (root.dataset.pkTalk !== talk) root.dataset.pkTalk = talk;
+    syncTalkRoom();
+    clearTimeout(hubLineTimer);
+    if (talk === 'over' && !isFastAnim()) hubLineTimer = setTimeout(readHubLine, HUB_LINE_MS + fullDialogueText.length * HUB_LINE_PER_CHAR_MS);
+  }
+  /** A line longer than two rows (a narrow phone) takes the third from the buttons, not from the picture. */
+  function syncTalkRoom() {
+    const now = root.classList.contains('is-pocket') && root.dataset.pkTalk === 'flow' ? `${dialogueBox.offsetHeight}px` : '';
+    if (root.style.getPropertyValue('--pk-talk-now') === now) return;
+    if (now) root.style.setProperty('--pk-talk-now', now);
+    else root.style.removeProperty('--pk-talk-now');
+  }
+  function readHubLine() {
+    hubLineRead = fullDialogueText;
+    syncTalk();
   }
 
   const root = el('div', { class: 'pk-root' }, [
@@ -741,8 +783,23 @@ export function createStageUI(host, callbacks = {}) {
     for (const level of [0, 1, 2]) {
       root.classList.toggle('is-low', level > 0);
       root.classList.toggle('is-lower', level > 1);
+      root.classList.toggle('is-pocket', level > 1 && root.clientWidth <= FIT_NARROW_W);
+      root.classList.remove('is-roomy');
+      if (level > 1) syncTalk();
       setColumn(0);
       let card = planCard();
+      lowest = false;
+      // A phone with room to spare below the buttons: the talk window has its own place there, as on a computer.
+      if (!card && root.classList.contains('is-pocket')) {
+        root.classList.add('is-roomy');
+        syncTalk();
+        card = planCard();
+        if (card) {
+          root.classList.remove('is-roomy');
+          syncTalk();
+          card = planCard();
+        }
+      }
       if (!card) break;
       if (!level) continue;
       const full = root.clientWidth;
@@ -764,6 +821,7 @@ export function createStageUI(host, callbacks = {}) {
       }
       lowest = card > 0 && card <= FIT_MIN_CARD_W;
     }
+    if (!root.classList.contains('is-pocket')) syncTalk();
     root.classList.toggle('is-lowest', lowest);
     fitCard();
   }
@@ -784,7 +842,7 @@ export function createStageUI(host, callbacks = {}) {
     const box = scrollBoxOf(root);
     let viewH;
     let top;
-    let bottomPad = 10;
+    let bottomPad = root.classList.contains('is-pocket') ? 5 : 10;
     if (box) {
       if (host?.style.marginBottom) host.style.marginBottom = '';
       const cs = globalThis.getComputedStyle(box);
@@ -806,6 +864,7 @@ export function createStageUI(host, callbacks = {}) {
     const covered = siteToast && !siteToast.hidden && win?.innerWidth <= 850 && siteToast.getBoundingClientRect().top > viewH / 2
       ? Math.ceil(siteToast.offsetHeight + 20) : 0;
     root.style.paddingBottom = covered ? covered + 'px' : '';
+    syncTalkRoom();
     // Measured with the style sheet's own reserved height (a cap from the last pass may have lowered it).
     if (controlsSlot.style.minHeight) controlsSlot.style.minHeight = '';
     const stageH = stageEl.getBoundingClientRect().height;
@@ -837,6 +896,7 @@ export function createStageUI(host, callbacks = {}) {
     if (root.classList.contains('is-lowest')) room = Math.min(room, minH);
     let capW = room >= naturalH ? 0 : Math.floor(Math.max(minH, room) * 1.6);
     setCardMax(capW);
+    syncTalkRoom();
     // Past the narrow width the talk window is taller than the one just measured: stay narrow when that no longer fits.
     if ((capW || naturalW) > FIT_NARROW_W && dialogueBox.offsetHeight > dialogueH) {
       const grown = dialogueBox.offsetHeight - dialogueH;
@@ -1497,6 +1557,8 @@ export function createStageUI(host, callbacks = {}) {
 
     fullDialogueText = cleanText;
     finishTypewriter();
+    if (!instant) hubLineRead = null; // said anew, not a screen drawn again
+    syncTalk();
 
     if (instant || isFastAnim() || !cleanText) {
       setTyped(cleanText, '');
@@ -2726,6 +2788,7 @@ export function createStageUI(host, callbacks = {}) {
     finishTransition();
     clearEvents();
     hideAlert();
+    clearTimeout(hubLineTimer);
     if (fitFrame) globalThis.cancelAnimationFrame?.(fitFrame);
     fitFrame = 0;
     globalThis.removeEventListener?.('resize', queueFit);
@@ -2764,9 +2827,11 @@ export function createStageUI(host, callbacks = {}) {
       const token = animToken;
       return textShown().then(() => readHold(readHoldMs(text), token));
     },
-    /** Player's turn: replaces the last battle line with the command prompt (`불꽃숭이는 무엇을 할까?`). */
-    showBattlePrompt: (text) => {
+    /** Player's turn: replaces the last battle line with the command prompt (`불꽃숭이는 무엇을 할까?`, a `question`) or why not. */
+    showBattlePrompt: (text, question = false) => {
       skipReadHold();
+      if (question) battleQuestion = text;
+      else hubLineRead = null;
       setDialogue(text, { instant: true });
     },
     isTyping: () => Boolean(typeTimer) || scenePending || Boolean(textHold?.queued),
