@@ -24,7 +24,7 @@ const n1=v=>Math.round(v*10)/10,wide=s=>[...String(s)].reduce((a,ch)=>a+(ch.char
 function boxes(masks,W,H,open){
  const u=Math.max(W,H)/1000,pos=m=>({x:m.x*W,y:m.y*H,w:m.w*W,h:m.h*H,round:m.shape==='ellipse'}),rect=(b,fill,line,t)=>b.round?'<ellipse cx="'+n1(b.x+b.w/2)+'" cy="'+n1(b.y+b.h/2)+'" rx="'+n1(b.w/2)+'" ry="'+n1(b.h/2)+'" fill="'+fill+'" stroke="'+line+'" stroke-width="'+n1(t*u)+'"/>':'<rect x="'+n1(b.x)+'" y="'+n1(b.y)+'" width="'+n1(b.w)+'" height="'+n1(b.h)+'" fill="'+fill+'" stroke="'+line+'" stroke-width="'+n1(t*u)+'"/>',
   text=(x,y,size,fill,t,extra='')=>'<text x="'+n1(x)+'" y="'+n1(y+size*.36)+'" font-size="'+n1(size)+'" fill="'+fill+'" text-anchor="middle"'+extra+'>'+t+'</text>';
- if(open)return masks.filter(m=>m.kind==='ask').map(m=>rect(pos(m),'none',ASK,3)).join('');
+ if(open)return boxes(masks.filter(m=>m.keep),W,H,false)+masks.filter(m=>m.kind==='ask').map(m=>rect(pos(m),'none',ASK,3)).join('');
  return [...masks].sort((a,b)=>(a.kind==='ask')-(b.kind==='ask')).map(m=>{const b=pos(m),ask=m.kind==='ask',cy=b.y+b.h/2;let out=rect(b,ask?'rgb(255,228,228)':'#fff',ask?ASK:'#111',ask?3:2),left=0;
   if(m.num){const r=Math.min(b.h*.38,b.w*.2,20*u),cx=b.x+r+Math.min(b.h*.1,5*u);out+='<circle cx="'+n1(cx)+'" cy="'+n1(cy)+'" r="'+n1(r)+'" fill="#111"/>'+text(cx,cy,r*(String(m.num).length>1?1.1:1.45),'#fff',esc(m.num));left=cx+r-b.x}
   if(ask){const hint=m.hint?'('+m.hint+')':'',room=b.w-left-8*u,size=Math.min(b.h*.78,44*u,room/(hint?.7+.62*wide(hint):.7));
