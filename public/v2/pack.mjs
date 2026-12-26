@@ -70,7 +70,7 @@ export async function readPack(file){
 export function bySource(pack){if(pack.named||!pack.plain)return null;const by=new Map();pack.cards.forEach((c,i)=>{const n=M.sourceText(c?.source).slice(0,100)||'기타';by.set(n,[...(by.get(n)||[]),i])});return by.size>1?[...by].map(([name,at])=>({name,at})):null}
 // the photos onto this device. keep(key,{data}) → true when it was not here before. A stop or a fault: what this run added is given back (added).
 export async function storePhotos(pack,keep,{lanes=4,onProgress=null,stopped=()=>false}={}){const keys=new Map(),added=[],names=pack.used.map(([n])=>n);let at=0,done=0,err=null;
- await Promise.all(Array.from({length:Math.min(lanes,names.length)},async()=>{while(at<names.length&&!err&&!stopped()){const n=names[at++];try{const data=await pack.data(n),k=await M.hash(data);if(await keep(k,{data}))added.push(k);M.packed.add(k);keys.set(n,k);onProgress?.(++done,names.length)}catch(e){err??=e}}}));
+ await Promise.all(Array.from({length:Math.min(lanes,names.length)},async()=>{while(at<names.length&&!err&&!stopped()){const n=names[at++];try{const data=await pack.data(n),own=await M.hash(data),put=await keep(own,{data}),k=put?.key||own;if(put?.key?put.fresh:put)added.push(k);M.packed.add(k);keys.set(n,k);onProgress?.(++done,names.length)}catch(e){err??=e}}}));
  return{keys,added,err,stopped:!err&&stopped()}
 }
 // cards.json + media/ as one ZIP, not squeezed again (photos already are). cards: exportCards of each deck with {data,masks} photos; names go in as they are.

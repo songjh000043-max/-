@@ -122,7 +122,7 @@ async function openStudy(ctx){const s=ctx.session;deckPhotos(ctx).catch(e=>conso
 export async function pauseStudy(ctx,{later=0}={}){cancelAuto();const s=ctx.session;if(!s||ctx.route!=='study')return;tick(s);s.clock=0;if(s.busy)return;await persist(ctx,{draw:false,later})}
 // deck position of each card (state order), so 랜덤 can keep deck neighbours apart
 const deckPos=ctx=>{const m=new Map(ctx.state.cards.map((c,k)=>[c.id,k]));return x=>m.get(x&&typeof x==='object'?x.id:x)}; // ids or card objects (the card-object callers fell back to plain shuffles)
-export async function startDeckStudy(ctx,deckId,mode){await settleSaves();
+export async function startDeckStudy(ctx,deckId,mode){await settleSaves();if(ctx.openDecks&&!await ctx.openDecks([deckId]))return;
  const deck=ctx.state.decks.find(d=>d.id===deckId);if(!deck)return ctx.toast('덱이 없어요.');const cards=ctx.state.cards.filter(c=>c.deckId===deckId),valid=new Set(cards.map(c=>c.id)),saved=ctx.state.settings.sessions?.[deckId],run=openRun(ctx.state,deckId);
  // ↺ 처음부터 with a run still under way (every card checked, so ▶ goes back to it): starting over would drop it — ask once
  if(mode==='restart'&&run){const pick=await ctx.ask(run.given?'풀던 시험이 있어요':'풀던 학습이 있어요','<p>'+run.total+'장 중 '+run.at+'번째까지 왔어요. '+(run.given?'새로 시작하면 쓴 답이 지워져요.':'새로 시작하면 첫 카드부터 다시 봐요. 학습 기록은 그대로예요.')+'</p>',{ok:'이어서',discard:'새로 시작'});if(!pick)return;if(pick===true)mode='continue'}
@@ -154,7 +154,7 @@ export async function startDeckStudy(ctx,deckId,mode){await settleSaves();
 // ▶ = like a deck's ▶ 학습: starts at the first card not yet checked and 다음 passes over checked ones; 'missed' = the folder's 오답 only.
 // Not saved as a resumable session (sessions are kept per deck); ratings/events are recorded as usual.
 export function folderCards(st,folderId){const order=new Map(folderDecks(st,folderId).map((d,i)=>[d.id,i]));return st.cards.filter(c=>order.has(c.deckId)).sort((a,b)=>order.get(a.deckId)-order.get(b.deckId))}
-export async function startFolderStudy(ctx,folderId,mode='continue'){await settleSaves();
+export async function startFolderStudy(ctx,folderId,mode='continue'){await settleSaves();if(ctx.openDecks&&!await ctx.openDecks(folderCards(ctx.state,folderId).map(c=>c.deckId)))return;
  const fo=ctx.state.folders.find(f=>f.id===folderId);if(!fo)return ctx.toast('폴더가 없어요.');const cards=folderCards(ctx.state,folderId),learned=c=>['known','missed'].includes(ctx.state.ratings[c.id]);
  if(mode==='missed'){const miss=cards.filter(c=>ctx.state.ratings[c.id]==='missed');if(!miss.length)return ctx.toast('이 폴더에는 오답이 없어요.');const mix=!!ctx.state.settings.sessionRandom;await startStudy(ctx,mix?spreadShuffle(miss,deckPos(ctx)):miss,'missed',null,{preserveOrder:true,random:mix,folderId});return}
  if(!cards.length)return ctx.toast('이 폴더에는 카드가 없어요. 덱에 카드를 먼저 넣어 주세요.');const first=cards.findIndex(c=>!learned(c));
@@ -173,7 +173,7 @@ function learnedFirst(ctx,s,cards){const isDone=x=>['known','missed'].includes(c
  const done=order.filter(isDone),rest=order.filter(x=>!isDone(x));if(!rest.length)return;s.ids=[...done,...rest];
  // always the first card not yet checked (user 2026-12-11), even if the last visit had jumped further ahead
  s.i=startAt(s.ids);s.furthest=s.i}
-export async function startStudy(ctx,cards,mode,deckId=null,{preserveOrder=false,startAt=0,random=null,restart=false,folderId=null}={}){await settleSaves();
+export async function startStudy(ctx,cards,mode,deckId=null,{preserveOrder=false,startAt=0,random=null,restart=false,folderId=null}={}){await settleSaves();if(ctx.openDecks&&!await ctx.openDecks(cards.map(c=>c.deckId)))return;
  if(!cards.length)return ctx.toast('학습할 카드가 없어요.');cancelAuto();deckRun.delete(deckId);const deck=ctx.state.decks.find(d=>d.id===deckId);let ids=cards.map(x=>x.id);if(!preserveOrder&&(mode==='shuffle'||deck&&prefs(ctx.state,deck).random))ids=spreadShuffle(ids,deckPos(ctx));
  ctx.session={ids,i:Math.min(startAt,ids.length-1),furthest:Math.min(startAt,ids.length-1),results:{},visited:new Set(),attempts:{},mode,deckId,random:random??(!preserveOrder&&(mode==='shuffle'||!!(deck&&prefs(ctx.state,deck).random))),spread:1,returnRoute:backTo(ctx),...(folderId?{folderId}:{}),elapsedMs:0,clock:Date.now(),before:deck?counts(ctx.state,deck.id).pct:null,complete:false,...(restart?{restart:true}:{})};
  prepare(ctx);await openStudy(ctx)

@@ -267,7 +267,7 @@ export function cardContentPatch(before,after){
 export function linkedEditPlan(s,changes,deckId,{includeShared=false}={}){
  const graph=linkedGraph(s,changes.map(x=>x.after)),entries=[],localIds=new Set(changes.map(x=>x.after?.id));
  for(const {before,after} of changes){if(!before||!after)continue;const patch=cardContentPatch(before,after);if(!Object.keys(patch).length)continue;
-  const linked=graph(after.id),targets=s.cards.filter(c=>c.deckId!==deckId&&!localIds.has(c.id)&&linked.has(c.id)&&(includeShared||!isSharedDeck(s,c.deckId))).map(c=>({id:c.id,deckId:c.deckId,before:JSON.stringify(c)}));
+  const linked=graph(after.id),targets=s.cards.filter(c=>c.deckId!==deckId&&!localIds.has(c.id)&&linked.has(c.id)&&!c.sealed&&(includeShared||!isSharedDeck(s,c.deckId))).map(c=>({id:c.id,deckId:c.deckId,before:JSON.stringify(c)}));
   if(targets.length)entries.push({sourceId:after.id,patch,targets})
  }
  return entries
@@ -397,7 +397,7 @@ function mergeImport(s,t,c,fields){
 }
 // A file's photo that this library already has but not in memory (photos.mjs) is matched by its hash, so an unchanged card still counts as unchanged.
 export async function knownPhotos(s,cards){const cold=k=>s.media?.[k]&&typeof s.media[k].data!=='string';if(!Object.keys(s.media||{}).some(cold))return cards;
- const one=async v=>{if(!isDataMedia(v))return v;const k=await hash(v);return cold(k)?k:v},list=l=>Promise.all(arr(l).map(one));
+ const one=async v=>{if(!isDataMedia(v))return v;const k=await hash(v);if(cold(k))return k;const twin=packed.alias?.get(k);return twin&&cold(twin)?twin:v},list=l=>Promise.all(arr(l).map(one));
  return Promise.all(cards.map(async c=>{const n={...c};for(const k of ['frontMedia','backMedia','originalMedia'])if(Array.isArray(c[k]))n[k]=await list(c[k]);if(Array.isArray(c.optionMedia))n.optionMedia=await Promise.all(c.optionMedia.map(list));return n}))}
 // Re-importing into a deck (2026-12-20 '해설 등을 일괄 수정'): a JSON card is the deck's existing card when (a) its id is one of
 // this deck's card ids, or else (b) its type and question text are exactly those of one card — and that text appears once in the deck
@@ -576,6 +576,7 @@ export function publishToShared(shared,mine,items){
  const fset=new Set(),dset=new Set();
  for(const {kind,id:xid} of items){if(kind==='folder'){const f=mine.folders.find(x=>x.id===xid&&!x.shared);if(!f)continue;for(const k of descendants(mine,f.id))fset.add(k);for(const d of mine.decks)if(fset.has(d.folderId)&&!d.shared)dset.add(d.id)}else if(kind==='deck'){const d=mine.decks.find(x=>x.id===xid&&!x.shared);if(d)dset.add(d.id)}}
  if(!fset.size&&!dset.size)throw Error('올릴 덱이나 폴더를 선택하세요.');
+ if(mine.decks.some(d=>dset.has(d.id)&&d.lock))throw Error('잠금 덱은 공유 드라이브에 올릴 수 없어요. 로그인한 사람 모두가 보는 곳이에요.');
  const bySrc=(a,src)=>a.find(x=>x.sourceId===src);
  const folderMap=new Map();for(const fid of fset)folderMap.set(fid,bySrc(shared.folders,fid)?.id||id());
  const mapParent=p=>p==null?null:folderMap.get(p)||bySrc(shared.folders,p)?.id||null;
@@ -663,6 +664,12 @@ export function mergeTimer(a,b,now=Date.now()){const A=timerDoc(a,now),B=timerDo
   const on=tLater([x.t,x.on],[y.t,y.on]),dn=tLater([x.dt,x.done],[y.dt,y.done]);out.items[id]={on:on[1],t:on[0],done:dn[1],dt:dn[0],r:Math.max(x.r,y.r),ms:x.r===y.r?tMax(x.ms,y.ms):x.r>y.r?x.ms:y.ms}}
  for(const L of [A.log,B.log]){if(L.e!==out.log.e)continue;for(const [day,decks] of Object.entries(L.d)){const o=out.log.d[day]||(out.log.d[day]={});for(const [id,sl] of Object.entries(decks))o[id]=tMax(o[id]||{},sl)}}
  return timerDoc(out,now)}
+// 잠금 덱 (vault.mjs): an encrypted card is taken whole from one side, never half of each. Locked on one device while the other changed its words: the changed words win
+// (nothing typed is lost) and are encrypted again with the next save here.
+function mergeLocked(out,base,local,server){if(![base,local,server].some(s=>arr(s?.cards).some(c=>c.enc)))return;const map=s=>new Map(arr(s?.cards).map(c=>[c.id,c])),B=map(base),L=map(local),S=map(server),KEEP=['id','deckId','star','origin','linkedRoot','sourceId'];
+ const core=c=>{const o={...c};for(const k of KEEP)delete o[k];return o};
+ out.cards=out.cards.map(c=>{const l=L.get(c.id),s=S.get(c.id),b=B.get(c.id);if(!l||!s||!l.enc&&!s.enc)return c;let from=s;if(!same(core(l),core(s))){if(!!l.enc===!!s.enc)from=b&&same(core(s),core(b))?l:s;else{const plainSide=l.enc?s:l,sealedSide=l.enc?l:s;from=!b?s:b.enc?(sealedSide.enc!==b.enc?sealedSide:plainSide):!same(core(plainSide),core(b))?plainSide:sealedSide}}
+  const o=clone(core(from));for(const k of KEEP)if(c[k]!==undefined)o[k]=clone(c[k]);return o})}
 const eventKey=e=>[e?.id,e?.time,e?.rating,e?.attemptId??''].join('|');
 export function mergeStates(base,local,server){
  const {media:_m,...rest}=server||{},out=clone(rest); // photos are shared, not copied (a 50 MB+ library copied twice at once crashed iPhones, 2026-12-21)
@@ -673,7 +680,10 @@ export function mergeStates(base,local,server){
  // ratings: per card; when both devices rated the same card differently, the newer rating wins
  const last=(list,id)=>arr(list).reduce((t,e)=>e?.id===id&&Number(e.time)>t?Number(e.time):t,0);
  out.ratings=mergeKeys(base?.ratings,local?.ratings,server?.ratings,(id,l,s)=>last(local?.events,id)>last(server?.events,id)?l:s);
- out.media={...(server?.media||{})};for(const [k,v] of Object.entries(local?.media||{}))if(!out.media[k]&&!isLink(k))out.media[k]=clone(v);
+ mergeLocked(out,base,local,server);
+ // a photo the server let go of since (its deck was locked, a deletion) does not come back with this device's copy unless a card here still uses it
+ const used=new Set([...out.cards,...arr(out.trash).flatMap(e=>arr(e.cards).map(r=>r.item))].flatMap(cardRefs));
+ out.media={...(server?.media||{})};for(const [k,v] of Object.entries(local?.media||{}))if(!out.media[k]&&!isLink(k)&&(used.has(k)||!base?.media?.[k]))out.media[k]=clone(v);
  // settings: key by key; study sessions deck by deck (this device's wins when both moved — it is the one in hand)
  const bs=base?.settings||{},ls=local?.settings||{},ss=server?.settings||{};
  out.settings=mergeKeys(bs,ls,ss,(k,l,s)=>k==='sessions'?s:l);
