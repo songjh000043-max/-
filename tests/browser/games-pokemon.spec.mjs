@@ -1833,7 +1833,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
         Math.random = () => 0.05;
         await debug.setState(save);
       });
-      const gate = page.locator('[data-pk-gate="rt_route_210"]');
+      const gate = page.locator('[data-pk-gate="ch06_route_209"]');
       await gate.click();
       await expect.poll(async () => Boolean((await region()).daycare.egg)).toBe(true);
       await visit(stage);
@@ -2844,13 +2844,13 @@ test('Pokémon battle: EXP bar fills and hit lines read like the originals (no d
     const growth = db.pokedex.species['445'].growthRate;
     const a = expForLevel(growth, 30, db.rules);
     const b = expForLevel(growth, 31, db.rules);
-    mon.exp = a + Math.round((b - a) * 0.995); // all but there: even a far weaker opponent levels it up
+    mon.exp = a + Math.round((b - a) * 0.998); // all but there: even a far weaker opponent levels it up
     Object.assign(save.regions.sinnoh, {
       stageId: 'ch01_route_202', activeBattle: null, stageProgress: { dialogueIdx: 100 }, party: [mon],
     });
     Math.random = () => 0.05;
     await debug.setState(save);
-    return 99.5;
+    return 99.8;
   });
   await page.locator('[data-pk-action="wild"]').click();
   await page.locator('.pk-stage.is-battle').waitFor();
