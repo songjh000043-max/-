@@ -1336,7 +1336,8 @@ export function renderPCBox(
         fact('종류', [sp?.nameKo || nameOf(mon)]),
         fact('타입', [el('span', { className: 'pk-pcx-itypes' }, (sp?.types || []).map((t) => ptType(db, t)))]),
         fact('특성', [el('span', { title: ability?.descKo || null, text: ability?.nameKo || '-' })]),
-        fact('성격', [formatNature(db, statNature(mon))]),
+        // Name first, the two stats behind it as one piece: `특방↓` never splits.
+        fact('성격', [el('span', {}, formatNature(db, statNature(mon)).split(/ (?=\()/).flatMap((part, i) => [i ? ' ' : null, el('span', { style: { whiteSpace: 'nowrap' }, text: part })]))]),
       ]),
       egg ? null : el('div', { className: 'pk-pcx-markrow' }, [markBar(mon, loc)]),
       egg ? null : el('div', { className: 'pk-pcx-heldwin pk-pt-win' }, [

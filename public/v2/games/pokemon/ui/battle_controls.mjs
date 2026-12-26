@@ -780,7 +780,7 @@ function renderBattleMoves(ctx) {
           ]),
           el('div', { class: 'pk-move-bottom' }, [
             ptCategory(m.category),
-            el('span', { class: 'pk-move-meta' }, [reasons[idx] ? '지금은 못 써요' : `PP ${pp}/${maxPp}`]),
+            el('span', { class: `pk-move-meta ${reasons[idx] ? 'is-why' : ''}`.trim() }, [reasons[idx] ? '지금은 못 써요' : `PP ${pp}/${maxPp}`]),
             eff
               ? el('span', {
                 class: `pk-eff-badge ${eff.cls}`,

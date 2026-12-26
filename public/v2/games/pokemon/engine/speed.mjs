@@ -282,11 +282,12 @@ export function settleExpGains(db, rs, gains, out) {
     }
     if (!candidates.length) continue;
     const [{ toKey }] = candidates;
+    const before = { ...mon };
     const evo = evolveMon(db, mon, toKey, { regionState: rs });
     if (!evo.ok) continue;
     catchMon(db, rs, mon);
     if (evo.shed) catchMon(db, rs, evo.shed);
-    out.evolved.push({ uid: mon.uid, from: evo.oldNameKo, to: evo.newNameKo });
+    out.evolved.push({ uid: mon.uid, from: evo.oldNameKo, to: evo.newNameKo, before, toKey: evo.newKey });
     for (const slug of evo.pendingMoves || []) autoLearnMove(db, mon, slug, out.learned);
   }
 }

@@ -225,6 +225,7 @@ const DEV_SKIP_PHASES = new Set(['wild', 'trainer', 'boss', 'wildBoss']);
 const DEV_HISTORY_MAX = 30;
 const SPEED_MAX_TURNS = 200;
 const SPEED_RETRY_MS = 250;
+const SPEED_EVO_MS = 1600; // an evolution of a speed run closes by itself: the next card's points must not wait for a tap
 const SPEED_ON_MSG = '스피드 모드를 켰어요. 이제 배틀은 결과만 보여 줘요.';
 /** Why speed mode stopped in front of the story: it goes on with the points it kept once the player did this. */
 const SPEED_STORY_HOLD = Object.freeze({
@@ -1006,6 +1007,18 @@ export async function mount(host, api) {
           },
         }),
       );
+      return;
+    }
+    // Already evolved and saved (an item, a speed run): the same scene only shows it.
+    if (task.kind === 'evolved') {
+      openModal(renderEvolutionModal(db, task.mon, task.toKey, {
+        applied: true,
+        autoMs: task.autoMs,
+        onConfirm: () => {
+          closeModal();
+          processPostBattleQueue(onDone);
+        },
+      }));
       return;
     }
     if (task.kind === 'evo') {
@@ -3174,7 +3187,20 @@ export async function mount(host, api) {
               features.find((f) => f.kind === 'radar')?.open();
               return;
             }
+            const before = clone(rs.party[monIdx ?? 0] ?? null);
             const res = useFieldItem(db, rs, slug, monIdx ?? 0, moveIdx ?? stat);
+            // An evolution item: the item and the change are saved together first, so the scene can be left at any moment.
+            // It takes the bag's place at once: a second tap finds nothing to press.
+            if (res.ok && res.evolution) {
+              rs.recentItem = slug;
+              pendingPostBattleQueue.push({ kind: 'evolved', mon: before, toKey: res.evolution.newKey },
+                ...res.pendingMoves.map((moveSlug) => ({ kind: 'move', mon: before, moveSlug })));
+              const saved = persist();
+              updateHeader();
+              processPostBattleQueue(() => openMenu('bag'));
+              await saved;
+              return;
+            }
             toast(res.msg);
             if (res.ok) {
               rs.recentItem = slug;
@@ -3364,13 +3390,14 @@ export async function mount(host, api) {
     battleSubView = getRegionState().activeBattle?.forcedSwitch ? 'party' : 'root';
     if (!paused) renderCurrentView({ instant: true });
     if (result) showSpeedResult(result);
-    if (result?.evolutionChoices?.length) {
-      for (const { uid, context } of result.evolutionChoices) {
-        const mon = getRegionState().party.find(m => m.uid === uid);
-        if (mon) pendingPostBattleQueue.push({ kind: 'evo', mon, context });
-      }
-      processPostBattleQueue(() => renderCurrentView({ instant: true }));
+    for (const evo of result?.evolved || []) {
+      pendingPostBattleQueue.push({ kind: 'evolved', mon: evo.before, toKey: evo.toKey, autoMs: SPEED_EVO_MS });
     }
+    for (const { uid, context } of result?.evolutionChoices || []) {
+      const mon = getRegionState().party.find(m => m.uid === uid);
+      if (mon) pendingPostBattleQueue.push({ kind: 'evo', mon, context });
+    }
+    if (pendingPostBattleQueue.length) processPostBattleQueue(() => renderCurrentView({ instant: true }));
     scheduleSpeedRun(0);
   }
 

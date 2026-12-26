@@ -3,6 +3,7 @@ import { buyPoffin, caseRoom, FLAVOR_KO, hasCase, POFFIN_KO, POFFIN_PRICE, poffi
 import { withJosa } from '../engine/josa.mjs';
 import { assetUrl, el, getMoney, scrollChildIntoView } from './menu_kit.mjs';
 import { shopPane } from './pt_fac.mjs';
+import { ptFacts } from './pt_kit.mjs';
 
 export const CASE_FROM_KO = '포핀케이스는 연고시티 포켓몬 애호가 클럽의 회장이 줘요.';
 
@@ -73,7 +74,7 @@ export function choicePane(label, rows, { at = 0 } = {}) {
       el('span', { className: 'pk-shopx-pad' }, [row.icon(48)]),
       el('div', { className: 'pk-shopx-about' }, [
         el('div', { className: 'pk-shopx-head' }, [el('strong', { text: row.title || row.name })]),
-        el('span', { className: 'pk-shopx-meta', text: row.meta }),
+        el('span', { className: 'pk-shopx-meta' }, ptFacts(row.meta)),
         row.text ? el('span', { className: 'pk-shopx-text', text: row.text }) : null,
       ].filter(Boolean)),
       el('div', { className: 'pk-shopx-pay' }, row.acts()),
