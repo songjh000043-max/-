@@ -82,9 +82,9 @@ const pointed=new WeakMap(),deckRun=new Map(); // deckRun: the deck's run under 
 function award(ctx,s,cid,n){if(ctx.sandbox||!s||!cid)return;let g=pointed.get(s);if(!g)pointed.set(s,g=new Set());if(s.deckId)deckRun.set(s.deckId,g);if(g.has(cid))return;g.add(cid);g.pts=(g.pts||0)+n;earnPoints(n,'study')}
 // 암기 완료/다시 보기 whose save failed after the card had already moved on (keep): written again with this session's next save — the screen said 암기 완료 while the record stayed 봤음 for good.
 const unsaved=[],rateSeq=new Map(); // rateSeq: saves can wait different times — an older answer never lands over a newer one on the same card
-// Answers and places on their way to the disk: 홈 opened right after 학습 is drawn with them already in (app navigateMenu). It used to be drawn a second time when the save was done, ~0.4s later —
+// Answers and places on their way to the disk: a page opened right after 학습 is drawn with them already in (app draw). It used to be drawn a second time when the save was done, ~0.4s later —
 // a button pressed at that moment was swapped away under the finger and nothing happened (2026-12-26). Only for a drawn copy: the real write follows by itself, in its own order.
-const coming=new Map();
+export const coming=new Map();
 export function withComing(state){for(const f of coming.values())f(state,true);return state}
 async function persistNow(ctx,{rating=null,draw=true,later=0,keep=false}={}){
  const s=ctx.session;if(!s)return;const c=current(ctx);if(c)s.visited.add(c.id);if(rating&&c&&['known','missed'].includes(rating))award(ctx,s,c.id,1);capture(s);tick(s);
@@ -92,7 +92,7 @@ async function persistNow(ctx,{rating=null,draw=true,later=0,keep=false}={}){
  const seq=++saveSeq,change=(state,copy=false)=>{
   for(const u of again)rate(state,u); // first, so a newer answer on the same card below wins
   for(const sid of seen)if(!state.ratings[sid]&&state.cards.some(x=>x.id===sid))state.ratings[sid]='seen'; // cards passed while flipping quickly (saved together a moment later)
-  if(c&&state.cards.some(x=>x.id===c.id)){if(!state.ratings[c.id])state.ratings[c.id]='seen';if(rating&&(rateSeq.get(c.id)||0)<seq){if(!copy)rateSeq.set(c.id,seq);rate(state,{id:c.id,rating,aid,time:now})}}
+  if(c&&state.cards.some(x=>x.id===c.id)){if(!state.ratings[c.id])state.ratings[c.id]='seen';if(rating&&(rateSeq.get(c.id)||0)<(copy?seq+1:seq)){if(!copy)rateSeq.set(c.id,seq);/* copy: the write itself may be under way, with this number already taken */rate(state,{id:c.id,rating,aid,time:now})}}
   if(deckId&&seq>=savedSeq&&state.decks.some(d=>d.id===deckId)){state.settings.sessions??={};state.settings.sessions[deckId]=saved;if(!copy)savedSeq=seq}
  };let now=Date.now();
  if(changed)coming.set(seq,change);try{
@@ -1079,8 +1079,8 @@ export async function studyAction(ctx,d,b,e){
  const paintNow=()=>{painted=true;if(ctx.session!==s||ctx.route!=='study')return;ctx.draw();if(choiceAnchor!=null){if(innerWidth<=850)showAllChoices();else holdChoice(d.index,choiceAnchor)}if(flipFrom&&!!s.submitted!==flipFrom.submitted&&current(ctx)?.id===flipFrom.id)playReveal(flipFrom,!!s.submitted);if(blanksFrom&&current(ctx)?.id===c.id){document.querySelector('.active-study>.study-stage>.question')?._fitText?.();playBlanks(blanksFrom)} /* same frame as the draw (text sized first): waiting a frame painted the new layout bare once — the flicker */if(rated)scheduleAuto(ctx,rated,s.ratingTrigger);if(['study-next','study-skip','study-prev','study-delete','study-jump','study-strip'].includes(a))window.scrollTo(0,0)};
  try{
   if(a==='study-exit'){ // leave at once, save behind: waiting for the save (whole library to IndexedDB) first held the 돌아가기 tap ~0.3s (user 2026-12-18 '돌아가기 렉')
-   const saving=persist(ctx,{draw:false,later:300});s.clock=0;ctx.session=null;const to=['favorites','timer'].includes(s.returnRoute)?s.returnRoute:'home';ctx.go(to);
-   saving.catch(err=>ctx.fail?.(err));Promise.allSettled([saving,...running]).then(()=>setTimeout(()=>{if(ctx.route===to&&!ctx.session&&ctx.canAdoptRemote?.())ctx.draw()},0)).catch(err=>ctx.fail?.(err));return true} // the tiles then show the saved place
+   const saving=persist(ctx,{draw:false,later:300});s.clock=0;ctx.session=null;const to=['favorites','timer'].includes(s.returnRoute)?s.returnRoute:'home';ctx.go(to); // the tiles already show the place being saved
+   saving.catch(err=>{ctx.fail?.(err);if(ctx.route===to&&!ctx.session)ctx.draw()});return true}
   if(a==='study-restart'){const cards=s.ids.map(id=>ctx.state.cards.find(c=>c.id===id)).filter(Boolean);await startStudy(ctx,cards,!s.mode||s.mode==='continue'?'restart':s.mode,s.deckId,{preserveOrder:true,restart:true,folderId:s.folderId||null});return true} // 'continue' would skip every card already rated: the run ended after one card
   // finished screen (deck): every card the deck has marked 다시 보기, and 'reset the deck's study record, then start over' (user 2026-12-11; replaces 처음부터 다시 보기)
   if(a==='study-deck-continue'){if(s.deckId)await startDeckStudy(ctx,s.deckId,'continue');return true}

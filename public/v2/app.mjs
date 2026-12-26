@@ -15,7 +15,7 @@ import {printDecks} from './print-export.mjs';
 import {AI_FORMAT_PROMPT,AI_ASK,AI_GUIDE} from './ai-format.mjs';
 import {initBack} from './back.mjs';
 import {fixCards,fixText,answerCards,answerJSON,reviewHTML,fixGuideHTML,deckLabels,splitByDeck,cardMoves,fixParts,partNames,fileGroups,updateTarget,onlyChanges} from './ai-fix.mjs';
-import {studyView,startStudy,studyAction,studyChange,studyKey,startDeckStudy,settleSaves,bindFlashTap,startFolderStudy,cancelAuto,pauseStudy,leaveExam,mountAv,examInput,bindStudyPanel,bindStudySwipe,bindDockDrag,bindCardHead,warmGlyphs,bindArrowHold,quickCardForm,cardForAI,copyText,sxPre,studyCardKey,refreshStudyCard,fitGhost,keepAwake,withComing} from './study.mjs';
+import {studyView,startStudy,studyAction,studyChange,studyKey,startDeckStudy,settleSaves,bindFlashTap,startFolderStudy,cancelAuto,pauseStudy,leaveExam,mountAv,examInput,bindStudyPanel,bindStudySwipe,bindDockDrag,bindCardHead,warmGlyphs,bindArrowHold,quickCardForm,cardForAI,copyText,sxPre,studyCardKey,refreshStudyCard,fitGhost,keepAwake,coming,withComing} from './study.mjs';
 import {applySilhouettes} from './silhouette.mjs';
 import {initTour} from './tutorial.mjs';
 import * as points from './points.mjs';
@@ -107,7 +107,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const g
 // a write that fails puts the old screen back. ready: runs right before that draw (clearing the ticks), shown: right after it (the glide from the old places). first:false: wait for the save.
 // unsaved: a change is on screen but not in ctx.state yet. Whatever reads the state to go on (starting a study, opening the deck editor) waits for it with landed() — 시험 모드 ON and ▶ right after it would start with the old setting and write that back.
 let unsaved=0;const landed=async()=>{if(unsaved)await writeQueue.catch(()=>{})};
-let draws=0;const DRAW_FIRST=new Set(['study','home','search','favorites','trash','settings']);
+let withAnswers=false,draws=0;const DRAW_FIRST=new Set(['study','home','search','favorites','trash','settings']);
 function drawAhead(next){const now=ctx.state;ctx.state=next;try{draw();return draws}catch(e){console.warn('draw ahead',e);return 0}finally{ctx.state=now}}
 const painted=()=>new Promise(r=>{const t=setTimeout(r,60);requestAnimationFrame(()=>setTimeout(()=>{clearTimeout(t);r()},0))});
 async function mutate(fn,{render=true,allowShared=false,light=false,first=true,ready,shown}={}){
@@ -482,7 +482,9 @@ main.addEventListener('pointerdown',e=>{const bar=e.target.closest?.('.study-gam
  bar.addEventListener('pointermove',move);for(const t of ['pointerup','pointercancel','lostpointercapture'])bar.addEventListener(t,up)});
 main.addEventListener('keydown',e=>{if(!e.target.matches?.('.study-game-resizer')||!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();e.stopPropagation();const w=setSplitWidth(paneWidth()+(e.key==='ArrowLeft'?20:-20));if(w!=null){setPaneWidth(w);if(!splitChanged())bindCardHead()}}); // the bar's own arrows, not ‹ › of the cards
 function draw(){
- if(!ctx.ready||rendering)return;draws++;keepAwake(ctx.route==='study');noteStudy();if(ctx.bootStudy&&ctx.route!=='study'){bootScreen();return}waitFrame();if(ctx.bootStudy&&bootNode&&!$('#bootLine'))bootLine(parseInt(bootNode.querySelector('.boot-pct')?.textContent,10)||0);if(ctx.bootStudy)queueMicrotask(bootAsk);cancelSortAnimation();cancelViewMotion();dockObserver?.disconnect();cancelDrag?.();cancelShelf?.();rendering=true;
+ if(!ctx.ready||rendering)return;
+ if(coming.size&&!withAnswers&&ctx.route!=='study'&&!ctx.work){const now=ctx.state;withAnswers=true;ctx.state=withComing(lightState(now));try{return draw()}finally{ctx.state=now;withAnswers=false}} // answers of the study just left are still being written: every page counts them from its first draw (study.mjs `coming`)
+ draws++;keepAwake(ctx.route==='study');noteStudy();if(ctx.bootStudy&&ctx.route!=='study'){bootScreen();return}waitFrame();if(ctx.bootStudy&&bootNode&&!$('#bootLine'))bootLine(parseInt(bootNode.querySelector('.boot-pct')?.textContent,10)||0);if(ctx.bootStudy)queueMicrotask(bootAsk);cancelSortAnimation();cancelViewMotion();dockObserver?.disconnect();cancelDrag?.();cancelShelf?.();rendering=true;
  try{const moved=document.body.dataset.route!==ctx.route;document.body.dataset.route=ctx.route;applyTheme();nav();if(moved)sizeDrawer(); /* the phone's top bar is lower while studying: its height is known before the page is drawn, not one frame later */syncSearchBox();ctx.visible=[];if(ctx.folderId!==null&&!ctx.state.folders.some(x=>x.id===ctx.folderId))ctx.folderId=null;
  const selectionRects=new Map([...main.querySelectorAll('.foldergrid,.deckgrid,.work-target,.panel:has(.resultrow)')].map(el=>[selectionMotionKey(el),el.getBoundingClientRect().top]));const itemRects=ctx.route==='study'?null:captureItems(),selectBefore=captureSelect();
  syncSplit();timer.beat();if(ctx.route==='study'&&timer.noteEnd(ctx))syncTimer(); /* 타이머: the time is cut where the card / deck / page changes, and a deck studied to its end gets its ✓ */let html;if(ctx.route==='home')html=library(ctx);else if(ctx.route==='deck')html=ctx.work?workshopView(ctx.work):deckManager(ctx);else if(ctx.route==='search')html=searchView(ctx);else if(ctx.route==='favorites')html=favorites(ctx);else if(ctx.route==='trash')html=trashView(ctx);else if(ctx.route==='timer')html=timer.timerView(ctx);else if(ctx.route==='settings')html=settings();else if(ctx.route==='game')html=gameView();else if(ctx.route==='drafts')html=draftsView(ctx);else if(ctx.route==='editor')html=editorView(active());else if(ctx.route==='bulk')html=bulkView(active());else if(ctx.route==='pdf')html=pdfView(active());else if(ctx.route==='study')html=searchStudyText(studyView(ctx));else html=library(ctx);const oldProgress=ctx.route==='study'&&main.querySelector('.active-study')?Object.fromEntries([...main.querySelectorAll('.progress-track span')].map(el=>[el.className,el.style.width])):null;const SCROLLERS=['.work-target','.shelf-tree','.photo-mcq-options','.study-question-body','.question.has-side-answer>.answer','.active-study>.study-stage>.question'],cardKey=ctx.route==='study'&&ctx.session?ctx.session.ids[ctx.session.i]:'';const keptScroll=SCROLLERS.map(sel=>[sel,main.querySelector(sel)?.scrollTop||0]),keptStudy=main.dataset.studyCard||'',keptFit=main.querySelector('.active-study>.study-stage>.question')?.style.cssText||'';{const pane=ctx.gameSplit.shown&&main.querySelector(':scope>.study-game-pane'),bar=pane&&main.querySelector(':scope>.study-game-resizer');if(bar){for(const n of [...main.childNodes])if(n!==pane&&n!==bar)n.remove();bar.insertAdjacentHTML('beforebegin',html)} /* the game beside the card stays in the page untouched: only the card side is drawn again (no blink, no pause/resume per card) */else main.innerHTML=html+(ctx.gameSplit.shown?paneView():'')}if(ctx.bootStudy&&bootNode){bootNode.hidden=true;main.append(bootNode)} /* the account still writes its progress into the boot box: it stays in the page, hidden */main.dataset.studyCard=cardKey;
@@ -577,11 +579,11 @@ async function removeSelection(list){
 function keepSessions(ids){const was=structuredClone(Object.entries(ctx.state.settings.sessions||{}).filter(([k])=>ids.has(k)));return s=>{for(const [k,v] of was)if(!s.settings.sessions?.[k]&&s.decks.some(d=>d.id===k))(s.settings.sessions??={})[k]=v}}
 async function resetFolder(id){const f=ctx.state.folders.find(x=>x.id===id);if(!f)return;const decks=M.folderDecks(ctx.state,id),checked=decks.reduce((n,d)=>n+ctx.state.cards.filter(c=>c.deckId===d.id&&['known','missed'].includes(ctx.state.ratings[c.id])).length,0);
  if(!decks.length)return toast('이 폴더에는 덱이 없어요.');
- if(!await confirm('폴더 전체 학습 초기화','‘'+f.name+'’ 안의 덱 '+decks.length+'개(하위 폴더 포함)의 학습 기록을 모두 지워요'+(checked?' (평가한 카드 '+checked+'장)':'')+'. 카드와 순서는 그대로예요.','모두 초기화'))return;
+ if(!await confirm('폴더 전체 학습 초기화','‘'+f.name+'’ 안의 덱 '+decks.length+'개(하위 폴더 포함)의 학습 기록을 모두 지워요'+(checked?' (평가한 카드 '+checked+'장)':'')+'. 카드와 순서는 그대로예요.','모두 초기화'))return;await settleSaves(); // a study just left writes its place first, not over the cleared record
  const ids=new Set(decks.map(d=>d.id)),kept=keepSessions(ids),b=await mutate(s=>M.resetFolder(s,id));toast('덱 '+decks.length+'개의 학습 기록을 초기화했어요.',()=>mutate(s=>{const cards=new Set(s.cards.filter(c=>ids.has(c.deckId)).map(c=>c.id));for(const [k,v] of Object.entries(b.ratings))if(cards.has(k)&&!s.ratings[k])s.ratings[k]=v;for(const e of b.events)if(cards.has(e.id))s.events.push(e);kept(s)}))
 }
 async function reset(id){
- if(!await confirm('학습 기록을 초기화할까요?','이 덱의 학습 기록만 지워요. 카드와 순서는 그대로예요.','초기화'))return;
+ if(!await confirm('학습 기록을 초기화할까요?','이 덱의 학습 기록만 지워요. 카드와 순서는 그대로예요.','초기화'))return;await settleSaves();
  const kept=keepSessions(new Set([id])),b=await mutate(s=>M.resetDeck(s,id));toast('학습 기록을 초기화했어요.',()=>mutate(s=>{const ids=new Set(s.cards.filter(c=>c.deckId===id).map(c=>c.id));for(const [k,v] of Object.entries(b.ratings))if(ids.has(k)&&!s.ratings[k])s.ratings[k]=v;for(const e of b.events)if(ids.has(e.id))s.events.push(e);kept(s)}))
 }
 // Where the picked things are now is not offered; with more than one place left, one has to be picked first.
@@ -616,7 +618,8 @@ async function restoreBackup(file){let next;try{next=await M.migrateLegacy(await
  // the middle button saves the current library without closing the window
  const ok=await ask('백업 복원','<p>지금 자료 '+say(now)+'<br>→ 백업 파일 '+say(then)+'</p>'+(empty?'<p><strong>백업 파일에 카드가 없어요. 복원하면 지금 자료가 모두 비워져요.</strong></p>':'<p>지금 자료에만 있는 덱과 학습 기록은 사라져요.</p>'),{ok:'복원',danger:empty,discard:'지금 자료 백업',onOpen:()=>{save.onclick=async e=>{e.stopPropagation();save.textContent='백업 만드는 중…';try{await exportBackup();save.textContent='✓ 백업했어요'}catch(err){save.textContent='지금 자료 백업';fail(err)}}}});
  save.onclick=null;if(ok!==true)return;
- const key=accountKey,before=ctx.state;await store(key+':before-restore',before);const swap=async(to,only)=>{await mutate(s=>{if(only&&(ctx.state!==only||accountKey!==key))throw Error('그사이 자료가 바뀌어서 되돌리지 못했어요.');for(const k of Object.keys(s))delete s[k];Object.assign(s,to)},{allowShared:true,render:false});ctx.session=null;ctx.suspendedStudy=null;ctx.folderId=null;route('home')};
+ await settleSaves().catch(()=>{});await writeQueue.catch(()=>{}); // the place of the card just left is still on its way to the disk: written first, never over the restored copy
+ const key=accountKey,before=ctx.state;await store(key+':before-restore',before);const swap=async(to,only)=>{await settleSaves().catch(()=>{});await mutate(s=>{if(only&&(ctx.state!==only||accountKey!==key))throw Error('그사이 자료가 바뀌어서 되돌리지 못했어요.');for(const k of Object.keys(s))delete s[k];Object.assign(s,to)},{allowShared:true,render:false});ctx.session=null;ctx.suspendedStudy=null;ctx.folderId=null;route('home')};
  await swap(next);const done=ctx.state;toast('백업 파일의 자료로 바꿨어요.',()=>swap(cloneState(before),done))}
 // one settings switch: name, what it does, the switch
 const switchRow=(title,desc,attrs,on,cls='')=>'<label class="switch-row'+cls+'"><span class="grow"><strong>'+title+'</strong><span class="small muted">'+desc+'</span></span><span class="switch-ui"><input type="checkbox" role="switch" aria-label="'+title+'" '+attrs+(on?' checked':'')+'><span class="switch-track" aria-hidden="true"></span><span class="switch-label" aria-hidden="true"></span></span></label>';
@@ -987,8 +990,7 @@ async function navigateMenu(r){
   // Back to 홈 from anywhere (설정·즐겨찾기·임시 저장·휴지통·학습·덱 편집…): the folder and scroll position it was left at, untouched (user 2026-12-12 '전부 그대로').
   // Only 홈/logo pressed while already on 홈 goes to the top level (above).
   if(r==='home')spot();
-  if(r==='home'&&from==='study'){const now=ctx.state;ctx.state=withComing(lightState(now));try{route(r)}finally{ctx.state=now}} // the tiles already count the answers still being written
-  else route(r);
+  route(r);
  }finally{if(ctx.route===at)searchBack=kept;navigatingMenu=false;pendingActions--;touchUI()}
 }
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if(b)navigateMenu(b.dataset.nav).catch(fail)});
