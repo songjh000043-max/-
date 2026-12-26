@@ -747,10 +747,12 @@ function asWritten(c){
 }
 // 객관식으로 학습: how many choices (the answer + n-1 other answers of the deck), 4 · 5 · 15 or any 2–30 (user 2026-12-20); 5 when not set
 export const choiceCountOf=st=>{const n=Math.round(Number(st?.choiceCount));return n>=2&&n<=30?n:5};
+// A card made with the old 사진 가리기 is studied like any photo with 가림 칸 (one look and one motion for both, 2026-12-27): its asked box is the ?, the others stay covered (keep) as they always did.
+const asCovered=c=>{const at=c.maskImageIndex||0,ask=c.targetMask??0,v={...c,type:'image',from:'occlusion',masks:arr(c.masks).map((m,k)=>({...m,i:at,kind:k===ask?'ask':'hide',...(k!==ask&&{keep:true})}))};delete v.targetMask;delete v.maskImageIndex;return v};
 export function studyCard(s,c){
- if(!c)return c;const st=s.decks.find(d=>d.id===c.deckId)?.studySettings||{},mode=st.answerMode==='mcq'||st.answerMode==='text'?st.answerMode:'',sil=st.silhouette===true,n=choiceCountOf(st);
- if(!mode&&!sil&&!c.silhouette)return c;const sig=mode+'|'+sil+'|'+n,hit=studyMemo.get(c);if(hit&&hit.sig===sig&&hit.cards===s.cards)return hit.v;
- let v=c;if(v.silhouette){v={...v};delete v.silhouette} // 실루엣 카드는 없앰 (user 2026-12-21 '실루엣 카드들 전부 주관식으로, 실루엣은 그 기능으로'): an old card made as 실루엣 is a plain 주관식 photo card — only the deck's 실루엣으로 학습 shows shadows
+ if(!c)return c;const old=c.type==='occlusion'&&arr(c.frontMedia).length>0;const st=s.decks.find(d=>d.id===c.deckId)?.studySettings||{},mode=st.answerMode==='mcq'||st.answerMode==='text'?st.answerMode:'',sil=st.silhouette===true,n=choiceCountOf(st);
+ if(!mode&&!sil&&!c.silhouette&&!old)return c;const sig=mode+'|'+sil+'|'+n,hit=studyMemo.get(c);if(hit&&hit.sig===sig&&hit.cards===s.cards)return hit.v;
+ let v=old?asCovered(c):c;if(v.silhouette){v={...v};delete v.silhouette} // 실루엣 카드는 없앰 (user 2026-12-21 '실루엣 카드들 전부 주관식으로, 실루엣은 그 기능으로'): an old card made as 실루엣 is a plain 주관식 photo card — only the deck's 실루엣으로 학습 shows shadows
  if(mode==='mcq'&&['basic','text','image'].includes(v.type))v=asChoice(s,v,n)||v;else if(mode==='mcq'&&v.type==='mcq')v=resizeChoices(s,v,n);else if(mode==='text'&&v.type==='mcq')v=asWritten(v)||v;
  if(sil&&['basic','text','image'].includes(v.type)&&(v.frontMedia||[]).length&&!v.silhouette&&!photoMasks(v).length)v={...v,silhouette:true};
  studyMemo.set(c,{sig,cards:s.cards,v});return v
