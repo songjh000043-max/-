@@ -18,8 +18,8 @@ const TOWER = 'kt06_pokemon_tower';
 
 /* ------------------------------------------------------------------ data */
 
-test('등록: 관동의 시설 열 가지가 켜져 있고, 지방은 아직 닫혀 있다', () => {
-  expect(db.region).toMatchObject({ playable: false, storyRev: 1, features: ['trainers', 'wild', 'people', 'finds', 'daycare', 'townServices', 'safari', 'gameCorner', 'dungeonPuzzle', 'trainerTower'] });
+test('등록: 관동의 시설 열 가지가 켜져 있고, 지방이 열려 있다', () => {
+  expect(db.region).toMatchObject({ playable: true, storyRev: 1, features: ['trainers', 'wild', 'people', 'finds', 'daycare', 'townServices', 'safari', 'gameCorner', 'dungeonPuzzle', 'trainerTower'] });
   const { cardStars, onClear, safari } = db.world.config;
   expect(cardStars.map((s) => s.rule)).toEqual(['championCleared', 'dexComplete', 'leagueRematch', 'towerCleared', 'unownChambers']);
   for (const { rule } of cardStars.slice(2)) expect(regionRule(db, createEmptyRegionState('kanto'), rule), rule).toBe(false);

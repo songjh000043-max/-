@@ -118,16 +118,17 @@ test('관동 규칙: 배지 8, 비전머신 7, 공중날기 20, 성도와 같은
 
 /* ------------------------------------------------------------------ the region */
 
-test('지방 목록: 관동은 값이 채워졌고 아직 열리지 않았다. 개발자만 들어간다', () => {
+test('지방 목록: 관동은 값이 채워졌고 정식 공개되어 일반 계정도 들어간다', () => {
   const r = region('kanto');
   // Wave 4: the level curve of one Pokémon was up to 11 ahead of the leaders (`L-140`); Johto has no rate of its own.
   expect(Object.keys(r).filter((k) => k !== 'storyExpRate')).toEqual(Object.keys(region('johto')));
-  expect(r).toMatchObject({ playable: false, status: '준비중', storyRev: 1, startStageId: 'kt01_pallet_town', startFlyId: 'PALLET_TOWN', starterIds: ['1', '4', '7'], rivalStarter: { 1: '4', 4: '7', 7: '1' }, totalBadges: 8,
+  expect(r).toMatchObject({ playable: true, status: '플레이 가능', storyRev: 1, startStageId: 'kt01_pallet_town', startFlyId: 'PALLET_TOWN', starterIds: ['1', '4', '7'], rivalStarter: { 1: '4', 4: '7', 7: '1' }, totalBadges: 8,
     dexId: 'kanto', dexNameKo: '관동도감', playerNames: { m: '레드', f: '리프' }, rivalNameKo: '그린', professor: { nameKo: '오박사' }, postgameFromStageId: 'kpg_celio_request', nationalDexStageId: 'kpg_national_dex', roamAfterStageId: null });
   expect(r.leagueStageIds).toHaveLength(5);
   expect(r.storyExpRate).toBe(0.5);
-  expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([false, true]);
-  expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh', 'johto']);
+  expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([true, true]);
+  // Wave 5: Kanto is now playable (listed between Sinnoh and Johto in regions.json).
+  expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh', 'kanto', 'johto']);
 });
 
 test('storyRev는 자료와 엔진이 같은 수이고, 새 저장을 다시 열어도 그대로다', () => {
@@ -199,26 +200,20 @@ test('관동의 파일도 평면에 두고, 지방 모듈에 따옴표로 감싼
 
 /* ------------------------------------------------------------------ in the browser */
 
-test('일반 계정에는 준비 중, 관리자의 개발자 모드에서는 태초마을이 오류와 404 없이 열린다', async ({ page }) => {
+test('일반 계정으로 관동지방에 들어가면 태초마을이 오류와 404 없이 열리고, 호연지방은 준비 중이다', async ({ page }) => {
   const wrong = [];
   page.on('pageerror', (e) => wrong.push(`page ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) wrong.push(`console ${m.text()} ${m.location().url}`); });
   page.on('response', (r) => { if (r.status() >= 400) wrong.push(`${r.status()} ${r.url()}`); });
   const hub = page.locator('[data-pk-modal="region-hub"]');
   const button = hub.locator('.pk-region-card', { hasText: '관동지방' }).getByRole('button');
-  const openHub = () => page.locator('.pk-quick-menu button', { hasText: '지방' }).click();
+  const hoennBtn = hub.locator('.pk-region-card', { hasText: '호연지방' }).getByRole('button');
 
   await openGame(page); // a new save opens the list of regions by itself
-  await expect(button).toHaveText('준비 중');
-  await expect(button).toBeDisabled();
-
-  await openGame(page, { isAdmin: true, key: 'dc-game:pokemon:kanto-dev' });
-  await expect(button).toHaveText('준비 중');
-  await hub.getByRole('button', { name: '신오 모험 시작' }).click(); // the list stays until a region is chosen
-  await expect(hub).toHaveCount(0);
-  await page.locator('input[data-pk-switch="dev"]').click();
-  await openHub();
+  await expect(hoennBtn).toHaveText('준비 중');
+  await expect(hoennBtn).toBeDisabled();
   await expect(button).toHaveText('관동 모험 시작');
+  await expect(button).toBeEnabled();
   await button.click();
   await expect.poll(async () => (await readState(page)).currentRegion).toBe('kanto');
   expect((await readState(page)).regions.kanto.stageId).toBe('kt01_pallet_town');
