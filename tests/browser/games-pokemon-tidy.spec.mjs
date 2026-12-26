@@ -155,3 +155,39 @@ test('컴퓨터의 좁은 칸: 스프레이를 켜도 지금 있는 곳의 이�
     expect(cut, id).toBeLessThanOrEqual(0);
   }
 });
+
+// Every place of both regions, on the way through and once it is all done: the line under the name of a button is one line, a
+// name takes two at most, and no button grows to three lines.
+for (const width of [360, 391]) {
+  test(`${width}폭: 어느 장소에서도 단추의 글이 세 줄로 꺾이지 않는다`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await open(page, { width, height: 700, top: 60, host: 'auto' });
+    const bad = await page.evaluate(async () => {
+      const lines = (n) => {
+        const range = document.createRange(), tops = [];
+        range.selectNodeContents(n);
+        for (const r of range.getClientRects()) if (r.width > 0.5 && !tops.some((t) => Math.abs(t - r.top) < r.height / 2)) tops.push(r.top);
+        return tops.length;
+      };
+      const out = new Set(), seen = new Set();
+      for (const region of ['sinnoh', 'johto']) {
+        await window.__at(region, window.__pkDebug.getDb().story.stages[0].id);
+        const ids = window.__pkDebug.getDb().story.stages.map((s) => s.id);
+        // The story told and its trainers waiting, the same with every line heard, and all of it done.
+        const times = [{ dialogueIdx: 100, trainerIdx: 0 }, { dialogueIdx: 100, afterDialogueIdx: 100, trainerIdx: 0 }, null];
+        for (const id of ids) for (const stageProgress of times) {
+          await window.__at(region, id, stageProgress ? { stageProgress } : { done: true });
+          for (const b of document.querySelectorAll('.pk-hub-btn, .pk-spray-switch')) {
+            const name = b.querySelector('strong'), note = b.querySelector('small');
+            const [n, m] = [name ? lines(name) : 0, note ? lines(note) : 0];
+            seen.add(name?.innerText);
+            if (m > 1 || n + m > 2) out.add(`${b.innerText.replace(/\s+/g, ' ')} ${n}+${m} (${id}${stageProgress ? '' : ' 끝난 뒤'})`);
+          }
+        }
+      }
+      return { out: [...out], seen: [...seen] };
+    });
+    expect(bad.seen).toEqual(expect.arrayContaining(['승부하기', '모험하기', '스프레이', '사람 만나기', '도구 찾기', '야외 활동']));
+    expect(bad.out).toEqual([]);
+  });
+}

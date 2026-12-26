@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { canUsePokemonCenter, getStage, getStageGates, getTownForStage, nextStoryHop, placeOf, travelThroughGate } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { mustCount, recordTrainerWin } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { gameData } from './games-kit.mjs';
 
 const world = gameData('johto_world');
@@ -93,6 +94,14 @@ function afterStages(n, cover) {
   }, 'johto');
 }
 
+/** Wins against everyone who stands in the way on: a place on the way is walked through, not past. */
+function beatAll(rs) {
+  for (const { trainer, extra } of mustCount(db, rs, getStage(db, rs.stageId, rs)).rest) {
+    if (extra) recordTrainerWin(rs, trainer);
+    else rs.stageProgress.trainerIdx = (rs.stageProgress.trainerIdx || 0) + 1;
+  }
+}
+
 for (const cover of ['250', '249']) {
   test(`이야기 79칸을 안내(다음 문)만 따라 끝까지 걸을 수 있다: 고른 깃털 ${cover}`, () => {
     expect(chain.length).toBe(79);
@@ -104,6 +113,7 @@ for (const cover of ['250', '249']) {
       const rs = afterStages(i + 1, cover);
       const path = [rs.stageId];
       while (rs.stageId !== next && path.length < 30) {
+        beatAll(rs);
         const hop = nextStoryHop(db, world, rs);
         // The legend waits at the top of a tower or deep below the islands: the way there has to be walked.
         if (hop?.gate.ownLock && getStage(db, rs.stageId).passage) rs.completedStages.push(rs.stageId);

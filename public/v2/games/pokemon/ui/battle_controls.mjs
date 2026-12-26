@@ -457,7 +457,7 @@ function renderTownControls(ctx) {
 
   // Those in the streets who have to be beaten before the town lets the player go on.
   const must = ctx.moreTrainers?.must ? hubButton({
-    label: '승부하기', note: `트레이너 ${ctx.moreTrainers.must}명 남음`, primary: true,
+    label: '승부하기', note: `${ctx.moreTrainers.must}명 남음`, tip: '이곳의 트레이너를 모두 이겨야 앞으로 갈 수 있어요', primary: true,
     data: { pkAction: 'more-trainers', pkMore: ctx.moreTrainers.must }, onClick: () => ctx.onMoreTrainers?.(),
   }, state) : null;
 

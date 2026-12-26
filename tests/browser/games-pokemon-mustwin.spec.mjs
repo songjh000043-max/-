@@ -482,7 +482,7 @@ for (const [name, size] of [['pc', { width: 1280, height: 800 }], ['phone', { wi
     await mountGame(page, town);
     const street = page.locator('[data-pk-action="more-trainers"]');
     for (const left of [2, 1]) {
-      await expect(street).toHaveText(new RegExp(`^승부하기\\s*트레이너 ${left}명 남음$`));
+      await expect(street).toHaveText(new RegExp(`^승부하기\\s*${left}명 남음$`));
       await expect(door('ch02_route_203')).toBeDisabled();
       if (left === 2) await shot('town');
       await street.click();
