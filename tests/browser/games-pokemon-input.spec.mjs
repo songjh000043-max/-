@@ -316,6 +316,34 @@ test('학습 화면 옆 게임창(320·420·600px)에서도 게임창 안이 스
   }
 });
 
+test('작은 화면에서 가이드를 켜도 꺼도 빠른 버튼 7개의 가운데는 그 버튼이다', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 402, height: 706 });
+  await openGame(page);
+  await setScreen(page, 'town');
+  await hideToast(page);
+  const toggle = page.locator('[data-pk-guide-toggle]');
+  const guide = page.locator('.pk-journey');
+  for (const [width, height] of [[320, 640], [402, 706]]) {
+    await page.setViewportSize({ width, height });
+    for (const on of [false, true]) {
+      if ((await toggle.getAttribute('aria-checked') === 'true') !== on) await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-checked', String(on));
+      await expect(guide).not.toHaveClass(/is-folding/);
+      await settle(page);
+      const hits = await page.locator('.pk-quick-btn').evaluateAll((buttons) => buttons.map((b) => {
+        const r = b.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return [b.dataset.menu, b.contains(hit) ? 'ok' : String(hit?.className || hit?.tagName)];
+      }));
+      const at = `${width}x${height} guide ${on ? 'on' : 'off'}`;
+      expect(hits, at).toHaveLength(7);
+      expect(hits.filter(([, hit]) => hit !== 'ok'), at).toEqual([]);
+      await snap(page, `quick_guide_${on ? 'on' : 'off'}_${width}`);
+    }
+  }
+});
+
 test('키·휠로 페이지가 밀리지 않고, 메뉴 목록과 입력칸은 제 할 일을 한다', async ({ page }) => {
   test.setTimeout(180000);
   await page.setViewportSize({ width: 1024, height: 700 });
