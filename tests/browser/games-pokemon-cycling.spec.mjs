@@ -113,11 +113,10 @@ test('가이드: 사이클링로드를 다 이겨야 할 일로 알려 준다', 
 test('스피드 모드: 여덟 명을 이어 싸우고 길이 끝난다', async () => {
   const rs = save(ROAD);
   for (let i = 0; i < 40 && !rs.completedStages.includes(ROAD); i += 1) {
-    read(rs);
     await runSpeedMode(db, rs, { points: { balance: () => 999, spend: () => true } }, { budget: 60, world: w });
   }
   expect(rs.completedStages).toContain(ROAD);
-  expect(Object.keys(rs.trainerWins).sort()).toEqual([...RIDERS].sort());
+  expect(Object.keys(rs.trainerWins)).toEqual(expect.arrayContaining(RIDERS)); // and it goes on to the next place
 });
 
 /* ---------------- saves from before (rev 9) ---------------- */

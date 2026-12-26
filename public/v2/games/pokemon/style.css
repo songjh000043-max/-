@@ -1068,35 +1068,6 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-bg {
   gap: 6px;
 }
 
-/* Result of a battle skipped by the speed mode */
-
-.game-host[data-game="pokemon"] .pk-modal.pk-btr { max-width: 420px; cursor: pointer; }
-.game-host[data-game="pokemon"] .pk-modal.pk-btr > .pk-modal-body { display: grid; align-content: start; gap: 10px; padding: 12px; background: #414152; color: #fff; }
-.game-host[data-game="pokemon"] .pk-modal.pk-btr > .pk-modal-foot { display: flex; justify-content: flex-end; padding: 0 12px 10px; border: 0; background: #414152; }
-.game-host[data-game="pokemon"] .pk-btr-top { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 12px; border: 2px solid #292929; background: #d6e6ef; box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #94adbd; color: #283038; }
-.game-host[data-game="pokemon"] .pk-btr-top[data-pk-outcome="win"] { background: #ceffc6; box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #84bd7b; }
-.game-host[data-game="pokemon"] .pk-btr-top[data-pk-outcome="caught"] { background: #ffe6a0; box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #d89038; }
-.game-host[data-game="pokemon"] .pk-btr-foe { flex: none; width: 80px; height: 80px; object-fit: contain; image-rendering: pixelated; }
-.game-host[data-game="pokemon"] .pk-btr-top > div { display: grid; gap: 2px; min-width: 0; }
-.game-host[data-game="pokemon"] .pk-btr-top strong { font-size: 22px; line-height: 1.2; }
-.game-host[data-game="pokemon"] .pk-btr-top span { font-size: 14px; font-weight: 600; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
-.game-host[data-game="pokemon"] .pk-btr-word { margin-top: 4px; font-size: 14px; line-height: 1.4; quotes: "“" "”"; word-break: keep-all; overflow-wrap: anywhere; }
-.game-host[data-game="pokemon"] .pk-btr-facts { display: grid; gap: 0; margin: 0; border: 2px solid #292929; background: #fff; color: #283038; }
-.game-host[data-game="pokemon"] .pk-btr-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 12px; }
-.game-host[data-game="pokemon"] .pk-btr-facts > div + div { border-top: 1px solid #acbdc5; }
-.game-host[data-game="pokemon"] .pk-btr-facts :is(dt, dd) { margin: 0; font-size: 14px; line-height: 1.35; }
-.game-host[data-game="pokemon"] .pk-btr-facts dt { flex: none; color: #506070; font-weight: 600; }
-.game-host[data-game="pokemon"] .pk-btr-facts dd { font-weight: 700; text-align: right; word-break: keep-all; font-variant-numeric: tabular-nums; }
-.game-host[data-game="pokemon"] .pk-btr-exp { display: grid; margin: 0; padding: 0; list-style: none; border: 2px solid #292929; background: #fff; color: #283038; }
-.game-host[data-game="pokemon"] .pk-btr-exp > li { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 40px; padding: 2px 12px 2px 6px; font-size: 14px; }
-.game-host[data-game="pokemon"] .pk-btr-exp > [data-pk-result-exp="bench"] { padding: 6px 12px; }
-.game-host[data-game="pokemon"] .pk-btr-exp > li + li { border-top: 1px solid #acbdc5; }
-.game-host[data-game="pokemon"] .pk-btr-icon { flex: none; width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
-.game-host[data-game="pokemon"] .pk-btr-exp strong { flex: 1 1 auto; min-width: 0; line-height: 1.2; word-break: keep-all; overflow-wrap: anywhere; }
-.game-host[data-game="pokemon"] .pk-btr-exp small { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; line-height: 1.35; }
-.game-host[data-game="pokemon"] .pk-btr-exp span { flex: none; font-size: 13px; font-weight: 600; white-space: nowrap; }
-.game-host[data-game="pokemon"] .pk-btr-exp span.is-up { padding: 1px 6px; background: #ceffc6; color: #0c4a20; font-weight: 700; }
-.game-host[data-game="pokemon"] .pk-btr-exp b { flex: none; min-width: 52px; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Battle animations */
 
@@ -2312,7 +2283,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   .game-host[data-game="pokemon"] .pk-modal .pk-dev-filter > :first-child { grid-column: 1 / -1; }
 }
 
-/* The guide is the bar under the menu (it took the old progress bar's place and its layout rules). Its arrow folds it. */
+/* The guide is the bar under the menu (it took the old progress bar's place and its layout rules). Its switch folds it. */
 
 .game-host[data-game="pokemon"] .pk-journey { width: 100%; margin: 0; padding: 0; gap: 0; }
 
@@ -2335,22 +2306,22 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 
 .game-host[data-game="pokemon"] .pk-journey-toggle-text { display: none; }
 
-.game-host[data-game="pokemon"] .pk-journey-arrow {
-  width: 7px; height: 7px; border: solid currentColor; border-width: 2px 2px 0 0; transform: translateY(2px) rotate(-45deg);
+.game-host[data-game="pokemon"] .pk-journey-track { flex: none; position: relative; width: 24px; height: 13px; border-radius: 7px; background: color-mix(in srgb, var(--pk-muted) 62%, var(--pk-line)); }
+.game-host[data-game="pokemon"] .pk-journey-track::after {
+  content: ""; position: absolute; left: 2px; top: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--pk-card-bg); transition: transform .15s;
 }
+.game-host[data-game="pokemon"] .pk-journey-toggle[aria-checked="true"] > .pk-journey-track { background: var(--pk-brand); }
+.game-host[data-game="pokemon"] .pk-journey-toggle[aria-checked="true"] > .pk-journey-track::after { transform: translateX(11px); }
 
 /* Folded: only its tab hangs out from under the line above, inside the gap, and the game takes the room. */
-.game-host[data-game="pokemon"] .pk-journey.is-off { min-height: 0; height: 15px; margin: -6px 0 -4px; border-color: transparent; background: none; pointer-events: none; }
+.game-host[data-game="pokemon"] .pk-journey.is-off { min-height: 0; height: 20px; margin: -6px 0 -4px; border-color: transparent; background: none; pointer-events: none; }
 
 .game-host[data-game="pokemon"] .pk-journey.is-off .pk-journey-toggle {
-  gap: 6px; margin: -1px -1px -1px auto; padding: 0 10px; border: 1px solid var(--pk-line); border-top: 0; border-radius: 0 0 5px 5px;
-  background: var(--pk-card-bg); font-size: 10px; line-height: 1; pointer-events: auto;
+  gap: 6px; margin: 0 -1px -1px auto; padding: 0 10px; border: 1px solid var(--pk-line); border-top: 0; border-radius: 0 0 5px 5px;
+  background: var(--pk-card-bg); font-size: 11px; line-height: 1; pointer-events: auto;
 }
 
 .game-host[data-game="pokemon"] .pk-journey.is-off .pk-journey-toggle-text { display: inline; }
-
-.game-host[data-game="pokemon"] .pk-journey-arrow { transition: transform .2s cubic-bezier(.5, 0, .15, 1); }
-.game-host[data-game="pokemon"] .pk-journey.is-off .pk-journey-arrow { width: 5px; height: 5px; transform: translateY(-1px) rotate(135deg); }
 
 /* While it moves the words stay, hung from its lower edge: they go up with it. */
 .game-host[data-game="pokemon"] .pk-journey.is-folding { min-height: 0; align-items: flex-end; overflow: hidden; border-color: var(--pk-line); background: var(--pk-card-bg); }
@@ -2687,7 +2658,8 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 }
 .game-host[data-game="pokemon"] .pk-controls-slot .pk-btn { min-height: 42px; padding: 5px 10px; font-size: 14px; font-weight: 700; line-height: 1.3; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
 .game-host[data-game="pokemon"] .pk-controls-slot .pk-btn-lg { min-height: 48px; font-size: 16px; }
-.game-host[data-game="pokemon"] .pk-controls-slot :is(.pk-btn-primary, .pk-gate-btn.is-story-next):not(:disabled) { --f: #286c84; --h: #7bb5c6; --d: #184858; color: #fff; text-shadow: 1px 1px 0 #184858; }
+/* Where the story goes on is only marked while the guide is on. */
+.game-host[data-game="pokemon"] :is(.is-guiding .pk-controls-slot :is(.pk-btn-primary, .pk-gate-btn.is-story-next), .pk-controls-slot .pk-ctrl-starter .pk-btn-primary):not(:disabled) { --f: #286c84; --h: #7bb5c6; --d: #184858; color: #fff; text-shadow: 1px 1px 0 #184858; }
 .game-host[data-game="pokemon"] .pk-controls-slot .pk-cmd-fight:not(:disabled) { --f: #b04050; --h: #e7a5a5; --d: #702030; color: #fff; text-shadow: 1px 1px 0 #581820; }
 .game-host[data-game="pokemon"] .pk-controls-slot .pk-cmd-bag:not(:disabled) { --f: #ffcd62; --h: #fff0b0; --d: #d89038; color: #402008; }
 .game-host[data-game="pokemon"] .pk-controls-slot .pk-cmd-mon:not(:disabled) { --f: #a4e88c; --h: #e4ffd8; --d: #5cac54; color: #103818; }
@@ -2945,13 +2917,16 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 /* Header, menu line and guide bar keep their place and size; the invisible edge makes each at least 40px to hit */
 
 .game-host[data-game="pokemon"] :is(.pk-points-pill, .pk-dev-gear, .pk-quick-btn, .pk-journey-main, .pk-journey-toggle)::after { content: ""; position: absolute; z-index: 1; inset: -9px 0; }
+.game-host[data-game="pokemon"] .pk-dev-gear::after { top: -11px; }
 .game-host[data-game="pokemon"] .pk-header-toggles > .pk-switch, .game-host[data-game="pokemon"] .pk-dev-ctl > .pk-switch { min-height: 28px; }
 .game-host[data-game="pokemon"] .pk-header-toggles .pk-switch-input { inset: -7px 0; height: 42px; }
-.game-host[data-game="pokemon"] .pk-root .pk-quick-menu { margin: -7px 0 -5px; padding: 7px 0 5px; }
-.game-host[data-game="pokemon"] .pk-quick-btn::after { inset: -7px 0 -5px; }
+.game-host[data-game="pokemon"] .pk-root .pk-quick-menu { margin: -8px 0 -5px; padding: 8px 0 5px; }
+.game-host[data-game="pokemon"] .pk-quick-btn::after { inset: -8px 0 -5px; }
 .game-host[data-game="pokemon"] .pk-journey { position: relative; z-index: 10; }
 .game-host[data-game="pokemon"] :is(.pk-journey-main, .pk-journey-toggle) { position: relative; }
 .game-host[data-game="pokemon"] :is(.pk-journey-main, .pk-journey-toggle)::after { inset: -4px 0 -10px; }
+/* The tab leaves the menu line above it whole and takes the upper edge of the picture instead. */
+.game-host[data-game="pokemon"] .pk-journey.is-off .pk-journey-toggle::after { inset: 0 0 -22px; }
 /* Two lines of guide in a column under its full width. The room is always kept, so a shorter line never resizes the stage. */
 @container pk-root (max-width: 599px) {
   .game-host[data-game="pokemon"] .pk-journey:not(.is-off, .is-folding) { min-height: 40px; }

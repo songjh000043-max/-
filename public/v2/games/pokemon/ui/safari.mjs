@@ -299,7 +299,7 @@ export function createSafariFeature(ctx) {
     ctx.persist(); // the encounter is settled: reloading the page meets the same Pokémon
   }
 
-  /** Casting is free; what bites counts as the one step of a search. */
+  /** A cast takes no step; what bites counts as the one step of a search. */
   function fish() {
     if (ctx.isBusy()) return;
     const rs = ctx.rs();

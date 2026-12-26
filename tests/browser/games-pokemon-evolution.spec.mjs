@@ -110,7 +110,7 @@ test('이브이 사탕 사용부터 진화 선택과 도감 저장까지', async
     document.body.append(host);
     const { mount } = await import('../main.mjs');
     const { createMon } = await import('../engine/pokemon.mjs');
-    const api = { store: { key: 'dc-game:pokemon:evo-test', set() {} }, points: { balance: () => 0 } };
+    const api = { store: { key: 'dc-game:pokemon:evo-test', set() {} }, points: { balance: () => 50, spend: () => true } };
     await mount(host, api);
     const debug = window.__pkDebug, save = debug.getState();
     save.currentRegion = 'sinnoh';
@@ -154,7 +154,7 @@ async function bootAlone(page, key, fast = true) {
     host.className = 'game-host';
     document.body.append(host);
     const { mount } = await import('../main.mjs');
-    await mount(host, { store: { key: `dc-game:pokemon:${key}`, set() {} }, points: { balance: () => 0 } });
+    await mount(host, { store: { key: `dc-game:pokemon:${key}`, set() {} }, points: { balance: () => 50, spend: () => true } });
   }, [key, fast]);
 }
 const seedStone = (page) => page.evaluate(async () => {
@@ -170,11 +170,16 @@ const seedStone = (page) => page.evaluate(async () => {
 const useStone = async (page, slug, idx) => {
   await page.locator(`[data-pk-bag-peek="item:${slug}"]`).click();
   await page.locator('[data-pk-bag-act="use"]').click();
-  // Two taps in one frame: the second must find nothing to press. What the scene opened with is read in that frame too,
-  // for on a slow machine the short scene may be over before the next look.
-  return page.locator('.pk-target-card').nth(idx).evaluate((n) => {
+  // Two taps in one frame: the second must find nothing to press. What the scene opened with is read the moment it is put up
+  // (the point is paid first), for on a slow machine the short scene may be over before the next look.
+  return page.locator('.pk-target-card').nth(idx).evaluate(async (n) => {
+    const find = () => document.querySelector('[data-pk-modal="evolution"]');
+    const opened = new Promise((resolve) => {
+      new MutationObserver((_, seen) => { if (find()) { seen.disconnect(); resolve(find()); } }).observe(document.body, { childList: true, subtree: true });
+      setTimeout(resolve, 5000);
+    });
     n.click(); n.click();
-    const scene = document.querySelector('[data-pk-modal="evolution"]');
+    const scene = await opened;
     return { text: scene?.textContent, buttons: [...scene?.querySelectorAll('button') || []].filter((b) => getComputedStyle(b).visibility !== 'hidden').length };
   });
 };

@@ -2,6 +2,7 @@
 // Picture, crop and geometry come from data/<region>_map_info.json (`loadMapInfo`).
 // Pure DOM (textContent only); the map itself is styled in style.css, what stands around it in pt_windows_style.mjs.
 
+import { costTag } from '../engine/points.mjs';
 import { assetOf, configOf, loadMapInfo, playerArt, regionOf, textOf } from '../engine/region.mjs';
 import { createLockSvg } from './assets.mjs';
 import { scrollChildIntoView } from './menu_kit.mjs';
@@ -152,6 +153,7 @@ function lockIcon(className = 'pk-tmap-lock-ico') {
  *                                     (road, lake, mountain…); draws the player's head there
  * @param {'male'|'female'} [opts.playerGender]
  * @param {boolean} opts.flyUnlocked   HM Fly unlocked
+ * @param {number} [opts.flyCost]      study points of a flight, told on its button
  * @param {boolean} [opts.devMode]     allow every map marker, including terrain
  * @param {(flyId: string) => void} [opts.onFly]
  * @param {Array} [opts.leads]         post-game leads (`getLegendLeads`): `?` marks and the rumour list
@@ -166,6 +168,7 @@ export function createTownMapView({
   currentMapId = '',
   playerGender = 'male',
   flyUnlocked = false,
+  flyCost = 0,
   devMode = false,
   onFly,
   leads = [],
@@ -373,7 +376,7 @@ export function createTownMapView({
       btn.type = 'button';
       btn.disabled = !ok;
       if (ok) {
-        btn.textContent = '공중날기';
+        btn.textContent = `공중날기${costTag(flyCost)}`;
         btn.addEventListener('click', () => onFly(destinationId(entry)));
       } else {
         btn.dataset.pkFlyLocked = '1';

@@ -163,7 +163,7 @@ test('기술을 떠올리면 "1, 2, 3… 짠!" 장면이 나오고, 하트비늘
   const layer = await openDetail(page);
   await page.evaluate(() => { window.__pkFastAnim = false; });
   await layer.locator('[data-pk-detail="remind"]').click();
-  await expect(layer.locator('[data-pk-scales="1"]')).toContainText('하트비늘 한 개로');
+  await expect(layer.locator('[data-pk-scales="1"]')).toContainText('하트비늘 한 개와 1 P로');
   await g.shot('remind-list');
   const pick = layer.locator('[data-pk-remind]').first();
   const learned = await pick.locator('strong').textContent();

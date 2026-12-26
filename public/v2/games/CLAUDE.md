@@ -32,6 +32,6 @@
 ### 포켓몬 (`pokemon`, 신오지방 1차 배포 완료 · `release 343` · 2026-12-21)
 - **상태**: `public/v2/games/index.mjs` 등록·배포 완료(커밋 `082272a`, CI `50641734808` 전체 통과). 상세 구조·함정·백로그는 `HANDOVER.md` 참고.
 - **구성**: `main.mjs` + `engine/{state,pokemon,battle,story}.mjs`(순수 ES, 자체 IDB `dc-game-pokemon`) + `ui/{assets,stage,battle_controls,menus}.mjs` + `style.css` + `data/`(0.66 MB, 232종·457기술·99특성·119도구·17장 48스테이지) + `assets/`(2.26 MB).
-- **확정 방향**: 안 A(DS 도트 통일), 필드 걷기 없음(타운맵/공중날기만·배틀 무대 상시 메인), Pt 본가 스토리(`포켓몬스터 Pt 완전 정리.pdf` 대조 반영), 9세대 시스템(비전 스킬 슬롯 없이 해금·학습장치·도구 수치), 포인트 연동(배틀 1턴 `1 P`·센터 `5 P`·스프레이 야생 스킵), 지방 허브(신오 플레이 가능·8지방 `준비중`·챔피언 클리어 후 `전국 은행` 해제).
+- **확정 방향**: 안 A(DS 도트 통일), 필드 걷기 없음(타운맵/공중날기만·배틀 무대 상시 메인), Pt 본가 스토리(`포켓몬스터 Pt 완전 정리.pdf` 대조 반영), 9세대 시스템(비전 스킬 슬롯 없이 해금·학습장치·도구 수치), 포인트 연동(배틀 1턴 `1 P`·센터 `1 P`·다른 곳으로 이동/공중날기/낚시 한 번/소중한 도구/필드 행동 `1 P`씩·같은 마을 안과 회복약은 `0 P`·값은 `data/rules.json` `pointCosts`·스프레이 야생 스킵), 지방 허브(신오 플레이 가능·8지방 `준비중`·챔피언 클리어 후 `전국 은행` 해제).
 - **E2E 테스트**: `PW_CHANNEL=chrome npx playwright test tests/browser/games-pokemon.spec.mjs --reporter=line --timeout=60000` (스크린샷: `PK_SHOTS_DIR` 환경변수 지정).
 - **참고 자료**: `.claude/ref/`(git 제외, 재효 님 맥 로컬).

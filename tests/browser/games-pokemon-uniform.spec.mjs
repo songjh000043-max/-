@@ -240,7 +240,7 @@ test('가이드 바는 좁은 화면에서 긴 문장을 두 줄까지 자르지
   const LONG = '204번도로의 트레이너를 모두 이기고 꽃향기마을로 가세요 · 트레이너 3/7';
   for (const [w, h] of SIZES) {
     await page.setViewportSize({ width: w, height: h });
-    await page.evaluate((road) => show(road), ROAD);
+    await page.evaluate((road) => show(road, { rs: { guideOn: true } }), ROAD);
     const stageH = () => page.locator('.pk-stage').evaluate((n) => n.getBoundingClientRect().height);
     await page.waitForTimeout(100); // the new window size is fitted on the next frame
     const before = await stageH();

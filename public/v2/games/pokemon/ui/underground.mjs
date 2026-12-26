@@ -11,6 +11,7 @@ import {
   tradeOffer, treasureInfo, visitTrader,
 } from '../engine/underground.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { costTag } from '../engine/points.mjs';
 import { regionShortKo } from '../engine/region.mjs';
 import { createNotice, el, facilityShell, getItem, itemImg, makeImg } from './menus.mjs';
 import { facModal } from './pt_fac.mjs';
@@ -313,7 +314,7 @@ export function createUndergroundFeature(ctx) {
         countText.textContent = `묻힌 보물 ${wall.items.length}개 중 ${got.length}개 발굴`;
         slots.replaceChildren(...wall.items.map((_, i) => el('span', { className: 'pk-ug-slot', dataset: { pkUgSlot: i } },
           got[i] ? thingPic(db, got[i].id, 24) : '?')));
-        gaugeText.textContent = `벽 균열 ${wall.crack} / ${CRACK_MAX}`;
+        gaugeText.textContent = `벽 균열 ${wall.crack} / ${CRACK_MAX}${wall.crack ? '' : costTag(ctx.priceOf('field'))}`;
         fill.style.transform = `scaleX(${wall.crack / CRACK_MAX})`;
         bar.classList.toggle('is-danger', wall.crack >= CRACK_MAX * 0.75);
       }
@@ -348,7 +349,17 @@ export function createUndergroundFeature(ctx) {
         if (delay && !still()) layer.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay, fill: 'backwards', easing: 'ease-out' });
       }
 
-      function hit(c) {
+      /** The first blow pays for the whole wall. */
+      async function hit(c) {
+        if (!wall.crack && ctx.priceOf('field')) {
+          const paid = await ctx.payFor({ cost: ctx.priceOf('field'), reasonKo: '포켓몬 지하통로 채굴', whatKo: '이 벽을 파려면' });
+          if (!paid) return;
+          if (!paid.ok) {
+            notice(paid.msg, true);
+            return;
+          }
+          ctx.updateHeader();
+        }
         const res = hitWall(db, ctx.rs(), c, toolId, { dev: devOn() });
         if (!res.ok) return;
         res.changed.forEach(paintCell);

@@ -92,6 +92,7 @@ export function renderStarterPicker(db, { onPick, onClose } = {}) {
 
 export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads = [], swarm = null, currentMapId = null, playerGender = null, devMode = false } = {}) {
   const flyHm = (getRules(db).hms || []).find((h) => h.id === 'fly');
+  const moveCost = devMode ? 0 : getRules(db).pointCosts?.fly ?? 0;
   const flyUnlocked = devMode || (flyHm ? isHmUnlocked(regionState, flyHm) : Boolean(regionState?.flyUnlocked));
   const visited = toSet(regionState?.visitedFlyIds || regionState?.visitedLocations || regionState?.visitedTowns || regionState?.unlockedFly);
   let currentId = String(regionState?.currentLocation || regionState?.currentFlyId || regionState?.flyId || '');
@@ -110,7 +111,7 @@ export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads =
   return winModal({
     name: 'town-map',
     title: '타운맵 · 공중날기',
-    subtitle: devMode ? '모든 지역' : '',
+    subtitle: devMode ? '모든 지역' : moveCost && (flyUnlocked || leads.some((l) => l.state === 'open')) ? `이동 ${moveCost} P` : '',
     size: 'pk-modal-lg',
     cls: 'pk-win-map',
     onClose,
@@ -121,6 +122,7 @@ export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads =
       currentMapId: mapId,
       playerGender: playerGender || getPlayerGender(regionState),
       flyUnlocked,
+      flyCost: moveCost,
       devMode,
       onFly,
       leads,
@@ -395,7 +397,7 @@ export function renderHallOfFameModal(db, regionState, { onContinue, onOpenRegio
 }
 
 // ---------------------------------------------------------------------------
-// Spray, save choice, destinations, speed mode
+// Spray, save choice, destinations
 // ---------------------------------------------------------------------------
 
 /** Spray choice when two or more kinds are in the bag: `repels` = getOwnedRepels(). */
@@ -473,10 +475,11 @@ export function renderSaveChoiceModal(db, options, { onPick, onClose } = {}) {
   }).backdrop;
 }
 
-export function renderArrivalChoices(leads, { onPick, onClose, title = '어디로 갈까요?', stayLabel = '', onStay = onClose }) {
+export function renderArrivalChoices(leads, { onPick, onClose, title = '어디로 갈까요?', subtitle = '', stayLabel = '', onStay = onClose }) {
   return winModal({
     name: 'arrival',
     title,
+    subtitle,
     size: 'pk-modal-sm',
     onClose,
     bodyChildren: [ptMenu(title, [
@@ -484,28 +487,6 @@ export function renderArrivalChoices(leads, { onPick, onClose, title = '어디�
         { tail: lead.lockKo || lead.noteKo }]),
       stayLabel ? [stayLabel, { dataset: { pkDestination: 'stay' }, onClick: onStay }] : null,
     ])],
-  }).backdrop;
-}
-
-/** Turning speed mode on while there are points: spend them now, or only the coming ones. */
-export function renderSpeedConfirm(points, { onChoose, onClose }) {
-  const n = points.toLocaleString('ko-KR');
-  return winModal({
-    name: 'speed',
-    title: '스피드 모드',
-    size: 'pk-modal-sm',
-    onClose,
-    bodyChildren: [
-      winSay(null, [
-        el('p', { text: '배틀 과정을 건너뛰고 결과만 보여 줘요. 카드 학습으로 쌓이는 포인트로 이야기도 저절로 나아가요.' }),
-        el('p', { text: `지금 있는 ${n} P도 바로 쓸까요?` }),
-      ]),
-      ptMenu('스피드 모드', [
-        [`전부 사용 (${n} P)`, { dataset: { speed: 'all' }, onClick: () => onChoose(true) }],
-        ['앞으로 쌓이는 포인트만', { dataset: { speed: 'future' }, onClick: () => onChoose(false) }],
-        ['그만두다', { dataset: { speed: 'cancel' }, onClick: onClose }],
-      ]),
-    ],
   }).backdrop;
 }
 

@@ -180,7 +180,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     const button = page.locator('.pk-controls-slot [data-pk-facility="wild_fish"]');
     await expect(button).toHaveText('낚시');
     await g.fish();
-    await expect(page.locator('.pk-fish-pick')).toHaveText(['낡은낚싯대', '좋은낚싯대', '대단한낚싯대']);
+    await expect(page.locator('.pk-fish-pick')).toHaveText(['낡은낚싯대1 P', '좋은낚싯대1 P', '대단한낚싯대1 P']);
     await expect(page.locator('.pk-fish-pick img')).toHaveCount(3);
     await expect(page.locator('.pk-fish-scene')).toHaveAttribute('data-ready', '1');
     await expect(g.say).toHaveText('어느 낚싯대로 낚시할까요?');
@@ -203,10 +203,13 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     await g.phase('ask');
     await g.go('[data-pk-fish-rod="super"]', 0); // nobody presses
     await g.phase('bite');
-    await g.phase('late');
+    // A press meant for the `!` does not throw the line again: it comes with the very change to "too late".
+    await page.evaluate(async () => {
+      const box = document.querySelector('.pk-fish');
+      while (box.dataset.pkFish !== 'late') await new Promise(requestAnimationFrame);
+      document.querySelector('[data-pk-fish-act="again"]').click();
+    });
     await expect(g.say).toContainText('한발 늦었어요');
-    // A press meant for the `!` does not throw the line again.
-    await g.go('[data-pk-fish-act="again"]', 0);
     await g.phase('late');
     expect((await g.region()).activeBattle).toBeFalsy();
     await page.waitForTimeout(450);
@@ -216,7 +219,8 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     expect(['119', '130', '340']).toContain(battle.enemySide.team[0].key);
     expect(battle).toMatchObject({ stageId: ROAD, bg: expect.stringContaining('water') });
     await expect(page.locator('.pk-fish')).toHaveCount(0);
-    expect(await page.evaluate(() => window.spent)).toEqual([]);
+    // Four lines thrown, 1 P each: neither the early or late press nor the guarded one costs anything.
+    expect(await page.evaluate(() => window.spent.map(([n]) => n))).toEqual([1, 1, 1, 1]);
     expect(g.errors).toEqual([]);
   });
 }

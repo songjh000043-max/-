@@ -1,5 +1,6 @@
 import { el, getItemIcon } from './assets.mjs';
 import { estimateMoveDamage, moveBlockReason, resolveMoveType } from '../engine/battle.mjs';
+import { costTag } from '../engine/points.mjs';
 import { professorKo, regionOf } from '../engine/region.mjs';
 import { safariPlace } from '../engine/safari.mjs';
 import { withJosa } from '../engine/story.mjs';
@@ -380,36 +381,38 @@ function sortFacilities(ctx, ids, { road = false } = {}) {
 const hubState = (ctx) => ({ busy: Boolean(ctx.busy), onWhy: (text) => ctx.onWhy?.(text) });
 
 /**
- * A way back: an open gate that is not the story's next stop and leads to a place already been to
+ * A way back: an open gate that is not `marked` as the story's next stop and leads to a place already been to
  * (or is marked `direction: 'back'`). Drawn with its own open style; the arrow keeps its direction.
  */
-function isReturnGate(gate) {
-  if (!gate || gate.unlocked === false || gate.isStoryNext) return false;
+function isReturnGate(gate, marked) {
+  if (!gate || gate.unlocked === false || marked) return false;
   return gate.direction === 'back' || gate.cleared === true || gate.visited === true;
 }
 
-/** `이동할 곳`: every gate of this place, by name. Where it leads next is the coloured one; a closed one says why. `first` stands before them. */
+/** `이동할 곳`: every gate of this place, by name. With the guide on, where the story goes next is the coloured one; a closed one says why. `first` stands before them. */
 function renderGateSection(ctx, first = null) {
   const gates = Array.isArray(ctx.gates) ? ctx.gates.filter((g) => g && g.to) : [];
   if (!gates.length) return null;
   const buttons = gates.map((gate) => {
     const open = gate.unlocked !== false;
-    const back = isReturnGate(gate);
+    const marked = Boolean(ctx.guideOn && gate.isStoryNext);
+    const back = isReturnGate(gate, marked);
     const label = gate.labelKo || gate.to;
     const lockKo = open ? '' : gate.lockReasonKo || '아직 갈 수 없어요';
-    const tip = gate.subKo || (gate.lead ? '소문이 있는 곳' : gate.isStoryNext ? '다음 목적지' : '');
+    // The buttons are narrow: the price is told by the tip and to screen readers only.
+    const tip = `${gate.subKo || (gate.lead ? '소문이 있는 곳' : marked ? '다음 목적지' : '')}${costTag(gate.cost)}`.replace(/^ · /, '');
     const node = hubButton({
       label,
       lockKo,
       tip,
-      cls: `pk-gate-btn ${open ? 'is-open' : ''}${open && gate.isStoryNext ? ' is-story-next' : ''}${back ? ' is-return' : ''}`,
+      cls: `pk-gate-btn ${open ? 'is-open' : ''}${open && marked ? ' is-story-next' : ''}${back ? ' is-return' : ''}`,
       // The arrow says where the place lies, visited or not: only a way out of a building points back.
       before: el('span', { class: 'pk-gate-arrow', 'aria-hidden': 'true', style: `rotate: ${GATE_TURN[gate.direction] || 0}deg` }),
       data: { pkGate: gate.to, pkGateState: open ? 'open' : 'locked', pkGateDir: back ? 'back' : 'forward' },
       onClick: () => ctx.onTravelGate?.(gate.to),
     }, hubState(ctx));
     node.setAttribute('aria-label', open
-      ? gate.kind === 'ferry' ? label : `${withJosa(label, '으로', '로')} ${back ? '돌아가기' : '이동'}${gate.isStoryNext ? ', 다음 목적지' : ''}`
+      ? `${gate.kind === 'ferry' ? label : `${withJosa(label, '으로', '로')} ${back ? '돌아가기' : '이동'}${marked ? ', 다음 목적지' : ''}`}${gate.cost ? `, ${gate.cost} P` : ''}`
       : `${label}, 아직 못 가요: ${lockKo}`);
     return node;
   });

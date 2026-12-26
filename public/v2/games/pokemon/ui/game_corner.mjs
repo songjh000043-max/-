@@ -169,8 +169,7 @@ export function createGameCornerFeature(ctx) {
   /* ------------------------------------------------------------------ the table */
 
   function table(rs) {
-    // Speed mode leaves the pictures between out, as in a battle.
-    const still = () => menuFastAnim() || rs.speedMode === true;
+    const still = () => menuFastAnim();
     const board = el('div', { className: 'pk-vf-board', role: 'group', 'aria-label': '찌리리공 뒤집기 판' });
     const fact = (label, dataset, cls = '') => {
       const value = el('dd', { dataset });

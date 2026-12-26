@@ -14,6 +14,7 @@ import {
 import { professorKo, regionOf } from '../engine/region.mjs';
 import { collectDaycareEgg, depositToDaycare, getDaycareStatus, withdrawFromDaycare } from '../engine/daycare.mjs';
 import { ROTOM_FORMS, changeRotomForm, claimGift, isRotom } from '../engine/gifts.mjs';
+import { costTag } from '../engine/points.mjs';
 import { MACHINE_MAX, TM_PRICE, buyMachine, machineBlock, machineCount } from '../engine/machines.mjs';
 import {
   el,
@@ -114,7 +115,6 @@ export {
   renderSprayExpireModal,
   renderArrivalChoices,
   renderJourneyLog,
-  renderSpeedConfirm,
 } from './pt_windows.mjs';
 
 // ---------------------------------------------------------------------------
@@ -239,7 +239,7 @@ function monNeedsHeal(mon) {
 export function renderPokemonCenter(db, regionState, stock, {
   tab: initialTab = 'heal',
   locationKo = '',
-  healCost = 5,
+  healCost = 1,
   devMode = false,
   getPoints,
   onHeal,
@@ -710,8 +710,8 @@ export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}
   return shell.backdrop;
 }
 
-/** 무쇠시티 화석 복원소. */
-export function renderFossilModal(db, regionState, { onChange, onClose } = {}) {
+/** 무쇠시티 화석 복원소. `cost` = its price in points, `pay({ cost, reasonKo, whatKo, run })` takes them and runs it. */
+export function renderFossilModal(db, regionState, { onChange, onClose, cost = 0, pay = async ({ run }) => run(regionState) } = {}) {
   const rs = regionState;
   const shell = facilityShell(rs, {
     name: 'fossil',
@@ -732,15 +732,16 @@ export function renderFossilModal(db, regionState, { onChange, onClose } = {}) {
         itemImg(item, 30),
         el('div', { className: 'pk-item-info' }, [
           el('strong', { text: `${item?.nameKo || slug}${have ? ` ×${have}` : ''}` }),
-          el('span', { className: 'pk-small pk-muted', text: have ? `${withJosa(sp?.nameKo || key, '으로', '로')} 되살아나요` : `${withJosa(sp?.nameKo || key, '이', '가')} 되는 화석이에요. 아직 없어요.` }),
+          el('span', { className: 'pk-small pk-muted', text: have ? `${withJosa(sp?.nameKo || key, '으로', '로')} 되살아나요${costTag(cost)}` : `${withJosa(sp?.nameKo || key, '이', '가')} 되는 화석이에요. 아직 없어요.` }),
         ]),
         makeImg(sp?.sprites?.box || `pokemon/box/${key}.png`, sp?.nameKo || '', { size: 40, pixel: true }),
         ptButton('되살린다', {
           tone: 'main',
           disabled: !have,
           dataset: { pkFossilRestore: slug },
-          onClick: () => {
-            const res = restoreFossil(db, rs, slug);
+          onClick: async () => {
+            const res = await pay({ cost, reasonKo: '포켓몬 화석 복원', whatKo: '화석을 되살리려면', run: (r) => restoreFossil(db, r, slug) });
+            if (!res) return;
             if (!res.ok) {
               shell.notice(res.reason, true);
               return;

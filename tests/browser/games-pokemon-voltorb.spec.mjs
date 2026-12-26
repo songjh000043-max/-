@@ -405,7 +405,7 @@ test('뒤집는 즉시 저장되어, 움직이는 중에 닫아도 새로고침�
   expect(g.errors).toEqual([]);
 });
 
-test('움직임이 켜져 있으면 터지고 남은 카드를 보여 주며, 스피드 모드는 바로 끝난다', async ({ page }) => {
+test('움직임이 켜져 있으면 터지고 남은 카드를 보여 준다', async ({ page }) => {
   const g = await open(page, { gameCorner: { coins: 0, history: [], round: BOARD0, tm64: 0 } }, { width: 390, height: 844 }, { fast: false });
   await openPlace(page, 'game_corner');
   await card(page, 0).click();
@@ -414,20 +414,6 @@ test('움직임이 켜져 있으면 터지고 남은 카드를 보여 주며, �
   await expect(vf(page, 'again')).toBeEnabled();
   await expect(page.locator('.pk-vf-blast')).toHaveCount(0);
   await expect(page.locator('[data-pk-up="rest"]')).toHaveCount(24);
-  await page.evaluate(async (round) => {
-    const s = window.__pkDebug.getState();
-    s.speedMode = true;
-    s.regions.sinnoh.gameCorner = { coins: 0, history: [], round, tm64: 0 };
-    await window.__pkDebug.setState(s);
-  }, BOARD0);
-  await openPlace(page, 'game_corner');
-  const ms = await card(page, 0).evaluate(async (node) => {
-    const t = performance.now();
-    node.click();
-    while (document.querySelector('[data-pk-vf="again"]')?.disabled !== false) await new Promise((r) => { setTimeout(r, 1); });
-    return performance.now() - t;
-  });
-  expect(ms).toBeLessThan(150);
   expect(g.errors).toEqual([]);
 });
 

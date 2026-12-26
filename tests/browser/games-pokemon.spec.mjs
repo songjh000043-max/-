@@ -545,7 +545,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   expect((await region()).bag).toMatchObject({ 'town-map': 1, 'old-rod': 1 });
   await setStage('ch01_route_202');
   await skip.click();
-  // 6. Test Route + Repel skip + 5 P Center + Mart Premier Ball bonus + all 7 menus
+  // 6. Test Route + Repel skip + 1 P Center + Mart Premier Ball bonus + all 7 menus
   await page.evaluate(async () => {
     const st = window.__pkDebug.getState();
     const rs = st.regions.sinnoh;
@@ -568,14 +568,14 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
   await expect(page.locator('.pk-party-dots')).toBeVisible(); // trainer party dots!
 
-  // Exit battle back to route for 5 P Center & menus
+  // Exit battle back to route for 1 P Center & menus
   await page.evaluate(async () => {
     const st = window.__pkDebug.getState();
     st.regions.sinnoh.activeBattle = null;
     await window.__pkDebug.setState(st);
   });
 
-  // 5 P Pokemon Center heal (36 P -> 31 P)
+  // 1 P Pokemon Center heal (36 P -> 35 P)
   const centerButton = controls.locator('[data-pk-facility="center"]');
   await expect(centerButton).toHaveCount(0);
   await expect(controls.getByRole('button', { name: /상점/ })).toHaveCount(0);
@@ -584,12 +584,12 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     await setStage(town, 100, { afterDialogueIdx: 100, trainerIdx: 100, bossDone: true });
     await expect(centerButton).toBeVisible();
     await centerButton.click();
-    await expect(center.getByRole('tab', { name: '회복 5 P' })).toBeVisible();
+    await expect(center.getByRole('tab', { name: '회복 1 P' })).toBeVisible();
     await expect(center.getByAltText('간호순')).toBeVisible(); // the nurse is her sprite beside the talk window now
     if (town === 'ch01_sandgem_lab') await page.keyboard.press('Escape');
   }
-  await center.getByRole('button', { name: '포켓몬을 쉬게 한다 · 5 P' }).click();
-  await expect(page.locator('#pointsChip b')).toHaveText('31 P');
+  await center.getByRole('button', { name: '포켓몬을 쉬게 한다 · 1 P' }).click();
+  await expect(page.locator('#pointsChip b')).toHaveText('35 P');
   const restored = (await region()).party[0];
   expect(restored.hp).toBe(restored.maxHp);
 
@@ -642,7 +642,11 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(mapModal.locator('.pk-tmap-player-head')).toBeVisible();
   await snap(page, '07_town_map_player_head.png');
   await page.keyboard.press('Escape');
-  await controls.locator('[data-pk-action="next"]').click();
+  // The way back to the story is the player's own, by the same map.
+  await expect(controls.locator('[data-pk-action="next"]')).toHaveCount(0);
+  await page.locator('.pk-quick-menu button', { hasText: '타운맵' }).click();
+  await mapModal.locator('[data-pk-map-zone="JUBILIFE_CITY"] .pk-tmap-piece').first().click();
+  await expect(mapModal).toBeHidden();
   await expect(page.locator('.pk-header')).toContainText('축복시티');
 
   // Bag + HM Field Skills tab
@@ -837,26 +841,25 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     await debug.setState(save);
   });
   const speed = page.locator('input[data-pk-switch="speed"]');
-  const speedModal = page.locator('[data-pk-modal="speed"]');
   const beforeSpeed = await region();
+  const chip = page.locator('#pointsChip b');
+  const saved = await chip.textContent();
+  // Switching it on asks nothing and leaves what was saved up alone.
   await speed.click();
-  await expect(speedModal.getByRole('button').filter({ hasText: /앞으로 쌓이는 포인트만|전부 사용|그만두다/ })).toHaveCount(3);
-  await expect(speedModal.getByRole('button', { name: '앞으로 쌓이는 포인트만' })).toBeVisible();
-  await speedModal.getByRole('button', { name: '그만두다' }).click();
-  await expect(speed).not.toBeChecked();
-  await speed.click();
-  await page.evaluate(async () => {
-    const { getStageProgressSummary } = await import('/v2/games/pokemon/engine/story.mjs');
-    // A scene the player is about to read may open with its cut; nothing may stand between the battles.
-    const telling = () => Boolean(getStageProgressSummary(window.__pkDebug.getDb(), window.__pkDebug.getState().regions.sinnoh).lines);
+  await expect(speed).toBeChecked();
+  await page.waitForTimeout(500);
+  await expect(page.locator('[data-pk-modal]:visible')).toHaveCount(0);
+  await expect(chip).toHaveText(saved);
+  expect((await region()).pointsSpent).toBe(beforeSpeed.pointsSpent);
+  // Whatever lies between two battles passes by itself: no scene cut, no opening of a battle, no window.
+  await page.evaluate(() => {
     const random = Math.random;
     Math.random = () => 0.4;
     window.__pkFastAnim = false;
     const interruptions = [];
     const observer = new MutationObserver((records) => {
       for (const { addedNodes, target, attributeName } of records) {
-        if (attributeName === 'hidden' && target.matches('.pk-scene-cut, .pk-vs-banner') && !target.hidden
-          && !(target.matches('.pk-scene-cut') && telling())) {
+        if (attributeName === 'hidden' && target.matches('.pk-scene-cut, .pk-vs-banner') && !target.hidden) {
           interruptions.push(target.className);
         }
         for (const node of addedNodes) {
@@ -876,31 +879,6 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
       return interruptions;
     };
   });
-  await speedModal.getByRole('button', { name: /전부 사용/ }).click();
-  await expect(speedModal).toBeHidden();
-  await expect(speed).toBeChecked();
-  // Every scene waits for the player, with the points kept; read on and speed mode goes on by itself.
-  await expect(page.locator('.game-host')).toContainText('이야기를 읽으면 이어서 싸워요');
-  await expect(page.locator('#pointsChip b')).not.toHaveText('0 P');
-  await expect.poll(async () => {
-    const answer = page.locator('.pk-ctrl-choices button').or(page.getByRole('button', { name: /^체육관$/ })).first();
-    if (await answer.isVisible()) {
-      await page.waitForTimeout(450); // taps in quick succession are held back on a fresh panel
-      await answer.click({ timeout: 1000 }).catch(() => {});
-    }
-    if (await page.locator('#pointsChip b').textContent() !== '0 P') await page.keyboard.press('Enter');
-    return page.locator('#pointsChip b').textContent();
-  }, { timeout: 40000, intervals: [150] }).toBe('0 P');
-  await expect.poll(async () => (await region()).completedStages).toContain('ch02_route_203');
-  await expect.poll(async () => (await region()).party.length).toBeGreaterThan(beforeSpeed.party.length);
-  const afterSpeed = await region();
-  expect(afterSpeed.pointsSpent - beforeSpeed.pointsSpent
-    - (afterSpeed.playTurns - beforeSpeed.playTurns)).toBeGreaterThanOrEqual(5);
-  expect(afterSpeed.party[0].hp).toBeGreaterThan(1);
-  await expect(page.locator('[data-pk-modal]:visible')).toHaveCount(0);
-  // The rival's battle opens from the scene the player read: it reports back like any battle opened by hand.
-  expect((await page.evaluate(() => window.__pkSpeedModalCheck())).filter((name) => name !== 'battle-result')).toEqual([]);
-
   const spentBeforeStudy = (await region()).pointsSpent;
   await navTo(page, 'home');
   await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('[data-action="study"][data-mode="continue"]').click();
@@ -908,7 +886,15 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await page.locator('[data-action="study-submit"]').click();
   await page.locator('[data-action="study-rate"][data-rating="known"]').click();
   await navTo(page, 'game');
+  // One card known = one point = the next turn: the scenes of the town are behind and a battle waits.
   await expect.poll(async () => (await region()).pointsSpent).toBe(spentBeforeStudy + 1);
+  await expect.poll(async () => Boolean((await region()).activeBattle)).toBe(true);
+  await expect(chip).toHaveText(saved);
+  const later = await region();
+  expect(later.stageId !== 'ch02_jubilife' || later.stageProgress.dialogueIdx > quizIndex).toBe(true); // two people in its streets want a battle first
+  // The lead was down to 1 HP: the point went to a rest at the Center, no turn was played yet.
+  expect([later.playTurns, later.party[0].hp]).toEqual([beforeSpeed.playTurns, later.party[0].maxHp]);
+  expect(await page.evaluate(() => window.__pkSpeedModalCheck())).toEqual([]);
   await speed.click();
   await expect(speed).not.toBeChecked();
 
@@ -1088,14 +1074,15 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   expect(mobileOverflowHub, 'Mobile region hub should not overflow horizontally').toBe(true);
   await page.keyboard.press('Escape');
 
+  const resetPoints = page.locator('#pointsChip b');
+  const oneMore = `${parseInt(await resetPoints.textContent(), 10) + 1} P`;
   await navTo(page, 'home');
   await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('[data-action="study"][data-mode="continue"]').click();
   await page.locator('.decktile:not([data-recent])').filter({ hasText: 'PointSeed' }).locator('.study-how [data-as=""]').click();
   await page.locator('[data-action="study-submit"]').click();
   await page.locator('[data-action="study-rate"][data-rating="known"]').click();
   await navTo(page, 'game');
-  const resetPoints = page.locator('#pointsChip b');
-  await expect(resetPoints).toHaveText('1 P');
+  await expect(resetPoints).toHaveText(oneMore);
   await page.locator('.pk-quick-menu button', { hasText: '지방' }).click();
   await hub.getByRole('button', { name: '현재 지방 초기화' }).click();
   await expect(hub.getByRole('button', { name: '초기화하기' })).toHaveCount(0);
@@ -1103,7 +1090,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   expect((await region()).party.length).toBeGreaterThanOrEqual(1);
   await hub.getByRole('button', { name: '초기화하기' }).click();
   await expect.poll(async () => (await region()).party).toHaveLength(0);
-  await expect(resetPoints).toHaveText('1 P');
+  await expect(resetPoints).toHaveText(oneMore);
 
   // 8. Unmount cleanly when Game Mode turned off
   await hub.getByRole('button', { name: '신오 모험 시작' }).click();
@@ -1236,8 +1223,13 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await expect(page.locator('[data-pk-town-map-id="GREAT_MARSH"]')).toBeVisible();
   await snap(page, 'dev_fly_mobile.png');
   await page.setViewportSize(desktop);
-  await page.getByRole('button', { name: /원래 위치로/ }).click();
-  await expect.poll(async () => (await region()).currentFlyId).toBeFalsy();
+  // No way straight back: leaving the place by a road of its own ends the flight.
+  await expect(page.getByRole('button', { name: /원래 위치로/ })).toHaveCount(0);
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    delete save.regions.sinnoh.currentFlyId;
+    await window.__pkDebug.setState(save);
+  });
   expect((await region()).visitedFlyIds).toEqual(original.visitedFlyIds);
   expect((await region()).hms).toEqual(original.hms);
   await page.getByRole('button', { name: 'PC', exact: true }).click();
@@ -1587,6 +1579,8 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   });
   await page.addInitScript(() => { window.__pkFastAnim = true; });
   await openSite(page);
+  await seedCards(page, 5); // four walks to another place below, 1 P each
+  await studyCards(page, 5);
   await enableGameAndOpen(page);
   await page.locator('[data-pk-modal="region-hub"]').getByRole('button', { name: /신오/ }).first().click();
   const facility = (id) => page.locator(`[data-pk-facility="${id}"]`);
@@ -1678,7 +1672,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
     const [mon] = (await region()).party;
     return mon.hp === mon.maxHp;
   }).toBe(true);
-  await expect(page.locator('.pk-header')).toContainText('0 P');
+  await expect(page.locator('#pointsChip b')).toHaveText('5 P'); // resting at home is free
   await snap(page, '01_town_twinleaf_art_mom.png');
 
   await visit('ch02_jubilife');
@@ -1741,7 +1735,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   });
   const back = page.locator('[data-pk-gate="ch02_jubilife"].is-return[data-pk-gate-dir="back"]');
   await expect(back).toBeEnabled();
-  await expect(back).toHaveAccessibleName('축복시티로 돌아가기');
+  await expect(back).toHaveAccessibleName('축복시티로 돌아가기, 1 P');
   const trainers = page.locator('.pk-road-trainers .pk-road-trainer-name');
   await expect(trainers).toHaveText(['지수', '승우']);
   await expect(page.locator('.pk-road-trainers .pk-road-trainer-title')).toHaveText(['반바지꼬마', '반바지꼬마']);
@@ -1855,6 +1849,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
     }
     await current.getByRole('button', { name: '닫기', exact: true }).first().click();
   }
+  await expect(page.locator('#pointsChip b')).toHaveText('1 P');
   expect(townArtRequests).toEqual([]);
 });
 
@@ -3096,6 +3091,8 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
       expect(await line.count()).toBe(0);
     }).toPass({ timeout: 15000 });
   };
+  // Twelve journeys: more points than were studied for here.
+  await page.evaluate(() => { window.__pkDebug.getDb().rules.pointCosts.gate = 0; });
   for (const [id, key] of Object.entries({ ...bosses, ...roamers })) {
     await setUp(true, id === 'pg_arceus');
     await openMap();
@@ -3232,8 +3229,8 @@ test('Pokémon ferry: Canalave round trip, saved progress, library, arrival even
     Object.assign(state.regions.sinnoh, values);
     await window.__pkDebug.setState(state);
   }, values);
-  const outbound = page.getByRole('button', { name: '강철섬행 배 타기', exact: true });
-  const inbound = page.getByRole('button', { name: '운하시티로 돌아가기', exact: true });
+  const outbound = page.getByRole('button', { name: '강철섬행 배 타기, 1 P', exact: true });
+  const inbound = page.getByRole('button', { name: '운하시티로 돌아가기, 1 P', exact: true });
   await snap(page, 'ferry_port.png');
   await page.evaluate(() => { window.__pkFastAnim = false; });
   await page.bringToFront();
@@ -3312,6 +3309,8 @@ test('Pokémon gym visits, saved trainer wins, story log and guide settings', as
   const first = 'ch02_oreburgh_gym';
   await setup(first);
   await expect(gym).toBeEnabled();
+  await expect(guide.locator('.pk-journey-goal')).toBeHidden(); // off until it is wanted
+  await page.locator('[data-pk-guide-toggle]').click();
   await expect(guide).toContainText('체육관');
   await page.keyboard.press('ArrowRight');
   await expect(gym).toBeVisible();

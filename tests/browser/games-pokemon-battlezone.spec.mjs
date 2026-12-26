@@ -494,7 +494,8 @@ test('화면: 타운맵은 배틀존 마을을 칠하고, 소문 표시와 공�
   await zone('RESORT_AREA').locator('.pk-tmap-piece').first().click();
   await expect(page.locator('.pk-header')).toContainText('리조트에리어');
   await expect(facility(page, 'center')).toBeVisible();
-  await page.getByRole('button', { name: /원래 위치로/ }).click();
+  await expect(page.getByRole('button', { name: /원래 위치로/ })).toHaveCount(0); // the way on is by its own roads
+  await visit('bz_route_224', { currentFlyId: null, bag: { 'oaks-letter': 1 }, completedStages: [...upToChampion, 'pg_fight_area', 'pg_cynthia_rematch', 'bz_route_224', 'bz_survival_area', 'bz_resort_area'] });
   await expect(page.locator('.pk-header')).toContainText('224번도로');
   // 하얀 바위 → 꽃의 낙원 → 다시 224번도로
   await facility(page, 'white_stone').click();

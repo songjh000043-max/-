@@ -4,6 +4,7 @@
  */
 import { castRod } from '../engine/fishing.mjs';
 import { timedArt } from '../engine/clock.mjs';
+import { costTag } from '../engine/points.mjs';
 import { createNotice, el, getItem, itemImg } from './menu_kit.mjs';
 import { facModal } from './pt_fac.mjs';
 import { ptButton, ptSay } from './pt_kit.mjs';
@@ -210,7 +211,7 @@ export function createFishing(ctx) {
   const { db } = ctx;
 
   /**
-   * `rods`: `[{ id, nameKo, item, noteKo? }]`, asked for first every time.
+   * `rods`: `[{ id, nameKo, item, noteKo? }]`, asked for first every time. Every cast costs points (`pointCosts.fish`).
    * `land(rodId)` = after the press in time: starts the battle (the window is closed first).
    * Optional: `scene` (see `shoreScene`), `lineKo` over the question, `secure(rodId)` runs before the Pokémon is pulled out
    * and may return the line to say, `waiting` = something already hangs on the hook (one button, then `land(null)`),
@@ -250,6 +251,7 @@ export function createFishing(ctx) {
     /* --- buttons --- */
 
     const quiet = (ev) => ev.timeStamp - endedAt < GUARD_MS && performance.now() - endedAt < GUARD_MS;
+    const cost = ctx.priceOf('fish');
     const act = (id, label, onClick, props = {}) => ptButton(label, {
       ...props, dataset: { pkFishAct: id }, onClick: (ev) => { if (!done && !quiet(ev)) onClick(); },
     });
@@ -273,15 +275,30 @@ export function createFishing(ctx) {
       mode('ask');
       tell(lineKo || LINES.ask);
       lineKo = '';
-      buttons(...rods.map((r) => ptButton('', {
-        cls: 'pk-fish-pick',
-        'aria-label': [r.nameKo, r.noteKo].filter(Boolean).join(', '),
-        dataset: { pkFishRod: r.id },
-        onClick: () => { if (!done) cast(r); },
-      }, [itemImg(getItem(db, r.item), 60), el('span', { text: r.nameKo }), r.noteKo ? el('small', { text: r.noteKo }) : null])));
+      buttons(...rods.map((r) => {
+        const notes = [r.noteKo, cost ? `${cost} P` : ''].filter(Boolean);
+        return ptButton('', {
+          cls: 'pk-fish-pick',
+          'aria-label': [r.nameKo, ...notes].join(', '),
+          dataset: { pkFishRod: r.id },
+          onClick: () => { if (!done) cast(r); },
+        }, [itemImg(getItem(db, r.item), 60), el('span', { text: r.nameKo }), notes.length ? el('small', { text: notes.join(' · ') }) : null]);
+      }));
     }
 
-    function cast(next = rod) {
+    async function cast(next = rod) {
+      if (line) return;
+      const paid = await ctx.payFor({ cost, reasonKo: '포켓몬 낚시', whatKo: '낚싯줄을 던지려면' });
+      if (!paid) return;
+      if (!paid.ok) {
+        tell(paid.msg);
+        return;
+      }
+      if (cost) {
+        ctx.persist();
+        ctx.updateHeader();
+      }
+      if (done || !backdrop.isConnected) return; // closed meanwhile
       rod = next;
       chip.replaceChildren(itemImg(getItem(db, rod.item), 24), rod.nameKo);
       chip.hidden = false;
@@ -298,7 +315,7 @@ export function createFishing(ctx) {
       mode(phase);
       tell(LINES[phase]);
       buttons(
-        act('again', '다시 던진다', () => cast(), { tone: 'main' }),
+        act('again', `다시 던진다${costTag(cost)}`, () => cast(), { tone: 'main' }),
         rods.length > 1 ? act('rods', '다른 낚싯대', ask) : null,
         act('stop', '그만두다', ctx.closeModal),
       );

@@ -180,8 +180,8 @@ ${plate(':is(.is-swap, .is-dragging)', 'swap')}
 }
 /* Three rows of two on a small phone: the empty edges of the slots lie over each other */
 @container pk-party (max-width: 335.98px) {
-  .game-host[data-game="pokemon"] .pk-root.is-pocket .pk-ptb .pk-ptx-grid { gap: 0 4px; margin-top: -5px; }
-  .game-host[data-game="pokemon"] .pk-root.is-pocket .pk-ptb .pk-ptx-grid > .pk-ptc { margin-bottom: -4px; }
+  .game-host[data-game="pokemon"] .pk-root.is-low .pk-ptb .pk-ptx-grid { gap: 0 4px; margin-top: -5px; }
+  .game-host[data-game="pokemon"] .pk-root.is-low .pk-ptb .pk-ptx-grid > .pk-ptc { margin-bottom: -4px; }
 }
 /* Two rows of three also in a narrow column where the room is short (\`is-low\`): the board is no higher than the moves */
 @container pk-party (min-width: 336px) and (max-width: 499px) {

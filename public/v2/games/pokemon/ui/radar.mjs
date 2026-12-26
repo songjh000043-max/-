@@ -2,6 +2,7 @@
 import { getStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
 import { isNight } from '../engine/clock.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { costTag } from '../engine/points.mjs';
 import {
   RADAR_CHARGE_MS, RADAR_SIZE, dropRadarElsewhere, enterPatch, hasRadar, radarSpot, radarSpots, settleRadar, shakePatches, startRadar,
 } from '../engine/radar.mjs';
@@ -113,6 +114,21 @@ export function createRadarFeature(ctx) {
       el('span', { text: r.whyKo ? `${name} 연쇄 끊어짐` : r.count ? `${name} 연쇄 중` : '연쇄' }),
       el('b', { text: `${r.count}마리` }),
     ]);
+  }
+
+  const isAwake = (rs, stage, spot) => rs.radar?.stageId === stage.id && rs.radar.spot === spot.id && rs.radar.patches?.length > 0;
+
+  /** Turning the radar on costs points; shaking the grass anew while it is on does not. True when it is on. */
+  async function pay() {
+    const res = await ctx.payFor({ cost: ctx.priceOf('field'), reasonKo: '포켓몬 포켓트레', whatKo: '포켓트레를 쓰려면' });
+    if (res && !res.ok) ctx.toast(res.msg);
+    if (res?.ok) ctx.updateHeader();
+    return res?.ok === true;
+  }
+
+  /** Opens the window at `spot`; grass that still shakes there costs nothing. */
+  async function turnOn(stage, spot) {
+    if (isAwake(ctx.rs(), stage, spot) || await pay()) show(stage, spot);
   }
 
   /** `ended`: the chain that was just lost, `{ key, count, whyKo }`. The grass is still until the next search. */
@@ -248,7 +264,7 @@ export function createRadarFeature(ctx) {
     }
     const spot = radarSpot(db, stage, rs);
     if (spot) {
-      show(stage, spot);
+      turnOn(stage, spot);
       return;
     }
     const spots = radarSpots(db, stage, rs);
@@ -257,7 +273,7 @@ export function createRadarFeature(ctx) {
       onClose: ctx.closeModal,
       onPick: (id) => {
         ctx.closeModal();
-        show(stage, spots.find((s) => s.id === id));
+        turnOn(stage, spots.find((s) => s.id === id));
       },
     }));
   }
@@ -270,7 +286,7 @@ export function createRadarFeature(ctx) {
       const stage = placeHere(rs);
       if (!stage) return [];
       const n = rs.radar?.stageId === stage.id ? rs.radar.count : 0;
-      return [{ id: 'radar', label: n ? `포켓트레 · 연쇄 ${n}!` : '포켓트레', sub: '흔들리는 풀숲 찾기' }];
+      return [{ id: 'radar', label: n ? `포켓트레 · 연쇄 ${n}!` : `포켓트레${rs.radar?.patches?.length ? '' : costTag(ctx.priceOf('field'))}`, sub: '흔들리는 풀숲 찾기' }];
     },
     /** Every redraw: a chain left behind is over, and a radar battle carries the length of its chain. */
     onView(rs) {

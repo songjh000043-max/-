@@ -1,5 +1,6 @@
 /**
- * Speed mode: pure, headless auto-play on top of the regular battle/story engine.
+ * Speed mode: pure, headless auto-play on top of the regular battle/story engine. Every study point earned is spent at once
+ * on the next turn, so the game goes on by itself beside the cards.
  * No DOM, no persistence — the caller saves and renders the final state once.
  * Study points are spent only through `api.points` (turns) and usePokemonCenter (heals).
  */
@@ -19,8 +20,10 @@ import {
   learnOrReplaceMove,
 } from './pokemon.mjs';
 import {
+  advanceStage,
   buyItem,
   canUsePokemonCenter,
+  enterVisit,
   findWild,
   makeWildBoss,
   mustCatch,
@@ -29,23 +32,25 @@ import {
   getTrainerBattle,
   getMartStock,
   getStage,
-  getStageGates,
   getStageProgressSummary,
   nextStoryHop,
   placeOf,
   settleBattleWin,
+  settleChoice,
   settleLoss,
+  skipCurrentDialogues,
   travelThroughGate,
   usePokemonCenter,
   whiteoutToCenter,
 } from './story.mjs';
 import { markSeen, PARTY_CAPACITY } from './state.mjs';
 import { meetOptions, waitingTrainers } from './trainers.mjs';
-import { wildBattleOpts } from './wild.mjs';
+import { drawWild, MAIN_SPOT, spotOf, wildBattleOpts, wildPool } from './wild.mjs';
 
 const POTION_ORDER = ['full-restore', 'max-potion', 'hyper-potion', 'super-potion', 'potion'];
 const LOW_HP_RATIO = 0.35;
 const CENTER_HP_RATIO = 0.45;
+const ACE_HP_RATIO = 0.3;
 // Balls speed mode may throw on its own, cheapest first. The Master Ball must never be in this list.
 const CATCH_BALLS = ['poke-ball', 'great-ball', 'dusk-ball', 'ultra-ball', 'quick-ball'];
 const MART_BALLS = ['poke-ball', 'great-ball', 'ultra-ball'];
@@ -54,7 +59,9 @@ const MAX_WEAKEN_TURNS = 2;
 const GOOD_CATCH_CHANCE = 0.5;
 const MIN_CATCH_CHANCE = 0.05;
 const SUPPLY_MIN_MONEY = 1500;
-const SUPPLY_QTY = 3;
+const SUPPLY_QTY = 5;
+const TRAIN_AFTER_LOSSES = 2;
+const TRAIN_BATTLES = 10;
 const SELF_KO_MOVES = new Set(['explosion', 'self-destruct', 'memento', 'misty-explosion']);
 // No power in the data because the weights or the target's HP decide it: a middling one for the matchup.
 const VARIABLE_POWER = new Set(['heat-crash', 'hard-press']);
@@ -72,6 +79,10 @@ const typesOf = (db, mon) => speciesOf(db, mon)?.types || [];
 const hpRatio = (mon) => (mon?.hp > 0 ? mon.hp / Math.max(1, mon.maxHp || 1) : 0);
 /** Eggs never battle (and never count as party health). */
 const isFighter = (mon) => Boolean(mon) && mon.isEgg !== true;
+/** Time for the Pokémon Center: half of the team is down, what is left of it is worn out, or its strongest one is. */
+const needsRest = (party) => party.filter((m) => !(m.hp > 0)).length * 2 >= party.length
+  || party.reduce((sum, m) => sum + hpRatio(m), 0) / party.length < CENTER_HP_RATIO
+  || hpRatio(party.reduce((top, m) => (m.level > top.level ? m : top))) < ACE_HP_RATIO;
 
 /** Expected power of a damaging move (average hits for multi-hit moves). 0 for status / fixed-damage moves. */
 function movePower(move) {
@@ -128,7 +139,7 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
   const active = side.team[side.activeIdx];
   const enemy = battle.enemySide.team[battle.enemySide.activeIdx];
 
-  if (battle.askSwitch) return { type: 'stay' }; // asked before speed mode took over
+  if (battle.askSwitch) return { type: 'stay' }; // asked in a battle fought by hand
   // After U-turn & co. the one that went back is still fine: no weakling takes its place while a fit one waits.
   const fit = (mon, idx) => idx !== side.activeIdx && isFighter(mon) && hpRatio(mon) > LOW_HP_RATIO && mon.level >= active.level * 0.7;
   if (battle.forcedSwitch && battle.pivot && side.team.some(fit)) {
@@ -233,7 +244,7 @@ export function chooseCatchAction(db, battle, regionState) {
   return pick.chance >= MIN_CATCH_CHANCE ? { type: 'ball', itemSlug: pick.slug } : null;
 }
 
-/** Buys a few potions / Poké Balls when one of them has run out. Returns the number of items bought. */
+/** Buys a few potions (the best a third of the money is enough for) / Poké Balls when one of them has run out. Returns the number of items bought. */
 function buySupplies(db, rs) {
   if ((rs.money || 0) < SUPPLY_MIN_MONEY) return 0;
   const noneOf = (slugs) => slugs.every((slug) => !((rs.bag?.[slug] || 0) > 0));
@@ -247,22 +258,33 @@ function buySupplies(db, rs) {
   // Balls first: they are cheap, and a fuller party is worth more than a better potion.
   if ((rs.party || []).length < PARTY_CAPACITY && noneOf(MART_BALLS)) bought += buy('poke-ball');
   if (noneOf(POTION_ORDER)) {
-    const canAffordSuper = stock.has('super-potion') && rs.money >= stock.get('super-potion') * SUPPLY_QTY;
-    bought += buy(canAffordSuper ? 'super-potion' : 'potion');
+    const best = POTION_ORDER.find((slug) => stock.get(slug) * SUPPLY_QTY <= rs.money / 3);
+    bought += buy(best || 'potion');
   }
   return bought;
 }
 
+/** What an attack is worth to `mon` whoever the foe is: power, accuracy, its own type, the better of the two attack stats. */
+function moveWorth(db, mon, move) {
+  const stat = move?.category === 'special' ? 'spa' : 'atk';
+  const best = Math.max(mon.stats?.atk || 1, mon.stats?.spa || 1);
+  return movePower(move) * (typeof move?.accuracy === 'number' ? move.accuracy / 100 : 1)
+    * (typesOf(db, mon).includes(move?.type) ? 1.5 : 1) * ((mon.stats?.[stat] || 1) / best);
+}
+
+/** A new move takes the place of the one the team member misses least: a second attack of a type counts for a third. */
 function autoLearnMove(db, mon, slug, learned) {
   let res;
   if ((mon.moves || []).length < 4) {
     res = learnOrReplaceMove(db, mon, slug);
   } else {
-    let weakest = 0;
-    const powers = mon.moves.map((m) => movePower(db.moves[m.slug]));
-    powers.forEach((p, i) => { if (p < powers[weakest]) weakest = i; });
-    if (movePower(db.moves[slug]) <= powers[weakest]) return;
-    res = learnOrReplaceMove(db, mon, slug, weakest);
+    const all = [...mon.moves.map((m) => m.slug), slug].map((id, idx) => ({ idx, type: db.moves[id]?.type, worth: moveWorth(db, mon, db.moves[id]) }));
+    if (!(all[4].worth > 0)) return;
+    const kept = [];
+    for (const m of [...all].sort((x, y) => y.worth - x.worth)) kept.push({ ...m, worth: kept.some((k) => k.type === m.type) ? m.worth / 3 : m.worth });
+    const out = kept.reduce((low, m) => (m.worth < low.worth ? m : low)).idx;
+    if (out === 4) return;
+    res = learnOrReplaceMove(db, mon, slug, out);
   }
   if (res.ok) learned.push({ uid: mon.uid, slug, replaced: res.replaced });
 }
@@ -292,6 +314,30 @@ export function settleExpGains(db, rs, gains, out) {
     out.evolved.push({ uid: mon.uid, from: evo.oldNameKo, to: evo.newNameKo, before, toKey: evo.newKey });
     for (const slug of evo.pendingMoves || []) autoLearnMove(db, mon, slug, out.learned);
   }
+}
+
+const opponentOf = (battle) => battle.enemyTrainer?.id || battle.enemyTrainer?.nameKo || '';
+
+/** Lost again to the same trainer: some wild Pokémon first (`left` battles), then another try. `rs.speedTrain` holds the count. */
+function noteLoss(rs, battle) {
+  const who = opponentOf(battle);
+  if (!who) return;
+  const losses = rs.speedTrain?.who === who ? rs.speedTrain.losses + 1 : 1;
+  rs.speedTrain = { who, losses, left: Math.min(3, Math.max(0, losses + 1 - TRAIN_AFTER_LOSSES)) * TRAIN_BATTLES };
+}
+
+/** The strongest grass the player has been to that the team can take on. */
+function trainingGround(db, rs) {
+  const top = Math.max(...rs.party.filter(isFighter).map((m) => m.level));
+  let best = null;
+  for (const id of rs.completedStages) {
+    const place = getStage(db, id);
+    const pool = wildPool(place).filter((e) => spotOf(e) === MAIN_SPOT);
+    if (!pool.length || place.battleZone) continue;
+    const level = pool.reduce((sum, e) => sum + e.minLv + e.maxLv, 0) / pool.length / 2;
+    if (level <= top + 2 && (!best || level > best.level)) best = { place, level };
+  }
+  return best?.place || null;
 }
 
 /** Battle options for the battle waiting on this stage, or null when the wild part was skipped (repel / wild block). */
@@ -348,36 +394,14 @@ function payTurn(rs, api, cost) {
   return true;
 }
 
-/**
- * Speed mode for a battle the player opened: fights `battle` (from wherever it is) to its end at once, with the
- * rules and the price of a battle fought by hand. EXP follow-ups, story progress and whiteout stay with the caller.
- * Returns `{ reason, res }`: 'done' | 'budget' (no points for the next turn) | 'max_turns' | 'stuck', and the last step.
- */
-export function finishBattle(db, rs, battle, api, { devMode = false, maxTurns = 200 } = {}) {
-  let res = null;
-  for (let turns = 0; !battle.outcome;) {
-    const forced = battle.forcedSwitch || Boolean(battle.askSwitch); // a free step
-    if (!forced) {
-      if (!devMode && !(Number(api?.points?.balance?.()) >= 1)) return { reason: 'budget', res };
-      if (turns >= maxTurns) return { reason: 'max_turns', res };
-      turns += 1;
-    }
-    const step = playTurn(db, rs, battle, devMode);
-    if (step.events?.[0]?.invalid) return { reason: 'stuck', res };
-    res = step;
-    if (!payTurn(rs, api, step.turnCost)) return { reason: 'budget', res };
-  }
-  return { reason: 'done', res };
-}
-
 /** Battles of their own that are still plain wild Pokémon: the waterside of a town, a patch of the Poké Radar. */
-const WILD_SPECIALS = new Set(['wild', 'radar', 'rocket_trap']);
+const WILD_SPECIALS = new Set(['wild', 'radar', 'rocket_trap', 'story']);
 
 const BY_HAND = '이 승부는 직접 싸워 주세요';
 /** The one who waits at the end of everything (`boss.again: 'daily'`), the first time and every day after. */
 const isLastBoss = (stage, trainer) => stage?.boss?.again === 'daily' && (!trainer || trainer.id === stage.boss.id);
 
-/** Why a battle must be fought by hand although speed mode is on ('' = it may be skipped). */
+/** Why speed mode leaves this battle to the player ('' = it plays the turns itself). */
 export function speedHoldReason(db, rs, battle) {
   if (battle.special && !WILD_SPECIALS.has(battle.special.kind)) return BY_HAND;
   if (battle.kind === 'boss' && battle.enemyTrainer && isLastBoss(getStage(db, battle.stageId, rs), battle.enemyTrainer)) return BY_HAND;
@@ -388,60 +412,85 @@ export function speedHoldReason(db, rs, battle) {
   return '';
 }
 
+/** The answer speed mode gives by itself: the first one the story goes on with. null = it decides something (`set`), so the player answers. */
+function autoChoice(line) {
+  const goesOn = line.choices.filter((c) => typeof c === 'string' || !(c?.retry || c?.back));
+  return goesOn.length && !goesOn.some((c) => c?.set) ? goesOn[0] : null;
+}
+
 /**
- * What the story asks of the player right now ('' = nothing). Speed mode shortens battles only: lines, questions,
- * places to visit and the starter are always the player's own.
+ * What only the player can settle right now ('' = nothing). Speed mode reads the lines, walks and enters places by itself;
+ * a name, the partner and an answer that decides something for good are always the player's own.
  */
 export function storyHoldReason(db, rs) {
   if (rs.activeBattle && !rs.activeBattle.outcome) return '';
   const { phase, lines, current, waiting } = getStageProgressSummary(db, rs);
   if (waiting) return 'errand';
-  if (phase === 'dialogue' || phase === 'afterDialogue') return lines[current].ask ? 'need_answer' : 'story';
-  return phase === 'visit' ? 'visit' : phase === 'starter' ? 'need_starter' : '';
+  if (lines?.[current]?.ask) return 'need_answer';
+  if (lines?.[current]?.choices?.length && !autoChoice(lines[current])) return 'need_choice';
+  return phase === 'starter' ? 'need_starter' : '';
+}
+
+/** Reads on to the next battle, question or place. What the story handed over on the way, or null when it stands still. */
+function readOn(db, rs, world) {
+  const { lines, current } = getStageProgressSummary(db, rs);
+  const line = lines[current];
+  if (!line.choices?.length) {
+    const res = skipCurrentDialogues(db, rs);
+    return res.ok ? res : null;
+  }
+  if (line.healParty === true) healParty(rs);
+  settleChoice(db, rs, autoChoice(line));
+  const res = advanceStage(db, rs, null, { world });
+  return res.ok ? res : null;
 }
 
 /**
- * Plays on automatically until the budget runs out, the party is wiped out, a starter must be
- * picked, or the story ends. Mutates `regionState` only.
+ * Plays on by itself: one study point is one battle turn (or one rest at the Pokémon Center), and everything between two
+ * of them — lines, walks, the next opponent stepping up — is passed at once. So a run ends where the next point is asked for.
+ * Mutates `regionState` only.
  *
  * `budget`: most study points this run may spend (null = whole balance). In dev mode nothing is
  * spent and the budget counts battle turns instead.
- * `reason`: 'budget' | 'max_turns' | 'whiteout' | 'need_starter' | 'need_answer' | 'story' | 'visit' | 'errand' | 'story_complete' | 'no_party' | 'legendary' | 'by_hand' | 'stuck'
+ * `onTurn(battle, res, before)`: awaited after each turn, before anything follows from it (the screen plays it).
+ * `onSpecialEnd(battle, res)`: a battle with a `special` is over; what its feature makes of it.
+ * `reason`: 'budget' | 'max_turns' | 'need_starter' | 'need_answer' | 'need_choice' | 'errand' | 'hall_of_fame' | 'side_place' | 'story_complete' | 'no_party' | 'legendary' | 'by_hand' | 'evolution' | 'stuck'
  * A cleared place is left through its unlocked story gate (`world` option or `db.world`); repel expiry
  * prompts are ignored, and the Day Care / party eggs advance one tick per battle turn (`hatched`).
- * Totals: `wins` (catches included, they clear the encounter too), `caught`, `heals`, `stagesCleared`,
- * `pointsSpent`, `bought`. `spent` and `centerHeals` are the older names of `pointsSpent` and `heals`.
+ * Totals: `wins` (catches included, they clear the encounter too), `caught`, `heals`, `losses`, `stagesCleared`,
+ * `pointsSpent`, `bought`. `unlocks` = what the story handed over, in order.
  */
-export async function runSpeedMode(db, regionState, api, { budget = null, devMode = false, maxTurns = 200, world = null } = {}) {
+export async function runSpeedMode(db, regionState, api, { budget = null, devMode = false, maxTurns = 200, world = null, onTurn = null, onSpecialEnd = null } = {}) {
   const rs = regionState;
   const dev = devMode === true;
   const balance = () => Math.max(0, Math.floor(Number(api?.points?.balance?.()) || 0));
   const limit = budget == null ? Infinity : Math.max(0, Math.floor(Number(budget) || 0));
-  const centerCost = db?.rules?.pointCosts?.pokemonCenter ?? 5;
+  const centerCost = db?.rules?.pointCosts?.pokemonCenter ?? 1;
   const out = {
     ok: true,
     reason: 'stuck',
-    spent: 0,
+    holdKo: '',
     turns: 0,
     wins: 0,
+    losses: 0,
     caught: 0,
     heals: 0,
     stagesCleared: 0,
     pointsSpent: 0,
     bought: 0,
-    centerHeals: 0,
     evolved: [],
     learned: [],
     hatched: [],
-    gatesUsed: 0,
-    badges: [],
-    gifts: [],
+    unlocks: [],
+    paidKo: '',
+    trainKo: '',
     hallOfFame: false,
-    locationKo: '',
+    fromStageId: rs.stageId,
     stageId: null,
+    locationKo: '',
     progressed: false,
   };
-  const pointsLeft = () => (dev ? limit - out.turns : Math.min(limit - out.spent, balance()));
+  const pointsLeft = () => (dev ? limit - out.turns : Math.min(limit - out.pointsSpent, balance()));
   const makeMon = (key, level, opts) => createMon(db, key, level, opts);
   const tickDaycare = (ticks) => {
     if (dev) return;
@@ -449,47 +498,37 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     for (const mon of res.hatched || []) out.hatched.push({ uid: mon.uid, key: mon.key, nameKo: mon.nickname });
   };
   const walled = (stage) => ((world || db.world)?.gates?.[placeOf(world || db.world, stage.id)] || []).length > 0;
+  /** Writes down what a step of the story brought. */
+  const note = (res) => {
+    out.progressed = true;
+    const got = res.unlocked || (res.earlyRewards?.length ? { rewards: res.earlyRewards } : null);
+    if (!got) return;
+    out.unlocks.push(got);
+    if (got.hallOfFame) out.hallOfFame = true;
+  };
   /** Finished place: walk through the exit toward the next story place, one neighbour at a time. */
   const leavePlace = (stage) => {
-    const gate = getStageGates(db, world, rs, stage.id, dev).find((g) => g.isStoryNext && g.unlocked);
+    const gate = nextStoryHop(db, world, rs, stage.id, dev)?.gate;
     // The Battle Zone roads are the player's own to explore.
-    if (!gate || stage.battleZone || getStage(db, gate.to).battleZone) return false;
-    if (!travelThroughGate(db, world, rs, gate.to, dev).ok) return false;
-    out.gatesUsed += 1;
-    out.progressed = true;
-    return true;
+    if (!gate?.unlocked || stage.battleZone || getStage(db, gate.to).battleZone) return false;
+    const res = travelThroughGate(db, world, rs, gate.to, dev);
+    if (res.ok) note(res);
+    return res.ok;
   };
-
   const advance = (won = null) => {
     const doneBefore = rs.completedStages.length;
     const res = settleBattleWin(db, rs, won, { world });
-    if (res.unlocked?.badge) out.badges.push(res.unlocked.badge.nameKo || res.unlocked.badge.id);
-    if (res.unlocked?.hallOfFame) out.hallOfFame = true;
-    for (const gift of res.unlocked?.gifts || []) out.gifts.push(gift.msg);
     if (rs.completedStages.length > doneBefore) out.stagesCleared += 1;
-    if (res.ok) out.progressed = true;
+    if (res.ok) note(res);
     return res.ok;
   };
-  const heal = async (whiteout) => {
-    // A wipe-out never spends past this run's budget: without 5 P left it is the free emergency heal.
-    const wallet = !dev && pointsLeft() < centerCost ? { points: { spend: () => false } } : api;
-    const res = await usePokemonCenter(db, rs, wallet, { whiteout, devMode: dev });
-    if (!res.ok) return false;
-    out.spent += res.cost || 0;
-    out.centerHeals += 1;
-    out.progressed = true;
-    return true;
-  };
 
-  // Free steps (towns, gates) are finite; the cap only protects against broken data.
-  for (let guard = maxTurns * 4 + 4000; guard > 0; guard -= 1) {
+  // Free steps (lines, towns, gates) are finite; the cap only protects against broken data.
+  for (let guard = Math.min(maxTurns, 2000) * 4 + 4000; guard > 0; guard -= 1) {
     const battle = rs.activeBattle && !rs.activeBattle.outcome ? rs.activeBattle : null;
-    // A legendary that must be caught is left to the player: speed mode would only knock it out again and again.
-    const here = getStageProgressSummary(db, rs);
-    if (here.phase === 'wildBoss' && mustCatch(here.stage, rs)) { out.reason = 'legendary'; break; }
-    if (isLastBoss(here.stage, battle?.enemyTrainer) && (battle ? battle.kind === 'boss' : here.phase === 'boss')) { out.reason = 'by_hand'; break; }
-
     if (battle) {
+      out.holdKo = speedHoldReason(db, rs, battle);
+      if (out.holdKo) { out.reason = 'by_hand'; break; }
       const forced = battle.forcedSwitch || Boolean(battle.askSwitch); // a free step
       if (!forced) {
         if (pointsLeft() < 1) { out.reason = 'budget'; break; }
@@ -503,23 +542,31 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
         tickDaycare(1);
       }
       if (!payTurn(rs, api, res.turnCost)) { out.reason = 'budget'; break; }
-      out.spent += res.turnCost || 0;
+      out.pointsSpent += res.turnCost || 0;
+      if (onTurn) await onTurn(battle, res);
+      if (!res.outcome) continue;
       if (res.outcome === 'win' || res.outcome === 'caught') {
         out.wins += 1;
         if (res.outcome === 'caught') out.caught += 1;
         settleExpGains(db, rs, res.battle.expGains, out);
+        if (opponentOf(battle) && rs.speedTrain?.who === opponentOf(battle)) delete rs.speedTrain;
+      }
+      if (battle.special && onSpecialEnd && res.outcome !== 'lose') {
+        rs.activeBattle = null;
+        onSpecialEnd(battle, res);
+      } else if (res.outcome === 'win' || res.outcome === 'caught') {
         advance(res.battle);
-        if (out.evolutionChoices?.length) { out.reason = 'evolution'; break; }
+        if (out.hallOfFame) { out.reason = 'hall_of_fame'; break; }
       } else if (res.outcome === 'lose') {
         // Whiteout: free heal at the last visited Pokémon Center (0 P), the road keeps its progress.
         const loss = settleLoss(db, rs, battle, world);
-        if (loss.goesOn) continue;
-        out.paidKo = loss.paidKo;
-        out.centerHeals += 1;
-        out.progressed = true;
-        out.reason = 'whiteout';
-        break;
+        if (!loss.goesOn) {
+          out.losses += 1;
+          out.paidKo = loss.paidKo;
+          noteLoss(rs, battle);
+        }
       }
+      if (out.evolutionChoices?.length) { out.reason = 'evolution'; break; }
       continue;
     }
 
@@ -528,26 +575,54 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     const { stage, phase } = summary;
     if (!stage) { out.reason = 'story_complete'; break; }
 
+    // The lines come first: someone in them may look after the party.
+    const hold = storyHoldReason(db, rs);
+    if (hold) { out.reason = hold; break; }
+    if (summary.lines) {
+      const res = readOn(db, rs, world);
+      if (!res) break;
+      note(res);
+      if (out.hallOfFame) { out.reason = 'hall_of_fame'; break; }
+      continue;
+    }
+    if (phase === 'visit') {
+      if (!enterVisit(db, rs)) break;
+      out.progressed = true;
+      continue;
+    }
+
     const party = (rs.party || []).filter(isFighter);
     if (party.length > 0) {
-      if (!party.some((m) => m.hp > 0) && !summary.lines) {
+      if (!party.some((m) => m.hp > 0)) {
         // Reloaded on the whiteout screen: recover first (free, at the last Pokémon Center), then play on.
         whiteoutToCenter(db, rs, world);
-        out.centerHeals += 1;
         out.progressed = true;
         continue;
       }
-      const avg = party.reduce((sum, m) => sum + hpRatio(m), 0) / party.length;
-      const inTown = canUsePokemonCenter(db, rs, world);
-      if (inTown && (avg < CENTER_HP_RATIO || party.some((m) => !(m.hp > 0)))
-        && (dev || pointsLeft() >= centerCost) && await heal(false)) continue;
-      if (inTown && !dev) out.bought += buySupplies(db, rs);
+      if (canUsePokemonCenter(db, rs, world) && !dev) out.bought += buySupplies(db, rs);
+      if (needsRest(party) && !rs.leagueRun) {
+        // The walk to the Pokémon Center and back is passed like any other; the rest itself is this point's action.
+        if (!dev && pointsLeft() < centerCost) { out.reason = 'budget'; break; }
+        const res = await usePokemonCenter(db, rs, api, { devMode: dev });
+        if (!res.ok) { out.reason = 'budget'; break; }
+        out.pointsSpent += res.cost || 0;
+        out.heals += 1;
+        out.progressed = true;
+        continue;
+      }
     }
 
-    const hold = storyHoldReason(db, rs);
-    if (hold) { out.reason = hold; break; }
+    const ground = !dev && rs.speedTrain?.left > 0 && party.length ? trainingGround(db, rs) : null;
+    if (ground) {
+      rs.speedTrain.left -= 1;
+      const found = drawWild(db, ground, rs, { spotId: MAIN_SPOT });
+      out.trainKo = ground.locationKo || ground.nameKo;
+      if (found) createBattle(db, { ...wildBattleOpts(found, rs.stageId), regionState: rs });
+      continue;
+    }
+
     if (phase === 'town' && (dev || !summary.must.left)) {
-      advance();
+      if (!advance()) break;
       continue;
     }
     if (phase === 'complete') {
@@ -558,13 +633,14 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
       }
       if (!stage.nextStageId && !walled(stage)) { out.reason = 'story_complete'; break; }
       if (!advance()) break;
+      if (out.hallOfFame) { out.reason = 'hall_of_fame'; break; }
       continue;
     }
 
-    // Only battles are left from here on.
+    // Only battles are left from here on. The opponent steps up at once: the next point is for the first turn.
     if (party.length === 0) { out.reason = 'no_party'; break; }
-    if (pointsLeft() < 1) { out.reason = 'budget'; break; }
-    if (out.turns >= maxTurns) { out.reason = 'max_turns'; break; }
+    if (phase === 'wildBoss' && mustCatch(stage, rs)) { out.reason = 'legendary'; break; }
+    if (phase === 'boss' && isLastBoss(stage)) { out.reason = 'by_hand'; out.holdKo = BY_HAND; break; }
     const opts = nextBattleOptions(db, rs, summary);
     out.progressed = true;
     if (opts) {
@@ -581,9 +657,6 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
   const last = getStageProgressSummary(db, rs).stage;
   out.stageId = rs.stageId;
   out.locationKo = last?.locationKo || last?.nameKo || regionOf(db).nameKo;
-  out.heals = out.centerHeals;
-  out.pointsSpent = out.spent;
   out.ok = out.reason !== 'stuck';
-  out.summary = `${out.locationKo} · ${out.wins}번 이겼어요${out.caught ? ` · ${out.caught}마리 잡았어요` : ''} · ${out.spent} P 썼어요${out.reason === 'by_hand' ? ` · ${BY_HAND}` : ''}`;
   return out;
 }

@@ -72,7 +72,7 @@ test('질문: 묻기 전에는 이름이 나오지 않고, 건너뛰기·스피�
   expect(story.skipCurrentDialogues(db, rs)).toMatchObject({ ok: true, stoppedAtChoice: true });
   expect(rs.stageProgress.dialogueIdx).toBe(first);
   expect(story.advanceStage(db, rs).ok).toBe(false);
-  expect(await runSpeedMode(db, rs, { points: { balance: () => 50, spend: () => true } }, { world: db.world })).toMatchObject({ reason: 'need_answer', spent: 0 });
+  expect(await runSpeedMode(db, rs, { points: { balance: () => 50, spend: () => true } }, { world: db.world })).toMatchObject({ reason: 'need_answer', pointsSpent: 0 });
   story.answerStoryAsk(db, rs, 'female');
   expect(story.getAskDefault(rs, 'playerName')).toBe('빛나');
   story.answerStoryAsk(db, rs, '  {아주}아주아주아주긴이름입니다  ');
@@ -175,8 +175,9 @@ test('진 뒤의 돈: 트레이너에게만, 배지 수에 맞게, 가진 만큼
   // Speed mode loses by the same rule.
   const rs = at('ch02_route_203', { money: 5000, lastCenterStageId: 'ch02_jubilife', stageProgress: { rivalDone: true, wildNeed: 0 }, party: [createMon(db, '129', 5, { moves: ['splash'] })] });
   rs.party[0].hp = 1;
-  const run = await runSpeedMode(db, rs, { points: { balance: () => 500, spend: () => true } }, { world: db.world });
-  expect(run).toMatchObject({ reason: 'whiteout', paidKo: expect.stringMatching(/에게 \d+원을 건넸다…$/) });
+  let run = null;
+  for (let i = 0; i < 20 && !run?.losses; i += 1) run = await runSpeedMode(db, rs, { points: { balance: () => 500, spend: () => true } }, { budget: 1, world: db.world });
+  expect(run).toMatchObject({ losses: 1, paidKo: expect.stringMatching(/에게 \d+원을 건넸다…$/) });
   expect(rs.money).toBeLessThan(5000);
 });
 

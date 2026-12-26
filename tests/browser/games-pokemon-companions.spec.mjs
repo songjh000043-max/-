@@ -1,4 +1,4 @@
-/** The story is always read by the player: speed mode stops in front of it, and people who walk along are really there. */
+/** People who walk along are really there: they talk, heal the party between battles and say goodbye, read by hand or passed by speed mode. */
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
@@ -40,40 +40,24 @@ const read = (rs) => {
   return said;
 };
 
-test('스피드 모드: 어느 곳에서 떠나도 다음 곳의 첫 장면은 읽지 않은 채 남아 있다', async () => {
-  const missed = [];
-  let arrived = 0;
-  for (let i = 2; i < chain.length - 1; i += 1) {
-    const to = story.getStage(db, chain[i + 1]);
-    const rs = at(chain[i], {
-      completedStages: chain.slice(0, i + 1),
-      stageProgress: { dialogueIdx: 999, trainerIdx: 99, afterDialogueIdx: 999, bossDone: true, rivalDone: true, wildBossDone: true, rewardClaimed: true, wildSteps: 0 },
-    });
-    await runSpeedMode(db, rs, wallet(60), { world: w });
-    if (rs.stageId === to.id) arrived += 1;
-    const progress = rs.stageId === to.id ? rs.stageProgress : rs.stageProgressMemo?.[to.id];
-    if (to.dialogues.length && (rs.completedStages.includes(to.id) || progress?.dialogueIdx > 0)) missed.push(to.id);
-  }
-  expect(missed).toEqual([]);
-  expect(arrived).toBeGreaterThan(30);
-});
-
-test('스피드 모드: 이야기를 만나면 포인트를 남기고 멈추고, 읽고 나면 배틀만 이어서 한다', async () => {
+test('스피드 모드: 모미와 걷는 숲도 읽은 것과 똑같이 이어진다: 이길 때마다 회복해 주고, 마치면 헤어진다', async () => {
   const rs = at('ch04_eterna_forest');
-  const api = wallet(500);
-  expect(await runSpeedMode(db, rs, api, { world: w })).toMatchObject({ reason: 'story', spent: 0 });
-  expect(now(rs)).toMatchObject({ phase: 'dialogue', current: 0 });
-  read(rs);
-  const run = await runSpeedMode(db, rs, api, { world: w });
-  expect(run.reason).toBe('story');
-  expect(run.wins).toBeGreaterThan(0);
-  expect(api.points.balance()).toBe(500 - run.spent);
-  expect(now(rs)).toMatchObject({ scene: 'partner:1', current: 0 });
-  // A place to visit is the player's choice too.
-  const city = at('ch15_sunyshore_gym');
-  read(city);
-  expect(now(city).phase).toBe('visit');
-  expect((await runSpeedMode(db, city, api, { world: w })).reason).toBe('visit');
+  const stage = story.getStage(db, 'ch04_eterna_forest');
+  let healed = 0;
+  for (let i = 0; i < 400 && !rs.completedStages.includes(stage.id); i += 1) {
+    const idx = rs.stageProgress.trainerIdx || 0;
+    if (rs.party[0].hp > 0) rs.party[0].hp = Math.max(1, Math.round(rs.party[0].maxHp * 0.6)); // somebody is always a little hurt
+    const run = await runSpeedMode(db, rs, wallet(1), { budget: 1, world: w });
+    expect(run.reason).toBe('budget');
+    const after = rs.stageProgress.trainerIdx || 0;
+    if (rs.stageId === stage.id && after > idx && after > stage.partner.fromTrainer && after <= stage.partner.toTrainer + 1) {
+      healed += 1;
+      expect(rs.party.every((m) => m.hp === m.maxHp), `${after}`).toBe(true);
+    }
+  }
+  expect(rs.completedStages).toContain(stage.id);
+  expect(healed).toBeGreaterThan(1);
+  expect(story.getWalkingPartner(stage, rs)).toBeNull();
 });
 
 const walking = db.story.stages.filter((s) => s.partner);
@@ -209,10 +193,6 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     await expect(host).toContainText('정말 든든했어요');
     await expect(host).toContainText('모미가 포켓몬들을 모두 회복시켜 주었다!');
     expect((await region()).party[0].hp).toBeGreaterThan(1);
-    // Points earned in the middle of the talk wait for it.
-    await page.evaluate(() => window.__gain(1));
-    await expect(host).toContainText('이야기를 읽으면 이어서 싸워요');
-    expect(await page.evaluate(() => window.__points())).toBe(1);
     if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/partner-talk-${label}.png` });
     // A tap while the save is still being written is used up, so keep going until the talk is over.
     await expect.poll(async () => {
@@ -220,8 +200,11 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
       await page.keyboard.press('Enter');
       return false;
     }).toBe(true);
+    // A point earned on the road opens the next battle and is its first turn; nothing asks for a tap.
+    await page.evaluate(() => window.__gain(1));
     await expect.poll(() => page.evaluate(() => window.__points())).toBe(0);
-    // No points left: the road again, with Cheryl on it.
+    await expect.poll(async () => Boolean((await region()).activeBattle)).toBe(true);
+    // Speed mode off: the road again, with Cheryl on it.
     await page.evaluate(async () => {
       const save = window.__pkDebug.getState();
       save.speedMode = false;
@@ -293,7 +276,8 @@ test('화면: 모미의 회복과 선물은 그 자리에서만 말하고, 숲�
     window.__pkFastAnim = false;
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
     const { mount } = await import('/v2/games/pokemon/main.mjs');
-    await mount(document.querySelector('.game-host'), { isAdmin: false, toast() {}, points: { balance: () => 0, spend: () => false, onChange: () => () => {} } });
+    // Walking on to another place costs 1 P.
+    await mount(document.querySelector('.game-host'), { isAdmin: false, toast() {}, points: { balance: () => 50, spend: () => true, onChange: () => () => {} } });
   });
   const show = (rs) => page.evaluate(async (over) => {
     const s = window.__pkDebug.getState();

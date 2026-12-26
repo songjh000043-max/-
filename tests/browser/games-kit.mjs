@@ -63,6 +63,30 @@ export const patchState = (page, fn, arg) => page.evaluate(async ([body, value])
   await window.__pkDebug.setState(save);
 }, [String(fn), arg]);
 
+/** Wins the battle on screen by hand, in as few turns as there are foes: they are down to 1 HP and the first move always reaches them. */
+export async function winBattle(page) {
+  const fight = page.locator('.pk-cmd-fight');
+  await expect(fight).toBeEnabled({ timeout: 20000 });
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    const b = save.regions[save.currentRegion].activeBattle;
+    b.enemyHealItems = [];
+    for (const m of b.enemySide.team) Object.assign(m, { hp: 1, ability: null, heldItem: null, stats: { ...m.stats, spe: 1, spa: 1, atk: 1 } });
+    for (const m of b.playerSide.team) if (m.moves?.length) m.moves[0] = { slug: 'surf', pp: 15, maxPp: 15 };
+    await window.__pkDebug.setState(save);
+  });
+  const over = () => page.evaluate(() => { const s = window.__pkDebug.getState(); const b = s.regions[s.currentRegion].activeBattle; return !b || Boolean(b.outcome); });
+  await expect(async () => {
+    if (await over()) return;
+    // The same button keeps the Pokémon that is out when the next foe is announced.
+    if (await fight.isVisible()) await fight.click({ timeout: 1000 });
+    const move = page.locator('.pk-move-btn').first();
+    if (await move.isVisible()) await move.click({ timeout: 1000 });
+    await page.waitForTimeout(60);
+    expect(await over()).toBe(true);
+  }).toPass({ timeout: 30000, intervals: [50] });
+}
+
 /** Presses whatever comes next (a line, a battle, its result) until `done(region state)` with no window left open. */
 export async function playUntil(page, done) {
   let still = 0;

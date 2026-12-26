@@ -6,7 +6,7 @@ import { createMon, expForLevel, grantExpToParty } from '../../public/v2/games/p
 import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 
 const json = (name) => JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url)));
-const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world') };
+const db = { pokedex: json('pokedex'), moves: json('moves'), items: json('items'), abilities: json('abilities'), rules: json('rules'), story: json('sinnoh_story'), world: json('sinnoh_world'), region: { id: 'sinnoh' } };
 const ROAD = 'ch02_route_203';
 /** `near`: one point short of the next level. */
 const mon = (key, level, { near = false, ...more } = {}) => {
@@ -113,14 +113,14 @@ test('한 줄로 묶여도 배울 기술·진화는 포켓몬마다 남는다', 
 const LONG = '가나다라마바사아자차';
 const TRAINER = { titleKo: '반바지꼬마', nameKo: '용태', prizeMult: 4, party: [{ key: '113', level: 40 }] };
 
-/** The game on Route 203 with `party` ([key, level, near, nickname]): in a battle about to be won, or on the road in speed mode. */
-async function open(page, party, { size, speed = false, fast = true } = {}) {
+/** The game on Route 203 with `party` ([key, level, near, nickname]): in a battle about to be won. */
+async function open(page, party, { size, fast = true } = {}) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize(size || { width: 1280, height: 800 });
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
-  await page.evaluate(async ([party, speed, fast, trainer, road]) => {
+  await page.evaluate(async ([party, fast, trainer, road]) => {
     window.__pkFastAnim = fast;
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
     const { mount } = await import('/v2/games/pokemon/main.mjs');
@@ -135,7 +135,6 @@ async function open(page, party, { size, speed = false, fast = true } = {}) {
     const save = debug.getState();
     const ids = db.story.stages.map((s) => s.id);
     save.currentRegion = 'sinnoh';
-    save.speedMode = speed;
     const rs = save.regions.sinnoh;
     Object.assign(rs, {
       started: true, starterSlug: 'chimchar', starterKey: '390', money: 5000, badges: ['1'], stageId: road,
@@ -149,13 +148,10 @@ async function open(page, party, { size, speed = false, fast = true } = {}) {
       }),
     });
     const stage = db.story.stages.find((s) => s.id === road);
-    if (speed) for (const t of stage.trainers) t.party = structuredClone(trainer.party).map((p) => ({ ...p, level: 25 }));
-    else {
-      const battle = createBattle(db, { kind: 'trainer', enemyTrainer: trainer, regionState: rs, stageId: road, bg: stage.bg, enemyGround: stage.enemyGround, playerGround: stage.playerGround });
-      battle.playerSide.team[0].moves = [{ slug: 'swift', pp: 10, maxPp: 10 }];
-      Object.assign(battle.enemySide.team[0], { hp: 1, ability: null });
-      battle.enemySide.team[0].stats.spe = 1;
-    }
+    const battle = createBattle(db, { kind: 'trainer', enemyTrainer: trainer, regionState: rs, stageId: road, bg: stage.bg, enemyGround: stage.enemyGround, playerGround: stage.playerGround });
+    battle.playerSide.team[0].moves = [{ slug: 'swift', pp: 10, maxPp: 10 }];
+    Object.assign(battle.enemySide.team[0], { hp: 1, ability: null });
+    battle.enemySide.team[0].stats.spe = 1;
     await debug.setState(save);
     window.said = [];
     new MutationObserver(() => {
@@ -167,7 +163,7 @@ async function open(page, party, { size, speed = false, fast = true } = {}) {
       const rows = new Set([...range.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round(r.top / 6))).size;
       window.said.push({ text, rows, over: node.scrollWidth > node.clientWidth + 1 });
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
-  }, [party, speed, fast, TRAINER, ROAD]);
+  }, [party, fast, TRAINER, ROAD]);
   return errors;
 }
 const win = async (page) => {
@@ -209,18 +205,4 @@ test('배틀 뒤에 기술 배우기와 진화를 포켓몬마다 묻는다', as
   await evolve('렌트라');
   await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.party.map((m) => m.key))).toEqual(['392', '398', '405']);
   expect(errors).toEqual([]);
-});
-
-test('배틀 결과 창: 싸운 포켓몬은 한 줄씩, 나머지는 한 줄', async ({ page }) => {
-  for (const size of [{ width: 402, height: 874 }, { width: 1280, height: 800 }]) {
-    const errors = await open(page, SIX, { size, speed: true });
-    await page.locator('[data-pk-action="wild"][data-pk-opens="trainer"]').click();
-    const box = page.locator('[data-pk-modal="battle-result"]');
-    await expect(box.locator('[data-pk-result-exp]')).toHaveCount(2);
-    const bench = box.locator('[data-pk-result-exp="bench"]');
-    await expect(bench).toContainText(/나머지 포켓몬 5마리.*찌르버드 Lv\.39.*올랐다!.*\+\d+~\d+/);
-    expect(await box.evaluate((n) => [...n.querySelectorAll('.pk-btr-exp *')].filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth).map((e) => e.outerHTML))).toEqual([]);
-    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/exp-result-${size.width}.png` });
-    expect(errors).toEqual([]);
-  }
 });
