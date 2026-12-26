@@ -421,7 +421,7 @@ export function createSafariFeature(ctx) {
     },
     blocksSpeed: (rs) => (safariRunning(rs) ? '사파리 게임 중이에요' : ''),
   };
-  return areas ? { ...marsh, ...areaScreens({ ctx, enter, search, fish, goZone, askLeave, cmd, waterButtons, stepsText, atGate, unlimitedButton, ballsText, homeKo, hereKo, nameOf }) } : marsh;
+  return areas ? { ...marsh, ...areaScreens({ ctx, enter, search, fish, goZone, askLeave, cmd, stepsText, atGate, unlimitedButton, ballsText, homeKo, hereKo, nameOf }) } : marsh;
 }
 
 
@@ -528,10 +528,16 @@ ${root} .pk-sfa-count { align-self: center; display: grid; gap: 2px; min-width: 
 ${root} .pk-sfa-count > span { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 ${root} .pk-sfa-count strong { color: #fff; font-variant-numeric: tabular-nums; }
 ${root} .pk-sfa-count.is-caught { justify-items: end; }
+${root} .pk-controls-slot .pk-sfa-place { flex: none; min-width: 0; min-height: 40px; margin: 0 0 0 auto; padding: 2px 10px; font-size: 13px; white-space: nowrap; }
 ${root} .pk-sfa-cmds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 ${root} .pk-controls-slot .pk-sfa-cmds .pk-btn { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 44px; padding: 2px; font-size: 14px; white-space: nowrap; }
 ${root} .pk-sfa-cmds .pk-btn[aria-disabled="true"] { background: #a8b4bc; color: #303c44; }
 ${root} .pk-sfa-cmds .pk-btn > svg { flex: none; width: 12px; height: 12px; }
+/* 320px: the lock beside 파도타기 takes the room of a letter */
+@container pk-ctrl (max-width: 340px) {
+  ${root} .pk-sfa-cmds { gap: 4px; }
+  ${root} .pk-controls-slot .pk-sfa-cmds .pk-btn { font-size: 13px; }
+}
 @container pk-modal (max-width: 420px) {
   ${root} .pk-sfa-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   ${root} .pk-sfa-blocks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -541,7 +547,7 @@ ${root} .pk-sfa-cmds .pk-btn > svg { flex: none; width: 12px; height: 12px; }
 }
 
 /** The members of the feature that differ in a zone of areas. */
-function areaScreens({ ctx, enter, search, fish, goZone, askLeave, cmd, waterButtons, stepsText, atGate, unlimitedButton, ballsText, homeKo, hereKo, nameOf }) {
+function areaScreens({ ctx, enter, search, fish, goZone, askLeave, cmd, stepsText, atGate, unlimitedButton, ballsText, homeKo, hereKo, nameOf }) {
   ensureAreaStyles();
   const { db } = ctx;
   const read = () => loadSafariAreas(db);
@@ -729,10 +735,8 @@ function areaScreens({ ctx, enter, search, fish, goZone, askLeave, cmd, waterBut
     return task ? `바오바의 시험 · ${task.areaId ? `${area(task.areaId)?.longKo}에서 ` : ''}${withJosa(nameOf(task.key), '을', '를')} 잡으세요` : '';
   }
 
-  /** The map with the ways from here, what is left in its corners, and one row of commands: four rows of a phone at most. */
-  function fixedControls(rs) {
-    const s = rs.safari;
-    const over = Boolean(safariOver(rs));
+  /** The commands of an area in one row. */
+  function commandRow(rs, over) {
     const spots = safariSpots(rs);
     const go = (id, label, onClick, lockKo = '') => el('button', {
       type: 'button', className: `pk-btn ${id === 'search' ? 'pk-cmd-fight' : ''}`.trim(), disabled: over && id !== 'leave',
@@ -740,6 +744,18 @@ function areaScreens({ ctx, enter, search, fish, goZone, askLeave, cmd, waterBut
       dataset: id === 'surf' || id === 'fish' ? { pkSafariSpot: id } : { pkSafari: id },
       onClick: lockKo ? () => ctx.toast(lockKo) : onClick,
     }, [lockKo ? createLockSvg() : null, el('span', { text: label })]);
+    return el('div', { className: 'pk-sfa-cmds', role: 'group', 'aria-label': '사파리 게임' }, [
+      go('search', '풀숲', () => search()),
+      go('surf', '파도타기', () => search('surf'), spots.some((x) => x.id === 'surf') ? '' : '파도타기를 배우면 할 수 있어요'),
+      go('fish', '낚시', fish, spots.some((x) => x.item) ? '' : '낚싯대가 있으면 할 수 있어요'),
+      go('leave', '퇴장', askLeave),
+    ]);
+  }
+
+  /** The map with the ways from here, what is left in its corners, and one row of commands: four rows of a phone at most. */
+  function fixedControls(rs) {
+    const s = rs.safari;
+    const over = Boolean(safariOver(rs));
     return el('div', { className: 'pk-ctrl-panel pk-sfr' }, [
       el('div', { className: 'pk-sfa-map is-fixed', role: 'group', 'aria-label': '에리어 이동' }, [
         el('div', { className: 'pk-sfa-count', style: { gridArea: '1 / 1' } }, [
@@ -756,12 +772,7 @@ function areaScreens({ ctx, enter, search, fish, goZone, askLeave, cmd, waterBut
         }),
         s.caughtKeys.length ? el('div', { className: 'pk-sfa-count is-caught', style: { gridArea: '1 / 3' } }, [el('span', {}, ['잡음 ', el('strong', { text: `${s.caughtKeys.length}마리` })])]) : null,
       ]),
-      el('div', { className: 'pk-sfa-cmds', role: 'group', 'aria-label': '사파리 게임' }, [
-        go('search', '풀숲', () => search()),
-        go('surf', '파도타기', () => search('surf'), spots.some((x) => x.id === 'surf') ? '' : '파도타기를 배우면 할 수 있어요'),
-        go('fish', '낚시', fish, spots.some((x) => x.item) ? '' : '낚싯대가 있으면 할 수 있어요'),
-        go('leave', '퇴장', askLeave),
-      ]),
+      commandRow(rs, over),
       ctx.devOn() ? el('div', { className: 'pk-dev-row pk-sfr-dev' }, [unlimitedButton(() => ctx.renderCurrentView({ instant: true }))]) : null,
     ]);
   }
@@ -770,27 +781,24 @@ function areaScreens({ ctx, enter, search, fish, goZone, askLeave, cmd, waterBut
     if (fixedAreas(db)) return fixedControls(rs);
     const s = rs.safari;
     const over = Boolean(safariOver(rs));
+    const blocks = canPlaceBlocks(rs);
     return el('div', { className: 'pk-ctrl-panel pk-sfr' }, [
       el('div', { className: 'pk-sfr-stat' }, [
         el('span', { dataset: { pkSafariBalls: s.balls } }, [el('i', { className: 'pk-sfr-ball', 'aria-hidden': 'true' }), '사파리볼 ', el('strong', { text: ballsText(rs) })]),
-        s.caughtKeys.length ? el('span', { className: 'pk-sfr-caught' }, ['잡은 포켓몬 ', el('strong', { text: `${s.caughtKeys.length}` })]) : null,
+        s.caughtKeys.length ? el('span', { className: blocks ? '' : 'pk-sfr-caught' }, [blocks ? '잡음 ' : '잡은 포켓몬 ', el('strong', { text: `${s.caughtKeys.length}${blocks ? '마리' : ''}` })]) : null,
+        blocks ? el('button', { type: 'button', className: 'pk-btn pk-sfa-place', dataset: { pkSafari: 'blocks' }, onClick: () => { if (!ctx.isBusy()) openBlocks(); } }, ['블록 놓기']) : null,
       ]),
       el('div', { className: 'pk-sfa-map', role: 'group', 'aria-label': '에리어 이동' }, s.layout.map((id, i) => el('button', {
         type: 'button', className: `pk-btn ${i + 1 === s.zone ? 'is-active' : ''}`, disabled: over, 'aria-pressed': String(i + 1 === s.zone), dataset: { pkSafariCell: i, pkSafariZone: id }, onClick: () => goZone(i + 1),
       }, [area(id).nameKo]))),
-      cmd('search', '풀숲을 조사한다', '반드시 만나요', () => search(), 'pk-cmd-fight pk-btn-wide', over),
-      waterButtons(rs, over, '물에서 찾기'),
-      el('div', { className: `pk-ctrl-grid-2 ${canPlaceBlocks(rs) ? '' : 'is-single'}`.trim() }, [
-        canPlaceBlocks(rs) ? cmd('blocks', '블록 놓기', '이 에리어를 꾸며요', () => { if (!ctx.isBusy()) openBlocks(); }) : null,
-        cmd('leave', '퇴장', homeKo(), askLeave),
-      ]),
+      commandRow(rs, over),
       ctx.devOn() ? el('div', { className: 'pk-dev-row pk-sfr-dev' }, [unlimitedButton(() => ctx.renderCurrentView({ instant: true }))]) : null,
     ]);
   }
 
   return {
     open: openDesk,
-    quick: (rs) => (atGate(rs) ? [{ id: 'safari', label: '사파리 게임', sub: `입장료 ${formatMoney(SAFARI_FEE)}` }] : []),
+    quick: (rs) => (atGate(rs) ? [{ id: 'safari', label: '사파리 게임', sub: `입장료 ${formatMoney(safariAreas(db)?.rules.fee ?? SAFARI_FEE)}` }] : []),
     locationKo: (rs) => (safariRunning(rs) ? hereKo(rs) : ''),
     guideKo: (rs) => {
       if (!safariRunning(rs)) return '';

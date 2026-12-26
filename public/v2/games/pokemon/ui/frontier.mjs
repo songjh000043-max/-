@@ -17,6 +17,7 @@ const COUNTERS = {
   move_tutor: { tab: 'tutor', label: '기술가르침', sub: 'BP로 배우기' },
 };
 const TABS = [['run', '도전'], ['records', '기록'], ['shop', 'BP 교환소'], ['tutor', '기술가르침']];
+const bpKo = (n) => `${Number(n || 0).toLocaleString('ko-KR')} BP`;
 const R = '.game-host[data-game="pokemon"]';
 
 const CSS = `
@@ -42,6 +43,7 @@ ${R} .pk-fr-card img { image-rendering: pixelated; }
 ${R} .pk-fr-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 ${R} .pk-fr-text > strong { font-size: 14px; overflow-wrap: anywhere; }
 ${R} .pk-fr-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+${R} .pk-fr-mon-types { display: inline-flex; flex: none; gap: 4px; }
 ${R} .pk-fr-small { font-size: 12px; color: var(--muted); line-height: 1.45; word-break: keep-all; }
 ${R} .pk-fr-no {
   display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: var(--surface);
@@ -287,7 +289,7 @@ export function createFrontierFeature(ctx) {
   }
 
   function head() {
-    modal.bp.textContent = `${frontier().bp} BP`;
+    modal.bp.textContent = bpKo(frontier().bp);
     modal.bp.dataset.frBp = frontier().bp;
     return [el('div', { className: 'pk-fr-head' }, [el('div', { className: 'pk-tabs', role: 'tablist' }, TABS.map(([id, label]) => el('button', {
       type: 'button', className: `pk-tab ${ui.tab === id ? 'is-active' : ''}`, role: 'tab', 'aria-selected': String(ui.tab === id),
@@ -350,7 +352,7 @@ export function createFrontierFeature(ctx) {
         small('혼자서도, 파트너와 둘이서도 끝없이 이어지는 승부'),
         el('span', { className: 'pk-fr-stats' }, [
           stat('현재 연승', `${f.streaks.tower}연승`), stat('최고 기록', `${f.best.tower}연승`),
-          stat('기념프린트', printMedal(f.prints.tower)), stat('가진 BP', `${f.bp} BP`),
+          stat('기념프린트', printMedal(f.prints.tower)), stat('가진 BP', bpKo(f.bp)),
         ]),
       ]),
     ]);
@@ -400,7 +402,7 @@ export function createFrontierFeature(ctx) {
     const rs = ctx.rs();
     const pane = shopPane({
       label: 'BP로 바꿀 물건',
-      price: (n) => `${n} BP`,
+      price: bpKo,
       single: true,
       verb: '바꾼다',
       short: 'BP가 모자라요',
@@ -413,7 +415,7 @@ export function createFrontierFeature(ctx) {
         }
         save();
         ctx.updateHeader();
-        modal.bp.textContent = `${frontier().bp} BP`;
+        modal.bp.textContent = bpKo(frontier().bp);
         modal.bp.dataset.frBp = frontier().bp;
         notice(`${withJosa(res.nameKo, '을', '를')} 받았어요!`);
         pane.sync();
@@ -452,7 +454,7 @@ export function createFrontierFeature(ctx) {
           order ? el('span', { className: 'pk-fr-no', text: order }) : null,
           el('strong', {}, [monName(db, mon), shinyStar(mon)]),
           el('span', { className: 'pk-fr-small', text: `Lv.${mon.level}` }),
-          ...types.map((t) => ptType(db, t)),
+          types.length ? el('span', { className: 'pk-fr-mon-types' }, types.map((t) => ptType(db, t))) : null,
           mon.status ? el('span', { className: 'pk-pill pk-pill-bad', text: STATUS_LABELS[mon.status] || mon.status }) : null,
         ]),
         hp ? hpBar(mon) : null,
@@ -700,7 +702,7 @@ export function createFrontierFeature(ctx) {
   }
 
   /** Too few CP: the price on the button says it already. `reason` = the words, or `{ code, reason }`. */
-  const shortOfCp = (reason) => reason?.code === 'NO_CP' || /부족|CP가 모자라/.test(reason?.reason ?? reason ?? '');
+  const shortOfCp = (reason) => reason?.code === 'NO_CP' || /CP가 모자라/.test(reason?.reason ?? reason ?? '');
 
   function castlePanel(run) {
     const rs = ctx.rs();

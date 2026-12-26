@@ -34,7 +34,7 @@ const STRUGGLE_MOVE = {
   priority: 0,
   critRatio: 1,
   alwaysCrit: false,
-  recoil: [1, 4],
+  recoil: null,
   drain: null,
   heal: null,
   multihit: null,
@@ -284,8 +284,9 @@ export function monTypes(db, battle, sideName) {
   const mon = getActive(battle, sideName);
   if (multitype(mon)) return [db.items?.[mon.heldItem]?.numbers?.arceus_type || 'normal'];
   const side = getSide(battle, sideName);
-  if (Array.isArray(side?.volatile?.typeOverride) && side.volatile.typeOverride.length) return side.volatile.typeOverride;
-  return getSpecies(db, getActive(battle, sideName)?.key)?.types || [];
+  const types = Array.isArray(side?.volatile?.typeOverride) && side.volatile.typeOverride.length ? side.volatile.typeOverride : getSpecies(db, mon?.key)?.types || [];
+  if (!side?.volatile?.roosted || !types.includes('flying')) return types;
+  return types.length > 1 ? types.filter((t) => t !== 'flying') : ['normal'];
 }
 
 /** Old saves: fills the side fields added later (hazards, safeguard, new volatiles). */
@@ -436,7 +437,7 @@ function applyStatStage(battle, sideName, stat, delta, events, isEnemyAction = f
       pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 능력은 보호받고 있어서 떨어지지 않았다!` });
       return false;
     }
-    if ((stat === 'atk' && mon.ability === 'hyper-cutter') || (stat === 'acc' && (mon.ability === 'keen-eye' || mon.ability === 'illuminate'))) {
+    if (!ignoresAbility(foe) && ((stat === 'atk' && mon.ability === 'hyper-cutter') || (stat === 'acc' && (mon.ability === 'keen-eye' || mon.ability === 'illuminate')))) {
       pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 ${{ 'keen-eye': '날카로운눈으로', illuminate: '발광으로' }[mon.ability] || '괴력집게로'} 능력이 떨어지지 않았다!` });
       return false;
     }
@@ -444,7 +445,7 @@ function applyStatStage(battle, sideName, stat, delta, events, isEnemyAction = f
       pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 부풀린가슴으로 방어가 떨어지지 않았다!` });
       return false;
     }
-    if (mon.ability === 'clear-body' || mon.ability === 'white-smoke') {
+    if (!ignoresAbility(foe) && (mon.ability === 'clear-body' || mon.ability === 'white-smoke')) {
       pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 ${mon.ability === 'white-smoke' ? '하얀연기로' : '클리어바디로'} 능력이 떨어지지 않았다!` });
       return false;
     }
@@ -610,11 +611,23 @@ function rememberItem(mon, sideName) {
   if (sideName === 'player' && mon.battleOrigItem === undefined) mon.battleOrigItem = mon.heldItem ?? null;
 }
 
+/** A wild Pokémon got hold of `item`, which goes back to its owner after the battle: caught, it has its own again. */
+function borrowItem(battle, sideName, item) {
+  if (sideName !== 'enemy' || !item) return;
+  const mon = getActive(battle, 'enemy');
+  mon.borrowed ??= { own: mon.heldItem ?? null };
+  mon.borrowed.item = item;
+}
+
 /** `item` goes from the opponent to `sideName`. Only what the player takes from a wild Pokémon is kept for good. */
 function takeItem(battle, sideName, item) {
   const mon = getActive(battle, sideName);
   if (sideName !== 'player' || (battle.kind !== 'wild' && battle.kind !== 'wildBoss')) {
     rememberItem(mon, sideName);
+    borrowItem(battle, sideName, item);
+    mon.heldItem = item;
+  } else if (item && getActive(battle, 'enemy').borrowed?.item === item) {
+    rememberItem(mon, sideName); // stolen from our team and won back: in the hand until its owner has it again
     mon.heldItem = item;
   } else if (mon.battleOrigItem) {
     if (item) (battle.loot ??= []).push(item); // its own item comes back: the new one goes to the bag
@@ -836,6 +849,7 @@ function applySwitchInAbility(db, battle, sideName, events) {
       if (['inner-focus', 'oblivious', 'own-tempo', 'scrappy'].includes(opp?.ability)) break;
       if (opp && opp.hp > 0) {
         pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 특성 위협!` });
+        if (getSide(battle, oppName).volatile.substituteHp > 0) break;
         applyStatStage(battle, oppName, 'atk', -1, events, true);
         if (opp.ability === 'rattled') {
           sayAbility(db, battle, oppName, events);
@@ -1286,6 +1300,7 @@ export function computeDamage(db, battle, attSideName, move, opts = {}) {
   if (attacker.ability === 'reckless' && (move.recoil || CRASH_MOVES.has(move.slug)) && move.slug !== 'struggle') effectivePower = Math.floor(effectivePower * 1.2);
   if (attacker.ability === 'normalize' && moveType === 'normal' && move.slug !== 'struggle') effectivePower = Math.floor(effectivePower * 1.2);
   if (moveType === 'fire' && battle.waterSportTurns > 0) effectivePower = Math.floor(effectivePower / 3);
+  if (moveType === 'electric' && attSide.volatile.charged) effectivePower *= 2;
   if (moveType === 'electric' && battle.mudSportTurns > 0) effectivePower = Math.floor(effectivePower / 3);
   if (moveType === 'fire' && defensiveAbility === 'dry-skin') effectivePower = Math.floor(effectivePower * 1.25);
   if (moveType === 'fire' && defensiveAbility === 'heatproof') effectivePower = Math.floor(effectivePower / 2);
@@ -1701,7 +1716,7 @@ const minimizeHit = (battle, defSideName, move) => Boolean(getSide(battle, defSi
 
 /** Psychic Terrain: a Pokémon on the ground cannot be hit by a move that goes first. */
 function terrainGuards(db, battle, attSideName, move) {
-  const foe = !['self', 'allySide', 'all', 'allyTeam', 'adjacentAllyOrSelf', 'foeSide', 'adjacentAlly', 'allies'].includes(move.target);
+  const foe = !(move.slug === 'curse' && !monTypes(db, battle, attSideName).includes('ghost')) && !['self', 'allySide', 'all', 'allyTeam', 'adjacentAllyOrSelf', 'foeSide', 'adjacentAlly', 'allies'].includes(move.target);
   return foe && battle.terrain === 'psychic' && movePriority(db, battle, attSideName, move.slug) > 0 && isGrounded(db, battle, oppSideName(attSideName));
 }
 
@@ -2608,9 +2623,14 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
       const t = attacker.heldItem ?? null;
       const got = defender.heldItem ?? null;
       if (battle.kind !== 'wild' && battle.kind !== 'wildBoss') rememberItem(attacker, attSideName);
-      attacker.heldItem = null;
+      if (attSideName === 'player') attacker.heldItem = null;
       takeItem(battle, attSideName, got);
       rememberItem(defender, defSideName);
+      // Given away again what goes back to our team anyway: caught, the wild one keeps nothing of it.
+      const lent = defender.borrowed;
+      if (attSideName === 'player' && t && got !== lent?.item && (attacker.battleOrigItem === t || lent?.item === t)) {
+        defender.borrowed = { own: got ? null : lent?.own ?? null, item: t };
+      }
       defender.heldItem = t;
       pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 서로의 도구를 바꿔치기했다!` });
       return true;
@@ -2967,7 +2987,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
   }
 
   // Target is protected?
-  const targetsOpponent = !['self', 'allySide', 'all', 'allyTeam', 'adjacentAllyOrSelf', 'foeSide', 'adjacentAlly', 'allies'].includes(move.target);
+  const targetsOpponent = !(move.slug === 'curse' && !monTypes(db, battle, attSideName).includes('ghost')) && !['self', 'allySide', 'all', 'allyTeam', 'adjacentAllyOrSelf', 'foeSide', 'adjacentAlly', 'allies'].includes(move.target);
   if (SELF_KO_MOVES.has(move.slug) && (attacker.ability === 'damp' || (defender.ability === 'damp' && attacker.ability !== 'mold-breaker'))) {
     pushEvent(events, battle, { type: 'text', side: attSideName, text: `습기 때문에 ${withJosa(move.nameKo, '을', '를')} 쓸 수 없다!` });
     return;
@@ -3074,7 +3094,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
 
     // Heal moves
     if (move.slug === 'rest') {
-      if (attacker.hp >= attacker.maxHp || fieldPrevents(db, battle, attSideName, 'slp') || isStatusImmune(db, { ...attacker, status: null }, 'slp', monTypes(db, battle, attSideName))) {
+      if (attacker.hp >= attacker.maxHp || attacker.status === 'slp' || fieldPrevents(db, battle, attSideName, 'slp') || isStatusImmune(db, { ...attacker, status: null }, 'slp', monTypes(db, battle, attSideName))) {
         pushEvent(events, battle, { type: 'text', side: attSideName, text: '하지만 실패했다!' });
         return;
       }
@@ -3148,7 +3168,8 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
 
     // Self boosts
     if (move.selfBoosts || (move.boosts && ['self', 'allies'].includes(move.target))) {
-      const b = move.selfBoosts || move.boosts;
+      const b = move.slug === 'growth' && effectiveWeather(battle) === 'sun' ? { atk: 2, spa: 2 } : move.selfBoosts || move.boosts;
+      if (move.slug === 'charge') attSide.volatile.charged = true;
       for (const [stat, delta] of Object.entries(b)) {
         applyStatStage(battle, attSideName, stat, delta, events, false);
       }
@@ -3229,7 +3250,9 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
   }
 
   const hitBefore = attSide.volatile.hitsMade;
+  const spark = resolveMoveType(battle, move, db, attSideName) === 'electric';
   executeDamagingMove(db, battle, attSideName, move, events);
+  if (spark) attSide.volatile.charged = false;
   if (SELF_KO_MOVES.has(move.slug)) selfKnockOut(battle, attSideName, events);
 
   // Thrash / Outrage lock: 2–3 turns, then the user becomes confused.
@@ -3238,7 +3261,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
     const missed = hitBefore === attSide.volatile.hitsMade;
     if (attSide.volatile.lockedMove === move.slug && attSide.volatile.lockedTurns > 0) {
       attSide.volatile.lockedTurns -= 1;
-    } else if (!(rolling && missed)) {
+    } else if (!missed) {
       attSide.volatile.lockedMove = move.slug;
       attSide.volatile.lockedTurns = rolling ? 4 : move.slug === 'uproar' ? 2 : 1 + Math.floor(Math.random() * 2);
       if (move.slug === 'uproar') {
@@ -3246,6 +3269,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
         for (const sn of ['player', 'enemy']) if (getActive(battle, sn)?.status === 'slp') clearAilment(getActive(battle, sn), sn, battle, events);
       }
     }
+    if (!rolling && missed && !attSide.volatile.lockedMove) return;
     if (rolling) attSide.volatile.rollout = missed ? 0 : (attSide.volatile.rollout || 0) + 1;
     if (attSide.volatile.lockedTurns <= 0 || (rolling && missed)) {
       attSide.volatile.lockedMove = null;
@@ -3278,6 +3302,25 @@ function selfKnockOut(battle, sideName, events) {
   const lost = mon.hp;
   mon.hp = 0;
   pushEvent(events, battle, { type: 'damage', side: sideName, value: lost, hp: 0, maxHp: mon.maxHp });
+}
+
+/** Destiny Bond and Grudge of the one that was just knocked out. */
+function lastRevenge(battle, attSideName, move, events) {
+  const defSideName = oppSideName(attSideName);
+  const defSide = getSide(battle, defSideName);
+  const attacker = getActive(battle, attSideName);
+  const defender = getActive(battle, defSideName);
+  // Destiny Bond: the attacker goes down with the target.
+  if (defender.hp <= 0 && defSide.volatile.destinyBond && attacker.hp > 0 && !isDevPlayer(battle, attSideName)) {
+    pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} ${withJosa(monLabel(attacker, attSideName), '을', '를')} 길동무로 삼았다!` });
+    selfKnockOut(battle, attSideName, events);
+  }
+  // Grudge: the move that did it has no PP left.
+  const usedSlot = defender.hp <= 0 && defSide.volatile.grudge && attacker.moves.find((x) => x.slug === move.slug);
+  if (usedSlot && usedSlot.pp > 0 && !isDevPlayer(battle, attSideName)) {
+    usedSlot.pp = 0;
+    pushEvent(events, battle, { type: 'text', side: attSideName, text: `${monLabel(attacker, attSideName)}의 ${withJosa(move.nameKo, '은', '는')} 원념 때문에 PP가 0이 되었다!` });
+  }
 }
 
 function executeDamagingMove(db, battle, attSideName, move, events) {
@@ -3345,8 +3388,13 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
       return pushEvent(events, battle, { type: 'text', side: defSideName, text: '효과가 없는 것 같다…' });
     }
     attSide.volatile.lockOn = 0;
+    if (subBlocks(battle, attSideName, move)) {
+      defSide.volatile.substituteHp = 0;
+      return pushEvent(events, battle, { type: 'text', side: defSideName, text: `${monLabel(defender, defSideName)}의 대타는 사라져 버렸다…` });
+    }
     const dealt = dealDamageWithSurvival(battle, defSideName, defender.hp, events, { effectiveness: 1, crit: false, text: '일격필살!' });
     if (defSide.volatile.bide) defSide.volatile.bide.damage += dealt;
+    lastRevenge(battle, attSideName, move, events);
     if (defender.hp <= 0) gloat(db, battle, attSideName, events);
     return;
   }
@@ -3508,6 +3556,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
       if (activeItem(defender) === 'sticky-barb' && !attacker.heldItem && attacker.hp > 0 && !isDevPlayer(battle, attSideName)) {
         rememberItem(defender, defSideName);
         rememberItem(attacker, attSideName);
+        borrowItem(battle, attSideName, 'sticky-barb');
         attacker.heldItem = 'sticky-barb';
         loseItem(defender);
         pushEvent(events, battle, { type: 'text', side: attSideName, text: `${monLabel(attacker, attSideName)}에게 끈적끈적바늘이 옮겨붙었다!` });
@@ -3572,17 +3621,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
   }
   if (sheer) move = { ...move, secondaries: [] };
 
-  // Destiny Bond: the attacker goes down with the target.
-  if (defender.hp <= 0 && defSide.volatile.destinyBond && attacker.hp > 0 && !isDevPlayer(battle, attSideName)) {
-    pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} ${withJosa(monLabel(attacker, attSideName), '을', '를')} 길동무로 삼았다!` });
-    selfKnockOut(battle, attSideName, events);
-  }
-  // Grudge: the move that did it has no PP left.
-  const usedSlot = defender.hp <= 0 && defSide.volatile.grudge && attacker.moves.find((x) => x.slug === move.slug);
-  if (usedSlot && usedSlot.pp > 0 && !isDevPlayer(battle, attSideName)) {
-    usedSlot.pp = 0;
-    pushEvent(events, battle, { type: 'text', side: attSideName, text: `${monLabel(attacker, attSideName)}의 ${withJosa(move.nameKo, '은', '는')} 원념 때문에 PP가 0이 되었다!` });
-  }
+  lastRevenge(battle, attSideName, move, events);
 
   if (move.slug === 'final-gambit' && totalDamage > 0) selfKnockOut(battle, attSideName, events);
   if (move.slug === 'spit-up') {
@@ -3635,6 +3674,11 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
           text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 조개껍질방울로 체력을 회복했다!`,
         });
       }
+    }
+    if (move.slug === 'struggle' && attacker.hp > 0) {
+      dealDamageWithSurvival(battle, attSideName, Math.max(1, Math.floor(attacker.maxHp / 4)), events, {
+        directCost: true, ignoreSash: true, text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 반동으로 피해를 입었다!`,
+      });
     }
     // Recoil
     if (move.recoil && attacker.hp > 0 && attacker.ability !== 'rock-head') {
@@ -4017,7 +4061,7 @@ function pickUpCoins(battle, regionState, events) {
   const coins = Math.min(65535, battle.payDay * prizeTimes(battle, regionState));
   regionState.money = (regionState.money || 0) + coins;
   battle.coins = coins;
-  pushEvent(events, battle, { type: 'text', side: 'player', text: `${withJosa(regionState.playerName || '트레이너', '은', '는')} 흩어진 동전 ${coins.toLocaleString()}원을 주웠다!` });
+  pushEvent(events, battle, { type: 'text', side: 'player', text: `${withJosa(regionState.playerName || '트레이너', '은', '는')} 흩어진 동전 ${coins.toLocaleString('ko-KR')}원을 주웠다!` });
 }
 
 /** The trainer's next Pokémon takes the place of the fainted one. */
@@ -4093,7 +4137,7 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
       }
       pickUpCoins(battle, regionState, events);
       const foe = battle.enemyTrainer;
-      const prize = `상금 ${battle.prizeMoney.toLocaleString()}원을 받았다!`;
+      const prize = `상금 ${battle.prizeMoney.toLocaleString('ko-KR')}원을 받았다!`;
       pushEvent(events, battle, {
         type: 'win',
         value: battle.prizeMoney,
@@ -4111,7 +4155,7 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
     }
   }
 
-  if (pActive && pActive.hp <= 0) {
+  if (pActive && pActive.hp <= 0 && !battle.forcedSwitch) { // not twice: `endTurn` looks again after the one that fell
     // Ours fell in the same turn: no question, both sides replace.
     if (battle.askSwitch) {
       const { next } = battle.askSwitch;
@@ -4156,11 +4200,27 @@ function clearTurnVolatiles(battle) {
     v.spikyShield = false;
     v.flinch = false;
     v.endure = false;
+    v.roosted = false;
   }
 }
 
+/**
+ * Every paid turn ends here, also one in which ours fell: weather, poison and the counters go on, and only then is the next one asked for.
+ * What happens to the foe meanwhile counts (its last Pokémon may fall: the battle is won and nobody has to be picked).
+ */
+function endTurn(db, battle, regionState, events) {
+  if (battle.outcome) return;
+  const at = battle.forcedSwitch ? events.findLastIndex((e) => e.prompt) : -1;
+  const ask = at < 0 ? null : events.splice(at, 1)[0];
+  if (ask) battle.log.splice(battle.log.lastIndexOf(ask.text), 1);
+  runEndOfTurn(db, battle, events);
+  checkFaintsAndOutcome(db, battle, regionState, events);
+  if (battle.outcome) battle.forcedSwitch = false;
+  else if (ask) pushEvent(events, battle, ask);
+}
+
 function runEndOfTurn(db, battle, events) {
-  if (battle.outcome || battle.forcedSwitch) return;
+  if (battle.outcome) return;
 
   clearTurnVolatiles(battle);
 
@@ -4271,7 +4331,7 @@ function runEndOfTurn(db, battle, events) {
       });
     }
 
-    if (side.volatile.leechSeed) {
+    if (side.volatile.leechSeed && getActive(battle, oppSideName(sideName))?.hp > 0) { // nobody there to feed: nothing is drained
       const oppName = oppSideName(sideName);
       const opp = getActive(battle, oppName);
       const chip = Math.max(1, Math.floor(mon.maxHp / 8));
@@ -4437,6 +4497,8 @@ function runEndOfTurn(db, battle, events) {
     const other = getActive(battle, oppSideName(sn));
     if (mon?.ability !== 'pickup' || mon.hp <= 0 || mon.heldItem ||
         other?.consumedTurn !== battle.turn || !other.consumedItem) continue;
+    if (other.battleOrigItem === other.consumedItem) borrowItem(battle, sn, other.consumedItem);
+    if (other.borrowed?.item === other.consumedItem) rememberItem(mon, sn);
     mon.heldItem = other.consumedItem;
     delete other.consumedItem;
     pushEvent(events, battle, { type: 'text', side: sn,
@@ -5069,6 +5131,8 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
   if (caught) {
     const caughtMon = clone(target);
     restoreTemporaryChanges(caughtMon);
+    if (caughtMon.borrowed && caughtMon.heldItem === caughtMon.borrowed.item) caughtMon.heldItem = caughtMon.borrowed.own;
+    delete caughtMon.borrowed;
     delete caughtMon.magicRoom;
     delete caughtMon.consumedItem;
     delete caughtMon.consumedTurn;
@@ -5616,6 +5680,9 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       switchInMon(db, battle, 'player', idx, events, `${prevMon.nickname}, 돌아와! 가랏! ${nextMon.nickname}!`, { ability: false });
     }
     sendNextEnemy(db, battle, next, events);
+    // Both come in between two turns: the turn that begins now is a whole one for them (Speed Boost).
+    battle.enemySide.volatile.enteredTurn = battle.turn - 1;
+    if (nextMon) battle.playerSide.volatile.enteredTurn = battle.turn - 1;
     // Our newcomer's ability meets the new opponent, not the one that fell.
     if (nextMon) applySwitchInAbility(db, battle, 'player', events);
     checkFaintsAndOutcome(db, battle, regionState, events);
@@ -5643,6 +5710,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       clearTurnVolatiles(battle); // a faint ended the turn before `runEndOfTurn` could; after U-turn & co. it still goes on
     }
     switchInMon(db, battle, 'player', idx, events, `가랏! ${nextMon.nickname}!`, { pass: pivot?.pass });
+    if (!pivot) battle.playerSide.volatile.enteredTurn = battle.turn - 1;
     checkFaintsAndOutcome(db, battle, regionState, events);
     // U-turn & co. broke the turn off here: the foe still moves if it had not, then the turn ends as usual.
     if (pivot && !battle.outcome && !battle.forcedSwitch) {
@@ -5650,10 +5718,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
         runEnemyAction(db, battle, { ...pivot.foe, slot: getActive(battle, 'enemy').moves[pivot.foe.moveIdx] || null }, events);
         checkFaintsAndOutcome(db, battle, regionState, events);
       }
-      if (!battle.outcome && !battle.forcedSwitch) {
-        runEndOfTurn(db, battle, events);
-        checkFaintsAndOutcome(db, battle, regionState, events);
-      }
+      endTurn(db, battle, regionState, events);
     }
     if (pivot && !battle.outcome) battle.turn += 1;
     return finalizeResult(db, battle, events, battle.outcome, 0, regionState);
@@ -5714,10 +5779,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
 
     if (!ts.chased) runEnemyAction(db, battle, chooseEnemyAction(db, battle), events);
     checkFaintsAndOutcome(db, battle, regionState, events);
-    if (!battle.outcome && !battle.forcedSwitch) {
-      runEndOfTurn(db, battle, events);
-      checkFaintsAndOutcome(db, battle, regionState, events);
-    }
+    endTurn(db, battle, regionState, events);
     if (!battle.outcome) battle.turn += 1;
     return finalizeResult(db, battle, events, battle.outcome, turnPrice(db), regionState);
   }
@@ -5733,10 +5795,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       const enemyChoice = chooseEnemyAction(db, battle);
       runEnemyAction(db, battle, enemyChoice, events);
       checkFaintsAndOutcome(db, battle, regionState, events);
-      if (!battle.outcome && !battle.forcedSwitch) {
-        runEndOfTurn(db, battle, events);
-        checkFaintsAndOutcome(db, battle, regionState, events);
-      }
+      endTurn(db, battle, regionState, events);
       if (!battle.outcome) battle.turn += 1;
     }
     return finalizeResult(db, battle, events, battle.outcome, turnPrice(db), regionState);
@@ -5753,10 +5812,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       const enemyChoice = chooseEnemyAction(db, battle);
       runEnemyAction(db, battle, enemyChoice, events);
       checkFaintsAndOutcome(db, battle, regionState, events);
-      if (!battle.outcome && !battle.forcedSwitch) {
-        runEndOfTurn(db, battle, events);
-        checkFaintsAndOutcome(db, battle, regionState, events);
-      }
+      endTurn(db, battle, regionState, events);
       if (!battle.outcome) battle.turn += 1;
     }
     return finalizeResult(db, battle, events, battle.outcome, turnPrice(db), regionState);
@@ -5802,6 +5858,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
     }
 
     const enemyChoice = chooseEnemyAction(db, battle);
+    const eForced = forcedMoveOf(battle, 'enemy');
     const ts = turnState(battle);
     ts.choice.player = pSlug;
     ts.choice.enemy = enemyChoice.moveSlug || null;
@@ -5846,6 +5903,11 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
     const second = oppSideName(first);
     const runSide = (sideName) => {
       if (ts.chased === sideName) return;
+      // Encored before it moved: the move it picked gives way.
+      const v = getSide(battle, sideName).volatile;
+      const must = v.encore > 0 && v.encoreMove && sideName !== first && getActive(battle, sideName).moves.find((m) => m.slug === v.encoreMove && m.pp > 0);
+      if (must && sideName === 'player' && !pForced) [pSlug, pSlot] = [must.slug, must];
+      if (must && sideName === 'enemy' && enemyChoice.moveSlug && !eForced) Object.assign(enemyChoice, { moveSlug: must.slug, slot: must });
       if (sideName === 'player') executeMove(db, battle, 'player', pSlug, pSlot, events);
       else runEnemyAction(db, battle, enemyChoice, events);
     };
@@ -5877,10 +5939,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       }
     }
 
-    if (!battle.outcome && !battle.forcedSwitch) {
-      runEndOfTurn(db, battle, events);
-      checkFaintsAndOutcome(db, battle, regionState, events);
-    }
+    endTurn(db, battle, regionState, events);
     if (!battle.outcome) battle.turn += 1;
     return finalizeResult(db, battle, events, battle.outcome, turnPrice(db), regionState);
   }
@@ -5918,7 +5977,7 @@ export function devWinBattle(db, battle, regionState) {
     value: battle.prizeMoney,
     text:
       battle.prizeMoney > 0
-        ? `DEV 배틀 스킵! 상금 ${battle.prizeMoney.toLocaleString()}원을 받았다!`
+        ? `DEV 배틀 스킵! 상금 ${battle.prizeMoney.toLocaleString('ko-KR')}원을 받았다!`
         : 'DEV 배틀 스킵!',
   });
   return finalizeResult(db, battle, events, 'win', 0, regionState);

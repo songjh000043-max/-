@@ -673,12 +673,12 @@ test('묶은 상대가 물러나거나 쓰러지면 조이기와 도망 금지�
 });
 
 test('쓰러져서 끝난 턴의 방어·버티기·풀죽음은 다음 턴에 남지 않는다', () => {
-  // The needles take our last HP: the turn is over, although no end of turn was played.
+  // The needles take our last HP: the turn still comes to its end, which takes the guard down.
   const f = fight(['tackle'], ['spiky-shield'], { bench: true });
   f.a.hp = 1;
   f.move();
-  expect([f.a.hp, f.b.forcedSwitch, f.e.volatile.protect, f.e.volatile.spikyShield]).toEqual([0, true, true, true]);
-  Object.assign(f.e.volatile, { endure: true, flinch: true });
+  expect([f.a.hp, f.b.forcedSwitch, f.e.volatile.protect, f.e.volatile.spikyShield]).toEqual([0, true, false, false]);
+  Object.assign(f.e.volatile, { protect: true, spikyShield: true, endure: true, flinch: true });
   // A refused pick changes nothing.
   f.act({ type: 'switch', partyIdx: 0 });
   expect(f.e.volatile).toMatchObject({ protect: true, spikyShield: true, endure: true, flinch: true });
@@ -724,4 +724,174 @@ test('비장의무기: 나온 뒤에 다른 기술을 모두 써야 나가고, �
   const foe = fight(['splash'], ['last-resort', 'tackle'], { trainer: true, foes: [make('390', ['tackle'])] });
   expect(foe.move().events.find((x) => x.type === 'move' && x.side === 'enemy').value).toBe('tackle');
   expect(foe.est('last-resort', 'enemy')).toBeGreaterThan(foe.est('tackle', 'enemy'));
+});
+
+const lostBy = (m) => m.maxHp - m.hp;
+/** The move the player really made this turn. */
+const made = (res) => res.events.filter((e) => e.type === 'move' && e.side === 'player').map((e) => e.value).join();
+
+test('난동·역린·꽃잎댄스·소란피기는 무효이거나 빗나가면 붙잡히지 않고, 맞으면 예전처럼 이어진다', () => {
+  for (const [slug, foeKey] of [['outrage', '35'], ['thrash', '92'], ['petal-dance', '143'], ['uproar', '92']]) {
+    const f = fight([slug, 'splash'], ['splash'], { key: '149', foeKey });
+    if (slug === 'petal-dance') { f.p.stages.acc = -6; roll(0.95); }
+    f.d.hp = f.d.maxHp = 9999;
+    expect([made(f.move(0)), f.d.hp, f.p.volatile.lockedMove || null, f.p.volatile.confusion], slug).toEqual([slug, 9999, null, 0]);
+    expect(made(f.move(1)), slug).toBe('splash');
+    roll(0.5);
+  }
+  const hit = fight(['outrage', 'splash'], ['splash'], { key: '149' });
+  hit.d.hp = hit.d.maxHp = 9999;
+  expect([made(hit.move(0)), made(hit.move(1))]).toEqual(['outrage', 'outrage']);
+  for (let i = 0; i < 3 && hit.p.volatile.lockedMove; i += 1) hit.move(1);
+  expect([hit.p.volatile.lockedMove, hit.p.volatile.confusion > 0]).toEqual([null, true]);
+});
+
+test('야생이 가져간 내 도구는 잡아도 하나뿐이고, 야생이 처음 지닌 도구는 그대로 온다', () => {
+  /** What everybody holds, and the bag, after the wild one was caught. */
+  const after = (f) => {
+    f.rs.bag['master-ball'] = 1;
+    expect(f.act({ type: 'ball', itemSlug: 'master-ball' }).outcome).toBe('caught');
+    const held = f.rs.party.map((m) => m.heldItem);
+    for (const m of f.rs.party) expect(m).not.toHaveProperty('borrowed');
+    const bag = Object.entries(f.rs.bag).filter(([slug, n]) => n > 0 && !slug.endsWith('-ball')).flatMap(([slug, n]) => Array(n).fill(slug));
+    return [...held, ...bag];
+  };
+  const start = (moves, foe, { mine = 'leftovers', theirs = null, foeAbility = null, bench = false } = {}) => {
+    const f = fight(moves, foe, { bench });
+    for (const m of [f.a, f.d]) m.hp = m.maxHp = 999;
+    if (bench) f.p.team[1].heldItem = f.p.team[1].ability = null;
+    f.a.heldItem = mine;
+    f.d.heldItem = theirs;
+    f.d.ability = foeAbility;
+    return f;
+  };
+  const calm = (f) => { f.d.moves = make('143', ['splash']).moves; };
+  const cases = {
+    'Thief': [start(['splash'], ['thief']), [0], ['leftovers', null]],
+    'Trick for its own item': [start(['splash'], ['trick'], { theirs: 'oran-berry' }), [0], ['leftovers', 'oran-berry']],
+    'Trick with empty hands': [start(['splash'], ['trick']), [0], ['leftovers', null]],
+    'Pickpocket': [start(['tackle'], ['splash'], { foeAbility: 'pickpocket' }), [0], ['leftovers', null]],
+    'Sticky Barb': [start(['splash'], ['tackle'], { mine: 'sticky-barb' }), [0], ['sticky-barb', null]],
+    'Fling, then Pickup': [start(['fling'], ['splash'], { foeAbility: 'pickup' }), [0], ['leftovers', null]],
+    'my own Trick': [start(['trick'], ['splash'], { theirs: 'oran-berry' }), [0], ['oran-berry', 'leftovers']],
+  };
+  for (const [name, [f, turns, want]] of Object.entries(cases)) {
+    for (const i of turns) f.move(i);
+    expect(after(f), name).toEqual(want);
+  }
+  // Stolen, then won back with Thief: in the hand again, not one more in the bag.
+  const back = start(['splash', 'thief'], ['thief']);
+  back.move(0);
+  expect([back.a.heldItem, back.d.heldItem]).toEqual([null, 'leftovers']);
+  calm(back);
+  back.move(1);
+  expect([back.a.heldItem, back.d.heldItem, back.b.loot || []]).toEqual(['leftovers', null, []]);
+  expect(after(back)).toEqual(['leftovers', null]);
+  // Won back by another one of the team: it still goes to its owner.
+  const other = start(['splash'], ['thief'], { bench: true });
+  other.p.team[1].moves = make('390', ['thief']).moves;
+  other.move(0);
+  calm(other);
+  other.act({ type: 'switch', partyIdx: 1 });
+  other.move(0);
+  expect(other.p.team[1].heldItem).toBe('leftovers');
+  expect(after(other)).toEqual(['leftovers', null, null]);
+  // Swapped three times over.
+  const thrice = start(['splash', 'trick'], ['trick'], { theirs: 'oran-berry' });
+  thrice.move(0);
+  calm(thrice);
+  thrice.move(1);
+  expect([thrice.a.heldItem, thrice.d.heldItem]).toEqual(['leftovers', 'oran-berry']);
+  thrice.move(1);
+  expect(after(thrice).filter(Boolean).sort()).toEqual(['leftovers', 'oran-berry']);
+});
+
+test('일격필살은 대타출동을 먼저 깨고, 길동무와 원한은 일격필살에도 통한다', () => {
+  const sub = fight(['guillotine']);
+  sub.e.volatile.substituteHp = 50;
+  roll(0);
+  sub.move();
+  expect([sub.d.hp, sub.e.volatile.substituteHp]).toEqual([sub.d.maxHp, 0]);
+  const bond = fight(['guillotine'], ['splash'], { bench: true });
+  bond.e.volatile.destinyBond = true;
+  bond.move();
+  expect([bond.a.hp, bond.d.hp]).toEqual([0, 0]);
+  const grudge = fight(['guillotine']);
+  grudge.e.volatile.grudge = true;
+  grudge.move();
+  expect(grudge.a.moves[0].pp).toBe(0);
+});
+
+test('고스트가 아닌 포켓몬의 저주는 자신에게 쓰는 기술이다', () => {
+  const self = (ability, prepare) => {
+    const f = fight(['curse'], ['splash'], { foeKey: '197' });
+    f.a.ability = ability;
+    prepare(f);
+    f.move();
+    return [f.p.stages.atk, f.p.stages.def];
+  };
+  expect(self(null, (f) => { f.e.volatile.semiInvuln = 'sky'; f.e.volatile.charging = 'fly'; f.d.moves = make('143', ['fly']).moves; })).toEqual([1, 1]);
+  expect(self('prankster', () => {})).toEqual([1, 1]);
+  expect(self('prankster', (f) => { f.b.terrain = 'psychic'; f.b.terrainTurns = 5; })).toEqual([1, 1]);
+  // A Ghost's one aims at the foe, and misses it up in the sky.
+  const ghost = fight(['curse'], ['fly'], { key: '92' });
+  Object.assign(ghost.e.volatile, { semiInvuln: 'sky', charging: 'fly' });
+  ghost.move();
+  expect(Boolean(ghost.e.volatile.curse)).toBe(false);
+});
+
+test('먼저 앙코르를 받으면 그 턴부터 고른 기술 대신 앙코르 받은 기술이 나가고, PP도 거기서 준다', () => {
+  const f = fight(['tackle', 'growl'], ['encore'], { slow: true });
+  f.p.volatile.lastMove = 'tackle';
+  const [tackle, growl] = f.a.moves.map((m) => m.pp);
+  expect(made(f.move(1))).toBe('tackle');
+  expect(f.a.moves.map((m) => m.pp)).toEqual([tackle - 1, growl]);
+});
+
+test('틀깨기는 능력 하락을 막는 특성을 뚫고, 부풀린가슴은 원래대로 뚫는다', () => {
+  for (const [slug, ability, stat] of [['growl', 'clear-body', 'atk'], ['growl', 'white-smoke', 'atk'], ['growl', 'hyper-cutter', 'atk'],
+    ['sand-attack', 'keen-eye', 'acc'], ['sand-attack', 'illuminate', 'acc'], ['tail-whip', 'big-pecks', 'def']]) {
+    const drop = (mine) => {
+      const f = fight([slug]);
+      f.a.ability = mine;
+      f.d.ability = ability;
+      f.move();
+      return f.e.stages[stat];
+    };
+    expect([drop(null), drop('mold-breaker')], ability).toEqual([0, -1]);
+  }
+});
+
+test('우리 포켓몬이 쓰러진 턴에도 날씨·독·남은 턴이 끝까지 가고, 내보낼 포켓몬은 그 뒤에 묻는다', () => {
+  /** Ours falls to a Tackle; `foes` wait behind the poisoned opponent. */
+  const fall = (opts = {}, prepare = () => {}) => {
+    const f = fight(['splash'], ['tackle'], { slow: true, bench: true, trainer: true, ...opts });
+    f.a.hp = 1;
+    prepare(f);
+    return { f, res: f.move() };
+  };
+  const ask = (res) => res.events.flatMap((e, i) => (e.prompt ? [i - res.events.length] : []));
+  const sand = fall({}, (f) => {
+    Object.assign(f.d, { status: 'tox', toxCounter: 1 });
+    Object.assign(f.b, { weather: 'sand', weatherTurns: 3 });
+    f.e.screens.reflect = 3;
+  });
+  const { maxHp } = sand.f.d;
+  expect(lostBy(sand.f.d)).toBe(Math.floor(maxHp / 16) + Math.floor((maxHp * 2) / 16));
+  expect([sand.f.b.weatherTurns, sand.f.e.screens.reflect, sand.f.b.forcedSwitch, sand.f.b.turn]).toEqual([2, 2, true, 2]);
+  expect(ask(sand.res)).toEqual([-1]); // one question, and the last thing said
+  expect(sand.res.events.filter((e) => e.type === 'faint')).toHaveLength(1);
+  expect(sand.f.b.log.at(-1)).toBe(sand.res.events.at(-1).text);
+
+  const poisoned = (f) => Object.assign(f.d, { status: 'psn', hp: 1 });
+  const won = fall({}, poisoned);
+  expect([won.res.outcome, won.f.b.forcedSwitch, ask(won.res)]).toEqual(['win', false, []]);
+  const next = fall({ foes: [make('133', ['splash'])] }, poisoned);
+  expect([next.res.outcome, next.f.e.activeIdx, next.f.b.forcedSwitch, ask(next.res)]).toEqual([null, 1, true, [-1]]);
+  next.f.act({ type: 'switch', partyIdx: 1 });
+  expect([next.f.b.forcedSwitch, next.f.p.activeIdx]).toEqual([false, 1]);
+  expect(fall({ bench: false }, poisoned).res.outcome).toBe('lose');
+  // The one that planted the seeds is gone: they take nothing.
+  const seeds = fall({}, (f) => { f.e.volatile.leechSeed = true; });
+  expect(lostBy(seeds.f.d)).toBe(0);
 });

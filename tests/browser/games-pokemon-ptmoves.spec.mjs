@@ -495,3 +495,61 @@ test('턴 값: rules.json의 battleTurn을 따르고, 도망·쓰러진 뒤 교�
     expect(stepBattle(db, dev.b, { type: 'move', moveIdx: 0 }, dev.rs, { devMode: true }).turnCost).toBe(0);
   } finally { costs.battleTurn = battleTurn; }
 });
+
+test('발버둥은 특성과 상관없이 최대 HP의 1/4을 잃고, 다른 반동은 돌머리와 매직가드가 막는다', () => {
+  const cost = (ability, slug) => {
+    const f = fight([slug]);
+    f.d.hp = f.d.maxHp = 9999;
+    f.a.ability = ability;
+    if (slug === 'tackle') f.a.moves[0].pp = 0;
+    f.move();
+    return lost(f.a);
+  };
+  const quarter = Math.floor(fight(['tackle']).a.maxHp / 4);
+  for (const ability of [null, 'rock-head', 'magic-guard']) expect(cost(ability, 'tackle'), ability).toBe(quarter);
+  expect([cost(null, 'double-edge') > 0, cost('rock-head', 'double-edge'), cost('magic-guard', 'double-edge')]).toEqual([true, 0, 0]);
+});
+
+test('이미 자고 있으면 잠꼬대로 나온 잠자기는 실패한다', () => {
+  const f = fight(['sleep-talk', 'rest']);
+  Object.assign(f.a, { status: 'slp', sleepTurns: 3, hp: 5 });
+  roll(0.9);
+  expect(f.move().said).toContain('실패했다');
+  expect(f.a.hp).toBe(5);
+});
+
+test('날개쉬기를 쓴 턴에는 비행타입이 아니고, 다음 턴에는 다시 비행타입이다', () => {
+  const quake = (pure) => {
+    const f = fight(['roost', 'splash'], ['earthquake'], { key: '149' });
+    if (pure) f.p.volatile.typeOverride = ['flying'];
+    f.a.hp = 20;
+    const { hp } = f.a;
+    const healed = Math.min(f.a.maxHp, hp + Math.ceil(f.a.maxHp / 2));
+    f.move(0);
+    const hurt = f.a.hp < healed - 1;
+    const left = f.a.hp;
+    f.move(1);
+    return [hurt, f.a.hp === left, Boolean(f.p.volatile.roosted)];
+  };
+  expect(quake(false)).toEqual([true, true, false]); // Dragon / Flying
+  expect(quake(true)).toEqual([true, true, false]); // Flying alone counts as Normal
+});
+
+test('충전 다음의 전기타입 기술 한 번만 두 배이고, 성장은 맑은 날에 2랭크 오른다', () => {
+  const f = fight(['charge', 'thunderbolt', 'tackle']);
+  f.d.hp = f.d.maxHp = 9999;
+  const hit = (i) => { const { hp } = f.d; f.move(i); return hp - f.d.hp; };
+  const plain = hit(1);
+  f.move(0);
+  hit(2); // another type leaves the charge alone
+  const strong = hit(1);
+  ratio(strong, plain, 2);
+  expect(hit(1)).toBe(plain);
+  const grown = (weather) => {
+    const g = fight(['growth']);
+    if (weather) Object.assign(g.b, { weather, weatherTurns: 5 });
+    g.move();
+    return [g.p.stages.atk, g.p.stages.spa];
+  };
+  expect([grown(null), grown('sun'), grown('rain')]).toEqual([[1, 1], [2, 2], [1, 1]]);
+});

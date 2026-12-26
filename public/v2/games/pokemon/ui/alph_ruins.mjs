@@ -17,6 +17,7 @@ import { attachDrag } from './menu_kit.mjs';
 import { facAsk, facGot, facModal } from './pt_fac.mjs';
 import { ptButton, ptSay } from './pt_kit.mjs';
 import { facilityData } from './town_services.mjs';
+import { REST_FIRST_KO } from './wild.mjs';
 
 const RUINS = 'alph_ruins';
 const LAB = 'alph_lab';
@@ -103,7 +104,7 @@ export function createAlphRuinsFeature(ctx) {
     if (ctx.isBusy()) return;
     const rs = ctx.rs();
     if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) {
-      ctx.toast('싸울 수 있는 포켓몬이 없어요.');
+      ctx.toast(REST_FIRST_KO);
       return;
     }
     const opts = meetUnown(db, cfgNow(), rs, { entrance });
@@ -386,7 +387,7 @@ export function createAlphRuinsFeature(ctx) {
     const cfg = cfgNow();
     const rs = ctx.rs();
     if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) {
-      ctx.toast('싸울 수 있는 포켓몬이 없어요.');
+      ctx.toast(REST_FIRST_KO);
       return;
     }
     busy = true;

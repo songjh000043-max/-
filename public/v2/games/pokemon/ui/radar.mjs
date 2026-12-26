@@ -10,6 +10,7 @@ import { wildBattleOpts } from '../engine/wild.mjs';
 import { assetUrl, el, getPlayerGender, makeImg, menuFastAnim } from './menu_kit.mjs';
 import { createPtModal, ptButton, ptSay } from './pt_kit.mjs';
 import { renderArrivalChoices } from './pt_windows.mjs';
+import { REST_FIRST_KO } from './wild.mjs';
 
 const STYLE_ID = 'pk-radar-style';
 const R = '.game-host[data-game="pokemon"]';
@@ -199,7 +200,7 @@ export function createRadarFeature(ctx) {
     async function enter(ring) {
       if (box.classList.contains('is-off') || ctx.isBusy()) return;
       if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) {
-        ctx.toast('싸울 수 있는 포켓몬이 없어요.');
+        ctx.toast(REST_FIRST_KO);
         return;
       }
       box.classList.add('is-off');

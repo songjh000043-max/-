@@ -10,6 +10,7 @@ import { regionOf } from '../engine/region.mjs';
 import { createNotice, el, facilityShell, facilityStockList, formatMoney, getItem, itemImg } from './menus.mjs';
 import { facModal } from './pt_fac.mjs';
 import { ptButton } from './pt_kit.mjs';
+import { REST_FIRST_KO } from './wild.mjs';
 
 const MEADOW = 'side_floaroma_meadow';
 const TICK_MS = 5000;
@@ -94,7 +95,7 @@ export function createHoneyFeature(ctx) {
     if (ctx.isBusy()) return;
     const rs = ctx.rs();
     if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) {
-      ctx.toast('싸울 수 있는 포켓몬이 없어요.');
+      ctx.toast(REST_FIRST_KO);
       return;
     }
     const mon = takeHoneyMon(db, rs, tree.id);

@@ -262,10 +262,10 @@ export function createTownServicesFeature(ctx) {
   function openPrizes(got = null) {
     const rs = ctx.rs();
     const levels = [...new Set(cornerPrizes(data(), rs, SHARED()).filter((p) => p.key).map((p) => p.level))];
-    const coin = ptCoin(`${coinsOf(rs).toLocaleString('ko-KR')} 코인`, { dataset: { pkCornerCoins: '1' } });
+    const coin = ptCoin(`${coinsOf(rs).toLocaleString('ko-KR')}코인`, { dataset: { pkCornerCoins: '1' } });
     const shell = counter({ name: 'corner-prizes', title: '포켓몬 경품', subtitle: data().gameCorner.placeKo, who: ['trainers/clerk.png', '경품 교환원'], line: got || `모은 코인을 포켓몬과 바꿔 드려요!${levels.length === 1 ? ` 레벨은 모두 ${levels[0]}예요.` : ''}`, money: false, coins: [coin] });
     const pane = shopPane({
-      label: '경품', empty: '', single: true, verb: '바꾼다', short: '코인이 모자라요', price: (n) => `${n.toLocaleString('ko-KR')} 코인`,
+      label: '경품', empty: '', single: true, verb: '바꾼다', short: '코인이 모자라요', price: (n) => `${n.toLocaleString('ko-KR')}코인`,
       onTrade: (entry, qty, total, done) => {
         const res = takePrize(db, data(), rs, entry.key);
         done(res.ok);
@@ -274,8 +274,8 @@ export function createTownServicesFeature(ctx) {
           return;
         }
         saved();
-        coin.set(`${coinsOf(rs).toLocaleString('ko-KR')} 코인`);
-        shell.say(`${withJosa(entry.name, '을', '를')} 받았다!${res.storedIn === 'pc' ? ' 지닌 포켓몬이 가득해서 PC 박스로 보냈다.' : ''}`);
+        coin.set(`${coinsOf(rs).toLocaleString('ko-KR')}코인`);
+        shell.say(`${withJosa(entry.name, '을', '를')} 받았다!${res.storedIn === 'pc' ? ' 지닌 포켓몬이 가득 차서 PC로 보냈어요.' : ''}`);
       },
     });
     const coins = () => coinsOf(rs);
@@ -373,7 +373,7 @@ export function createTownServicesFeature(ctx) {
           tell(shell, b.pages, back);
         },
       }, b.id && bookRead(db, rs, b) ? { tail: '읽음' } : {}]),
-      ['그만둔다', { dataset: { pkService: 'leave' }, onClick: leave }],
+      ['그만두다', { dataset: { pkService: 'leave' }, onClick: leave }],
     ].filter(Boolean);
     let steps = null;
     let menu = null;
@@ -661,7 +661,7 @@ export function createTownServicesFeature(ctx) {
   };
   const tutorNote = (text) => el('p', { className: 'pk-fx-note', text: `${text} 이 지방에서 배운 기술 ${taughtMoves(db, ctx.rs()).length}/${data().tutors.length}` });
   const tutorEnd = (id) => (shell) => shell.content.append(ptMenu('할 일', [
-    ['한 번 더 배운다', { dataset: { pkTutor: 'again' }, onClick: () => openTutor(id) }], ['그만둔다', { dataset: { pkTutor: 'leave' }, onClick: leave }],
+    ['한 번 더 배운다', { dataset: { pkTutor: 'again' }, onClick: () => openTutor(id) }], ['그만두다', { dataset: { pkTutor: 'leave' }, onClick: leave }],
   ]));
 
   /** A move tutor: free, and as often as wanted. `line` = what is said instead of the greeting. */
@@ -687,7 +687,7 @@ export function createTownServicesFeature(ctx) {
     };
     const menu = () => shell.content.append(ptMenu('대답', [
       [`${withJosa(move, '을', '를')} 배운다`, { dataset: { pkTutor: 'yes' }, onClick: choose }],
-      ['그만둔다', { dataset: { pkTutor: 'no' }, onClick: () => { shell.say(tale(tutor.say.no)); shell.show(); again(shell); } }],
+      ['그만두다', { dataset: { pkTutor: 'no' }, onClick: () => { shell.say(tale(tutor.say.no)); shell.show(); again(shell); } }],
     ]));
     if (item && heldOf(rs, item) < qty) {
       shell.say(tale(tutor.say.poor));
@@ -713,7 +713,7 @@ export function createTownServicesFeature(ctx) {
     } else {
       tell(shell, line ? [line] : [...say.hello, ...say.teach], () => shell.content.append(ptMenu('대답', [
         [`${withJosa(db.moves[tutor.move].nameKo, '을', '를')} 배운다`, { dataset: { pkTutor: 'yes' }, onClick: () => teach(shell, { ...tutor, say }, 0, { before: say.go, after: say.done, again: () => {} }) }],
-        ['그만둔다', { dataset: { pkTutor: 'no' }, onClick: () => tell(shell, [say.no]) }],
+        ['그만두다', { dataset: { pkTutor: 'no' }, onClick: () => tell(shell, [say.no]) }],
       ])), values);
     }
     shell.open();

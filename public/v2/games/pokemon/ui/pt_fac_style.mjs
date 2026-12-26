@@ -7,6 +7,8 @@ const X = `${G} .pk-fx`;
 const PAPER = ':is(.pk-pt-win, .pk-pt-talk, .pk-pt-msg, .pk-fx-paper, .pk-card, .pk-card-sub, .pk-note, .pk-item-list, .pk-shopx-list)';
 /** The double border of window.png drawn with lines, for boxes of any size. */
 const FRAME = 'border: 2px solid #314a62; border-radius: 0; background: #fff; box-shadow: inset 0 0 0 2px #4a627b, inset 0 0 0 4px #acbdc5;';
+/** The same three lines as a picture, for the real border of a box that scrolls: an inset shadow lies under the text that passes. */
+const FRAME_ART = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' shape-rendering='crispEdges'%3E%3Cpath fill='%23314a62' d='M0 0h18v18H0z'/%3E%3Cpath fill='%234a627b' d='M2 2h14v14H2z'/%3E%3Cpath fill='%23acbdc5' d='M4 4h10v10H4z'/%3E%3C/svg%3E")`;
 
 export const PT_FAC_CSS = `
 /* ------------------------------ Window ------------------------------- */
@@ -76,7 +78,7 @@ ${G} :is(.pk-pt-tab, .pk-fx .pk-tab, .pk-fx .pk-fac-chip):is(.is-active, [aria-s
 ${G} :is(.pk-pt-tab, .pk-fx .pk-tab, .pk-fx .pk-fac-chip):focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
 ${G} :is(.pk-pt-tab, .pk-fx .pk-tab, .pk-fx .pk-fac-chip):disabled { opacity: 1; background: #4a5068; color: #c8d0dc; text-shadow: none; cursor: default; }
 @media (hover: hover) {
-  ${G} :is(.pk-pt-tab, .pk-fx .pk-tab, .pk-fx .pk-fac-chip):hover:not(:disabled, .is-active, [aria-selected="true"], [aria-pressed="true"]) { background: #737b94; color: #fff; }
+  ${G} :is(.pk-pt-tab, .pk-fx .pk-tab, .pk-fx .pk-fac-chip):hover:not(:disabled, .is-active, [aria-selected="true"], [aria-pressed="true"]) { background: #6b738c; color: #fff; }
 }
 
 /* ------------------- Site parts in the window's look ------------------ */
@@ -102,7 +104,10 @@ ${X} .pk-item-row { min-height: 48px; padding: 4px 8px; border: 0; border-bottom
 ${X} .pk-item-row:last-child { border-bottom: 0; }
 ${X} .pk-hp-track + .pk-xs { font-size: 12px; }
 ${X} :is(.pk-hp-track, .pk-bar-track) { height: 12px; padding: 2px 4px; border: 0; border-radius: 0; background: #000; }
-${X} :is(.pk-hp-fill, .pk-bar-fill) { height: 8px; border-radius: 0; background: linear-gradient(#18c520 25%, #62ff62 25% 75%, #18c520 75%); }
+${X} :is(.pk-hp-fill, .pk-bar-fill) { --a: #62ff62; --b: #18c520; height: 8px; border-radius: 0; }
+${X} .pk-hp-fill.is-mid { --a: #ffde00; --b: #eeac00; }
+${X} .pk-hp-fill.is-low { --a: #ff9c9c; --b: #ff4a39; }
+${X} :is(.pk-hp-fill:is(.is-high, .is-mid, .is-low), .pk-bar-fill) { background: linear-gradient(var(--b) 25%, var(--a) 25% 75%, var(--b) 75%); }
 
 /* Amount: − [n] ＋ ＋10 최대 */
 ${X} .pk-qty-group { border: 2px solid #5a5a6b; border-radius: 0; background: #fff; }
@@ -115,7 +120,7 @@ ${X} .pk-qty-btn:disabled { opacity: 1; color: #5f6b73; }
 
 /* ------------------------------- Shop -------------------------------- */
 ${X} .pk-shopx { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
-${X} .pk-shopx-list { ${FRAME} display: block; min-width: 0; max-height: min(42dvh, 296px); padding: 4px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #737b94 #deeeee; }
+${X} .pk-shopx-list { border: 6px solid #4a627b; border-image: ${FRAME_ART} 6 / 6px stretch; border-radius: 0; background: #fff; display: block; min-width: 0; max-height: min(42dvh, 296px); padding: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #737b94 #deeeee; }
 ${X} .pk-shopx-row {
   position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; margin: 0; padding: 2px 10px;
   border: 0; border-radius: 0; background: none; box-shadow: none; color: #283038; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
@@ -137,6 +142,7 @@ ${X} .pk-shopx-about { display: grid; align-content: center; gap: 3px; min-width
 ${X} .pk-shopx-ruler { position: absolute; visibility: hidden; }
 ${X} .pk-shopx-ruler > .pk-shopx-about { min-height: 0; }
 ${X} .pk-shopx-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 16px; line-height: 1.3; }
+${X} .pk-shopx-types { display: inline-flex; flex: none; gap: 4px; }
 ${X} .pk-shopx-meta { color: #506070; font-size: 13px; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; }
 ${X} .pk-shopx-text { font-size: 14px; font-weight: 600; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
 ${X} .pk-shopx-tip { color: #506070; font-size: 13px; font-weight: 600; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }

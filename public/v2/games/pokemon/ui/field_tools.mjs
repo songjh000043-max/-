@@ -12,6 +12,7 @@ import { radioSounds, tuneRadio, wildBattleOpts } from '../engine/wild.mjs';
 import { el, getSpecies } from './menus.mjs';
 import { facModal } from './pt_fac.mjs';
 import { ptButton, ptMenu, ptSay } from './pt_kit.mjs';
+import { REST_FIRST_KO } from './wild.mjs';
 
 const TREES = 'headbutt_trees';
 const RADIO = 'gear_radio';
@@ -143,7 +144,7 @@ export function createFieldToolsFeature(ctx) {
         const now = ctx.rs();
         if (ctx.isBusy()) return { textKo: '지금은 할 수 없어요.' };
         if (ctx.devOn() && now.devNoWild) return { textKo: '야생 포켓몬 차단을 켜 두어서 나타나지 않아요.' };
-        if (!(now.party || []).some((m) => m && !m.isEgg && m.hp > 0)) return { textKo: '싸울 수 있는 포켓몬이 없어요.' };
+        if (!(now.party || []).some((m) => m && !m.isEgg && m.hp > 0)) return { textKo: REST_FIRST_KO };
         // A tree known to stay still is shaken for nothing, and for free.
         const dull = treesOf(now, at.place).some((t) => t.n === n && t.dull);
         const res = await ctx.payFor({ cost: dull ? 0 : ctx.priceOf('field'), reasonKo: '포켓몬 박치기', whatKo: '나무를 흔들려면', run: (r) => shakeTree(db, at.place, r, n) });

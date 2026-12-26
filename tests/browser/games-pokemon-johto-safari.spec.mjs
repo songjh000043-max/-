@@ -263,6 +263,16 @@ test('화면: 입장 → 에리어 이동 → 배틀 → 새로고침 → 포획
   await expect(page.locator('.pk-journey')).toContainText('꼬마돌을 잡으세요');
   await expect(page.locator('.pk-dialogue-text')).toContainText('사파리볼 30개를 받았어요!');
   await fits(page, '.pk-controls-slot', 'area-game');
+  // The lock and the word lie inside the button on the smallest phone, with room for a wider font.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(page.locator('[data-pk-safari-spot="surf"]')).toHaveAttribute('aria-disabled', 'true');
+  await page.waitForTimeout(150);
+  expect(await page.locator('.pk-sfa-cmds .pk-btn').evaluateAll((all) => Math.min(...all.map((n) => {
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    return n.clientWidth - range.getBoundingClientRect().width;
+  })))).toBeGreaterThanOrEqual(3);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.locator('[data-pk-safari-cell="0"]').click();
   await expect(page.locator('.pk-header')).toContainText(area(layout[0]).longKo);
   await page.locator('[data-pk-safari-cell="4"]').click();

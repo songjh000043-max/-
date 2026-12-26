@@ -1778,7 +1778,7 @@ export function buyItem(db, regionState, itemSlug, qty = 1) {
   }
   const total = unitPrice * count;
   if ((regionState.money || 0) < total) {
-    return { ok: false, reason: `돈이 모자라요. ${total.toLocaleString()}원이 있어야 해요.` };
+    return { ok: false, reason: `돈이 모자라요. ${total.toLocaleString('ko-KR')}원이 있어야 해요.` };
   }
 
   regionState.money -= total;
@@ -3019,7 +3019,7 @@ export function buyFacilityItem(db, regionState, itemSlug, qty = 1, priceOverrid
   const unitPrice = priceOverride != null ? Math.floor(Number(priceOverride)) : (item.buyPrice ?? 0);
   if (!(unitPrice > 0)) return { ok: false, reason: '팔지 않는 도구예요.' };
   const total = unitPrice * count;
-  if ((regionState.money || 0) < total) return { ok: false, reason: `돈이 모자라요. ${total.toLocaleString()}원이 있어야 해요.` };
+  if ((regionState.money || 0) < total) return { ok: false, reason: `돈이 모자라요. ${total.toLocaleString('ko-KR')}원이 있어야 해요.` };
   regionState.money -= total;
   addBagItem(regionState, itemSlug, count);
   return { ok: true, itemSlug, nameKo: item.nameKo || itemSlug, qty: count, unitPrice, total, money: regionState.money };

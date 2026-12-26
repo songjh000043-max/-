@@ -166,7 +166,7 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
   }
 
   const aboutOf = (entry, meta) => el('div', { className: 'pk-shopx-about' }, [
-    el('div', { className: 'pk-shopx-head' }, [el('strong', { text: entry.name }), ...(entry.badges?.() || [])]),
+    el('div', { className: 'pk-shopx-head' }, [el('strong', { text: entry.name }), entry.badges ? el('span', { className: 'pk-shopx-types' }, entry.badges()) : null]),
     meta,
     entry.text ? el('span', { className: 'pk-shopx-text', text: entry.text }) : null,
     entry.tip ? el('span', { className: 'pk-shopx-tip', text: entry.tip }) : null,

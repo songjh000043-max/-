@@ -139,7 +139,7 @@ export function withdrawFromDaycare(db, rs, slotIdx, { devMode = false, ...house
   const slot = slots[slotIdx];
   if (!slot?.mon) return { ok: false, reason: '그 자리에는 맡긴 포켓몬이 없어요.' };
   const fee = getDaycareFee(slot);
-  if ((rs.money || 0) < fee) return { ok: false, reason: `돈이 모자라요. (필요: ${fee.toLocaleString()}원)`, fee };
+  if ((rs.money || 0) < fee) return { ok: false, reason: `돈이 모자라요. (필요: ${fee.toLocaleString('ko-KR')}원)`, fee };
   rs.money -= fee;
   put(slotIdx, null);
   if (daycare) daycare.stepCounter = 0;
@@ -152,7 +152,7 @@ export function withdrawFromDaycare(db, rs, slotIdx, { devMode = false, ...house
     fee,
     levelsGained,
     ...placed,
-    msg: `${withJosa(nameKo, '을', '를')} 돌려받았다! (${fee.toLocaleString()}원 지불${levelsGained ? ` · ${levelsGained}레벨 성장` : ''})`,
+    msg: `${withJosa(nameKo, '을', '를')} 돌려받았다! (${fee.toLocaleString('ko-KR')}원 지불${levelsGained ? ` · ${levelsGained}레벨 성장` : ''})`,
   };
 }
 

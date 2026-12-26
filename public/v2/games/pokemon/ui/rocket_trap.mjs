@@ -5,6 +5,7 @@ import { trainerLabel } from '../engine/battle.mjs';
 import { el } from './menus.mjs';
 import { ptButton, ptSay } from './pt_kit.mjs';
 import { facModal } from './pt_fac.mjs';
+import { REST_FIRST_KO } from './wild.mjs';
 
 const CAMERA_OFF = 'camera';
 const ID = 'rocket_trap';
@@ -63,7 +64,7 @@ export function createRocketTrapFeature(ctx) {
     const guard = guardNow(rs);
     if (ctx.isBusy() || !guard) return;
     if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) {
-      ctx.toast('싸울 수 있는 포켓몬이 없어요.');
+      ctx.toast(REST_FIRST_KO);
       return;
     }
     const stage = getStage(db, rs.stageId);

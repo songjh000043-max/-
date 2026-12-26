@@ -2,7 +2,8 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
-import { runSpeedMode } from '../../public/v2/games/pokemon/engine/speed.mjs';
+import { createBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
+import { chooseSmartPlayerAction, runSpeedMode } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { registerRegions, useRegion } from '../../public/v2/games/pokemon/engine/region.mjs';
 import {
   createEmptyRegionState, createEmptySave, disableDevMode, enableDevMode, loadSave, normalizeRegionState, normalizeSave, repairHatchlings, saveState,
@@ -149,6 +150,34 @@ test('선두가 Lv.100이면 학습장치로 키울 동료가 있을 때만 야�
   await runSpeedMode(sinnoh, withShare, purse(1), { budget: 1, world: sinnoh.world });
   expect(withShare.activeBattle?.kind).toBe('wild');
   expect(withShare.speedTrain.left).toBeLessThan(5);
+});
+
+test('진 배틀에서 오른 레벨의 기술과 진화도 남는다', async () => {
+  await withDice(3, async () => {
+    const rs = at('ch02_route_203', { party: [createMon(sinnoh, '179', 16, { moves: ['earthquake', 'growl', 'splash', 'harden'], shiny: false })], bag: {} });
+    const battle = createBattle(sinnoh, { kind: 'trainer', stageId: rs.stageId, enemyTrainer: { id: 'strong', nameKo: '용태', team: [] }, regionState: rs });
+    battle.enemySide.team = [createMon(sinnoh, '143', 50), createMon(sinnoh, '92', 100, { moves: ['shadow-ball'] })];
+    battle.enemySide.team[0].hp = 1;
+    battle.enemySide.team[1].ability = 'levitate';
+    battle.playerSide.team[0].stats.spe = 900;
+    const run = await runSpeedMode(sinnoh, rs, purse(6), { budget: 6, world: sinnoh.world });
+    expect(run.losses).toBe(1);
+    const [mon] = rs.party;
+    expect(mon.level).toBeGreaterThanOrEqual(18);
+    expect([mon.key, run.evolved.map((e) => e.toKey)]).toEqual(['180', ['180']]);
+    expect(run.learned.map((x) => x.slug)).toContain('take-down'); // its four places were full
+    expect(mon.moves.map((m) => m.slug)).toContain('take-down');
+  });
+});
+
+test('금제에 걸리면 상처약을 고르지 않고 싸운다', () => {
+  const rs = at('ch04_eterna_forest', { bag: { potion: 3 } }, 50);
+  const battle = createBattle(sinnoh, { kind: 'wild', wildMon: createMon(sinnoh, '143', 50), regionState: rs });
+  const [active] = battle.playerSide.team;
+  active.hp = 1;
+  expect(chooseSmartPlayerAction(sinnoh, battle, rs)).toMatchObject({ type: 'item', itemSlug: 'potion' });
+  active.embargo = 4;
+  expect(chooseSmartPlayerAction(sinnoh, battle, rs).type).not.toBe('item');
 });
 
 test('플레이어가 정할 일 앞에서는 포인트를 쓰지 않고 멈춘다: 이름, 파트너, 되돌릴 수 없는 선택, 이로치', async () => {

@@ -379,7 +379,7 @@ async function open(page, size) {
       for (let i = 0; i < 900; i += 1) {
         const rs = await ui.region();
         if (rs.activeBattle && !rs.activeBattle.outcome) { await winBattle(page); continue; }
-        const skip = page.locator('.pk-modal-backdrop button', { hasText: /^(확인|배우지 않는다|그만둔다|닫기|아니오)$/ });
+        const skip = page.locator('.pk-modal-backdrop button', { hasText: /^(확인|배우지 않는다|그만둔다|그만두다|닫기|아니오)$/ });
         if (await skip.count()) { await skip.first().click({ timeout: 2000 }).catch(() => {}); continue; }
         const learn = page.locator('[data-pk-modal="move-learn"] .pk-modal-foot button');
         if (await learn.count()) { await learn.first().click({ timeout: 2000 }).catch(() => {}); continue; }

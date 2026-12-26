@@ -304,6 +304,8 @@ export function createDungeonPuzzleFeature(ctx) {
     const footer = () => {
       const cost = costNow();
       const poor = !canPay(ctx.api, cost);
+      const have = ctx.api?.points?.balance?.();
+      const poorKo = Number.isFinite(have) ? `건너뛰기 · ${cost - Math.max(0, Math.floor(have))} P가 모자라요` : `건너뛰기 ${cost} P · 포인트가 모자라요`;
       return [
         game.done ? ptButton('다시 풀어 보기', { dataset: { pkPuzzle: 'again', pkDp: 'again' }, onClick: () => openPuzzle(id, { practice: true }) })
           : ptButton('처음부터', { dataset: { pkPuzzle: 'reset', pkDp: 'reset' }, onClick: async () => {
@@ -313,7 +315,7 @@ export function createDungeonPuzzleFeature(ctx) {
             tell(cfg.lines.start);
             game.paint();
           } }),
-        free || game.done ? null : ptButton(poor ? `건너뛰기 · ${cost} P가 모자라요` : `건너뛰기${costTag(cost).replace(' ·', '')}`, { disabled: poor, dataset: { pkPuzzle: 'skip', pkDp: 'skip' }, onClick: () => askSkip(id, cost) }),
+        free || game.done ? null : ptButton(poor ? poorKo : `건너뛰기${costTag(cost).replace(' ·', '')}`, { disabled: poor, dataset: { pkPuzzle: 'skip', pkDp: 'skip' }, onClick: () => askSkip(id, cost) }),
         ptButton('나가기', { tone: 'main', dataset: { pkPuzzle: 'leave', pkDp: 'leave' }, onClick: leaveWindow }),
       ];
     };

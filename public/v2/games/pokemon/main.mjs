@@ -139,7 +139,7 @@ import { createBattlegroundFeature } from './ui/battleground.mjs';
 import { createResortFeature } from './ui/resort.mjs';
 import { createGiftsFeature } from './ui/gifts.mjs';
 import { createTrainersFeature } from './ui/trainers.mjs';
-import { createWildFeature, hasFighter, NO_FIGHTER_KO, noWildKo } from './ui/wild.mjs';
+import { createWildFeature, hasFighter, NO_FIGHTER_KO, noWildKo, REST_FIRST_KO } from './ui/wild.mjs';
 import { createRadarFeature } from './ui/radar.mjs';
 import { createAmityFeature } from './ui/amity.mjs';
 import { createFindsFeature } from './ui/finds.mjs';
@@ -1604,7 +1604,7 @@ export async function mount(host, api) {
             const tr = opponents[index];
             closeModal();
             if (!tr) return faceTrainer(extra.waiting[0]);
-            if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) return toast('싸울 수 있는 포켓몬이 없어요.');
+            if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) return toast(REST_FIRST_KO);
             startBattle(meetOptions(db, rs, tr, gym, { again: true }));
           } }));
         } else if (visit?.gym) go(() => enterVisit(db, rs));
@@ -1893,7 +1893,7 @@ export async function mount(host, api) {
     if (stageUI.dismissOverlay()) return;
     const rs = getRegionState();
     if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) {
-      toast('싸울 수 있는 포켓몬이 없어요.');
+      toast(REST_FIRST_KO);
       return;
     }
     const line = (again && tr.rematchLineKo) || tr.intro || '한 번 더 승부다!';
@@ -2982,6 +2982,8 @@ export async function mount(host, api) {
       if (res.outcome === 'lose') {
         rs.activeBattle = null;
         battleSubView = 'root';
+        // Levels won before the loss stay: their moves and evolutions are asked for too, where the battle was.
+        queueExpFollowUps(res, rs);
         // Whiteout: free full heal at the last visited Pokémon Center (no study points); the road keeps its progress.
         feature?.afterBattle?.('lose', battle, res);
         const wo = lostInTown(rs, battle) || settleLoss(db, rs, battle, world());
@@ -2990,13 +2992,13 @@ export async function mount(host, api) {
           pushDevHistory('배틀');
           await persist();
           busy = false;
-          renderCurrentView();
+          processPostBattleQueue(() => renderCurrentView());
           return;
         }
         rushedTo(wo, wo.paidKo);
         await persist();
         busy = false;
-        renderCurrentView();
+        processPostBattleQueue(() => renderCurrentView());
         return;
       }
 
