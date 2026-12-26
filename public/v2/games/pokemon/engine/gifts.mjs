@@ -2,7 +2,8 @@
  * Gift Pokémon (`gifts` of the world file) and form changes (Rotom's room, Gracidea). Pure, no DOM.
  * A gift hangs on a cleared stage (`stageId`, an egg handed over in the story) or on a town facility (`facility`).
  * Received ids are kept in `rs.giftsClaimed`.
- * `after` = only once that stage is over. Several gifts at one facility: eggs come one after the other, the next once the last has hatched;
+ * `after` = only once that stage is over, `when` = only after that choice, `need` = what is asked for (`needMet`; an item is handed over,
+ * `waitKo` is said without it), `price` = what it costs. A person of `world.people` can hand one over as well (`meetGift`). Several gifts at one facility: eggs come one after the other, the next once the last has hatched;
  * others are chosen from, and with `redWins: 'each'` every win over Red is good for one.
  */
 
@@ -10,6 +11,7 @@ import { DAYTIME_KO, hourNow, isNight } from './clock.mjs';
 import { makeGiftEgg } from './daycare.mjs';
 import { withJosa } from './josa.mjs';
 import { catchMon } from './looks.mjs';
+import { fitsWhen, needMet, spendOne } from './people.mjs';
 import { calcStats, carryAbility, createMon, learnOrReplaceMove, statIvs, statNature } from './pokemon.mjs';
 import { ownOf, regionOf } from './region.mjs';
 import { PARTY_CAPACITY, storeMonInPC } from './state.mjs';
@@ -28,7 +30,7 @@ const holdsEgg = (rs, gift) => [...(rs.party || []), ...(rs.boxes || []).flat(),
  * choose from, `last` = the one received last (or the first), `waitKo` = why nothing is handed over although something is left.
  */
 export function giftOffer(db, world, rs, facility) {
-  const all = (world?.gifts || []).filter((g) => g.facility === facility);
+  const all = (world?.gifts || []).filter((g) => g.facility === facility && fitsWhen(g.when, rs));
   if (!all.length || all.some((g) => g.after && !rs?.completedStages?.includes(g.after))) return null;
   const left = all.filter((g) => !isGiftClaimed(rs, g.id));
   const got = all.filter((g) => isGiftClaimed(rs, g.id));
@@ -39,13 +41,19 @@ export function giftOffer(db, world, rs, facility) {
   if (left[0]?.egg && got.length) {
     return holdsEgg(rs, last) ? { open: [], last, waitKo: '지난번에 받은 알이 부화하면 다음 알을 받을 수 있어요.' } : { open: [left[0]], last, waitKo: '' };
   }
-  return { open: left[0]?.egg ? [left[0]] : left, last, waitKo: '' };
+  const ready = left.filter((g) => needMet(rs, g));
+  if (left.length && !ready.length) return { open: [], last: { ...last, thanksKo: left[0].waitKo }, waitKo: '' };
+  return { open: ready[0]?.egg ? [ready[0]] : ready, last, waitKo: '' };
 }
 
 /** Gives the gift once: party first, PC when the party is full. */
 export function claimGift(db, rs, gift) {
   if (!rs || !gift) return { ok: false, reason: '받을 수 있는 포켓몬이 없어요.' };
   if (isGiftClaimed(rs, gift.id)) return { ok: false, reason: '이미 받았어요.' };
+  if (!fitsWhen(gift.when, rs) || !needMet(rs, gift)) return { ok: false, reason: gift.waitKo || '아직 받을 수 없어요.' };
+  if (gift.price > (Number(rs.money) || 0)) return { ok: false, reason: '돈이 모자라요.' };
+  if (gift.price) rs.money -= gift.price;
+  if (gift.need?.item) spendOne(rs, gift.need.item);
   const mon = gift.egg
     ? makeGiftEgg(db, gift.key, `${gift.placeKo}에서 받은 알`)
     : createMon(db, gift.key, gift.level, { originRegion: regionOf(db).id, metLocation: gift.placeKo, metLevel: gift.level });
@@ -68,10 +76,19 @@ export function claimGift(db, rs, gift) {
   };
 }
 
+/** Talks to a person who has a Pokémon to give (`kind: 'mon'`): the result of `claimGift` with `lineKo`, `ok: false` = nothing was handed over. */
+export function meetGift(db, world, rs, p) {
+  const gift = (world?.gifts || []).find((g) => g.id === p.gift);
+  if (isGiftClaimed(rs, p.gift)) return { ok: false, lineKo: p.afterKo };
+  if (!needMet(rs, p)) return { ok: false, lineKo: p.waitKo };
+  const res = claimGift(db, rs, gift);
+  return { ...res, gift, lineKo: res.ok ? p.lineKo : p.waitKo };
+}
+
 /** Story gifts of cleared stages not received yet — also for saves that cleared them before gifts existed. */
 export function claimStageGifts(db, world, rs) {
   return (world?.gifts || [])
-    .filter((g) => g.stageId && rs?.completedStages?.includes(g.stageId) && !isGiftClaimed(rs, g.id))
+    .filter((g) => g.stageId && rs?.completedStages?.includes(g.stageId) && !isGiftClaimed(rs, g.id) && fitsWhen(g.when, rs) && needMet(rs, g))
     .map((g) => claimGift(db, rs, g))
     .filter((res) => res.ok);
 }

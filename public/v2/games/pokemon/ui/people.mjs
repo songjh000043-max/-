@@ -1,14 +1,15 @@
 /** The people of a town or road (`world.people`): choose whom to talk to, one window for each (engine/people.mjs). */
 import {
   checkTrade, drawLottery, giveJuliaRibbon, guessHand, LOTTERY_PRIZES, measure, meetGiver, meetLevelMan, meetPress, peopleAt, peopleStamp,
-  personState, placeNameOf, readFootstep, showDex, sizeRecord, takeCoins, tradeShards, tradeWantKo, tradeWith, trainerNo,
+  personState, placeNameOf, readFootstep, showDex, sizeRecord, takeCoins, tradeFor, tradeOptions, tradeShards, tradeWantKo, tradeWith, trainerNo,
 } from '../engine/people.mjs';
 import { coinsOf } from '../engine/game_corner.mjs';
+import { meetGift } from '../engine/gifts.mjs';
 import { bondStep } from '../engine/poffin.mjs';
 import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { regionOf } from '../engine/region.mjs';
-import { getStage, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
+import { formatStoryText, getStage, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
 import { RIBBONS } from '../engine/resort.mjs';
 import { ripeBoard } from './berries.mjs';
 import { el, facilityPartyPicker, facilityShell, facilityStockList, getItem, getSpecies, itemImg, monName, monSprite } from './menus.mjs';
@@ -96,7 +97,7 @@ export function createPeopleFeature(ctx) {
   function window_(rs, p, line, { money = false } = {}) {
     const near = placeNameOf(db, p);
     const shell = facilityShell(rs, {
-      name: ID, title: p.nameKo, subtitle: p.placeKo.startsWith(near) ? p.placeKo : `${near} ${p.placeKo}`, who: [p.sprite, p.nameKo], line, money, onClose: leave,
+      name: ID, title: p.nameKo, subtitle: p.placeKo.startsWith(near) ? p.placeKo : `${near} ${p.placeKo}`, who: [p.sprite, p.nameKo], line: formatStoryText(line, rs, db), money, onClose: leave,
     });
     shell.panel.dataset.pkPerson = p.id;
     const body = el('div', { className: 'pk-ppl' });
@@ -116,6 +117,13 @@ export function createPeopleFeature(ctx) {
       const app = p.appKo ? ripeBoard(db, rs) : null;
       if (res.ok) w.show(res.items.length ? itemRow(res.items) : gotPlate({ pkPeople: 'app' }, [], `${withJosa(p.appKo, '을', '를')} 받았다!`), app);
       else if (app) w.show(app);
+      return { ...w, saves: res.ok };
+    },
+
+    mon(rs, p) {
+      const res = meetGift(db, ctx.world(), rs, p);
+      const w = window_(rs, p, res.lineKo);
+      if (res.ok) w.show(monPlate({ pkPeople: 'mon' }, [monBox(res.mon, res.mon.isEgg ? '포켓몬의 알' : monName(db, res.mon))], res.msg));
       return { ...w, saves: res.ok };
     },
 
@@ -191,17 +199,19 @@ export function createPeopleFeature(ctx) {
     trade(rs, p) {
       const done = personState(rs, p) === 'done';
       const w = window_(rs, p, done ? p.afterKo : p.lineKo);
-      const want = tradeWantKo(db, p);
-      const mine = getSpecies(db, p.give.key).nameKo;
       const paint = (pick = -1) => {
         const mon = rs.party[pick];
         const pair = (a, b) => el('div', { className: 'pk-ppl-row pk-pt-win' }, [a, el('strong', { 'aria-hidden': 'true', text: '▶' }), b]);
         if (!mon) {
-          w.show(pair(p.want ? monBox({ key: p.want, level: 1 }, want, '보낼 포켓몬') : el('div', {}, [itemImg(getItem(db, 'poke-ball'), 40), el('strong', { text: want }), el('small', { text: '보낼 포켓몬' })]), monBox({ key: p.give.key, level: 1 }, mine, '받을 포켓몬')),
-            facilityPartyPicker(db, rs, { check: (m, idx) => checkTrade(db, rs, p, idx), onPick: paint }));
+          w.show(...tradeOptions(p).map((o) => {
+            const want = tradeWantKo(db, p, [o]);
+            return pair(o.want ? monBox({ key: o.want, level: 1 }, want, '보낼 포켓몬') : el('div', {}, [itemImg(getItem(db, 'poke-ball'), 40), el('strong', { text: want }), el('small', { text: '보낼 포켓몬' })]),
+              monBox({ key: o.give.key, level: 1 }, getSpecies(db, o.give.key).nameKo, '받을 포켓몬'));
+          }), facilityPartyPicker(db, rs, { check: (m, idx) => checkTrade(db, rs, p, idx), onPick: paint }));
           return;
         }
-        w.show(pair(monBox(mon, monName(db, mon), `Lv.${mon.level}`), monBox({ key: p.give.key, level: mon.level }, `${p.give.nickname} (${mine})`, `Lv.${mon.level}`)),
+        const { give } = tradeFor(p, mon);
+        w.show(pair(monBox(mon, monName(db, mon), `Lv.${mon.level}`), monBox({ key: give.key, level: mon.level }, `${give.nickname} (${getSpecies(db, give.key).nameKo})`, `Lv.${mon.level}`)),
           note('교환은 한 번뿐이고, 보낸 포켓몬은 돌아오지 않아요.'),
           el('div', { className: 'pk-ppl-act' }, [
             ptButton('그만두다', { tone: 'quiet', dataset: { pkPeople: 'cancel' }, onClick: () => paint() }),
@@ -210,7 +220,7 @@ export function createPeopleFeature(ctx) {
               if (!res.ok) { w.notice(res.reason, true); return; }
               w.say(p.afterKo);
               w.show(monPlate({ pkPeople: 'traded' }, [monBox(res.mon, res.mon.nickname, `Lv.${res.mon.level}`)], `${withJosa(monName(db, res.gave), '을', '를')} 보내고 ${withJosa(res.mon.nickname, '을', '를')} 받았다!`),
-                note(`교환한 포켓몬은 경험치를 1.5배로 받아요. ${withJosa(itemNameKo(db, res.mon.heldItem), '을', '를')} 지니고 왔어요.`));
+                note(`교환한 포켓몬은 경험치를 1.5배로 받아요.${res.mon.heldItem ? ` ${withJosa(itemNameKo(db, res.mon.heldItem), '을', '를')} 지니고 왔어요.` : ''}`));
               ctx.persist();
             } }),
           ]));
@@ -262,17 +272,19 @@ export function createPeopleFeature(ctx) {
 
     size(rs, p) {
       const cm = (mm) => `${(mm / 10).toFixed(1)}cm`;
-      const w = window_(rs, p, '어젯밤 아주 커다란 총어를 보는 꿈을 꿨어! 꿈에서 본 것보다 큰 총어를 보여 주지 않을래?');
+      const name = getSpecies(db, p.key).nameKo;
+      const w = window_(rs, p, p.lineKo || `어젯밤 아주 커다란 ${withJosa(name, '을', '를')} 보는 꿈을 꿨어! 꿈에서 본 것보다 큰 ${withJosa(name, '을', '를')} 보여 주지 않을래?`);
+      const saidKo = (state, size) => (p.sizeKo?.[state]?.replace('{size}', size) || { bigger: `${size}! 꿈에서 본 것보다 커! 정말 굉장해! 고마움의 표시야!`, same: `${size}… 가장 큰 ${withJosa(name, '과', '와')} 똑같네! 아깝다!`, smaller: `${size}… 흐음, 전에 본 ${withJosa(name, '이', '가')} 더 컸어.` }[state]);
       const paint = (last = null) => w.show(
         last ? el('div', { className: 'pk-ppl-row pk-pt-win', dataset: { pkPeople: `size-${last.state}` } }, [monBox(last.mon, monName(db, last.mon), cm(last.mm))]) : null,
         last?.items.length ? itemRow(last.items) : null,
-        note(`지금까지 가장 큰 총어 · ${cm(sizeRecord(rs))}`),
+        note(`지금까지 가장 큰 ${name} · ${cm(sizeRecord(rs, p))}`),
         facilityPartyPicker(db, rs, {
-          check: (m) => (!m.isEgg && String(m.key) === p.key ? { ok: true, label: '보여 준다' } : { ok: false, label: m.isEgg ? '알이에요' : '총어가 아니에요' }),
+          check: (m) => (!m.isEgg && String(m.key) === p.key ? { ok: true, label: '보여 준다' } : { ok: false, label: m.isEgg ? '알이에요' : `${withJosa(name, '이', '가')} 아니에요` }),
           onPick: (idx) => {
             const res = measure(rs, p, idx);
             if (!res.ok) { w.notice(res.reason, true); return; }
-            w.say({ bigger: `${cm(res.mm)}! 꿈에서 본 것보다 커! 정말 굉장해! 고마움의 표시야!`, same: `${cm(res.mm)}… 가장 큰 총어와 똑같네! 아깝다!`, smaller: `${cm(res.mm)}… 흐음, 전에 본 총어가 더 컸어.` }[res.state]);
+            w.say(saidKo(res.state, cm(res.mm)));
             paint(res);
             if (res.items.length) ctx.persist();
           },

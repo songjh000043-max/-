@@ -152,7 +152,7 @@ test('플레이어가 정할 일 앞에서는 포인트를 쓰지 않고 멈춘�
   expect(run.holdKo).toContain('이로치');
 });
 
-for (const [id, starter] of [['sinnoh', '390'], ['johto', '158']]) {
+for (const [id, starter] of [['sinnoh', '390'], ['johto', '158'], ['kanto', '1']]) {
   test(`처음부터 전당까지 카드 점수만으로 이어진다: ${id}`, async () => {
     test.setTimeout(60000);
     const db = regionDb(id);
@@ -176,6 +176,13 @@ for (const [id, starter] of [['sinnoh', '390'], ['johto', '158']]) {
           else if (run.reason === 'need_choice') {
             story.settleChoice(db, rs, lines[current].choices[0]);
             story.advanceStage(db, rs, null, { world: db.world });
+          } else if (run.reason === 'by_hand' && !rs.activeBattle) {
+            // The Champion of Kanto asks for the player before the battle begins (`boss.byHand`): fought by hand, and won.
+            const s = now(rs, db);
+            expect([s.phase, s.stage.isHallOfFame, s.stage.boss.byHand], rs.stageId).toEqual(['boss', true, true]);
+            rs.stageProgress.lastBattle = { kind: 'boss', outcome: 'win', stageId: rs.stageId };
+            expect(story.settleBattleWin(db, rs, { kind: 'boss', outcome: 'win', stageId: rs.stageId }, { world: db.world }).ok).toBe(true);
+            if (rs.championCleared) break;
           } else if (run.reason === 'by_hand') rs.activeBattle.enemySide.team[0].shiny = false; // met by the player
           else expect(['budget', 'evolution'], `${run.reason} ${rs.stageId}`).toContain(run.reason);
         }

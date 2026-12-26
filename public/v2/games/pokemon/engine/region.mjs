@@ -81,7 +81,7 @@ export function textOf(db, key) {
   return TEXTS[key]?.(region) || region.nameKo;
 }
 
-/** What a region brings along beside its data (region_<id>.mjs): `{ choices, onClear, rules, assets, roam }`, each of them optional. */
+/** What a region brings along beside its data (region_<id>.mjs): `{ choices, onClear, rules, disguise, assets, roam }`, each of them optional. */
 const OWN = Object.freeze({ johto, kanto });
 const ownById = (id) => (Object.hasOwn(OWN, id) ? OWN[id] : {});
 export const ownOf = (db) => ownById(regionOf(db).id);
@@ -112,8 +112,8 @@ export function roamOf(db) {
 /** The same for the region a Pokémon was met in. */
 export const roamOfOrigin = (id) => ownById(id).roam || null;
 
-/** A condition the region's data names instead of a stage. False when the region knows no such rule. */
-export const regionRule = (db, rs, name) => Boolean(ownOf(db).rules?.[name]?.(db, rs));
+/** A condition the region's data names instead of a stage. False when the region knows no such rule. `stage` = the place asked about, where it matters. */
+export const regionRule = (db, rs, name, stage = null) => Boolean(ownOf(db).rules?.[name]?.(db, rs, stage));
 
 /** Name of the region a species lives in, '' when that is the one being played (or it is at home everywhere, or here too: `config.homeToo`). */
 export function otherHomeKo(db, key) {
@@ -246,14 +246,36 @@ function normalizeMapInfo(raw) {
       buildings: Array.isArray(e.buildings) ? e.buildings : [],
     };
   };
-  return {
-    image: { ...raw?.image },
-    places: (raw?.places || []).map((e) => fix(e, true)).filter(Boolean),
-    terrain: (raw?.terrain || []).map((e) => fix(e, false)).filter(Boolean),
-  };
+  const sheet = (src) => ({
+    image: { ...src?.image },
+    places: (src?.places || []).map((e) => fix(e, true)).filter(Boolean),
+    terrain: (src?.terrain || []).map((e) => fix(e, false)).filter(Boolean),
+  });
+  if (!Array.isArray(raw?.pages) || !raw.pages.length) return sheet(raw);
+  const pages = raw.pages.map((page) => {
+    const { image, places, terrain } = sheet(page);
+    const mine = (e) => ({ ...e, pageId: page.id });
+    return { id: page.id, nameKo: page.nameKo || '', labelKo: page.labelKo || page.nameKo || '', gate: page.gate || null, image, places: places.map(mine), terrain: terrain.map(mine) };
+  });
+  return { image: pages[0].image, places: pages.flatMap((p) => p.places), terrain: pages.flatMap((p) => p.terrain), pages };
 }
 
-/** Town map of a region: `{ image: { src, width, height, view }, places, terrain }`, the same object every time. */
+/**
+ * The page of a town map `id` (a place, a terrain entry or a fly id) lies on: a map of one picture is its own page, and so is
+ * the first page for a place nobody knows.
+ */
+export function pageOf(info, id) {
+  if (!info?.pages) return info;
+  const key = String(id || '');
+  const on = (list) => list.some((e) => e.id === key);
+  return info.pages.find((p) => on(p.places) || on(p.terrain)) || info.pages.find((p) => p.places.some((e) => e.flyId === key)) || info.pages[0];
+}
+
+/**
+ * Town map of a region: `{ image: { src, width, height, view }, places, terrain }`, the same object every time.
+ * Drawn on several pictures (`pages` of the file) it has `pages: [{ id, nameKo, labelKo, gate, image, places, terrain }]` as well;
+ * `places` and `terrain` are then those of every page, and `gate` names the rule of the region that opens the page (null = always).
+ */
 export const loadMapInfo = (id) => once(`map:${id}`, async () => normalizeMapInfo(await readData(`${id}_map_info`)));
 
 /** Battle Frontier: the sets and Brains every region shares, with the partners and tutor moves of the region. */

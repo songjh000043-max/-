@@ -85,17 +85,19 @@ test('원작 표: 트레이너 번호의 홀짝과 전국도감에 따라 나오
     const rs = fresh({ playerName, nationalDex });
     const seen = {};
     const rocks = new Set();
+    const wrong = []; // every piece is looked at; one `expect` for all of them, for tens of thousands take minutes on a busy machine
     for (let i = 0; i < N; i += 1) {
       const wall = ug.createWall(db, rs, { rng });
       for (const p of wall.items) {
         seen[p.id] = (seen[p.id] || 0) + 1;
-        expect(ug.TREASURES[p.id].rots, p.id).toContain(p.rot);
+        if (!ug.TREASURES[p.id].rots.includes(p.rot)) wrong.push(`${p.id} ${p.rot}`);
       }
       for (const p of wall.rocks) {
         rocks.add(p.id);
-        expect(ug.HARD_ROCKS[p.id].rots, p.id).toContain(p.rot);
+        if (!ug.HARD_ROCKS[p.id].rots.includes(p.rot)) wrong.push(`${p.id} ${p.rot}`);
       }
     }
+    expect(wrong, `${column}`).toEqual([]);
     for (const [id, t] of Object.entries(ug.TREASURES)) if (!t.w[column]) expect(seen[id], `${id} ${column}`).toBeUndefined();
     // 많이 나오는 구슬은 표의 비율을 따른다.
     const ratio = seen['red-s'] / seen['blue-s'];

@@ -33,7 +33,7 @@ import {
   learnOrReplaceMove,
 } from './engine/pokemon.mjs';
 import { journeyGuide } from './engine/guide.mjs';
-import { playFerry } from './ui/ferry.mjs';
+import { ferryWays, openFerryMenu, playFerry } from './ui/ferry.mjs';
 import { teachMachine } from './engine/machines.mjs';
 import { createBattle, devWinBattle, stepBattle, trainerLabel } from './engine/battle.mjs';
 import {
@@ -103,6 +103,7 @@ import {
 import {
   assetOf, canEnterRegion, configOf, firstRegionId, hasFeature, loadMapInfo, loadRegion, loadShared, professorKo, regionById, regionIdOf, regionShortKo, textOf,
   useRegion,
+  pageOf as mapPageOf,
 } from './engine/region.mjs';
 import { tickDaycareProgress } from './engine/daycare.mjs';
 import { nurseFindsPokerus, passPokerusDays } from './engine/pokerus.mjs';
@@ -123,6 +124,8 @@ import { createStageUI } from './ui/stage.mjs';
 import { createExchangeFeature } from './ui/exchange.mjs';
 import { pickFlyMon } from './ui/pt_fly.mjs';
 import { createSafariFeature } from './ui/safari.mjs';
+import { createDungeonPuzzleFeature } from './ui/dungeon_puzzle.mjs';
+import { createTrainerTowerFeature } from './ui/trainer_tower.mjs';
 import { createHoneyFeature } from './ui/honey.mjs';
 import { createBerriesFeature } from './ui/berries.mjs';
 import { createUndergroundFeature } from './ui/underground.mjs';
@@ -193,6 +196,7 @@ const FEATURES = [
   ['finds', createFindsFeature], ['townServices', createTownServicesFeature], ['rocketTrap', createRocketTrapFeature], ['bugContest', createBugContestFeature],
   ['alphRuins', createAlphRuinsFeature], ['apricorn', createApricornFeature], ['fieldTools', createFieldToolsFeature],
   ['pokeathlon', createPokeathlonFeature], ['rematch', createBattlegroundFeature], ['people', createPeopleFeature], ['gameCorner', createGameCornerFeature], ['poffin', createPoffinFeature],
+  ['dungeonPuzzle', createDungeonPuzzleFeature], ['trainerTower', createTrainerTowerFeature],
 ];
 
 /**
@@ -286,7 +290,8 @@ export async function mount(host, api) {
 
   // The map's texts name the rival too: they are filled in with the rest of `db`.
   loadMapOf(db).catch(() => {});
-  const mapImage = () => db.mapInfo?.image?.src || assetOf(db, 'map') || '';
+  /** The picture the place `mapId` lies on (`pages` of the map info), else the only one. */
+  const mapImage = (mapId = '') => mapPageOf(db.mapInfo, mapId)?.image?.src || assetOf(db, 'map') || '';
 
   let disposed = false;
   let busy = false;
@@ -396,7 +401,7 @@ export async function mount(host, api) {
     if (devOn()) {
       const entry = getDevFlyLocation(db.mapInfo, flyId);
       if (entry) return w.towns.find((town) => town.mapId === flyId)
-        || { mapId: flyId, nameKo: entry.nameKo, mapImage: mapImage(), facilities: [], hasCenter: false };
+        || { mapId: flyId, nameKo: entry.nameKo, mapImage: mapImage(flyId), facilities: [], hasCenter: false };
     }
     for (const [stageId, mapId] of Object.entries(w.stageToMapId)) {
       if (mapId !== flyId) continue;
@@ -559,7 +564,7 @@ export async function mount(host, api) {
 
   /** The Pokédex offers its shiny preview for species that were met as shiny. */
   function noteShinySeen(rs) {
-    for (const mon of [...(rs.party || []), ...(rs.activeBattle?.enemySide?.team || [])]) {
+    for (const mon of [...(rs.party || []), ...(rs.activeBattle?.disguise ? [] : rs.activeBattle?.enemySide?.team || [])]) {
       if (mon?.shiny !== true) continue;
       if (!Array.isArray(rs.shinySeen)) rs.shinySeen = [];
       if (!rs.shinySeen.includes(String(mon.key))) rs.shinySeen.push(String(mon.key));
@@ -1099,6 +1104,25 @@ export async function mount(host, api) {
     processPostBattleQueue(onDone);
   }
 
+  /** A harbour with several ships (`world.ferries`) has one button for all of them: it asks where to (ui/ferry.mjs). */
+  function shipsTogether(gates, onTravelGate) {
+    const { nameKo, ways, rest } = ferryWays(world().ferries, gates);
+    if (!ways.length) return { gates };
+    const open = ways.filter((way) => way.unlocked);
+    const lead = open.find((way) => way.gate.isStoryNext) || open[0] || ways[0];
+    const ship = { ...lead.gate, to: 'ferries', labelKo: nameKo, subKo: lead.gate.isStoryNext ? '' : '배편 고르기', cleared: false, visited: false, direction: 'forward' };
+    let menu = null;
+    return {
+      gates: [...rest, ship],
+      onTravelGate: (id) => {
+        if (id !== ship.to) { onTravelGate(id); return; }
+        if (busy || advancing || menu) return;
+        const anchor = stageUI.controlsSlot.querySelector(`[data-pk-gate="${ship.to}"]`);
+        menu = openFerryMenu({ host: stageUI.controlsSlot.closest('.pk-root'), anchor, nameKo, ways, onPick: (gate) => onTravelGate(gate.to), onClose: () => { menu = null; } });
+      },
+    };
+  }
+
   /** `playing`: lines run by themselves, so the `다음 ▶` plate lies over the buttons until the next panel is drawn. */
   function renderControlsForCurrent(mode, { playing = mode === 'battle' && busy, ...extra } = {}) {
     const rs = getRegionState();
@@ -1106,6 +1130,7 @@ export async function mount(host, api) {
     const stage = summary.stage;
     const viewBattle = rs.activeBattle ? toViewBattle(rs.activeBattle) : null;
     if (extra.gates && !devOn()) extra.gates = extra.gates.map((g) => ({ ...g, cost: gateCost(db, world(), walkFrom(rs), g.to) }));
+    if (extra.gates) Object.assign(extra, shipsTogether(extra.gates, extra.onTravelGate));
     renderControls(stageUI.controlsSlot, {
       mode,
       db,
@@ -1555,7 +1580,7 @@ export async function mount(host, api) {
   function showPlace(nameKo, mapId, message) {
     stageUI.showTownScene({
       nameKo,
-      mapImage: mapImage(),
+      mapImage: mapImage(mapId),
       mapId: mapId || '',
       visited: placesSeen(),
       playerGender: getRegionState().playerGender || 'male',
@@ -1910,6 +1935,9 @@ export async function mount(host, api) {
         return;
       case 'daycare':
         openModal(renderDaycareModal(db, rs, { ...base, devMode: devOn() }));
+        return;
+      case 'daycare_solo':
+        openModal(renderDaycareModal(db, rs, { ...base, devMode: devOn(), mode: 'raise' }));
         return;
       case 'dept_store':
         openModal(renderDeptStoreModal(db, rs, base));
@@ -2789,7 +2817,7 @@ export async function mount(host, api) {
       engineAction = uiAction;
     }
 
-    const costsPoint = !devOn() && engineAction.type !== 'run' && !battle.forcedSwitch && !battle.askSwitch;
+    const costsPoint = !devOn() && !battle.disguise && engineAction.type !== 'run' && !battle.forcedSwitch && !battle.askSwitch;
     const bal = api?.points?.balance?.() ?? 0;
     if (costsPoint && bal < 1) {
       lowPointsMsg = LOW_POINTS_MSG;

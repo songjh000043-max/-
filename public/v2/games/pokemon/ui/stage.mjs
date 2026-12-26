@@ -177,6 +177,12 @@ function lookupSpecies(db, mon) {
   return map[String(key)] || map[key] || mon.species || null;
 }
 
+/** What stands there while nobody can tell what it is (`battle.disguise.as`): a shape of its own, so the picture gives nothing away. */
+const DISGUISE_ART = {
+  ghost: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 34 34' width='136' height='136' shape-rendering='crispEdges'%3E%3Cpath fill='%235a5470' d='M12 0h4v1h-4zM10 1h8v1h-8zM9 2h10v1h-10zM8 3h12v1h-12zM7 4h14v1h-14zM7 5h14v1h-14zM6 6h16v1h-16zM6 7h3v1h-3zM11 7h5v1h-5zM18 7h4v1h-4zM6 8h2v1h-2zM12 8h3v1h-3zM19 8h3v1h-3zM6 9h2v1h-2zM12 9h3v1h-3zM19 9h3v1h-3zM6 10h3v1h-3zM11 10h5v1h-5zM18 10h4v1h-4zM6 11h16v1h-16zM6 12h16v1h-16zM5 13h18v1h-18zM3 14h22v1h-22zM2 15h24v1h-24zM1 16h26v1h-26zM1 17h3v1h-3zM5 17h18v1h-18zM24 17h3v1h-3zM1 18h2v1h-2zM5 18h18v1h-18zM25 18h2v1h-2zM5 19h18v1h-18zM5 20h18v1h-18zM5 21h18v1h-18zM5 22h19v1h-19zM6 23h19v1h-19zM6 24h20v1h-20zM7 25h20v1h-20zM8 26h20v1h-20zM9 27h20v1h-20zM10 28h3v1h-3zM15 28h5v1h-5zM23 28h6v1h-6zM11 29h1v1h-1zM16 29h3v1h-3zM25 29h3v1h-3z'/%3E%3Cpath fill='%23f8f8f8' d='M9 7h2v1h-2zM16 7h2v1h-2zM8 8h4v1h-4zM15 8h4v1h-4zM8 9h1v1h-1zM10 9h2v1h-2zM15 9h1v1h-1zM17 9h2v1h-2zM9 10h2v1h-2zM16 10h2v1h-2z'/%3E%3Cpath fill='%23c03048' d='M9 9h1v1h-1zM16 9h1v1h-1z'/%3E%3C/svg%3E",
+};
+const disguiseSrc = (battle) => DISGUISE_ART[battle?.disguise?.as] || '';
+
 /** What a Pokémon looks like in battle now: `{ species, shiny }` (Transform, Castform's weather forms), else itself. */
 function battleLooks(db, mon, key = mon?.looksKey, shiny = mon?.looksShiny) {
   const looks = key && key !== String(mon?.key) ? db?.pokedex?.battleForms?.[key] || getSpeciesMap(db)[key] : null;
@@ -1700,7 +1706,8 @@ export function createStageUI(host, callbacks = {}) {
     container.hidden = false;
   }
 
-  function renderHud(hud, db, mon, side, party, showDots) {
+  /** `veiled` = in disguise: only the name it goes by and the HP bar, nothing to tell it from the others. */
+  function renderHud(hud, db, mon, side, party, showDots, veiled = false) {
     if (!mon) {
       hud.card.hidden = true;
       return;
@@ -1714,10 +1721,10 @@ export function createStageUI(host, callbacks = {}) {
 
     hud.card.hidden = false;
     hud.name.textContent = displayName;
-    hud.shiny.hidden = mon.shiny !== true;
-    hud.gender.textContent = g.symbol;
+    hud.shiny.hidden = veiled || mon.shiny !== true;
+    hud.gender.textContent = veiled ? '' : g.symbol;
     hud.gender.className = `pk-hud-gender ${g.cls}`;
-    hud.lv.textContent = `Lv.${lvNum}`;
+    hud.lv.textContent = veiled ? '' : `Lv.${lvNum}`;
 
     paintHp(hud.hpFill, pct);
 
@@ -2107,6 +2114,7 @@ export function createStageUI(host, callbacks = {}) {
       if (token !== townMapToken) return;
       fitTownMap(info.image);
       const spot = locateOnMap(info, mapId);
+      if (spot?.image) setImgIfChanged(townArt, assetUrlFn(spot.image.src)); // a map of several pages: the page of the place, also when the map is read only now
       townVeils.replaceChildren(...(visited ? unseenOnMap(info, visited, spot?.id) : []).map((box) => {
         const veil = el('span', { class: 'pk-town-veil' });
         Object.assign(veil.style, box);
@@ -2306,7 +2314,7 @@ export function createStageUI(host, callbacks = {}) {
     const { species: eSpecies, shiny: eShiny } = looksNow(db, 'enemy', eMon);
     const enemy = (battle?.showEnemyTrainer || battle?.foeBack) && resolveTrainer(battle)?.sprite
       ? trainerSpriteFn(resolveTrainer(battle).sprite)
-      : (eSpecies ? getPokemonSprite(eSpecies, 'front', eShiny) : '');
+      : disguiseSrc(battle) || (eSpecies ? getPokemonSprite(eSpecies, 'front', eShiny) : '');
     let player;
     if (pMon && !battle?.showPlayerTrainer) {
       player = pSpecies ? getPokemonSprite(pSpecies, 'back', pShiny) : '';
@@ -2352,7 +2360,7 @@ export function createStageUI(host, callbacks = {}) {
       }
     } else {
       enemySprite.classList.remove('pk-is-trainer');
-      const src = eSpecies ? getPokemonSprite(eSpecies, 'front', eShiny) : '';
+      const src = disguiseSrc(battle) || (eSpecies ? getPokemonSprite(eSpecies, 'front', eShiny) : '');
       if (src !== lastEnemySpriteSrc) {
         lastEnemySpriteSrc = src;
         setImgIfChanged(enemySprite, src);
@@ -2417,7 +2425,7 @@ export function createStageUI(host, callbacks = {}) {
     const enemyParty = resolveEnemyParty(battle);
 
     const standing = (mon) => (mon && normalizeHp(mon).hp > 0 ? mon : null);
-    renderHud(enemyHud, db, battle.showEnemyTrainer || battle.foeBack ? null : standing(eMon), 'enemy', enemyParty, Boolean(trainer));
+    renderHud(enemyHud, db, battle.showEnemyTrainer || battle.foeBack ? null : standing(eMon), 'enemy', enemyParty, Boolean(trainer), Boolean(battle.disguise));
     // The trainer alone (Safari Game) has no HP or EXP to show.
     renderHud(playerHud, db, battle.showPlayerTrainer ? null : standing(pMon), 'player', resolvePlayerParty(battle, pMon), true);
     updateWeatherPill(battle);

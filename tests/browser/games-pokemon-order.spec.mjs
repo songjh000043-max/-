@@ -1,4 +1,4 @@
-/** The story in its order, both regions: no door leads past a part of it, and a save that got past one before is led back to it. */
+/** The story in its order, every region: no door leads past a part of it, and a save that got past one before is led back to it. */
 import { test, expect } from '@playwright/test';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
@@ -57,6 +57,7 @@ function openRegion(id) {
 }
 const johto = openRegion('johto');
 const sinnoh = openRegion('sinnoh');
+const kanto = openRegion('kanto');
 
 /**
  * Walks everywhere the doors allow at every point of the story, playing what is off the story and the roads with `storyAfter` at once:
@@ -157,17 +158,19 @@ for (const [name, last, extra, stageId, over = {}] of OLD) {
 }
 
 test('배지 없이 지나친 체육관은 이야기를 붙잡고, 개발자 모드로 뛰어넘은 곳은 붙잡지 않는다', () => {
-  for (const { db, chain, save } of [johto, sinnoh]) {
+  for (const { db, chain, save } of [johto, sinnoh, kanto]) {
     const gyms = chain.filter((id) => story.getStage(db, id).unlockBadge != null);
     for (const gym of gyms) {
       const at = chain.indexOf(gym);
-      const rs = save([...chain.slice(0, at), ...chain.slice(at + 1, at + 3)]);
+      // Behind the Gym of Saffron City come roads that wait for it themselves: the first two parts after them stand in.
+      const after = db.region.id === 'kanto' ? chain.slice(at + 1).filter((id) => !story.getStage(db, id).storyAfter) : chain.slice(at + 1);
+      const rs = save([...chain.slice(0, at), ...after.slice(0, 2)]);
       const past = () => story.isStoryPast(db, rs, gym);
       expect(past(), gym).toBe(false);
       rs.devMode = true;
       expect(past(), gym).toBe(true);
       rs.devMode = false;
-      rs.badges.push(db.rules.badges[gyms.indexOf(gym)].id);
+      rs.badges.push(db.rules.badges.find((b) => b.index === story.getStage(db, gym).unlockBadge).id); // not every region asks for them in their order
       expect(past(), gym).toBe(true);
     }
   }
@@ -175,13 +178,16 @@ test('배지 없이 지나친 체육관은 이야기를 붙잡고, 개발자 모
 
 test('once the story of a town is told, its own doors open there: nobody has to walk out and come back', () => {
   let doors = 0;
-  for (const id of ['sinnoh', 'johto']) {
+  for (const id of ['sinnoh', 'johto', 'kanto']) {
     const { db, world, stage, chain, save } = openRegion(id);
     for (const [at, list] of Object.entries(world.gates)) {
       if (!chain.includes(at) || chain.indexOf(at) < 1 || stage(at).type !== 'town') continue;
       const rs = save(chain.slice(0, chain.indexOf(at)), { stageId: at });
       for (const g of list.filter((x) => x.after === at)) {
-        expect(story.getStageGates(db, world, rs, at).find((x) => x.to === g.to), `${at} → ${g.to}`).toMatchObject({ unlocked: true });
+        const door = story.getStageGates(db, world, rs, at).find((x) => x.to === g.to);
+        // A ship whose pass comes later in the story stands there closed and says so (the harbour of One Island).
+        const later = chain.indexOf(g.unlock?.requireStageCleared) > chain.indexOf(at);
+        expect(door, `${at} → ${g.to}`).toMatchObject(later ? { unlocked: false, lockReasonKo: g.unlock.lockReasonKo } : { unlocked: true });
         doors += 1;
       }
     }
@@ -189,8 +195,8 @@ test('once the story of a town is told, its own doors open there: nobody has to 
   expect(doors).toBeGreaterThan(3);
 });
 
-test('whoever loses in the League finds the door back to the very room, in both regions', () => {
-  for (const id of ['sinnoh', 'johto']) {
+test('whoever loses in the League finds the door back to the very room, in every region', () => {
+  for (const id of ['sinnoh', 'johto', 'kanto']) {
     const { db, world, chain, save, go, finish } = openRegion(id);
     const lobby = chain[chain.indexOf(db.region.leagueStageIds[0]) - 1];
     for (const room of db.region.leagueStageIds) {
@@ -208,8 +214,22 @@ test('whoever loses in the League finds the door back to the very room, in both 
   }
 });
 
+test('관동: 리그에서 진 뒤의 안내와 문은 석영고원을 지나 진 그 방을 가리킨다', () => {
+  const { db, world, chain, save, gate, guide } = kanto;
+  const { leagueStageIds: rooms } = db.region;
+  const lobby = chain[chain.indexOf(rooms[0]) - 1];
+  for (const room of rooms) {
+    const rs = save(chain.slice(0, chain.indexOf(room)), { stageId: room, lastCenterStageId: lobby, championCleared: false, stageProgress: { dialogueIdx: 999 } });
+    story.whiteoutToCenter(db, rs, world);
+    expect([rs.stageId, story.nextStoryHop(db, world, rs).goal.id], room).toEqual([lobby, room]);
+    const next = story.nextStoryHop(db, world, rs).gate.to;
+    expect(gate(rs, next), room).toMatchObject({ unlocked: true, isStoryNext: true });
+    expect(guide(rs), room).toMatch(/리그|사천왕|챔피언|방/);
+  }
+});
+
 test('안내 문장은 장소 이름을 한 번만 말한다: `○○에서 ○○를 둘러보고`가 없다', () => {
-  for (const region of [sinnoh, johto]) {
+  for (const region of [sinnoh, johto, kanto]) {
     const { db, stage, guide } = region;
     const ids = db.story.stages.map((s) => s.id);
     const names = [...new Set(db.story.stages.flatMap((s) => [s.locationKo, s.nameKo]).filter(Boolean).flatMap((n) => n.split(' · ')))]

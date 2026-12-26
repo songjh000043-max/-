@@ -273,6 +273,23 @@ export function prizesOf(db) {
   return own ? own.filter((p) => p.kind === 'item' && !p.gate).map((p) => [p.slug, p.coins]) : PRIZES;
 }
 
+/** The Pokémon of this region's exchange when the Game Corner itself hands them over (`monsHere`): `[{ key, level, coins }]`. */
+export function monPrizesOf(db) {
+  const own = db?.facilities?.gameCorner;
+  return own?.monsHere === true ? own.prizes.filter((p) => p.kind === 'mon' && !p.gate) : [];
+}
+
+/** What this region calls its Game Corner and where the Coin Case comes from: the facilities file, then `config.gameCorner`. */
+export function cornerWords(db, config = {}) {
+  const own = db?.facilities?.gameCorner || {};
+  return {
+    titleKo: own.titleKo || '게임코너',
+    cityKo: own.cityKo || config.cityKo,
+    caseSayKo: own.caseSayKo || '코인케이스가 있어야 놀 수 있어요. 남동쪽 집의 광대가 코인케이스를 나눠 준대요!',
+    caseHintKo: own.caseHintKo || config.caseHintKo,
+  };
+}
+
 export function buyPrize(rs, slug, qty = 1, db = null) {
   const price = prizesOf(db).find(([s]) => s === slug)?.[1];
   if (!price) return { ok: false, reason: '경품에 없는 도구예요.' };
