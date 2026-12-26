@@ -1079,6 +1079,8 @@ test('shared drive tab: read-only mirror, study with private records, copy to my
  await expect(page.locator('.decktile .deck-total')).toHaveText('1 / 2');
  await page.locator('.decktile button.share-copy').click();await expect(page.locator('#toast')).toContainText('내 드라이브에 복사');await expect(page.locator('.mine-head')).toBeVisible();
  const copy=page.locator('.deckgrid[data-group="deck"] .decktile').filter({hasText:'공유 덱'});await expect(copy).toHaveCount(1);await expect(copy.locator('.deck-total')).toHaveText('0 / 2');await expect(copy.locator('[data-action="open-deck"]')).toBeVisible();
+ /* the list counts the answer before it is on the disk (~0.4s after leaving the study): reload once it is written */
+ await expect.poll(()=>page.evaluate(async()=>{const db=await new Promise(ok=>{const r=indexedDB.open('dailycards');r.onsuccess=()=>ok(r.result)});let n=0;for(const x of db.objectStoreNames){const all=await new Promise(ok=>{const r=db.transaction(x).objectStore(x).getAll();r.onsuccess=()=>ok(r.result)});for(const v of all)if(v?.ratings?.c1==='known')n++}db.close();return n})).toBeGreaterThan(0);
  await page.reload();await navTo(page,'shared');await page.locator('.shared-section .foldertile [data-action="open-folder"]').click();await expect(page.locator('.decktile .deck-total')).toHaveText('1 / 2');
 });
 
