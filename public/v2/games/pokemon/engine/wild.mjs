@@ -9,12 +9,12 @@
  * `guest` = came with a GBA cartridge in the DS: on top of the original 100%, and never at the cost of an outbreak or a patch.
  * Pure ES module, no DOM.
  */
-import { hasHM, hmBadgeLockKo, regionOf } from './region.mjs';
+import { hasHM, regionOf } from './region.mjs';
 import { shinyRolls } from './charms.mjs';
 import { dayNumber, dayPartIndex } from './clock.mjs';
 import { withJosa } from './josa.mjs';
 import { openLetters } from './alph_ruins.mjs';
-import { LETTERS, giveWildLook, lettersMet, seeMon } from './looks.mjs';
+import { giveWildLook, lettersMet, seeMon } from './looks.mjs';
 import { createMon, giveWildItem } from './pokemon.mjs';
 import { hasNationalDex } from './state.mjs';
 
@@ -31,7 +31,6 @@ export const MAIN_SPOT = 'main';
 export const TREE_SPOTS = Object.freeze(['headbutt', 'headbutt-rare', 'headbutt-secret']);
 /** The field move they need (`rs.fieldMoves`), `spots[].fieldMove`. */
 export const FIELD_MOVE = 'headbutt';
-export const isRodSpot = (id) => WATER_SPOTS[id]?.kind === 'rod';
 
 export const wildPool = (place) => (Array.isArray(place?.encounters?.pool) ? place.encounters.pool : []);
 export const spotOf = (entry) => entry.spot || MAIN_SPOT;
@@ -151,43 +150,32 @@ export function spotsOf(place) {
   });
 }
 
-/** Why a spot is still closed: letters to meet, a field move to learn, a hidden move or its badge. */
-function spotLockKo(db, rs, s, met) {
-  if (s.tablets) return '석판 맞추기를 하나라도 끝내면 안농이 깨어나요';
-  if (s.letters) return `안농의 글자를 모두 만나면 이어져요 (${met}/${LETTERS})`;
-  if (s.fieldMove) return `${withJosa(db?.moves?.[s.fieldMove]?.nameKo || '필드 기술', '을', '를')} 배우면 열려요`;
-  const hmKo = db?.rules?.hms?.find((h) => h.id === s.hm)?.nameKo;
-  return hmBadgeLockKo(db, rs, s.hm) || `${withJosa(hmKo && hmKo !== s.nameKo ? hmKo : '비전기술', '을', '를')} 얻으면 열려요`;
-}
-
-/** The spots of a place for this save: `open`, else why not. Rods not owned yet are left out, and so are the rarer trees (`trees`). */
+/** The spots of a place for this save, `open` or not yet. Rods not owned yet are left out, and so are the rarer trees (`trees`). */
 export function wildSpots(db, place, rs, { trees = false } = {}) {
   const list = entriesNow(db, place, rs);
   const live = new Set(list.map(spotOf));
   return spotsOf(place).filter((s) => live.has(s.id) && (trees || !TREE_SPOTS.slice(1).includes(s.id)) && (!s.item || rs?.devMode === true || rs?.bag?.[s.item] > 0)).map((s) => {
     // The last room of the Maniac Tunnel: the digger gets there once all 26 letters of Unown were met.
-    const met = s.letters ? lettersMet(db, rs) : 0;
-    const open = rs?.devMode === true || ((!s.hm || hasHM(rs, s.hm, db)) && (!s.fieldMove || Boolean(rs?.fieldMoves?.includes(s.fieldMove))) && (!s.letters || met >= s.letters)
+    const open = rs?.devMode === true || ((!s.hm || hasHM(rs, s.hm, db)) && (!s.fieldMove || Boolean(rs?.fieldMoves?.includes(s.fieldMove))) && (!s.letters || lettersMet(db, rs) >= s.letters)
       && (!s.tablets || (rs?.alphRuins?.solved?.length || 0) >= s.tablets));
     const today = list.find((e) => e.daily && spotOf(e) === s.id);
     const swarm = swarmAt(db, place, rs, Date.now());
     const ko = (e) => db.pokedex.species[e.key].nameKo;
-    return { ...s, open, todayKo: swarmPools(swarm)[s.id] ? `${ko(swarm)} 대량발생` : today ? `오늘은 ${ko(today)}` : '', lockKo: open ? '' : spotLockKo(db, rs, s, met) };
+    return { ...s, open, todayKo: swarmPools(swarm)[s.id] ? `${ko(swarm)} 대량발생` : today ? `오늘은 ${ko(today)}` : '' };
   });
 }
 
 /** The rods that catch something here and are in the bag. */
 export const rodSpots = (db, place, rs) => wildSpots(db, place, rs).filter((s) => s.kind === 'rod' && s.open);
 
-/** A place with no ground of its own (a sea, a lake underground): whoever does not choose is out on the water. Null = there is some, or no way onto the water yet. */
-const onWater = (place, spots) => (!spotsOf(place).some((s) => s.kind === 'walk' && !s.hm) && !spots.some((s) => s.kind === 'walk' && s.open)
-  && spots.find((s) => s.kind === 'surf' && s.open)) || null;
-
-/** The spot the player chose here, or null for "anywhere on foot" (on a sea: the water). Rods are cast by `낚시`, never remembered. */
-export function chosenSpot(db, place, rs) {
-  const id = rs?.stageProgress?.spot;
-  const spots = wildSpots(db, place, rs);
-  return (id && spots.find((s) => s.id === id && s.kind !== 'rod' && s.open)) || onWater(place, spots);
+/**
+ * Where `모험하기` leads: every open spot on foot. A place with no ground of its own (a sea, a lake underground) is searched
+ * on the water. Empty = no way in yet.
+ */
+export function searchSpots(db, place, rs) {
+  const spots = wildSpots(db, place, rs).filter((s) => s.open);
+  const land = spots.filter((s) => s.kind === 'walk');
+  return land.length || spotsOf(place).some((s) => s.kind === 'walk' && !s.hm) ? land : spots.filter((s) => s.kind === 'surf');
 }
 
 const pickBy = (list, weight, rng) => {
@@ -201,14 +189,14 @@ const pickBy = (list, weight, rng) => {
 
 /**
  * One wild Pokémon of `place`: `{ mon, spot }`, or null when nothing lives in the open spots.
- * `spotId` looks in that spot only; otherwise one of the open spots on foot, each as likely as the other, or the water where there is no ground.
+ * `spotId` looks in that spot only; otherwise in one of `searchSpots`, each as likely as the other. An outbreak draws
+ * the search to its own spot three times out of four.
  */
 export function drawWild(db, place, rs, { spotId = null, rng = Math.random } = {}) {
-  const all = wildSpots(db, place, rs, { trees: Boolean(spotId) });
-  const spots = all.filter((s) => s.open && (spotId ? s.id === spotId : s.kind === 'walk'));
-  if (!spots.length && !spotId) spots.push(...[onWater(place, all)].filter(Boolean));
+  const spots = spotId ? wildSpots(db, place, rs, { trees: true }).filter((s) => s.open && s.id === spotId) : searchSpots(db, place, rs);
   if (!spots.length) return null;
-  const spot = pickBy(spots, () => 1, rng);
+  const outbreak = swarmPools(swarmAt(db, place, rs, Date.now()));
+  const spot = pickBy(spots, (s) => (outbreak[s.id] ? Math.max(1, 3 * (spots.length - 1)) : 1), rng);
   const { key, level } = drawEntry(entriesNow(db, place, rs).filter((e) => spotOf(e) === spot.id), rng);
   return { mon: wildMon(db, place, rs, spot, key, level), spot };
 }

@@ -1,5 +1,5 @@
 // How a battle opens and closes, and how large the picture stays: the picture never changes size between the boards,
-// a wide and low window puts the buttons beside it, and there is always something under the lines that answers.
+// the buttons are always under it, and there is always something under the lines that answers.
 import { test, expect } from '@playwright/test';
 
 /** Route 203 with a party. `battle`: a battle at once. `at`: another place. */
@@ -93,24 +93,23 @@ async function readOn(page, done, plate = '.pk-next-plate:visible') {
 const onRoad = async (page) => await page.locator('.pk-ctrl-road').isVisible() && !(await page.locator('.pk-next-cover').isVisible());
 const atCommands = (page) => () => page.locator('.pk-ctrl-battle .pk-cmd-pad').isVisible().then(async (v) => v && !(await page.locator('.pk-next-cover').isVisible()));
 
-for (const [name, size, side] of [
-  ['넓고 낮은 창', { width: 1280, height: 600 }, true], ['데스크톱', { width: 1280, height: 860 }, false],
-  ['폰', { width: 390, height: 844 }, false], ['작은 폰', { width: 320, height: 640 }, false]]) {
-  test(`게임 화면 크기: ${name}(${size.width}×${size.height})에서 판을 바꿔도 그대로, 스크롤 없음`, async ({ page }) => {
+for (const [name, size] of [
+  ['넓고 낮은 창', { width: 1280, height: 600 }], ['데스크톱', { width: 1280, height: 860 }],
+  ['폰', { width: 390, height: 844 }], ['작은 폰', { width: 320, height: 640 }]]) {
+  test(`게임 화면 크기: ${name}(${size.width}×${size.height})에서 판을 바꿔도 그대로, 버튼은 화면 아래, 스크롤 없음`, async ({ page }) => {
     const errors = await open(page, { size, battle: { wild: ['399', 5] } });
     await expect.poll(atCommands(page)).toBe(true);
-    const root = page.locator('.pk-root');
-    await expect.poll(() => root.evaluate((n) => n.classList.contains('is-side'))).toBe(side);
     const stage = await box(page, '.pk-stage');
     const same = async (label) => {
       await page.waitForTimeout(120);
       expect(await box(page, '.pk-stage'), label).toEqual(stage);
       expect(await page.evaluate(() => [document.documentElement.scrollHeight - innerHeight > 1, document.documentElement.scrollWidth > innerWidth]), label).toEqual([false, false]);
-      if (side) {
-        const [, card] = await box(page, '.pk-viewport-card');
-        const [, board] = await box(page, '.pk-controls-slot > *');
-        expect(Math.abs(card - board), `${label}: 판과 화면의 높이`).toBeLessThanOrEqual(1);
-      }
+      // The buttons are under the picture, in line with it.
+      expect(await page.evaluate(() => {
+        const s = document.querySelector('.pk-viewport-card').getBoundingClientRect();
+        const c = document.querySelector('.pk-controls-slot > *').getBoundingClientRect();
+        return [c.top >= s.bottom, Math.abs((c.left + c.right) - (s.left + s.right)) <= 2];
+      }), `${label}: 버튼 자리`).toEqual([true, true]);
     };
     await same('명령');
     for (const [cls, label] of [['fight', '기술'], ['bag', '가방'], ['mon', '포켓몬']]) {
@@ -122,38 +121,109 @@ for (const [name, size, side] of [
     await page.locator('.pk-ctrl-battle .pk-cmd-run').click();
     await readOn(page, () => onRoad(page));
     await same('길');
-    if (side) expect(stage[0]).toBeGreaterThanOrEqual(520);
     expect(errors).toEqual([]);
   });
 }
 
-test('옆 배치: 창 높이가 바뀌면 자연스럽게 오가고, 명령 넷은 원작의 터치스크린 자리', async ({ page }) => {
-  const errors = await open(page, { size: { width: 1280, height: 600 }, battle: { wild: ['399', 5] } });
+test('한 줄 배치: 메뉴·가이드·그림·버튼의 너비가 같고, 낮은 창에서는 그림이 먼저 자리를 갖는다', async ({ page }) => {
+  const errors = await open(page, { size: { width: 1000, height: 900 }, battle: { wild: ['399', 5] } });
   await expect.poll(atCommands(page)).toBe(true);
-  const root = page.locator('.pk-root');
-  await expect(root).toHaveClass(/is-side/);
-  const at = await page.evaluate(() => Object.fromEntries(['fight', 'bag', 'run', 'mon'].map((k) => {
-    const b = document.querySelector(`.pk-ctrl-battle .pk-cmd-${k}`).getBoundingClientRect();
-    return [k, { l: b.left, t: b.top, w: b.width, h: b.height }];
-  })));
-  expect(at.fight.w).toBeGreaterThan(at.bag.w * 2.5);
-  expect(at.bag.t).toBe(at.run.t);
-  expect(at.run.t).toBe(at.mon.t);
-  expect(at.bag.t).toBeGreaterThan(at.fight.t + at.fight.h);
-  expect(at.bag.l < at.run.l && at.run.l < at.mon.l).toBe(true);
-  // The buttons are to the right of the picture, their tops in line.
+  const look = () => page.evaluate(() => {
+    const w = (s) => Math.round(document.querySelector(s).getBoundingClientRect().width);
+    return { widths: ['.pk-header', '.pk-quick-menu', '.pk-journey', '.pk-viewport-card', '.pk-controls-slot > *'].map(w), classes: [...document.querySelector('.pk-root').classList].filter((c) => /^is-low/.test(c)) };
+  });
+  // From roomy to low: each step gives way only when the picture would lose its width, and the column stays one.
+  for (const [h, card, classes] of [[900, 600, []], [740, 540, ['is-low']], [640, 400, ['is-low', 'is-lower']]]) {
+    await page.setViewportSize({ width: 1000, height: h });
+    await page.waitForTimeout(150);
+    const { widths, classes: got } = await look();
+    expect(new Set(widths).size, `${h}: ${widths}`).toBe(1);
+    expect(Math.abs(widths[0] - card), `${h}: ${widths[0]}`).toBeLessThan(45);
+    expect(got, String(h)).toEqual(classes);
+  }
+  // The smallest picture: neither HP window lies over the foe.
+  await page.setViewportSize({ width: 360, height: 500 });
+  await page.waitForTimeout(150);
   expect(await page.evaluate(() => {
-    const s = document.querySelector('.pk-viewport-card').getBoundingClientRect();
-    const c = document.querySelector('.pk-controls-area').getBoundingClientRect();
-    return [Math.round(c.left - s.right), Math.round(c.top - s.top)];
-  })).toEqual([8, 0]);
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await expect(root).not.toHaveClass(/is-side/);
-  expect(await box(page, '.pk-stage')).toEqual([596, 373]);
-  await page.setViewportSize({ width: 480, height: 640 });
-  await expect(root).not.toHaveClass(/is-side/);
-  await page.setViewportSize({ width: 1280, height: 600 });
-  await expect(root).toHaveClass(/is-side/);
+    const b = (s) => document.querySelector(s).getBoundingClientRect();
+    const foe = b('.pk-sprite-enemy');
+    const over = (r) => Math.max(0, Math.min(r.right, foe.right) - Math.max(r.left, foe.left)) * Math.max(0, Math.min(r.bottom, foe.bottom) - Math.max(r.top, foe.top));
+    return Math.max(over(b('.pk-hud-enemy')), over(b('.pk-hud-player'))) / (foe.width * foe.height);
+  })).toBeLessThan(0.3);
+  expect(errors).toEqual([]);
+});
+
+for (const size of [{ width: 1100, height: 505 }, { width: 366, height: 512 }]) {
+  test(`${size.width}×${size.height} 가장 낮은 창: 그림이 더 작아지지 않는 대신 단추가 잘리지 않는다`, async ({ page }) => {
+    const errors = await open(page, { size, at: 'ch03_route_204', rs: { repelRemaining: 12, repelActiveType: 'super-repel' } });
+    await expect.poll(() => onRoad(page)).toBe(true);
+    const hidden = () => page.locator('.pk-controls-slot').evaluate((n) => n.scrollHeight - n.clientHeight);
+    await expect(page.locator('.pk-root')).toHaveClass(/is-lowest/);
+    await expect(page.locator('.pk-spray-switch small')).toHaveText('12명 동안');
+    expect(await page.locator('.pk-spray-switch small').evaluate((n) => n.getBoundingClientRect().height)).toBeLessThan(24); // one line, not one letter per line
+    expect(await hidden(), '길').toBeLessThanOrEqual(6);
+    const stage = await box(page, '.pk-stage');
+    await page.locator('[data-pk-action="wild"]').click();
+    await readOn(page, atCommands(page));
+    expect(await box(page, '.pk-stage')).toEqual(stage);
+    for (const cls of ['fight', 'bag', 'mon']) {
+      await page.locator(`.pk-ctrl-battle .pk-cmd-${cls}`).click();
+      await page.waitForTimeout(120);
+      expect(await hidden(), cls).toBeLessThanOrEqual(6);
+      await page.locator('.pk-ctrl-battle .pk-pt-back').click();
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test('배치가 떨리지 않는다: 동작 줄이기를 켠 창에서도 크기가 한 번에 정해진다', async ({ page }) => {
+  // The site makes every transition a very short one here: sizes read in the same frame were still the last ones.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, { rs: { stageProgress: { dialogueIdx: 100, trainerIdx: 100, bossDone: true, rivalDone: true, afterDialogueIdx: 100 } } });
+  for (const [width, height] of [[900, 700], [1280, 640], [1440, 790], [1710, 700], [820, 600], [390, 664], [360, 600]]) {
+    await page.setViewportSize({ width, height });
+    const seen = await page.evaluate(async () => {
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      for (let i = 0; i < 6; i += 1) await frame();
+      const out = new Set();
+      for (let i = 0; i < 12; i += 1) {
+        await frame();
+        out.add(['.pk-quick-btn[data-menu="pc"]', '.pk-stage', '.pk-controls-slot'].map((s) => {
+          const r = document.querySelector(s).getBoundingClientRect();
+          return [r.left, r.top, r.width, r.height].map(Math.round).join();
+        }).join(' '));
+      }
+      return [...out];
+    });
+    expect(seen, `${width}×${height}`).toHaveLength(1);
+  }
+});
+
+test('꾹 누르고 있어도 장면·지도·버튼이 줄거나 움직이지 않는다', async ({ page }) => {
+  const errors = await open(page, { size: { width: 1100, height: 800 }, at: 'ch03_route_204' });
+  await expect.poll(() => onRoad(page)).toBe(true);
+  // The site shrinks what is pressed; here the "button" is a whole picture, and its frame would show behind it.
+  const held = async (sel) => {
+    const at = page.locator(sel).first();
+    const where = () => at.evaluate((n) => { const b = n.getBoundingClientRect(); return [b.x, b.y, b.width, b.height, getComputedStyle(n).transform]; });
+    const before = await where();
+    await page.mouse.move(before[0] + before[2] / 2, before[1] + before[3] / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(250);
+    expect(await where(), sel).toEqual(before);
+    await page.mouse.move(1, 1);
+    await page.mouse.up();
+  };
+  await held('.pk-town-layer.is-clickable');
+  await held('.pk-ctrl-road [data-pk-action="wild"]');
+  await page.evaluate(async () => {
+    window.__pkFastAnim = false; // the scene stays until it is pressed
+    const { renderMoveLearnModal } = await import('/v2/games/pokemon/ui/pt_windows.mjs');
+    const mon = window.__pkDebug.getState().regions.sinnoh.party[0];
+    document.querySelector('.game-host').append(renderMoveLearnModal(window.__pkDebug.getDb(), mon, 'mach-punch', { onReplace() {}, onSkip() {} }));
+  });
+  await page.locator('.pk-move-card.is-pick').first().click();
+  await held('.pk-learn');
   expect(errors).toEqual([]);
 });
 

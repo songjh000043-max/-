@@ -561,6 +561,7 @@ test('화면: 궁극기 전수자의 집 — 잊을 기술을 골라 배우고, 
   await fits('[data-pk-modal="ultimate-tutor"] .pk-modal', 'ultimate-tutor');
   await box.locator('[data-pk-fac-pick="0"]').click();
   await modal(page, 'move-learn').getByRole('button', { name: '배우지 않기' }).click();
+  await modal(page, 'move-learn').getByRole('button', { name: '배우지 않는다' }).click();
   await expect(box).toBeVisible();
   await box.locator('[data-pk-fac-pick="0"]').click();
   await modal(page, 'move-learn').locator('.pk-move-card.is-pick').first().click();

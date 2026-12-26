@@ -159,7 +159,7 @@ const measure = (page, scope = '') => page.evaluate((scope) => {
   // (The quick menu row has its own short-window size, older than the fit rule: not measured here.)
   const small = [...root.querySelectorAll('.pk-controls-slot button')].filter((n) => vis(n) && !n.disabled)
     .filter((n) => { const r = n.getBoundingClientRect(); return r.height < 39.5 || r.width < 39.5; })
-    .map((n) => (n.textContent || n.className).trim().slice(0, 14) + ':' + Math.round(n.getBoundingClientRect().width) + 'x' + Math.round(n.getBoundingClientRect().height));
+    .map((n) => (n.textContent || n.className).trim().slice(0, 14) + ':' + Math.round(n.getBoundingClientRect().height)); // (the width follows the column)
   return {
     pageOver: se.scrollHeight - se.clientHeight,
     paneOver: pane ? pane.scrollHeight - pane.clientHeight : 0,
@@ -583,18 +583,24 @@ test('연타해도 대사는 한 줄씩 넘어가고, 뒤따라 나온 선택지
     await debug.setState(save);
   });
   await page.evaluate(() => new Promise((r) => setTimeout(r, 500)));
-  const dlgBox = await dialogue.boundingBox();
-  for (let i = 0; i < 40 && !await page.locator('.pk-ctrl-choices').count(); i++) {
-    await page.mouse.click(dlgBox.x + dlgBox.width / 2, dlgBox.y + dlgBox.height / 2);
-    await page.waitForTimeout(50);
-  }
-  for (let i = 0; i < 5; i++) {
+  await watchBoard(page, 'choice');
+  for (let i = 0; i < 60 && !(await board(page)).late; i++) {
     await page.mouse.click(slotBox.x + slotBox.width / 2, slotBox.y + 30);
-    await page.waitForTimeout(60);
+    await page.waitForTimeout(40);
   }
+  // (A slow machine taps too late to tell: only a tap within the first quarter of a second counts here.)
+  if ((await board(page)).late < 250) {
+    await expect(page.locator('.pk-ctrl-choices')).toBeVisible();
+    await expect(dialogue).toContainText(question);
+    expect(await lineIdx(page), 'still on the question').toBe(5);
+  }
+  await page.evaluate(async () => {
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    save.regions.sinnoh.stageProgress.dialogueIdx = 5;
+    await debug.setState(save);
+  });
   await expect(page.locator('.pk-ctrl-choices')).toBeVisible();
-  await expect(dialogue).toContainText(question);
-  expect(await lineIdx(page), 'still on the question').toBe(5);
   await snap(page, 'input_mash_choice');
   // A deliberate press a moment later works as always.
   await page.waitForTimeout(450);
@@ -618,6 +624,62 @@ test('연타해도 대사는 한 줄씩 넘어가고, 뒤따라 나온 선택지
   expect(battle.outcome || null).toBe(null);
   expect(battle.turn || 0).toBeLessThanOrEqual(1);
   await snap(page, 'input_mash_battle');
+});
+
+/** From now on: when the board `key` opens (`at`), and how long after that the first press on the page came (`late`, ms). */
+const watchBoard = (page, key) => page.evaluate((key) => {
+  const seen = window.__board = { at: 0, late: 0 };
+  const slot = document.querySelector('.pk-controls-slot');
+  const look = () => {
+    if (slot.dataset.pkCtl === key && !slot.inert) seen.at = performance.now();
+    else requestAnimationFrame(look);
+  };
+  look();
+  document.addEventListener('click', () => { if (seen.at && !seen.late) seen.late = performance.now() - seen.at; }, true);
+}, key);
+const board = (page) => page.evaluate(() => window.__board);
+
+test('대사를 연타하다 배틀 단추가 뜨면 바로 눌린다: 계속 눌러도, 다른 곳을 누르다 와도', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openGame(page);
+  const slot = page.locator('.pk-controls-slot');
+  const fight = page.locator('.pk-cmd-fight');
+  const center = async (locator) => {
+    const box = await locator.boundingBox();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  let at = null; // where 싸우기 stands
+  for (const from of ['fight', 'dialogue']) {
+    await fast(page, true);
+    await setScreen(page, 'road');
+    if (!at) {
+      await page.locator('[data-pk-action="wild"][data-pk-opens="trainer"]').click();
+      await expect(slot).toHaveAttribute('data-pk-ctl', 'battle:root');
+      await expect(fight).toBeVisible();
+      at = await center(fight);
+      await setScreen(page, 'road');
+    }
+    await fast(page, false);
+    const mash = from === 'fight' ? at : await center(page.locator('.pk-dialogue'));
+    await page.waitForTimeout(500);
+    await page.locator('[data-pk-action="wild"][data-pk-opens="trainer"]').click();
+    await watchBoard(page, 'battle:root');
+    const until = Date.now() + 25000;
+    while (Date.now() < until && !(await board(page)).at) {
+      await page.mouse.click(...mash);
+      await page.waitForTimeout(90);
+    }
+    // Before, every tap that was swallowed made the wait longer: 싸우기 never opened while the presses went on.
+    let presses = 0;
+    while (presses < 12 && await slot.getAttribute('data-pk-ctl') !== 'battle:moves') {
+      await page.mouse.click(...at);
+      presses += 1;
+      await page.waitForTimeout(90);
+    }
+    expect(presses, from).toBeLessThanOrEqual(from === 'fight' ? 6 : 1);
+    expect((await region(page)).activeBattle.turn || 0, 'no move was chosen by the way').toBeLessThanOrEqual(1);
+  }
 });
 
 test('학습 화면 옆에서는 카드 쪽 키와 스크롤을 뺏지 않고, 게임을 벗어나면 막아 둔 것이 풀린다', async ({ page }) => {

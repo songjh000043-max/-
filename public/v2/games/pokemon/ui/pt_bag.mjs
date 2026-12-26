@@ -45,17 +45,18 @@ import { partyCard } from './pt_party.mjs';
 // ---------------------------------------------------------------------------
 
 // id, name, frame of bag_sprite_<gender>.png (its order is the Platinum pocket order: items, medicine, balls,
-// TMs & HMs, berries, mail, battle items, key items). The list order is also the order of pockets.png.
+// TMs & HMs, berries, mail, battle items, key items), frame of pockets.png. 전체 has a word instead of a picture:
+// none of them says "everything".
 export const POCKETS = [
-  ['all', '전체', 0],
-  ['medicine', '회복', 1],
-  ['balls', '볼', 2],
-  ['battle', '배틀용 도구', 6],
-  ['held', '도구', 0],
-  ['berries', '열매', 4],
-  ['key', '중요한 도구', 7],
-  ['tms', '기술머신', 3],
-  ['hms', '비전머신', 3],
+  ['all', '전체', 0, 0],
+  ['medicine', '회복', 1, 1],
+  ['balls', '볼', 2, 2],
+  ['battle', '배틀용 도구', 6, 3],
+  ['held', '도구', 0, 0],
+  ['berries', '열매', 4, 5],
+  ['key', '중요한 도구', 7, 6],
+  ['tms', '기술머신', 3, 7],
+  ['hms', '비전머신', 3, 8],
 ];
 
 /** What an empty pocket is for. */
@@ -83,7 +84,7 @@ function sheetIcon(sheet, index) {
     style: { backgroundImage: `url("${assetUrl(`ui/bag/${sheet}.png`)}")`, backgroundPosition: `${-ICON_CELL * index}px 0` },
   });
 }
-const pocketIcon = (id) => sheetIcon('pockets', POCKETS.findIndex(([pocket]) => pocket === id));
+const pocketIcon = (id) => sheetIcon('pockets', POCKETS.find(([pocket]) => pocket === id)[3]);
 export const discIcon = (type) => sheetIcon('tm_discs', Math.max(0, DISC_TYPES.indexOf(type)));
 
 const moveFacts = (m) => `위력 ${m.power || '-'} · 명중 ${m.accuracy ?? '-'} · PP ${m.pp ?? '-'}`;
@@ -222,6 +223,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
   let menu = null; // the open command window (openPtMenu)
   let picker = null; // { kind: 'use' | 'give' | 'teach', slug, recent }
   let tmPocket = null;
+  let query = ''; // the words in the search box: they look through the whole bag, whatever pocket was open
 
   const spriteEl = el('div', {
     className: 'pk-bagx-sprite',
@@ -235,18 +237,42 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
     title: label,
     'aria-label': label,
     onClick: () => openPocket(id),
-  }, [pocketIcon(id)])));
+  }, [id === 'all' ? el('b', { text: label }) : pocketIcon(id)])));
   const contentEl = el('div', { className: 'pk-bagx-list pk-pt-scroll' });
+  const searchInput = el('input', {
+    type: 'search',
+    className: 'pk-input',
+    placeholder: '가방에서 도구 찾기',
+    'aria-label': '가방에서 도구 찾기',
+    dataset: { pkBagSearch: '1' },
+    onInput: () => search(searchInput.value),
+  });
+  const rowsEl = el('div');
+  const shelfEl = el('div', {}, [el('div', { className: 'pk-bagx-find' }, [searchInput]), rowsEl]); // stays in place while typing, or the box loses the focus
   const pickerEl = el('div', { className: 'pk-bagx-picker pk-ptp pk-pt-scroll', hidden: true });
   const detailEl = el('div', { className: 'pk-bagx-detail' });
   const recentEl = el('div', { className: 'pk-bagx-recent', hidden: true });
 
-  const chosen = () => rows.find((row) => row.key === bagLastRow[activeTab]?.key) || null;
+  const shelf = () => (query ? 'search' : activeTab);
+  const chosen = () => rows.find((row) => row.key === bagLastRow[shelf()]?.key) || null;
+
+  function search(text) {
+    query = text.trim();
+    delete bagLastRow.search; // the best answer is the first one
+    if (query && activeTab !== 'all') {
+      activeTab = 'all';
+      renderPocket();
+    }
+    contentEl.scrollTop = 0;
+    renderContent();
+  }
 
   function openPocket(id) {
-    if (activeTab === id && !picker) return;
+    if (activeTab === id && !picker && !query) return;
     menu?.close();
     picker = null;
+    query = '';
+    searchInput.value = '';
     activeTab = id;
     contentEl.scrollTop = 0;
     renderPocket();
@@ -304,7 +330,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
   }
 
   function choose(key) {
-    bagLastRow[activeTab] = { key, idx: rows.findIndex((row) => row.key === key) };
+    bagLastRow[shelf()] = { key, idx: rows.findIndex((row) => row.key === key) };
     for (const row of rows) {
       const on = row.key === key;
       row.node.classList.toggle('is-peek', on);
@@ -317,7 +343,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
   /** Shows a new list; keeps the chosen row, or the one that took its place. */
   function setRows(next) {
     rows = next;
-    const last = bagLastRow[activeTab];
+    const last = bagLastRow[shelf()];
     const row = chosen() || rows[Math.min(last?.idx || 0, rows.length - 1)];
     if (row) choose(row.key);
     else renderDetail();
@@ -350,6 +376,55 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
     return machineRows.get(m.slug);
   }
 
+  const hmRows = () => [...(getRules(db).hms || [])].sort((a, b) => String(a.code).localeCompare(String(b.code))).map((hm) => {
+    const open = isHmUnlocked(regionState, hm);
+    const state = open ? '쓸 수 있어요' : hmBadgeLockKo(db, regionState, hm.id) || (hm.unlockBadge ? `배지 ${hm.unlockBadge}개를 모으면 열려요` : '아직 받지 못했어요');
+    const key = `hm:${hm.id}`;
+    const name = `${hm.code} ${hm.nameKo}`;
+    return {
+      key,
+      words: [name],
+      node: bagRow(key, {
+        icon: pocketIcon('hms'),
+        name,
+        tail: [el('span', { className: `pk-bagx-state ${open ? 'is-on' : ''}`, text: state })],
+      }),
+      info: () => ({
+        icon: pocketIcon('hms'),
+        title: name,
+        text: hm.fieldEffectKo || '',
+        note: open ? '가르치지 않아도 쓸 수 있어서 기술 칸을 차지하지 않아요.' : '이야기를 진행하면 저절로 받아요. 포켓몬에게 가르치지 않아도 돼요.',
+      }),
+    };
+  });
+
+  const itemRows = () => Object.keys(regionState?.bag || {})
+    .map((slug) => ({ slug, item: getItem(db, slug), count: bagCount(slug) }))
+    .filter(({ item, count }) => item && count > 0 && matchesPocket(item))
+    .map(({ slug, item, count }) => ({
+      key: `item:${slug}`,
+      words: [item.nameKo, item.nameEn, slug],
+      node: bagRow(`item:${slug}`, {
+        icon: itemImg(item, 30),
+        name: item.nameKo || slug,
+        tail: [slug === EXP_SHARE
+          ? el('span', { className: `pk-bagx-state ${expShareOn() ? 'is-on' : ''}`, text: expShareOn() ? '켜짐' : '꺼짐' })
+          : item.pocket === 'key' && count === 1 ? null
+            : el('span', { className: 'pk-bagx-count', text: `×${count}` })],
+      }),
+      info: () => itemInfo(item),
+    }));
+
+  const machineLine = (m) => ({ key: `tm:${m.slug}`, words: [m.nameKo, m.nameEn, m.slug], node: machineRow(m), info: () => machineInfo(m) });
+
+  /** Everything in the bag whose name holds the words, spaces or not: items, then the machines. */
+  function foundRows() {
+    const plain = (text) => String(text || '').toLowerCase().replace(/[\s-]/g, '');
+    const word = plain(query);
+    const machines = Object.values(db.moves).filter((m) => machineCount(regionState, m.slug) > 0).map(machineLine);
+    return [...itemRows(), ...machines, ...hmRows()].filter((row) => row.words.some((text) => plain(text).includes(word)));
+  }
+
   function renderContent() {
     if (activeTab === 'tms') {
       // Built once so the search box keeps focus and its text while the list filters.
@@ -358,58 +433,17 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
           devMode,
           tmState,
           machineRow,
-          onList: (moves) => setRows(moves.map((m) => ({ key: `tm:${m.slug}`, node: machineRow(m), info: () => machineInfo(m) }))),
+          onList: (moves) => setRows(moves.map(machineLine)),
         });
-      } else {
-        setRows([...tmPocket.querySelectorAll('[data-pk-tm]')].map((node) => {
-          const m = db.moves[node.dataset.pkTm];
-          return { key: `tm:${m.slug}`, node, info: () => machineInfo(m) };
-        }));
-      }
+      } else setRows([...tmPocket.querySelectorAll('[data-pk-tm]')].map((node) => machineLine(db.moves[node.dataset.pkTm])));
       contentEl.replaceChildren(tmPocket);
       return;
     }
-    let next;
-    if (activeTab === 'hms') {
-      next = [...(getRules(db).hms || [])].sort((a, b) => String(a.code).localeCompare(String(b.code))).map((hm) => {
-        const open = isHmUnlocked(regionState, hm);
-        const state = open ? '쓸 수 있어요' : hmBadgeLockKo(db, regionState, hm.id) || (hm.unlockBadge ? `배지 ${hm.unlockBadge}개를 모으면 열려요` : '아직 받지 못했어요');
-        const key = `hm:${hm.id}`;
-        return {
-          key,
-          node: bagRow(key, {
-            icon: pocketIcon('hms'),
-            name: `${hm.code} ${hm.nameKo}`,
-            tail: [el('span', { className: `pk-bagx-state ${open ? 'is-on' : ''}`, text: state })],
-          }),
-          info: () => ({
-            icon: pocketIcon('hms'),
-            title: `${hm.code} ${hm.nameKo}`,
-            text: hm.fieldEffectKo || '',
-            note: open ? '가르치지 않아도 쓸 수 있어서 기술 칸을 차지하지 않아요.' : '이야기를 진행하면 저절로 받아요. 포켓몬에게 가르치지 않아도 돼요.',
-          }),
-        };
-      });
-    } else {
-      next = Object.keys(regionState?.bag || {})
-        .map((slug) => ({ slug, item: getItem(db, slug), count: bagCount(slug) }))
-        .filter(({ item, count }) => item && count > 0 && matchesPocket(item))
-        .map(({ slug, item, count }) => ({
-          key: `item:${slug}`,
-          node: bagRow(`item:${slug}`, {
-            icon: itemImg(item, 30),
-            name: item.nameKo || slug,
-            tail: [slug === EXP_SHARE
-              ? el('span', { className: `pk-bagx-state ${expShareOn() ? 'is-on' : ''}`, text: expShareOn() ? '켜짐' : '꺼짐' })
-              : item.pocket === 'key' && count === 1 ? null
-                : el('span', { className: 'pk-bagx-count', text: `×${count}` })],
-          }),
-          info: () => itemInfo(item),
-        }));
-    }
-    contentEl.replaceChildren(...(next.length
+    const next = query ? foundRows() : activeTab === 'hms' ? hmRows() : itemRows();
+    rowsEl.replaceChildren(...(next.length
       ? next.map((row) => row.node)
-      : [el('div', { className: 'pk-empty', text: '이 주머니는 비어 있어요.' })]));
+      : [el('div', { className: 'pk-empty', text: query ? '그런 이름의 도구는 가방에 없어요.' : '이 주머니는 비어 있어요.' })]));
+    if (shelfEl.parentNode !== contentEl) contentEl.replaceChildren(shelfEl);
     setRows(next);
   }
 
@@ -471,7 +505,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
       return;
     }
     const info = chosen()?.info() || { icon: pocketIcon(activeTab), title: nameEl.textContent,
-      text: activeTab === 'tms' && tmPocket?.querySelector('[data-pk-tm-search]') ? '찾는 말이나 타입, 분류를 바꿔 보세요.' : POCKET_HINT[activeTab] || '' };
+      text: query ? '찾는 말을 바꿔 보세요.' : activeTab === 'tms' && tmPocket?.querySelector('[data-pk-tm-search]') ? '찾는 말이나 타입, 분류를 바꿔 보세요.' : POCKET_HINT[activeTab] || '' };
     detailEl.replaceChildren(el('div', { className: 'pk-bagx-about pk-pt-win' }, [
       el('span', { className: 'pk-bagx-pad' }, [info.icon]),
       el('div', { className: 'pk-bagx-detail-body pk-pt-scroll' }, [

@@ -56,9 +56,3 @@ export function shakeTree(db, place, rs, n, rng = Math.random) {
   if (!tree.dull) rs.headbutt = { ...rs.headbutt, [place.id]: [...(rs.headbutt?.[place.id] || []), n] };
   return { ok: true, found: null, textKo: NOTHING_KO };
 }
-
-/** Some tree of this place that answers: what the search button does while the trees are the chosen spot. */
-export function shakeAny(db, place, rs, rng = Math.random) {
-  const trees = treesOf(rs, place).filter((t) => t.open && t.kind !== 'none');
-  return trees.length ? shakeTree(db, place, rs, trees[Math.min(trees.length - 1, Math.floor(rng() * trees.length))].n, rng).found : null;
-}

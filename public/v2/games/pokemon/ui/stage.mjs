@@ -14,7 +14,7 @@ import { timedScene } from '../engine/clock.mjs';
 import { lookOf } from '../engine/looks.mjs';
 import { playerArt, regionOf } from '../engine/region.mjs';
 import { keepScroll, nextPlate } from './battle_controls.mjs';
-import { cropTownMap, getTownMap, loadTownMap, locateOnMap } from './town_map.mjs';
+import { cropTownMap, getTownMap, loadTownMap, locateOnMap, unseenOnMap } from './town_map.mjs';
 import { playFly } from './pt_fly.mjs';
 import { shownGender } from './pt_kit.mjs';
 
@@ -63,19 +63,14 @@ const REPEL_SHORT_KO = {
   'max-repel': '골드',
 };
 const FIT_MIN_STAGE_H = 140; // smallest stage height (px) the fit-to-screen rule shrinks to
+const FIT_MIN_CARD_W = FIT_MIN_STAGE_H * 1.6;
 const FIT_MIN_STAGE_TALL_H = 106; // …and under a taller-than-usual buttons panel outside battle (a town: no HUD to keep readable)
 const FIT_NARROW_W = 440; // the talk window has its narrow look up to this stage width (style.css, `pk-view`)
 const FIT_BATTLE_STAGE_H = 170; // below this the HP windows cover the Pokémon of a battle
 const FIT_MIN_CTRL_H = 96; // smallest height (px) of the buttons area when it has to scroll inside
-const CARD_MAX_W = 600; // widest stage card (style.css, `--pk-card-full`)
-// Side layout: in a wide, low window (a laptop) the buttons stand beside the stage, so the picture is not what pays for them.
-const SIDE_GAP = 8; // between the stage and the buttons (style.css, `.is-side`)
-const SIDE_CTRL_MIN = 304;
-const SIDE_CTRL_MAX = 376;
-const SIDE_TALK_H = 88; // the talk window under the stage
-const SIDE_BOARD_H = 204; // what the buttons take when they are under the stage, with the gap
-const SIDE_GAIN = 1.15; // beside only when the picture gets this much wider…
-const SIDE_KEEP = 1.05; // …and back only when it no longer does (no flicker at the edge)
+const CARD_MAX_W = 600; // widest stage card, and the whole column (style.css, `--pk-card-full`)
+const COL_MIN_W = 444; // the column follows a card made narrow by a low window down to here: above 440 the header is one row
+const COL_MIN_LOWER_W = 360; // …and down to a phone's width once the header of a narrow column is one row too (`is-lower`)
 const SIDE_PANEL_MIN_WIDTH = 880; // host width from which the met-trainer panel sits beside the stage
 
 const DEFAULT_BG = 'bg/plain_day.png';
@@ -357,14 +352,37 @@ export function createStageUI(host, callbacks = {}) {
 
   // The bar under the menu: what to do next. Opens the story log.
   const goal = el('strong', { class: 'pk-journey-goal' });
-  // Its arrow folds it to a thin line and back, right here above the game.
+  // Its arrow rolls it up under the line above, down to a small tab, and back.
   const guideMain = el('button', {
     type: 'button', class: 'pk-journey-main', onClick: () => onOpenMenu('journey'),
   }, [el('span', { class: 'pk-progress-label' }, ['다음 목표']), goal]);
   const guideToggle = el('button', {
-    type: 'button', class: 'pk-journey-toggle', dataset: { pkGuideToggle: '1' }, onClick: () => callbacks.onToggleGuide?.(),
+    type: 'button', class: 'pk-journey-toggle', dataset: { pkGuideToggle: '1' }, onClick: () => foldGuide(() => callbacks.onToggleGuide?.()),
   }, [el('span', { class: 'pk-journey-toggle-text' }, ['가이드']), el('i', { class: 'pk-journey-arrow', 'aria-hidden': 'true' })]);
   const guide = el('div', { class: 'pk-progress-bar pk-journey', hidden: true }, [guideMain, guideToggle]);
+  /** `flip` folds or opens it at once; then it is seen to snap shut (the game follows, `queueFit`) or to drop open. */
+  let guideRun = null;
+  function foldGuide(flip) {
+    const box = () => ({ height: guide.offsetHeight, tab: guideToggle.offsetWidth, margin: getComputedStyle(guide).margin });
+    guideRun?.cancel();
+    const from = box();
+    flip();
+    const to = box();
+    if (from.height === to.height || isFastAnim() || typeof guide.animate !== 'function') return;
+    const off = guide.classList.contains('is-off');
+    const at = (b, folded) => ({ height: `${b.height}px`, margin: b.margin, clipPath: `inset(0 0 0 ${folded ? `calc(100% - ${b.tab}px)` : '0px'})` });
+    const [first, last] = [at(from, !off), at(to, off)];
+    // Shut: the words are pulled up first, then the line runs into its tab. Open: the other way round.
+    const middle = off ? { clipPath: first.clipPath, offset: 0.7 } : { clipPath: last.clipPath, offset: 0.35 };
+    guide.classList.add('is-folding');
+    guideMain.hidden = false;
+    const run = guideRun = guide.animate([first, middle, last], { duration: off ? 210 : 230, easing: off ? 'cubic-bezier(.5, 0, .15, 1)' : 'cubic-bezier(.2, .9, .25, 1)' });
+    run.finished.catch(() => {}).then(() => {
+      if (guideRun !== run) return;
+      guide.classList.remove('is-folding');
+      guideMain.hidden = guide.classList.contains('is-off');
+    });
+  }
 
   // Battle stage layers
   const bgImg = el('img', { class: 'pk-bg', alt: '', decoding: 'async', draggable: 'false' });
@@ -475,7 +493,8 @@ export function createStageUI(host, callbacks = {}) {
   ]);
   // Same crop as the town-map modal (`image.view` of the map info; style.css holds the first region's until it is read).
   // The canvas keeps the coordinate space of the whole picture, so cursor/head percentages stay exact.
-  const townCanvas = el('div', { class: 'pk-town-canvas' }, [townArt, townHere, townPlayer]);
+  const townVeils = el('div', { class: 'pk-town-veils', 'aria-hidden': 'true' }); // towns not reached yet, grey as on the town map
+  const townCanvas = el('div', { class: 'pk-town-canvas' }, [townArt, townVeils, townHere, townPlayer]);
   const townMap = el('div', { class: 'pk-town-map', hidden: true }, [townCanvas]);
   const townView = el('div', { class: 'pk-town-view', hidden: true }); // a place with a picture of its own instead of the map
   const townName = el('strong', { class: 'pk-town-name' });
@@ -645,7 +664,7 @@ export function createStageUI(host, callbacks = {}) {
     // In a battle the plate is always as tall as the four commands, whatever board was open when the lines began.
     if (controlsSlot.dataset.pkCtl === 'battle:root' && board) padSize = { w: controlsSlot.clientWidth, h: board };
     let h = Math.min(board, controlsSlot.clientHeight || board);
-    if (on && /^battle/.test(controlsSlot.dataset.pkCtl || '') && padSize?.w === controlsSlot.clientWidth && !root.classList.contains('is-side')) h = padSize.h;
+    if (on && /^battle/.test(controlsSlot.dataset.pkCtl || '') && padSize?.w === controlsSlot.clientWidth) h = padSize.h;
     if (on) nextCover.style.height = h ? `${h}px` : '';
     controlsSlot.classList.toggle('is-under', on && board > h + 1);
     if (nextCover.hidden === !on) return;
@@ -671,7 +690,7 @@ export function createStageUI(host, callbacks = {}) {
     host.replaceChildren(root);
   }
 
-  // The root is capped at 640px, so the side layout keys off the host's own width (window, phone
+  // The root is capped at 600px, so the side layout keys off the host's own width (window, phone
   // and study split pane alike) instead of a media query.
   // Stage size: the whole game (header … stage … dialogue … buttons) fits the visible height of the
   // page or of the study side pane, so the buttons never need a scroll. The stage keeps its 16:10
@@ -698,42 +717,69 @@ export function createStageUI(host, callbacks = {}) {
     }
     return tail;
   }
-  let hostWidth = 0;
-  /** `left` = height under the header lines. Only fixed sizes count, so road / town / battle always share one layout. */
-  function syncSide(left) {
-    const card = (h) => Math.min(CARD_MAX_W, Math.max(FIT_MIN_STAGE_H, h) * 1.6);
-    const under = card(left - SIDE_TALK_H - SIDE_BOARD_H);
-    const beside = Math.min(card(left - SIDE_TALK_H), hostWidth - SIDE_GAP - SIDE_CTRL_MIN);
-    const on = beside > under * (root.classList.contains('is-side') ? SIDE_KEEP : SIDE_GAIN);
-    root.classList.toggle('is-side', on);
-    if (!on) root.style.removeProperty('--pk-ctrl-w');
-    return on;
-  }
   function setCardMax(px) {
     const next = px ? `${px}px` : '';
     if (root.style.getPropertyValue('--pk-card-max') === next) return;
     if (next) root.style.setProperty('--pk-card-max', next);
     else root.style.removeProperty('--pk-card-max');
   }
-  function fitSide(left) {
-    root.classList.remove('is-short');
-    root.classList.add('is-fit');
-    const under = viewportCard.getBoundingClientRect().height - stageEl.getBoundingClientRect().height;
-    const cardW = Math.floor(Math.min(CARD_MAX_W, hostWidth - SIDE_GAP - SIDE_CTRL_MIN, Math.max(FIT_MIN_STAGE_H, left - under) * 1.6));
-    const ctrlW = Math.floor(Math.max(SIDE_CTRL_MIN, Math.min(SIDE_CTRL_MAX, hostWidth - SIDE_GAP - cardW)));
-    setCardMax(cardW);
-    root.style.setProperty('--pk-ctrl-w', `${ctrlW}px`);
-    // As tall as the picture and its talk window; a longer board may go down to the end of the page, then it scrolls inside.
-    const cap = `${Math.max(FIT_MIN_CTRL_H, left)}px`;
-    if (controlsSlot.style.minHeight) controlsSlot.style.minHeight = '';
-    if (controlsSlot.style.maxHeight !== cap) controlsSlot.style.maxHeight = cap;
-    controlsSlot.classList.toggle('is-scroll', controlsSlot.scrollHeight > left + 1);
-    if (evtCurrent) placeEvtLine();
-    syncCover();
+  function setColumn(px) {
+    const next = px ? `${px}px` : '';
+    if (root.style.getPropertyValue('--pk-col') === next) return;
+    if (next) root.style.setProperty('--pk-col', next);
+    else root.style.removeProperty('--pk-col');
   }
+  // One column, as in the study pane: the header, the menu and the buttons are as wide as the picture. What does not fit is
+  // first drawn tighter (`is-low`), then a narrow column loses a row above the picture (`is-lower`). Decided with the reserved
+  // height of the buttons, never with the board that happens to stand there: nothing moves when a board changes. The answer
+  // hangs on the window and the lines on screen alone, never on the last answer, or two sizes take turns for ever.
   function syncFit() {
     fitFrame = 0;
     if (!root.isConnected) return;
+    root.classList.remove('is-lowest');
+    let lowest = false; // its talk window is lower where nobody speaks: the buttons get that, never the picture
+    for (const level of [0, 1, 2]) {
+      root.classList.toggle('is-low', level > 0);
+      root.classList.toggle('is-lower', level > 1);
+      setColumn(0);
+      let card = planCard();
+      if (!card) break;
+      if (!level) continue;
+      const full = root.clientWidth;
+      if (full > COL_MIN_W) {
+        // A narrower column can break a line above the picture once more and take height from it: measured until both agree.
+        for (let i = 0, col = full; i < 4 && card; i += 1) {
+          const next = Math.min(full, Math.max(level > 1 ? COL_MIN_LOWER_W : COL_MIN_W, card));
+          if (next === col) break;
+          col = next;
+          setColumn(col);
+          card = planCard();
+        }
+        if (!card) break;
+        // The picture is as small as it gets: a narrow column would only break the buttons into more rows below it.
+        if (level > 1 && card <= FIT_MIN_CARD_W) {
+          setColumn(0);
+          card = planCard();
+        }
+      }
+      lowest = card > 0 && card <= FIT_MIN_CARD_W;
+    }
+    root.classList.toggle('is-lowest', lowest);
+    fitCard();
+  }
+  /** The width of the card in this column (0 = all of it), measured from the full width down. */
+  function planCard() {
+    setCardMax(0);
+    let card = fitCard(true);
+    // The narrow talk window is lower: the card may take what that leaves, up to where the window grows again.
+    if (card && card <= FIT_NARROW_W) {
+      card = Math.min(FIT_NARROW_W, fitCard(true) || FIT_NARROW_W);
+      setCardMax(card >= viewRow.clientWidth ? 0 : card);
+    }
+    return card;
+  }
+  /** Fits the card to the visible height; its width, or 0 when it is as wide as the column. `plan`: over the reserved height only. */
+  function fitCard(plan = false) {
     const win = globalThis.window;
     const box = scrollBoxOf(root);
     let viewH;
@@ -752,17 +798,12 @@ export function createStageUI(host, callbacks = {}) {
       viewH = win?.visualViewport?.height || win?.innerHeight || 0;
       top = root.getBoundingClientRect().top + (win?.scrollY || 0);
     }
-    if (!viewH) return;
-    const head = viewRow.getBoundingClientRect().top - root.getBoundingClientRect().top;
-    const left = Math.floor(viewH - top - head - bottomPad);
-    if (syncSide(left)) {
-      fitSide(left);
-      return;
-    }
+    if (!viewH) return 0;
     const bagList = controlsSlot.querySelector('.pk-bag-list');
     const bagAt = bagList?.scrollTop || 0;
     root.classList.remove('is-short');
-    const covered = siteToast && !siteToast.hidden && win?.innerWidth <= 850
+    // On a phone the site may show its message over the buttons (never while it stands at the top, as on the game page).
+    const covered = siteToast && !siteToast.hidden && win?.innerWidth <= 850 && siteToast.getBoundingClientRect().top > viewH / 2
       ? Math.ceil(siteToast.offsetHeight + 20) : 0;
     root.style.paddingBottom = covered ? covered + 'px' : '';
     // Measured with the style sheet's own reserved height (a cap from the last pass may have lowered it).
@@ -771,7 +812,7 @@ export function createStageUI(host, callbacks = {}) {
     let ctrlH = controlsSlot.getBoundingClientRect().height;
     const ctrlMin = parseFloat(globalThis.getComputedStyle(controlsSlot).minHeight) || 0;
     // Full height of the buttons, also while the area is capped and scrolls inside.
-    let ctrlFull = Math.max(ctrlH, controlsSlot.scrollHeight);
+    let ctrlFull = plan ? ctrlMin : Math.max(ctrlH, controlsSlot.scrollHeight);
     const others = root.getBoundingClientRect().height - stageH - ctrlH;
     const dialogueH = dialogueBox.offsetHeight;
     const free = Math.floor(viewH - top - others - bottomPad); // stage + buttons together
@@ -779,7 +820,7 @@ export function createStageUI(host, callbacks = {}) {
     const naturalH = naturalW / 1.6;
     let minH = Math.min(naturalH, FIT_MIN_STAGE_H);
     // The bag of a battle gives up a row before the two HP windows start to cover the Pokémon.
-    if (stageEl.classList.contains('is-battle') && free - ctrlFull < Math.min(naturalH, FIT_BATTLE_STAGE_H)) {
+    if (!plan && stageEl.classList.contains('is-battle') && free - ctrlFull < Math.min(naturalH, FIT_BATTLE_STAGE_H)) {
       root.classList.add('is-short');
       ctrlH = controlsSlot.getBoundingClientRect().height;
       ctrlFull = Math.max(ctrlH, controlsSlot.scrollHeight);
@@ -793,6 +834,7 @@ export function createStageUI(host, callbacks = {}) {
       if (!stageEl.classList.contains('is-battle')) minH = Math.min(naturalH, FIT_MIN_STAGE_TALL_H);
       room = Math.max(minH, Math.min(room, free - ctrlFull));
     }
+    if (root.classList.contains('is-lowest')) room = Math.min(room, minH);
     let capW = room >= naturalH ? 0 : Math.floor(Math.max(minH, room) * 1.6);
     setCardMax(capW);
     // Past the narrow width the talk window is taller than the one just measured: stay narrow when that no longer fits.
@@ -803,6 +845,7 @@ export function createStageUI(host, callbacks = {}) {
         setCardMax(capW);
       }
     }
+    if (plan) return capW;
     root.classList.toggle('is-fit', Boolean(capW));
     // Still too tall with the smallest stage: the buttons scroll inside their own area, not the page.
     // (A narrower card may have broken the line above them once more.)
@@ -811,8 +854,16 @@ export function createStageUI(host, callbacks = {}) {
     if (controlsSlot.style.maxHeight !== ctrlCap) controlsSlot.style.maxHeight = ctrlCap;
     if (ctrlCap && parseFloat(ctrlCap) < ctrlMin) controlsSlot.style.minHeight = ctrlCap;
     controlsSlot.classList.toggle('is-scroll', Boolean(ctrlCap));
+    syncMore();
     if (evtCurrent) placeEvtLine();
+    return capW;
   }
+  /** The buttons go on below the edge of their area: it fades out there until they are scrolled to the end. */
+  function syncMore() {
+    const more = controlsSlot.classList.contains('is-scroll') && controlsSlot.scrollHeight - controlsSlot.clientHeight - controlsSlot.scrollTop > 6;
+    controlsSlot.classList.toggle('is-more', more);
+  }
+  controlsSlot.addEventListener('scroll', syncMore, { passive: true });
   function queueFit() {
     if (fitFrame || typeof globalThis.requestAnimationFrame !== 'function') return;
     fitFrame = globalThis.requestAnimationFrame(syncFit);
@@ -827,13 +878,12 @@ export function createStageUI(host, callbacks = {}) {
       const cs = globalThis.getComputedStyle?.(box);
       if (cs) width -= (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
     } catch { /* keep clientWidth */ }
-    hostWidth = width;
-    // Two columns never stay for a frame in a window that just became narrow.
-    if (width < SIDE_GAP + SIDE_CTRL_MIN + FIT_MIN_STAGE_H * 1.6) root.classList.remove('is-side');
+    // The site's menu stands left of the game: windows open over the middle of the game, not of the browser (menu_kit.mjs).
+    const at = box.getBoundingClientRect();
+    box.style.setProperty('--pk-mid', `${Math.max(0, Math.round(at.left + at.right - (globalThis.innerWidth || 0)))}px`);
     const wide = width >= SIDE_PANEL_MIN_WIDTH;
     root.classList.toggle('is-wide', wide);
-    // Room right of the stage card, up to the host edge: 20px inside the 640px root + its margin.
-    const room = (640 - CARD_MAX_W) / 2 - 8 + Math.max(0, (width - root.clientWidth) / 2);
+    const room = (width - CARD_MAX_W) / 2 - 8; // right of the widest card, up to the host edge
     if (wide) root.style.setProperty('--pk-side-w', `${Math.floor(Math.max(132, Math.min(184, room)))}px`);
     else root.style.removeProperty('--pk-side-w');
   }
@@ -1328,10 +1378,11 @@ export function createStageUI(host, callbacks = {}) {
   /**
    * Runs `apply` (synchronous DOM changes) with a cross-fade: `layers` as they look now fade out,
    * the same layers fade in once their images are decoded. `withBg`: the backdrop changes too (the
-   * old one fades away above the new one, after the new one is decoded).
+   * old one fades away above the new one, after the new one is decoded). `over`: most of the picture stays (the same map
+   * with another place on it), so the new one stands at once under the old one, or it would blink.
    */
   let xfApplying = false;
-  function stageTransition(layers, apply, { withBg = false } = {}) {
+  function stageTransition(layers, apply, { withBg = false, over = false } = {}) {
     if (xfApplying) {
       apply();
       return;
@@ -1373,7 +1424,7 @@ export function createStageUI(host, callbacks = {}) {
     } finally {
       xfApplying = false;
     }
-    for (const n of layers) {
+    for (const n of over ? [] : layers) {
       if (xfHolds.has(n) || !canAnimateNode(n)) continue;
       xfHolds.set(n, n.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 600000, fill: 'forwards' }));
     }
@@ -1612,10 +1663,10 @@ export function createStageUI(host, callbacks = {}) {
       const off = info.guideHidden === true;
       guide.hidden = !info.guide;
       guide.classList.toggle('is-off', off);
-      guideMain.hidden = off;
+      guideMain.hidden = off && !guide.classList.contains('is-folding'); // still on its way up
       goal.textContent = info.guide;
       guideToggle.setAttribute('aria-expanded', String(!off));
-      guideToggle.setAttribute('aria-label', off ? '가이드 켜기' : '가이드 끄기');
+      guideToggle.setAttribute('aria-label', off ? '가이드 펼치기' : '가이드 접기');
       queueFit();
     }
     if (info.regionName !== undefined) {
@@ -1944,22 +1995,27 @@ export function createStageUI(host, callbacks = {}) {
     townMapToken += 1;
   }
 
-  /** The map as large as it fits (contain), cropped as in the town-map modal. */
+  /** The map as large as it fits (contain), cropped as in the town-map modal. One almost as wide as the stage fills it. */
   function fitTownMap(image) {
     const [, , vw, vh] = image.view || [0, 0, image.width, image.height];
-    townMap.style.width = `min(100cqw, calc(100cqh * ${vw} / ${vh}))`;
+    townMap.style.width = vw / vh > 1.45 && vw / vh < 1.6 ? '100cqw' : `min(100cqw, calc(100cqh * ${vw} / ${vh}))`;
     cropTownMap(townMap, townCanvas, image);
   }
   // Read before the first town is shown, so its marker stands there at once.
   if (typeof fetch === 'function') loadTownMap().catch(() => {});
 
-  /** Puts the current-town cursor and the player's head on the map wrapper (% of the map image). */
-  function placeTownMarker(mapId, gender) {
+  /** Puts the current-town cursor, the player's head and the grey of towns not in `visited` on the map wrapper (% of the map image). */
+  function placeTownMarker(mapId, gender, visited) {
     const token = ++townMapToken;
     const put = (info) => {
       if (token !== townMapToken) return;
       fitTownMap(info.image);
       const spot = locateOnMap(info, mapId);
+      townVeils.replaceChildren(...(visited ? unseenOnMap(info, visited, spot?.id) : []).map((box) => {
+        const veil = el('span', { class: 'pk-town-veil' });
+        Object.assign(veil.style, box);
+        return veil;
+      }));
       townHere.hidden = !spot;
       townPlayer.hidden = !spot;
       if (!spot) {
@@ -1981,6 +2037,7 @@ export function createStageUI(host, callbacks = {}) {
     }
     townHere.hidden = true;
     townPlayer.hidden = true;
+    townVeils.replaceChildren();
     loadTownMap().then(put, () => {});
   }
 
@@ -1988,6 +2045,7 @@ export function createStageUI(host, callbacks = {}) {
    * Town hub scene: the whole region map `assets/<mapImage>` is shown uncropped and
    * undistorted in the middle of the stage, with the town `mapId` (an id of the region's map info)
    * highlighted by a blinking cursor and the player's head, plus a compact name badge in the corner.
+   * `visited` (a Set of fly ids): every other town stands grey.
    * Battle sprites, pads, shadow, HUDs and ball trays are hidden (`.pk-stage.is-town`).
    * Without `mapImage` the current backdrop stays and only the badge is drawn.
    * `message` goes to the dialogue box, `locationKo` to the header; `onAction` runs on a map click.
@@ -1997,6 +2055,7 @@ export function createStageUI(host, callbacks = {}) {
     subtitleKo = '',
     mapImage = '',
     mapId = '',
+    visited = null,
     playerGender,
     image = '',
     locationKo,
@@ -2009,19 +2068,20 @@ export function createStageUI(host, callbacks = {}) {
     const apply = () => {
       cancelAnimations(); // after the fade-out snapshot (see showSpeaker)
       applyTownScene({
-        nameKo, subtitleKo, rel, mapId, playerGender, locationKo, message, onAction, view,
+        nameKo, subtitleKo, rel, mapId, visited, playerGender, locationKo, message, onAction, view,
       });
     };
     const key = `${view ? 'view' : rel}|${mapId || ''}|${nameKo || ''}`;
     const sameTown = key === lastTownKey;
+    const sameMap = Boolean(rel) && !view && lastTownKey.startsWith(`${rel}|`);
     lastTownKey = key;
     if (stageMode() !== 'town') stageTransition(stageLayers(), apply);
-    else if (!sameTown) stageTransition([townLayer], apply);
+    else if (!sameTown) stageTransition([townLayer], apply, { over: sameMap });
     else apply();
   }
 
   function applyTownScene({
-    nameKo, subtitleKo, rel, mapId, playerGender, locationKo, message, onAction, view,
+    nameKo, subtitleKo, rel, mapId, visited, playerGender, locationKo, message, onAction, view,
   }) {
     setRoadTrainers([], { visible: false });
     stageEl.classList.remove('is-story', 'is-battle', 'is-dark');
@@ -2045,7 +2105,7 @@ export function createStageUI(host, callbacks = {}) {
     if (view && townView.firstChild !== view) townView.replaceChildren(view);
     if (rel && mapId) {
       const gender = (playerGender || playerGenderState) === 'female' ? 'female' : 'male';
-      placeTownMarker(String(mapId), gender);
+      placeTownMarker(String(mapId), gender, visited);
     } else {
       townMapToken += 1;
       townHere.hidden = true;

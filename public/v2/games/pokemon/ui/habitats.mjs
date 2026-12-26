@@ -61,7 +61,7 @@ function addWild(db, add) {
         const nameKo = /번도로/.test(spot.nameKo) || spot.nameKo.startsWith(placeKo) || !placeKo ? spot.nameKo : `${placeKo} ${spot.nameKo}`;
         // Two roads of the same name (the two ends of Route 211) share one line.
         for (const r of rows.values()) {
-          widen(walks, `${r.key}|${r.late ? 1 : ''}|${nameKo}`, { key: r.key, textKo: `${r.late ? '챔피언 이후 ' : ''}야생 · ${nameKo}${r.daily ? ' 날마다 바뀜' : ''}` }, r.lo, r.hi, r.parts);
+          widen(walks, `${r.key}|${r.late ? 1 : ''}|${nameKo}`, { key: r.key, textKo: `${r.late ? '챔피언 이후 ' : ''}야생 · ${nameKo}${r.daily ? ' 날마다 바뀜' : ''}${spot.letters ? ', 안농의 글자를 모두 만난 뒤' : ''}` }, r.lo, r.hi, r.parts);
         }
         addSpecial(place, spot, nameKo, add);
         continue;

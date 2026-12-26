@@ -10,7 +10,7 @@ import {
   isHmUnlocked, itemImg, lvText, makeImg, monName, monSprite, normalizeMoves, regionNameKo, toSet, trainerImg,
 } from './menu_kit.mjs';
 import { playLearn } from './pt_learn.mjs';
-import { createPtModal, ptButton, ptCategory, ptGauge, ptMenu, ptRound, ptShiny, ptType } from './pt_kit.mjs';
+import { createPtModal, openPtMenu, ptButton, ptCategory, ptGauge, ptMenu, ptRound, ptShiny, ptType } from './pt_kit.mjs';
 
 const winModal = ({ cls = '', ...options }) => createPtModal({ ...options, cls: `pk-win ${cls}` });
 
@@ -147,6 +147,7 @@ const moveFacts = (db, info, pp) => [
   el('span', { className: 'pk-win-move-desc', text: info?.descKo || '' }),
 ];
 
+/** Which move goes for the new one. Every way out without one (the button, ×, Escape) asks once more, as the games do. */
 export function renderMoveLearnModal(db, mon, newMoveSlug, { onReplace, onSkip } = {}) {
   const newMove = getMove(db, newMoveSlug);
   const name = monName(db, mon);
@@ -156,16 +157,33 @@ export function renderMoveLearnModal(db, mon, newMoveSlug, { onReplace, onSkip }
   const pick = async (idx) => {
     if (picked) return;
     picked = true;
+    ask?.close();
     await playLearn(backdrop.querySelector('.pk-modal'), db, mon, { forgot: known[idx].slug, learned: newMoveSlug });
     onReplace?.(idx);
   };
-  const { backdrop } = winModal({
+  let ask = null;
+  const skipBtn = ptRound('배우지 않기', { onClick: () => askSkip() });
+  function askSkip() {
+    ask?.close();
+    ask = openPtMenu({
+      host: panel,
+      anchor: skipBtn,
+      above: true,
+      label: '배우지 않기',
+      say: `정말 ${withJosa(newMove?.nameKo || newMoveSlug, '을', '를')} 배우지 않을까요?`,
+      rows: [['배우지 않는다', { dataset: { pkLearnSkip: 'yes' }, onClick: () => onSkip?.() }], ['다시 고른다', { dataset: { pkLearnSkip: 'no' } }]],
+      onClose: () => { ask = null; },
+    });
+    return true;
+  }
+  const { backdrop, panel } = winModal({
     name: 'move-learn',
     title: '기술 배우기',
     subtitle: `${name} · Lv.${mon?.level || 1}`,
     size: 'pk-modal-md',
     allowClose: true,
-    onClose: () => (picked ? backdrop.querySelector('.pk-learn')?.remove() : onSkip?.()),
+    beforeClose: () => !picked && askSkip(),
+    onClose: () => backdrop.querySelector('.pk-learn')?.remove(),
     bodyChildren: [
       winSay(monSprite(db, mon, 'box', 64), [
         el('p', { text: `${withJosa(name, '은', '는')} 새로 ${withJosa(newMove?.nameKo || newMoveSlug, '을', '를')} 배우고 싶어 해요.` }),
@@ -179,8 +197,9 @@ export function renderMoveLearnModal(db, mon, newMoveSlug, { onReplace, onSkip }
         onClick: () => pick(idx),
       }, moveFacts(db, m.info || { nameKo: m.slug }, `${m.pp}/${m.maxPp}`)))),
     ],
-    footChildren: [ptRound('배우지 않기', { onClick: () => onSkip?.() })],
+    footChildren: [skipBtn],
   });
+  backdrop.pkEscape = () => Boolean(ask?.close());
   return backdrop;
 }
 

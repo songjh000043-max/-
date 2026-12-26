@@ -109,7 +109,7 @@ import { tickDaycareProgress } from './engine/daycare.mjs';
 import { nurseFindsPokerus, passPokerusDays } from './engine/pokerus.mjs';
 import { createCloudSync } from './engine/cloud.mjs';
 import { payPoints } from './engine/points.mjs';
-import { chosenSpot, swarmToday, wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
+import { searchSpots, swarmToday, wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
 import { POKE_RADAR } from './engine/radar.mjs';
 import { countFinds, dowsingAt } from './engine/finds.mjs';
 import { createBridgeScene } from './ui/bridge_scene.mjs';
@@ -512,6 +512,7 @@ export async function mount(host, api) {
   async function enterRegion(id) {
     const next = await loadRegion(id);
     if (next === db || disposed) return;
+    for (const f of features) f.leave?.(); // what it put on the picture itself
     db = next;
     useRegion(db);
     loadMapOf(db).catch(() => {});
@@ -544,6 +545,11 @@ export async function mount(host, api) {
     return saved;
   }
 
+  /** Saves without making the player wait: the copy is taken at once, so the next command may already change the game. */
+  function saveBehind() {
+    persist().catch((err) => console.error('pokemon save error', err));
+  }
+
   /** The Pokédex offers its shiny preview for species that were met as shiny. */
   function noteShinySeen(rs) {
     for (const mon of [...(rs.party || []), ...(rs.activeBattle?.enemySide?.team || [])]) {
@@ -571,7 +577,12 @@ export async function mount(host, api) {
     for (const copy of live?.playerSide?.team || []) {
       const mon = rs.party.find((m) => m.uid === copy.uid);
       if (!mon) continue;
-      copy.heldItem = mon.heldItem ?? null;
+      // `battleOrigItem`: what comes back after the battle for an item knocked off or swapped in it. Only a new item counts here.
+      const own = mon.heldItem ?? null;
+      if (own !== (copy.battleOrigItem === undefined ? copy.heldItem ?? null : copy.battleOrigItem)) {
+        copy.heldItem = own;
+        if (copy.battleOrigItem !== undefined) copy.battleOrigItem = own;
+      }
       if (syncMoveOrder(copy, mon)) movesChanged = true;
     }
     const saved = persist();
@@ -720,6 +731,12 @@ export async function mount(host, api) {
       });
   }
 
+  /** The windows the menu line opens, and the counters: from one of them a press on the line goes straight to the next menu. */
+  const LINE_WINDOWS = new Set(['pokedex', 'party', 'bag', 'pc-box', 'town-map', 'trainer-card', 'region-hub', 'center', 'shop', 'dept-store']);
+  /** The button of the menu line under the pointer, whatever lies over it. */
+  const menuUnder = ({ clientX, clientY }) => document.elementsFromPoint(clientX, clientY)
+    .find((n) => n.matches('.pk-quick-btn[data-menu]') && host.contains(n))?.dataset.menu;
+
   function closeModal() {
     if (!activeModal) return;
     keepScroll(host, () => removeModal({ fade: true }));
@@ -748,14 +765,16 @@ export async function mount(host, api) {
     }
     node.addEventListener('click', (ev) => {
       // The modal's own close handler may already have opened the next modal — never close that one.
-      if (activeModal !== node) return;
-      if (ev.target === node && node.querySelector('[data-pk-close]')) {
-        closeModal();
-      }
-      const closeBtn = ev.target.closest?.('[data-pk-close]');
-      if (closeBtn && node.contains(closeBtn)) {
-        closeModal();
-      }
+      if (activeModal === node && ev.target.closest?.('[data-pk-close]')) closeModal();
+      // A press beside a window does nothing, but the menu line still shows there: its buttons go straight to their menu,
+      // by the window's own way out (every inner step, then ×).
+      const beside = ev.target === node || ev.target.matches?.('.pk-pkd-layer');
+      if (!beside || activeModal !== node || busy || !LINE_WINDOWS.has(node.dataset.pkModal)) return;
+      const menu = menuUnder(ev);
+      if (!menu) return;
+      for (let i = 0; i < 8 && node.pkEscape?.(); i += 1);
+      node.querySelector('.pk-close-btn[data-pk-close]')?.click();
+      if (!activeModal) openMenu(menu);
     });
   }
 
@@ -1057,7 +1076,7 @@ export async function mount(host, api) {
       noWild: Boolean(stage) && !wildPool(stage).length,
       noSpray: !isRoadStage(stage),
       canSearch: canSearchWild(rs, summary),
-      searchSpotKo: searchNoteKo(rs, stage),
+      searchNoteKo: searchNoteKo(rs, stage),
       dayKo: dayPart().nameKo,
       searchBlocked: Boolean(stage) && wildBlocked(rs, stage),
       repelRemaining: rs.repelRemaining || 0,
@@ -1086,6 +1105,7 @@ export async function mount(host, api) {
         && ['dialogue', 'trainer', 'boss'].includes(summary.phase) ? leaveGym : null,
       onNext: handleNext,
       onAdvance: handleDialogueAdvance,
+      onOpenFacility: handleOpenFacility,
       onOpenStarter: openStarterPicker,
       onExplore: () => handleExplore(),
       onSearch: () => handleExplore({ search: true }),
@@ -1468,12 +1488,16 @@ export async function mount(host, api) {
     return visits;
   }
 
+  /** Fly ids reached so far, for the map on the stage: the other towns stand grey on it, as on the town map. Null = every place is open. */
+  const placesSeen = () => (devOn() ? null : new Set(getRegionState().visitedFlyIds || []));
+
   /** A road, cave or lake with nobody to talk to: the region map with the player on it, like a town. */
   function showPlace(nameKo, mapId, message) {
     stageUI.showTownScene({
       nameKo,
       mapImage: mapImage(),
       mapId: mapId || '',
+      visited: placesSeen(),
       playerGender: getRegionState().playerGender || 'male',
       message,
       onAction: () => openMenu('map'),
@@ -1497,6 +1521,7 @@ export async function mount(host, api) {
       subtitleKo: town.subtitleKo || '',
       mapImage: town.mapImage || '',
       mapId: town.mapId || '',
+      visited: placesSeen(),
       playerGender: rs.playerGender || 'male',
       message,
       onAction: () => openMenu('map'),
@@ -1558,7 +1583,7 @@ export async function mount(host, api) {
       text = `${exploreHintKo(stage)}${summary.trainersLeft ? ' 트레이너와 마주칠지도 몰라요.' : ''}`;
     }
     if (partner) stageUI.showSpeaker({ ...speakerPropsFromLine(partner, stage, rs), instant });
-    else if (stage.scenery?.bridge && [undefined, stage.scenery.bridge].includes(chosenSpot(db, stage, rs)?.id)) showBridge(stage, rs, text);
+    else if (stage.scenery?.bridge) showBridge(stage, rs, text);
     else showPlace(stage.locationKo || stage.nameKo, world().stageToMapId[stage.id], text);
     const gates = getStageGates(db, world(), rs, stage.id, devOn());
     const mode = stage.postgame && !gates.length ? 'postgame' : 'route';
@@ -1772,6 +1797,8 @@ export async function mount(host, api) {
           toast(res.reason || res.msg);
           return;
         }
+        // The same words again would look like a dead button.
+        if (momSays === res.msg) toast('포켓몬들이 모두 건강해졌어요!');
         momSays = res.msg;
         changed().then(() => {
           if (!disposed && !modalOpen && !busy) renderCurrentView({ instant: true });
@@ -1908,7 +1935,7 @@ export async function mount(host, api) {
         });
       }
       if (alive && !disposed && rs.activeBattle === battle) promptBattleTurn(battle);
-      await persist();
+      saveBehind();
     } finally {
       busy = false;
     }
@@ -2138,13 +2165,11 @@ export async function mount(host, api) {
     return true;
   }
 
-  /** Under `모험하기`: the outbreak here, else the time of day at the spot chosen. */
+  /** Under `모험하기`: the outbreak it leads to (one in the water stands at `파도타기` or `낚시`, ui/wild.mjs). */
   function searchNoteKo(rs, stage) {
-    if (!stage || !wildPool(stage).length) return '';
-    const spot = chosenSpot(db, stage, rs);
-    const swarm = swarmToday(db, rs);
-    if (swarm?.stage.id === stage.id && (!spot || spot.id === swarm.spot)) return `${db.pokedex.species[swarm.key].nameKo} 대량발생!`;
-    return spot ? `${dayPart().nameKo} · ${spot.nameKo}` : '';
+    const swarm = stage && swarmToday(db, rs);
+    if (!swarm || swarm.stage.id !== stage.id || !searchSpots(db, stage, rs).some((s) => s.id === swarm.spot)) return '';
+    return `${db.pokedex.species[swarm.key].nameKo} 대량발생!`;
   }
 
   /** Today's mass outbreak for the rumours of the town map. */
@@ -2192,19 +2217,15 @@ export async function mount(host, api) {
 
   /**
    * `모험하기`: a wild Pokémon, the next trainer of the road or one of those beside it (`engine/adventure.mjs`).
-   * `spot`: the player chose a spot and looks for a wild Pokémon there. `search`: a rival or a legend ahead can wait.
+   * `search`: a rival or a legend ahead can wait.
    */
-  async function handleExplore({ search = false, spot = false } = {}) {
+  async function handleExplore({ search = false } = {}) {
     if (busy || disposed) return;
     const rs = getRegionState();
     const summary = getStageProgressSummary(db, rs);
     const { stage, phase } = summary;
     if (!stage) return;
 
-    if (spot && (canSearchWild(rs, summary) || (phase === 'complete' && wildPool(stage).length))) {
-      if (!(await meetWild(rs, stage))) toast(noWildKo(rs, devOn()));
-      return;
-    }
     if (!search && !['wild', 'trainer', 'complete'].includes(phase)) {
       await handleNext();
       return;
@@ -2857,7 +2878,7 @@ export async function mount(host, api) {
 
       battleSubView = battle.forcedSwitch ? 'party' : 'root';
       if (played !== false && !disposed) promptBattleTurn(battle);
-      await persist();
+      saveBehind();
       updateHeader();
       busy = false;
       renderControlsForCurrent('battle');
@@ -2924,10 +2945,17 @@ export async function mount(host, api) {
   }
 
   function openRegionHubModal(allowClose = true) {
+    // A turn still playing belongs to the region on screen: its result is written there when it ends.
+    const refuseBusy = () => {
+      if (!busy && !speedRunning) return false;
+      toast('지금은 바꿀 수 없어요. 배틀이 멈추면 다시 눌러 주세요.');
+      return true;
+    };
     openModal(
       renderRegionHub(db.regions, save, {
         allowClose,
         onSelectRegion: async (regionId) => {
+          if (refuseBusy()) return;
           const reg = (db.regions || []).find((r) => r.id === regionId);
           if (!canEnterRegion(reg, devOn())) {
             toast('아직 준비 중인 지방이에요!');
@@ -2952,6 +2980,7 @@ export async function mount(host, api) {
         },
         currentRegionId: save.currentRegion || null,
         onResetRegion: async (regionId) => {
+          if (refuseBusy()) return;
           const reg = (db.regions || []).find((r) => r.id === regionId);
           if (!reg || !save.regions?.[regionId]) return;
           resetTransientView();
@@ -2963,6 +2992,7 @@ export async function mount(host, api) {
           openRegionHubModal(Boolean(save.currentRegion));
         },
         onResetAll: async () => {
+          if (refuseBusy()) return;
           resetTransientView();
           devHistory.length = 0;
           resetAllGameSave(save);
@@ -3427,8 +3457,6 @@ export async function mount(host, api) {
     renderControls: renderControlsForCurrent,
     stageUI,
     makeMon,
-    /** A wild battle at the spot chosen in `stageProgress.spot`. */
-    findWild: () => persist().then(() => handleExplore({ spot: true })),
     /** `opts` as createBattle (add `special: { kind }`), or `prebuilt` = a battle already created. */
     /** `{ trainer, place, trainerIdx? }` steps up: a word, then the battle. `again` = a rematch. */
     faceTrainer,
@@ -3492,7 +3520,10 @@ export async function mount(host, api) {
     if (key === 'Tab') pointerFocus = false;
     const tag = ev.target?.tagName?.toLowerCase() || '';
     const isToggle = tag === 'input' && /^(checkbox|radio)$/.test(ev.target.type);
-    if ((tag === 'input' && !isToggle) || tag === 'textarea' || tag === 'select' || ev.target?.isContentEditable) return;
+    // Nothing typed in a search box: Escape is the window's again (with text in it the browser empties the box first).
+    const emptySearch = key === 'Escape' && modalOpen && tag === 'input' && ev.target.type === 'search' && !ev.target.value;
+    if (emptySearch) ev.target.blur();
+    if ((tag === 'input' && !isToggle && !emptySearch) || tag === 'textarea' || tag === 'select' || ev.target?.isContentEditable) return;
     if (key === 'Escape' && modalOpen) {
       ev.preventDefault();
       // A modal with inner layers (PC confirmations, a drag in progress) steps back through them first.

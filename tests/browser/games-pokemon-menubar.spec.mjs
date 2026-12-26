@@ -111,6 +111,143 @@ for (const [width, height, theme] of [[1280, 800, 'light'], [390, 844, 'dark'], 
   });
 }
 
+test('도감을 도구 쪽에서 닫아도 다음에 그대로 다시 열린다', async ({ page }) => {
+  const g = await open(page);
+  const dex = page.locator('[data-pk-modal="pokedex"]');
+  const openDex = () => page.locator('.pk-quick-btn[data-menu="pokedex"]').click();
+  await openDex();
+  await dex.locator('[data-pk-dex-kind="item"]').click();
+  await expect(dex.locator('.pk-modal-title')).toHaveText('도구 도감');
+  await dex.locator('[data-pk-close]').click();
+  await expect(dex).toHaveCount(0);
+  // By way of the PC, as it was reported.
+  await page.locator('.pk-quick-btn[data-menu="pc"]').click();
+  await page.locator('[data-pk-modal="pc-box"] .pk-close-btn').click();
+  await openDex();
+  await expect(dex.locator('.pk-modal-title')).toHaveText('도구 도감');
+  await expect(dex.locator('.pk-modal-sub')).toHaveText(/^모두 \d+종$/);
+  await dex.locator('[data-pk-dex-kind="mon"]').click();
+  await expect(dex.locator('.pk-dexx-list')).toBeVisible();
+  expect(g.errors).toEqual([]);
+});
+
+test('큰 화면: 열린 창 뒤로 보이는 메뉴 줄을 누르면 한 번에 그 메뉴로 넘어간다', async ({ page }) => {
+  const g = await open(page, { width: 1920, height: 1080 });
+  const press = async (id) => {
+    const b = await page.locator(`.pk-quick-btn[data-menu="${id}"]`).boundingBox();
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  };
+  const shown = () => page.evaluate(() => [...document.querySelectorAll('[data-pk-modal]')].map((n) => n.dataset.pkModal).join());
+  const name = {};
+  for (const id of MENUS) {
+    await press(id);
+    await expect.poll(shown).not.toBe('');
+    name[id] = await shown();
+    await page.keyboard.press('Escape');
+    await expect.poll(shown).toBe('');
+  }
+  expect(new Set(Object.values(name)).size).toBe(MENUS.length);
+  for (const from of MENUS) for (const to of MENUS) {
+    if (from === to) continue;
+    await press(from);
+    await expect.poll(shown, `${from}`).toBe(name[from]);
+    await press(to);
+    await expect.poll(shown, `${from} -> ${to}`).toBe(name[to]);
+  }
+  expect(g.errors).toEqual([]);
+});
+
+test('창 바깥을 눌러도 창이 닫히지 않는다: 메뉴, 그 안의 능력치 창, 기술 배우기, 진화', async ({ page }) => {
+  const g = await open(page, { width: 1920, height: 1080 });
+  const shown = () => page.evaluate(() => [...document.querySelectorAll('[data-pk-modal]')].map((n) => n.dataset.pkModal).join());
+  const outside = async () => {
+    for (const [x, y] of [[5, 1070], [1900, 300], [960, 1075]]) await page.mouse.click(x, y);
+    await page.waitForTimeout(60);
+  };
+  for (const id of MENUS) {
+    await page.locator(`.pk-quick-btn[data-menu="${id}"]`).click();
+    await expect.poll(shown).not.toBe('');
+    const name = await shown();
+    await outside();
+    expect(await shown(), id).toBe(name);
+    await page.keyboard.press('Escape');
+    await expect.poll(shown).toBe('');
+  }
+  // The detail window inside the party stays too; a press on the menu line still leaves for the next menu at once.
+  await page.locator('.pk-quick-btn[data-menu="party"]').click();
+  await page.locator('[data-pk-modal="party"] .pk-party-card').first().click();
+  await page.locator('[data-pk-modal="party"]').getByRole('button', { name: '능력치를 본다' }).click();
+  await expect(page.locator('.pk-pkd-layer')).toBeVisible();
+  await outside();
+  await expect(page.locator('.pk-pkd-layer')).toBeVisible();
+  const dex = await page.locator('.pk-quick-btn[data-menu="pokedex"]').boundingBox();
+  await page.mouse.click(dex.x + dex.width / 2, dex.y + dex.height / 2);
+  await expect.poll(shown).toBe('pokedex');
+  // Escape in an empty search box closes the window like anywhere else in it.
+  const search = page.getByLabel('도감 검색');
+  await search.fill('모부기');
+  await search.press('Escape');
+  expect(await shown()).toBe('pokedex');
+  await search.fill('');
+  await search.press('Escape');
+  await expect.poll(shown).toBe('');
+  // Windows that wait for an answer: not even the menu line closes them.
+  await page.evaluate(async () => {
+    const debug = window.__pkDebug, db = debug.getDb();
+    const { createMon } = await import('../engine/pokemon.mjs');
+    const mon = createMon(db, '390', 8);
+    mon.moves = ['scratch', 'leer', 'ember', 'growl'].map((slug) => ({ slug, pp: 5, maxPp: 5 }));
+    mon.exp = 900;
+    await window.__road('ch01_route_202', {}, { party: [mon, createMon(db, '129', 19)], bag: { 'rare-candy': 2 } });
+    debug.openMenu('bag');
+  });
+  const candy = async (idx) => {
+    await page.locator('[data-pk-bag-peek="item:rare-candy"]').click();
+    await page.locator('[data-pk-bag-act="use"]').click();
+    await page.locator('.pk-target-card').nth(idx).click();
+  };
+  await candy(1);
+  await expect.poll(shown).toBe('evolution');
+  await outside();
+  await page.mouse.click(dex.x + dex.width / 2, dex.y + dex.height / 2);
+  expect(await shown()).toBe('evolution');
+  await expect(page.locator('[data-pk-evo="confirm"]')).toBeVisible();
+  await page.locator('[data-pk-evo="confirm"]').click();
+  await expect.poll(async () => (await g.region()).party[1].key).toBe('130');
+  await expect.poll(shown).toBe('bag');
+  await candy(0);
+  await expect.poll(shown).toBe('move-learn');
+  await outside();
+  await page.mouse.click(dex.x + dex.width / 2, dex.y + dex.height / 2);
+  expect(await shown()).toBe('move-learn');
+  await expect(page.locator('[data-pk-learn-skip]')).toHaveCount(0);
+  await shot(page, 'learn-stays');
+  await page.locator('[data-pk-modal="move-learn"] .is-pick').first().click();
+  await expect.poll(async () => (await g.region()).party[0].moves[0].slug).toBe('taunt');
+  expect(g.errors).toEqual([]);
+});
+
+test('트레이너가 기다리는 건물 앞에서도 시설 단추가 모두 열리고, 두 번 눌러도 열린 창이 남는다', async ({ page }) => {
+  const g = await open(page);
+  const board = page.locator('.pk-controls-slot');
+  const shown = () => page.evaluate(() => document.querySelector('[data-pk-modal]')?.dataset.pkModal || '');
+  for (const at of ['ch03_jubilife_galactic', 'ch08_celestic_town']) {
+    await page.evaluate((at) => window.__road(at, {}), at);
+    await expect(board).toContainText('모험하기');
+    const people = board.locator('[data-pk-facility="people"]');
+    const box = await people.boundingBox();
+    await page.mouse.click(box.x + 20, box.y + 8);
+    await expect.poll(shown, at).not.toBe('');
+    await page.waitForTimeout(160);
+    await page.mouse.click(box.x + 20, box.y + 8);
+    await page.waitForTimeout(60);
+    expect(await shown(), at).not.toBe('');
+    await page.keyboard.press('Escape');
+    await expect.poll(shown).toBe('');
+  }
+  expect(g.errors).toEqual([]);
+});
+
 test('스프레이 스위치: 켜면 하나 쓰고, 끄면 남은 수를 두었다가, 다시 켜면 그대로 이어 쓴다', async ({ page }) => {
   const g = await open(page, { width: 390, height: 844 });
   const spray = page.getByRole('switch', { name: '스프레이' });

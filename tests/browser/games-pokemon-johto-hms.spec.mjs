@@ -4,8 +4,8 @@ import { findWild, flyTo, getStage, getStageGates, useFieldItem } from '../../pu
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { hasHM, hmBadgeLockKo, ownOf } from '../../public/v2/games/pokemon/engine/region.mjs';
-import { knowsHeadbutt, learnHeadbutt, NOTHING_KO, shakeAny, shakeTree, treeKind, treesOf } from '../../public/v2/games/pokemon/engine/headbutt.mjs';
-import { chosenSpot, drawWild, radioSounds, swarmToday, tuneRadio, wildBattleOpts, wildSpots } from '../../public/v2/games/pokemon/engine/wild.mjs';
+import { knowsHeadbutt, learnHeadbutt, NOTHING_KO, shakeTree, treeKind, treesOf } from '../../public/v2/games/pokemon/engine/headbutt.mjs';
+import { drawWild, radioSounds, searchSpots, swarmToday, tuneRadio, wildBattleOpts, wildSpots } from '../../public/v2/games/pokemon/engine/wild.mjs';
 import { isHmUnlocked } from '../../public/v2/games/pokemon/ui/menu_kit.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
 import { gameData } from './games-kit.mjs';
@@ -107,7 +107,7 @@ test('박치기 나무: 사람마다 정해진 다섯 그루(보통 3·드문 1�
 test('박치기: 배우면 열리고, 나무마다 그 표의 포켓몬이 나오며, 빈 나무는 흐려진 채 저장된다', () => {
   const rs = save({ stageId: place.id });
   const spot = (state) => wildSpots(db, place, state).find((s) => s.id === 'headbutt');
-  expect([spot(rs).open, spot(rs).lockKo, spot(rs).kind, knowsHeadbutt(rs)]).toEqual([false, '박치기를 배우면 열려요', 'headbutt', false]);
+  expect([spot(rs).open, spot(rs).kind, knowsHeadbutt(rs)]).toEqual([false, 'headbutt', false]);
   expect(shakeTree(db, place, rs, 0)).toMatchObject({ ok: false, textKo: '박치기를 배우면 열려요' });
   expect([learnHeadbutt(rs), learnHeadbutt(rs), rs.fieldMoves, rs.hms]).toEqual([true, false, ['headbutt'], []]);
   // The rarer trees are no spots of their own in the list, and "anywhere on foot" never means a tree.
@@ -126,9 +126,8 @@ test('박치기: 배우면 열리고, 나무마다 그 표의 포켓몬이 나�
   expect(shakeTree(db, place, rs, 5)).toMatchObject({ ok: false, textKo: '전당 등록을 하면 흔들 수 있어요' });
   rs.championCleared = true;
   expect(shakeTree(db, place, rs, 5).found.mon).toMatchObject({ key: '214', level: 25 });
-  rs.stageProgress.spot = 'headbutt';
-  expect(chosenSpot(db, place, rs).id).toBe('headbutt');
-  for (let i = 0; i < 20; i += 1) expect(['163', '204', '214']).toContain(shakeAny(db, place, rs).mon.key);
+  // The trees are run into by hand: `모험하기` walks past them.
+  expect(searchSpots(db, place, rs).some((s) => s.kind === 'headbutt')).toBe(false);
   // Where nobody planted any, there is nothing to run into.
   expect(treesOf(rs, getStage(db, 'jh08_radio_tower'))).toEqual([]);
   // The story teaches it with `onClear: 'fieldMove:headbutt'`.
@@ -160,19 +159,20 @@ const landWith = (id, encounters) => {
 };
 const SEA = { hms: ['surf'], badges: BADGES.slice(0, 4) };
 
-test('물만 있는 곳은 자리를 고르지 않아도 파도타기로 만난다. 박치기 나무는 땅으로 치지 않고, 파도타기 전에는 없다', () => {
+test('물만 있는 곳은 모험하기가 물 위로 이어진다. 박치기 나무는 땅으로 치지 않고, 파도타기 전에는 없다', () => {
   for (const extra of [[], [{ id: 'headbutt', nameKo: '박치기 나무', kind: 'walk', fieldMove: 'headbutt' }], [{ id: 'rock-smash', nameKo: '바위', kind: 'walk', hm: 'rock-smash' }]]) {
     const [land, sea] = landWith('jh06_route_40', { spots: extra, pool: [row('72', 100, 'surf'), row('129', 100, 'old', 10), ...extra.map((s) => row('163', 100, s.id, 5))] });
     const rs = save({ stageId: sea.id, ...SEA, bag: { 'old-rod': 1 }, fieldMoves: ['headbutt'] });
-    expect(chosenSpot(land, sea, rs).id).toBe('surf');
+    expect(searchSpots(land, sea, rs).map((s) => s.id)).toEqual(['surf']);
     for (let i = 0; i < 20; i += 1) expect(findWild(land, sea, rs)).toMatchObject({ mon: { key: '72' }, spot: { kind: 'surf' } });
-    expect([findWild(land, sea, save({ stageId: sea.id })), chosenSpot(land, sea, save({ stageId: sea.id }))]).toEqual([null, null]);
+    expect([findWild(land, sea, save({ stageId: sea.id })), searchSpots(land, sea, save({ stageId: sea.id }))]).toEqual([null, []]);
     if (extra[0]?.hm) expect(findWild(land, sea, { ...rs, hms: ['surf', 'rock-smash'] }).mon.key).toBe('163');
   }
-  // With ground of its own nothing changes: on foot, unless the water is chosen.
+  // With ground of its own nothing changes: on foot, unless it is `파도타기`.
   const [land, road] = landWith('jh06_route_40', { pool: [row('16', 100), row('72', 100, 'surf')] });
   const rs = save({ stageId: road.id, ...SEA });
-  expect(chosenSpot(land, road, rs)).toBeNull();
+  expect(searchSpots(land, road, rs).map((s) => s.id)).toEqual(['main']);
+  expect(findWild(land, road, rs, { spotId: 'surf' }).mon.key).toBe('72');
   for (let i = 0; i < 20; i += 1) expect(findWild(land, road, rs).mon.key).toBe('16');
 });
 

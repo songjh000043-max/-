@@ -66,7 +66,7 @@ test('안농: 막다른 방 20글자, 안쪽 방 FRIEND, 글자 26개를 다 만
   const rs = save();
   const route = stage('ch07_route_214_213');
   const room = () => wildSpots(db, route, rs).find((s) => s.id === 'maniac_room');
-  expect(room()).toMatchObject({ open: false, lockKo: '안농의 글자를 모두 만나면 이어져요 (0/26)' });
+  expect(room()).toMatchObject({ open: false });
   expect(drawWild(db, route, rs, { spotId: 'maniac_room' })).toBe(null);
   const got = { ruins: new Set(), ruins_deep: new Set() };
   for (let i = 0; i < 1500; i += 1) {

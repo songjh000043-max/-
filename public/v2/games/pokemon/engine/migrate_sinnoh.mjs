@@ -22,8 +22,9 @@ const isObject = (v) => Boolean(v) && typeof v === 'object';
  * (Wayward Cave, two homecomings, the inner Victory Road, what is left of Team Galactic).
  * 10 = The Cycling Road is a place of its own with all eight cyclists; Routes 206 and 207 are the ground below it.
  * 11 = Wayward Cave is hidden under the Cycling Road and left to the player (`foundPlaces`); the story goes on without it.
+ * 12 = Whoever walked through it while it was part of the story looks for it as well; only a save standing inside knows the way in.
  */
-const STORY_REV = 11;
+const STORY_REV = 12;
 
 const region = {
   id: 'sinnoh',
@@ -75,6 +76,9 @@ function migrateStoryLayout(merged, raw) {
   if (rev >= STORY_REV) return;
   merged.storyRev = STORY_REV;
   if (merged.stageId == null) return;
+  const cave = 'ch05_wayward_cave';
+  if (merged.stageId === cave && !merged.foundPlaces.includes(cave)) merged.foundPlaces.push(cave);
+  if (rev >= 11) return;
   if (rev < 2) splitOreburgh(merged);
   if (rev < 3) {
     splitOakScene(merged);

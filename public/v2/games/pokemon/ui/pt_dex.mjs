@@ -200,7 +200,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
   }
 
   function renderHead() {
-    const items = dexMemory.kind === 'item';
+    const items = Boolean(itemDex) && dexMemory.kind === 'item'; // closed on that side last time: `showKind` makes it, after the first drawing
     head.querySelector('.pk-modal-title').textContent = items ? '도구 도감' : dexLabel(mode);
     head.querySelector('.pk-modal-sub').textContent = items ? `모두 ${itemDex.count}종` : countLine();
   }

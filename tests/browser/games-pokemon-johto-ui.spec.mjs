@@ -232,7 +232,7 @@ test('석실의 안농: 석판을 맞춘 뒤에 열리고 깨어난 글자만 �
   const place = db.story.stages.find((s) => s.id === RUINS);
   const rs = Object.assign(createEmptyRegionState('johto'), { completedStages: [RUINS] });
   const chamber = () => wildSpots(db, place, rs).find((s) => s.id === 'chamber');
-  expect(chamber()).toMatchObject({ open: false, lockKo: '석판 맞추기를 하나라도 끝내면 안농이 깨어나요' });
+  expect(chamber()).toMatchObject({ open: false });
   expect(drawWild(db, place, rs, { spotId: 'chamber' })).toBeNull();
   const room = db.facilities.alphRuins.rooms.find((r) => r.id === 'kabuto');
   rs.alphRuins = { solved: ['kabuto'] };

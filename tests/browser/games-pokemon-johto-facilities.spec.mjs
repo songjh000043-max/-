@@ -344,6 +344,16 @@ test('아지트: 함정을 해제하면 울리지 않고, 밟으면 배틀, 카�
   rs.completedStages = rs.completedStages.filter((id) => id !== HIDEOUT);
   rs.stageProgress = { dialogueIdx: stage.dialogues.length, wildWins: 0, trainerIdx: first, bossDone: false };
   await openJohto(page, rs);
+  // The button stands on the picture itself: another region takes it away, the way back brings it again.
+  const go = (id) => page.evaluate(async (id) => {
+    const save = window.__pkDebug.getState();
+    save.currentRegion = id;
+    await window.__pkDebug.setState(save);
+  }, id);
+  await expect(page.locator('.pk-trap-open')).toBeVisible();
+  await go('sinnoh');
+  await expect(page.locator('.pk-trap-open')).toHaveCount(0);
+  await go('johto');
   await openPlace(page, 'rocket_trap');
   const win = page.locator('[data-pk-modal="rocket-trap"]');
   await expect(win.locator('[data-pk-trap]')).toHaveCount(6);

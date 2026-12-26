@@ -1,12 +1,12 @@
 {
   "region": "johto",
   "image": {"src": "maps/johto_fly_map.png", "width": 240, "height": 160, "view": [0, 0, 240, 160]},
-  "note": "rect/rects = [x, y, w, h] in johto_fly_map.png pixels (240x160), on the 8px grid of the Pokegear map. places = the 15 Fly points, terrain = every other place. A place of several cells has them all in rects, its first one in rect.",
+  "note": "rect/rects = [x, y, w, h] in johto_fly_map.png pixels (240x160), on the 8px grid of the Pokegear map. places = the 15 Fly points, terrain = every other place. A place of several cells has them all in rects, its first one in rect. The two round markers (Battle Frontier, Safari Zone Gate) are smaller than their cell: the rect is the marker.",
   "places": [
     {"id": "NEW_BARK_TOWN", "flyId": "NEW_BARK_TOWN", "nameKo": "연두마을", "rect": [168, 112, 8, 8], "color": "blue", "flyable": true, "summaryKo": "새로운 바람이 불어오는 마을. 주인공의 고향이고 공박사의 연구소가 있다.", "buildings": ["주인공의 집", "공박사 연구소"]},
     {"id": "CHERRYGROVE_CITY", "flyId": "CHERRYGROVE_CITY", "nameKo": "무궁시티", "rect": [128, 112, 16, 8], "color": "blue", "flyable": true, "summaryKo": "바다 내음과 꽃향기가 감도는 작은 도시. 길 안내 할아버지가 새내기를 반긴다.", "buildings": ["안내 할아버지의 집", "포켓몬센터", "프렌들리숍"]},
     {"id": "VIOLET_CITY", "flyId": "VIOLET_CITY", "nameKo": "도라지시티", "rect": [112, 72, 16, 16], "color": "red", "flyable": true, "summaryKo": "옛 정취가 남아 있는 도시. 모다피의 탑이 우뚝 서 있다. 관장 비상.", "buildings": ["도라지체육관", "모다피의 탑", "포켓몬학원", "포켓몬센터"]},
-    {"id": "AZALEA_TOWN", "flyId": "AZALEA_TOWN", "nameKo": "고동마을", "rect": [96, 128, 8, 8], "color": "blue", "flyable": true, "summaryKo": "사람과 야돈이 어울려 사는 마을. 볼 장인 강집의 집이 있다. 관장 호일.", "buildings": ["고동체육관", "강집의 집", "숯 굽는 집", "포켓몬센터"]},
+    {"id": "AZALEA_TOWN", "flyId": "AZALEA_TOWN", "nameKo": "고동마을", "rect": [96, 128, 16, 8], "color": "blue", "flyable": true, "summaryKo": "사람과 야돈이 어울려 사는 마을. 볼 장인 강집의 집이 있다. 관장 호일.", "buildings": ["고동체육관", "강집의 집", "숯 굽는 집", "포켓몬센터"]},
     {"id": "GOLDENROD_CITY", "flyId": "GOLDENROD_CITY", "nameKo": "금빛시티", "rect": [72, 96, 24, 16], "color": "red", "flyable": true, "summaryKo": "성도에서 가장 번화한 도시. 라디오타워와 백화점에 사람이 모인다. 관장 꼭두.", "buildings": ["금빛체육관", "라디오타워", "금빛 백화점", "게임코너", "포켓몬센터"]},
     {"id": "ECRUTEAK_CITY", "flyId": "ECRUTEAK_CITY", "nameKo": "인주시티", "rect": [88, 48, 16, 16], "color": "red", "flyable": true, "summaryKo": "두 개의 탑과 전설이 전해 내려오는 옛 도시. 전통무용수가 춤을 춘다. 관장 유빈.", "buildings": ["인주체육관", "무도장", "방울탑", "불탄탑", "포켓몬센터"]},
     {"id": "OLIVINE_CITY", "flyId": "OLIVINE_CITY", "nameKo": "담청시티", "rect": [64, 72, 16, 16], "color": "red", "flyable": true, "summaryKo": "바다로 열린 항구 도시. 등대의 불빛이 뱃길을 밝힌다. 관장 규리.", "buildings": ["담청체육관", "담청등대", "선착장", "포켓몬센터"]},
@@ -14,8 +14,8 @@
     {"id": "LAKE_OF_RAGE", "flyId": "LAKE_OF_RAGE", "nameKo": "분노의 호수", "rect": [120, 24, 24, 16], "color": "green", "flyable": true, "summaryKo": "갸라도스가 많이 사는 커다란 호수. 황토마을 북쪽, 43번도로 끝에 있다.", "buildings": ["잉어킹 크기 재는 집"]},
     {"id": "MAHOGANY_TOWN", "flyId": "MAHOGANY_TOWN", "nameKo": "황토마을", "rect": [128, 56, 8, 8], "color": "blue", "flyable": true, "summaryKo": "산으로 둘러싸인 조용한 마을. 수상한 기념품 가게가 있다. 관장 류옹.", "buildings": ["황토체육관", "기념품 가게", "포켓몬센터"]},
     {"id": "BLACKTHORN_CITY", "flyId": "BLACKTHORN_CITY", "nameKo": "검은먹시티", "rect": [160, 48, 16, 16], "color": "red", "flyable": true, "summaryKo": "높은 산에 안긴 도시. 드래곤 조련사들이 용의 굴을 지킨다. 관장 이향.", "buildings": ["검은먹체육관", "용의 굴", "기술마니아의 집", "포켓몬센터"]},
-    {"id": "SAFARI_ZONE_GATE", "flyId": "SAFARI_ZONE_GATE", "nameKo": "사파리존 게이트", "rect": [16, 80, 16, 16], "color": "green", "flyable": true, "summaryKo": "바오바 원장이 새로 연 사파리존의 입구. 48번도로 북쪽에 있다.", "buildings": ["사파리존", "포켓몬센터"]},
-    {"id": "BATTLE_FRONTIER", "flyId": "BATTLE_FRONTIER", "nameKo": "배틀프런티어", "rect": [48, 64, 16, 16], "color": "green", "flyable": true, "summaryKo": "강한 트레이너들이 모이는 곳. 다섯 시설에서 실력을 겨룬다.", "buildings": ["배틀타워", "배틀팩토리", "배틀룰렛", "배틀캐슬", "배틀스테이지"]},
+    {"id": "SAFARI_ZONE_GATE", "flyId": "SAFARI_ZONE_GATE", "nameKo": "사파리존 게이트", "rect": [18, 82, 12, 12], "color": "green", "flyable": true, "summaryKo": "바오바 원장이 새로 연 사파리존의 입구. 48번도로 북쪽에 있다.", "buildings": ["사파리존", "포켓몬센터"]},
+    {"id": "BATTLE_FRONTIER", "flyId": "BATTLE_FRONTIER", "nameKo": "배틀프런티어", "rect": [52, 68, 8, 8], "color": "green", "flyable": true, "summaryKo": "강한 트레이너들이 모이는 곳. 다섯 시설에서 실력을 겨룬다.", "buildings": ["배틀타워", "배틀팩토리", "배틀룰렛", "배틀캐슬", "배틀스테이지"]},
     {"id": "INDIGO_PLATEAU", "flyId": "INDIGO_PLATEAU", "nameKo": "석영고원", "rect": [224, 64, 8, 8], "color": "red", "flyable": true, "summaryKo": "포켓몬리그가 열리는 곳. 사천왕과 챔피언 목호가 기다린다.", "buildings": ["사천왕의 방", "챔피언의 방", "전당", "포켓몬센터"]},
     {"id": "MT_SILVER", "flyId": "MT_SILVER", "nameKo": "은빛산 기슭", "rect": [200, 80, 8, 8], "color": "green", "flyable": true, "summaryKo": "은빛산 기슭의 외딴 센터. 실력을 인정받은 트레이너만 올 수 있다.", "buildings": ["포켓몬센터"]}
   ],

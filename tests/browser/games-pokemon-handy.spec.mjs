@@ -91,6 +91,38 @@ const shot = async (page, name) => {
   if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/${name}.png` });
 };
 
+test('무대의 타운맵: 아직 안 가 본 마을은 회색이고, 가 보면 색이 돌아온다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, { stageId: 'ch02_route_203' });
+  const veils = page.locator('.pk-town-map .pk-town-veil');
+  const grey = () => page.evaluate(() => {
+    const [map, all] = [document.querySelector('.pk-town-canvas').getBoundingClientRect(), [...document.querySelectorAll('.pk-town-veil')]];
+    const { places, image } = window.__pkDebug.getDb().mapInfo;
+    return places.filter((p) => p.rects.every(([x, y, w, h]) => all.some((n) => {
+      const box = n.getBoundingClientRect();
+      const [cx, cy] = [map.left + (x + w / 2) / image.width * map.width, map.top + (y + h / 2) / image.height * map.height];
+      return box.left < cx && box.right > cx && box.top < cy && box.bottom > cy;
+    }))).map((p) => p.id);
+  });
+  await expect(veils.first()).toHaveCSS('backdrop-filter', /grayscale/);
+  const before = await grey();
+  expect(before).toContain('SNOWPOINT_CITY');
+  expect(before).toContain('ETERNA_CITY');
+  for (const id of ['TWINLEAF_TOWN', 'JUBILIFE_CITY', 'OREBURGH_CITY']) expect(before).not.toContain(id);
+  await shot(page, 'road-map-grey');
+  // The same towns as on the town map itself.
+  await page.locator('.pk-quick-btn[data-menu="map"]').click();
+  const locked = await page.locator('.pk-tmap-zone.is-locked').evaluateAll((all) => all.map((n) => n.dataset.pkMapZone));
+  expect(before.sort()).toEqual(locked.sort());
+  await page.keyboard.press('Escape');
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    save.regions.sinnoh.visitedFlyIds.push('ETERNA_CITY');
+    await window.__pkDebug.setState(save);
+  });
+  await expect.poll(grey).not.toContain('ETERNA_CITY');
+});
+
 for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }]]) {
   test(`화면(${label}): 가이드 화살표, 도로 타운맵, 최근 도구, 기술 떠올리기, 민트 매장`, async ({ page }) => {
     await page.setViewportSize(size);
@@ -105,10 +137,16 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     // Guide: off and on with the same arrow, right above the game.
     const guide = page.locator('.pk-journey');
     const arrow = page.locator('[data-pk-guide-toggle]');
+    const top = () => page.locator('.pk-stage').evaluate((n) => n.getBoundingClientRect().top);
+    const open0 = await top();
     await expect(guide.locator('.pk-journey-goal')).toBeVisible();
     await arrow.click();
     await expect(guide.locator('.pk-journey-goal')).toBeHidden();
     await expect(arrow).toHaveAttribute('aria-expanded', 'false');
+    // Only a small tab is left, and the game moves up into the room of the line.
+    await expect(arrow).toHaveText('가이드');
+    expect(await arrow.evaluate((n) => [n.offsetHeight <= 16, n.offsetWidth < 80])).toEqual([true, true]);
+    expect(open0 - await top()).toBeGreaterThan(18);
     await shot(page, `guide-off-${label}`);
     await arrow.click();
     await expect(guide.locator('.pk-journey-goal')).toBeVisible();
@@ -192,4 +230,36 @@ test('장막 백화점 지하 1층에서 민트 21종을 모두 판다', async (
   await page.locator('[data-pk-floor="B1F"]').click();
   await expect(page.locator('[data-pk-fac-item$="-mint"]')).toHaveCount(21);
   await shot(page, 'dept-mint');
+});
+
+test('가이드 접기: 글이 위로 말려 올라가며 닫히고, 도중에 다시 눌러도 제자리로 펴진다', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 640 });
+  await open(page, { stageId: 'ch02_route_203' });
+  await page.evaluate(() => { window.__pkFastAnim = false; });
+  const guide = page.locator('.pk-journey');
+  const arrow = page.locator('[data-pk-guide-toggle]');
+  const height = () => guide.evaluate((n) => n.offsetHeight);
+  const full = await height();
+  // Held still in the middle: the words are still there, higher than the line they stood on.
+  const mid = await page.evaluate(() => {
+    const line = document.querySelector('.pk-journey');
+    const words = document.querySelector('.pk-journey-main');
+    const before = words.getBoundingClientRect().top;
+    document.querySelector('[data-pk-guide-toggle]').click();
+    const [run] = line.getAnimations();
+    run.pause();
+    run.currentTime = 85;
+    return { height: line.offsetHeight, up: before - words.getBoundingClientRect().top, shown: words.offsetHeight > 0 };
+  });
+  expect(mid.shown).toBe(true);
+  expect(mid.height).toBeLessThan(full);
+  expect(mid.up).toBeGreaterThan(3);
+  await arrow.click(); // changed their mind
+  await expect(guide).not.toHaveClass(/is-folding|is-off/);
+  await expect.poll(height).toBe(full);
+  await expect(guide.locator('.pk-journey-goal')).toBeVisible();
+  await arrow.click();
+  await expect(guide).not.toHaveClass(/is-folding/);
+  await expect(guide).toHaveClass(/is-off/);
+  await expect(guide.locator('.pk-journey-goal')).toBeHidden();
 });

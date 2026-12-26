@@ -50,7 +50,7 @@ ${R} .pk-reset-zone { width: 100%; display: flex; align-items: center; justify-c
 ${R} .pk-reset-text { flex: 1 1 220px; min-width: 0; color: #fff; font-size: 13px; line-height: 1.45; word-break: keep-all; }
 ${R} .pk-reset-warn { color: #ffe68b; font-weight: 700; }
 ${R} .pk-reset-actions { display: flex; gap: 6px; flex: none; }
-@media (max-width: 559px) {
+@container pk-modal (max-width: 559px) {
   ${R} .pk-modal-body { padding: 6px; }
   ${R} .pk-region-grid { grid-template-columns: minmax(0, 1fr); }
 }

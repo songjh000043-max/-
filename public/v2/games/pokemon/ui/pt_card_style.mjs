@@ -56,9 +56,10 @@ ${R} .pk-tcx-hero.is-battle { left: calc(var(--u) * 160); top: calc(var(--u) * 4
 /* Badge case */
 ${R} .pk-badge-case { position: relative; width: calc(var(--u) * 256); height: calc(var(--u) * 192); }
 ${R} .pk-badge-slot-btn { position: absolute; transform: translate(-50%, -50%); padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
-${R} .pk-badge-slot-btn img { display: block; width: 100%; height: 100%; }
+${R} .pk-badge-slot-btn img { display: block; width: 100%; height: 100%; object-fit: contain; }
 ${R} .pk-badge-slot-btn.is-missing img { opacity: 0; }
 /* A region without a picture of its case: the badges stand on their own, those still to be won as shadows */
+${R} .pk-badge-case.is-bare { margin: calc(var(--u) * -30) 0 calc(var(--u) * -46); }
 ${R} .pk-badge-case.is-bare .is-missing img { opacity: 0.35; filter: brightness(0); }
 ${R} .pk-tcx-caption {
   display: grid;
