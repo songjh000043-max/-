@@ -443,7 +443,11 @@ test('shared drive: admin publishes, everyone mirrors read-only, personal study 
  mine.cards.push({id:'a1',deckId:f.id,type:'basic',front:'Q1',back:'A1',frontMedia:[k1],backMedia:[]},{id:'a2',deckId:f.id,type:'basic',front:'Q2',back:'A2',frontMedia:[],backMedia:[]});
  const {docs,api}=fake();
  const user=makeShared(api,{},{email:'someone@gmail.com',emailVerified:true});assert.equal(user.isAdmin,false);
- const admin=makeShared(api,{},{email:'SongJH000043@gmail.com',emailVerified:true});assert.equal(admin.isAdmin,true);
+ const {adminHash}=await import('../public/v2/shared.mjs'),as={admin:adminHash('admin@example.com')},admin=makeShared(api,{},{email:'Admin@Example.com',emailVerified:true},as);assert.equal(admin.isAdmin,true);
+ for(const u of [{email:'admin@example.com',emailVerified:false},{email:'',emailVerified:true},{emailVerified:true},null])assert.equal(makeShared(api,{},u,as).isAdmin,false);
+ // the admin is written as a hash, the same in the app and in the server rules, and it is a plain SHA-256
+ const {createHash}=await import('node:crypto'),{readFileSync}=await import('node:fs');for(const n of [0,1,20,49,50,57,58,59,120])assert.equal(adminHash('가'+'x'.repeat(n)),createHash('sha256').update('cards:가'+'x'.repeat(n)).digest('hex'));
+ assert.match(M.SHARED_ADMIN,/^[a-f0-9]{64}$/);assert.ok(readFileSync(new URL('../firestore.rules',import.meta.url),'utf8').includes("'"+M.SHARED_ADMIN+"'"));
  let base=await admin.read();assert.equal(base.revision,0);
  const next=structuredClone(base.state);M.publishToShared(next,mine,[{kind:'deck',id:f.id}]);await admin.write(next,base);
  await assert.rejects(()=>user.write(next,{revision:1,manifest:null}),/관리자/);
