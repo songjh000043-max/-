@@ -3535,6 +3535,8 @@ export async function mount(host, api) {
     /** Something else has the screen (a safari, a contest, waking up after a loss): no battle can begin beside it. */
     screenTaken: () => whiteoutMode || Boolean(viewOwner()),
     persist,
+    /** The dark screen of a loss, after `whiteoutToCenter`: `(wo, firstKo)`. */
+    rushedTo,
     toast,
     announce,
     gotItemLine,

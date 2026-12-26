@@ -1,6 +1,7 @@
 // How a battle opens and closes, and how large the picture stays: the picture never changes size between the boards,
 // the buttons are always under it, and there is always something under the lines that answers.
 import { test, expect } from '@playwright/test';
+import { gameData, openJohto, patchState } from './games-kit.mjs';
 
 /** Route 203 with a party. `battle`: a battle at once. `at`: another place. */
 async function open(page, { size = { width: 1280, height: 800 }, battle = null, at = null, party = null, rs = {}, fast = true, money = 5000 } = {}) {
@@ -14,7 +15,7 @@ async function open(page, { size = { width: 1280, height: 800 }, battle = null, 
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
     const { mount } = await import('/v2/games/pokemon/main.mjs');
     await mount(document.querySelector('.game-host'), {
-      store: { key: 'dc-game:pokemon:flow-test', set() {} }, points: { balance: () => 50, spend: () => true },
+      store: { key: 'dc-game:pokemon:flow-test', set() {} }, points: { balance: () => 50, spend: (n) => { window.__spent = (window.__spent || 0) + n; return true; } },
     });
     const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
     const { createBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
@@ -324,5 +325,104 @@ test('야생 배틀의 글: 상대가 아니라 야생, 쓰러지면 군말 없�
   const lines = await seen(page);
   expect(lines).toContain('야생 비버니는 쓰러졌다!');
   expect(lines.filter((l) => l.includes('상대 ') || l.includes('이겼다') || l.includes('물리쳤다'))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+/** Everybody has fainted; an egg does not count. */
+const DOWN = [['392', 40, { hp: 0 }], ['396', 14, { hp: 0 }], ['447', 1, { isEgg: true }]];
+const NOBODY = '싸울 수 있는 포켓몬이 없어요.';
+const spent = (page) => page.evaluate(() => window.__spent || 0);
+const dark = (page) => page.locator('.pk-ctrl-whiteout .pk-next-plate');
+/** Reads the dark screen to its end and gives its lines back. */
+async function readDark(page) {
+  const said = [];
+  for (let i = 0; i < 6 && await dark(page).isVisible(); i += 1) {
+    said.push(await page.locator('.pk-dialogue-text').textContent());
+    await dark(page).click();
+    await page.waitForTimeout(150);
+  }
+  return said;
+}
+
+test('전원 기절: 길의 모험하기와 이야기의 다음은 배틀도 포인트도 없이 알려만 준다', async ({ page }) => {
+  const errors = await open(page, { party: DOWN });
+  const nothing = async (press) => {
+    const was = await live(page);
+    await press.click();
+    await expect(page.locator('.game-host')).toContainText(NOBODY);
+    await page.waitForTimeout(300);
+    const now = await live(page);
+    expect([now.activeBattle, now.stageId, now.party.map((m) => m.hp), now.stageProgress, await spent(page)])
+      .toEqual([null, was.stageId, was.party.map((m) => m.hp), was.stageProgress, 0]);
+    await expect(dark(page)).toHaveCount(0);
+  };
+  await nothing(page.locator('.pk-ctrl-road [data-pk-action="wild"]'));
+  // The rival at the beginning of the same road.
+  await open(page, { party: DOWN, rs: { stageProgress: { dialogueIdx: 999, afterDialogueIdx: 0, trainerIdx: 0, wildWins: 0, wildSteps: 0, rivalDone: false, scenes: { rival: 99 } } } });
+  await nothing(page.locator('.pk-controls-slot [data-pk-opens="boss"]'));
+  expect(errors).toEqual([]);
+});
+
+test('전원 기절: 이야기 중의 리그 방에서는 승부 없이 알리고, 그 방의 센터에서 회복한다', async ({ page }) => {
+  const room = 'ch17_e4_bertha';
+  const errors = await open(page, { at: room, party: DOWN, rs: { badges: ['1', '2', '3', '4', '5', '6', '7', '8'], stageProgress: { dialogueIdx: 999, afterDialogueIdx: 0, trainerIdx: 0, rivalDone: true, bossDone: false } } });
+  await page.locator('.pk-controls-slot [data-pk-action="next"]').click();
+  await expect(page.locator('.game-host')).toContainText(NOBODY);
+  await page.waitForTimeout(300);
+  let rs = await live(page);
+  expect([rs.activeBattle, rs.stageId, rs.party[0].hp, await spent(page)]).toEqual([null, room, 0, 0]);
+  await expect(dark(page)).toHaveCount(0);
+  // Nobody is shut in: the League has its own Pokémon Center.
+  await page.locator('.pk-controls-slot').getByRole('button', { name: '포켓몬센터' }).click();
+  await page.locator('[data-pk-action="center-heal"]').click();
+  await expect.poll(async () => (await live(page)).party.filter((m) => !m.isEgg).every((m) => m.hp === m.maxHp)).toBe(true);
+  rs = await live(page);
+  expect([rs.stageId, await spent(page)]).toEqual([room, 1]);
+  expect(errors).toEqual([]);
+});
+
+test('전원 기절: 문도 길도 센터도 없는 곳에서는 0P로 마지막 포켓몬센터에 돌아가 모두 회복한다', async ({ page }) => {
+  const road = 'kt10_route_17'; // the slope of the Cycling Road, before its end was reached
+  const { errors, at, region } = await openJohto(page, { key: 'dc-game:pokemon:flow-kanto' });
+  const { stages } = gameData('kanto_story');
+  const by = Object.fromEntries(stages.map((s) => [s.id, s]));
+  const past = [];
+  for (let s = stages[0]; s.id !== road; s = by[s.nextStageId]) past.push(s.id);
+  await at(road, { championCleared: false, nationalDex: false, completedStages: past, lastCenterStageId: 'kt07_celadon_city', stageProgress: { dialogueIdx: 999, afterDialogueIdx: 0, trainerIdx: 0, wildWins: 0, wildSteps: 9 } }, 'kanto');
+  await patchState(page, (save) => { for (const m of save.regions.kanto.party) m.hp = 0; });
+  const was = await region('kanto');
+  await page.locator('.pk-ctrl-road [data-pk-action="wild"]').click();
+  await expect(dark(page)).toBeVisible();
+  const said = await readDark(page);
+  expect(said[0]).toBe(NOBODY);
+  expect(said[1]).toContain('포켓몬센터로 달려갔다');
+  const rs = await region('kanto');
+  expect(rs.stageId).toBe('kt07_celadon_city');
+  expect(rs.party.every((m) => m.hp === m.maxHp)).toBe(true);
+  expect([rs.activeBattle, rs.money, rs.pointsSpent || 0]).toEqual([null, was.money, was.pointsSpent || 0]);
+  expect(errors).toEqual([]);
+});
+
+test('전원 기절: 리그 재도전은 되살릴 도구가 있으면 알리기만 하고, 없으면 0P로 센터에 돌아간다', async ({ page }) => {
+  const again = async (bag) => {
+    const errors = await open(page, { at: 'pg_home', party: DOWN, rs: { bag, lastCenterStageId: 'ch02_jubilife', championCleared: true, leagueRun: { step: 2 } } });
+    await page.locator('.pk-controls-slot [data-pk-action="next"]').click();
+    return errors;
+  };
+  const errors = await again({ potion: 2, revive: 1 });
+  await expect(page.locator('.game-host')).toContainText(NOBODY);
+  await page.waitForTimeout(300);
+  let rs = await live(page);
+  expect([rs.leagueRun, rs.activeBattle, rs.bag.revive, rs.party[0].hp, await spent(page)]).toEqual([{ step: 2 }, null, 1, 0, 0]);
+  await expect(dark(page)).toHaveCount(0);
+
+  errors.push(...await again({ potion: 2 }));
+  await expect(dark(page)).toBeVisible();
+  const said = await readDark(page);
+  expect(said[0]).toBe(NOBODY);
+  expect(said[1]).toContain('포켓몬센터로 달려갔다');
+  rs = await live(page);
+  expect([rs.leagueRun, rs.activeBattle, rs.bag.potion, await spent(page)]).toEqual([null, null, 2, 0]);
+  expect(rs.party.filter((m) => !m.isEgg).every((m) => m.hp === m.maxHp)).toBe(true);
   expect(errors).toEqual([]);
 });

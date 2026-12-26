@@ -500,3 +500,48 @@ test('스피드 모드: 시설 배틀은 직접 싸우고, 얻은 포인트는 �
   await expect(page.locator('.pk-cmd-pad')).toBeVisible();
   expect([await page.evaluate(() => window.bal), (await live(page)).activeBattle.turn]).toEqual([51, 1]);
 });
+
+test('구애 도구: 고른 기술 말고는 꺼지고, 그 기술까지 막히면 발버둥이 뜨고 눌린다', async ({ page }) => {
+  const errors = await open(page, 'wild');
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    const b = save.regions.sinnoh.activeBattle;
+    b.playerSide.team[0].heldItem = 'choice-scarf';
+    b.playerSide.team[0].ability = null;
+    // It stands through a few turns and does no harm.
+    Object.assign(b.enemySide.team[0], { hp: 999, maxHp: 999, moves: [{ slug: 'splash', pp: 40, maxPp: 40 }] });
+    await window.__pkDebug.setState(save);
+  });
+  const move = (name) => page.locator('.pk-move-btn', { hasText: name });
+  await command(page, /싸우기/);
+  await expect(page.locator('.pk-move-btn:enabled')).toHaveCount(4);
+  await move('스피드스타').click();
+  await expect.poll(async () => (await live(page)).activeBattle.playerSide.volatile.choiceLock).toBe('swift');
+  await command(page, /싸우기/);
+  await expect(page.locator('.pk-move-btn')).toHaveCount(4);
+  await expect(page.locator('.pk-move-btn:enabled')).toHaveCount(1);
+  await expect(move('스피드스타')).toBeEnabled();
+  for (const name of ['화염방사', '인파이트', '베어가르기']) {
+    await expect(move(name)).toBeDisabled();
+    await expect(move(name)).toHaveAttribute('title', /구애 도구/);
+  }
+
+  // Disable on the one move that is left.
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    Object.assign(save.regions.sinnoh.activeBattle.playerSide.volatile, { disable: 3, disableMove: 'swift' });
+    await window.__pkDebug.setState(save);
+  });
+  const struggle = page.getByRole('button', { name: /발버둥/ });
+  if (!await struggle.isVisible()) await command(page, /싸우기/);
+  await expect(page.locator('.pk-move-btn')).toHaveCount(0);
+  await expect(struggle).toBeEnabled();
+  const before = (await live(page)).activeBattle;
+  await struggle.click();
+  await expect.poll(async () => (await live(page)).activeBattle?.turn).toBe(before.turn + 1);
+  const after = (await live(page)).activeBattle;
+  expect(after.enemySide.team[0].hp).toBeLessThan(before.enemySide.team[0].hp);
+  expect(after.playerSide.team[0].hp, '발버둥의 반동').toBeLessThan(before.playerSide.team[0].hp);
+  expect(after.playerSide.team[0].moves.map((m) => m.pp)).toEqual(before.playerSide.team[0].moves.map((m) => m.pp));
+  expect(errors).toEqual([]);
+});

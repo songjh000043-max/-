@@ -239,7 +239,7 @@ function buildIndex(db) {
   for (const slug of BONUS_HIDDEN_ITEMS) add(slug, '숨은 도구를 다 찾은 도로에서 다우징머신을 켜고 야생 포켓몬을 이기면 가끔 나와요');
 
   for (const stage of db.story?.stages || []) {
-    for (const f of everyForm(stage)) for (const r of f.rewardItems || []) add(r.slug, stageLine(f, false) + many(r.qty));
+    for (const f of everyForm(stage)) for (const r of f.rewardItems || []) add(r.slug, stageLine(f, false) + many(r.qty) + (f.rewardItems !== stage.rewardItems ? ' · 앞의 선택에 따라 달라요' : ''));
     for (const r of stage.clearRewards || []) add(r.slug, stageLine(stage, true) + many(r.qty));
     if (stage.unlockHm) {
       const place = placeOf(stage.id);

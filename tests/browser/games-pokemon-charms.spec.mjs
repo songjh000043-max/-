@@ -14,6 +14,7 @@ import { castLine } from '../../public/v2/games/pokemon/engine/resort.mjs';
 import { createEmptyRegionState, normalizeRegionState, STAT_KEYS } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { advanceStage, buyFacilityItem, buyItem, evaluatePokedex, getStageProgressSummary, useFieldItem } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { drawWild } from '../../public/v2/games/pokemon/engine/wild.mjs';
+import { expectNoOverflow, openJohto } from './games-kit.mjs';
 
 /** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
 async function openPlace(page, id) {
@@ -466,3 +467,30 @@ for (const size of [[1280, 800], [390, 800]]) {
     expect(g.errors).toEqual([]);
   });
 }
+
+for (const [id, stageId] of [['johto', 'jh04_goldenrod_city'], ['kanto', 'kt07_celadon_city']]) {
+  test(`빛나는부적의 얻는 방법(${id}): 다른 지방 포켓몬까지 필요하다고 말하고, 390·320px에서 넘치지 않는다`, async ({ page }) => {
+    const { errors, at: stand } = await openJohto(page, { key: 'dc-game:pokemon:charm-text' });
+    await stand(stageId, {}, id);
+    await page.evaluate(() => window.__pkDebug.openMenu('pokedex'));
+    await page.locator('[data-pk-dex-kind="item"]').click();
+    await page.getByLabel('도구 검색').fill('빛나는부적');
+    await page.locator('[data-pk-dex-item="shiny-charm"]').click();
+    const sources = page.locator('[data-pk-item-sources="shiny-charm"]');
+    await expect(sources).toContainText('환상의 포켓몬을 뺀, 전국도감의 포켓몬 모두를 만난 도감을 보여 주면 줘요 · 전국 PC로 다른 지방 포켓몬도 데려와야 해요');
+    for (const [width, height] of [[390, 844], [320, 640]]) {
+      await page.setViewportSize({ width, height });
+      await sources.scrollIntoViewIfNeeded();
+      await expectNoOverflow(page);
+      const wide = await sources.evaluate((n) => [n, ...n.querySelectorAll('*')].filter((x) => x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().right > innerWidth + 0.5).length);
+      expect(wide, String(width)).toBe(0);
+      if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/shiny-charm-${id}-${width}.png` });
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test('빛나는부적의 얻는 방법: 첫 지방의 글은 그 지방 이름 그대로다', () => {
+  expect(itemSources(db, 'shiny-charm').join()).toContain('환상의 포켓몬을 뺀, 신오에서 만날 수 있는 모두를 만난 도감을 보여 주면 줘요');
+  expect(itemSources(db, 'shiny-charm').join()).not.toContain('전국 PC');
+});

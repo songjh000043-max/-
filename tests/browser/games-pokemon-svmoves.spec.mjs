@@ -665,7 +665,7 @@ test('묶은 상대가 물러나거나 쓰러지면 조이기와 도망 금지�
   for (const hold of [{ bound: 5, boundKo: '김밥말이' }, { cantEscape: true }]) {
     const f = fight(['tackle'], ['splash'], { bench: true, trainer: true, foes: [make('143', ['splash'])] });
     Object.assign(f.p.volatile, hold);
-    expect(canEscapeOrSwitch(db, f.b, 'player')).not.toMatchObject({ ok: true });
+    expect(canEscapeOrSwitch(db, f.b, 'player')).toBe(false);
     f.d.hp = 1;
     f.move();
     expect([f.e.activeIdx, Number(f.p.volatile.bound || 0), Boolean(f.p.volatile.cantEscape)]).toEqual([1, 0, false]);

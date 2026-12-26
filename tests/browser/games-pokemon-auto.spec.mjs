@@ -168,9 +168,9 @@ for (const [id, starter] of [['sinnoh', '390'], ['johto', '158'], ['kanto', '1']
           spent += run.pointsSpent;
           still = run.pointsSpent ? 0 : still + 1;
           expect(still, `${run.reason} ${rs.stageId}`).toBeLessThan(12);
-          // Only a stop for a run that never ends. The dice decide the length: 24 seeds of Kanto took 15,000 to 45,000 (seed 2 went from
-          // 18,439 to a little over 20,000 when one more roll, what a story Pokémon holds, moved every later one).
-          expect(spent, rs.stageId).toBeLessThan(60000);
+          // Only a stop for a run that never ends (`still` finds one that is stuck). The dice decide the length: 30 seeds of Kanto took
+          // 13,316 to 53,076 before the held item of a story Pokémon was rolled and 13,143 to 46,687 after; seed 2 went from 18,439 to 23,307.
+          expect(spent, rs.stageId).toBeLessThan({ sinnoh: 20000, johto: 20000, kanto: 60000 }[id]);
           if (run.hallOfFame) break;
           const { lines, current } = now(rs, db);
           if (run.reason === 'need_answer') story.answerStoryAsk(db, rs, '');

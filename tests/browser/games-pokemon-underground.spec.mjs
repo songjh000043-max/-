@@ -761,3 +761,33 @@ test('화면: 화석 복원소에 화석 일곱 가지가 나오고, 되살린 �
   }
   expect(errors).toEqual([]);
 });
+
+test('화면: 교역상의 물건을 고른 채 날이 바뀌면 고른 것을 풀고 새 물건을 알린다', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-23T23:58:00'));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const { errors, visit, region } = await boot(page, 'dc-game:pokemon:ug-day');
+  const spheres = { red: [28, 14, 9, 6, 3], blue: [21, 17, 5, 2], green: [30, 12, 8, 1], diamond: [16, 9, 4], pearl: [22, 7, 5] };
+  await visit('ch04_eterna_gym', { bag: { 'explorer-kit': 1 }, underground: { hasKit: true, spheres, totalFinds: 20 } });
+  await openPlace(page, 'underground');
+  await page.locator('[data-pk-ug-tab="trade"]').click();
+  // Spheres picked in the pouch, and an offer laid open.
+  await page.locator('[data-pk-ug-color="red"]').click();
+  const chip = (n) => page.locator(`[data-pk-ug="pouch"] [data-pk-ug-sphere="${n}"]`);
+  await chip(0).click();
+  const rows = page.locator('[data-pk-ug-offer] .pk-ug-offer-row');
+  await rows.nth(2).click();
+  await expect(page.locator('[data-pk-ug="deal-line"]')).toBeVisible();
+  await expect(rows.nth(2)).toHaveAttribute('aria-expanded', 'true');
+  const shelf = (await region()).underground.shelf;
+
+  await page.clock.setFixedTime(new Date('2026-12-24T00:01:00'));
+  await chip(3).click(); // the next touch of the counter
+  await expect(page.locator('.pk-notice.is-on')).toHaveText('새 물건이 들어왔어요.');
+  await expect(page.locator('[data-pk-ug="deal-line"]')).toHaveCount(0);
+  await expect(page.locator('[data-pk-ug-offer] [aria-expanded="true"]')).toHaveCount(0);
+  for (const n of [0, 1, 2, 3, 4]) await expect(chip(n), `구슬 ${n}`).toHaveAttribute('aria-pressed', String(n === 0 || n === 3));
+  const now = (await region()).underground;
+  expect([now.shelf.stamp === shelf.stamp, now.shelf.visits, now.shelf.sold]).toEqual([false, shelf.visits + 1, []]);
+  expect([now.spheres, now.tradesCount || 0]).toEqual([spheres, 0]);
+  expect(errors).toEqual([]);
+});

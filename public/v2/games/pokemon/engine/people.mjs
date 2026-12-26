@@ -17,7 +17,7 @@ import { withJosa } from './josa.mjs';
 import { addCoins, canAddCoins } from './game_corner.mjs';
 import { catchMon } from './looks.mjs';
 import { createMon } from './pokemon.mjs';
-import { hasHM, regionOf, regionShortKo } from './region.mjs';
+import { firstRegionId, hasHM, regionOf, regionShortKo } from './region.mjs';
 import { giveRibbon } from './resort.mjs';
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -388,6 +388,7 @@ export function readFootstep(rs, idx) {
 export function peopleItemLines(db) {
   const out = [];
   const many = (qty) => (qty > 1 ? ` (${qty}개)` : '');
+  const first = regionOf(db).id === firstRegionId();
   for (const p of db.world?.people || []) {
     const at = placeNameOf(db, p);
     const where = p.placeKo.startsWith(at) ? p.placeKo : `${at} ${p.placeKo}`;
@@ -398,7 +399,7 @@ export function peopleItemLines(db) {
     if (p.kind === 'daily') for (const slug of p.pool) out.push([slug, `${withJosa(who, '이', '가')} 매일 하나 골라 줘요${many(p.qty)}`]);
     if (p.kind === 'shards') for (const slug of SHARDS) out.push([slug, `${withJosa(who, '이', '가')} 별의조각과 바꿔 줘요`]);
     if (p.kind === 'level') for (const slug of p.rewards) out.push([slug, `${who}에게 그날 말한 레벨의 포켓몬을 보여 주면 차례대로 줘요`]);
-    if (p.kind === 'dex') for (const { slug, dex } of p.steps) out.push([slug, `${who}에게 ${dex === 'national' ? `환상의 포켓몬을 뺀, ${regionShortKo(db)}에서 만날 수 있는 모두를` : `${regionOf(db).dexNameKo}의 포켓몬을`} 만난 도감을 보여 주면 줘요`]);
+    if (p.kind === 'dex') for (const { slug, dex } of p.steps) out.push([slug, `${who}에게 ${dex === 'national' ? `환상의 포켓몬을 뺀, ${first ? `${regionShortKo(db)}에서 만날 수 있는` : '전국도감의 포켓몬'} 모두를` : `${regionOf(db).dexNameKo}의 포켓몬을`} 만난 도감을 보여 주면 줘요${dex === 'national' && !first ? ' · 전국 PC로 다른 지방 포켓몬도 데려와야 해요' : ''}`]);
     if (p.kind === 'press') for (const slug of [...PRESS_BALLS, 'heart-scale']) out.push([slug, `${who}에게 오늘 찾는 포켓몬을 보여 주면 줘요`]);
     if (p.kind === 'lottery') LOTTERY_PRIZES.forEach((slug, n) => { if (slug) out.push([slug, `${where} 복권 · 끝 ${n}자리가 맞으면`]); });
     if (p.kind === 'size') for (const { slug } of p.items) out.push([slug, `${who}에게 더 큰 ${withJosa(db.pokedex.species[p.key].nameKo, '을', '를')} 보여 줄 때마다 줘요`]);

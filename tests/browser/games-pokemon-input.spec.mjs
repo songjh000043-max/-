@@ -760,3 +760,45 @@ test('학습 화면 옆에서는 카드 쪽 키와 스크롤을 뺏지 않고, �
   await page.keyboard.press('End');
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);
 });
+
+/** The save as the disk has it. */
+const onDisk = (page) => page.evaluate(() => new Promise((resolve, reject) => {
+  const request = indexedDB.open('dc-game-pokemon', 1);
+  request.onerror = () => reject(request.error);
+  request.onsuccess = () => {
+    const rows = request.result.transaction('saves').objectStore('saves').getAll();
+    rows.onerror = () => reject(rows.error);
+    rows.onsuccess = () => { request.result.close(); resolve(rows.result[0]?.regions.sinnoh); };
+  };
+}));
+
+test('턴 연출 중에 새로고침해도 낸 1P와 그 턴이 함께 남는다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openGame(page);
+  await startBattle(page);
+  const chip = page.locator('#pointsChip b');
+  const pointsNow = async () => Number((await chip.textContent()).replace(/\D/g, ''));
+  const [before, points] = [await region(page), await pointsNow()];
+  await expect.poll(async () => (await onDisk(page))?.activeBattle?.turn).toBe(before.activeBattle.turn);
+  // A move that ends nothing, at the pace a player sees it.
+  await fast(page, false);
+  await page.locator('.pk-cmd-fight').click();
+  await page.locator('.pk-move-btn', { hasText: '째려보기' }).click();
+  await expect.poll(async () => (await onDisk(page)).activeBattle?.turn, { intervals: [30] }).toBe(before.activeBattle.turn + 1);
+  // The scene is still playing: nothing can be chosen yet.
+  expect(await page.evaluate(() => [...document.querySelectorAll('.pk-cmd-fight, .pk-move-btn')].some((b) => !b.disabled && b.getClientRects().length && !b.closest('[inert]') && document.querySelector('.pk-next-cover').hidden))).toBe(false);
+  const kept = await onDisk(page);
+  expect(kept.activeBattle.outcome).toBeFalsy();
+  expect(kept.pointsSpent).toBe((before.pointsSpent || 0) + 1);
+
+  await page.reload();
+  await navTo(page, 'game');
+  await expect(page.locator('.pk-stage.is-battle')).toBeVisible();
+  await expect(page.locator('.pk-cmd-fight')).toBeVisible({ timeout: 15000 });
+  const after = await region(page);
+  expect(after.activeBattle.turn).toBe(before.activeBattle.turn + 1);
+  const hpOf = (rs) => [rs.activeBattle.playerSide, rs.activeBattle.enemySide].map((side) => side.team.map((m) => m.hp));
+  expect(hpOf(after)).toEqual(hpOf(kept));
+  expect(after.pointsSpent).toBe((before.pointsSpent || 0) + 1);
+  expect(await pointsNow()).toBe(points - 1);
+});

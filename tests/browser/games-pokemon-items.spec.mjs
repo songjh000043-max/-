@@ -114,8 +114,7 @@ test('도구 도감: 미발견인 도구가 하나도 없고, 표본은 실제 �
   }
   expect(none).toEqual([]);
 
-  // Johto joins this list with the Slowpoke Tail's place (another change of the same wave): `slowpoke-tail` is all it misses.
-  for (const id of ['kanto']) {
+  for (const id of ['johto', 'kanto']) {
     const land = regionDb(id);
     const lost = allDexItems(land).filter((i) => !itemSources(land, i.slug).length).map((i) => i.slug);
     expect(lost, id).toEqual([]);

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { gameData } from './games-kit.mjs';
+import { expectNoOverflow, gameData, openJohto } from './games-kit.mjs';
 
 const { stages } = gameData('kanto_story');
 const stage = (id) => stages.find((s) => s.id === id);
@@ -48,3 +48,30 @@ test('달맞이산 화석은 고른 하나만 받고 두 고르기는 서로 오
   expect(slugs(variants.map['140'].rewardItems)).toEqual(['dome-fossil']);
   expect(variants.map.default.rewardItems).toEqual([]);
 });
+
+for (const [width, height] of [[390, 844], [320, 640]]) {
+  test(`폰 ${width}px: 라이벌의 이름 칸이 화면 안에 들어오고, 적은 이름으로 이야기가 이어진다`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const { errors, at, region } = await openJohto(page, { key: 'dc-game:pokemon:kanto-rival' });
+    const dialogueIdx = stage('kt01_pallet_town').dialogues.findIndex((l) => l.ask === 'rivalName');
+    await at('kt01_pallet_town', { championCleared: false, nationalDex: false, badges: [], hms: [], completedStages: [], party: [], starterKey: null, starterSlug: null, stageProgress: { dialogueIdx } }, 'kanto');
+    const field = page.getByLabel('라이벌의 이름');
+    const answer = page.locator('[data-pk-action="answer"]');
+    await expect(field).toBeVisible();
+    await expectNoOverflow(page);
+    for (const node of [field, answer, page.locator('.pk-intro-field span')]) {
+      const box = await node.boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(box.y + box.height).toBeLessThanOrEqual(height);
+    }
+    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/kanto-rival-name-${width}.png` });
+    // The longest name that fits the field.
+    await field.fill('가나다라마바사아자차카타');
+    await answer.click();
+    await expect(page.locator('.pk-dialogue')).toContainText('그런 이름이었지');
+    await expectNoOverflow(page);
+    expect((await region('kanto')).rivalName).toBe('가나다라마바사아자차카타');
+    expect(errors).toEqual([]);
+  });
+}
