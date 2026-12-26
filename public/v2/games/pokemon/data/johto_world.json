@@ -1878,6 +1878,42 @@
     "until": "jh12_e4_will"
    },
    {
+    "to": "jh12_e4_koga",
+    "labelKo": "포켓몬리그",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh12_e4_will",
+    "until": "jh12_e4_koga"
+   },
+   {
+    "to": "jh12_e4_bruno",
+    "labelKo": "포켓몬리그",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh12_e4_koga",
+    "until": "jh12_e4_bruno"
+   },
+   {
+    "to": "jh12_e4_karen",
+    "labelKo": "포켓몬리그",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh12_e4_bruno",
+    "until": "jh12_e4_karen"
+   },
+   {
+    "to": "jh12_champion_lance",
+    "labelKo": "포켓몬리그",
+    "direction": "forward",
+    "kind": "story",
+    "unlock": null,
+    "after": "jh12_e4_karen",
+    "until": "jh12_champion_lance"
+   },
+   {
     "to": "jpg_league_rematch",
     "labelKo": "포켓몬리그 재도전",
     "direction": "forward",
