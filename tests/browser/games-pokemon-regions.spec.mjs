@@ -167,6 +167,48 @@ test('지방 자료를 받지 못하면 하던 지방에 그대로 있고, 다�
   expect(asked.filter((name) => name === 'testland_world')).toHaveLength(2);
 });
 
+test('지방 자료를 받는 동안에는 배틀이 시작되지 않고, 다 받으면 그 지방으로 들어간다', async ({ page }) => {
+  const errors = watch(page);
+  await routeTestRegion(page);
+  let release;
+  const held = new Promise((done) => { release = done; });
+  let waiting = 0;
+  await page.route(/\/data\/testland_world\.json$/, async (route) => {
+    waiting += 1;
+    await held;
+    await route.fallback();
+  });
+  await openGame(page);
+  await patchState(page, richSinnoh);
+  await patchState(page, (save) => {
+    const order = window.__pkDebug.getDb().story.stages.map((s) => s.id);
+    const road = 'ch01_route_202';
+    Object.assign(save.regions.sinnoh, {
+      stageId: road, completedStages: order.slice(0, order.indexOf(road)), metTrainers: { [road]: [] },
+      stageProgress: { dialogueIdx: 100, wildWins: 1, wildSteps: 1, trainerIdx: 0 },
+    });
+  });
+  const wild = page.locator('[data-pk-action="wild"]').first();
+  await expect(wild).toBeEnabled();
+  const before = await readState(page);
+  await openHub(page);
+  await cardOf(page, '시험지방').getByRole('button', { name: '시험 모험 시작' }).click();
+  await expect.poll(() => waiting).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect(hubOf(page)).toHaveCount(0);
+  await wild.evaluate((b) => b.click()); // (it may be greyed out meanwhile)
+  await page.waitForTimeout(300); // long enough for a battle to have begun
+  const during = await readState(page);
+  expect(during.currentRegion).toBe('sinnoh');
+  expect(during.regions.sinnoh.activeBattle ?? null).toBeNull();
+  release();
+  await expect.poll(() => current(page)).toBe(TEST_REGION);
+  expect(asLoaded(await readState(page)).sinnoh).toEqual(asLoaded(before).sinnoh);
+  // Nothing stays locked: the first line of the new region moves on.
+  await playUntil(page, (rs) => rs.stageProgress.dialogueIdx >= 1);
+  expect(errors).toEqual([]);
+});
+
 test('준비 중인 지방: 일반 계정은 못 들어가고, 관리자는 개발자 모드에서만 들어간다', async ({ page }) => {
   const errors = watch(page);
   const { asked } = await routeTestRegion(page, { playable: false, status: '준비중' });

@@ -2243,6 +2243,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   .game-host[data-game="pokemon"] .pk-root.is-lower > .pk-header { order: 0; }
   .game-host[data-game="pokemon"] .pk-root.is-lower > .pk-progress-bar { order: 1; }
   .game-host[data-game="pokemon"] .pk-root.is-lower > .pk-quick-menu { order: 2; }
+  .game-host[data-game="pokemon"] .pk-root.is-lower > .pk-progress-bar.is-off { order: 2; }
   .game-host[data-game="pokemon"] .pk-root.is-lower:has(> .pk-progress-bar:not([hidden], .is-off)) > .pk-header {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
