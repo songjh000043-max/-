@@ -1,6 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import * as M from '../public/v2/model.mjs';
 import {encode,decode,planWrites} from '../public/v2/storage.mjs';
 import {makeRemote} from '../public/v2/remote.mjs';
@@ -1484,3 +1485,11 @@ test('잠금 덱: the 휴지통 and a merge of two devices keep encrypted cards 
  // deleted, restored; an ordinary deck taking a locked card is noticed
  const t=structuredClone(o),e=M.trashItems(t,[{kind:'card',id:'a'}]),T=await V.seal(t,o);assert.ok(!JSON.stringify(T.raw).includes('앞a'));assert.equal(T.open.trash[0].cards[0].item.front,'앞a');const r=structuredClone(T.open);M.restore(r,e.id);assert.equal((await V.seal(r,T.open)).raw.cards.find(c=>c.id==='a').enc,server.cards[0].enc);
  const w=structuredClone(o),q=M.createDeck(w,'보통');w.cards[0].deckId=q.id;assert.equal(V.leaving(w,o).length,1);assert.equal(V.leaving(structuredClone(o),o).length,0)});
+// 자잘한 렉 (2026-12-27): every rule with :has() that reaches past the element it is on shares ONE list of what has to be looked at again. A single `X:has(…) button` in the sheet made
+// the browser work out every button and icon of the page anew whenever anything appeared anywhere (a tooltip: 1775 elements, 20ms).
+test('style sheet: no :has() rule makes all buttons, icons or photos be worked out again',()=>{
+ const css=readFileSync(new URL('../public/v2/style.css',import.meta.url),'utf8').replace(/\/\*[\s\S]*?\*\//g,''),cut=(x,at)=>{const out=[];let d=0,c='';for(const ch of x){if('(['.includes(ch))d++;if(')]'.includes(ch))d--;if(!d&&at.includes(ch)){out.push(c);c=''}else c+=ch}out.push(c);return out.map(v=>v.trim()).filter(Boolean)},bad=[];
+ for(const [,list] of css.matchAll(/([^{};]+)\{/g))for(const one of cut(list,',')){if(!one.includes(':has('))continue;const parts=cut(one,' >+~'),end=parts.at(-1),lead=parts.slice(0,-1);
+  if(lead.some(x=>x.includes(':has('))&&/^(button|svg|img|span|div|p|a|input|small|h3|\*|\.icon|\.tag|\.ops|\.decktile|\.cardrow)(?![\w-])/.test(end))bad.push(one);
+  for(const [,inner] of one.matchAll(/:(?:is|where)\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/g)){const m=cut(inner,',');if(m.length>1&&m.some(x=>x.includes(':has('))&&m.some(x=>/button|\.icon|svg/.test(x)))bad.push(one.slice(0,160))}}
+ assert.deepEqual(bad,[])});

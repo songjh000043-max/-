@@ -209,7 +209,10 @@ export function ratingStatus(value){return value==='known'||value==='missed'?val
 export function sourceText(src){if(!src)return '';if(typeof src==='string')return src.trim();return [src.file,src.page?'p.'+src.page:'',src.question?'문항 '+src.question:''].filter(v=>String(v||'').trim()).join(' · ')}
 export function cardInfo(c){const note=String(c?.note||'').trim(),src=sourceText(c?.source);if(!src||note.includes(src))return note;if(!note||src.includes(note))return src;return note+' · '+src}
 export function cardSearchText(c){const src=c.source&&typeof c.source==='object'?Object.values(c.source).join(' '):c.source||'';return [c.front,c.back,c.explanation,c.note,c.labs,...arr(c.options),...arr(c.optionNotes),...arr(c.accepted),src].filter(v=>v!=null&&v!=='').join(' ')}
-export function search(s,q,{kind='all',color:col='',type='',star=false,rating=''}={}){const term=normalizeText(q),out=[];const match=(v)=>normalizeText(v).includes(term);for(const [k,a] of [['folder',s.folders],['deck',s.decks],['card',s.cards]])for(const x of a){const deck=k==='card'?s.decks.find(d=>d.id===x.deckId):null;if(kind!=='all'&&kind!==k||star&&!x.star||col&&(deck?.color||x.color)!==col||type&&(k!=='card'||((x.type==='image'||x.type==='basic')&&type==='text'?'text':x.type)!==type)||rating&&(k!=='card'||(rating==='fresh'?ratingStatus(s.ratings[x.id]):s.ratings[x.id])!==rating))continue;if(match(k==='card'?cardSearchText(x):[x.name,x.description].join(' ')))out.push({kind:k,item:x})}return out}
+// a card's words made ready for searching, kept as long as they stay the same: 5000 cards cost ~10ms for every letter typed (user 2026-12-27 '자잘한 렉')
+const readyText=new WeakMap();
+function searchable(x,text){const had=readyText.get(x);if(had?.text===text)return had.norm;const norm=normalizeText(text);readyText.set(x,{text,norm});return norm}
+export function search(s,q,{kind='all',color:col='',type='',star=false,rating=''}={}){const term=normalizeText(q),out=[],deckOf=new Map(s.decks.map(d=>[d.id,d]));for(const [k,a] of [['folder',s.folders],['deck',s.decks],['card',s.cards]])for(const x of a){const deck=k==='card'?deckOf.get(x.deckId):null;if(kind!=='all'&&kind!==k||star&&!x.star||col&&(deck?.color||x.color)!==col||type&&(k!=='card'||((x.type==='image'||x.type==='basic')&&type==='text'?'text':x.type)!==type)||rating&&(k!=='card'||(rating==='fresh'?ratingStatus(s.ratings[x.id]):s.ratings[x.id])!==rating))continue;if(searchable(x,k==='card'?cardSearchText(x):[x.name,x.description].join(' ')).includes(term))out.push({kind:k,item:x})}return out}
 export function makeCloze(text,spans){let out='',at=0;for(const x of [...spans].sort((a,b)=>a.start-b.start)){if(x.start<at||x.end>text.length||x.end<=x.start)continue;out+=text.slice(at,x.start)+'{{'+text.slice(x.start,x.end).replace(/[{}]/g,'')+'}}';at=x.end}return out+text.slice(at)}
 
 export function sentenceClozes(text){
@@ -747,10 +750,12 @@ function asWritten(c){
 }
 // 객관식으로 학습: how many choices (the answer + n-1 other answers of the deck), 4 · 5 · 15 or any 2–30 (user 2026-12-20); 5 when not set
 export const choiceCountOf=st=>{const n=Math.round(Number(st?.choiceCount));return n>=2&&n<=30?n:5};
+// A card made with the old 사진 가리기 is studied like any photo with 가림 칸 (one look and one motion for both, 2026-12-27): its asked box is the ?, the others stay covered (keep) as they always did.
+const asCovered=c=>{const at=c.maskImageIndex||0,ask=c.targetMask??0,v={...c,type:'image',from:'occlusion',masks:arr(c.masks).map((m,k)=>({...m,i:at,kind:k===ask?'ask':'hide',...(k!==ask&&{keep:true})}))};delete v.targetMask;delete v.maskImageIndex;return v};
 export function studyCard(s,c){
- if(!c)return c;const st=s.decks.find(d=>d.id===c.deckId)?.studySettings||{},mode=st.answerMode==='mcq'||st.answerMode==='text'?st.answerMode:'',sil=st.silhouette===true,n=choiceCountOf(st);
- if(!mode&&!sil&&!c.silhouette)return c;const sig=mode+'|'+sil+'|'+n,hit=studyMemo.get(c);if(hit&&hit.sig===sig&&hit.cards===s.cards)return hit.v;
- let v=c;if(v.silhouette){v={...v};delete v.silhouette} // 실루엣 카드는 없앰 (user 2026-12-21 '실루엣 카드들 전부 주관식으로, 실루엣은 그 기능으로'): an old card made as 실루엣 is a plain 주관식 photo card — only the deck's 실루엣으로 학습 shows shadows
+ if(!c)return c;const old=c.type==='occlusion'&&arr(c.frontMedia).length>0;const st=s.decks.find(d=>d.id===c.deckId)?.studySettings||{},mode=st.answerMode==='mcq'||st.answerMode==='text'?st.answerMode:'',sil=st.silhouette===true,n=choiceCountOf(st);
+ if(!mode&&!sil&&!c.silhouette&&!old)return c;const sig=mode+'|'+sil+'|'+n,hit=studyMemo.get(c);if(hit&&hit.sig===sig&&hit.cards===s.cards)return hit.v;
+ let v=old?asCovered(c):c;if(v.silhouette){v={...v};delete v.silhouette} // 실루엣 카드는 없앰 (user 2026-12-21 '실루엣 카드들 전부 주관식으로, 실루엣은 그 기능으로'): an old card made as 실루엣 is a plain 주관식 photo card — only the deck's 실루엣으로 학습 shows shadows
  if(mode==='mcq'&&['basic','text','image'].includes(v.type))v=asChoice(s,v,n)||v;else if(mode==='mcq'&&v.type==='mcq')v=resizeChoices(s,v,n);else if(mode==='text'&&v.type==='mcq')v=asWritten(v)||v;
  if(sil&&['basic','text','image'].includes(v.type)&&(v.frontMedia||[]).length&&!v.silhouette&&!photoMasks(v).length)v={...v,silhouette:true};
  studyMemo.set(c,{sig,cards:s.cards,v});return v
