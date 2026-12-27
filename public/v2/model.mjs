@@ -779,6 +779,8 @@ function asWritten(c){
  const v={...c,type:'text',back:texts.join(', '),backHtml:'',accepted:[],explanation:exp,studyAs:'text',from:'mcq'};if(texts.length>1)v.answerParts=texts; /* several answers: typed in any order (grade) — only on this view, never saved */delete v.options;delete v.correctIndex;delete v.correctIndices;delete v.optionNotes;delete v.optionMedia;return v
 }
 // 객관식으로 학습: how many choices (the answer + n-1 other answers of the deck), 4 · 5 · 15 or any 2–30 (user 2026-12-20); 5 when not set
+// 문제당 시간 제한 in seconds, 0 = none (limit.mjs)
+export const LIMIT_MIN=3,LIMIT_MAX=600,timeLimitOf=st=>{const n=Math.round(Number(st?.timeLimit));return n>=LIMIT_MIN&&n<=LIMIT_MAX?n:0};
 export const choiceCountOf=st=>{const n=Math.round(Number(st?.choiceCount));return n>=2&&n<=30?n:5};
 // A card made with the old 사진 가리기 is studied like any photo with 가림 칸 (one look and one motion for both, 2026-12-27): its asked box is the ?, the others stay covered (keep) as they always did.
 const asCovered=c=>{const at=c.maskImageIndex||0,ask=c.targetMask??0,v={...c,type:'image',from:'occlusion',masks:arr(c.masks).map((m,k)=>({...m,i:at,kind:k===ask?'ask':'hide',...(k!==ask&&{keep:true})}))};delete v.targetMask;delete v.maskImageIndex;return v};

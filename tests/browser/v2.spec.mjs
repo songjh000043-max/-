@@ -3307,3 +3307,28 @@ test('게임 파일: a new release brings only the game files that changed; a pa
   turn(905,[data,'{"n":905}']);noList=true;await page.goto(at);expect((await get(data))[0]).toBe('{"n":905}');
  }finally{server.closeAllConnections?.();server.close()}
 });
+
+// 문제당 시간 제한 (2026-12-27 사용자): limit.mjs
+const limitLib=mode=>({decks:[plainDeck('L','제한 덱',{studySettings:{gradingMode:mode,random:false,shuffleChoices:false}})],cards:[{...plainCard('l1','L','첫 문제'),type:'mcq',back:'',options:['맞는 답','틀린 답'],correctIndex:0},plainCard('l2','L','둘째 문제'),plainCard('l3','L','셋째 문제')]});
+const limitRow=page=>page.locator('.decktile:not([data-recent])[data-item-id="L"]');
+const limitSet=async(page,n)=>{const row=limitRow(page),b=row.locator('.study-opts [data-action="limit-pick"]');await row.locator('.deck-total').click();await expect(row).toHaveClass(/study-open/);await b.click();const box=page.locator('.limit-pick');await box.locator('input').fill(String(n));await box.locator('.primary').click();await expect(box).toHaveCount(0);await expect(b).toHaveAttribute('data-tray',n+'초');
+ await row.locator('.study-what[data-mode="continue"]').click();await row.locator('.study-mode').first().click();await expect(page.locator('.limit-tag')).toBeVisible()};
+const limitPos=(page,n)=>expect(page.locator('.study-position')).toHaveText(n+' / 3');
+test('문제당 시간 제한, 학습 모드: the answer opens by itself and nothing is recorded; the card list holds the clock; a new limit gives the question its whole time',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));await open(page);await page.setViewportSize({width:1280,height:850});await seedState(page,limitLib('individual'));await limitSet(page,3);
+ // the list over the card: time stands still
+ await page.locator('.study-jump-open').click();await expect(page.locator('.jump-panel')).toBeVisible();await page.waitForTimeout(3600);await expect(page.locator('.choice.right')).toHaveCount(0);await page.locator('.jump-close').click();
+ await expect(page.locator('.choice.right')).toHaveCount(1,{timeout:6000});await expect(page.locator('.study-feedback')).toContainText('시간이 다 됐어요');await limitPos(page,1);
+ await page.locator('[data-action="study-rate"][data-rating="known"]').click();await limitPos(page,2);await expect(page.locator('.limit-tag')).not.toHaveClass(/is-still/);
+ // changed from the time itself
+ await page.locator('.limit-tag').click();await page.locator('.limit-pick [data-value="30"]').click();await expect(page.locator('.limit-tag b')).toHaveText(/0:(30|29)/);
+ await page.locator('.limit-tag').click();await page.locator('.limit-pick [data-value="0"]').click();await expect(page.locator('.limit-tag')).toHaveCount(0);expect(errors).toEqual([])
+});
+test('문제당 시간 제한, 시험 모드: the next question comes by itself, what was written stays and is shut, and the last one hands the exam in',async({page})=>{
+ await open(page);await page.setViewportSize({width:1280,height:850});await seedState(page,limitLib('batch'));await limitSet(page,3);
+ await page.locator('.choice').first().click();await limitPos(page,1);await expect(page.locator('.study-position')).toHaveText('2 / 3',{timeout:6000});
+ await page.locator('.study-top [data-action="study-prev"]').click();await limitPos(page,1);await expect(page.locator('.limit-tag b')).toHaveText('시간 끝');
+ await page.locator('.choice').nth(1).click();await expect(page.locator('#toast')).toContainText('답을 바꿀 수 없어요');await expect(page.locator('.choice').first()).toHaveClass(/chosen/);
+ await page.keyboard.press('Escape');await page.locator('.study-batch-next').click();await limitPos(page,2);await page.locator('#studyAnswer').fill('답');await expect(page.locator('.study-position')).toHaveText('3 / 3',{timeout:6000});
+ await expect(page.locator('.batch-review')).toBeVisible({timeout:7000});await expect(page.locator('#modal')).not.toBeVisible();await expect(page.locator('.batch-table tbody .bt-mark')).toHaveText(['O','O','미응답']);await expect(page.locator('.bi-late')).toHaveCount(1)
+});

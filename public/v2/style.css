@@ -4097,3 +4097,22 @@ html[data-theme=dark] #tour .tour-card{border-color:var(--line)}
 .flash-intro b{display:block;font-size:23px;line-height:1.15;color:var(--ink)}.flash-intro span{display:block;margin-top:3px;font-size:13.5px;line-height:1.4;color:var(--muted);word-break:keep-all}
 .g2>.flash-intro{margin:0 2px 10px}.g2>.flash-what{margin:0 2px 14px;font-size:14px;line-height:1.6;color:var(--muted);word-break:keep-all}.flash-what b{color:var(--ink)}
 @media(max-width:850px){header .brand{gap:7px}header .brand .flash-mark{width:26px;height:26px}}
+/* 문제당 시간 제한 (2026-12-27, limit.mjs): the time left in the study screen's top row, the button in 三 and deck editing, the box to set it */
+.limit-tag{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;min-height:34px;padding:0 11px 0 8px!important;border-radius:999px;border:1.5px solid var(--line);background:var(--sub);color:var(--ink);box-shadow:none;font-size:13px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.limit-tag svg{flex:none;transform:rotate(-90deg)}
+.limit-tag circle{fill:none;stroke:var(--line);stroke-width:3}
+.limit-tag .lt-left{stroke:currentColor;stroke-dasharray:var(--left) 100}
+.limit-tag b{min-width:2.1em;text-align:right;font-weight:inherit}
+.limit-tag.is-still{color:var(--muted)}
+.limit-tag.is-low{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
+.limit-set{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:3px 13px;border:1.5px solid var(--line);border-radius:999px;background:var(--surface);box-shadow:none;color:var(--ink);font-size:13px;font-weight:750;white-space:nowrap}
+.limit-set b{font-weight:750;color:var(--muted)}
+.limit-set.is-on b{color:var(--ink)}
+.study-options .limit-set{min-height:38px;border-radius:10px;font-size:13px}
+.limit-pick .mcq-pick-row{grid-template-columns:repeat(5,1fr)}
+.limit-pick .mcq-pick-row button{min-height:52px;align-content:center}
+.limit-pick .mcq-pick-row .lp-off{font-size:15px}
+.active-study.time-up :is(.choice,#studyAnswer,.cloze-input){cursor:default;opacity:.6}
+.bi-head .bi-late{color:var(--bad)}
+@media(max-width:850px){.study-options .limit-set{width:100%;justify-content:space-between;min-height:42px;font-size:14px;padding:3px 6px}.active-study:not(.opts-open)>.study-options .limit-set{display:none}}
+@media(max-width:600px){.learn-row .limit-set{flex:1 1 100%;justify-content:space-between}.limit-tag{gap:5px;padding:0 9px 0 7px!important}}
