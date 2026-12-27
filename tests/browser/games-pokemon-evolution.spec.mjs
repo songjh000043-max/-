@@ -134,19 +134,21 @@ test('이브이 사탕 사용부터 진화 선택과 도감 저장까지', async
     debug.openMenu('bag');
   });
   const choose = async () => {
-    await page.locator('[data-pk-bag-peek="item:rare-candy"]').click();
-    await page.locator('[data-pk-bag-act="use"]').click();
-    await page.locator('.pk-target-card').first().click();
+    await page.locator('[data-pk-modal="bag"] .pk-target-card').first().click();
     await expect(page.locator('[data-pk-modal="evolution-choice"]')).toBeVisible();
   };
+  await page.locator('[data-pk-bag-peek="item:rare-candy"]').click();
+  await page.locator('[data-pk-bag-act="use"]').click();
   await choose();
   await page.getByRole('button', { name: '진화 취소' }).click();
+  await expect(page.locator('.pk-bagx-picker')).toBeVisible(); // a candy is left: the same choice again
   expect(await page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.party[0].key)).toBe('133');
   await choose();
   if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: process.env.PK_SHOTS_DIR + '/evolution-choice.png' });
   await page.getByRole('button', { name: '리피아', exact: true }).click();
   await page.locator('[data-pk-evo="confirm"]').click();
   await expect(page.locator('[data-pk-modal="bag"]')).toBeVisible();
+  await expect(page.locator('.pk-bagx-picker')).toBeHidden(); // none left
   const saved = await page.evaluate(async () => {
     const { loadSave } = await import('../engine/state.mjs');
     return (await loadSave({ store: { key: 'dc-game:pokemon:evo-test' } })).regions.sinnoh;
@@ -220,6 +222,63 @@ test('도구 진화도 같은 장면을 거친다: 취소 없음, 도구 하나�
   expect(rs.bag['metal-coat']).toBe(1);
   expect(rs.pokedexCaught).toContain('212');
 });
+
+test('도구로 진화한 뒤 그 도구가 남아 있고 쓸 포켓몬이 있으면 같은 판이 다시 열린다', async ({ page }) => {
+  await bootAlone(page, 'evo-again');
+  await page.evaluate(async () => {
+    const { createMon } = await import('../engine/pokemon.mjs');
+    const debug = window.__pkDebug, save = debug.getState(), db = debug.getDb();
+    save.currentRegion = 'sinnoh';
+    Object.assign(save.regions.sinnoh, { started: true, stageId: 'ch04_eterna_forest', bag: { 'fire-stone': 3 },
+      party: [0, 1].map(() => createMon(db, '133', 20, { moves: ['growl'] })) });
+    await debug.setState(save);
+    debug.openMenu('bag');
+  });
+  const scene = page.locator('[data-pk-modal="evolution"]');
+  const picker = page.locator('[data-pk-modal="bag"] .pk-bagx-picker');
+  await useStone(page, 'fire-stone', 0);
+  await scene.locator('[data-pk-evo="confirm"]').click();
+  await expect(picker).toBeVisible();
+  await expect(picker.locator('.pk-target-card').nth(0)).toBeDisabled();
+  await picker.locator('.pk-target-card').nth(1).click();
+  await scene.locator('[data-pk-evo="confirm"]').click();
+  // One stone is left, but nobody can use it.
+  await expect(page.locator('[data-pk-bag-peek="item:fire-stone"] .pk-bagx-count')).toHaveText('×1');
+  await expect(picker).toBeHidden();
+});
+
+for (const [width, height] of [[1280, 800], [390, 844]]) {
+  test(`진화 물음 뒤에 가방이 다시 열리면 고른 줄이 보이는 곳에 있다 (${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await bootAlone(page, 'evo-row');
+    await page.evaluate(async () => {
+      const { createMon } = await import('../engine/pokemon.mjs');
+      const debug = window.__pkDebug, save = debug.getState(), db = debug.getDb();
+      save.currentRegion = 'sinnoh';
+      // The newest come first, so what was got first is the last line of a long list.
+      const more = Object.values(db.items).filter((item) => item.pocket === 'held').slice(0, 40).map((item) => [item.slug, 1]);
+      Object.assign(save.regions.sinnoh, { started: true, stageId: 'ch04_eterna_forest', bag: { 'rare-candy': 2, ...Object.fromEntries(more) },
+        party: [createMon(db, '133', 14, { moves: ['growl'], happiness: 180 })] });
+      await debug.setState(save);
+      debug.openMenu('bag');
+    });
+    const bag = page.locator('[data-pk-modal="bag"]');
+    const row = bag.locator('[data-pk-bag-peek="item:rare-candy"]');
+    const top = () => bag.locator('.pk-bagx-list').evaluate((n) => n.scrollTop);
+    expect(await top()).toBe(0); // nothing was pressed yet: the first line
+    await expect(row).not.toBeInViewport();
+    await row.click();
+    await bag.locator('[data-pk-bag-act="use"]').click();
+    await bag.locator('.pk-target-card').first().click();
+    await page.getByRole('button', { name: '진화 취소' }).click();
+    await expect(bag.locator('.pk-bagx-picker')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(bag.locator('.pk-bagx-picker')).toBeHidden();
+    await expect(row).toHaveClass(/is-peek/);
+    await expect(row).toBeInViewport({ ratio: 1 });
+    expect(await top()).toBeGreaterThan(0);
+  });
+}
 
 test('도구 진화 장면 도중 새로고침해도 진화와 도구가 맞는다', async ({ page }) => {
   await bootAlone(page, 'evo-reload', false);
