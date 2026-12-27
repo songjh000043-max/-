@@ -40,7 +40,7 @@ const ACTION = {
   'work-commit': '저장하고 홈으로',
   'work-undo': '실행 취소',
   'work-redo': '다시 실행',
-  'select-mode': '여러 개 선택 — 꾹 눌러 끌면 연속으로 선택/해제',
+  'select-mode': '여러 개 선택 — 체크칸을 누른 채 끌면 쭉 선택/해제',
   'select-all': '모두 선택',
   'write-cards': '카드를 직접 쓰거나 있는 카드를 한꺼번에 고치기',
   'bulk-save': '작성한 카드를 덱에 넣기',

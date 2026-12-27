@@ -1,38 +1,59 @@
-// Press a selection checkbox and slide up or down: every checkbox of the same list that the
-// pointer passes takes the same checked state. Works for every selection list in the app
-// (library, favorites, search, trash, drafts, PDF review, duplicate review, linked decks).
-// The deck card list and the card shelf have their own version in shelf.mjs.
+// 선택 모드: press a tick box (with a mouse the row too) and slide up or down — every row between the first one and the pointer takes the
+// same state; going back gives the rows passed too far their own state again. Near the top or bottom of the list the page scrolls by itself
+// (2026-12-27 '선택을 드래그하여 쭉 고를 때 자동 스크롤'). `slide` is the one engine: the lists below, the deck editor's cards and the card shelf (shelf.mjs) all use it.
 const KINDS=[
- ['data-select',b=>'input[data-select="'+CSS.escape(b.dataset.select)+'"][data-id="'+CSS.escape(b.dataset.id)+'"]',b=>'input[data-select="'+CSS.escape(b.dataset.select)+'"]'],
- ['data-trash-check',b=>'input[data-trash-check="'+CSS.escape(b.dataset.trashCheck)+'"]',()=>'input[data-trash-check]'],
- ['data-draft-check',b=>'input[data-draft-check="'+CSS.escape(b.dataset.draftCheck)+'"]',()=>'input[data-draft-check]'],
- ['data-pdf-check',b=>'input[data-pdf-check="'+CSS.escape(b.dataset.pdfCheck)+'"]',()=>'input[data-pdf-check]'],
- ['data-dup-id',b=>'input[data-dup-id="'+CSS.escape(b.dataset.dupId)+'"]',()=>'input[data-dup-id]'],
- ['data-linked-deck',b=>'input[data-linked-deck="'+CSS.escape(b.dataset.linkedDeck)+'"]',()=>'input[data-linked-deck]']
+ ['data-select',b=>'input[data-select="'+CSS.escape(b.dataset.select)+'"][data-id="'+CSS.escape(b.dataset.id)+'"]'],
+ ['data-trash-check',b=>'input[data-trash-check="'+CSS.escape(b.dataset.trashCheck)+'"]'],
+ ['data-draft-check',b=>'input[data-draft-check="'+CSS.escape(b.dataset.draftCheck)+'"]'],
+ ['data-pdf-check',b=>'input[data-pdf-check="'+CSS.escape(b.dataset.pdfCheck)+'"]'],
+ ['data-dup-id',b=>'input[data-dup-id="'+CSS.escape(b.dataset.dupId)+'"]'],
+ ['data-linked-deck',b=>'input[data-linked-deck="'+CSS.escape(b.dataset.linkedDeck)+'"]']
 ];
-const OWN_LISTS='.work-target,.shelf-tree';
-export const DRAG_SELECTOR=KINDS.map(([a])=>'input['+a+']').join(',');
+const OWN_LISTS='.work-target,.shelf-tree',LIVE=3; // the first LIVE kinds tell the app at once (it only repaints ticks and the bar); the others redraw their window, so they are told when the pointer is let go
+const ROWS='.decktile,.foldertile,.resultrow,.cardrow,label,li,article';
+// a press on these is their own, not the row's
+const OWN='input,select,textarea,.tile-more,.row-actions,.trash-actions,.deck-inline-input,.resultrow>[data-action="star"],[data-recent]';
 
-function kindOf(el){if(!(el instanceof HTMLInputElement)||el.type!=='checkbox'||el.disabled||el.closest(OWN_LISTS))return null;return KINDS.find(([a])=>el.hasAttribute(a))||null}
-function scrollerOf(el){for(let n=el?.parentElement;n&&n!==document.body;n=n.parentElement){if(n.scrollHeight>n.clientHeight+2&&/(auto|scroll)/.test(getComputedStyle(n).overflowY))return n}return null}
+function kindOf(el){if(!(el instanceof HTMLInputElement)||el.type!=='checkbox'||el.disabled||el.closest(OWN_LISTS))return -1;return KINDS.findIndex(([a])=>el.hasAttribute(a))}
+export function scrollerOf(el){for(let n=el?.parentElement;n&&n!==document.body;n=n.parentElement){if(n.scrollHeight>n.clientHeight+2&&/(auto|scroll)/.test(getComputedStyle(n).overflowY))return n}return null}
+
+// the part of the list that can be seen: under the title bar and whatever is stuck below it
+function zoneOf(scroller,inDialog){
+ const r=scroller?.getBoundingClientRect(),z={top:Math.max(0,r?.top??0),bottom:Math.min(innerHeight,r?.bottom??innerHeight)};if(inDialog)return z;
+ const covers=[...document.querySelectorAll('header,#main .sticky-tools,#main .selectionbar,#main .workshop-head,#main .unified-tools')].map(e=>e.getBoundingClientRect()).filter(c=>c.height).sort((a,b)=>a.top-b.top);
+ for(const c of covers)if(c.top<=z.top+10&&c.bottom>z.top)z.top=c.bottom;return z}
+
+// rows: the list's rows in order · at: the pressed one · on: what the slide gives · was(i): the state a row has now · set(i,on) · flush(): once per frame in which rows changed
+export function slide({rows,at,on,e,was,set,flush}){
+ const scroller=scrollerOf(rows[at]),inDialog=!!rows[at].closest('dialog'),old=new Map(),sy=e.clientY;
+ let x=e.clientX,y=sy,moved=false,lo=0,hi=-1,raf=0,last=performance.now(),rest=0;
+ const top=i=>rows[i].getBoundingClientRect().top;
+ const under=z=>{const Y=Math.max(z.top+1,Math.min(y,z.bottom-1));let a=0,b=rows.length-1,k=0;while(a<=b){const m=(a+b)>>1;if(top(m)<=Y){k=m;a=m+1}else b=m-1}
+  while(k>0&&rows[k].getBoundingClientRect().left>x&&Math.abs(top(k-1)-top(k))<3)k--; // tiles stand side by side
+  return k};
+ const range=k=>{if(hi<lo&&k===at)return; /* still on the pressed row: that is a plain click */const a=Math.min(at,k),b=Math.max(at,k);if(a===lo&&b===hi)return;const put=(i,v)=>{if(!old.has(i))old.set(i,was(i));if(was(i)!==v)set(i,v)};
+  for(let i=lo;i<=hi;i++)if(i<a||i>b)put(i,old.get(i));for(let i=a;i<=b;i++)if(hi<lo||i<lo||i>hi)put(i,on);lo=a;hi=b;flush?.()};
+ const tick=t=>{raf=requestAnimationFrame(tick);const dt=Math.min(50,Math.max(0,t-last));last=t;if(!moved||!rows[at].isConnected)return;const z=zoneOf(scroller,inDialog),edge=Math.min(80,(z.bottom-z.top)*.2);
+  let d=y<z.top+edge?y-(z.top+edge):y>z.bottom-edge?y-(z.bottom-edge):0;if(d<0&&y>=sy-4||d>0&&y<=sy+4)d=0; // a slide that begins at the edge scrolls only once it goes that way
+  if(d){const deep=Math.min(1.25,Math.abs(d)/edge);rest+=Math.sign(d)*(60+1500*deep*deep)*dt/1000;const step=Math.trunc(rest);if(step){rest-=step;scroller?scroller.scrollBy({top:step,behavior:'instant'}):scrollBy({top:step,behavior:'instant'})}}else rest=0;
+  range(under(z))};
+ raf=requestAnimationFrame(tick);
+ return{pointer:e.pointerId,move(ev){x=ev.clientX;y=ev.clientY;if(Math.abs(y-sy)>5||Math.abs(x-e.clientX)>8)moved=true},
+  end(){cancelAnimationFrame(raf);if(moved&&rows[at].isConnected)range(under(zoneOf(scroller,inDialog)));return hi>=lo?{changed:[...old.keys()].filter(i=>old.get(i)!==was(i)),last:lo===at?hi:lo}:null}}
+}
 
 export function bindDragSelect(root=document){
- let p=null,blockUntil=0;
- const boxes=()=>[...root.querySelectorAll(p.list)].filter(b=>!b.disabled);
- // The checkbox whose row lies under the point: the nearest ancestor that holds exactly one box of this list.
- const boxAt=(x,y)=>{
-  const r=p.scroller?p.scroller.getBoundingClientRect():{top:0,bottom:innerHeight};y=Math.max(Math.max(0,r.top)+2,Math.min(y,Math.min(innerHeight,r.bottom)-3));
-  let n=document.elementFromPoint(x,y);
-  for(;n&&n!==document.body;n=n.parentElement){if(n.matches?.(p.list))return n;const inside=n.querySelectorAll?.(p.list);if(inside?.length===1)return inside[0];if(inside?.length>1)return null}
-  return null};
- const mark=b=>{if(b.checked===p.on)return;b.checked=p.on;p.changed.add(p.key(b));b.closest('label,article,li,div')?.animate?.([{transform:'scale(.985)'},{transform:'scale(1)'}],{duration:140,easing:'ease-out'})};
- const paintTo=(x,y)=>{const hit=boxAt(x,y);if(!hit)return;const all=boxes(),a=all.indexOf(p.last),b=all.indexOf(hit);if(a<0||b<0)return;if(!p.changed.size)mark(p.start);for(const box of all.slice(Math.min(a,b),Math.max(a,b)+1))mark(box);p.last=hit};
- const tick=()=>{if(!p)return;if(p.moved){const s=p.scroller,r=s?s.getBoundingClientRect():{top:0,bottom:innerHeight},edge=44;let dy=0;if(p.y<r.top+edge)dy=-Math.ceil((r.top+edge-p.y)/4);else if(p.y>r.bottom-edge)dy=Math.ceil((p.y-(r.bottom-edge))/4);if(dy){s?s.scrollTop+=dy:window.scrollBy(0,dy);paintTo(p.x,p.y)}}p.frame=requestAnimationFrame(tick)};
- root.addEventListener('pointerdown',e=>{if(p||e.button!==0)return;const k=kindOf(e.target);if(!k)return;const box=e.target;p={key:k[1],list:k[2](box),start:box,last:box,on:!box.checked,changed:new Set(),order:[],moved:false,pointer:e.pointerId,x:e.clientX,y:e.clientY,sy:e.clientY,scroller:scrollerOf(box)};p.frame=requestAnimationFrame(tick)},true);
- addEventListener('pointermove',e=>{if(!p||e.pointerId!==p.pointer)return;p.x=e.clientX;p.y=e.clientY;if(!p.moved&&Math.abs(e.clientY-p.sy)>5)p.moved=true;if(p.moved)paintTo(p.x,p.y)},{passive:true});
- const end=e=>{if(!p||e.pointerId!==p.pointer)return;const done=p;p=null;cancelAnimationFrame(done.frame);if(!done.changed.size)return;blockUntil=performance.now()+350;
-  // Tell the app about each change in order. A handler may redraw the page, so each box is found again by its key.
-  for(const sel of done.changed){const b=root.querySelector(sel);if(!b)continue;b.checked=done.on;b.dispatchEvent(new Event('change',{bubbles:true}))}};
+ let s=null,p=null,eatUntil=0;
+ root.addEventListener('pointerdown',e=>{eatUntil=0;if(s||e.button!==0)return;let box=e.target,k=kindOf(box),row=false;
+  if(k<0&&e.pointerType==='mouse'){const t=e.target.closest?.('.decktile,.foldertile,.resultrow');box=t&&!e.target.closest(OWN)?t.querySelector('input[data-select],input[data-trash-check]'):null;k=box?kindOf(box):-1;row=k>=0}
+  if(k<0)return;if(row)e.preventDefault(); // no text gets marked under the slide
+  const [attr,key]=KINDS[k],live=k<LIVE,boxes=[...root.querySelectorAll('input['+attr+']')].filter(b=>!b.disabled&&!b.closest(OWN_LISTS)&&b.getClientRects().length);
+  p={boxes,key,live};s=slide({rows:boxes.map(b=>b.closest(ROWS)||b.parentElement),at:boxes.indexOf(box),on:!box.checked,e,was:i=>boxes[i].checked,set:(i,on)=>{boxes[i].checked=on;if(live)boxes[i].dispatchEvent(new Event('change',{bubbles:true}))}})},true);
+ addEventListener('pointermove',e=>{if(s?.pointer===e.pointerId)s.move(e)},{passive:true});
+ const end=e=>{if(s?.pointer!==e.pointerId)return;const done=s.end(),was=p;s=p=null;if(!done)return;eatUntil=performance.now()+350;if(was.live)return;
+  // A handler may redraw its window, so each box is found again by its key.
+  for(const [sel,on] of done.changed.map(i=>[was.key(was.boxes[i]),was.boxes[i].checked])){const b=root.querySelector(sel);if(!b)continue;b.checked=on;b.dispatchEvent(new Event('change',{bubbles:true}))}};
  addEventListener('pointerup',end);addEventListener('pointercancel',end);
- root.addEventListener('click',e=>{if(performance.now()<blockUntil&&kindOf(e.target)){e.preventDefault();e.stopImmediatePropagation()}},true);
+ root.addEventListener('dragstart',e=>{if(s)e.preventDefault()},true);
+ root.addEventListener('click',e=>{if(performance.now()<eatUntil&&e.isTrusted){eatUntil=0;e.preventDefault();e.stopImmediatePropagation()}},true); // the click that ends a slide is not a press
 }
