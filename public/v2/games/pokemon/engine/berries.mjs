@@ -244,9 +244,11 @@ export function harvest(db, rs, nos, now = Date.now()) {
   return { got: [...got].map(([slug, qty]) => ({ slug, qty })), full };
 }
 
+/** Berries that grow: the pocket also holds Apricorns, which do not. */
+export const plantable = (item) => item?.pocket === 'berries' && item.numbers?.growth_time_hours > 0;
 /** Plants one berry in each empty soil of `nos` while there are any left. Returns how many. */
 export function plant(db, rs, nos, slug, now = Date.now()) {
-  if (db.items[slug]?.pocket !== 'berries') return 0;
+  if (!plantable(db.items[slug])) return 0;
   let n = 0;
   for (const soil of soilsFor(db, rs, nos, now, canPlant)) {
     if (!held(rs, slug)) break;

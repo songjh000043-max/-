@@ -106,6 +106,7 @@ export function settleRoamerTurn(rs, battle, { invalid = false, rng = Math.rando
   const roam = roamOfOrigin(foe.originRegion);
   kept.hp = foe.hp > 0 ? foe.hp : kept.maxHp;
   kept.status = foe.hp > 0 ? foe.status : null;
+  kept.sleepTurns = foe.hp > 0 ? foe.sleepTurns || 0 : 0;
   if (foe.hp > 0 && Array.isArray(foe.moves)) kept.moves = foe.moves.map((m) => ({ ...m }));
   else if (roam) kept.moves = kept.moves.map((m) => ({ ...m, pp: m.maxPp }));
   const held = battle.enemySide.volatile || {};
