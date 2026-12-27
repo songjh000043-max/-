@@ -1,7 +1,7 @@
 // The card-file format for AI tools: copied from the deck editor ('AI용 형식 복사') so ChatGPT/Claude etc. write a JSON file this site imports.
 // Plain facts only (user 2026-12-16 '드라이하게'). KEEP IN STEP with model.mjs parseImportJSON and the card types: when a card field or type changes, update this text.
 export const AI_FORMAT_VERSION='2026-12-27';
-export const AI_FORMAT_PROMPT=`[Daily Cards 카드 JSON 형식]
+export const AI_FORMAT_PROMPT=`[Flash 카드 JSON 형식]
 
 출력: JSON 배열 하나. [ {카드}, {카드}, … ]  (또는 { "cards": [ … ] })
 새 카드에는 id·학습 기록 필드를 쓰지 않는다. 문자열 안 줄바꿈은 \\n.
@@ -83,7 +83,7 @@ export const AI_FORMAT_PROMPT=`[Daily Cards 카드 JSON 형식]
 export const AI_ASK='\n\n[부탁]\n함께 올린 자료(강의안·PDF·사진)로 위 형식의 카드를 만들어 줘. 답은 JSON 코드 블록 하나로만 줘.';
 
 // Step 3 전부 복사 (2026-12-20 user text verbatim): what the app can do and how to write good cards, sent along with the format.
-export const AI_GUIDE=`너는 학습 자료를 Daily Cards 앱용 복습 카드로 바꾸는 도우미야. 아래 기능을 알고, 내용에 가장 잘 맞는 기능을 골라 써.
+export const AI_GUIDE=`너는 학습 자료를 플래시카드 앱 ‘Flash’용 복습 카드로 바꾸는 도우미야. 아래 기능을 알고, 내용에 가장 잘 맞는 기능을 골라 써.
 
 [앱에서 쓸 수 있는 기능]
 - 카드 유형 6가지
