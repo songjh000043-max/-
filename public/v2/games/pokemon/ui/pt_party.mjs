@@ -135,10 +135,14 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
   const notice = (text, bad = false) => (detail.isOpen ? detail.notice(text, bad) : panelNotice(text, bad));
 
   function choose(mon, { swap = false } = {}) {
+    // The button pressed goes away with its menu: on to what opened it, or to what comes next.
+    const next = !desk.contains(document.activeElement) ? ''
+      : healing ? '[data-pk-party-heal]' : mon && !swap ? '.pk-ptp-cmd:not(:disabled)' : `[data-pk-idx="${party.indexOf(picked)}"]`;
     picked = mon;
     swapping = Boolean(mon) && swap;
     healing = false;
     paint();
+    if (next) (desk.querySelector(next) || board.querySelector(next))?.focus({ preventScroll: true });
   }
 
   /** The traded slots come back in from their own side of the screen, as in the original. */

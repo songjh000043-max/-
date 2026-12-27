@@ -564,9 +564,18 @@ for (const [name, width, height] of [['desktop', 1200, 900], ['short', 1280, 600
     expect(await overflow(page, '.pk-ptp')).toEqual([]);
     await g.shot(`heal-ask-${name}`);
     await cmd('heal-cancel').click();
+    await expect(heal).toBeFocused(); // the keyboard goes on from where it was
     await heal.click();
     await page.keyboard.press('Escape');
     await expect(modal).toBeVisible();
+    await expect(heal).toBeFocused();
+    await cards.nth(1).click();
+    await cmd('swap').click();
+    await expect(cards.nth(1)).toBeFocused();
+    await cmd('swap-cancel').click();
+    await expect(modal.locator('.pk-ptp-cmd').first()).toBeFocused();
+    await cmd('cancel').click();
+    await expect(cards.nth(1)).toBeFocused();
     expect((await g.region()).bag).toEqual({ potion: 5, 'super-potion': 1 });
     await heal.click();
     await cmd('heal').click();
