@@ -2,7 +2,7 @@
 // No PDF library: the sheet is laid out in a hidden #printArea and the browser's print dialog saves it as PDF ("PDF로 저장").
 // Works the same on desktop and iPhone (no pop-up window needed). Shared-drive decks are fine to print (it is only reading).
 import {answerIndices,optionNotesFor,cardInfo,photoMasks} from './model.mjs';
-import {coverData,coverName} from './masks.mjs';
+import {coverData,coverName,evenBoxes,photoSize} from './masks.mjs';
 import {explanationHtml,hasTable} from './table-text.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const circled=i=>i<20?String.fromCharCode(0x2460+i):'('+(i+1)+')';
@@ -16,7 +16,7 @@ const gallery=(s,refs,c=null)=>{const n=(Array.isArray(refs)?refs:[]).map(r=>med
 const text=t=>hasTable(t)?explanationHtml(String(t).trim()):esc(String(t??'').trim()).replace(/\n/g,'<br>');
 const clozeParts=front=>{const blanks=[];let n=0;const q=esc(String(front||'')).replace(/\{\{([^{}]*)\}\}/g,(_,a)=>{blanks.push(a);n++;return '<span class="pq-blank"><i>'+n+'</i></span>'}).replace(/\n/g,'<br>');return {q,blanks}};
 // 사진 가리기 on a sheet without the answer beside it: the covers are drawn over the photo ('?' = the one asked)
-const covered=(s,c)=>'<div class="pq-imgs">'+(c.frontMedia||[]).map((r,i)=>{const u=mediaUrl(s,r);if(!u)return'';const im='<img class="pq-img" src="'+esc(u)+'" alt="">',on=i===(c.maskImageIndex||0)?c.masks||[]:[],pc=v=>Math.max(0,Math.min(1,Number(v)||0))*100+'%';
+const covered=(s,c)=>'<div class="pq-imgs">'+(c.frontMedia||[]).map((r,i)=>{const u=mediaUrl(s,r);if(!u)return'';const im='<img class="pq-img" src="'+esc(u)+'" alt="">',own=i===(c.maskImageIndex||0)?c.masks||[]:[],even=evenBoxes(own.map(m=>({...m,x:+m.x||0,y:+m.y||0,w:+m.w||0,h:+m.h||0})),/^data:/.test(u)?photoSize(u)[0]/photoSize(u)[1]:1),on=own.map((m,k)=>({...m,...even[k]})),pc=v=>Math.max(0,Math.min(1,Number(v)||0))*100+'%';
  return '<div class="pq-occ">'+im+on.map((m,k)=>'<i style="left:'+pc(m.x)+';top:'+pc(m.y)+';width:'+pc(m.w)+';height:'+pc(m.h)+(m.shape==='ellipse'?';border-radius:50%':'')+'">'+(k===(c.targetMask??0)?'?':'')+'</i>').join('')+'</div>'}).join('')+'</div>';
 // part: '' = the row with the answer beside the question · 'q' = the question alone · 'a' = the answer alone (정답 맨 뒤에)
 function item(s,c,no,part=''){
