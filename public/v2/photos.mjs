@@ -3,9 +3,10 @@
 // A photo's key is the hash of its data, so an entry never changes and the same key means the same photo everywhere.
 // A new photo stays {data} in the library until the page is opened again, so it is always written to the device and to the server with its card.
 // A computer kept 260MB of them: on an 8GB Mac with other apps open that pushed the whole machine into swapping (2026-12-27); the next cards are read ahead anyway, from the disk in a few ms.
+// A phone: 45MB (2026-12-28, 90 before) — about 500 photos of the size cards have, and still the whole of most decks.
 const PHONE=typeof matchMedia==='function'&&matchMedia('(hover:none)').matches;
 export const isCold=v=>!!v&&typeof v==='object'&&typeof v.data!=='string';
-export function makePhotos({budget=PHONE?90e6:120e6,lanes=12}={}){
+export function makePhotos({budget=PHONE?45e6:120e6,lanes=12}={}){
  // 잠금 덱 (vault.mjs): a photo of a locked deck is stored and sent encrypted. What is kept in memory to be shown is the readable one (locked:true), and that one is
  // never handed to whoever stores or sends (keep:false without open): those get the encrypted text as it is.
  let opener=null;const isLocked=v=>typeof v?.data==='string'&&v.data.startsWith('data:application/x-dc-locked;');

@@ -36,10 +36,10 @@ export function cardPhoto(s,c,i,{open=false,ref=c.frontMedia[i]}={}){const u=med
 // at every draw of the deck editor, the card list and search (2026-12-27 '곳곳에 렉'); a covered one is also drawn only then.
 let thumbJob=0,thumbEye=null;const EMPTY='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'),thumbCards=new Map(),LONG=4000;
 // The last ones shown stay at hand: a list drawn again takes the very same picture back, already decoded (a new one is empty for two or three frames).
-const thumbKept=new Map();
+const thumbKept=new Map(),THUMBS=typeof matchMedia==='function'&&matchMedia('(hover:none)').matches?30:80;
 const showThumb=im=>{const key=im.dataset.cover,x=thumbCards.get(key);im.removeAttribute('data-cover');if(!x)return;const u=cardPhoto(x.s,x.c,x.i,{open:x.open}),k=key+' '+im.className,old=thumbKept.get(k);
  if(old&&old.u===u&&!old.im.isConnected&&old.im.complete&&old.im.naturalWidth){im.replaceWith(old.im);thumbKept.delete(k);thumbKept.set(k,old);return}
- im.src=u;if(isWaiting(u))return;thumbKept.delete(k);thumbKept.set(k,{im,u});if(thumbKept.size>80)thumbKept.delete(thumbKept.keys().next().value)};
+ im.src=u;if(isWaiting(u))return;thumbKept.delete(k);thumbKept.set(k,{im,u});if(thumbKept.size>THUMBS)thumbKept.delete(thumbKept.keys().next().value)};
 function seeThumbs(){thumbEye??=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){thumbEye.unobserve(e.target);showThumb(e.target)}},{rootMargin:'500px 200px'});
  for(const im of document.querySelectorAll('img[data-cover]')){const r=(im.closest('.cardrow,.jump-item,.shelf-card,.resultrow')||im).getBoundingClientRect(); /* on the screen now: in the same frame, so a redrawn list does not show its photos blank; looked at once more before the paint, as the draw may have scrolled since */if(r.width&&r.bottom>0&&r.top<innerHeight){thumbEye.unobserve(im);showThumb(im)}else thumbEye.observe(im)}}
 const thumbsSoon=()=>{if(thumbJob||typeof requestAnimationFrame!=='function')return;thumbJob=1;queueMicrotask(seeThumbs);requestAnimationFrame(()=>{thumbJob=0;seeThumbs()})};

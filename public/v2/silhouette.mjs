@@ -3,6 +3,7 @@
 // backdrop) has that colour removed from the edges inwards (flood fill), so only the object casts the shadow. Anything else
 // (a real photo with a busy background) is shown heavily blurred instead. Nothing is stored: the cut-out is made on this device
 // when the card is shown and kept for the session.
+import {idOf} from './masks.mjs';
 const done=new Map(),jobs=new Map(),MAX=1600;
 let last=null,kept={key:null,imgs:[]};
 
@@ -32,11 +33,13 @@ function cut(im){
  g.putImageData(img,0,0);
  return new Promise(res=>cv.toBlob(bl=>res(bl?{mode:'cut',url:URL.createObjectURL(bl)}:{mode:'fail'}),'image/png'));
 }
-function prepare(src){
- if(jobs.has(src))return jobs.get(src);
+// the last ones only, by the photo's short name: each is a picture of its own beside the photo, and a phone went on collecting them through a deck (2026-12-28)
+const KEEP=typeof matchMedia==='function'&&matchMedia('(hover:none)').matches?16:60,letGo=()=>{for(const [k,r] of done){if(done.size<=KEEP)break;done.delete(k);jobs.delete(k);if(r.url?.startsWith('blob:'))URL.revokeObjectURL(r.url)}};
+function prepare(src){const id=idOf(src);
+ if(jobs.has(id))return jobs.get(id);
  const job=new Promise(res=>{const im=new Image();if(/^https?:/i.test(src))im.crossOrigin='anonymous';im.onload=()=>{try{cut(im).then(res,()=>res({mode:'fail'}))}catch{res({mode:'fail'})}};im.onerror=()=>res({mode:'fail'});im.src=src})
-  .then(r=>{done.set(src,r);return r});
- jobs.set(src,job);return job;
+  .then(r=>{done.set(id,r);letGo();return r});
+ jobs.set(id,job);return job;
 }
 function put(img,r){img.dataset.sil=r.mode;if(r.url&&img.getAttribute('src')!==r.url)img.src=r.url}
 const shadowOf=mode=>mode==='fail'?'blur(18px) grayscale(1) brightness(.55)':document.documentElement.dataset.theme==='dark'?'brightness(0) invert(.92)':'brightness(0)';
@@ -48,7 +51,7 @@ export function applySilhouettes(root,key=null){
  if(key!==null&&kept.key===key)fresh.forEach((img,i)=>{const old=kept.imgs[i];if(!old||old===img||old.isConnected||!old.complete||!old.dataset.sil||old.dataset.silSrc!==(img.dataset.silSrc||img.getAttribute('src')))return;
   for(const a of [...old.attributes])if(!['src','data-sil','data-sil-src'].includes(a.name))old.removeAttribute(a.name);for(const a of [...img.attributes])if(a.name!=='src')old.setAttribute(a.name,a.value);img.replaceWith(old)});
  const imgs=[...root.querySelectorAll('.question.silhouette .zoom-frame img,img.sil-thumb')];
- for(const img of imgs){const src=img.dataset.silSrc||img.getAttribute('src');if(!src||src.includes('#cold-'))continue; /* the photo is still on its way (photos.mjs) */img.dataset.silSrc=src;const r=done.get(src);if(r)put(img,r);else prepare(src).then(x=>{if(img.isConnected)put(img,x)})}
+ for(const img of imgs){const src=img.dataset.silSrc||img.getAttribute('src');if(!src||src.includes('#cold-'))continue; /* the photo is still on its way (photos.mjs) */img.dataset.silSrc=src;const r=done.get(idOf(src));if(r)put(img,r);else prepare(src).then(x=>{if(img.isConnected)put(img,x)})}
  if(key===null)return;
  kept={key,imgs:[...root.querySelectorAll('.active-study>.study-stage:not(.swipe-peek-stage)>.question.silhouette .zoom-frame img')]};
  const q=root.querySelector('.active-study .question.silhouette:not(.swipe-peek-stage .question)');

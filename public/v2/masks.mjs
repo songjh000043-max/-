@@ -4,11 +4,14 @@
 // {x,y,w,h: 0–1 of the photo, kind:'ask'|'hide', num?, hint?, i?: which question photo (0 when left out)}. A 사진 가리기 card's masks have no kind and are drawn by its own code.
 import {photoMasks} from './model.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ASK='rgb(220,0,0)',sizes=new Map(),kinds=new Map(),names=[],made=new Map(),KEEP=90;
+const ASK='rgb(220,0,0)',sizes=new Map(),kinds=new Map(),names=[],made=new Map(),KEEP=typeof matchMedia==='function'&&matchMedia('(hover:none)').matches?40:90;
+// A photo's short name, from its length and 400 letters spread over it. The photo's own text (100–300KB) must not be the key of anything kept: every covered card left two or three
+// more copies of its photo behind, and a phone going through a deck filled up until the page was thrown away (2026-12-28).
+export function idOf(data){let a=0xdeadbeef,b=0x41c6ce57;const n=data.length,step=Math.max(1,n/400),mix=c=>{a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)};for(let i=0;i<n;i+=step)mix(data.charCodeAt(i|0));for(let i=Math.max(0,n-48);i<n;i++)mix(data.charCodeAt(i));return n+'.'+(a>>>0).toString(36)+'.'+(b>>>0).toString(36)}
 export {photoMasks};
 // width and height written in the file itself: known at once, without waiting for the browser to decode it
 export function photoSize(data){
- const hit=sizes.get(data);if(hit)return hit;const at=data.indexOf(',')+1;let b=null;const read=n=>{const s=atob(data.slice(at,at+Math.ceil(n/3)*4)),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
+ const id=idOf(data),hit=sizes.get(id);if(hit)return hit;const at=data.indexOf(',')+1;let b=null;const read=n=>{const s=atob(data.slice(at,at+Math.ceil(n/3)*4)),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
  const be=(o,n=2)=>{let v=0;for(let k=0;k<n;k++)v=v*256+b[o+k];return v},le=(o,n=2)=>{let v=0;for(let k=n-1;k>=0;k--)v=v*256+b[o+k];return v},is=(o,t)=>[...t].every((c,k)=>b[o+k]===c.charCodeAt(0));let r=null;
  try{b=read(96);
   if(is(1,'PNG'))r=[be(16,4),be(20,4)];else if(is(0,'GIF8'))r=[le(6),le(8)];
@@ -18,7 +21,7 @@ export function photoSize(data){
     if(m===0xe1&&is(p+4,'Exif')){const t=p+10,L=is(t,'II'),g=(o,n)=>L?le(o,n):be(o,n),d=t+g(t+4,4);for(let k=0,n=g(d,2);k<n;k++)if(g(d+2+k*12,2)===0x112)turn=g(d+10+k*12,2)>4}
     if(m>=0xc0&&m<=0xcf&&![0xc4,0xc8,0xcc].includes(m)){r=[be(p+7),be(p+5)];if(turn)r.reverse();break}p+=2+be(p+2)}}
  }catch{}
- if(!r||!(r[0]>0&&r[1]>0))r=[1000,1000];sizes.set(data,r);if(sizes.size>400)sizes.delete(sizes.keys().next().value);return r
+ if(!r||!(r[0]>0&&r[1]>0))r=[1000,1000];sizes.set(id,r);if(sizes.size>400)sizes.delete(sizes.keys().next().value);return r
 }
 const n1=v=>Math.round(v*10)/10,wide=s=>[...String(s)].reduce((a,ch)=>a+(ch.charCodeAt(0)>255?1:.58),0);
 function boxes(masks,W,H,open){
@@ -40,7 +43,7 @@ export function coverSvg(data,{masks,marks=[],open=false}){const [W,H]=photoSize
  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" font-family="-apple-system,BlinkMacSystemFont,\'Apple SD Gothic Neo\',\'Malgun Gothic\',sans-serif" font-weight="700"><image width="'+W+'" height="'+H+'" href="'+data+'"/>'+arrows(marks,W,H)+boxes(masks,W,H,open)+'</svg>'}
 // a set of covers is named by a number, so a photo still on its way can say in its address what must be on it when it comes (app.mjs photos.hear)
 export function coverName(o){const k=JSON.stringify([o.masks,o.marks||[],!!o.open]);let n=kinds.get(k);if(n==null){n=names.length;names.push(o);kinds.set(k,n)}return n}
-export function coverUrl(data,name){const k=name+'|'+data,had=made.get(k);if(had){made.delete(k);made.set(k,had);return had}
+export function coverUrl(data,name){const k=name+'|'+idOf(data),had=made.get(k);if(had){made.delete(k);made.set(k,had);return had}
  const u=URL.createObjectURL(new Blob([coverSvg(data,names[name])],{type:'image/svg+xml'}));made.set(k,u);for(const [o,x] of made){if(made.size<=KEEP)break;made.delete(o);URL.revokeObjectURL(x)}return u}
 // for a page of its own (print): the picture itself, nothing to be kept alive
 export const coverData=(data,name)=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(coverSvg(data,names[name]));

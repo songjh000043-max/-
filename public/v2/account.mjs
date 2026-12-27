@@ -178,7 +178,8 @@ export async function initAccount(ctx,hooks){
  }
  // ── 한 번에 한 기기 (사용자 2026-12-27, seat.mjs) ─────────────────────────────────────────────────────────────────────
  // on: this device saves, as always. out: another one does — what is studied here stays in memory only (ctx.out, app.mjs mutate) and is dropped when the seat comes back.
- let seatNow=null;const TAB='dc-seat-tab';
+ let seatNow=null;const TAB='dc-seat-tab',OUT='dc-seat-out'; // OUT: this page was offline when it was loaded again
+ const markOut=on=>{try{on?sessionStorage.setItem(OUT,'1'):sessionStorage.removeItem(OUT)}catch{}};
  function takeSeat(a,user){
   if(!api.runTransaction||!api.onSnapshot)return;let was='';try{was=sessionStorage.getItem(TAB)||''}catch{}const id='s'+Math.random().toString(36).slice(2,8)+Date.now().toString(36);try{sessionStorage.setItem(TAB,id)}catch{}
   const ref=api.doc(fs,'users',user.uid,'live','seat'),project=fs?.app?.options?.projectId,path='users/'+user.uid+'/live/seat';let token='';const fresh=async()=>token=await auth.currentUser?.getIdToken()||token;fresh().catch(()=>{});
@@ -189,14 +190,15 @@ export async function initAccount(ctx,hooks){
    patch(o,{last=false}={}){const nest={};for(const [k,v] of Object.entries(o)){const ks=k.split('.');let x=nest;for(const s of ks.slice(0,-1))x=x[s]??={};x[ks.at(-1)]=v}
     const send=t=>fetch('https://firestore.googleapis.com/v1/projects/'+project+'/databases/(default)/documents:commit',{method:'POST',keepalive:last,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({writes:[{update:{name:'projects/'+project+'/databases/(default)/documents/'+path,fields:val(nest).mapValue.fields},updateMask:{fieldPaths:Object.keys(o).map(k=>k.split('.').map(s=>/^[A-Za-z_]\w*$/.test(s)?s:'`'+s+'`').join('.'))},currentDocument:{exists:true}}]})}).then(r=>{if(!r.ok)throw Error('seat note '+r.status)});
     if(last&&token){fresh().catch(()=>{});return send(token)}return fresh().then(send)}};
+  try{a.wasOut=sessionStorage.getItem(OUT)==='1'}catch{}
   a.opened=new Promise(ok=>{a.open=ok}); // what was studied while it loaded is in the library and written: only then may this device stop saving
   const seat=a.seat=seatNow=makeSeat({store,me:{id,name:deviceName(),dev:deviceId()},was,phone:matchMedia('(hover:none)').matches,on:{
-   ask:o=>hooks.seatAsk?.(o,{here:()=>seat.here(),there:()=>seat.there(),me:deviceName()}),
-   out:o=>{a.other=o;if(isActive(a))goOut(a,o).catch(e=>console.warn('seat out',e))}, // while the library is still loading: right after it is open (switchUser)
+   ask:o=>{if(o)a.asked=true;hooks.seatAsk?.(o,{here:()=>seat.here(),there:()=>seat.there(),me:deviceName()})},
+   out:o=>{a.other=o;if(!isActive(a)&&a.wasOut&&!a.asked){ctx.out=o||{name:'다른 기기'};hooks.seatOut?.(ctx.out)} /* offline before the reload and still: what is studied while it loads is not kept either */if(isActive(a))goOut(a,o).catch(e=>console.warn('seat out',e))}, // while the library is still loading: right after it is open (switchUser)
    leaving:o=>{a.other=o;if(isActive(a))return goOut(a,o)}, // looked at or not: once it is given, what is here is old until the seat comes back
    idle:o=>{a.other=o;if(isActive(a))goOut(a,o).catch(e=>console.warn('seat out',e))}, // taken while this one was away
    taking:o=>{a.handed=true;a.handedBy=o?.name;a.other=o;hooks.seatTaking?.(o)},
-   seat:()=>{a.other=null;if(isActive(a)&&(a.out||a.outJob))goOn(a).catch(e=>console.warn('seat on',e));else{hooks.seatDone?.();if(isActive(a))run(a)}}}});
+   seat:()=>{a.other=null;markOut(false);if(!isActive(a))ctx.out=null;if(isActive(a)&&(a.out||a.outJob))goOn(a).catch(e=>console.warn('seat on',e));else{hooks.seatDone?.();if(isActive(a))run(a)}}}});
   seat.tick=setInterval(()=>fresh().catch(()=>{}),240e3); // the note written while the page closes needs a sign-in that is still good
   seat.start().catch(e=>console.warn('seat',e))}
  const dropSeat=()=>{const s=seatNow;seatNow=null;if(!s)return;clearInterval(s.tick);try{s.close()}catch(e){console.warn(e)}};
@@ -209,7 +211,7 @@ export async function initAccount(ctx,hooks){
  const outText=o=>'오프라인 · 저장 안 됨 ('+(o?.name||'다른 기기')+'에 저장)';
  async function goOut(a,o){
   if(a.out){a.out=ctx.out=o||a.out;hooks.seatOut?.(a.out);status(outText(a.out));return a.outJob}
-  const job=a.outJob=(async()=>{await settledHere(a);await flushAll();if(!isActive(a))return;a.out=ctx.out=o||{name:'다른 기기'};controls(true);hooks.seatOut?.(a.out);await saveAll(a);if(isActive(a)&&a.out)status(outText(a.out))})();job.catch(()=>{}).finally(()=>{if(a.outJob===job)a.outJob=null});return job
+  const job=a.outJob=(async()=>{await settledHere(a);await flushAll();if(!isActive(a))return;markOut(true);a.out=ctx.out=o||{name:'다른 기기'};controls(true);hooks.seatOut?.(a.out);await saveAll(a);if(isActive(a)&&a.out)status(outText(a.out))})();job.catch(()=>{}).finally(()=>{if(a.outJob===job)a.outJob=null});return job
  }
  // the seat is this device's now: the newest save is taken whole, what was studied while out is let go of
  function goOn(a){return a.onJob??=comeBack(a).finally(()=>{a.onJob=null;if(isActive(a)&&a.out&&a.seat.state==='on')goOn(a).catch(e=>console.warn('seat on',e))})} // one at a time: a slower second one would put an older library over new answers
@@ -221,7 +223,7 @@ export async function initAccount(ctx,hooks){
     const back=await hooks.takeNote?.(a.key,a.record.state);if(back){const next={...a.record,state:M.normalizeLibrary(back),version:a.record.version+1,dirty:true};await saveRecord(a,next);a.record=next}if(back!=null)await ctx.store(a.key+':boot-pending',null); // answers another window left behind as a note (study.mjs held)
     if(a.record.dirty){a.failed=null;await saveAll(a);if(a.record.dirty&&!a.conflict&&(!navigator.onLine||!a.failed||transient(a.failed)))throw a.failed||Error('network')} // refused for another reason: open with what is here, the usual sync tells what is wrong
     if(!a.record.dirty&&a.record.base?.kind==='v2'){const from=a.record,r=await a.remote.read({local:from.state,since:from.base,keep:true});if(!isActive(a))return;if(!r.same){if(!r.state)throw Error('서버 자료 없음');const next={state:M.normalizeLibrary(r.state),base:baseOnly(r),version:from.version+1,dirty:false};await enqueue(a,async()=>{if(a.record!==from)throw Error('network');await saveRecord(a,next);a.record=next})}ctx.parts?.clear().catch(()=>{})}
-    if(!isActive(a)||a.seat.state!=='on')return;await hooks.seatOn(a.record.state,()=>{a.out=null;controls(false)});if(a.seat.isOut){await goOut(a,a.other);return}status(syncReadyStatus(a.record));if(a.conflict)queueConflictPrompt(a);run(a);return
+    if(!isActive(a)||a.seat.state!=='on')return;await hooks.seatOn(a.record.state,()=>{a.out=null;markOut(false);controls(false)});if(a.seat.isOut){await goOut(a,a.other);return}status(syncReadyStatus(a.record));if(a.conflict)queueConflictPrompt(a);run(a);return
    }catch(e){console.warn('seat on',e);if(!a.out)return;hooks.seatWait?.();status('연결되면 온라인으로 바뀌어요');await new Promise(r=>setTimeout(r,[1500,4000,10000][Math.min(n,2)]))}}
  }
  async function switchUser(user){
@@ -296,7 +298,7 @@ export async function initAccount(ctx,hooks){
    }
    if(g!==generation)return;
    step('여는 중',98);if(record.state.settings.sort!=='manual'||record.state.decks.some(d=>d.star)||M.gradingIndividualPending(record.state)){record={...record,state:M.normalizeLibrary(copyLib(record.state)),dirty:true,version:record.version+1};await saveRecord(a,record)}
-   a.record=record;active=a;ctx.sync=controller(a);a.unwatch=remote.watch(rev=>{if(!isActive(a)||!rev||a.out)return;const b=a.record?.base;if(b?.kind==='v2'&&b.revision===rev)return;clearTimeout(a.watchT);a.watchT=setTimeout(()=>{if(isActive(a))run(a)},150)}); /* another device saved: take it in right away (2026-12-19) */ctx.sharedDrive=makeShared(api,fs,user,{photos});ctx.gameCloud=game=>makeGameCloud(api,fs,user.uid,game);step('여는 중',100);await new Promise(r=>setTimeout(r,40)); /* 100% is seen: it is the moment before the site opens, never earlier */if(g!==generation)return;try{sessionStorage.removeItem(BOOT_AT)}catch{}await hooks.setAccount(key,record.state);record=null; /* a.record has it: this one would keep the library as it was at the start in memory for good */opening='';
+   a.record=record;active=a;ctx.sync=controller(a);a.unwatch=remote.watch(rev=>{if(!isActive(a)||!rev||a.out)return;const b=a.record?.base;if(b?.kind==='v2'&&b.revision===rev)return;clearTimeout(a.watchT);a.watchT=setTimeout(()=>{if(isActive(a))run(a)},150)}); /* another device saved: take it in right away (2026-12-19) */ctx.sharedDrive=makeShared(api,fs,user,{photos});ctx.gameCloud=game=>makeGameCloud(api,fs,user.uid,game);step('여는 중',100);await new Promise(r=>setTimeout(r,40)); /* 100% is seen: it is the moment before the site opens, never earlier */if(g!==generation)return;try{sessionStorage.removeItem(BOOT_AT)}catch{}await hooks.setAccount(key,record.state,{drop:!!ctx.out});record=null; /* a.record has it: this one would keep the library as it was at the start in memory for good */opening='';
    login.textContent='로그아웃';controls(false);status(syncReadyStatus(a.record));
    hooks.lock(false);a.open?.();await run(a);if(a.seat?.isOut&&isActive(a))await goOut(a,a.other);if(isActive(a))hooks.sharedReady?.()
   }catch(e){if(g!==generation)return;console.error(e);status('계정 연결 중단 · '+e.message);login.textContent=user?'로그아웃':'Google 로그인';active=null;opening='';dropSeat();ctx.sync=null;hooks.bootError('계정 자료를 불러오지 못했습니다. 기존 자료는 변경하지 않았습니다.');hooks.lock(!!user);return}

@@ -2742,6 +2742,13 @@ const timerLib={folders:[{id:'f1',name:'생리학',parentId:null,color:'none'}],
 const TIMER_KEY='dc-timer2:v2:guest';
 // this device's copy as saved now; ms(id) = the row's time
 const timerSaved=async page=>{const v=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||'null'),TIMER_KEY);return{...v,ms:id=>Object.values(v?.items[id]?.ms||{}).reduce((a,n)=>a+n,0)}};
+// 2026-12-28 (사용자 '한참 공부 중인데 다시 로딩'): the answers waiting to be saved kept every card passed on the page's memory, about 1MB each with photos, until a phone threw the page away
+test('study: a card that was answered is let go of, however long the run is',async({page})=>{
+ await open(page);await seedState(page,{decks:[plainDeck('d','긴 덱')],cards:Array.from({length:60},(_,i)=>plainCard('c'+i,'d','문제 '+i))});await page.locator(DECK+'[data-item-id="d"] [data-action="study-as"]').first().evaluate(e=>e.click());await expect(page.locator('.active-study')).toBeVisible();
+ const cdp=await page.context().newCDPSession(page);await cdp.send('Performance.enable');const nodes=async()=>{for(let i=0;i<2;i++)await cdp.send('HeapProfiler.collectGarbage');return(await cdp.send('Performance.getMetrics')).metrics.find(m=>m.name==='Nodes').value};
+ const go=async n=>{for(let i=0;i<n;i++){const at=await page.locator('.active-study .question').first().textContent();await page.locator('.active-study [data-action="study-submit"]').first().evaluate(e=>e.click());const ok=page.locator('.active-study [data-action="study-rate"][data-rating="known"]').first();await expect(ok).toBeVisible();await ok.evaluate(e=>e.click());await expect(page.locator('.active-study .question').first()).not.toHaveText(at)}await page.waitForTimeout(500);return nodes()};
+ const a=await go(8);await go(24);await expect.poll(async()=>await nodes()-a,{timeout:15000,intervals:[500]}).toBeLessThan(3000); // it was about 330 a card, for as long as the study was open; a busy computer lets go of the last few a little later
+});
 test('타이머 목표 시각: the time left goes down with nothing studied, on 일시정지 too, beside a deck that is not on the list, and after a reload',async({page})=>{
  await open(page);await page.setViewportSize({width:1440,height:900});await seedState(page,{...timerLib,folders:[],decks:timerLib.decks.map(d=>({...d,folderId:null}))});await seedTimer(page,['t1','t2'],{goal:1800000});await navTo(page,'timer');
  const mode=page.locator('.tg-mode'),cell=n=>page.locator('.tf-cell').nth(n),chip=page.locator('.study-timer');
