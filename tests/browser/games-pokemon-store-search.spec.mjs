@@ -1,5 +1,7 @@
 /** The search of the department stores: every floor at once, bought on the spot, the same box in every region. */
 import { test, expect } from '@playwright/test';
+import { machineFloor } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
+import { findByWords, searchWords } from '../../public/v2/games/pokemon/ui/pt_bag.mjs';
 import { expectNoOverflow, gameData, openGame, openPlace, patchState, readState } from './games-kit.mjs';
 
 const items = gameData('items');
@@ -43,6 +45,118 @@ async function openStore(page, id, { champion = false, ...more } = {}) {
   };
 }
 const shot = async (page, name) => { if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/store-search-${name}.png` }); };
+
+const found = (query, list = [...Object.values(items), ...Object.values(moves)]) => findByWords(list, query, searchWords);
+
+test('기술머신 층: 백화점이나 그 층 자료가 없는 지방에서도 멈추지 않는다', () => {
+  for (const facilities of [{}, { departmentStore: {} }, { departmentStore: { floors: [] } }, { departmentStore: { floors: [{ id: '1F' }] } }]) expect(machineFloor({ facilities })).toBe('');
+  expect(machineFloor({ facilities: { departmentStore: { floors: [{ id: '1F' }, { id: '4F', tms: ['dig'] }] } } })).toBe('4F');
+});
+
+test('찾기 규칙: 영어는 낱말 처음에서만 다음 낱말로 이어지고, 붙여 써도 띄어 써도 찾는다', () => {
+  const slugs = (query) => found(query).map((thing) => thing.slug);
+  // `adamanT Mint`: letters of two words that only happen to meet.
+  expect(slugs('tm')).not.toContain('adamant-mint');
+  expect(items['adamant-mint'].nameEn).toMatch(/t m/i);
+  for (const query of ['hp', 'tm', 'pp']) {
+    for (const thing of found(query)) {
+      const starts = searchWords(thing).some((word) => String(word || '').toLowerCase().split(/[\s-]+/).some((part, i, parts) => part.includes(query) || parts.slice(i).join('').startsWith(query)));
+      expect(starts, `${query} ${thing.slug}`).toBe(true);
+    }
+  }
+  for (const [query, slug] of [['old gateau', 'old-gateau'], ['FireStone', 'fire-stone'], ['fire-stone', 'fire-stone'], ['gigadrain', 'giga-drain'], ['quake', 'earthquake'], ['xattack', 'x-attack'], ['칼 춤', 'swords-dance']]) expect(slugs(query), query).toEqual([slug]);
+  expect(found('')).toHaveLength(Object.keys(items).length + Object.keys(moves).length);
+});
+
+test('찾기 규칙: 한글을 치는 동안에도 결과가 비지 않고, 맞는 이름이 있으면 그것만 나온다', () => {
+  const goods = Object.values(items);
+  for (const [slug, steps] of [
+    ['potion', ['ㅅ', '사', '상', '상ㅊ', '상처', '상청', '상처야', '상처약']],
+    ['revive', ['ㄱ', '기', '길', '기려', '기력', '기력ㅇ', '기력으', '기력의', '기력읮', '기력의조', '기력의족', '기력의조가', '기력의조각']],
+    ['hp-up', ['ㅁ', '매', '맥', '맧', '맥스', '맥승', '맥스어', '맥스업']],
+    ['bottle-cap', ['ㅇ', '으', '은', '은ㅇ', '은오', '은와', '은왕', '은왕ㄱ', '은왕고', '은왕과', '은왕관']],
+    ['rare-candy', ['ㅇ', '이', '잇', '이사', '이상', '이상ㅎ', '이상하', '이상한', '이상한ㅅ', '이상한사', '이상한샅', '이상한사타', '이상한사탕']],
+  ]) {
+    expect(found(steps.at(-1), goods)).toContain(items[slug]); // 은왕관 is another name of the 은색병뚜껑
+    for (const step of steps) expect(found(step, goods).length, step).toBeGreaterThan(0);
+  }
+  // A name that holds the letters as they stand: the half-typed ones stay out.
+  expect(found('기', goods).every((item) => item.nameKo.includes('기'))).toBe(true);
+  expect(found('없는도구')).toEqual([]);
+  expect(found('상처약'.normalize('NFD'), goods)).toEqual(found('상처약', goods));
+  expect(found('상처약', goods).length).toBeGreaterThan(1);
+});
+
+for (const s of STORES) {
+  test(`${s.region}: 찾는 중에 창 폭이 바뀌어도 고른 물건과 개수, 보던 자리가 그대로다`, async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 700 });
+    const { errors, win, find } = await openStore(page, s.region, { champion: true });
+    await find.fill('기');
+    const row = win.locator('.pk-shopx-row[data-pk-fac-item]').last();
+    await row.click();
+    const slug = await row.getAttribute('data-pk-fac-item');
+    await win.locator('[data-pk-qty="input"]').fill('2');
+    const list = win.locator('.pk-fx-found .pk-shopx-list');
+    const scroll = () => list.evaluate((n) => ({ top: n.scrollTop, most: n.scrollHeight - n.clientHeight }));
+    const paneWidth = () => win.locator('.pk-fx-found').evaluate((n) => n.offsetWidth);
+    let { top } = await scroll();
+    const wide = await paneWidth();
+    for (const width of [500, 390, 1000]) {
+      await page.setViewportSize({ width, height: 700 });
+      if (width < 1000) await expect.poll(paneWidth).toBeLessThan(width);
+      else await expect.poll(paneWidth).toBe(wide);
+      await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+      await expect(win.locator(`.pk-shopx-row[data-pk-fac-item="${slug}"]`)).toHaveClass(/is-peek/);
+      await expect(win.locator(`[data-pk-fac-buy="${slug}"]`)).toBeVisible();
+      await expect(win.locator('[data-pk-qty="input"]')).toHaveValue('2');
+      const now = await scroll();
+      if (top > 0 && now.most > 0) expect(now.top).toBeGreaterThan(0);
+      top = now.top;
+      // The chosen row is in the list as a whole, however low the list has become.
+      expect(await list.evaluate((n) => {
+        const [box, row] = [n.getBoundingClientRect(), n.querySelector('.is-peek').getBoundingClientRect()];
+        const edge = box.top + n.clientTop;
+        return row.top >= edge - 1 && row.bottom <= edge + n.clientHeight + 1;
+      }), `the chosen row at ${width}px`).toBe(true);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test(`${s.region}: 999개를 가진 도구와 기술머신은 돈이 있어도 없어도 가방이 찼다고 알려 준다`, async ({ page }) => {
+    const { errors, win, find, item, tm } = await openStore(page, s.region, { champion: true, bag: { [s.item]: 999, [`tm-${s.tm}`]: 999 } });
+    const sum = win.locator('.pk-shopx-sum');
+    await find.fill(items[s.item].nameKo);
+    await item(s.item).click();
+    await expect(sum).toHaveText('더 이상 담을 수 없어요');
+    await expect(win.locator(`[data-pk-fac-buy="${s.item}"]`)).toBeDisabled();
+    await shot(page, `${s.region}-full`);
+    await find.fill(moves[s.tm].nameKo);
+    await tm(s.tm).click();
+    await expect(sum).toHaveText('더 이상 담을 수 없어요');
+    await expect(win.locator(`[data-pk-buy-tm="${s.tm}"]`)).toBeDisabled();
+    expect(errors).toEqual([]);
+  });
+}
+
+test('장막백화점: 글자를 치는 중에도 찾은 물건이 남고, 기술머신 칸도 같은 규칙으로 찾는다', async ({ page }) => {
+  const { errors, win, find, floor, item, tm } = await openStore(page, 'sinnoh');
+  for (const word of ['ㅅ', '상ㅊ', '상처야']) {
+    await find.fill(word);
+    await expect(item('potion'), word).toHaveCount(1);
+  }
+  await shot(page, 'compose');
+  await find.fill('포ㅍ');
+  await expect(win.locator('[data-pk-store-link="poffin"]')).toHaveCount(1);
+  await floor('3F').click();
+  await win.locator('[data-pk-dept-part="tm"]').click();
+  const search = win.locator('[data-pk-tm-search]');
+  for (const [word, slug] of [['칼 춤', 'swords-dance'], ['gigadrain', 'giga-drain'], ['칼ㅊ', 'swords-dance']]) {
+    await search.fill(word);
+    await expect(win.locator('[data-pk-tm]'), word).toHaveCount(1);
+    await expect(tm(slug)).toHaveCount(1);
+  }
+  expect(errors).toEqual([]);
+});
 
 for (const s of STORES) {
   test(`${s.region}: 다른 층 물건과 기술머신을 찾아 그 자리에서 사고, 층으로 돌아간다`, async ({ page }) => {
@@ -154,6 +268,25 @@ for (const s of STORES) {
       expect(errors).toEqual([]);
     });
   }
+}
+
+for (const s of STORES) {
+  test(`${s.region}: 기술머신이 없는 가방은 그 지방 백화점의 기술머신 층을 알려 준다`, async ({ page }) => {
+    const { errors, win, floor, tm } = await openStore(page, s.region);
+    // Where the store really sells them.
+    await floor(s.tmFloor).click();
+    const part = win.locator('[data-pk-dept-part="tm"]');
+    if (await part.count()) await part.click();
+    await expect(tm(s.tm)).toHaveCount(s.region === 'johto' ? 0 : 1); // that one comes to the Johto store after the League
+    await expect(win.locator('[data-pk-tm]').first()).toBeVisible();
+    await win.locator('.pk-close-btn[data-pk-close]').click();
+    await page.locator('[data-menu="bag"]').click();
+    const bag = page.locator('[data-pk-modal="bag"]');
+    await bag.locator('[data-pk-bag-tab="tms"]').click();
+    await expect(bag.locator('.pk-bagx-list')).toContainText(`백화점 ${parseInt(s.tmFloor, 10)}층에서 살 수 있어요.`);
+    await shot(page, `${s.region}-bag-tms-empty`);
+    expect(errors).toEqual([]);
+  });
 }
 
 test('장막백화점: 챔피언이 되기 전에는 금색병뚜껑이 나오지 않는다', async ({ page }) => {

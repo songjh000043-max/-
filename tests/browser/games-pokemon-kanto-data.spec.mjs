@@ -73,27 +73,41 @@ test('도구 381 = 366 + 관동 15: 이름·번호·주머니·그림 자리', (
   for (const slug of ['fame-checker', 'powder-jar', 'teachy-tv', 'retro-mail', 'dream-mail', 'tm-case', 'berry-pouch']) expect(items[slug], slug).toBeUndefined();
 });
 
-test('다른 지방의 장소가 적힌 공용 도구는 그 지방의 글로 읽힌다: 관동만 다섯, 성도와 관동 둘 다 부적 둘', () => {
-  // RG-03: the two charms work in the region that gave them, so Johto and Kanto each name themselves (5 → 5 + 2).
-  const charms = ['oval-charm', 'shiny-charm'];
+test('공용 도구의 글에는 지방 이름이 없다: 지방마다 다른 글은 effectKoBy, 이름만 다른 글은 {region}', () => {
+  const REGIONS = [[sinnoh, '신오지방'], [johto, '성도지방'], [kanto, '관동지방']];
+  // The two charms work in the region that gave them, and the map shows the one being played: only the name differs.
+  const named = Object.values(items).filter((i) => i.effectKo.includes('{region}'));
+  expect(named.map((i) => i.slug).sort()).toEqual(['oval-charm', 'shiny-charm', 'town-map']);
+  for (const item of named) {
+    expect(item.effectKoBy, item.slug).toBeUndefined();
+    for (const [db, nameKo] of REGIONS) expect(itemEffectKo(db, item).match(/신오지방|성도지방|관동지방|\{region\}/g), `${item.slug} ${nameKo}`).toEqual([nameKo]);
+    if (item.slug !== 'town-map') expect(itemEffectKo(johto, item), item.slug).toContain('다른 지방에서는 효과가 없다');
+  }
   const local = Object.values(items).filter((i) => i.effectKoBy);
-  expect(local.filter((i) => charms.includes(i.slug)).map((i) => i.slug)).toEqual(charms);
-  for (const slug of charms) {
-    expect(Object.keys(items[slug].effectKoBy), slug).toEqual(['johto', 'kanto']);
-    for (const [db, nameKo] of [[sinnoh, '신오지방'], [johto, '성도지방'], [kanto, '관동지방']]) {
-      expect(itemEffectKo(db, items[slug]).match(/신오지방|성도지방|관동지방/g), `${slug} ${nameKo}`).toEqual([nameKo]);
-      expect(itemEffectKo(db, items[slug]), slug).toContain('다른 지방에서는 효과가 없다');
-    }
+  expect(Object.fromEntries(local.map((i) => [i.slug, Object.keys(i.effectKoBy)]))).toEqual({
+    bicycle: ['sinnoh', 'kanto'], 'old-rod': ['sinnoh', 'kanto'], 'good-rod': ['sinnoh', 'kanto'], 'super-rod': ['sinnoh'], 'card-key': ['johto', 'kanto'],
+  });
+  const PLACES = /신오|성도|관동|축복|연고|영원|파이트|갈색|연분홍|라디오|실프|미라클/;
+  for (const item of local) {
+    expect(item.effectKo, item.slug).not.toMatch(PLACES);
+    for (const [db] of REGIONS) expect(itemEffectKo(db, item), item.slug).toBe(item.effectKoBy[db.region.id] ?? item.effectKo);
+    if (item.effectKoBy.kanto) expect(item.effectKoBy.kanto, item.slug).not.toMatch(/신오|성도|축복|연고|영원|라디오/);
   }
-  const five = local.filter((i) => !charms.includes(i.slug));
-  expect(five.map((i) => i.slug).sort()).toEqual(['bicycle', 'card-key', 'good-rod', 'old-rod', 'town-map']);
-  for (const item of five) {
-    expect(Object.keys(item.effectKoBy), item.slug).toEqual(['kanto']);
-    expect([itemEffectKo(sinnoh, item), itemEffectKo(johto, item)], item.slug).toEqual([item.effectKo, item.effectKo]);
-    expect(itemEffectKo(kanto, item), item.slug).toBe(item.effectKoBy.kanto);
-    expect(item.effectKoBy.kanto, item.slug).not.toMatch(/신오|성도|축복|연고|영원|라디오/);
-  }
-  expect(['old-rod', 'card-key'].map((slug) => items[slug].effectKo)).toEqual(['축복시티 낚시꾼에게 받은 낡은 낚싯대. 물가에서 낚시를 할 수 있다.', '라디오타워 3층의 셔터를 여는 카드식 열쇠.']);
+  // What the first region said is kept word for word.
+  expect(['bicycle', 'old-rod', 'good-rod', 'super-rod', 'town-map', 'oval-charm', 'shiny-charm'].map((slug) => itemEffectKo(sinnoh, items[slug]))).toEqual([
+    '영원시티 자전거 가게의 최고급 접이식 자전거. 영원시티 남쪽 사이클링로드를 시원하게 달릴 수 있다.',
+    '축복시티 낚시꾼에게 받은 낡은 낚싯대. 물가에서 낚시를 할 수 있다.',
+    '연고시티 낚시꾼에게 받은 좋은 낚싯대. 물가에서 낚시를 할 수 있다.',
+    '파이트에리어 낚시꾼에게 받은 최신식 낚싯대. 물가에서 낚시를 할 수 있다.',
+    '신오지방의 마을과 도로가 그려진 지도. 지금 있는 곳도 알 수 있다.',
+    '신오지방의 키우미집에서 알이 더 잘 발견된다. 다른 지방에서는 효과가 없다.',
+    '신오지방에서 색이 다른 포켓몬이 세 배 더 잘 나온다. 다른 지방에서는 효과가 없다.',
+  ]);
+  expect([johto, kanto].map((db) => itemEffectKo(db, items['card-key']))).toEqual(['라디오타워 3층의 셔터를 여는 카드식 열쇠.', '실프주식회사의 잠긴 문을 여는 카드식 열쇠.']);
+  expect(itemEffectKo(johto, items['old-rod'])).toBe('낡은 낚싯대. 물가에서 낚시를 할 수 있다.');
+  // A region nobody has written for yet reads no other region's places.
+  const hoenn = { region: { id: 'hoenn', nameKo: '호연지방' } };
+  for (const item of [...local, ...named]) expect(itemEffectKo(hoenn, item), item.slug).not.toMatch(/\{region\}|신오|성도|관동/);
   expect([itemEffectKo(kanto, items.potion), itemEffectKo(kanto, undefined)]).toEqual([items.potion.effectKo, '']);
 });
 
@@ -217,9 +231,16 @@ test('loadRegion이 관동의 파일을 모두 읽고, 관동의 글은 신오·
     const db = await loadRegion('kanto');
     expect(asked.filter((name) => name.startsWith('kanto_')).sort()).toEqual(['kanto_facilities.json', 'kanto_rematches.json', 'kanto_rules.json', 'kanto_story.json', 'kanto_world.json']);
     expect([db.region.id, db.story.stages[0].id, db.rules.badges.length]).toEqual(['kanto', 'kt01_pallet_town', 8]);
-    // RG-03: Johto has words of its own for the two charms now, so its table is a copy; only the entries it rewrites differ.
-    expect(Object.keys(b.items).filter((slug) => a.items[slug] !== b.items[slug])).toEqual(['oval-charm', 'shiny-charm']);
-    expect([a, b, db].map((x) => x.items['card-key'].effectKo)).toEqual([items['card-key'].effectKo, items['card-key'].effectKo, items['card-key'].effectKoBy.kanto]);
+    // Only the entries a region reads in its own way are copies; everything else is the shared object.
+    const own = (x) => Object.keys(x.items).filter((slug) => x.items[slug].effectKo !== items[slug].effectKo).sort();
+    expect([a, b, db].map(own)).toEqual([
+      ['bicycle', 'good-rod', 'old-rod', 'oval-charm', 'shiny-charm', 'super-rod', 'town-map'],
+      ['card-key', 'oval-charm', 'shiny-charm', 'town-map'],
+      ['bicycle', 'card-key', 'good-rod', 'old-rod', 'oval-charm', 'shiny-charm', 'town-map'],
+    ]);
+    expect(Object.keys(a.items).filter((slug) => a.items[slug] !== b.items[slug]).sort()).toEqual([...new Set([...own(a), ...own(b)])].sort());
+    expect([a, b, db].flatMap((x) => Object.values(x.items)).filter((i) => i.effectKo.includes('{region}'))).toEqual([]);
+    expect([a, b, db].map((x) => x.items['card-key'].effectKo)).toEqual([items['card-key'].effectKo, items['card-key'].effectKoBy.johto, items['card-key'].effectKoBy.kanto]);
     expect(db.items.potion).toBe(a.items.potion);
     expect(Object.keys(db.items)).toEqual(Object.keys(a.items));
   } finally { globalThis.fetch = real; }

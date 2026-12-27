@@ -1,6 +1,6 @@
 // Styles of the puzzle window: the cans, the arrow floor, the warp panels, the braille and the boulders (see dungeon_puzzle.mjs).
 
-/** `--cell` of a board is always a whole number of pixels: 8 and 24 on a phone, 16 and 40 where the window has the room. */
+/** `--cell` of a board is always a whole number of pixels: 8 and 24 on a phone; 16 and 40 where the window has the room, the boulders 32 or 24 in a low one. */
 export const PUZZLE_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-stage > .pk-puzzle-open { position: absolute; z-index: 6; top: 8px; right: 8px; min-height: 40px; padding: 4px 12px; border: 2px solid #292929; border-radius: 0; background: #d6e6ef; box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #94adbd; color: #283038; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .game-host[data-game="pokemon"] .pk-stage > .pk-puzzle-open:focus-visible { outline: 3px solid #f0a030; outline-offset: 2px; }
@@ -25,15 +25,16 @@ export const PUZZLE_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-dp-can.is-near > i { inset: 8px 11px 6px; }
 .game-host[data-game="pokemon"] .pk-dp-can.is-found { background: #9fe0a8; }
 .game-host[data-game="pokemon"] .pk-dp-can.is-found::after { content: "✓"; position: absolute; right: 2px; bottom: 0; color: #14521f; font-size: 16px; font-weight: 900; line-height: 1; }
+.game-host[data-game="pokemon"] :is(.pk-dp-can, .pk-dp-tile.is-rock):disabled { opacity: 1; } /* a solved board is there to be looked at */
 
 /* Boards to walk on */
 .game-host[data-game="pokemon"] .pk-dp-floor { --cell: 8px; display: block; width: calc(var(--cols) * var(--cell)); height: calc(var(--rows) * var(--cell)); image-rendering: pixelated; }
 .game-host[data-game="pokemon"] .pk-dp-rocks { --cell: 24px; display: grid; grid-template-columns: repeat(var(--cols), var(--cell)); grid-auto-rows: var(--cell); }
-.game-host[data-game="pokemon"] .pk-dp-tile { position: relative; box-sizing: border-box; width: var(--cell); height: var(--cell); padding: 0; border: 0; border-radius: 0; background: #d8c89c; box-shadow: inset 0 0 0 1px #c4b284; }
+.game-host[data-game="pokemon"] .pk-dp-tile { position: relative; box-sizing: border-box; width: var(--cell); height: var(--cell); min-height: 0; padding: 0; border: 0; border-radius: 0; background: #d8c89c; box-shadow: inset 0 0 0 1px #c4b284; }
 .game-host[data-game="pokemon"] .pk-dp-tile.is-wall { background: #6a5638; box-shadow: inset 0 3px 0 #86704a; }
 .game-host[data-game="pokemon"] .pk-dp-tile.is-plate { background: #a08850; box-shadow: inset 0 0 0 3px #6a5638; }
 .game-host[data-game="pokemon"] .pk-dp-tile.is-rock { cursor: pointer; }
-.game-host[data-game="pokemon"] .pk-dp-tile.is-rock::before { content: ""; position: absolute; inset: 2px; border: 2px solid #3c342c; border-radius: 45% 45% 38% 38%; background: linear-gradient(135deg, #c8c0b4 40%, #8a8276 40%); }
+.game-host[data-game="pokemon"] .pk-dp-tile.is-rock::before { content: ""; position: absolute; inset: 2px; border: 2px solid #3c342c; border-radius: 45% 45% 38% 38%; background: linear-gradient(135deg, #c8c0b4 40%, #928a7e 40%); }
 .game-host[data-game="pokemon"] .pk-dp-tile.is-plate.is-rock::before { background: linear-gradient(135deg, #b8e0b8 40%, #6aa070 40%); }
 .game-host[data-game="pokemon"] .pk-dp-tile > b { position: relative; z-index: 1; color: #241c14; font-size: 12px; font-weight: 900; line-height: 1; }
 .game-host[data-game="pokemon"] .pk-dp-tile.is-rock[aria-pressed="true"]::before { border-color: #d84000; box-shadow: 0 0 0 2px #ffd860; }
@@ -96,6 +97,12 @@ export const PUZZLE_CSS = String.raw`
 }
 @container pk-modal (min-width: 560px) {
   .game-host[data-game="pokemon"] .pk-dp-floor { --cell: 16px; }
-  .game-host[data-game="pokemon"] .pk-dp-rocks { --cell: 40px; }
+  /* The room of the boulders is high: what is pressed stands beside it, on the screen together with it. */
+  .game-host[data-game="pokemon"] .pk-dp-rocks { --cell: 40px; grid-column: 1; grid-row: 1 / span 4; }
+  .game-host[data-game="pokemon"] .pk-dp-stage:has(> .pk-dp-rocks) { grid-template-columns: auto minmax(152px, 1fr); grid-template-rows: auto auto auto 1fr; align-items: start; }
+  .game-host[data-game="pokemon"] .pk-dp-stage > .pk-dp-rocks { max-width: none; }
+  .game-host[data-game="pokemon"] .pk-dp-stage:has(> .pk-dp-rocks) > :not(.pk-dp-rocks) { grid-column: 2; }
+  @media (max-height: 789px) { .game-host[data-game="pokemon"] .pk-dp-rocks { --cell: 32px; } }
+  @media (max-height: 679px) { .game-host[data-game="pokemon"] .pk-dp-rocks { --cell: 24px; } }
 }
 `;

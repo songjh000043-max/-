@@ -1,8 +1,9 @@
 /** Regions side by side, on a test region of two stages (tests/fixtures/pk-region): its files, its save, its way in, and no region named in shared code. */
 import { test, expect } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
-import { normalizeRegionState, normalizeSave } from '../../public/v2/games/pokemon/engine/state.mjs';
-import { TEST_REGION, expectNoOverflow, openGame, patchState, playUntil, readState, routeTestRegion } from './games-kit.mjs';
+import { loadMapInfo, readJson } from '../../public/v2/games/pokemon/engine/region.mjs';
+import { createEmptySave, disableDevMode, enableDevMode, keepDevBackup, normalizeRegionState, normalizeSave, refillDevBag, resetRegionSave } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { TEST_REGION, expectNoOverflow, openGame, patchState, playUntil, readState, routeTestRegion, setPane } from './games-kit.mjs';
 
 const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const hubOf = (page) => page.locator('[data-pk-modal="region-hub"]');
@@ -146,6 +147,87 @@ for (const size of [{ width: 1200, height: 900 }, { width: 390, height: 844 }]) 
   });
 }
 
+/** Runs `body` with files that come when it says so, and a clock of its own for the looks every five seconds. */
+async function withSlowNet(body) {
+  const real = { fetch: globalThis.fetch, setInterval: globalThis.setInterval, clearInterval: globalThis.clearInterval };
+  const asked = [];
+  let look = null;
+  globalThis.setInterval = (fn, ms, ...rest) => (ms === 5000 ? ((look = fn), 'look') : real.setInterval(fn, ms, ...rest));
+  globalThis.clearInterval = (id) => { if (id === 'look') look = null; else real.clearInterval(id); };
+  globalThis.fetch = (url, { signal } = {}) => new Promise((answer, reject) => {
+    const file = { url: String(url) };
+    signal.addEventListener('abort', () => reject(signal.reason));
+    file.open = () => {
+      answer(new Response(new ReadableStream({
+        start(stream) {
+          file.send = (text) => stream.enqueue(new TextEncoder().encode(text));
+          file.end = () => stream.close();
+          signal.addEventListener('abort', () => stream.error(signal.reason));
+        },
+      })));
+    };
+    asked.push(file);
+  });
+  const settle = () => new Promise((done) => { setTimeout(done, 5); });
+  try {
+    await body({ asked, settle, looks: async (n) => { for (let i = 0; i < n; i += 1) { look?.(); await settle(); } }, watching: () => Boolean(look) });
+  } finally {
+    Object.assign(globalThis, real);
+  }
+}
+
+test('멈춘 요청: 30초 동안 아무것도 오지 않으면 끊기고, 다시 부르면 새로 받는다', async () => {
+  await withSlowNet(async ({ asked, settle, looks, watching }) => {
+    // No answer at all.
+    const first = loadMapInfo('sinnoh').then(() => 'read', () => 'given up');
+    await looks(5);
+    expect(await Promise.race([first, settle().then(() => 'waiting')])).toBe('waiting');
+    await looks(1);
+    expect(await first).toBe('given up');
+    expect(watching()).toBe(false);
+    // The next call asks again, and gets it.
+    const second = loadMapInfo('sinnoh');
+    expect(asked).toHaveLength(2);
+    asked[1].open();
+    await settle();
+    asked[1].send(JSON.stringify(JSON.parse(readFileSync(new URL('data/sinnoh_map_info.json', GAME)))));
+    asked[1].end();
+    expect((await second).places.length).toBeGreaterThan(0);
+    // Stuck in the middle of the file.
+    const half = readJson('half.json').then(() => 'read', () => 'given up');
+    asked[2].open();
+    await settle();
+    asked[2].send('{"a":');
+    await settle();
+    await looks(6);
+    expect(await half).toBe('given up');
+    expect(watching()).toBe(false);
+  });
+});
+
+test('느린 요청: 조금씩이라도 오면 끊지 않고, 뒤에서 기다리는 파일도 기다려 준다', async () => {
+  await withSlowNet(async ({ asked, settle, looks, watching }) => {
+    const slow = readJson('slow.json');
+    const behind = readJson('behind.json');
+    asked[0].open();
+    await settle();
+    const bytes = '{"name":"신오"}';
+    for (const char of bytes) {
+      await looks(5);
+      asked[0].send(char);
+      await settle();
+    }
+    asked[0].end();
+    expect(await slow).toEqual({ name: '신오' });
+    asked[1].open();
+    await settle();
+    asked[1].send('[1]');
+    asked[1].end();
+    expect(await behind).toEqual([1]);
+    expect(watching()).toBe(false);
+  });
+});
+
 test('지방 자료를 받지 못하면 하던 지방에 그대로 있고, 다시 고르면 들어간다', async ({ page }) => {
   const { asked, block } = await routeTestRegion(page);
   await openGame(page);
@@ -161,10 +243,38 @@ test('지방 자료를 받지 못하면 하던 지방에 그대로 있고, 다�
   expect(after.regions).toEqual(before.regions);
   expect(await page.evaluate(() => window.__pkDebug.getDb().region.id)).toBe('sinnoh');
   await expect(hubOf(page)).toBeVisible();
+  await expect(go).not.toHaveAttribute('aria-busy');
   block.clear();
   await go.click();
   await expect.poll(() => current(page)).toBe(TEST_REGION);
   expect(asked.filter((name) => name === 'testland_world')).toHaveLength(2);
+});
+
+test('좁은 창의 알림은 제목 칸을 통째로 덮고 ×는 비켜 가며, 창이 닫히면 무대의 제자리로 돌아온다', async ({ page }) => {
+  const { block } = await routeTestRegion(page);
+  await openGame(page);
+  await patchState(page, richSinnoh);
+  block.add('world');
+  const alert = page.locator('.pk-alert');
+  for (const [size, pane] of [[{ width: 390, height: 844 }, 0], [{ width: 320, height: 640 }, 0], [{ width: 1440, height: 900 }, 420]]) {
+    const at = pane ? `옆 창 ${pane}` : `${size.width}px`;
+    await page.setViewportSize(size);
+    if (pane) await setPane(page, pane);
+    await openHub(page);
+    await cardOf(page, '시험지방').getByRole('button', { name: '시험 모험 시작' }).click();
+    await expect(alert).toHaveText(/지방을 불러오지 못했어요/);
+    await expect(alert).toHaveClass(/is-on-head/);
+    await expect.poll(() => alert.evaluate((n) => n.getAnimations().length)).toBe(0);
+    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/regions-alert-${pane || size.width}.png` });
+    expect(await hubOf(page).evaluate((root) => {
+      const of = (s) => root.querySelector(s).getBoundingClientRect();
+      const [note, head, title, close, body] = ['.pk-alert', '.pk-modal-head', '.pk-modal-title', '.pk-close-btn', '.pk-modal-body'].map(of);
+      return { title: note.left <= title.left && note.right >= title.right && note.top <= title.top && note.bottom >= title.bottom, close: note.right <= close.left, body: note.bottom <= body.top + 0.5, inside: note.left >= head.left && note.top >= head.top };
+    }), at).toEqual({ title: true, close: true, body: true, inside: true });
+    await hubOf(page).locator('.pk-close-btn').click();
+    await expect(hubOf(page)).toHaveCount(0);
+    expect(await alert.evaluate((n) => [n.style.cssText, n.classList.contains('is-on-head'), n.classList.contains('is-in-modal')]), at).toEqual(['', false, false]);
+  }
 });
 
 test('지방 자료를 받는 동안에는 배틀이 시작되지 않고, 다 받으면 그 지방으로 들어간다', async ({ page }) => {
@@ -194,6 +304,13 @@ test('지방 자료를 받는 동안에는 배틀이 시작되지 않고, 다 �
   await openHub(page);
   await cardOf(page, '시험지방').getByRole('button', { name: '시험 모험 시작' }).click();
   await expect.poll(() => waiting).toBe(1);
+  // The pressed button says so, and so does a second press; there is no battle to wait for.
+  const going = cardOf(page, '시험지방').locator('.pk-hubx-go');
+  await expect(going).toHaveText('불러오는 중…');
+  await expect(going).toHaveAttribute('aria-busy', 'true');
+  await going.click();
+  await expect(page.locator('.game-host')).toContainText('지방을 불러오고 있어요. 잠시만 기다려 주세요.');
+  await expect(going).toHaveText('불러오는 중…');
   await page.keyboard.press('Escape');
   await expect(hubOf(page)).toHaveCount(0);
   await wild.evaluate((b) => b.click()); // (it may be greyed out meanwhile)
@@ -243,11 +360,81 @@ test('준비 중인 지방: 일반 계정은 못 들어가고, 관리자는 개�
   expect(errors).toEqual([]);
 });
 
+test('개발자 모드로 다녀온 지방도 끄면 켜기 전 그대로다: 도구 999개도, 만든 포켓몬도 남지 않는다', async ({ page }) => {
+  const errors = watch(page);
+  await openGame(page, { isAdmin: true });
+  await patchState(page, richSinnoh);
+  // A Johto adventure of its own, and Sinnoh again.
+  await patchState(page, async (save) => {
+    const { normalizeRegionState } = await import('/v2/games/pokemon/engine/state.mjs');
+    save.regions.johto = normalizeRegionState({ started: true, money: 777, bag: { potion: 2 }, badges: ['zephyr'] }, 'johto');
+  });
+  const before = asLoaded(await readState(page));
+  const dev = page.locator('input[data-pk-switch="dev"]');
+  await dev.click();
+  await expect(dev).toBeChecked();
+  await openHub(page);
+  await cardOf(page, '성도지방').locator('.pk-hubx-go').click();
+  await expect.poll(() => current(page)).toBe('johto');
+  await expect.poll(async () => (await readState(page)).regions.johto.bag['master-ball']).toBe(999);
+  await dev.click();
+  await expect(dev).not.toBeChecked();
+  await expect.poll(async () => (await readState(page)).devMode === true).toBe(false);
+  const after = asLoaded(await readState(page));
+  delete after.johto.bagOrder; // written down when the bag is first shown; it names the real two items, no more
+  expect(after.johto).toEqual(before.johto);
+  expect(after.sinnoh).toEqual(before.sinnoh);
+  expect(errors).toEqual([]);
+});
+
 /* ------------------------------------------------------------------ */
 /* Shared code                                                         */
 /* ------------------------------------------------------------------ */
 
 const files = (dir) => readdirSync(new URL(dir, GAME), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(`${dir}${f.name}/`) : f.name.endsWith('.mjs') ? [`${dir}${f.name}`] : []));
+
+test('개발자 모드 중에 지방을 초기화해도 끄면 새 시작으로 돌아오고, 다른 지방은 켜기 전 그대로다', () => {
+  const db = { items: { potion: {}, 'master-ball': {} } };
+  const makeMon = (key) => ({ uid: `dev-${key}`, key, level: 100, hp: 1, moves: [] });
+  const played = () => normalizeSave({ ...createEmptySave(), currentRegion: 'sinnoh', regions: {
+    sinnoh: { started: true, money: 4321, bag: { potion: 3 }, badges: ['coal'] }, johto: { started: true, money: 777, bag: { potion: 2 } } } });
+  // What main.mjs does on a region's card: the copy, then the save that fills the bag.
+  const enter = (save, id) => {
+    save.currentRegion = id;
+    keepDevBackup(save, id);
+    refillDevBag(db, save.regions[id]);
+  };
+  const real = played().regions;
+  const fresh = normalizeSave(createEmptySave()).regions.sinnoh;
+
+  let save = played();
+  expect(keepDevBackup(save, 'johto')).toBe(false); // only while it is on
+  expect(save.devBackup).toBeUndefined();
+  enableDevMode(db, save, 'sinnoh', makeMon);
+  enter(save, 'johto');
+  save = normalizeSave(JSON.parse(JSON.stringify(save))); // closed and opened in between
+  enter(save, 'sinnoh'); // the copy of the first time stays
+  disableDevMode(save);
+  expect(save.regions).toEqual(real);
+
+  save = played();
+  enableDevMode(db, save, 'sinnoh', makeMon);
+  enter(save, 'johto');
+  resetRegionSave(save, 'sinnoh');
+  expect(save.devMode).toBe(true); // Johto still waits for its own back
+  refillDevBag(db, save.regions.sinnoh);
+  disableDevMode(save);
+  expect(save.devBackup).toBeUndefined();
+  expect(save.regions.sinnoh).toEqual(fresh);
+  expect(save.regions.johto).toEqual(real.johto);
+
+  // The only region of developer mode: beginning anew ends it, as before.
+  save = played();
+  enableDevMode(db, save, 'sinnoh', makeMon);
+  resetRegionSave(save, 'sinnoh');
+  expect([save.devMode, save.devBackup]).toEqual([false, undefined]);
+  expect(save.regions).toEqual({ sinnoh: fresh, johto: real.johto });
+});
 
 test('새 버전이 저장한 storyRev는 옛 버전이 열어도 내려가지 않는다', () => {
   // Lowered, the newer version would move the save a second time (L-145).

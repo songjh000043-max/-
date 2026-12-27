@@ -22,7 +22,7 @@ const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map
 const REGIONS = gameData('regions');
 const load = (id) => ({
   ...shared, region: REGIONS.find((r) => r.id === id), rules: { ...gameData('rules'), ...gameData(`${id}_rules`) }, story: gameData(`${id}_story`), world: gameData(`${id}_world`),
-  rematches: id === 'sinnoh' ? gameData('rematches') : gameData(`${id}_rematches`), mapInfo: gameData(`${id}_map_info`), ...(id !== 'sinnoh' && { facilities: gameData(`${id}_facilities`) }),
+  rematches: gameData(`${id}_rematches`), mapInfo: gameData(`${id}_map_info`), ...(id !== 'sinnoh' && { facilities: gameData(`${id}_facilities`) }),
 });
 const DB = Object.fromEntries(['sinnoh', 'johto', 'kanto'].map((id) => [id, load(id)]));
 const db = DB.kanto;

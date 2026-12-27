@@ -8,6 +8,23 @@ import {
 
 const stat = (label, value) => el('span', { className: 'pk-hubx-stat' }, [`${label} `, el('strong', { text: value })]);
 
+/** The pressed button says that the region is on its way, until `load` is over. A second press only asks `load` again. */
+async function whileLoading(button, load) {
+  if (button.getAttribute('aria-busy') === 'true') {
+    await load();
+    return;
+  }
+  const label = button.textContent;
+  button.setAttribute('aria-busy', 'true');
+  button.textContent = '불러오는 중…';
+  try {
+    await load();
+  } finally {
+    button.removeAttribute('aria-busy');
+    button.textContent = label;
+  }
+}
+
 export function renderRegionHub(regions, saveState, {
   onSelectRegion,
   onClose,
@@ -45,7 +62,7 @@ export function renderRegionHub(regions, saveState, {
         tone: playable ? 'main' : '',
         cls: 'pk-hubx-go',
         disabled: !playable,
-        onClick: playable ? () => onSelectRegion?.(r.id) : undefined,
+        onClick: playable ? (ev) => whileLoading(ev.currentTarget, () => onSelectRegion?.(r.id)) : undefined,
       }),
     ]));
   }

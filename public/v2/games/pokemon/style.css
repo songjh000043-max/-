@@ -2321,7 +2321,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 @container pk-root (max-width: 599px) {
   .game-host[data-game="pokemon"] .pk-root > :is(.pk-journey, .pk-view-row, .pk-controls-area) { --pk-guide-h: 34px; }
   .game-host[data-game="pokemon"] .pk-journey-main { padding: 0 8px; }
-  .game-host[data-game="pokemon"] .pk-journey-goal { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+  .game-host[data-game="pokemon"] .pk-journey-goal { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
 }
 @container pk-root (max-width: 350px) {
   .game-host[data-game="pokemon"] .pk-journey .pk-progress-label { display: none; }
@@ -2339,10 +2339,10 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   .game-host[data-game="pokemon"] button.pk-close-btn { width: 44px; height: 44px; }
 }
 
-/* Narrow window: the notice drops below the window title instead of covering it. */
+/* Narrow window: the message lies on the title bar as a whole, never on what is under it. */
 
 @container pk-modal (max-width: 600px) {
-  .game-host[data-game="pokemon"] .pk-modal > .pk-notice { top: 68px; max-width: calc(100% - 24px); }
+  .game-host[data-game="pokemon"] .pk-modal > .pk-notice { top: 7px; left: 8px; right: 62px; display: flex; align-items: center; justify-content: center; width: auto; min-height: 50px; max-width: none; margin: 0; padding: 4px 12px; line-height: 1.35; }
 }
 
 /* ------------------------------------------------------------------ */
@@ -2627,6 +2627,8 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .pk-alert { position: absolute; top: 8px; left: 50%; z-index: 25; width: max-content; max-width: calc(100% - 20px); transform: translateX(-50%); }
 .game-host[data-game="pokemon"] .pk-alert[hidden] { display: none; }
 .game-host[data-game="pokemon"] .pk-alert.is-in-modal { top: max(12px, env(safe-area-inset-top, 0px)); max-width: calc(100% - 112px); z-index: 5; }
+/* Over a narrow window: laid on its title bar as a whole (`placeAlert` measures it). */
+.game-host[data-game="pokemon"] .pk-alert.is-on-head:not([hidden]) { display: grid; align-content: center; max-width: none; padding: 4px 12px; }
 .game-host[data-game="pokemon"] .pk-alert.is-in { animation: pk-alert-in 180ms ease-out; }
 .game-host[data-game="pokemon"] .pk-notice { position: absolute; left: 12px; right: 12px; top: 12px; z-index: 5; width: fit-content; max-width: calc(100% - 104px); margin: 0 auto; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 160ms ease, visibility 0s 160ms; }
 .game-host[data-game="pokemon"] .pk-notice.is-on { pointer-events: auto; opacity: 1; visibility: visible; transition: opacity 120ms ease; }
@@ -2742,7 +2744,14 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 /* What stands behind a plate, at once under the mouse */
 .game-host[data-game="pokemon"] .pk-tip { position: absolute; z-index: 13; box-sizing: border-box; max-width: min(300px, calc(100% - 8px)); padding: 4px 9px; border: 2px solid #292929; background: #fff; box-shadow: inset 0 0 0 1px #acbdc5; color: #283038; font-size: 13px; font-weight: 600; line-height: 1.4; word-break: keep-all; pointer-events: none; }
 .game-host[data-game="pokemon"] .pk-hub-menu .pk-ptp-cmd > small { color: #506070; font-size: 12px; text-align: right; }
-.game-host[data-game="pokemon"] .pk-hub-menu .pk-ptp-cmd[aria-disabled="true"] { color: #737b7b; }
+.game-host[data-game="pokemon"] .pk-hub-menu .pk-ptp-cmd[aria-disabled="true"] { color: #5f6b73; text-shadow: none; }
+/* On the narrowest phone a locked name keeps its whole width and the reason takes what is left, on two lines if it must: the two never touch. */
+@container pk-root (max-width: 359.98px) {
+  .game-host[data-game="pokemon"] .pk-hub-menu:has([aria-disabled="true"]) > .pk-ptp-cmd { font-size: 15px; }
+  .game-host[data-game="pokemon"] .pk-hub-menu:has([aria-disabled="true"]) > .pk-ptp-cmd.has-parts { grid-template-columns: minmax(min-content, 1fr) minmax(0, auto); gap: 8px; }
+  .game-host[data-game="pokemon"] .pk-hub-menu:has([aria-disabled="true"]) > .pk-ptp-cmd.has-parts > span:first-child { grid-column: 1; }
+  .game-host[data-game="pokemon"] .pk-hub-menu:has([aria-disabled="true"]) > .pk-ptp-cmd.has-parts > small { padding-left: 0; line-height: 1.2; white-space: normal; word-break: keep-all; }
+}
 /* On a phone five plates are three and two, the names a little smaller. */
 @container pk-ctrl (max-width: 479.98px) {
   .game-host[data-game="pokemon"] .pk-controls-slot .pk-hub-btn strong { font-size: 14px; }

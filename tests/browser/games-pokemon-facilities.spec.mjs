@@ -188,6 +188,27 @@ test('꿀나무 21그루는 모두 실제 장소에 있고, 꿀은 사서 되팔
   expect(rs).toMatchObject({ money: 0, bag: { honey: 11 } });
 });
 
+test('상점과 시설: 한 도구는 999개까지, 넘치면 돈도 도구도 그대로다', () => {
+  for (const buy of [story.buyItem, story.buyFacilityItem]) {
+    const rs = start('ch07_pastoria_gym', { money: 1e6, bag: { 'poke-ball': 990 } });
+    expect(buy(db, rs, 'poke-ball', 10)).toEqual({ ok: false, reason: '더 이상 담을 수 없어요.' });
+    expect([rs.money, rs.bag['poke-ball']]).toEqual([1e6, 990]);
+    expect(buy(db, rs, 'poke-ball', 9).ok).toBe(true);
+    const { money } = rs;
+    expect(rs.bag['poke-ball']).toBe(999);
+    expect(buy(db, rs, 'poke-ball', 1)).toEqual({ ok: false, reason: '더 이상 담을 수 없어요.' });
+    expect([rs.money, rs.bag['poke-ball']]).toEqual([money, 999]);
+    // An old save with more than that keeps them. Full comes before poor.
+    Object.assign(rs, { money: 0, bag: { 'poke-ball': 1200 } });
+    expect(buy(db, rs, 'poke-ball', 1).reason).toBe('더 이상 담을 수 없어요.');
+    expect(rs.bag['poke-ball']).toBe(1200);
+    expect(buy(db, rs, 'potion', 1).reason).toContain('돈이 모자라요');
+  }
+  // The present of the Friendly Shop never stands in the way.
+  const rs = start('ch07_pastoria_gym', { money: 1e6, bag: { 'premier-ball': 999 } });
+  expect(story.buyItem(db, rs, 'poke-ball', 10)).toMatchObject({ ok: true, bonusItem: 'premier-ball', bonusQty: 1 });
+});
+
 test('꿀나무: 6시간 또는 12턴이면 흔들리고, 24시간이 지나면 떠난다', () => {
   const id = 'honey_209';
   const rs = start('ch06_route_209');
@@ -660,6 +681,41 @@ test('화면: 폰의 시설 창 — 사람이 잘리지 않고, 줄을 바꿔도
       const note = of('.pk-notice'), title = of('.pk-modal-title'), sub = of('.pk-modal-sub'), close = of('.pk-close-btn'), body = of('.pk-modal-body');
       return [note.top <= title.top && note.bottom >= sub.bottom && note.left <= title.left, sub.top >= title.bottom - 1, note.right <= close.left, note.bottom <= body.top + 0.5];
     }), `notice ${width}`).toEqual([true, true, true, true]);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('화면: 낮은 창의 백화점 — 어느 층에서도, 찾은 물건도 `산다`가 스크롤 없이 보인다', async ({ page }) => {
+  const { errors, visit, shot } = await boot(page);
+  const town = db.world.towns.find((t) => t.facilities.includes('dept_store'));
+  for (const [width, height] of [[1180, 600], [320, 640]]) {
+    await page.setViewportSize({ width, height });
+    await visit(db.story.stages.find((s) => town.stageIds.includes(s.id)).id, { money: 90000 });
+    await openPlace(page, 'dept_store');
+    const panel = page.locator('.pk-modal.pk-fx');
+    const buy = panel.locator('.pk-shopx-detail:visible :is([data-pk-fac-buy], [data-pk-buy-tm])');
+    const inSight = async (at) => {
+      await panel.locator('.pk-modal-body').evaluate((n) => { n.scrollTop = 0; });
+      await expect(buy, at).toBeInViewport({ ratio: 1 });
+      // The list still shows more than one thing at a time.
+      expect(await panel.locator('.pk-shopx-list:visible').evaluate((n) => n.clientHeight), at).toBeGreaterThanOrEqual(80);
+    };
+    let floors = 0;
+    for (const floor of await panel.locator('[data-pk-floor]').evaluateAll((all) => all.map((n) => n.dataset.pkFloor))) {
+      await panel.locator(`[data-pk-floor="${floor}"]`).click();
+      await expect(panel.locator(`[data-pk-floor="${floor}"]`)).toHaveAttribute('aria-selected', 'true');
+      const rows = panel.locator('.pk-shopx-row:visible');
+      if (!(await rows.count())) continue; // a counter without a list
+      await rows.first().click();
+      if (!(await buy.count())) continue;
+      await inSight(`${floor} ${width}×${height}`);
+      floors += 1;
+      if (floors === 1) await shot(`dept-low-${width}`);
+    }
+    expect(floors).toBeGreaterThan(2);
+    await panel.locator('[data-pk-store-search]').fill('기');
+    await panel.locator('.pk-shopx-row:visible').first().click();
+    await inSight(`찾기 ${width}×${height}`);
   }
   expect(errors).toEqual([]);
 });

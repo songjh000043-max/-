@@ -6,6 +6,7 @@ import {
   bargainBought, bargainPrice, buyBargain, cornerPrizes, cutHair, fillLine, floorStock, forgetBlock, forgetMove, friendLine, gateOpen, houseGift, houseLines, takePrize,
 } from '../../public/v2/games/pokemon/engine/town_services.mjs';
 import { withJosa } from '../../public/v2/games/pokemon/engine/josa.mjs';
+import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
 import { FOSSIL_SPECIES } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { expectNoOverflow, gameData, openGame, patchState, readState } from './games-kit.mjs';
@@ -100,6 +101,16 @@ test('백화점: 여덟 층, 5층은 처음 12종에 리그 뒤 관동 25종, �
   const catalog = machineCatalog(db);
   expect(at(late, '5F').tms.filter((t) => !catalog.has(t.slice(3)))).toEqual([]);
   for (const f of store.floors) for (const slug of at(late, f.id).items) expect(db.items[slug]?.buyPrice > 0, slug).toBe(true);
+});
+
+test('연결의끈: 금빛 백화점 4F에서 배지 조건 없이 8,000원, 통신 진화 넷의 길이 열린다', () => {
+  const floor = data.departmentStore.floors.find((f) => f.id === '4F');
+  expect(floor.labelKo).toBe('영양제 · 진화 도구');
+  // Sold as soon as the town is reached, as on the 4F of the first region: nothing to wait for.
+  expect(floorStock(data, saveAt(GOLDENROD, { badges: [] }), floor).items).toContain('linking-cord');
+  expect(db.items['linking-cord'].buyPrice).toBe(8000);
+  expect(itemSources(db, 'linking-cord')[0]).toBe('금빛 백화점 4F · 8,000원');
+  for (const key of ['64', '67', '75', '93']) expect(pokedex.species[key].evolutions.some((e) => e.item === 'linking-cord'), key).toBe(true);
 });
 
 test('미용실: 형 10·30·60%, 동생 60·30·10%, 둘이 하루 한 번을 나눠 쓴다', () => {
@@ -328,6 +339,7 @@ test('금빛시티: 백화점·지하통로·경품·퀴즈·이름 감정사', 
   await page.locator('[data-pk-path-shop="bargain"]').click();
   await page.locator('[data-pk-fac-buy="nugget"]').click();
   await expect(page.locator('[data-pk-fac-buy="nugget"]')).toBeDisabled();
+  await expect(page.locator('.pk-shopx-sum')).toHaveText('오늘은 이미 샀어요');
   expect(await region(page)).toMatchObject({ money: 48000 - 500 - 9000, bag: { nugget: 1 } });
   await page.locator('[data-pk-close]').click();
 

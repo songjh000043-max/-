@@ -3,6 +3,7 @@ import { isOpen } from './menu_kit.mjs';
 import * as A from '../engine/pokeathlon.mjs';
 import { effectKo, giveBlender } from '../engine/apricorn.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { regionOf } from '../engine/region.mjs';
 import { keepScroll } from './battle_controls.mjs';
 import { createNotice, el, getItem, makeImg, monName, monSprite } from './menus.mjs';
 import { facAsk, facCounter, facModal, facPartyPicker, ptCoin, ptTabs, shopItemRow, shopPane } from './pt_fac.mjs';
@@ -41,7 +42,7 @@ export function createPokeathlonFeature(ctx) {
   const athlon = () => A.athlonOf(ctx.rs());
 
   function loadData() {
-    loading ??= fetch(new URL('../data/johto_pokeathlon.json', import.meta.url).href).then((res) => {
+    loading ??= fetch(new URL(`../data/${regionOf(db).id}_pokeathlon.json`, import.meta.url).href).then((res) => {
       if (!res.ok) throw new Error(String(res.status));
       return res.json();
     }).then((json) => {

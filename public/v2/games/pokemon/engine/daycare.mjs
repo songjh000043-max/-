@@ -229,8 +229,11 @@ export function getDaycareCompatibility(db, rs) {
   return result(level, getBaseFormKey(db, mother.key));
 }
 
-/** Illumise and Nidoran♀ lay an egg of their own kind or of the male one's (Volbeat, Nidoran♂), half and half. */
-const EITHER_EGG = Object.freeze({ 314: ['313', '314'], 29: ['29', '32'] });
+/** Illumise and Nidoran♀ lay an egg of their own kind or of the male one's (Volbeat, Nidoran♂), half and half. So do the males beside a Ditto. */
+const EITHER_EGG = Object.freeze({
+  314: ['313', '314'], 29: ['29', '32'],
+  313: ['313', '314'], 32: ['29', '32'],
+});
 function layWhich(db, key, rng) {
   const kinds = (EITHER_EGG[key] || []).filter((k) => speciesOf(db, k));
   return kinds.length ? kinds[randInt(rng, kinds.length)] : key;
@@ -306,6 +309,7 @@ function makeEgg(db, rs, eggSpeciesKey, rng) {
     : randomNature(db, rng);
   const abilitySlot = inheritedSlot(db, parents, rng);
   const steps = eggStepsFor(db, eggSpeciesKey);
+  const ball = parentOfKind(parents)?.ball;
   return {
     uid: makeEggUid(),
     isEgg: true,
@@ -328,6 +332,8 @@ function makeEgg(db, rs, eggSpeciesKey, rng) {
     moves: [],
     // The one that decides the species hands on its look (Burmy's cloak, Shellos' sea).
     ...(parentOfKind(parents)?.look ? { look: parentOfKind(parents).look } : {}),
+    // …and its ball, all but the Master Ball.
+    ...(ball && ball !== 'master-ball' ? { ball } : {}),
     eggMoves: inheritedMoves(db, parents, eggSpeciesKey),
     ...(abilitySlot == null ? {} : { abilitySlot }),
     originRegion: regionOf(db).id,
@@ -414,6 +420,7 @@ function hatchEgg(db, rs, egg, makeMon) {
   }
   mon.hatched = true;
   if (egg.look) mon.look = egg.look;
+  if (egg.ball) mon.ball = egg.ball;
   if (egg.pokerus) mon.pokerus = egg.pokerus;
   catchMon(db, rs, mon);
   return mon;

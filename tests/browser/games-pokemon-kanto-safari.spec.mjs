@@ -158,6 +158,9 @@ test('볼 던지기: 두 번 돌려도, 새로고침한 뒤에도 결과가 같�
     const res = safari.stepSafariBattle(db, rs, battle, { type: 'ball' });
     expect([res.outcome, res.turnCost, rs.safari.balls, rs.party.length]).toEqual([outcome, 1, 29, outcome === 'caught' ? 3 : 2]);
     expect(tries[0].slice(0, 4)).toEqual([outcome, 1, 29, outcome === 'caught' ? 3 : 2]);
+    // The picture that flies is the Nest Ball's; the ball that is kept is the Safari Ball.
+    expect(new Set(res.events.filter((e) => e.ballSlug).map((e) => e.ballSlug))).toEqual(new Set(['nest-ball']));
+    expect(reload(rs).party.map((m) => m.ball)).toEqual(outcome === 'caught' ? [undefined, undefined, 'safari-ball'] : [undefined, undefined]);
   }
 });
 
@@ -237,7 +240,8 @@ test('백화점: 여섯 층의 물건이 원작과 같고, 모두 값과 그림�
   const { floors } = facilities.departmentStore;
   expect(floors.map((f) => f.id)).toEqual(['1F', '2F', '3F', '4F', '5F', '옥상']);
   const stock = Object.fromEntries(floors.map((f) => [f.id, floorStock(facilities, start(), f)]));
-  expect(floors.map((f) => [stock[f.id].items.length, stock[f.id].tms.length])).toEqual([[0, 0], [9, 6], [0, 0], [5, 0], [13, 0], [3, 0]]);
+  // 4F: the five of the original and the Linking Cord, which stands in for trading (sold on the 4F of every region's store).
+  expect(floors.map((f) => [stock[f.id].items.length, stock[f.id].tms.length])).toEqual([[0, 0], [9, 6], [0, 0], [6, 0], [13, 0], [3, 0]]);
   for (const f of floors) if (!stock[f.id].items.length) expect(f.lineKo, f.id).toBeTruthy();
   const slugs = floors.flatMap((f) => stock[f.id].items);
   expect(slugs.filter((slug) => !(shared.items[slug]?.buyPrice > 0))).toEqual([]);

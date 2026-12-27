@@ -5207,7 +5207,7 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
     delete caughtMon.ateBerry;
     delete caughtMon.timesHit;
     if (itemSlug === 'heal-ball' || item.healOnCatch) healMon(caughtMon);
-    if (itemSlug === 'luxury-ball') caughtMon.happiness = Math.min(255, (caughtMon.happiness ?? 70) + 15);
+    caughtMon.ball = itemSlug;
     if (item.numbers?.friendshipOnCatch) caughtMon.happiness = item.numbers.friendshipOnCatch; // Friend Ball
     const storedIn = storeCaughtMon(regionState, caughtMon);
     catchMon(db, regionState, caughtMon);

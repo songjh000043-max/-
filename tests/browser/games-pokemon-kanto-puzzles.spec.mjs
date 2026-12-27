@@ -7,6 +7,7 @@ import {
 } from '../../public/v2/games/pokemon/engine/kanto_puzzle.mjs';
 import { payThenDo } from '../../public/v2/games/pokemon/engine/points.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { PUZZLE_CSS } from '../../public/v2/games/pokemon/ui/dungeon_puzzle_style.mjs';
 import { expectNoOverflow, gameData, openGame, patchState, readState } from './games-kit.mjs';
 
 const { puzzles } = gameData('kanto_facilities');
@@ -325,6 +326,74 @@ test.describe('퍼즐 창', () => {
     await open(page);
     expect((await state(page)).solved).toEqual(['vermilion_trash']);
     await expect(page.locator('.pk-puzzle-open')).toHaveCount(0);
+  });
+
+  test('바위는 조금 빗나가게 눌러도 가장 가까운 것이 골라지고, 먼 바닥은 아무것도 고르지 않는다', async ({ page }) => {
+    await open(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await at(page, STAGE.tanoby_key);
+    await show(page);
+    const board = page.locator('.pk-dp-rocks');
+    await board.scrollIntoViewIfNeeded();
+    // Each boulder is one tile, not as high as the buttons of the site.
+    expect(await board.locator('[data-pk-rock]').evaluateAll((all) => all.filter((n) => n.offsetWidth !== n.offsetHeight).length)).toBe(0);
+    // A spot of the floor beside a boulder, and one that is far from all of them.
+    const spots = await board.evaluate((root) => {
+      const rocks = [...root.querySelectorAll('[data-pk-rock]')].map((n) => { const r = n.getBoundingClientRect(); return { no: n.dataset.pkRock, x: r.left + r.width / 2, y: r.top + r.height / 2, half: r.width / 2 }; });
+      const far = (p) => Math.min(...rocks.map((r) => Math.hypot(r.x - p.x, r.y - p.y)));
+      const floor = (p) => document.elementFromPoint(p.x, p.y)?.matches('.pk-dp-tile:not(.is-rock)');
+      const beside = rocks.flatMap((r) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ no: r.no, x: r.x + dx * (r.half + 3), y: r.y + dy * (r.half + 3) }))).find(floor);
+      const away = [...root.querySelectorAll('.pk-dp-tile:not(.is-rock)')].map((n) => { const r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }).find((p) => far(p) > 30 && floor(p));
+      return { beside, away };
+    });
+    const picked = page.locator('[data-pk-rock][aria-pressed="true"]');
+    await page.mouse.click(spots.away.x, spots.away.y);
+    await expect(picked).toHaveCount(0);
+    await page.mouse.click(spots.beside.x, spots.beside.y);
+    await expect(picked).toHaveAttribute('data-pk-rock', spots.beside.no);
+    // Beside the chosen one again: it stays chosen. On the boulder itself: it is let go.
+    await page.mouse.click(spots.beside.x, spots.beside.y);
+    await expect(picked).toHaveAttribute('data-pk-rock', spots.beside.no);
+    await picked.click();
+    await expect(picked).toHaveCount(0);
+  });
+
+  test('낮고 넓은 창(1180×600): 바위 방 옆에 방향 단추가 서서, 풀기 전에도 푼 뒤에도 모두 한 화면에 있다', async ({ page }) => {
+    await open(page);
+    await page.setViewportSize({ width: 1180, height: 600 });
+    // One push before the last boulder is home.
+    const { rs } = play('tanoby_key', [...ROCKS].slice(0, -1).map((c) => ({ dir: LETTER[c] })));
+    await at(page, STAGE.tanoby_key, { kantoPuzzle: rs.kantoPuzzle });
+    await show(page);
+    const board = page.locator('.pk-dp-rocks');
+    const whole = async (label) => {
+      expect(await board.evaluate((n) => {
+        const r = n.getBoundingClientRect();
+        const body = n.closest('.pk-modal-body').getBoundingClientRect();
+        const square = [...n.querySelectorAll('.pk-dp-tile')].every((t) => t.offsetWidth === t.offsetHeight && t.offsetWidth >= 24);
+        return { square, inside: r.top >= body.top - 0.5 && r.bottom <= body.bottom + 0.5 && r.left >= body.left - 0.5 && r.right <= body.right + 0.5, cut: n.scrollWidth - n.clientWidth };
+      }), label).toEqual({ square: true, inside: true, cut: 0 });
+    };
+    await whole('풀기 전');
+    const pad = page.locator('.pk-dp-pad > button');
+    await expect(pad).toHaveCount(4);
+    for (const node of [...await pad.all(), page.locator('.pk-dp-info'), page.locator('[data-pk-undo]'), page.locator('button[data-pk-puzzle="reset"]')]) await expect(node).toBeInViewport({ ratio: 1 });
+    const [room, up] = [await board.boundingBox(), await page.locator('[data-pk-dir="up"]').boundingBox()];
+    expect(up.x).toBeGreaterThanOrEqual(room.x + room.width);
+    expect(Math.min(up.width, up.height)).toBeGreaterThanOrEqual(48);
+    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/kanto-rocks-1180x600.png` });
+    await page.locator(`[data-pk-dir="${LETTER[ROCKS.at(-1)]}"]`).click();
+    await expect(page.locator('button[data-pk-puzzle="again"]')).toBeInViewport({ ratio: 1 });
+    await expect(pad).toHaveCount(0);
+    await whole('푼 뒤');
+  });
+
+  test('바위의 숫자와 ✓는 밝은 쪽에서도 어두운 쪽에서도 읽힌다 (4.5:1 이상)', () => {
+    const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const ink = PUZZLE_CSS.match(/\.pk-dp-tile > b \{[^}]*color: (#\w{6})/)[1];
+    const sides = [...PUZZLE_CSS.matchAll(/is-rock::before \{[^}]*linear-gradient\(135deg, (#\w{6}) 40%, (#\w{6}) 40%\)/g)].flatMap((m) => [m[1], m[2]]);
+    expect(sides).toHaveLength(4);
+    for (const side of sides) expect((light(side) + 0.05) / (light(ink) + 0.05), side).toBeGreaterThanOrEqual(4.5);
   });
 
   test('건너뛰기는 묻고 나서 3 P. 모자라면 단추가 꺼지고 이유를 말한다', async ({ page }) => {

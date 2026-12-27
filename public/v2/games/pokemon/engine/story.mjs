@@ -1757,6 +1757,11 @@ export const onSale = (item, regionState) => !item?.afterChampion || regionState
 /** Friendly Shop bonus: one free `gives` for every `per` of `buys`. */
 export const MART_BONUS = Object.freeze({ buys: 'poke-ball', per: 10, gives: 'premier-ball' });
 
+/** The most of one thing that fits in the bag. */
+const BAG_MAX = 999;
+const FULL_KO = '더 이상 담을 수 없어요.';
+const fitsInBag = (regionState, slug, count) => Number(regionState.bag?.[slug] || 0) + count <= BAG_MAX;
+
 export function buyItem(db, regionState, itemSlug, qty = 1) {
   const count = Math.floor(qty);
   if (!Number.isFinite(count) || count <= 0) {
@@ -1776,6 +1781,7 @@ export function buyItem(db, regionState, itemSlug, qty = 1) {
   if (unitPrice <= 0) {
     return { ok: false, reason: '상점에서 팔지 않는 도구예요.' };
   }
+  if (!fitsInBag(regionState, itemSlug, count)) return { ok: false, reason: FULL_KO };
   const total = unitPrice * count;
   if ((regionState.money || 0) < total) {
     return { ok: false, reason: `돈이 모자라요. ${total.toLocaleString('ko-KR')}원이 있어야 해요.` };
@@ -3022,6 +3028,7 @@ export function buyFacilityItem(db, regionState, itemSlug, qty = 1, priceOverrid
   if (!onSale(item, regionState)) return { ok: false, reason: '챔피언이 되면 살 수 있어요.' };
   const unitPrice = priceOverride != null ? Math.floor(Number(priceOverride)) : (item.buyPrice ?? 0);
   if (!(unitPrice > 0)) return { ok: false, reason: '팔지 않는 도구예요.' };
+  if (!fitsInBag(regionState, itemSlug, count)) return { ok: false, reason: FULL_KO };
   const total = unitPrice * count;
   if ((regionState.money || 0) < total) return { ok: false, reason: `돈이 모자라요. ${total.toLocaleString('ko-KR')}원이 있어야 해요.` };
   regionState.money -= total;

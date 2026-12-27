@@ -1,6 +1,6 @@
 /** 재효의 PC(Pt 화면): 미리보기 | 6×5 박스, 늘 보이는 지닌 포켓몬, 메뉴 창, 끌어 옮기기, 지닌 물건 정리, 벽지 없음, 좁은 창. */
 import { test, expect } from '@playwright/test';
-import { openJohto, patchState } from './games-kit.mjs';
+import { openJohto, patchState, setPane } from './games-kit.mjs';
 import {
   createEmptyRegionState, depositToPC, giveHeldItem, moveOrSwapSlot, normalizeRegionState, releasePokemon, swapHeldItems, takeHeldItem,
 } from '../../public/v2/games/pokemon/engine/state.mjs';
@@ -42,10 +42,10 @@ test('파티에는 알이 아닌 포켓몬이 한 마리는 남는다: 맡기기
   expect(moveOrSwapSlot(save(), at(0), box(1)).ok).toBe(true);
 });
 
-async function open(page, over = {}) {
+async function open(page, over = {}, bank = []) {
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
-  await page.evaluate(async (over) => {
+  await page.evaluate(async ([over, bank]) => {
     window.__pkFastAnim = true;
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
     const { mount } = await import('/v2/games/pokemon/main.mjs');
@@ -67,8 +67,9 @@ async function open(page, over = {}) {
       ...over,
     });
     save.regions.sinnoh.boxes[0] = [mk('387', 5), mk('396', 6, { heldItem: 'sitrus-berry' }), mk('447', 1, { isEgg: true, eggStepsLeft: 900, eggStepsMax: 2560 }), ...Array(27).fill(null)];
+    save.crossRegionBank = bank.map(([key, level]) => mk(key, level));
     await debug.setState(save);
-  }, over);
+  }, [over, bank]);
   await page.locator('[data-menu="pc"]').first().click();
 }
 const region = (page) => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
@@ -197,6 +198,47 @@ test('6×5 박스, 버튼은 한 가지 모양, 벽지 0건, 신오 PC와 전국
   await pc.locator('[data-pk-pc-mode="region"]').click();
   await expect(tool('items')).toBeEnabled();
   expect(wallpapers).toEqual([]);
+});
+
+test('전국 PC: 저장이 끝나기 전에 또 눌러도 한 마리만 나오고, 끝나면 다시 된다. 맡기기도 같다', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, { championCleared: true }, [['1', 5], ['4', 6], ['7', 7]]);
+  const { pc, party, pick } = parts(page);
+  const keys = () => page.evaluate(() => {
+    const save = window.__pkDebug.getState();
+    return { bank: save.crossRegionBank.map((m) => m.key), party: save.regions.sinnoh.party.map((m) => m.key) };
+  });
+  // Two whole choices in one task: nothing can be saved or drawn again in between.
+  const twice = (slots, row) => page.evaluate(([slots, row]) => slots.map((slot) => {
+    const root = document.querySelector('[data-pk-modal="pc-box"]');
+    root.querySelector(slot).click();
+    const button = root.querySelector(`[data-pk-pc-menu="${row}"]`);
+    button?.click();
+    return Boolean(button);
+  }), [slots, row]);
+  await pc.locator('[data-pk-pc-mode="bank"]').click();
+  await expect(pc.locator('.pk-pcx-slot.is-filled')).toHaveCount(3);
+  const at = (i) => `.pk-pcx-slot[data-pk-idx="${i}"]`;
+  expect(await twice([at(0), at(1)], 'bank-withdraw')).toEqual([true, true]);
+  await expect(pc.locator('.pk-pcx-slot.is-filled')).toHaveCount(2);
+  expect(await keys()).toEqual({ bank: ['4', '7'], party: ['445', '398', '447', '1'] });
+  // Done: the next one is the one that is pressed.
+  await pc.locator(at(0)).click();
+  await pick('bank-withdraw').click();
+  await expect(pc.locator('.pk-pcx-slot.is-filled')).toHaveCount(1);
+  expect(await keys()).toEqual({ bank: ['7'], party: ['445', '398', '447', '1', '4'] });
+  // The same for handing over.
+  const seat = (i) => `.pk-pcx-pslot[data-pk-idx="${i}"]`;
+  expect(await twice([seat(3), seat(1)], 'bank-deposit')).toEqual([true, true]);
+  await expect(pc.locator('.pk-pcx-slot.is-filled')).toHaveCount(2);
+  expect(await keys()).toEqual({ bank: ['7', '1'], party: ['445', '398', '447', '4'] });
+  // And that is over, too.
+  await party(3).click();
+  await pick('bank-deposit').click();
+  await expect(pc.locator('.pk-pcx-slot.is-filled')).toHaveCount(3);
+  expect(errors).toEqual([]);
 });
 
 test('포켓몬 정리: 박스↔파티, ◀▶, 박스 이름, 박스 목록', async ({ page }) => {
@@ -538,7 +580,7 @@ for (const [width, height] of [[420, 860], [390, 844], [360, 640], [320, 640]]) 
     await expect.poll(async () => (await region(page)).party[1].key).toBe('387');
     expect(await top()).toBe(0);
 
-    // The message about the drag lies over the mode buttons and lets taps through, however wide its text is.
+    // The message about the drag lies on the title bar and lets taps through, however wide its text is.
     const note = pc.locator('.pk-pcx-modal > .pk-notice');
     await note.evaluate((el) => { el.style.width = '100%'; });
     await expect(note).toHaveClass(/is-on/);
@@ -581,6 +623,33 @@ for (const [width, height] of [[420, 860], [390, 844], [360, 640], [320, 640]]) 
     await pc.locator('[data-pk-pc-mode="bank"]').tap();
     await noOverflow('bank');
     await context.close();
+  });
+}
+
+for (const width of [320, 390, 514]) {
+  test(`좁은 창 ${width}: 알림은 제목 칸만 통째로 덮고, 위쪽 탭과 ×는 가리지 않는다`, async ({ page }) => {
+    // 514px: the study pane beside a card, in a wide browser window.
+    const pane = width === 514;
+    await page.setViewportSize(pane ? { width: 1440, height: 900 } : { width, height: 844 });
+    await open(page);
+    if (pane) {
+      await page.keyboard.press('Escape');
+      await setPane(page, width);
+      await page.locator('[data-menu="pc"]').first().click();
+    }
+    const { pc, panel, tool, bag, box } = parts(page);
+    await tool('items').click();
+    await bag('charcoal').click();
+    await box(2).click();
+    const note = panel.locator('> .pk-notice');
+    await expect(note).toHaveClass(/is-on/);
+    await expect(note).toContainText('알에는 도구를 지니게 할 수 없어요.');
+    await expect.poll(() => note.evaluate((n) => n.getAnimations().length)).toBe(0);
+    await shot(page, `pc-notice-${width}`);
+    expect(await pc.evaluate((root) => {
+      const [at, title, close, body] = ['.pk-pcx-modal > .pk-notice', '.pk-modal-title', '.pk-close-btn', '.pk-modal-body'].map((s) => root.querySelector(s).getBoundingClientRect());
+      return { body: at.bottom <= body.top + 0.5, title: at.left <= title.left && at.right >= title.right && at.top <= title.top && at.bottom >= title.bottom, close: at.right <= close.left };
+    })).toEqual({ body: true, title: true, close: true });
   });
 }
 

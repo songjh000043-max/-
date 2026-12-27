@@ -81,13 +81,21 @@ async function openDatabase() {
   });
 }
 
-/** Runs one request in its own transaction and closes `db`. Resolves once the transaction is through, not when it was asked for. */
+/**
+ * Runs one request (and those that follow from it) in one transaction and closes `db`. Resolves once the transaction is through,
+ * not when it was asked for. `stop(why)` gives it up: nothing of it is written.
+ */
 async function runOnStore(db, mode, request) {
   try {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, mode);
-      const req = request(tx.objectStore(IDB_STORE));
-      const fail = () => reject(tx.error || req.error || new Error(`indexedDB ${mode} failed`));
+      let why = null;
+      const stop = (err) => {
+        why = err;
+        tx.abort();
+      };
+      const req = request(tx.objectStore(IDB_STORE), stop);
+      const fail = (ev) => reject(why || tx.error || ev?.target?.error || req.error || new Error(`indexedDB ${mode} failed`));
       tx.oncomplete = () => resolve(req.result);
       tx.onerror = fail;
       tx.onabort = fail;
@@ -111,6 +119,59 @@ async function idbPut(key, value) {
   if (db) await runOnStore(db, 'readwrite', (store) => store.put(snapshot, key));
   else memoryStore.set(key, snapshot);
   return true;
+}
+
+/* Several windows, one save: each writes the whole of it, so a window may only write over the save it has read or written itself.
+ * Every save carries the page that wrote it and that page's count. The page alone would not do: a window that read the first of
+ * several saves of another one would take the later ones for known. */
+
+/** This page. Two games one after the other on it are the same one: the last save of the first may arrive late. */
+const PAGE = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+let saveNo = 0;
+/** Store key → the mark of the save this page last read (`loadSave`). */
+const seen = new Map();
+/** Which save this is. Versions before the marks wrote only the time. */
+const markOf = (record) => (record?.savedBy ? `${record.savedBy}:${record.savedNo}` : record?.updatedAt ?? null);
+const isForeign = (record, known) => known !== undefined && record != null && record.savedBy !== PAGE && markOf(record) !== known;
+
+/** The save on the disk was written by another window since this one read it. The disk is left as it is. */
+export class StaleSaveError extends Error {
+  constructor() {
+    super('다른 창에서 모험을 이어 했어요.');
+    this.name = 'StaleSaveError';
+  }
+}
+
+/** `idbPut`, unless the save under `saveKey` is another window's: looked up and written in one transaction. */
+async function idbPutChecked(key, value, saveKey) {
+  const snapshot = cloneData(value);
+  const known = seen.get(saveKey);
+  const db = await openDatabase();
+  if (!db) {
+    memoryStore.set(key, snapshot);
+    return;
+  }
+  await runOnStore(db, 'readwrite', (store, stop) => {
+    const read = store.get(saveKey);
+    read.onsuccess = () => {
+      if (isForeign(read.result, known)) {
+        stop(new StaleSaveError());
+        return;
+      }
+      try {
+        store.put(snapshot, key);
+      } catch (err) {
+        stop(err);
+      }
+    };
+    return read;
+  });
+}
+
+/** Has another window saved since this one read the save? */
+export async function isSaveStale(api) {
+  const key = getStoreKey(api);
+  return isForeign(await idbGet(key), seen.get(key));
 }
 
 /**
@@ -227,6 +288,7 @@ function normalizeMonMeta(mon) {
   if (typeof mon.look !== 'string' || !mon.look) delete mon.look;
   if (typeof mon.nickname === 'string') mon.nickname = mon.nickname.replace(FORM_NAME, '$1');
   if (typeof mon.mint !== 'string' || !mon.mint) delete mon.mint;
+  if (typeof mon.ball !== 'string' || !/^[a-z-]+-ball$/.test(mon.ball)) delete mon.ball; // the ball it was caught in; none = unknown, never filled in
   for (const key of ['sheen', 'beauty']) { // raised by Poffins (engine/poffin.mjs)
     const n = Math.max(0, Math.min(255, Math.floor(Number(mon[key])) || 0));
     if (n) mon[key] = n;
@@ -397,6 +459,29 @@ export function createEmptySave() {
   };
 }
 
+const ASK_KINDS = ['move', 'evo'];
+/**
+ * `rs.pendingAsk`: the questions about new moves and evolutions nobody has answered yet, `[{ kind, uid, moveSlug?, toKey?, context? }]`.
+ * `context` is where and when the level was won (`{ stageId, hour }`); an evolution may depend on both. Null when there are none.
+ */
+export function normalizePendingAsk(raw) {
+  const list = (Array.isArray(raw) ? raw : []).filter((ask) => isPlain(ask) && ASK_KINDS.includes(ask.kind)
+    && typeof ask.uid === 'string' && ask.uid && (ask.kind !== 'move' || (typeof ask.moveSlug === 'string' && ask.moveSlug)));
+  const asks = list.map(({ kind, uid, moveSlug, toKey, context }) => {
+    if (kind === 'move') return { kind, uid, moveSlug };
+    const ask = { kind, uid };
+    if (typeof toKey === 'string' && toKey) ask.toKey = toKey;
+    if (isPlain(context)) {
+      ask.context = {
+        stageId: typeof context.stageId === 'string' ? context.stageId : null,
+        ...(Number.isInteger(context.hour) && inRange(context.hour, 24) ? { hour: context.hour } : {}),
+      };
+    }
+    return ask;
+  });
+  return asks.length ? asks : null;
+}
+
 /** Returns a complete, detached copy of a (possibly old) region save: 18 × 30 boxes, box names, markings… */
 export function normalizeRegionState(raw, regionId = firstRegionId()) {
   return mergeRegionState(regionId, raw);
@@ -454,9 +539,13 @@ function mergeRegionState(regionId, raw) {
   merged.leagueRun = normalizeLeagueRun(raw.leagueRun, region);
   merged.seeker = normalizeSeeker(raw.seeker);
   for (const [key, normalize] of Object.entries(OWN_PARTS)) if (raw[key] !== undefined) merged[key] = normalize(raw[key]);
+  // Saved between the end of a contest battle and what follows from it (before release 473): on with the search.
+  if (!merged.activeBattle && merged.bugContest?.run?.phase === 'battle') merged.bugContest.run.phase = 'walk';
   merged.dowsing = typeof raw.dowsing === 'string' && raw.dowsing ? raw.dowsing : null;
   migrationOf(regionId)?.migrate(merged, raw);
   if (merged.expShareOff !== true) delete merged.expShareOff;
+  merged.pendingAsk = normalizePendingAsk(raw.pendingAsk);
+  if (!merged.pendingAsk) delete merged.pendingAsk;
   // Saves from before `wildSteps` keep the wild battles they already won toward the next trainer.
   if (raw.stageProgress && typeof raw.stageProgress === 'object' && raw.stageProgress.wildSteps == null) {
     merged.stageProgress.wildSteps = Math.max(0, Math.floor(Number(raw.stageProgress.wildWins) || 0));
@@ -553,6 +642,8 @@ export const normalizeSave = (raw) => mergeSave(raw);
 /** Small side records next to the save (`cloud` = sync state, `backup` = progress set aside by a choice). */
 export const readSaveNote = (api, name) => idbGet(`${getStoreKey(api)}:${name}`);
 export const writeSaveNote = (api, name, value) => idbPut(`${getStoreKey(api)}:${name}`, value);
+/** The `cloud` note speaks of the save on the disk, so a window whose save is not that one leaves it alone (`StaleSaveError`). */
+export const writeSyncNote = (api, value) => idbPutChecked(`${getStoreKey(api)}:cloud`, value, getStoreKey(api));
 
 /** The region the save on this device stands in, read ahead of `loadSave` so that its files can be fetched meanwhile. */
 export async function readSavedRegion(api) {
@@ -566,6 +657,7 @@ export async function readSavedRegion(api) {
  */
 export async function loadSave(api, story) {
   const raw = await idbGet(getStoreKey(api));
+  seen.set(getStoreKey(api), markOf(raw));
   const save = mergeSave(raw);
   for (const [id, old] of Object.entries(raw?.regions || {})) {
     const rules = migrationOf(id);
@@ -575,7 +667,7 @@ export async function loadSave(api, story) {
   return save;
 }
 
-/** Rejects when the save did not reach the disk; `state` itself stays usable. */
+/** Rejects when the save did not reach the disk (`StaleSaveError`: another window went on with it); `state` itself stays usable. */
 export async function saveState(api, state) {
   const key = getStoreKey(api);
   const normalized = mergeSave(state);
@@ -583,7 +675,9 @@ export async function saveState(api, state) {
   if (state && typeof state === 'object') {
     state.updatedAt = normalized.updatedAt;
   }
-  await idbPut(key, normalized);
+  // The mark is only on the disk: `mergeSave` drops it, so it never reaches the shared progress.
+  saveNo += 1;
+  await idbPutChecked(key, { ...normalized, savedBy: PAGE, savedNo: saveNo }, key);
   if (api?.store?.set && typeof api.store.set === 'function') {
     try {
       await Promise.resolve(api.store.set(buildSummary(normalized)));
@@ -612,10 +706,16 @@ export function startNewRegion(state, regionId) {
 
 const LAST_MON_REASON = '파티에 한 마리는 남겨 두어야 해요.';
 
-/** Why `mon` cannot be put away or let go: it is the one in the bug-catching contest, until the judging ('' = it can). */
+/**
+ * Why `mon` cannot be put away or let go ('' = it can): it is the one in the bug-catching contest, until the judging, or it is in the battle
+ * going on. That one fights as a copy, and what it wins is written back to the party only: from a box or the bank it would be lost.
+ */
 export function contestHoldKo(rs, mon) {
+  if (!mon) return '';
   const run = rs?.bugContest?.run && contestOf(rs).run;
-  return mon && run && !run.result && mon.uid === run.leadUid ? '곤충채집 대회에 참가 중인 포켓몬이에요.' : '';
+  if (run && !run.result && mon.uid === run.leadUid) return '곤충채집 대회에 참가 중인 포켓몬이에요.';
+  const battle = rs?.activeBattle;
+  return mon.uid && battle && !battle.outcome && battle.playerSide?.team?.some((m) => m?.uid === mon.uid) ? '배틀 중인 포켓몬이에요.' : '';
 }
 
 /** Why `leaves` cannot leave the party while `comes` join it ('' = they can). An egg does not count as the one that stays. */
@@ -1070,6 +1170,16 @@ export function refillDevBag(db, regionState) {
   }
 }
 
+/** Developer mode goes on in the region `rid`: that one is kept as it was, too, before the bag of ×999 reaches it. */
+export function keepDevBackup(state, rid) {
+  if (state?.devMode !== true || !rid || !state.regions?.[rid]) return false;
+  if (!isObject(state.devBackup)) state.devBackup = {};
+  if (state.devBackup[rid]) return false;
+  state.devBackup[rid] = cloneData(state.regions[rid]);
+  syncDevFlag(state);
+  return true;
+}
+
 /**
  * Turns developer mode on for `regionId`: the region is backed up untouched, then the active party
  * becomes a single Lv.100 shiny Arceus.
@@ -1236,6 +1346,7 @@ export function resetRegionSave(save, regionId) {
       delete save.devBackup;
       save.devMode = false;
     }
+    keepDevBackup(save, rid); // still on, for the sake of another region: the fresh start is what OFF comes back to
   } else if (save.devMode === true) {
     save.devMode = false;
   }
@@ -1252,7 +1363,7 @@ export function resetAllGameSave(save) {
   for (const id of ids) save.regions[id] = createEmptyRegionState(id);
   save.crossRegionBank = [];
   save.devMode = false;
-  save.devBackup = {};
+  delete save.devBackup; // an empty one would still say that developer mode is on, and hold back the shared progress
   save.updatedAt = Date.now();
   return { ok: true, regions: [...ids] };
 }

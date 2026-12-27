@@ -271,10 +271,11 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-mdv-head .pk-pt-gend
   text-align: left;
   touch-action: manipulation;
 }
-.game-host[data-game="pokemon"] .pk-mdv-pick:disabled { cursor: default; opacity: 0.55; }
+.game-host[data-game="pokemon"] .pk-mdv-pick:disabled { cursor: default; opacity: 1; background: #e4ecf0; color: #5f6b73; }
 .game-host[data-game="pokemon"] .pk-mdv-pick > .pk-mvrow-kind { grid-row: 1 / 3; }
 .game-host[data-game="pokemon"] .pk-mdv-pick > strong { font-size: 14px; }
 .game-host[data-game="pokemon"] .pk-mdv-pick > span:last-child { color: #485058; font-size: 12px; }
+.game-host[data-game="pokemon"] .pk-mdv-pick:disabled > span:last-child { color: inherit; }
 @media (hover: hover) {
   .game-host[data-game="pokemon"] :is(.pk-mdv-pick, .pk-mdv-bagrow):hover:not(:disabled) { background: #e4f4f8; }
   .game-host[data-game="pokemon"] .pk-mdv-mark:not(.is-on, :disabled):hover { background: #fff; color: #485058; }

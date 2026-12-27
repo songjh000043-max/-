@@ -2,6 +2,7 @@
 import { SEEKER_CHARGE_MS } from '../engine/trainers.mjs';
 import { assetUrl, backInView, el, getPlayerGender, isOpen, makeImg, menuFastAnim } from './menu_kit.mjs';
 import { createPtModal, ptButton, ptSay } from './pt_kit.mjs';
+import { fillBar } from './radar.mjs';
 
 const STYLE_ID = 'pk-seeker-style';
 const R = '.game-host[data-game="pokemon"]';
@@ -37,8 +38,6 @@ ${R} .pk-seek-row.is-answering .pk-seek-mark { animation: pk-seek-pop 260ms step
 @keyframes pk-seek-pop { 0% { transform: translateY(8px); } 50% { transform: translateY(-5px); } 100% { transform: none; } }
 ${R} .pk-seek-again { position: relative; overflow: hidden; width: 100%; }
 ${R} .pk-seek-again i { position: absolute; left: 0; bottom: 0; width: 100%; height: 4px; background: #f8d030; transform: scaleX(0); transform-origin: 0 50%; }
-${R} .pk-seek-again.is-charging i { animation: pk-seek-charge ${SEEKER_CHARGE_MS}ms linear forwards; }
-@keyframes pk-seek-charge { to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { ${R} .pk-seek-row.is-answering .pk-seek-mark { animation: none; } }
 `;
 
@@ -59,6 +58,7 @@ function lineKo(rows) {
 export function openSeekerWindow({ rs, placeKo, look, seek, found, openModal, closeModal }) {
   if (!document.getElementById(STYLE_ID)) document.head.append(el('style', { id: STYLE_ID, text: CSS }));
   let timer = null;
+  let filling = null; // the animation of the bar
   const pose = el('i', { 'aria-hidden': 'true' });
   const say = ptSay('');
   const list = el('div', { className: 'pk-seek-list', role: 'group', 'aria-label': '근처의 트레이너' });
@@ -88,12 +88,10 @@ export function openSeekerWindow({ rs, placeKo, look, seek, found, openModal, cl
     clearTimeout(timer);
     const left = Math.max(0, chargedAt - Date.now());
     again.disabled = left > 0;
-    again.classList.toggle('is-charging', left > 0);
+    filling?.cancel();
+    filling = left > 0 ? fillBar(again.lastChild, SEEKER_CHARGE_MS, left) : null;
     again.firstChild.textContent = left > 0 ? '배터리 충전 중' : '배틀서처를 쓴다';
-    if (left > 0) {
-      again.lastChild.style.animationDelay = `${left - SEEKER_CHARGE_MS}ms`;
-      timer = setTimeout(() => { if (isOpen(again)) charge(); }, left + 20);
-    }
+    if (left > 0) timer = setTimeout(() => { if (isOpen(again)) charge(); }, left + 20);
   }
 
   async function run() {

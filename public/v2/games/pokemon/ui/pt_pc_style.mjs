@@ -399,7 +399,7 @@ export const PT_PC_CSS = String.raw`
   box-shadow: inset 0 0 0 2px #acbdc5;
   color: #283038;
 }
-/* On phones the message lies over the mode buttons: a tap goes through to them. */
+/* On phones the message lies over the title bar: a tap goes through to what is under it. */
 .game-host[data-game="pokemon"] .pk-pcx-modal > .pk-notice.is-on { pointer-events: none; }
 .game-host[data-game="pokemon"] .pk-pcx-modal > .pk-notice.is-bad { background: #a83040; box-shadow: inset 0 0 0 2px #e898a0; color: #fff; }
 
