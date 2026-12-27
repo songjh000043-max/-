@@ -3774,7 +3774,7 @@ async function startGame(host, api, server) {
         goesOn: () => !disposed && !stale && save.speedMode === true && rs === getRegionState(),
         onTurn: async (battle, res) => {
           settling = Boolean(res.outcome); // also for a battle nobody watches: the run settles it after this
-          if (battle !== watched || disposed || paused) return;
+          if (battle !== watched || disposed || paused || document.hidden) return; // nobody looks: the run goes to its end and is saved there
           if (!settling) saveBehind(); // the point is spent: what it bought is kept, whatever happens to this screen
           try {
             updateHeader();
