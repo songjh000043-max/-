@@ -124,7 +124,7 @@ test('가방의 안내는 엔진과 같다: 쓸 수 있다고 한 도구는 정�
   const states = [{}, { hp: 5 }, { hp: 0 }, { status: 'psn' }, { status: 'brn' }, evs({ atk: 248 }), evs({ hp: 252, def: 252 }), evs({ hp: 252, atk: 252, spe: 6 }), { isEgg: true }];
   for (const item of Object.values(db.items).filter((it) => isTargetedItem(db, it) && !it.evoItem)) {
     for (const state of states) {
-      const mon = Object.assign(createMon(db, '399', 20, { shiny: false }), structuredClone(state));
+      const mon = Object.assign(createMon(db, '399', 20, { shiny: false, ivs: { hp: 3 } }), structuredClone(state)) /* a Bottle Cap has something to do */;
       const told = getTargetHint(db, mon, item, start());
       const was = mon.evs?.[item.vitamin] || 0;
       const did = story.useFieldItem(db, start({ party: [mon], bag: { [item.slug]: 1 } }), item.slug, 0, item.ppUp ? 0 : 'hp').ok;

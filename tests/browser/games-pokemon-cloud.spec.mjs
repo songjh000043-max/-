@@ -545,7 +545,7 @@ test('화면: 두 창에서 하면 어디서 할지 고르고, 나머지 창은 
   expect(await served(a)).toBe('ch04_eterna_gym');
   // Asked once more, with what is lost; a hasty second press does nothing.
   await ask.locator('[data-pk-save-pick="there"]').click();
-  await expect(ask).toContainText('이 창의 모험(꽃향기마을 · 배지 0개)은 사라져요');
+  await expect(ask).toContainText('이 창의 모험은 사라져요(꽃향기마을 · 배지 0개)');
   await ask.locator('[data-pk-save-sure]').evaluate((n) => n.click());
   await shot(a, 'save-sure-390');
   await ask.locator('[data-pk-save-back]').click();

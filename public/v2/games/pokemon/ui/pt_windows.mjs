@@ -489,12 +489,13 @@ export function renderSaveChoiceModal(db, options, { sayKo = '', onPick, onRetry
   /** Asked once more. A hasty second press of the button before does nothing here. */
   const sure = (option) => {
     const since = performance.now();
-    const gone = options.filter((o) => o !== option).map((o) => `${o.titleKo}(${[placeOf(o.save) || regionNameKo(regionIdOf(o.save)), `배지 ${badges(o.save)}개`].join(' · ')})`);
-    say.textContent = `${gone.join(', ')}은 사라져요. 되돌릴 수 없어요.`;
+    const gone = options.filter((o) => o !== option);
+    const facts = gone.map((o) => [placeOf(o.save) || regionNameKo(regionIdOf(o.save)), `배지 ${badges(o.save)}개`].join(' · '));
+    say.textContent = `${withJosa(gone.map((o) => o.titleKo).join(', '), '은', '는')} 사라져요(${facts.join(' / ')}). 되돌릴 수 없어요.`;
     small.hidden = true;
     area.className = 'pk-win-sure';
     const back = ptButton('다시 고르기', { dataset: { pkSaveBack: '1' }, onClick: choose });
-    area.replaceChildren(ptButton(`${option.titleKo}으로 계속`, { tone: 'warn', dataset: { pkSaveSure: option.id }, onClick: () => { if (performance.now() - since > 350) onPick?.(option.id); } }), back);
+    area.replaceChildren(ptButton(`${withJosa(option.titleKo, '으로', '로')} 계속`, { tone: 'warn', dataset: { pkSaveSure: option.id }, onClick: () => { if (performance.now() - since > 350) onPick?.(option.id); } }), back);
     back.focus({ preventScroll: true });
   };
   choose();
