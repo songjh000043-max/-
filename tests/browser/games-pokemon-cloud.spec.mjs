@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { createCloudSync } from '../../public/v2/games/pokemon/engine/cloud.mjs';
-import { createEmptySave, loadSave, normalizeSave, readSaveNote, readSavedRegion, saveState, writeSaveNote } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { createEmptySave, loadSave, normalizeSave, readSaveNote, readSavedRegion, resetAllGameSave, saveState, writeSaveNote } from '../../public/v2/games/pokemon/engine/state.mjs';
 
 function server() {
   const s = { doc: null, saves: 0, online: true };
@@ -113,6 +113,23 @@ test('개발자 모드·더 새 버전의 기록은 건드리지 않고, 공유 
   expect(await guest.reopen()).toBe('off');
   guest.play(5);
   expect(await guest.sync.flush()).toBe('off');
+});
+
+test('모든 모험을 처음으로 되돌린 뒤에도 새 진행이 올라간다', async () => {
+  const { s, api } = server();
+  const a = device(api);
+  // The same rule as main.mjs: developer mode, or a copy kept by it, holds the shared progress back.
+  Object.defineProperty(a, 'dev', { get: () => a.save.devMode === true || Boolean(a.save.devBackup) });
+  await a.reopen();
+  a.play(100);
+  expect(await a.sync.flush()).toBe('saved');
+  resetAllGameSave(a.save);
+  a.sync.changed();
+  expect(await a.sync.flush()).toBe('idle'); // nothing begun yet: the shared progress is not emptied
+  a.play(777);
+  expect(await a.sync.flush()).toBe('saved');
+  expect(s.saves).toBe(2);
+  expect(JSON.parse(s.doc.data).save.regions.sinnoh.money).toBe(777);
 });
 
 test('화면: 다른 기기의 진행으로 열리고, 따로 진행했으면 고르는 창이 뜬다', async ({ page }) => {

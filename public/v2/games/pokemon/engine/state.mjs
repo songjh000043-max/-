@@ -1252,7 +1252,7 @@ export function resetAllGameSave(save) {
   for (const id of ids) save.regions[id] = createEmptyRegionState(id);
   save.crossRegionBank = [];
   save.devMode = false;
-  save.devBackup = {};
+  delete save.devBackup; // an empty one would still say that developer mode is on, and hold back the shared progress
   save.updatedAt = Date.now();
   return { ok: true, regions: [...ids] };
 }
