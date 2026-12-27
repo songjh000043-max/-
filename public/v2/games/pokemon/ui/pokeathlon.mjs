@@ -1,4 +1,5 @@
 /** The Pokéathlon Dome: the desk, the course told in words, the exchange, the drinks, the museum and the data cards (engine/pokeathlon.mjs). */
+import { isOpen } from './menu_kit.mjs';
 import * as A from '../engine/pokeathlon.mjs';
 import { effectKo, giveBlender } from '../engine/apricorn.mjs';
 import { withJosa } from '../engine/josa.mjs';
@@ -60,7 +61,7 @@ export function createPokeathlonFeature(ctx) {
     modal.content = content;
     notice = createNotice(modal.panel);
     const mine = modal;
-    const here = () => mine === modal && mine.backdrop.isConnected;
+    const here = () => mine === modal && isOpen(mine.backdrop);
     if (!data) content.replaceChildren(el('div', { className: 'pk-empty', text: '불러오는 중이에요…' }));
     else start();
     ctx.openModal(modal.backdrop);
@@ -287,7 +288,7 @@ export function createPokeathlonFeature(ctx) {
       }
       ctx.persist();
       ctx.updateHeader();
-      if (!modal?.backdrop.isConnected || athlon().run !== run) return;
+      if (!isOpen(modal?.backdrop) || athlon().run !== run) return;
       set({ last: { nameKo: run.team[mon].nameKo, tactic, hit: res.hit, pts: res.pts }, lead: run.phase === 'step' && A.preview(db, data, run, mon, 'normal').why ? bestLead(run) : mon });
     } finally {
       busy = false;

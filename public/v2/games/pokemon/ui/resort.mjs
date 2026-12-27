@@ -2,6 +2,7 @@
  * Resort Area screens: the villa, the Ribbon Syndicate and the pond. Rules live in `engine/resort.mjs`.
  * The three scenes are small canvases of whole pixels, scaled up by CSS.
  */
+import { isOpen } from './menu_kit.mjs';
 import {
   FURNITURE, GUEST_STEPS, RESORT_PLACE, RIBBON_SHOP, RIBBONS, SPA_FRIENDSHIP, buyFurniture, buyRibbon, castLine, claimVilla,
   countSpaBattles, isLegendKarp, landFish, rerollGuests, resortLock, ribbonsOf, spaState, syndicateEntry, thankGuest,
@@ -132,7 +133,7 @@ function animate(node, ms, frame) {
     let from = null;
     const step = (now) => {
       from ??= now;
-      if (!node.isConnected) {
+      if (!isOpen(node)) {
         resolve(false);
         return;
       }
@@ -501,7 +502,7 @@ export function createResortFeature(ctx) {
         // The picture is only decoration: the friendship is already saved.
       }
       bathing = false;
-      if (!ui.backdrop.isConnected) return;
+      if (!isOpen(ui.backdrop)) return;
       spaNpc.say(`${withJosa(monName(db, mon), '이', '가')} 보송보송해졌어요! 기분이 아주 좋아 보이네요.`);
       ui.notice(`${monName(db, mon)}의 친밀도가 ${res.gained} 올랐어요!`);
       paint();

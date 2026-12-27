@@ -7,7 +7,7 @@ import {
   RADAR_CHARGE_MS, RADAR_SIZE, dropRadarElsewhere, enterPatch, hasRadar, radarSpot, radarSpots, settleRadar, shakePatches, startRadar,
 } from '../engine/radar.mjs';
 import { wildBattleOpts } from '../engine/wild.mjs';
-import { assetUrl, el, getPlayerGender, makeImg, menuFastAnim } from './menu_kit.mjs';
+import { assetUrl, el, getPlayerGender, makeImg, menuFastAnim, backInView, isOpen } from './menu_kit.mjs';
 import { createPtModal, ptButton, ptSay } from './pt_kit.mjs';
 import { renderArrivalChoices } from './pt_windows.mjs';
 import { REST_FIRST_KO } from './wild.mjs';
@@ -184,11 +184,12 @@ export function createRadarFeature(ctx) {
       again.firstChild.textContent = left > 0 ? '배터리 충전 중' : '다시 찾기';
       if (left > 0) {
         again.lastChild.style.animationDelay = `${left - RADAR_CHARGE_MS}ms`;
-        timer = setTimeout(() => { if (again.isConnected) charge(); }, left + 20);
+        timer = setTimeout(() => { if (isOpen(again)) charge(); }, left + 20);
       }
     }
 
     function search() {
+      if (box.classList.contains('is-off')) return; // on the way to a patch
       if (chargedAt > Date.now()) return;
       chargedAt = Date.now() + RADAR_CHARGE_MS;
       if (!startRadar(rs, stage, spot)) shakePatches(rs);
@@ -206,7 +207,7 @@ export function createRadarFeature(ctx) {
       box.classList.add('is-off');
       again.disabled = true;
       await walk(rs.radar.patches[ring]);
-      if (!box.isConnected) return; // closed on the way
+      if (!(await backInView(box))) return; // closed on the way
       clearTimeout(timer);
       const found = enterPatch(db, stage, rs, ring);
       ctx.closeModal();

@@ -51,7 +51,7 @@ import {
   monKey,
   monName,
   monSprite,
-  shakeNode,
+  shakeNode, isOpen,
 } from './menu_kit.mjs';
 import { askHeldSwap, createPtModal, monStatus, openPtMenu, ptButton, ptGender, ptHoldMark, ptHpBar, ptSay, ptShiny, ptStatus, ptType } from './pt_kit.mjs';
 import { beginMoveDrag, acceptsMoveDrop, createDetailLayer } from './pt_detail.mjs';
@@ -1048,7 +1048,7 @@ export function renderPCBox(
 
   async function bankAction(run, okText, node) {
     const res = await run?.();
-    if (!backdrop.isConnected) return;
+    if (!isOpen(backdrop)) return;
     if (!res?.ok) {
       refuse(res?.reason || '지금은 할 수 없어요.', node);
       return;

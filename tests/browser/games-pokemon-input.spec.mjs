@@ -316,6 +316,34 @@ test('학습 화면 옆 게임창(320·420·600px)에서도 게임창 안이 스
   }
 });
 
+test('작은 화면에서 가이드를 켜도 꺼도 빠른 버튼 7개의 가운데는 그 버튼이다', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 402, height: 706 });
+  await openGame(page);
+  await setScreen(page, 'town');
+  await hideToast(page);
+  const toggle = page.locator('[data-pk-guide-toggle]');
+  const guide = page.locator('.pk-journey');
+  for (const [width, height] of [[320, 640], [402, 706]]) {
+    await page.setViewportSize({ width, height });
+    for (const on of [false, true]) {
+      if ((await toggle.getAttribute('aria-checked') === 'true') !== on) await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-checked', String(on));
+      await expect(guide).not.toHaveClass(/is-folding/);
+      await settle(page);
+      const hits = await page.locator('.pk-quick-btn').evaluateAll((buttons) => buttons.map((b) => {
+        const r = b.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return [b.dataset.menu, b.contains(hit) ? 'ok' : String(hit?.className || hit?.tagName)];
+      }));
+      const at = `${width}x${height} guide ${on ? 'on' : 'off'}`;
+      expect(hits, at).toHaveLength(7);
+      expect(hits.filter(([, hit]) => hit !== 'ok'), at).toEqual([]);
+      await snap(page, `quick_guide_${on ? 'on' : 'off'}_${width}`);
+    }
+  }
+});
+
 test('키·휠로 페이지가 밀리지 않고, 메뉴 목록과 입력칸은 제 할 일을 한다', async ({ page }) => {
   test.setTimeout(180000);
   await page.setViewportSize({ width: 1024, height: 700 });
@@ -759,6 +787,84 @@ test('학습 화면 옆에서는 카드 쪽 키와 스크롤을 뺏지 않고, �
   });
   await page.keyboard.press('End');
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);
+});
+
+test('Escape: 수량 칸에서는 창이 닫히고, 조합 중이거나 글자가 든 검색칸·사이트 대화상자·옆 학습 화면의 것은 그대로 둔다', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openGame(page);
+  await setScreen(page, 'town');
+  const open = async (id) => {
+    await page.evaluate((menu) => window.__pkDebug.openMenu(menu), id);
+    await expect(page.locator(`[data-pk-modal="${id}"]`)).toBeVisible();
+    return page.locator(`[data-pk-modal="${id}"]`);
+  };
+
+  // The amount of the shop: a letter being composed keeps its Escape, the next one closes the window.
+  const shop = await open('shop');
+  await shop.locator('[data-pk-shop-item]').first().click();
+  const amount = shop.locator('[data-pk-qty="input"]:visible');
+  await amount.click();
+  await amount.evaluate((el) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, isComposing: true })));
+  await expect(amount).toBeFocused();
+  await expect(shop).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(shop).toHaveCount(0);
+
+  // A search with text in it is emptied first; the window closes on the next press.
+  let dex = await open('pokedex');
+  const search = dex.getByLabel('도감 검색');
+  await search.fill('모');
+  await search.press('Escape');
+  await expect(dex).toBeVisible();
+  await search.fill('');
+  await search.press('Escape');
+  await expect(dex).toHaveCount(0);
+
+  // A dialog of the site over the game: only the dialog closes.
+  dex = await open('pokedex');
+  await page.evaluate(() => {
+    const dialog = document.createElement('dialog');
+    dialog.id = 'pkSiteDialog';
+    dialog.innerHTML = '<button type="button">확인</button>';
+    document.body.append(dialog);
+    dialog.showModal();
+    dialog.querySelector('button').focus();
+  });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pkSiteDialog')).not.toBeVisible();
+  await expect(dex).toBeVisible();
+  await page.evaluate(() => { document.querySelector('#pkSiteDialog').remove(); document.activeElement?.blur?.(); });
+  await page.keyboard.press('Escape');
+  await expect(dex).toHaveCount(0);
+
+  // Beside the study screen: Escape on the card side is not the game's; on the page itself or in the game it is.
+  await startStudy(page);
+  await expect(page.locator('#studyGameSlot .pk-root')).toBeVisible();
+  dex = await open('pokedex');
+  const taken = () => page.evaluate(() => {
+    let prevented = false;
+    const target = document.querySelector('.active-study button');
+    for (const fn of window.__live.get('keydown')) {
+      if (String(fn).includes('handleDialogueAdvance')) fn.call(document, { key: 'Escape', target, preventDefault() { prevented = true; } });
+    }
+    return prevented;
+  });
+  expect(await taken()).toBe(false);
+  await expect(dex).toBeVisible();
+  await page.evaluate(() => document.activeElement?.blur?.());
+  await page.keyboard.press('Escape');
+  await expect(dex).toHaveCount(0);
+
+  // A click on an empty part of a window puts the focus on `#main`, which holds the game: still the game's Escape.
+  for (const id of ['pokedex', 'bag']) {
+    const win = await open(id);
+    await win.locator('.pk-modal-title').first().click();
+    expect(await page.evaluate(() => document.activeElement.id), id).toBe('main');
+    await snap(page, `pane_escape_${id}`);
+    await page.keyboard.press('Escape');
+    await expect(win, id).toHaveCount(0);
+  }
 });
 
 /** The save as the disk has it. */

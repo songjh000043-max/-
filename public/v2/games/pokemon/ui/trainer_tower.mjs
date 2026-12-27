@@ -1,4 +1,5 @@
 /** Trainer Tower: the counter with the record board, the floors of a run and the owner on the roof (facility contract: `features` in main.mjs). Rules live in engine/trainer_tower.mjs. */
+import { isOpen } from './menu_kit.mjs';
 import * as T from '../engine/trainer_tower.mjs';
 import { facilitiesOf, loadFacilities } from '../engine/town_services.mjs';
 import { withJosa } from '../engine/josa.mjs';
@@ -77,12 +78,12 @@ export function createTrainerTowerFeature(ctx) {
       try {
         data = (await loadFacilities(db)).trainerTower;
       } catch {
-        if (mine === modal && mine.backdrop.isConnected) {
+        if (mine === modal && isOpen(mine.backdrop)) {
           content.replaceChildren(el('div', { className: 'pk-empty', text: '정보를 불러오지 못했어요.' }), btn('다시 불러온다', () => openWindow(keep), { tone: 'main' }));
         }
         return;
       }
-      if (mine !== modal || !mine.backdrop.isConnected) return;
+      if (mine !== modal || !isOpen(mine.backdrop)) return;
       paint();
     }
     const got = T.claimPrizes(ctx.rs());

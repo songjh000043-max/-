@@ -1,4 +1,5 @@
 /** Battle Frontier screens: one hub modal (runs, records, BP exchange, move tutor). Rules live in engine/frontier.mjs. */
+import { isOpen } from './menu_kit.mjs';
 import * as F from '../engine/frontier.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { loadFrontier, regionOf } from '../engine/region.mjs';
@@ -219,7 +220,7 @@ export function createFrontierFeature(ctx) {
 
   const frontier = () => ctx.rs().frontier;
   const still = () => Boolean(window.__pkFastAnim || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
-  const open = () => modal?.backdrop.isConnected;
+  const open = () => isOpen(modal?.backdrop);
   const save = () => ctx.persist();
 
   function loadData() {

@@ -76,6 +76,15 @@ test('새 종은 모두 데이터가 빠짐없고 기존 종과 같은 칸을 �
   }
 });
 
+test('기본 친밀도: 이어롤과 신오의 전설은 0에서 시작한다', () => {
+  for (const key of ['427', '483', '484', '486', '487', '487-origin', '491', '493']) {
+    expect(species[key].baseHappiness, key).toBe(0);
+    expect(createMon(db, key, 20).happiness, key).toBe(0);
+  }
+  expect(createMon(db, '387', 20).happiness).toBe(species[387].baseHappiness);
+  expect(species[387].baseHappiness).toBeGreaterThan(0);
+});
+
 test('진화 전부: 원작 레벨과 돌, 통신교환 종은 다른 통신교환 종처럼 도구를 쓴다', () => {
   const LEVEL = `구구 18 피죤|피죤 36 피죤투|꼬렛 20 레트라|깨비참 20 깨비드릴조|뚜벅쵸 21 냄새꼬|디그다 26 닥트리오|발챙이 25 슈륙챙이|모다피 21 우츠동|쥬쥬 34 쥬레곤|또가스 35 또도가스|쏘드라 32 시드라
     |미뇽 30 신뇽|신뇽 55 망나뇽|레디바 18 레디안|페이검 22 아리아도스|초라기 27 랜턴|뽀뽀라 30 루주라|비구술 22 비나방|샤프니아 30 샤크니아|고래왕자 40 고래왕|선인왕 32 밤선인|가재군 30 가재장군

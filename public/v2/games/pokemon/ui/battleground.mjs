@@ -1,4 +1,5 @@
 /** Survival Area: the Battleground café and the advanced move tutor; the dojo of the Gym Leaders; the two other shard tutors and Grandma Wilma's house (facility contract: `features` in main.mjs). Rules live in engine/battleground.mjs. */
+import { isOpen } from './menu_kit.mjs';
 import * as B from '../engine/battleground.mjs';
 import { SPHERE_COLORS, SPHERE_NAMES, sphereTotal } from '../engine/underground.mjs';
 import { keepScroll } from './battle_controls.mjs';
@@ -113,12 +114,12 @@ export function createBattlegroundFeature(ctx) {
     try {
       await loadData();
     } catch {
-      if (mine !== modal || !mine.backdrop.isConnected) return;
+      if (mine !== modal || !isOpen(mine.backdrop)) return;
       content.replaceChildren(el('div', { className: 'pk-empty', text: '정보를 불러오지 못했어요.' }),
         btn('다시 불러온다', () => openWindow(id, keep), { primary: true }));
       return;
     }
-    if (mine === modal && mine.backdrop.isConnected) paint();
+    if (mine === modal && isOpen(mine.backdrop)) paint();
   }
 
   function paint() {
@@ -321,7 +322,7 @@ export function createBattlegroundFeature(ctx) {
       ctx.persist();
       const scene = slot == null ? playLearn(shell.panel, db, mon, { learned: B.WILMA_MOVE }) : null;
       Promise.resolve(scene).then(() => {
-        if (slot != null || shell.backdrop.isConnected) openWilma(`${withJosa(monName(db, mon), '이', '가')} 용성군을 익혔구나. 하늘을 울리는 기술이니 아껴 쓰거라.`);
+        if (slot != null || isOpen(shell.backdrop)) openWilma(`${withJosa(monName(db, mon), '이', '가')} 용성군을 익혔구나. 하늘을 울리는 기술이니 아껴 쓰거라.`);
       });
     };
     shell.content.append(

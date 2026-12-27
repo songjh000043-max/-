@@ -1,4 +1,5 @@
 /** One window for the puzzles in the way of the story (engine/kanto_puzzle.mjs): it draws the board, takes taps, arrow and number keys, and tells what happened. */
+import { isOpen } from './menu_kit.mjs';
 import {
   actPuzzle, brailleLetter, brailleOf, cansBeside, DIRS, dotsKo, isPuzzleSolved, practiceOf, puzzleCfg, puzzleNeedKo, puzzleOf, PUZZLES, resetPuzzle, rockSpot,
   roomPads, skipPuzzle, spinSpot, towerView,
@@ -297,7 +298,7 @@ export function createDungeonPuzzleFeature(ctx) {
       acting = false;
       then?.();
       tell(res.textKo);
-      if (panel.isConnected) game.paint();
+      if (isOpen(panel)) game.paint();
     };
     game.go = (dir) => WALK[id]?.(game, dir);
 

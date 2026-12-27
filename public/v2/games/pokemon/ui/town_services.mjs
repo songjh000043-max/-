@@ -16,7 +16,7 @@ import { facilityMeta } from './battle_controls.mjs';
 import {
   el, facilityPartyPicker, facilityShell, formatMoney, getItem, getSpecies, itemImg, makeImg, monName, monSprite, renderMoveLearnModal,
 } from './menus.mjs';
-import { getMoney, getPlayerGender, getPlayerName, isEggMon } from './menu_kit.mjs';
+import { getMoney, getPlayerGender, getPlayerName, isEggMon, isOpen } from './menu_kit.mjs';
 import { facGot, ptCoin, ptTabs, shopItemRow, shopPane } from './pt_fac.mjs';
 import { ptButton, ptCategory, ptMenu, ptType } from './pt_kit.mjs';
 import { discIcon } from './pt_bag.mjs';
@@ -530,7 +530,7 @@ export function createTownServicesFeature(ctx) {
         return;
       }
       await playLearn(shell.panel, db, mon, { learned: slug });
-      if (!shell.backdrop.isConnected) return;
+      if (!isOpen(shell.backdrop)) return;
       shell.say(res.msg);
       party();
     };
@@ -602,7 +602,7 @@ export function createTownServicesFeature(ctx) {
               }
               saved(); // kept before it is told
               await playLearn(shell.panel, db, mon, { forgot: slug });
-              if (!shell.backdrop.isConnected) return;
+              if (!isOpen(shell.backdrop)) return;
               shell.say(fill(house.say.done, { move }));
               party();
             },
@@ -651,7 +651,7 @@ export function createTownServicesFeature(ctx) {
     }
     if (before.length) await new Promise((next) => { tell(shell, before, () => shell.content.append(el('div', { className: 'pk-fx-acts' }, [ptButton('배운다', { tone: 'main', dataset: { pkTutor: 'go' }, onClick: next })])), values); });
     await playLearn(shell.panel, db, mon, { learned: tutor.move });
-    if (shell.backdrop.isConnected) end(shell);
+    if (isOpen(shell.backdrop)) end(shell);
   }
 
   const tutorCounter = (tutor) => {
