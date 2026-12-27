@@ -148,18 +148,20 @@ export const down=v=>v>0?clock(Math.ceil(v/1000)*1000):v<=-1000?'+'+clock(-v):'0
 const tagParts=(x,p)=>p.at?[...(x?[x.done?['st-deck',null,'']:['st-deck',p.share-since(x.id,x.ms),'이 덱 ']]:[]),['st-all',p.left,'전체 ']]:p.avg?[x.done?['st-deck',null,'']:['st-deck',p.share-x.ms,'이 덱 '],['st-all',p.left,'전체 ']]:[['st-deck',null,'']];
 const tagText=(x,p)=>tagParts(x,p).map(([c,v,l])=>'<span class="'+c+(v!==null&&v<=-1000?' over':'')+'">'+(l?'<i>'+l+'</i>':'')+'<b>'+(v===null?clock(x.ms):down(v))+'</b></span>').join('');
 let tagCtx=null;
-// the whole list's pace in a word beside the time (a wide screen only): 29장 밀림 · 6장 앞섬
+// how many cards ahead (+) or behind (−) the whole list is; a card or two is neither
 const gap=q=>{const d=q.aim===null||!q.rest?0:Math.round(q.done-q.aim);return Math.abs(d)<=Math.max(1,Math.round(q.total*.005))?0:d};
-function paceWord(ctx,p){const list=live(ctx);if(list.some(x=>!tally.has(x.id)))return '';const n=gap(pace(list,p));return n?'<b class="'+(n<0?'late':'')+'">'+Math.abs(n)+'장 '+(n<0?'밀림':'앞섬')+'</b>':''}
 const pauseTip=()=>paused?'타이머 멈춤 · 눌러서 다시 재기':'타이머 일시정지';
 // Beside the deck name while a listed deck is studied: [⏸][이 덱 4:32 · 전체 44:32] (no goal: its time so far). ⏸ stops and starts the timer; the time opens the 타이머 page (the card only waits).
 export function timerTag(ctx,s=ctx.session){if(!s||s.complete||ctx.sandbox)return '';const id=s.deckId||deckOfCard(ctx,s),x=id?entry(id):null;if(!x&&!until())return '';tagCtx=ctx;const p=plan(live(ctx));
  return '<span class="study-timer'+(p.avg||p.at?' has-goal':'')+(p.at?' is-clock':'')+(paused?' is-paused':'')+'" data-timer-id="'+esc(x?id:'')+'">'+(!x?'':'<button type="button" class="st-pause" data-action="timer-pause" aria-pressed="'+paused+'" title="'+pauseTip()+'" aria-label="'+pauseTip()+'">'+icon(paused?'play':'pause')+'</button>')
-  +'<button type="button" class="st-open" data-action="timer-open" title="'+(p.at?'타이머 — '+(x&&!x.done?'이 덱에 남은 시간 · ':'')+atName(p.at)+'까지 남은 시간':p.avg?'타이머 — 이 덱에 남은 시간'+(x&&!x.done?' ('+span(p.share)+' 중)':'')+' · 목표 시간 전체에서 남은 시간':'타이머 — 이 덱을 본 시간')+' · 누르면 타이머로" aria-label="타이머'+(p.at?', '+atName(p.at)+'까지 남은 시간':p.avg?', 이 덱에 남은 시간과 전체 남은 시간':', 이 덱을 본 시간')+'"><span class="st-time">'+tagText(x,p)+'</span><span class="st-pace">'+paceWord(ctx,p)+'</span></button></span>'}
-// 학습 화면 위의 진도 바: the place this deck should have reached by now — at the end of the bar when 이 덱 reads 0:00. Only with a goal, on a deck of the list that is not ✓.
-const aimAt=(x,p)=>{if(!x||x.done||!(p.at||p.avg))return null;const n=tally.get(x.id),b=load().run?.[2][x.id];if(!n?.total||!b)return null;const all=p.share,left=all-(p.at?since(x.id,x.ms):x.ms),d0=Math.min(b[2],n.done);
- return all>0?(d0+(n.total-d0)*Math.min(1,Math.max(0,1-left/all)))/n.total*100:null};
-export function timerAim(ctx,s,total){const id=s?.deckId,x=id&&!s.complete&&!ctx.sandbox?entry(id):null,at=x&&tally.get(id)?.total===total?aimAt(x,plan(live(ctx))):null;return at===null?'':'<i class="study-aim" data-timer-id="'+esc(id)+'" style="left:'+at.toFixed(2)+'%" title="목표에 맞추려면 지금쯤 여기까지"></i>'}
+  +'<button type="button" class="st-open" data-action="timer-open" title="'+(p.at?'타이머 — '+(x&&!x.done?'이 덱에 남은 시간 · ':'')+atName(p.at)+'까지 남은 시간':p.avg?'타이머 — 이 덱에 남은 시간'+(x&&!x.done?' ('+span(p.share)+' 중)':'')+' · 목표 시간 전체에서 남은 시간':'타이머 — 이 덱을 본 시간')+' · 누르면 타이머로" aria-label="타이머'+(p.at?', '+atName(p.at)+'까지 남은 시간':p.avg?', 이 덱에 남은 시간과 전체 남은 시간':', 이 덱을 본 시간')+'"><span class="st-time">'+tagText(x,p)+'</span></button></span>'}
+// 학습 화면의 진도 바 (2026-12-28 '타이머바 학습하는 중간에도 그대로 보이게'): the page's own bar in one line over the card — the whole list, not this deck. It is there for a whole
+// run as soon as one deck of the run is on the list, so the card never moves up or down on the way from one deck to the next.
+const runs=new WeakMap();
+function runDecks(ctx,s){const had=runs.get(s);if(had?.n===s.ids.length)return had.set;const set=new Set(s.deckId?[s.deckId]:[]);if(!s.deckId)for(const id of s.ids){const c=M.cardById(ctx.state,id);if(c)set.add(c.deckId)}runs.set(s,{n:s.ids.length,set});return set}
+export function timerPace(ctx,s=ctx.session){if(!s||s.complete||ctx.sandbox||ctx.out||![...runDecks(ctx,s)].some(has))return '';tagCtx=ctx;return '<div class="study-pace">'+paceLine(ctx)+'</div>'}
+function paceLine(ctx){const list=live(ctx);if(list.some(x=>!tally.has(x.id)))countAll(ctx,list);const p=plan(list),q=pace(list,p),n=gap(q);
+ return '<b class="'+(n<0?'late':'')+'">'+(q.aim===null&&q.rest?'진도':paceSay(q,n))+'</b>'+paceBar(q)+'<span>전체 <b>'+many(q.done)+'</b> / '+many(q.total)+'장</span>'}
 // 시작하는 순간: the big number of the page goes to its place beside the deck name and the time there lights up as it starts to run (lift before the page is replaced, land after)
 export function lift(){const el=document.querySelector('.tc-face>strong');if(!el)return null;const r=el.getBoundingClientRect();return r.width&&r.bottom>0?{r,text:el.textContent,size:parseFloat(getComputedStyle(el).fontSize)}:null}
 export function land(from){const chip=document.querySelector('.active-study .study-timer'),b=chip?.querySelector('.st-all b,.st-deck b');if(!b||!b.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const to=b.getBoundingClientRect(),size=parseFloat(getComputedStyle(b).fontSize);
@@ -171,10 +173,9 @@ export function land(from){const chip=document.querySelector('.active-study .stu
 function paintTag(){if(typeof document==='undefined')return;
  for(const b of document.querySelectorAll('[data-action="timer-pause"]')){if(b.getAttribute('aria-pressed')===String(paused))continue;b.setAttribute('aria-pressed',String(paused));
   if(b.classList.contains('st-pause')){b.innerHTML=icon(paused?'play':'pause');b.title=pauseTip();b.setAttribute('aria-label',pauseTip())}else b.innerHTML=pauseLabel()}
- const el=document.querySelector('.study-timer');{const m=document.querySelector('.study-aim'),y=m&&tagCtx?entry(m.dataset.timerId):null,at=y?aimAt(y,plan(live(tagCtx))):null;if(at!==null){const v=at.toFixed(2)+'%';if(m.style.left!==v)m.style.left=v}}paintFigures();paintAway();if(!el||!tagCtx)return;const x=el.dataset.timerId?entry(el.dataset.timerId):null,t=el.querySelector('.st-time'),p=plan(live(tagCtx));if(!t||!x&&(el.dataset.timerId||!p.at))return;
+ const el=document.querySelector('.study-timer');{const m=document.querySelector('.study-pace'),h=m&&tagCtx?paceLine(tagCtx):'';if(h&&m.dataset.was!==h){m.dataset.was=h;m.innerHTML=h}}paintFigures();paintAway();if(!el||!tagCtx)return;const x=el.dataset.timerId?entry(el.dataset.timerId):null,t=el.querySelector('.st-time'),p=plan(live(tagCtx));if(!t||!x&&(el.dataset.timerId||!p.at))return;
  const parts=tagParts(x,p);if(t.children.length!==parts.length){t.innerHTML=tagText(x,p);el.classList.toggle('has-goal',!!(p.avg||p.at));el.classList.toggle('is-clock',!!p.at)} /* a goal put in or taken away meanwhile (another window) */
  else parts.forEach(([c,v],i)=>{const s=t.children[i],b=s.querySelector('b'),now=v===null?clock(x.ms):down(v);if(b.textContent!==now)b.textContent=now;s.classList.toggle('over',v!==null&&v<=-1000)});
- {const w=el.querySelector('.st-pace'),h=w?paceWord(tagCtx,p):'';if(w&&w.innerHTML!==h)w.innerHTML=h}
  el.classList.toggle('is-paused',paused);el.classList.toggle('waiting',!paused&&!running())}
 // 학습 끝 화면: the deck's line, and the next deck of the list that is not finished yet (after this one, then from the top)
 export function timerResult(ctx,deckId){const x=deckId?entry(deckId):null;if(!x)return null;const list=live(ctx),p=plan(list),i=list.findIndex(y=>y.id===deckId),rest=[...list.slice(i+1),...list.slice(0,Math.max(i,0))],next=rest.find(y=>!y.done&&counts(ctx.state,y.id).total);
@@ -186,14 +187,16 @@ export function noteEnd(ctx){const s=ctx.session;if(!s?.complete||!s.deckId||ctx
 // ── 타이머 page ──
 // rows of decks that still exist (a deck in the 휴지통 is left out, and comes back with its time if it is restored)
 export function live(ctx){const by=new Map(ctx.state.decks.map(d=>[d.id,d]));return items().filter(x=>by.has(x.id)).map(x=>({id:x.id,ms:x.ms,done:x.done,deck:by.get(x.id)}))}
-const cell=(name,v,sub='',cls='')=>'<div class="tf-cell'+(cls?' '+cls:'')+'"><span>'+name+'</span><strong>'+v+'</strong>'+(sub?'<small>'+sub+'</small>':'')+'</div>';
 let pageCtx=null;
 // the 타이머 page follows 쉰 시간 and a 목표 시각 by itself, a second at a time
-// 쉰 시간 stands among the figures from the start, so it is found without opening 기록; pressing it opens the 기록
-function restCell(){const ms=restToday(),now=away();return '<button type="button" class="tf-cell tf-rest" aria-live="off" data-action="timer-view" data-value="log" title="'+REST+' · 누르면 기록"><span>오늘 쉰 시간</span><strong>'+span(ms)+'</strong><small>'+(now?'지금 쉬는 중 '+clock(now):load().log.s?.[M.timerDay(wall())]?'덱에서 나가 있던 시간':'덱을 보다가 나가면 재요')+'</small></button>'}
-function paintFigures(){const f=document.querySelector('.timer-figures');if(!f||!pageCtx)return;const list=live(pageCtx),p=plan(list),q=pace(list,p),t=document.createElement('div');t.innerHTML=figures(p,q);if(t.children.length!==f.children.length)f.innerHTML='';if(!f.children.length)f.innerHTML=t.innerHTML;
- for(const [sel,html] of [['.tc-clock',faceHTML(p)],['.timer-pace',paceHTML(p,q)]]){const el=document.querySelector(sel);if(el&&el.dataset.was!==html){el.dataset.was=html;el.innerHTML=html}}
- [...f.children].forEach((c,i)=>{const n=t.children[i];if(n&&c.outerHTML!==n.outerHTML){c.className=n.className;c.innerHTML=n.innerHTML}});const i=document.querySelector('#timerUntil');if(i&&i.value&&i!==document.activeElement&&!until())i.value=''}
+// 쉰 시간 and when it will be done stand beside the big time, so they are found without opening 기록; 쉰 시간 pressed opens the 기록
+const sideRows=(p,q)=>[['rest','오늘 쉰 시간',span(restToday()),''],...(q.eta?[['eta','이 속도로 끝나는 시각',q.eta-wall()>86400000?span(q.eta-wall())+' 뒤':atName(q.eta),p.at&&q.eta-p.at>60000?'late':'']]:[])];
+const sideHTML=(p,q)=>sideRows(p,q).map(([k,name,v,c])=>k==='rest'?'<button type="button" class="tc-fact" aria-live="off" data-action="timer-view" data-value="log" title="'+REST+' · 누르면 기록"><span>'+name+'</span><b>'+v+'</b></button>':'<p class="tc-fact'+(c?' '+c:'')+'"><span>'+name+'</span><b>'+v+'</b></p>').join('');
+// drawn into what is there: a press on 쉰 시간 that is going on is not cut off by the second that passes
+function paintSide(el,p,q){if(!el)return;const rows=sideRows(p,q);if(el.children.length!==rows.length){el.innerHTML=sideHTML(p,q);return}rows.forEach(([,,v,c],i)=>{const x=el.children[i],b=x.querySelector('b');if(b.textContent!==v)b.textContent=v;x.classList.toggle('late',c==='late')})}
+function paintFigures(){if(!pageCtx||!document.querySelector('.timer-figures'))return;const list=live(pageCtx),p=plan(list),q=pace(list,p);paintSide(document.querySelector('.tc-side'),p,q);
+ for(const [sel,html] of [['.tc-clock',faceHTML(p)],['.timer-pace',paceHTML(p,q)],['.timer-figures',figures(p,q)]]){const el=document.querySelector(sel);if(el&&el.dataset.was!==html){el.dataset.was=html;el.innerHTML=html}}
+ const i=document.querySelector('#timerUntil');if(i&&i.value&&i!==document.activeElement&&!until())i.value=''}
 // 시작 (2026-12-28, 사용자 '타이머가 뭔가 딱 시작하는 느낌이 부족하다', '나의 진도 속도랑 맞췄어야 되는 속도를 표기해줘. 학습완료된 카드 기준으로'): the run begins with 시작 — or with the first card of a
 // listed deck, wherever it is opened from. What every row had at that moment is noted (model.mjs run), and everything about the pace counts from there.
 // 학습 완료 = known + missed, the n of the row's n / N. The counts are taken when a page is drawn, not every second.
@@ -211,8 +214,9 @@ export function follow(ctx){if(ctx.route==='timer')countAll(ctx,live(ctx));if(ct
 export function pace(list,p){const d=load(),run=d.run?.[0]?d.run:null;let total=0,done=0,d0=0,ms0=0,ms=0;
  for(const x of list){const c=tally.get(x.id)||{done:0,total:0},b=run?.[2][x.id],ok=b&&b[0]===d.items[x.id]?.r;total+=x.done?c.done:c.total;done+=c.done;d0+=ok?Math.min(b[2],c.done):c.done;ms+=x.ms;ms0+=ok?Math.min(b[1],x.ms):x.ms}
  const at=p.at||0,f=!run?null:p.at!==undefined?(at?at<=wall()?1:at>run[0]?(wall()-run[0])/(at-run[0]):null:null):p.goal?p.goal>ms0?Math.min(1,(ms-ms0)/(p.goal-ms0)):1:null;
- const rest=total-done,got=done-d0,card=got>0&&ms>ms0?(ms-ms0)/got:0,fin=list.filter(x=>x.done&&x.ms>=1000);
- return{total,done,rest,got,on:!!run,aim:f===null?null:d0+(total-d0)*Math.max(0,f),card,deck:fin.length?fin.reduce((a,x)=>a+x.ms,0)/fin.length:0,fin:fin.length,needCard:p.left>0&&rest?p.left/rest:0,needDeck:p.left>0?p.share||0:0,eta:card&&rest?wall()+rest*card:0}}
+ const rest=total-done,got=done-d0,fin=list.filter(x=>x.done&&x.ms>=1000),finMs=fin.reduce((a,x)=>a+x.ms,0),finN=fin.reduce((a,x)=>a+(tally.get(x.id)?.done||0),0);
+ let card=got>0&&ms>ms0?(ms-ms0)/got:finN?finMs/finN:0;if(!(got>0)&&card<1500)card=0; // nothing done since the start yet: what the finished decks took (a deck known from before the timer would say 0.2초)
+ return{total,done,rest,got,on:!!run,aim:f===null?null:d0+(total-d0)*Math.max(0,f),card,deck:fin.length?finMs/fin.length:0,fin:fin.length,needCard:p.left>0&&rest?p.left/rest:0,needDeck:p.left>0?p.share||0:0,eta:card&&rest?wall()+rest*card:0}}
 const each=v=>v<10000?(Math.round(v/100)/10)+'초':span(Math.round(v/1000)*1000); // 6.4초 · 44초 · 1분 12초
 // the big number of the page: what is left of the goal, or with no goal the time studied
 function face(p){if(p.at)return p.left>0?[atName(p.at)+'까지 남은 시간',down(p.left)]:['목표 시각이 지났어요','0:00','over'];if(p.at===0)return['목표 시각을 넣어 주세요','–:––','none'];
@@ -223,23 +227,20 @@ let lastDeck='';
 function nextUp(ctx,list){const open=list.filter(x=>!x.done&&(tally.get(x.id)?.total||0)>(tally.get(x.id)?.done||0));return open.find(x=>x.id===lastDeck)||open[0]||null}
 function startHTML(ctx,list){const x=nextUp(ctx,list);if(!x)return '<p class="tc-end">'+icon('check')+'<b>모두 끝냈어요</b></p>';const go=started();
  return '<button type="button" class="primary timer-start" data-action="timer-study" data-mode="continue" data-id="'+esc(x.id)+'" title="'+esc(x.deck.name)+' — 누르면 학습이 열리고 시간을 재기 시작해요"><b>'+icon('play')+(go?'이어서 하기':'시작')+'</b><small class="ellipsis">'+esc(x.deck.name)+'</small></button>'}
-// 내 진도 / 맞춰야 할 진도, in 학습 완료 cards
-function paceHTML(p,q){if(!q.total)return '';const me=q.done/q.total*100,aim=q.aim===null?null:Math.min(100,q.aim/q.total*100),n=gap(q),late=n<0;
- const say=!q.rest?'모두 학습했어요':q.aim===null?!q.on?'시작하면 진도를 재요':p.at===0||!p.goal&&!p.at?'목표를 정하면 맞춰야 할 진도도 보여요':'':n?Math.abs(n)+'장 '+(late?'밀렸어요':'앞서 있어요'):'딱 맞게 가고 있어요';
- return '<p class="tp-say'+(q.aim===null&&q.rest?' quiet':late?' over':'')+'"><b>'+say+'</b><span>학습 완료 <b>'+q.done+'</b> / '+q.total+'장</span></p>'
-  +'<div class="tp-bar" role="img" aria-label="학습 완료 '+q.done+'장'+(aim===null?'':', 지금 맞춰야 할 진도 '+Math.round(q.aim)+'장')+', 전체 '+q.total+'장"><i class="tp-me" style="width:'+me.toFixed(2)+'%"></i>'+(aim===null||!q.rest?'':'<i class="tp-aim" style="left:'+aim.toFixed(2)+'%"></i>')+'</div>'
-  +(aim===null||!q.rest?'':'<p class="tp-mark"><span style="left:'+aim.toFixed(2)+'%;transform:translateX(-'+aim.toFixed(2)+'%)">지금 맞춰야 할 진도 '+Math.round(q.aim)+'장</span></p>')}
-// two rows of the same four columns: 지금까지 (what it took) over 앞으로 (what one may take from here on to meet the goal — 2026-12-28 사용자 '앞으로 덱당, 카드당 몇분안에 봐야하는지가 빠져있다')
-const faster=(now,may)=>!now?'목표를 지키려면':now>may?'평균보다 '+each(now-may)+' 줄여야 해요':'지금 속도면 충분해요';
-const within=v=>v+'<i class="tf-in"> 안에</i>';
-export function figures(p,q=pace([],p)){const none='<i class="tf-none">–</i>',far=q.eta-wall()>86400000,late=p.at&&q.eta?Math.round((q.eta-p.at)/60000)*60000:0,aimed=!!(p.at||p.goal),why=!q.rest&&q.total?'모두 학습했어요':p.at===0?'목표 시각을 넣으면 보여요':!aimed?'목표 시간을 넣으면 보여요':p.left<=0?'목표가 지났어요':'';
- return '<h2 class="tf-row">지금까지</h2>'+cell('공부한 시간',span(p.spent),'덱 '+p.n+'개 중 '+p.done+'개 끝냄')
-  +cell('한 덱당 평균',q.deck?span(q.deck):none,q.deck?'끝낸 덱 '+q.fin+'개 기준':'덱을 하나 끝내면 보여요')
-  +cell('카드 한 장당 평균',q.card?each(q.card):none,q.card?'학습 완료 '+q.got+'장 기준':'카드를 학습하면 보여요')+restCell()
-  +(q.total&&!q.rest?'':'<h2 class="tf-row">앞으로</h2>' /* phone: the two stand side by side */+cell('남은 카드',q.rest+'장',p.open?'덱 '+p.open+'개':'모든 덱을 끝냈어요')
-  +cell('한 덱당',q.needDeck?within(span(q.needDeck)):none,q.needDeck?faster(q.deck,q.needDeck):why,q.deck&&q.needDeck&&q.deck>q.needDeck?'slow':'')
-  +cell('카드 한 장당',q.needCard?within(each(q.needCard)):none,q.needCard?faster(q.card,q.needCard):why,q.card&&q.needCard&&q.card>q.needCard?'slow':'')
-  +cell('이 속도로 끝나는 시각',!q.eta?none:far?span(q.eta-wall())+' 뒤':atName(q.eta),!q.eta?q.rest||!q.total?'카드를 학습하면 보여요':'모두 학습했어요':late>0?'목표보다 '+span(late)+' 늦어요':late<0?'목표보다 '+span(-late)+' 빨라요':'쉬지 않고 했을 때',late>0?'slow':''))}
+// 내 진도 / 맞춰야 할 진도, in 학습 완료 cards (the page and, in one line, the study screen: same words, same bar)
+const many=n=>n.toLocaleString('ko-KR'),aimOf=q=>q.aim===null?null:Math.min(100,q.aim/q.total*100),paceSay=(q,n)=>!q.rest?'모두 학습했어요':n?many(Math.abs(n))+'장 '+(n<0?'밀렸어요':'앞서 있어요'):'딱 맞게 가고 있어요';
+const paceBar=q=>{const aim=aimOf(q);return '<div class="tp-bar" role="img" aria-label="학습 완료 '+q.done+'장'+(aim===null?'':', 지금 맞춰야 할 진도 '+Math.round(q.aim)+'장')+', 전체 '+q.total+'장"><i class="tp-me" style="width:'+(q.total?q.done/q.total*100:0).toFixed(2)+'%"></i>'+(aim===null||!q.rest?'':'<i class="tp-aim" style="left:'+aim.toFixed(2)+'%"></i>')+'</div>'};
+function paceHTML(p,q){if(!q.total)return '';const aim=aimOf(q),n=gap(q),late=n<0;
+ const say=q.rest&&q.aim===null?!q.on?'시작하면 진도를 재요':p.at===0||!p.goal&&!p.at?'목표를 정하면 맞춰야 할 진도도 보여요':'':paceSay(q,n);
+ return '<p class="tp-say'+(q.aim===null&&q.rest?' quiet':late?' over':'')+'"><b>'+say+'</b><span>학습 완료 <b>'+many(q.done)+'</b> / '+many(q.total)+'장</span></p>'
+  +paceBar(q)
+  +(aim===null||!q.rest?'':'<p class="tp-mark"><span style="left:'+aim.toFixed(2)+'%;transform:translateX(-'+aim.toFixed(2)+'%)">지금 맞춰야 할 진도 '+many(Math.round(q.aim))+'장</span></p>')}
+// One table, the same five things in both rows (2026-12-28 사용자 '위랑 아래가 정보가 같아야지. 위가 학습한 카드 수면 아래는 남은 카드 수', '크게 써놓고 밑에 꿍시렁꿍시렁 … 그러지 말고 딱!'):
+// 지금까지 = done, and what it took · 앞으로 = left, and what one may take to meet the goal. The names stand once, on top; no words under the numbers. A phone turns it on its side (style.css).
+export function figures(p,q=pace([],p)){const none='<i class="tf-none">–</i>',num=v=>v?String(v).replace(/([\d.,]+)([^\d.,\s]+)/g,'$1<i>$2</i>').replace(' 안에','<i> 안에</i>'):none,row=(name,cells,c='')=>'<div class="tf-line'+c+'" role="row"><span role="rowheader">'+name+'</span>'+cells.map(v=>'<strong role="cell">'+num(v)+'</strong>').join('')+'</div>';
+ return '<div class="tf-line tf-head" role="row"><span role="columnheader"></span>'+['덱','카드','시간','한 덱당','한 장당'].map(n=>'<span role="columnheader">'+n+'</span>').join('')+'</div>'
+  +row('지금까지',[p.done+'개',many(q.done)+'장',span(p.spent),q.deck&&span(q.deck),q.card&&each(q.card)])
+  +row('앞으로',[p.open+'개',many(q.rest)+'장',p.left>0&&q.rest?span(p.left):'',q.needDeck&&q.rest?span(q.needDeck)+' 안에':'',q.needCard?each(q.needCard)+' 안에':''],' tf-next')}
 const goalHTML=g=>{const h=Math.floor(g/3600000),m=Math.round(g%3600000/60000),f=(id,v,max,unit)=>'<label class="tg-field"><input id="'+id+'" type="number" inputmode="numeric" min="0" max="'+max+'" step="1" placeholder="0" value="'+(v||'')+'" aria-label="목표 시간 — '+unit+'"><span>'+unit+'</span></label>';
  const clk=clockMode();return '<div class="timer-goal'+(clk?' is-clock':'')+'"><div class="fav-sort tg-mode" role="group" aria-label="목표 정하는 방법">'+[['time','목표 시간','학습한 시간만 재요'],['clock','목표 시각','학습하지 않아도 그 시각까지 남은 시간이 줄어요']].map(([k,t,tip])=>'<button type="button" data-action="timer-mode" data-value="'+k+'" aria-pressed="'+(clk===(k==='clock'))+'" title="'+tip+'">'+t+'</button>').join('')+'</div>'
   +(clk?'<label class="tg-field tg-until"><input id="timerUntil" type="time" value="'+hhmm(until())+'" aria-label="목표 시각"><span>까지</span></label>':f('timerGoalH',h,24,'시간')+f('timerGoalM',m,1440,'분'))+'</div>'};
@@ -260,7 +261,7 @@ const tabs=(ctx,log)=>'<div class="fav-sort timer-tabs" role="group" aria-label=
 export function timerView(ctx){pageCtx=ctx;const {list,p}=pagePlan(ctx),log=ctx.timerView==='log';if(list.some(x=>!tally.has(x.id)))countAll(ctx,list);const q=pace(list,p);
  return '<div class="row between page-head"><h1>타이머</h1><div class="row timer-acts">'+(list.length&&!log?(!started()&&!paused?'':'<button type="button" class="with-icon timer-pause" data-action="timer-pause" aria-pressed="'+paused+'" title="멈춰 둔 동안에는 덱을 학습해도 시간을 재지 않아요">'+pauseLabel()+'</button>')+'<button type="button" data-action="timer-reset" title="잰 시간과 끝냄 표시를 지워요 (기록은 남아요)">초기화</button><button type="button" class="with-icon" data-action="timer-pick">'+icon('plus')+'덱 담기</button>':'')+'</div></div>'
   +'<div class="toolbar timer-toolbar">'+tabs(ctx,log)+(log?logTools(ctx):list.length>1?listTools():'')+'</div>'
-  +(log?logHTML(ctx):'<section class="panel timer-summary'+(list.length?'':' is-empty')+'" aria-label="목표와 진도"><div class="tc-head"><div class="tc-clock">'+faceHTML(p)+'</div>'+goalHTML(goal())+(list.length?startHTML(ctx,list):'')+'</div>'+(list.length?'<div class="timer-pace">'+paceHTML(p,q)+'</div><div class="timer-figures">'+figures(p,q)+'</div>':'')+'</section>'
+  +(log?logHTML(ctx):'<section class="panel timer-summary'+(list.length?'':' is-empty')+'" aria-label="목표와 진도"><div class="tc-head"><div class="tc-clock">'+faceHTML(p)+'</div>'+(list.length?'<div class="tc-side">'+sideHTML(p,q)+'</div>':'')+goalHTML(goal())+(list.length?startHTML(ctx,list):'')+'</div>'+(list.length?'<div class="timer-pace">'+paceHTML(p,q)+'</div><div class="timer-figures" role="table" aria-label="지금까지와 앞으로">'+figures(p,q)+'</div>':'')+'</section>'
   +'<div class="'+(list.length?'deckgrid library-list timer-list" role="list" aria-label="타이머에 담은 덱" data-group="deck':'panel timer-list is-empty')+'">'+listHTML(ctx,list,p)+'</div>')}
 // 목표 시간 칸을 고치는 동안: the two fields keep the cursor — only the figures and the rows are drawn again, and only when the goal really changed
 // (leaving the field by pressing a row fires 'change' in the middle of that press: rows drawn again there would swallow the press).
@@ -272,7 +273,7 @@ export function timerInput(ctx,root,settle=false){const u=root.querySelector('#t
  if(changed)repaint(ctx,root);return changed}
 // while a time is typed the field is empty for a moment: it is taken away only when the field is left empty
 function untilInput(ctx,root,u,settle){const v=u.value.slice(0,5);if(v===hhmm(until())||!v&&!settle)return false;const changed=setUntil(nextAt(v)||1);if(changed)repaint(ctx,root);return changed}
-function repaint(ctx,root){const {list,p}=pagePlan(ctx),q=pace(list,p),l=root.querySelector('.timer-list');for(const [sel,html] of [['.tc-clock',faceHTML(p)],['.timer-pace',paceHTML(p,q)],['.timer-figures',figures(p,q)]]){const el=root.querySelector(sel);if(el){el.innerHTML=html;delete el.dataset.was}}if(l)l.innerHTML=listHTML(ctx,list,p)}
+function repaint(ctx,root){const {list,p}=pagePlan(ctx),q=pace(list,p),l=root.querySelector('.timer-list');paintSide(root.querySelector('.tc-side'),p,q);for(const [sel,html] of [['.tc-clock',faceHTML(p)],['.timer-pace',paceHTML(p,q)],['.timer-figures',figures(p,q)]]){const el=root.querySelector(sel);if(el){el.innerHTML=html;delete el.dataset.was}}if(l)l.innerHTML=listHTML(ctx,list,p)}
 
 // ── 기록 (사용자 '각 덱 당 얼마나 걸렸는지도 볼 수 있게') ── every second the timer counted, by deck and by day. It outlives 초기화 and 빼기; 기록 지우기 empties it.
 const totals=()=>{const out=new Map();for(const decks of Object.values(load().log.d))for(const [id,sl] of Object.entries(decks))out.set(id,(out.get(id)||0)+sum(sl));return out};

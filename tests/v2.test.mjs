@@ -1064,7 +1064,7 @@ test('타이머 목표 시각: until a moment, whatever is studied; the share of
  // back to 목표 시간 and again: both are still there
  T.setMode(false);assert.equal(T.plan(T.items()).left,30*min-11*min);T.setMode(true);assert.equal(T.plan(T.items()).left,48*min);
  // past: over, and long past the field is empty again
- c.date+=50*min;assert.equal(T.plan(T.items()).left,-2*min);c.date+=6*60*min;assert.equal(T.until(),0);assert.ok(T.clockMode());assert.match(T.figures(T.plan(T.items())),/목표 시각을 넣으면/);
+ c.date+=50*min;assert.equal(T.plan(T.items()).left,-2*min);c.date+=6*60*min;assert.equal(T.until(),0);assert.ok(T.clockMode());assert.equal((T.figures(T.plan(T.items())).match(/tf-none/g)||[]).length>=3,true);
  }finally{T.setAccount('t-until-x');T.startClock(()=>null,{now:()=>performance.now(),date:()=>Date.now()})}
  // the document: only there once used, the later one wins on both sides, a copy from an older version does not take it away
  const d=tDoc({goal:[60000,5]}),u=tDoc({goal:[60000,5],until:[now,9,{b:[1,5],a:[1,7]}]}),w=tDoc({until:[0,12,{}]});
