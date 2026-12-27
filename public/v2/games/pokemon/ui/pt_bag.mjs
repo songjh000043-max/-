@@ -1,6 +1,7 @@
 // The bag: Platinum bag modal, its TM pocket (the department store shows the same search) and the battle bag.
 
 import { COIN_CASE, coinsOf } from '../engine/game_corner.mjs';
+import { bagSortOf, noteBagOrder, setBagSort, sortBag } from '../engine/bag_order.mjs';
 import { battleItemKind, isBattleItem } from '../engine/battle.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { costTag, itemUseCost } from '../engine/points.mjs';
@@ -103,8 +104,9 @@ const moveFacts = (m) => `위력 ${m.power || '-'} · 명중 ${m.accuracy ?? '-'
 /**
  * Search, filters and list of the TMs: every one for sale in the department store (`store`), the owned ones in the
  * bag. The caller draws the rows (`machineRow(move)`) and hears about every new list through `onList(moves)`.
+ * The bag adds its sort buttons (`sortEl`) and its order (`arrange(moves)`); `pkRenew()` of the result lists again.
  */
-export function buildTmPocket(db, regionState, { devMode = false, tmState = {}, store = false, machineRow, onList }) {
+export function buildTmPocket(db, regionState, { devMode = false, tmState = {}, store = false, machineRow, onList, sortEl = null, arrange = (moves) => moves }) {
   const catalog = devMode ? null : machineCatalog(db);
   const allMoves = Object.values(db.moves)
     .filter(m => devMode || (catalog.has(m.slug) && (store || machineCount(regionState, m.slug) > 0)))
@@ -179,8 +181,8 @@ export function buildTmPocket(db, regionState, { devMode = false, tmState = {}, 
 
   function renderList() {
     const party = getParty(regionState);
-    const shown = allMoves.filter((m) => matches(m) && (!compatible.checked
-      || party.some((mon) => !machineBlock(db, regionState, mon, m.slug, devMode))));
+    const shown = arrange(allMoves.filter((m) => matches(m) && (!compatible.checked
+      || party.some((mon) => !machineBlock(db, regionState, mon, m.slug, devMode)))));
     countEl.textContent = `${shown.length} / ${allMoves.length}종`;
     listEl.replaceChildren(...(shown.length
       ? shown.map((m) => machineRow(m))
@@ -192,9 +194,9 @@ export function buildTmPocket(db, regionState, { devMode = false, tmState = {}, 
   typeSelect.value = typeFilter;
   catSelect.value = catFilter;
   renderList();
-  return el('div', { className: 'pk-tm-pocket' }, [
+  const pocket = el('div', { className: 'pk-tm-pocket' }, [
     el('div', { className: 'pk-tm-tools' }, [
-      el('div', { className: 'pk-dev-filter' }, [searchInput, typeSelect, catSelect]),
+      el('div', { className: 'pk-dev-filter' }, [searchInput, sortEl, typeSelect, catSelect].filter(Boolean)),
       el('div', { className: 'pk-row-between' }, [
         el('label', { className: 'pk-dev-check pk-xs' }, [compatible, '파티가 배울 수 있는 기술만']),
         countEl,
@@ -202,11 +204,17 @@ export function buildTmPocket(db, regionState, { devMode = false, tmState = {}, 
     ]),
     listEl,
   ]);
+  pocket.pkRenew = renderList;
+  return pocket;
 }
 
 // ---------------------------------------------------------------------------
 // Bag modal
 // ---------------------------------------------------------------------------
+
+const SORTS = [['new', '최신순'], ['name', '이름순']];
+const FIND_KO = '가방에서 도구 찾기';
+const FIND_WIDTH = 146; // the narrowest box these words fit in
 
 const ASK = { use: '누구에게 사용할까요?', give: '누구에게 건네줄까요?', teach: '누구에게 가르칠까요?' };
 
@@ -221,9 +229,10 @@ const bagLastRow = {};
  *   onUseItem(slug, partyIdx|null, mon|null, { recent, moveIdx, stat }?)  uses an item (`moveIdx`: the move for a PP Up, `stat`: the one for a Bottle Cap)
  *   onTeachMove(moveSlug, partyIdx)                         teaches a TM
  *   onChange()                                              saves after an item was given to a Pokémon (without it `건네준다` is hidden)
+ *   onSort()                                                saves after the order of the list was changed
  *   recentOpen                                              opens the target choice of the last used item right away
  */
-export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMode = false, onTeachMove, initialTab, tmState, recentOpen = false } = {}) {
+export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSort, devMode = false, onTeachMove, initialTab, tmState, recentOpen = false } = {}) {
   const pocketIndex = (id) => POCKETS.findIndex(([pocket]) => pocket === id);
   let activeTab = [initialTab, bagLastTab].find((id) => pocketIndex(id) >= 0) || 'all';
   let rows = []; // { key, node, info() } of the open pocket
@@ -249,13 +258,32 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
   const searchInput = el('input', {
     type: 'search',
     className: 'pk-input',
-    placeholder: '가방에서 도구 찾기',
-    'aria-label': '가방에서 도구 찾기',
+    placeholder: FIND_KO,
+    'aria-label': FIND_KO,
     dataset: { pkBagSearch: '1' },
     onInput: () => search(searchInput.value),
   });
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => {
+      const width = searchInput.offsetWidth;
+      if (width) searchInput.placeholder = width < FIND_WIDTH ? '도구 찾기' : FIND_KO;
+    }).observe(searchInput);
+  }
+  const sortEls = []; // one beside each search box
+  function sortBox() {
+    const box = el('div', { className: 'pk-bagx-sort', role: 'group', 'aria-label': '가방 정렬' }, SORTS.map(([id, label]) => el('button', {
+      type: 'button',
+      dataset: { pkBagSort: id },
+      text: label,
+      onClick: () => sortBy(id),
+    })));
+    sortEls.push(box);
+    paintSort();
+    return box;
+  }
+  const shelfSortEl = sortBox();
   const rowsEl = el('div');
-  const shelfEl = el('div', {}, [el('div', { className: 'pk-bagx-find' }, [searchInput]), rowsEl]); // stays in place while typing, or the box loses the focus
+  const shelfEl = el('div', {}, [el('div', { className: 'pk-bagx-find' }, [searchInput, shelfSortEl]), rowsEl]); // stays in place while typing, or the box loses the focus
   const pickerEl = el('div', { className: 'pk-bagx-picker pk-ptp pk-pt-scroll', hidden: true });
   const detailEl = el('div', { className: 'pk-bagx-detail' });
   const recentEl = el('div', { className: 'pk-bagx-recent', hidden: true });
@@ -273,6 +301,32 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
     contentEl.scrollTop = 0;
     renderContent();
   }
+
+  function paintSort() {
+    for (const button of sortEls.flatMap((box) => [...box.children])) {
+      const on = button.dataset.pkBagSort === bagSortOf(regionState);
+      button.classList.toggle('is-active', on);
+      button.setAttribute('aria-pressed', String(on));
+    }
+  }
+
+  /** Another order of the same list: the chosen row stays chosen and comes into view. */
+  function sortBy(sort) {
+    if (sort === bagSortOf(regionState)) return;
+    menu?.close();
+    setBagSort(regionState, sort);
+    paintSort();
+    if (activeTab === 'tms') tmPocket.pkRenew();
+    else renderContent();
+    const node = chosen()?.node;
+    if (node) {
+      const [box, list] = [node.getBoundingClientRect(), contentEl.getBoundingClientRect()];
+      contentEl.scrollTop += box.top - list.top - (list.height - box.height) / 2;
+    }
+    onSort?.();
+  }
+
+  const inOrder = (list, slugOf, nameOf) => sortBag(regionState, list, { slugOf, nameOf, devMode });
 
   function openPocket(id) {
     if (activeTab === id && !picker && !query) return;
@@ -410,6 +464,8 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
     .filter(({ item, count }) => item && count > 0 && matchesPocket(item))
     .map(({ slug, item, count }) => ({
       key: `item:${slug}`,
+      slug,
+      name: item.nameKo || slug,
       words: searchWords(item),
       node: bagRow(`item:${slug}`, {
         icon: itemImg(item, 30),
@@ -422,15 +478,19 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
       info: () => itemInfo(item),
     }));
 
-  const machineLine = (m) => ({ key: `tm:${m.slug}`, words: searchWords(m), node: machineRow(m), info: () => machineInfo(m) });
+  const machineLine = (m) => ({ key: `tm:${m.slug}`, slug: `tm-${m.slug}`, name: m.nameKo || m.slug, words: searchWords(m), node: machineRow(m), info: () => machineInfo(m) });
 
-  /** Everything in the bag whose name holds the words, spaces or not: items, then the machines. */
+  const sortRows = (list) => inOrder(list, (row) => row.slug, (row) => row.name);
+
+  /** Everything in the bag whose name holds the words, spaces or not. The HMs come last, by their number. */
   function foundRows() {
     const machines = Object.values(db.moves).filter((m) => machineCount(regionState, m.slug) > 0).map(machineLine);
-    return [...itemRows(), ...machines, ...hmRows()].filter((row) => wordsMatch(row.words, query));
+    return [...sortRows([...itemRows(), ...machines]), ...hmRows()].filter((row) => wordsMatch(row.words, query));
   }
 
   function renderContent() {
+    if (!devMode) noteBagOrder(regionState);
+    shelfSortEl.hidden = activeTab === 'hms'; // always by their number
     if (activeTab === 'tms') {
       // Built once so the search box keeps focus and its text while the list filters.
       if (!tmPocket) {
@@ -438,13 +498,15 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
           devMode,
           tmState,
           machineRow,
+          sortEl: sortBox(),
+          arrange: (moves) => inOrder(moves, (m) => `tm-${m.slug}`, (m) => m.nameKo || m.slug),
           onList: (moves) => setRows(moves.map(machineLine)),
         });
       } else setRows([...tmPocket.querySelectorAll('[data-pk-tm]')].map((node) => machineLine(db.moves[node.dataset.pkTm])));
       contentEl.replaceChildren(tmPocket);
       return;
     }
-    const next = query ? foundRows() : activeTab === 'hms' ? hmRows() : itemRows();
+    const next = query ? foundRows() : activeTab === 'hms' ? hmRows() : sortRows(itemRows());
     rowsEl.replaceChildren(...(next.length
       ? next.map((row) => row.node)
       : [el('div', { className: 'pk-empty', text: query ? '그런 이름의 도구는 가방에 없어요.' : '이 주머니는 비어 있어요.' })]));
