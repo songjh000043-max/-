@@ -1,5 +1,7 @@
 /** 공중날기: 컷인 → 이륙 → 암전 → 착지, 동작 줄이기·스피드 모드의 짧은 전환, 배틀 기술의 상승과 급강하. */
 import { test, expect } from '@playwright/test';
+import { stepAside } from '../../public/v2/games/pokemon/ui/town_map.mjs';
+import { gameData } from './games-kit.mjs';
 
 async function open(page, { speed = false, gender = 'male', size = { width: 1280, height: 800 }, moves } = {}) {
   await page.setViewportSize(size);
@@ -216,3 +218,97 @@ test('날아간 마을에서 지면 그 마을의 센터에서 깨어나고, 이
   expect(rs).toMatchObject({ stageId: 'ch02_route_203', currentFlyId: 'OREBURGH_CITY', lastCenterStageId: 'ch02_jubilife', activeBattle: null });
   expect(rs.party[0].hp).toBe(rs.party[0].maxHp);
 });
+
+/* The `!` of a mass outbreak and the `?` of the rumours: both keep their 16px on a map that shrinks with the window. */
+const apart = ([ax, ay], [bx, by]) => Math.hypot(ax - bx, ay - by);
+
+const middle = (rects) => {
+  const [x0, y0] = [0, 1].map((i) => Math.min(...rects.map((r) => r[i])));
+  const [x1, y1] = [0, 1].map((i) => Math.max(...rects.map((r) => r[i] + r[i + 2])));
+  return [(x0 + x1) / 2, (y0 + y1) / 2];
+};
+/** Of every open region with outbreaks: the place whose `!` comes closest to a `?` — `{ region, road, near }`. */
+const TIGHT = gameData('regions').filter((r) => r.playable).flatMap(({ id }) => {
+  const [info, world, { stages }] = ['map_info', 'world', 'story'].map((kind) => gameData(`${id}_${kind}`));
+  const rumours = new Set((world.leads || []).map((l) => world.stageToMapId[l.stageId] || l.mapId));
+  const swarms = new Set(stages.filter((s) => s.encounters?.swarms).map((s) => world.stageToMapId[s.id]));
+  const pairs = (info.pages || [info]).flatMap(({ places, terrain }) => {
+    const all = [...places, ...terrain].map((e) => ({ id: e.id, at: middle(e.rects || [e.rect]) }));
+    return all.filter((e) => swarms.has(e.id) && !rumours.has(e.id)).flatMap((e) => all.filter((q) => rumours.has(q.id)).map((q) => ({ region: id, road: e.id, near: q.id, far: apart(e.at, q.at) })));
+  });
+  return pairs.sort((a, b) => a.far - b.far).slice(0, 1);
+});
+
+test('대량발생의 !: 소문의 ?와 겹치면 가장 가까운 빈자리로 비켜서고, 겹치지 않으면 그대로다 (모든 지방의 지도)', () => {
+  expect(stepAside([50, 50], [[80, 50]], null, [200, 200])).toEqual([0, 0]);
+  expect(stepAside([50, 50], [[40, 50]], null, [200, 200])).toEqual([10, 0]); // to the right first
+  expect(stepAside([50, 50], [[50, 50], [70, 50], [30, 50], [50, 70], [50, 30], [64, 64], [36, 36], [64, 36], [36, 64], [90, 50], [10, 50], [50, 90], [50, 10]], null, [100, 100])).toEqual([0, 0]);
+  const moved = {};
+  for (const { id } of gameData('regions').filter((r) => r.playable)) {
+    const [info, world, { stages }] = ['map_info', 'world', 'story'].map((kind) => gameData(`${id}_${kind}`));
+    const rumours = new Set((world.leads || []).map((l) => world.stageToMapId[l.stageId] || l.mapId));
+    const swarms = new Set(stages.filter((s) => s.encounters?.swarms).map((s) => world.stageToMapId[s.id]));
+    moved[id] = 0;
+    for (const { places, terrain, image: { view: [vx, vy, vw, vh] } } of info.pages || [info]) {
+      const all = [...places, ...terrain];
+      for (const width of [278, 346, 390, 512]) {
+        const scale = width / vw;
+        const spot = (e) => { const [x, y] = middle(e.rects || [e.rect]); return [(x - vx) * scale, (y - vy) * scale]; };
+        const asked = all.filter((e) => rumours.has(e.id)).map(spot);
+        for (const e of all.filter((p) => swarms.has(p.id) && !rumours.has(p.id))) {
+          for (const stand of all) {
+            const [x, y] = spot(stand);
+            const half = 8 * scale;
+            const at = spot(e);
+            const [dx, dy] = stepAside(at, asked, stand === e ? null : { left: x - half, top: y - half, right: x + half, bottom: y + half }, [width, vh * scale]);
+            if (dx || dy) moved[id] += 1;
+            const now = [at[0] + dx, at[1] + dy];
+            expect(Math.min(Infinity, ...asked.map((q) => apart(q, now))), `${id} ${e.id} ${width}, ${stand.id}`).toBeGreaterThan(18.9);
+            expect(Math.hypot(dx, dy)).toBeLessThanOrEqual(28.1);
+          }
+        }
+      }
+    }
+  }
+  expect(TIGHT.length).toBeGreaterThan(1);
+  for (const { region } of TIGHT) expect(moved[region], region).toBeGreaterThan(0);
+});
+
+for (const { region, road, near } of TIGHT) {
+  for (const width of [320, 390]) {
+    test(`타운맵(${region} ${width}): 대량발생의 !가 곁의 ?를 가리지 않고, ?는 제자리에서 눌린다`, async ({ page }) => {
+      await open(page, { size: { width, height: 844 } });
+      await page.evaluate(async ([id, mapId]) => {
+        const { loadRegion } = await import('/v2/games/pokemon/engine/region.mjs');
+        const { renderTownMap } = await import('/v2/games/pokemon/ui/menus.mjs');
+        const db = await loadRegion(id);
+        const leads = [...new Map(db.world.leads.map((l) => [db.world.stageToMapId[l.stageId] || l.mapId, l]))]
+          .map(([at, l]) => ({ stageId: l.stageId, mapId: at, titleKo: l.titleKo, hintKo: l.hintKo, lockReasonKo: '', kind: l.kind, state: 'open' }));
+        const rs = { ...window.__pkDebug.getState().regions.sinnoh, stageId: null, currentFlyId: null };
+        window.asked = [];
+        document.querySelector('.game-host').append(renderTownMap(db, rs, { leads, swarm: { key: '16', mapId, here: false, textKo: '구구가 잔뜩 나타났다고 한다.' }, onLead: (at) => window.asked.push(at), onFly() {} }));
+      }, [region, road]);
+      const map = page.locator('.pk-tmap');
+      const swarm = map.locator('.pk-tmap-mark.is-swarm');
+      await expect(swarm).toBeVisible();
+      await expect.poll(() => swarm.evaluate((n) => n.style.transform)).toMatch(/^translate/);
+      const read = () => map.evaluate((root) => {
+        const mid = (n) => { const r = n.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+        const frame = root.querySelector('.pk-tmap-frame').getBoundingClientRect();
+        const [x, y] = mid(root.querySelector('.is-swarm'));
+        const rest = [...root.querySelectorAll('.pk-tmap-mark:not(.is-swarm)')];
+        return { swarm: [x, y], rest: rest.map(mid), still: rest.every((n) => !n.style.transform), inside: x - 8 >= frame.left && x + 8 <= frame.right && y - 8 >= frame.top && y + 8 <= frame.bottom };
+      });
+      const now = await read();
+      expect(Math.min(...now.rest.map((q) => apart(q, now.swarm)))).toBeGreaterThan(18.5);
+      expect([now.still, now.inside]).toEqual([true, true]);
+      if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/ptfly-marks-${region}-${width}.png` });
+      // The window grows with the map open: measured anew.
+      await page.setViewportSize({ width: width + 60, height: 844 });
+      await expect.poll(async () => { const { rest, swarm: at } = await read(); return Math.min(...rest.map((q) => apart(q, at))); }).toBeGreaterThan(18.5);
+      const mark = map.locator(`[data-pk-map-zone="${near}"] .pk-tmap-mark`);
+      await mark.click();
+      expect(await page.evaluate(() => window.asked)).toEqual([near]);
+    });
+  }
+}
