@@ -328,10 +328,10 @@ test('편의: 도로 타운맵의 회색 마을이 창의 잠긴 마을과 같�
   await expect(page.locator('.pk-tmap-zone.is-locked[data-pk-map-zone="CELADON_CITY"]')).toHaveCount(1);
   await expect(page.locator('.pk-tmap-zone.is-locked[data-pk-map-zone="CERULEAN_CITY"]')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  const guide = page.locator('[data-pk-guide-toggle]');
-  await expect(guide).toHaveAttribute('aria-checked', 'false');
+  const guide = page.locator('[data-pk-switch="guide"]');
+  await expect(guide).not.toBeChecked();
   await guide.click();
-  await expect(guide).toHaveAttribute('aria-checked', 'true');
+  await expect(guide).toBeChecked();
   expect((await now()).guideOn).toBe(true);
   await expectNoOverflow(page);
   expect(errors).toEqual([]);

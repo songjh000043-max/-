@@ -7,7 +7,7 @@ import {
 import { coinsOf, hasCoinCase, prizesOf } from '../engine/game_corner.mjs';
 import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
-import { buyMachine, machineCount, MACHINE_MAX, TM_PRICE } from '../engine/machines.mjs';
+import { buyMachine, TM_PRICE } from '../engine/machines.mjs';
 import { drawLottery, trainerNo } from '../engine/people.mjs';
 import { canPay, costTag, itemUseCost, needPointsKo } from '../engine/points.mjs';
 import { regionOf } from '../engine/region.mjs';
@@ -17,7 +17,7 @@ import {
   el, facilityPartyPicker, facilityShell, formatMoney, getItem, getSpecies, itemImg, makeImg, monName, monSprite, renderMoveLearnModal,
 } from './menus.mjs';
 import { getMoney, getPlayerGender, getPlayerName, isEggMon, isOpen } from './menu_kit.mjs';
-import { facGot, ptCoin, ptTabs, shopItemRow, shopPane } from './pt_fac.mjs';
+import { facGot, ptCoin, ptTabs, shopItemRow, shopMachineRow, shopPane, storeSearch } from './pt_fac.mjs';
 import { ptButton, ptCategory, ptMenu, ptType } from './pt_kit.mjs';
 import { discIcon } from './pt_bag.mjs';
 import { playLearn } from './pt_learn.mjs';
@@ -126,44 +126,36 @@ export function createTownServicesFeature(ctx) {
 
   /* ---------------- shops ---------------- */
 
-  /** Shelf of items and TMs, each at its own price. `once(slug)` = one of a kind, already gone. */
-  function shelf(shell, { items = [], tms = [], priceOf = (slug) => db.items[slug]?.buyPrice, single = false, max = null, buy, thanks = '' }) {
+  const inHand = (unit) => Math.floor(getMoney(ctx.rs()) / unit);
+
+  /** The rows of a shelf: items and TMs, each at its own price. */
+  const shelfRows = ({ items = [], tms = [], priceOf = (slug) => db.items[slug]?.buyPrice, max = null }) => [
+    ...items.filter((slug) => db.items[slug]).map((slug) => {
+      const unit = priceOf(slug);
+      return shopItemRow(ctx.rs(), getItem(db, slug), {
+        unit, max: () => Math.min(inHand(unit), 999 - heldOf(ctx.rs(), slug), max ? max(slug) : 999), data: { pkFacItem: slug }, btnData: { pkFacBuy: slug },
+      });
+    }),
+    ...tms.map((slug) => db.moves[slug.slice(3)]).filter(Boolean).map((move) => shopMachineRow(db, ctx.rs(), move)),
+  ];
+
+  /** What `산다` does. */
+  const sellTo = (shell, { buy, thanks = '' } = {}) => (entry, qty, total, done) => {
     const rs = ctx.rs();
-    const pane = shopPane({
-      label: '파는 물건',
-      empty: '지금은 파는 물건이 없어요.',
-      single,
-      onTrade: (entry, qty, total, done) => {
-        const res = entry.tm ? buyMachine(db, rs, entry.tm, qty) : buy ? buy(entry.key) : buyAt(db, rs, entry.key, qty, entry.unit);
-        shell.notice(res.ok ? `${withJosa(`${entry.name} ${qty}개`, '을', '를')} 샀어요.` : res.reason, !res.ok);
-        if (res.ok) {
-          saved();
-          shell.syncMoney();
-          if (thanks) shell.say(thanks);
-        }
-        done(res.ok);
-      },
-    });
-    const money = (unit) => Math.floor(getMoney(rs) / unit);
-    pane.set([
-      ...items.filter((slug) => db.items[slug]).map((slug) => {
-        const unit = priceOf(slug);
-        return shopItemRow(rs, getItem(db, slug), {
-          unit, max: () => Math.min(money(unit), 999 - heldOf(rs, slug), max ? max(slug) : 999), data: { pkFacItem: slug }, btnData: { pkFacBuy: slug },
-        });
-      }),
-      ...tms.filter((slug) => db.moves[slug.slice(3)]).map((slug) => {
-        const move = db.moves[slug.slice(3)];
-        return {
-          key: slug, tm: move.slug, icon: () => discIcon(move.type), name: move.nameKo, unit: TM_PRICE,
-          count: () => machineCount(rs, move.slug), max: () => Math.min(money(TM_PRICE), MACHINE_MAX - machineCount(rs, move.slug)),
-          badges: () => [ptType(db, move.type), ptCategory(move.category)],
-          meta: () => `위력 ${move.power || '-'} · 명중 ${move.accuracy ?? '-'} · PP ${move.pp ?? '-'}`,
-          text: String(move.descKo || '').split(' | ')[1] || '',
-          data: { pkTm: move.slug }, btnData: { pkBuyTm: move.slug },
-        };
-      }),
-    ]);
+    const res = entry.tm ? buyMachine(db, rs, entry.tm, qty) : buy ? buy(entry.key) : buyAt(db, rs, entry.key, qty, entry.unit);
+    shell.notice(res.ok ? `${withJosa(`${entry.name} ${qty}개`, '을', '를')} 샀어요.` : res.reason, !res.ok);
+    if (res.ok) {
+      saved();
+      shell.syncMoney();
+      if (thanks) shell.say(thanks);
+    }
+    done(res.ok);
+  };
+
+  /** A shelf with its detail window. `max(slug)` = how many of a thing may be had, `buy(slug)` = a way of buying of its own. */
+  function shelf(shell, { single = false, buy, thanks, ...stock }) {
+    const pane = shopPane({ label: '파는 물건', empty: '지금은 파는 물건이 없어요.', single, onTrade: sellTo(shell, { buy, thanks }) });
+    pane.set(shelfRows(stock));
     pane.node.classList.add('pk-fac-stock');
     return pane.node;
   }
@@ -184,9 +176,21 @@ export function createTownServicesFeature(ctx) {
     };
     const tabs = ptTabs('층', store.floors.map((f) => [f.id, f.id, { 'aria-label': `${f.id} ${f.labelKo}` }]), store.floors[floor].id, (id) => {
       floor = store.floors.findIndex((f) => f.id === id);
+      finder.clear();
       paint();
     }, { data: 'pkFloor', cls: 'pk-fac-floors' });
-    shell.show(tabs.node, pane);
+    const finder = storeSearch({
+      goods: () => store.floors.map((f) => [f.id, shelfRows(floorStock(data(), ctx.rs(), f))]),
+      tabs,
+      paneEl: pane,
+      say: shell.say,
+      onTrade: sellTo(shell),
+      onLeave: () => {
+        tabs.set(store.floors[floor].id);
+        paint();
+      },
+    });
+    shell.show(tabs.node, finder.node, pane);
     paint();
     shell.open();
   }

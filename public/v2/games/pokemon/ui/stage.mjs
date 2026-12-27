@@ -337,8 +337,17 @@ export function createStageUI(host, callbacks = {}) {
       onChange: (next) => callbacks.onToggleSpeed(next),
     })
     : null;
-  const headerToggles = speedSwitch || devCtl
-    ? el('div', { class: 'pk-header-toggles' }, [speedSwitch, devCtl])
+  const guideSwitch = callbacks.onToggleGuide
+    ? createPkSwitch({
+      label: '가이드',
+      variant: 'compact',
+      dataAttr: 'guide',
+      title: '켜면 다음에 할 일을 알려 주고 그 단추를 파랗게 칠해요',
+      onChange: () => slideGuide(() => callbacks.onToggleGuide()),
+    })
+    : null;
+  const headerToggles = speedSwitch || guideSwitch || devCtl
+    ? el('div', { class: 'pk-header-toggles' }, [speedSwitch, guideSwitch, devCtl])
     : null;
   const headerRight = el('div', { class: 'pk-header-right' }, [repelEl, boostEl, badgeEl, moneyEl, pointsBtn, headerToggles]);
   let headerDevMode = false;
@@ -366,45 +375,44 @@ export function createStageUI(host, callbacks = {}) {
     }),
   );
 
-  // The bar under the menu: what to do next. Opens the story log.
+  // The line between the menu and the picture: what to do next. Opens the story log. Its room is always kept: above the picture
+  // while it is on (`has-guide`), below the buttons while it is off, so the switch never changes a size (style.css, `--pk-guide-h`).
+  // Only while it is on are the buttons the story goes on with coloured (`is-guiding`).
   const goal = el('strong', { class: 'pk-journey-goal' });
-  // Its switch rolls it up under the line above, down to a small tab, and back. Only while it is on are the buttons the story
-  // goes on with coloured (`is-guiding`).
-  const guideMain = el('button', {
-    type: 'button', class: 'pk-journey-main', onClick: () => onOpenMenu('journey'),
-  }, [el('span', { class: 'pk-progress-label' }, ['다음 목표']), goal]);
-  const guideToggle = el('button', {
-    type: 'button', role: 'switch', class: 'pk-journey-toggle', dataset: { pkGuideToggle: '1' }, 'aria-label': '가이드',
-    title: '켜면 다음에 할 일을 알려 주고 그 단추를 파랗게 칠해요', onClick: () => foldGuide(() => callbacks.onToggleGuide?.()),
-  }, [el('span', { class: 'pk-journey-toggle-text' }, ['가이드']), el('i', { class: 'pk-journey-track', 'aria-hidden': 'true' })]);
-  const guide = el('div', { class: 'pk-progress-bar pk-journey', hidden: true }, [guideMain, guideToggle]);
-  /** `flip` folds or opens it at once; then it is seen to snap shut (the game follows, `queueFit`) or to drop open. */
-  let guideRun = null;
-  function foldGuide(flip) {
-    const box = () => {
-      const { width, height } = getComputedStyle(guideMain);
-      return { height: guide.offsetHeight, tab: guideToggle.offsetWidth, margin: getComputedStyle(guide).margin, words: `flex: 0 0 ${width}; height: ${height}; margin-right: -100px` };
-    };
-    guideRun?.cancel();
-    guideMain.style.cssText = '';
-    const from = box();
+  const guide = el('div', { class: 'pk-progress-bar pk-journey' }, [
+    el('button', { type: 'button', class: 'pk-journey-main', onClick: () => onOpenMenu('journey') }, [
+      el('span', { class: 'pk-progress-label' }, ['다음 목표']), goal,
+    ]),
+  ]);
+  let guideRuns = [];
+  /**
+   * `flip` changes the layout at once; the picture and the buttons then slide over from where they were seen, by `transform` alone.
+   * The line comes along on the upper edge of the picture, out from under the menu (`clip-path` hides what is still above its place).
+   */
+  function slideGuide(flip) {
+    const movers = [viewRow, controlsArea];
+    const topOf = (n) => n.getBoundingClientRect().top;
+    const seen = topOf(viewRow); // in the middle of a slide: where it is right now
+    for (const run of guideRuns) run.cancel();
+    const before = topOf(viewRow);
     flip();
-    const to = box();
-    if (from.height === to.height || isFastAnim() || typeof guide.animate !== 'function') return;
-    const off = guide.classList.contains('is-off');
-    const at = (b, folded) => ({ height: `${b.height}px`, margin: b.margin, clipPath: `inset(0 0 0 ${folded ? `calc(100% - ${b.tab}px)` : '0px'})` });
-    const [first, last] = [at(from, !off), at(to, off)];
-    // Shut: the words are pulled up first, then the line runs into its tab. Open: the other way round.
-    const middle = off ? { clipPath: first.clipPath, offset: 0.7 } : { clipPath: last.clipPath, offset: 0.35 };
+    const now = topOf(viewRow);
+    guideRuns = [];
+    guide.classList.remove('is-folding');
+    const room = Math.abs(now - before);
+    if (room < 1 || isFastAnim() || typeof guide.animate !== 'function') return;
+    const on = root.classList.contains('has-guide');
+    const timing = on ? { duration: 200, easing: 'cubic-bezier(.2, .9, .25, 1)' } : { duration: 160, easing: 'cubic-bezier(.3, 0, .15, 1)' };
+    const line = (up) => ({ transform: `translateY(${-up}px)`, clipPath: `inset(${up}px 0 0 0)` });
     guide.classList.add('is-folding');
-    guideMain.hidden = false;
-    guideMain.style.cssText = (off ? from : to).words; // the size it stands in: the wider tab must not wrap the words again
-    const run = guideRun = guide.animate([first, middle, last], { duration: off ? 210 : 230, easing: off ? 'cubic-bezier(.5, 0, .15, 1)' : 'cubic-bezier(.2, .9, .25, 1)' });
-    run.finished.catch(() => {}).then(() => {
-      if (guideRun !== run) return;
+    const runs = guideRuns = [
+      guide.animate(on ? [line(now - seen), line(0)] : [line(room - (seen - now)), line(room)], timing),
+      ...movers.map((n) => n.animate([{ transform: `translateY(${seen - now}px)` }, { transform: 'translateY(0)' }], timing)),
+    ];
+    Promise.all(runs.map((run) => run.finished)).catch(() => {}).then(() => {
+      if (guideRuns !== runs) return;
+      guideRuns = [];
       guide.classList.remove('is-folding');
-      guideMain.style.cssText = '';
-      guideMain.hidden = guide.classList.contains('is-off');
     });
   }
 
@@ -978,7 +986,8 @@ export function createStageUI(host, callbacks = {}) {
     roadResizeObserver.observe(controlsSlot);
     // A narrower card can wrap the line onto one more row: fit again with the taller box.
     roadResizeObserver.observe(dialogueBox);
-    roadResizeObserver.observe(guide);
+    // A pill more or less can break the header once more. (The guide line never changes its height.)
+    roadResizeObserver.observe(headerBar);
     if (siteToast) roadResizeObserver.observe(siteToast);
   }
   globalThis.addEventListener?.('resize', queueFit);
@@ -1758,14 +1767,11 @@ export function createStageUI(host, callbacks = {}) {
 
   function updateHeader(info = {}) {
     if (info.guide !== undefined) {
-      const off = info.guideOn !== true;
-      root.classList.toggle('is-guiding', !off);
-      guide.hidden = !info.guide;
-      guide.classList.toggle('is-off', off);
-      guideMain.hidden = off && !guide.classList.contains('is-folding'); // still on its way up
+      const on = info.guideOn === true;
+      root.classList.toggle('is-guiding', on);
+      root.classList.toggle('has-guide', on && Boolean(info.guide));
       goal.textContent = info.guide;
-      guideToggle.setAttribute('aria-checked', String(!off));
-      queueFit();
+      guideSwitch?.setChecked(on);
     }
     if (info.regionName !== undefined) {
       regionPill.textContent = info.regionName || regionOf().nameKo;

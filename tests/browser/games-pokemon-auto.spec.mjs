@@ -304,7 +304,7 @@ for (const size of SIZES) {
     const guide = page.getByRole('switch', { name: '가이드' });
     const plates = page.locator('.pk-controls-slot .pk-btn:not([aria-disabled="true"]):not(:disabled)');
     const colours = () => plates.evaluateAll((all) => [...new Set(all.map((n) => getComputedStyle(n).backgroundColor))]);
-    await expect(guide).toHaveAttribute('aria-checked', 'false');
+    await expect(guide).not.toBeChecked();
     await expect(page.locator('.pk-journey-goal')).toBeHidden();
     expect(await plates.count()).toBeGreaterThan(3);
     expect(await colours()).toHaveLength(1);
@@ -313,7 +313,7 @@ for (const size of SIZES) {
     expect(await page.locator('[data-pk-gate]').evaluateAll((all) => all.map((n) => n.getAttribute('aria-label')).join())).not.toContain('목적지');
     await shot('guide-off');
     await guide.click();
-    await expect(guide).toHaveAttribute('aria-checked', 'true');
+    await expect(guide).toBeChecked();
     await expect(page.locator('.pk-journey-goal')).toBeVisible();
     await expect(page.locator('.pk-gate-btn.is-story-next')).toHaveCount(1);
     expect(await page.locator('.pk-gate-btn.is-story-next').evaluate((n) => getComputedStyle(n).backgroundColor)).toBe(BLUE);

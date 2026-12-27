@@ -1165,8 +1165,11 @@ export async function mount(host, api) {
     };
   }
 
+  let repaintControls = null; // the board on screen once more, and nothing else
   /** `playing`: lines run by themselves, so the `다음 ▶` plate lies over the buttons until the next panel is drawn. */
   function renderControlsForCurrent(mode, { playing = mode === 'battle' && busy, ...extra } = {}) {
+    const asked = { playing, ...extra };
+    repaintControls = () => renderControlsForCurrent(mode, asked);
     const rs = getRegionState();
     const summary = getStageProgressSummary(db, rs);
     const stage = summary.stage;
@@ -3587,7 +3590,8 @@ export async function mount(host, api) {
       delete rs.guideHidden; // the fold of older saves
       updateHeader();
       saveBehind();
-      if (!busy && !modalOpen && !(rs.activeBattle && !rs.activeBattle.outcome)) renderCurrentView({ instant: true });
+      // Only a way out is drawn differently with the guide on: the picture and the line being said stay as they are.
+      if (!busy && !modalOpen && stageUI.controlsSlot.querySelector('.pk-gate-btn')) repaintControls?.();
     },
     onDialogueAdvance: () => { handleDialogueAdvance(); },
   });

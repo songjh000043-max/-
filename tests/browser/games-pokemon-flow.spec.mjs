@@ -154,12 +154,13 @@ test('한 줄 배치: 메뉴·가이드·그림·버튼의 너비가 같고, 낮
   expect(errors).toEqual([]);
 });
 
-for (const size of [{ width: 1100, height: 505 }, { width: 366, height: 440 }]) {
+// 366×440 has just enough room for a picture above its smallest.
+for (const { lowest = true, ...size } of [{ width: 1100, height: 505 }, { width: 366, height: 440, lowest: false }, { width: 366, height: 438 }]) {
   test(`${size.width}×${size.height} 가장 낮은 창: 그림이 더 작아지지 않는 대신 단추가 잘리지 않는다`, async ({ page }) => {
     const errors = await open(page, { size, at: 'ch03_route_204', rs: { guideOn: true, repelRemaining: 12, repelActiveType: 'super-repel' } });
     await expect.poll(() => onRoad(page)).toBe(true);
     const hidden = () => page.locator('.pk-controls-slot').evaluate((n) => n.scrollHeight - n.clientHeight);
-    await expect(page.locator('.pk-root')).toHaveClass(/is-lowest/);
+    if (lowest) await expect(page.locator('.pk-root')).toHaveClass(/is-lowest/);
     await expect(page.locator('.pk-spray-switch small')).toHaveText('12명 동안');
     expect(await page.locator('.pk-spray-switch small').evaluate((n) => n.getBoundingClientRect().height)).toBeLessThan(24); // one line, not one letter per line
     expect(await hidden(), '길').toBeLessThanOrEqual(6);

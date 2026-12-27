@@ -322,13 +322,13 @@ test('작은 화면에서 가이드를 켜도 꺼도 빠른 버튼 7개의 가�
   await openGame(page);
   await setScreen(page, 'town');
   await hideToast(page);
-  const toggle = page.locator('[data-pk-guide-toggle]');
+  const toggle = page.locator('[data-pk-switch="guide"]');
   const guide = page.locator('.pk-journey');
   for (const [width, height] of [[320, 640], [402, 706]]) {
     await page.setViewportSize({ width, height });
     for (const on of [false, true]) {
-      if ((await toggle.getAttribute('aria-checked') === 'true') !== on) await toggle.click();
-      await expect(toggle).toHaveAttribute('aria-checked', String(on));
+      if (await toggle.isChecked() !== on) await toggle.click();
+      await expect(toggle).toBeChecked({ checked: on });
       await expect(guide).not.toHaveClass(/is-folding/);
       await settle(page);
       const hits = await page.locator('.pk-quick-btn').evaluateAll((buttons) => buttons.map((b) => {

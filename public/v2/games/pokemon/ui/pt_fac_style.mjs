@@ -152,6 +152,17 @@ ${X} .pk-shopx-sum { font-size: 15px; font-weight: 700; white-space: nowrap; fon
 ${X} .pk-shopx-sum.is-short { color: #b03040; }
 ${X} .pk-shopx-go > .pk-pt-btn { min-width: 72px; }
 
+/* The search of a department store takes no row of its own: it stands right of the floor tabs, on a phone left of the money (the box is pulled up
+   beside it). It stays in sight, and the list and the window below keep their size however much is found. */
+${X} .pk-fac-content:has(> .pk-fx-find) { flex-flow: row wrap; align-items: center; }
+${X} .pk-fac-content:has(> .pk-fx-find) > :not(.pk-fac-floors, .pk-fx-find) { flex: 0 0 100%; }
+${X} .pk-fac-content > .pk-fac-floors { flex: none; }
+${X} .pk-fx-find { position: sticky; top: -8px; z-index: 2; flex: 1 1 180px; min-width: 0; margin: -4px 0; padding: 4px 0; background: #414152; }
+${X} .pk-fx-find > .pk-input { width: 100%; }
+${X} .pk-shopx-floor { flex: none; padding: 2px 5px; border: 1px solid #5a5a6b; background: #e4ecf0; color: #283038; font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+${X} .pk-fx-found > .pk-shopx-list { height: min(42dvh, 296px); }
+${X} .pk-fx-found > .pk-shopx-detail:empty { display: grid; visibility: hidden; }
+
 /* Search and filters above a list of TMs */
 ${X} .pk-tm-pocket { gap: 8px; }
 ${X} .pk-tm-tools { ${FRAME} gap: 4px; padding: 8px; }
@@ -222,6 +233,11 @@ ${X} .pk-fx-wide { width: 100%; }
   ${X} .pk-shopx-pay .pk-qty-input { flex: 1 1 0; }
   ${X} .pk-shopx-go { justify-content: space-between; }
   ${X} .pk-shopx-list { max-height: min(26dvh, 184px); }
+  ${X} .pk-fx-found > .pk-shopx-list { height: min(26dvh, 184px); }
+  ${X} .pk-fx-top:has(+ .pk-fac-content > .pk-fx-find) > .pk-fx-npc { height: 62px; } /* clear above the head */
+  ${X} .pk-fx-top:has(+ .pk-fac-content > .pk-fx-find) > .pk-fx-wallet { position: relative; z-index: 3; align-items: center; height: 40px; }
+  ${X} .pk-fac-content > .pk-fx-find { order: -1; flex: 0 0 calc(100% - 118px); margin: -56px 0 -4px; }
+  ${X} .pk-fac-content > .pk-fx-find::before { content: ""; position: absolute; z-index: -1; inset: 0 -118px 0 0; background: inherit; }
   ${X} .pk-fx-moves { grid-template-columns: minmax(0, 1fr); }
   ${X} .pk-fx-hint { right: 10px; left: 62px; font-size: 13px; }
   ${X} .pk-shopx-price { min-width: 56px; }
@@ -238,7 +254,7 @@ ${X} .pk-fx-wide { width: 100%; }
 @container pk-modal (max-width: 340px) {
   ${X} .pk-fx-hint { right: 7px; bottom: 5px; left: 44px; font-size: 12px; line-height: 1.1; letter-spacing: -0.4px; }
   ${X} :is(.pk-pt-tab, .pk-tab) { padding: 0 8px; font-size: 13px; }
-  ${X} .pk-fac-floors { align-self: stretch; }
+  ${X} .pk-fac-floors, ${X} .pk-fac-content > .pk-fac-floors { flex: 0 0 100%; align-self: stretch; }
   ${X} .pk-fac-floors > .pk-pt-tab { flex: 1 1 0; min-width: 0; padding: 0; }
   /* As wide as the slots of the party screen. */
   ${X} > .pk-modal-body .pk-fx-party { margin-inline: -8px; }
