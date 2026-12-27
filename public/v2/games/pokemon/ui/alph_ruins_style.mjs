@@ -9,10 +9,12 @@ ${X} .pk-alph-stack { display: grid; gap: 10px; min-width: 0; }
 ${X} .pk-alph-rooms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 ${X} .pk-alph-room { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 2px 10px; min-height: 64px; padding: 8px; border: 2px solid #acbdc5; border-radius: 0; background: #fff; color: #283038; font: inherit; text-align: left; cursor: pointer; }
 ${X} .pk-alph-room:hover:not(:disabled), ${X} .pk-alph-room:focus-visible { border-color: #d08020; background: #fff6df; }
-${X} .pk-alph-room:disabled { cursor: default; opacity: .65; }
+${X} .pk-alph-room:disabled { cursor: default; opacity: 1; background: #e4ecf0; color: #5f6b73; }
 ${X} .pk-alph-room img { grid-row: span 2; width: 48px; height: 48px; object-fit: contain; image-rendering: pixelated; }
 ${X} .pk-alph-room strong { font-size: 14px; }
 ${X} .pk-alph-room small { color: #5b6670; font-size: 12px; line-height: 1.35; word-break: keep-all; }
+${X} .pk-alph-room:disabled small { color: inherit; }
+${X} .pk-alph-room:disabled img { opacity: .5; }
 ${X} .pk-alph-wall { display: grid; place-content: center; margin: 0 auto; padding: 10px; border: 2px solid #3c2a14; background: #7a5a2c; }
 ${X} .pk-alph-board { display: grid; grid-template-columns: repeat(6, var(--cell)); grid-auto-rows: var(--cell); background: #57401f; touch-action: manipulation; }
 ${X} .pk-alph-cell { position: relative; min-width: 0; padding: 0; border: 0; box-shadow: inset 0 0 0 1px #6d5229; background: #4a3618; }

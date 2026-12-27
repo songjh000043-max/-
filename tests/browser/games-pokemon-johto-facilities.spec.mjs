@@ -328,6 +328,7 @@ test('금빛시티: 백화점·지하통로·경품·퀴즈·이름 감정사', 
   await page.locator('[data-pk-path-shop="bargain"]').click();
   await page.locator('[data-pk-fac-buy="nugget"]').click();
   await expect(page.locator('[data-pk-fac-buy="nugget"]')).toBeDisabled();
+  await expect(page.locator('.pk-shopx-sum')).toHaveText('오늘은 이미 샀어요');
   expect(await region(page)).toMatchObject({ money: 48000 - 500 - 9000, bag: { nugget: 1 } });
   await page.locator('[data-pk-close]').click();
 

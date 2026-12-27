@@ -10,6 +10,7 @@ import { setClockHour } from '../../public/v2/games/pokemon/engine/clock.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { speedHoldReason } from '../../public/v2/games/pokemon/engine/speed.mjs';
+import { nearestTo } from '../../public/v2/games/pokemon/ui/radar.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
 
 /** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
@@ -278,6 +279,53 @@ test('화면: 포켓트레로 풀숲을 골라 싸우고, 이기면 풀숲이 �
   await expect(page.locator('[data-pk-facility="radar"], [data-pk-hub-holds~="radar"]')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('누른 자리에서 가장 가까운 풀숲 하나만 고르고, 멀면 아무것도 고르지 않는다', () => {
+  const box = (id, left, top, width = 32) => ({ id, getBoundingClientRect: () => ({ left, top, width, height: width }) });
+  const pair = [box('a', 0, 0), box('b', 32, 0)];
+  const at = (clientX, clientY, reach = 24) => nearestTo(pair, { clientX, clientY }, reach)?.id ?? null;
+  expect([at(16, 16), at(31, 16), at(33, 16), at(28, 2)]).toEqual(['a', 'a', 'b', 'a']);
+  expect([at(16, 40), at(16, 41), at(90, 16)]).toEqual(['a', null, null]);
+  expect(nearestTo([], { clientX: 0, clientY: 0 }, 24)).toBeNull();
+});
+
+for (const [height, over] of [[844, 6], [600, 8]]) {
+  test(`화면(높이 ${height}): 풀숲을 누르는 칸은 네 모서리까지 듣는다`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height });
+    const patches = [[2, 4], [3, 4], [6, 2], [7, 7]].map(([x, y]) => ({ x, y, hard: false, go: true, shiny: false }));
+    await mountGame(page, save('ch03_route_204', { radar: { stageId: 'ch03_route_204', spot: 'main', key: '396', level: 6, count: 3, hard: false, patches } }));
+    await openPlace(page, 'radar');
+    const r = await page.locator('[data-pk-patch="2"]').boundingBox();
+    expect(r.height).toBe(r.width); // one tile, not as high as the buttons of the site
+    await page.evaluate(() => {
+      window.__pressed = [];
+      for (const node of document.querySelectorAll('.pk-radar-patch')) node.addEventListener('click', (ev) => { ev.stopImmediatePropagation(); window.__pressed.push(node.dataset.pkPatch); }, true);
+    });
+    const out = over - 1;
+    for (const x of [r.x - out, r.x + r.width + out]) for (const y of [r.y - out, r.y + r.height + out]) await page.mouse.click(x, y);
+    expect(await page.evaluate(() => window.__pressed)).toEqual(['2', '2', '2', '2']);
+  });
+}
+
+for (const [height, size] of [[844, 32], [600, 24]]) {
+  test(`화면(높이 ${height}): 붙어 있는 풀숲의 가장자리를 눌러도 보이는 그 풀숲으로 들어간다`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height });
+    // The later patch is drawn over the earlier one and reaches into it.
+    const patches = [[2, 4], [3, 4], [6, 2], [7, 7]].map(([x, y]) => ({ x, y, hard: false, go: true, shiny: false }));
+    await mountGame(page, save('ch03_route_204', { radar: { stageId: 'ch03_route_204', spot: 'main', key: '396', level: 6, count: 3, hard: false, patches } }));
+    await openPlace(page, 'radar');
+    const first = page.locator('[data-pk-patch="0"]');
+    const r = await first.boundingBox();
+    expect(Math.round(r.width)).toBe(size);
+    await page.evaluate(() => {
+      window.__pressed = [];
+      document.querySelector('.pk-radar-field').addEventListener('click', (ev) => window.__pressed.push(ev.target.dataset.pkPatch));
+    });
+    await page.mouse.click(r.x + r.width - 2, r.y + r.height / 2);
+    expect(await page.evaluate(() => window.__pressed)).toEqual(['0']);
+    await expect.poll(async () => (await state(page)).activeBattle?.special?.kind).toBe('radar');
+  });
+}
 
 test('화면: 연쇄가 몇 마리인지, 언제 왜 끊어졌는지 보인다', async ({ page }) => {
   const errors = [];

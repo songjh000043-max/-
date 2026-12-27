@@ -225,6 +225,59 @@ test('주머니와 찾은 결과에 같이 듣고, 찾는 말과 고른 도구�
   expect(errors).toEqual([]);
 });
 
+test('기술머신 주머니: 전체에서 찾고 정렬한 뒤 돌아와도 모두 있고, 순서가 단추와 같다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await open(page, { 'tm-earthquake': 1, 'tm-dig': 1, 'tm-giga-drain': 1 });
+  const { bag, names, find, sort, tab, openBag } = parts(page);
+  const machines = (...slugs) => slugs.map((slug) => moves[slug].nameKo);
+  const count = bag.locator('.pk-tm-pocket .pk-row-between > .pk-muted');
+  await openBag();
+  await tab('tms').click();
+  await expect(names).toHaveText(machines('giga-drain', 'dig', 'earthquake'));
+  // The search shows the same rows: they come back.
+  await tab('all').click();
+  await find.fill(moves.earthquake.nameKo);
+  await expect(names).toHaveText(machines('earthquake'));
+  await tab('tms').click();
+  await expect(names).toHaveText(machines('giga-drain', 'dig', 'earthquake'));
+  await expect(count).toHaveText('3 / 3종');
+  // Sorted in another pocket.
+  await tab('all').click();
+  await sort('name').click();
+  await tab('tms').click();
+  await expect(sort('name')).toHaveAttribute('aria-pressed', 'true');
+  await expect(names).toHaveText(byName(machines('earthquake', 'dig', 'giga-drain')));
+  await shot(page, 'tms-return');
+  // Its own search words are still there.
+  await bag.locator('[data-pk-tm-search]').fill(moves.dig.nameKo);
+  await tab('all').click();
+  await tab('tms').click();
+  await expect(bag.locator('[data-pk-tm-search]')).toHaveValue(moves.dig.nameKo);
+  await expect(names).toHaveText(machines('dig'));
+  expect(errors).toEqual([]);
+});
+
+for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
+  test(`${width}×${height}: 아무것도 누르지 않고 정렬하면 첫 줄이 골라지고 맨 위가 보인다`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const many = Object.keys(items).filter((slug) => ['medicine', 'held', 'berries'].includes(items[slug].pocket)).slice(0, 60);
+    const errors = await open(page, Object.fromEntries(many.map((slug) => [slug, 2])));
+    const { bag, names, sort, tab, openBag } = parts(page);
+    await openBag();
+    await tab('all').click();
+    for (const id of ['name', 'new']) {
+      await sort(id).click();
+      await expect(bag.locator('.pk-bagx-row').first()).toHaveClass(/is-peek/);
+      await expect(names.first()).toBeInViewport({ ratio: 1 });
+      await expect(sort(id)).toBeInViewport({ ratio: 1 });
+      expect(await bag.locator('.pk-bagx-list').evaluate((n) => n.scrollTop)).toBe(0);
+      await expect(bag.locator('.pk-bagx-detail-head strong')).toHaveText(await names.first().textContent());
+    }
+    await shot(page, `newest-${width}`);
+    expect(errors).toEqual([]);
+  });
+}
+
 test('백화점의 기술머신 층에는 정렬 단추가 없고, 개발자 가방은 두 순서 모두 열린다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const errors = await open(page, { potion: 1 });

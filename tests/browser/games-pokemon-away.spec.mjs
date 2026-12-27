@@ -261,6 +261,30 @@ test('배틀서처: 신호를 보내는 중에 다녀오면 돌아온 뒤 대답
   expect(g.errors).toEqual([]);
 });
 
+for (const [name, place, bar, total, rs] of [
+  ['포켓트레', 'radar', '.pk-radar-again > i', 4000, champion],
+  ['배틀서처', 'vs-seeker', '.pk-seek-again > i', 8000, seekerRoad],
+]) {
+  test(`충전 막대(${name}): 다녀와도 흐른 시간만큼 차 있다`, async ({ page }) => {
+    const g = await open(page, true);
+    await g.show(rs());
+    await openPlace(page, place);
+    const filled = () => page.evaluate((s) => {
+      const node = window.gameHost.querySelector(s);
+      return { time: node.getAnimations()[0]?.currentTime ?? null, share: new DOMMatrix(getComputedStyle(node).transform).a };
+    }, bar);
+    await expect.poll(async () => (await filled()).time).toBeGreaterThan(0);
+    const before = await filled();
+    await g.leave();
+    await page.waitForTimeout(1500);
+    await g.back();
+    const after = await filled();
+    expect(after.time - before.time).toBeGreaterThanOrEqual(1450);
+    expect(Math.abs(after.share - after.time / total)).toBeLessThan(0.05);
+    expect(g.errors).toEqual([]);
+  });
+}
+
 /** Each way of leaving with a window that waits for the game to come back. */
 const WAITING = {
   낚시: async (page, g) => {
@@ -305,8 +329,9 @@ test('포켓트레: 걷는 중에 다녀온 직후 `다시 찾기`를 눌러도 
   await expect.poll(() => g.has('[data-pk-radar="again"]:not(:disabled)')).toBe(true); // charged meanwhile
   const patches = async () => (await g.region()).radar.patches;
   const before = await patches();
-  await page.evaluate(() => { window.back(); document.querySelector('[data-pk-radar="again"]').click(); });
-  expect(await patches()).toEqual(before);
+  // Read in the same moment: a quarter of a second later the walk goes on, and its battle takes the patches away.
+  const after = await page.evaluate(() => { window.back(); document.querySelector('[data-pk-radar="again"]').click(); return window.__pkDebug.getState().regions.sinnoh.radar.patches; });
+  expect(after).toEqual(before);
   await g.battle('radar');
   expect(g.errors).toEqual([]);
 });

@@ -1,4 +1,4 @@
-import { regionOf } from '../engine/region.mjs';
+import { readJson, regionOf } from '../engine/region.mjs';
 
 const ASSETS_BASE = new URL('../assets/', import.meta.url).href;
 
@@ -216,9 +216,7 @@ export function loadSpriteMetrics() {
   if (spriteMetricsPromise) return spriteMetricsPromise;
   spriteMetricsPromise = (async () => {
     try {
-      const res = await fetch(new URL('../data/sprite_metrics.json', import.meta.url).href);
-      if (!res.ok) throw new Error(String(res.status));
-      spriteMetrics = await res.json();
+      spriteMetrics = await readJson(new URL('../data/sprite_metrics.json', import.meta.url).href);
     } catch {
       spriteMetrics = null;
       spriteMetricsPromise = null; // allow a retry on the next mount

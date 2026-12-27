@@ -160,7 +160,7 @@ export const PT_KIT_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-ptp-menu:not(:has(.pk-ptp-cmd:hover, .pk-ptp-cmd:focus-visible)) > :is(.pk-ptp-cmd:first-child, .pk-ptp-ask + .pk-ptp-cmd)::before,
 .game-host[data-game="pokemon"] .pk-ptp-cmd:focus-visible::before { opacity: 1; }
 .game-host[data-game="pokemon"] .pk-ptp-cmd:focus-visible { outline: none; }
-.game-host[data-game="pokemon"] .pk-ptp-cmd:disabled { color: #737b7b; text-shadow: none; cursor: default; }
+.game-host[data-game="pokemon"] .pk-ptp-cmd:disabled { opacity: 1; color: #5f6b73; text-shadow: none; cursor: default; }
 @media (hover: hover) { .game-host[data-game="pokemon"] .pk-ptp-cmd:hover:not(:disabled)::before { opacity: 1; } }
 
 .game-host[data-game="pokemon"] .pk-ptp-menu.pk-pt-float { position: absolute; z-index: 12; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #4a627b #dee6ea; }
