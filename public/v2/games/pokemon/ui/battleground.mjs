@@ -5,6 +5,7 @@ import { SPHERE_COLORS, SPHERE_NAMES, sphereTotal } from '../engine/underground.
 import { keepScroll } from './battle_controls.mjs';
 import { tutorPanel } from './frontier.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { readJson } from '../engine/region.mjs';
 import { getTownForStage } from '../engine/story.mjs';
 import { createNotice, el, facilityPartyPicker, facilityShell, formatMoney, getTypeKo, makeImg, monName, renderMoveLearnModal } from './menus.mjs';
 import { facModal } from './pt_fac.mjs';
@@ -82,10 +83,7 @@ export function createBattlegroundFeature(ctx) {
 
   function loadData() {
     if (!loading) {
-      loading = fetch(new URL('../data/battleground.json', import.meta.url).href).then((res) => {
-        if (!res.ok) throw new Error(String(res.status));
-        return res.json();
-      }).then((json) => { data = json; }).catch((err) => { loading = null; throw err; });
+      loading = readJson(new URL('../data/battleground.json', import.meta.url).href).then((json) => { data = json; }).catch((err) => { loading = null; throw err; });
     }
     return loading;
   }

@@ -13,7 +13,7 @@ import { shinyRolls } from './charms.mjs';
 import { DAY_PARTS, dayPartIndex, timedScene } from './clock.mjs';
 import { createMon, giveWildItem } from './pokemon.mjs';
 import { withJosa } from './josa.mjs';
-import { configOf, dexOrderOf, hasFeature, hasHM, regionOf } from './region.mjs';
+import { configOf, dexOrderOf, hasFeature, hasHM, readJson, regionOf } from './region.mjs';
 import { FIRST } from './migrate.mjs';
 import { catchMon, seeMon } from './looks.mjs';
 import { boxedLine, brokeFreeLine, storeCaughtMon } from './battle.mjs';
@@ -464,10 +464,7 @@ export function loadSafariAreas(db) {
   const have = safariAreas(db);
   if (have || !hasSafariAreas(db)) return Promise.resolve(have);
   if (!loads.has(id)) {
-    loads.set(id, fetch(new URL(`../data/${configOf(db).safari?.zonesFile || `${id}_safari.json`}`, import.meta.url).href).then(async (res) => {
-      if (!res.ok) throw new Error(`데이터를 불러오지 못했어요: ${id}_safari.json`);
-      return useSafariAreas(db, await res.json());
-    }).finally(() => loads.delete(id)));
+    loads.set(id, readJson(new URL(`../data/${configOf(db).safari?.zonesFile || `${id}_safari.json`}`, import.meta.url).href).then((data) => useSafariAreas(db, data)).finally(() => loads.delete(id)));
   }
   return loads.get(id);
 }
