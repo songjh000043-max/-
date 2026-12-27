@@ -665,6 +665,57 @@ test('잠듦은 1~3턴을 온전히 자고, 맹독은 1/16부터 늘며 교체�
   expect(Math.round(((hp - f.a.hp) * 16) / f.a.maxHp)).toBe(1);
 });
 
+test('와이드가드는 여럿을 노리는 기술을, 패스트가드는 먼저 나오는 기술을 막는다', () => {
+  const quiet = (mine, foe) => {
+    const f = fight(mine, [foe], { foeKey: '143' });
+    const said = f.move(0).said;
+    return [f.a.hp === f.a.maxHp && Object.values(f.p.stages).every((v) => v === 0), said.includes('막아냈다')];
+  };
+  expect(quiet(['wide-guard'], 'heat-wave')).toEqual([true, true]);
+  expect(quiet(['wide-guard'], 'growl')).toEqual([true, true]);
+  expect(quiet(['quick-guard'], 'growl')).toEqual([false, false]);
+  expect(quiet(['quick-guard'], 'extreme-speed')).toEqual([true, true]);
+  expect(quiet(['wide-guard'], 'extreme-speed')).toEqual([false, false]);
+  // One turn only, never failing, but the next Protect is harder.
+  const f = fight(['wide-guard', 'splash'], ['growl']);
+  for (let i = 0; i < 4; i += 1) f.move(0);
+  expect([f.p.stages.atk, f.p.volatile.protectStreak]).toEqual([0, 4]);
+  f.move(1);
+  expect(f.p.stages.atk).toBe(-1);
+});
+
+test('집단구타는 때리는 포켓몬마다 자기 공격으로, 쓴 포켓몬은 상태 이상이어도 때린다', () => {
+  const f = fight(['beat-up'], ['splash'], { key: '129', bench: true });
+  const base = (mon) => 5 + Math.floor(db.pokedex.species[mon.key].baseStats.atk / 10);
+  expect(base(f.p.team[1])).toBeGreaterThan(base(f.a));
+  f.a.status = 'psn';
+  const hits = f.move(0).events.filter((e) => e.type === 'damage' && e.side === 'enemy');
+  expect(hits).toHaveLength(2);
+  const at = (member) => computeDamage(db, f.b, 'player', { ...db.moves['beat-up'], member: member.key }, { fixedRandom: 1 }).damage;
+  expect(at(f.a)).toBe(computeDamage(db, f.b, 'player', { ...db.moves['beat-up'], slug: 'bite', power: base(f.a) }, { fixedRandom: 1 }).damage);
+  expect(at(f.p.team[1])).toBeGreaterThan(at(f.a));
+});
+
+test('신비의부적은 독압정도 막고, 대타출동 뒤의 포켓몬은 안개제거에 회피율이 떨어지지 않는다', () => {
+  const enter = (safeguard) => {
+    const f = fight(['splash'], ['splash'], { bench: true, trainer: true });
+    f.p.team[1].ability = null;
+    f.p.hazards.toxicSpikes = 1;
+    f.p.screens.safeguard = safeguard;
+    f.act({ type: 'switch', partyIdx: 1 });
+    return f.p.team[1].status ?? null;
+  };
+  expect([enter(0), enter(5)]).toEqual(['psn', null]);
+  const f = fight(['splash'], ['defog']);
+  f.p.volatile.substituteHp = 40;
+  f.p.hazards.spikes = 2;
+  f.move(0);
+  expect([f.p.stages.eva, f.p.hazards.spikes]).toEqual([0, 0]);
+  f.p.volatile.substituteHp = 0;
+  f.move(0);
+  expect(f.p.stages.eva).toBe(-1);
+});
+
 test('묶은 상대가 물러나거나 쓰러지면 조이기와 도망 금지가 풀린다', () => {
   for (const hold of [{ bound: 5, boundKo: '김밥말이' }, { cantEscape: true }]) {
     const f = fight(['tackle'], ['splash'], { bench: true, trainer: true, foes: [make('143', ['splash'])] });

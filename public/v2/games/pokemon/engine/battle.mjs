@@ -1162,7 +1162,7 @@ function resolveMovePower(db, battle, attSideName, move) {
       p = attacker.heldItem ? db.items?.[attacker.heldItem]?.numbers?.fling_power ?? 30 : 0;
       break;
     case 'beat-up':
-      p = 10 + Math.floor((getSpecies(db, attacker.key)?.baseStats?.atk || 50) / 10);
+      p = 5 + Math.floor((getSpecies(db, move.member || attacker.key)?.baseStats?.atk || 50) / 10); // each hit is another party member's
       break;
     default:
       break;
@@ -1726,9 +1726,14 @@ const SELF_KO_MOVES = new Set(['self-destruct', 'explosion', 'misty-explosion'])
 const FIRST_TURN_MOVES = new Set(['fake-out', 'first-impression']);
 /** Doubles-only support moves: they do nothing in a single battle. */
 const DOUBLES_ONLY_MOVES = new Set([
-  'helping-hand', 'follow-me', 'rage-powder', 'wide-guard', 'quick-guard', 'ally-switch', 'after-you',
+  'helping-hand', 'follow-me', 'rage-powder', 'ally-switch', 'after-you',
   'quash', 'aromatic-mist', 'spotlight', 'crafty-shield', 'mat-block', 'coaching', 'dragon-cheer', 'decorate',
 ]);
+/** Guards for a whole side: against moves that spread, and against moves that jump the queue. They count towards Protect's streak but never fail for it. */
+const SIDE_GUARDS = { 'wide-guard': 'wide', 'quick-guard': 'quick' };
+const guardStops = (db, battle, attSideName, move, guard) => (guard === 'wide'
+  ? ['allAdjacent', 'allAdjacentFoes'].includes(move.target)
+  : guard === 'quick' && movePriority(db, battle, attSideName, move.slug) > 0);
 /** Stronger on their own terrain, for a user on the ground. */
 const TERRAIN_POWER = { 'expanding-force': 'psychic', 'misty-explosion': 'misty' };
 /** Extra effect only on a target whose stat went up this turn. */
@@ -1891,7 +1896,7 @@ function applyEntryHazards(db, battle, sideName, events) {
     if (monTypes(db, battle, sideName).includes('poison')) {
       hz.toxicSpikes = 0;
       pushEvent(events, battle, { type: 'text', side: sideName, text: `${sideKo(sideName)} 발밑의 독압정이 사라졌다!` });
-    } else {
+    } else if (!(side.screens?.safeguard > 0)) { // no one is attacking here, so Infiltrator has no say
       applyStatus(db, battle, sideName, hz.toxicSpikes >= 2 ? 'tox' : 'psn', events, '독압정');
     }
   }
@@ -2556,7 +2561,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events, callOpts = 
     case 'defog': {
       if (vsFoe()) return true;
       if (battle.terrain) setTerrain(battle, null, events);
-      applyStatStage(battle, defSideName, 'eva', -1, events, true);
+      if (!(defSide.volatile.substituteHp > 0) || attacker.ability === 'infiltrator') applyStatStage(battle, defSideName, 'eva', -1, events, true);
       for (const sn of ['player', 'enemy']) {
         getSide(battle, sn).hazards = { stealthRock: false, spikes: 0, toxicSpikes: 0, stickyWeb: false };
       }
@@ -3007,6 +3012,12 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
     }
     return;
   }
+  if (SIDE_GUARDS[move.slug]) {
+    attSide.volatile.guard = SIDE_GUARDS[move.slug];
+    attSide.volatile.protectStreak = (attSide.volatile.protectStreak || 0) + 1;
+    pushEvent(events, battle, { type: 'text', side: attSideName, text: `${withJosa(move.nameKo, '이', '가')} ${sideKo(attSideName)}을 지켜 준다!` });
+    return;
+  }
   attSide.volatile.protectStreak = 0;
   if (called && flags.includes('heal') && healBlocked(battle, attSideName)) {
     pushEvent(events, battle, { type: 'text', side: attSideName, text: '하지만 실패했다!' });
@@ -3042,7 +3053,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
     pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 사이코필드가 지켜 주고 있다!` });
     return;
   }
-  if (targetsOpponent && defSide.volatile.protect && flags.includes('protect')) {
+  if (targetsOpponent && (defSide.volatile.protect || guardStops(db, battle, attSideName, move, defSide.volatile.guard)) && flags.includes('protect')) {
     if (LOCK_MOVES.has(move.slug)) interruptMove(attSide);
     pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 공격을 막아냈다!` });
     if (defSide.volatile.spikyShield && flags.includes('contact')) {
@@ -3458,7 +3469,8 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
   }
 
   let hits = rollHitCount(move.multihit);
-  if (move.slug === 'beat-up') hits = Math.max(1, attSide.team.filter((m) => canBattle(m) && !m.status).length);
+  const gang = move.slug === 'beat-up' ? attSide.team.filter((m) => m === attacker || (canBattle(m) && !m.status)) : null;
+  if (gang) hits = gang.length;
   if (hits > 1 && attacker.ability === 'skill-link') hits = Array.isArray(move.multihit) ? move.multihit[1] : hits;
   let totalDamage = 0;
   let hitsLanded = 0;
@@ -3472,6 +3484,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
       if (h > 0 && attacker.ability !== 'skill-link' && !checkAccuracy(battle, attSideName, move)) break;
       move = { ...move, kick: h + 1 };
     }
+    if (gang) move = { ...move, member: gang[h].key };
     const crit = !(defSide.screens.luckyChant > 0) && rollCrit(db, move, attacker, attSide, defender);
     const calc = computeDamage(db, battle, attSideName, move, {
       crit,
@@ -3627,8 +3640,9 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
     pushEvent(events, battle, { type: 'text', side: defSideName, text: [hitEffText, `${hitsLanded}번 맞았다!`].filter(Boolean).join(' ') });
   }
   // Feint goes through a guard and takes it down for the rest of the turn.
-  if (move.slug === 'feint' && hitsLanded > 0 && defSide.volatile.protect) {
+  if (move.slug === 'feint' && hitsLanded > 0 && (defSide.volatile.protect || defSide.volatile.guard)) {
     defSide.volatile.protect = false;
+    defSide.volatile.guard = null;
     defSide.volatile.spikyShield = false;
     pushEvent(events, battle, { type: 'text', side: defSideName, text: `${monLabel(defender, defSideName)}의 방어를 깨뜨렸다!` });
   }
@@ -4229,6 +4243,7 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
 function clearTurnVolatiles(battle) {
   for (const { volatile: v } of [battle.playerSide, battle.enemySide]) {
     v.protect = false;
+    v.guard = null;
     v.spikyShield = false;
     v.flinch = false;
     v.endure = false;
@@ -4679,7 +4694,7 @@ function statusMoveUseless(db, battle, m) {
   const pv = pS.volatile;
   const pTypes = monTypes(db, battle, 'player');
   const vsFoe = !['self', 'allySide', 'all', 'allyTeam', 'adjacentAllyOrSelf', 'foeSide', 'adjacentAlly', 'allies'].includes(m.target);
-  if (DOUBLES_ONLY_MOVES.has(m.slug) || m.slug === 'splash' || m.slug === 'celebrate') return true;
+  if (DOUBLES_ONLY_MOVES.has(m.slug) || SIDE_GUARDS[m.slug] || m.slug === 'splash' || m.slug === 'celebrate') return true;
   if (vsFoe && subBlocks(battle, 'enemy', m)) return true;
   if (terrainGuards(db, battle, 'enemy', m)) return true;
   const shield = ignoresAbility(enemy) ? null : player.ability;
