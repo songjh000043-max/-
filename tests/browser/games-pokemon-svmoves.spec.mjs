@@ -1245,3 +1245,178 @@ test('트레이너의 열매를 주워도 배틀이 끝나면 내 것이 되지 
   f.move(0);
   expect([f.b.outcome, f.rs.party[0].heldItem, f.rs.bag['sitrus-berry'] ?? 0]).toEqual(['win', null, 0]);
 });
+
+test('맹독 피해는 다음 배틀에서 다시 1/16부터 센다', () => {
+  const f = fight(['splash'], ['splash']);
+  f.a.status = 'tox';
+  f.move(0);
+  f.move(0);
+  expect(f.a.toxCounter).toBe(2);
+  const next = createBattle(db, { kind: 'wild', wildMon: make('143', ['splash']), regionState: { party: [f.a], bag: {} } });
+  expect(next.playerSide.team[0]).toMatchObject({ status: 'tox', toxCounter: 0 });
+});
+
+test('조이는 기술은 4~5번, 끈기갈고리손톱을 지니면 7번 피해를 준다', () => {
+  const hits = (item, r) => {
+    const f = fight(['fire-spin', 'splash'], ['splash']);
+    f.a.heldItem = item;
+    f.d.maxHp = f.d.hp = 9999;
+    roll(r);
+    let n = 0;
+    for (let i = 0; i < 9; i++) n += (f.move(i ? 1 : 0).said.match(/회오리불꽃의 피해를 입었다/g) || []).length;
+    return n;
+  };
+  expect([hits(null, 0.3), hits(null, 0.7), hits('grip-claw', 0.3)]).toEqual([4, 5, 7]);
+});
+
+test('울부짖기와 드래곤테일은 나보다 레벨이 높은 야생 포켓몬을 쫓아내지 못한다', () => {
+  for (const [level, outcome] of [[51, null], [50, 'ran']]) {
+    for (const slug of ['roar', 'dragon-tail']) {
+      const f = fight([slug], ['splash']);
+      Object.assign(f.d, { level, hp: 9999, maxHp: 9999 });
+      const res = f.move(0);
+      expect(f.b.outcome ?? null, `${slug} ${level}`).toBe(outcome);
+      if (slug === 'roar' && !outcome) expect(res.said).toContain('실패했다');
+      if (slug === 'dragon-tail') expect(f.d.hp).toBeLessThan(9999);
+    }
+  }
+});
+
+test('흉내내기는 방어처럼 흉내낼 수 없는 기술을 따라 하지 않는다', () => {
+  const f = fight(['copycat'], ['protect'], { slow: true });
+  expect(f.move(0).said).toContain('실패했다');
+  const ok = fight(['copycat'], ['tackle'], { slow: true });
+  const before = ok.d.hp;
+  ok.move(0);
+  expect(ok.d.hp).toBeLessThan(before);
+});
+
+test('얼었을 때 불꽃 기술이라고 다 녹지는 않고, 화염자동차처럼 녹이는 기술만 녹는다', () => {
+  for (const [slug, status] of [['ember', 'frz'], ['flame-wheel', null]]) {
+    const f = fight([slug], ['splash']);
+    f.a.status = 'frz';
+    f.move(0);
+    expect(f.a.status, slug).toBe(status);
+  }
+});
+
+test('록온은 노린 상대가 바뀌면 풀린다', () => {
+  const f = fight(['lock-on'], ['u-turn'], { trainer: true, foes: [make('390', ['splash'])] });
+  f.move(0);
+  expect([f.e.activeIdx, f.p.volatile.lockOn]).toEqual([1, 0]);
+  const stays = fight(['lock-on'], ['splash'], { trainer: true, foes: [make('390', ['splash'])] });
+  stays.move(0);
+  expect(stays.p.volatile.lockOn).toBeGreaterThan(0);
+});
+
+test('프레셔는 자기편에게 쓰는 기술의 PP를 더 깎지 않는다', () => {
+  const spent = (slug) => {
+    const f = fight([slug], ['splash']);
+    f.d.ability = 'pressure';
+    const { pp } = f.a.moves[0];
+    f.move(0);
+    return pp - f.a.moves[0].pp;
+  };
+  expect(['reflect', 'swords-dance', 'aromatherapy', 'tackle', 'stealth-rock', 'rain-dance', 'imprison'].map(spent)).toEqual([1, 1, 1, 2, 2, 2, 2]);
+});
+
+test('해감액은 꿈먹기와 힘흡수에도 되갚는다', () => {
+  for (const slug of ['dream-eater', 'strength-sap', 'giga-drain']) {
+    const f = fight([slug], ['splash']);
+    Object.assign(f.d, { ability: 'liquid-ooze', status: 'slp', sleepTurns: 5 });
+    f.a.hp = f.a.maxHp - 1;
+    expect(f.move(0).said, slug).toContain('해감액');
+    expect(f.a.hp, slug).toBeLessThan(f.a.maxHp - 1);
+  }
+});
+
+test('기습은 반동으로 쉬는 상대에게 실패한다', () => {
+  const f = fight(['splash', 'sucker-punch'], ['hyper-beam']);
+  f.a.hp = f.a.maxHp = 9999;
+  f.move(0);
+  expect(f.e.volatile.recharge).toBe(true);
+  expect(f.move(1).said).toContain('실패했다');
+});
+
+test('땅속과 물속에서는 모래바람과 싸라기눈을 맞지 않고, 하늘에서는 맞는다', () => {
+  for (const weather of ['sand', 'hail']) {
+    for (const [slug, hurt] of [['dig', false], ['dive', false], ['fly', true]]) {
+      const f = fight([slug], ['splash']);
+      Object.assign(f.b, { weather, weatherTurns: 5 });
+      f.move(0);
+      expect(f.a.hp < f.a.maxHp, `${weather} ${slug}`).toBe(hurt);
+    }
+  }
+});
+
+test('사이코쇼크는 방어로 받으므로 설경의 얼음 타입에게 약해지고, 모래바람의 바위 타입에게는 그대로다', () => {
+  const f = fight(['psyshock', 'psychic'], ['splash'], { foeKey: '139' });
+  const [shock, mind] = [f.dmg('psyshock'), f.dmg('psychic')];
+  f.b.weather = 'sand';
+  expect(f.dmg('psyshock')).toBe(shock);
+  boosted(mind, f.dmg('psychic'), 1.5);
+  const ice = fight(['psyshock', 'psychic'], ['splash'], { foeKey: '364' });
+  const before = [ice.dmg('psyshock'), ice.dmg('psychic')];
+  ice.b.weather = 'snow';
+  boosted(before[0], ice.dmg('psyshock'), 1.5);
+  expect(ice.dmg('psychic')).toBe(before[1]);
+});
+
+test('노말스킨은 스스로 타입이 정해지는 기술을 더 세게 하지 않는다', () => {
+  const f = fight(['tackle'], ['splash']);
+  const before = [f.dmg('tackle'), f.dmg('judgment')];
+  f.a.ability = 'normalize';
+  boosted(f.dmg('tackle'), before[0], 1.2);
+  expect(f.dmg('judgment')).toBe(before[1]);
+});
+
+test('테크니션은 날씨로 반이 된 솔라빔을 돕지 않고, 천진은 속임수에도 자기 공격 변화를 무시한다', () => {
+  const f = fight(['tackle'], ['splash']);
+  f.b.weather = 'sand';
+  const beam = f.dmg('solar-beam');
+  const play = f.dmg('foul-play');
+  f.a.ability = 'technician';
+  expect(f.dmg('solar-beam')).toBe(beam);
+  f.e.stages.atk = 2;
+  twice(f.dmg('foul-play'), play);
+  f.d.ability = 'unaware';
+  expect(f.dmg('foul-play')).toBe(play);
+});
+
+test('턴 끝: 날씨는 끝나는 턴에는 아프지 않아 모래바람은 네 번만 피해를 준다', () => {
+  const f = fight(['sandstorm', 'splash'], ['splash']);
+  f.d.maxHp = f.d.hp = 1600;
+  const said = Array.from({ length: 6 }, (_, i) => f.move(i ? 1 : 0).said);
+  expect(said.map((t) => /모래바람에 피해/.test(t))).toEqual([true, true, true, true, false, false]);
+  expect(said[4]).toContain('모래바람이');
+  expect(f.d.hp).toBe(1200);
+});
+
+test('턴 끝: 효과마다 빠른 쪽부터, 씨뿌리기는 독보다 먼저, 아쿠아링과 뿌리박기는 따로 회복한다', () => {
+  for (const slow of [false, true]) {
+    const f = fight(['splash'], ['splash'], { slow });
+    f.a.status = f.d.status = 'psn';
+    const { events } = f.move(0);
+    expect(events.filter((e) => e.type === 'damage').map((e) => e.side)).toEqual(slow ? ['enemy', 'player'] : ['player', 'enemy']);
+  }
+  const f = fight(['splash'], ['splash']);
+  Object.assign(f.a, { status: 'brn', maxHp: 160, hp: 160 });
+  Object.assign(f.d, { maxHp: 800, hp: 800 });
+  f.e.volatile.leechSeed = true;
+  f.move(0);
+  expect(f.a.hp).toBe(150); // full when the seed heals it, then burned
+  f.a.status = null;
+  f.e.volatile.leechSeed = false;
+  Object.assign(f.p.volatile, { aquaRing: true, ingrain: true });
+  f.a.hp = 100;
+  f.move(0);
+  expect(f.a.hp).toBe(120);
+});
+
+test('턴 끝: 상대의 마지막 포켓몬이 먼저 쓰러지면 내 독은 더 돌지 않는다', () => {
+  const f = fight(['splash'], ['splash'], { slow: true });
+  f.a.status = f.d.status = 'psn';
+  f.a.hp = f.d.hp = 1;
+  expect(f.move(0).outcome).toBe('win');
+  expect(f.a.hp).toBe(1);
+});
