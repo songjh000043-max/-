@@ -66,6 +66,8 @@ const TRAIN_BATTLES = 10;
 const SELF_KO_MOVES = new Set(['explosion', 'self-destruct', 'memento', 'misty-explosion']);
 // No power in the data because the weights or the target's HP decide it: a middling one for the matchup.
 const VARIABLE_POWER = new Set(['heat-crash', 'hard-press']);
+const FIRST_TURN = new Set(['fake-out', 'first-impression']);
+const FUTURE = new Set(['future-sight', 'doom-desire']);
 const PIVOT_MOVES = new Set(['u-turn', 'volt-switch', 'flip-turn']);
 const ABILITY_IMMUNITY = {
   levitate: 'ground',
@@ -80,10 +82,17 @@ const typesOf = (db, mon) => speciesOf(db, mon)?.types || [];
 const hpRatio = (mon) => (mon?.hp > 0 ? mon.hp / Math.max(1, mon.maxHp || 1) : 0);
 /** Eggs never battle (and never count as party health). */
 const isFighter = (mon) => Boolean(mon) && mon.isEgg !== true;
+const aceOf = (party) => party.reduce((top, m) => (m.level > top.level ? m : top));
+/** Under a quarter of the PP of its attacks is left. */
+const outOfPp = (db, mon) => {
+  const attacks = (mon.moves || []).filter((s) => db.moves?.[s.slug] && db.moves[s.slug].category !== 'status');
+  const sum = (k) => attacks.reduce((n, s) => n + (s[k] ?? db.moves[s.slug].pp ?? 0), 0);
+  return attacks.length > 0 && sum('pp') * 4 < sum('maxPp');
+};
 /** Time for the Pokémon Center: half of the team is down, what is left of it is worn out, or its strongest one is. */
-const needsRest = (party) => party.filter((m) => !(m.hp > 0)).length * 2 >= party.length
+const needsRest = (db, party) => party.filter((m) => !(m.hp > 0)).length * 2 >= party.length
   || party.reduce((sum, m) => sum + hpRatio(m), 0) / party.length < CENTER_HP_RATIO
-  || hpRatio(party.reduce((top, m) => (m.level > top.level ? m : top))) < ACE_HP_RATIO;
+  || hpRatio(aceOf(party)) < ACE_HP_RATIO || outOfPp(db, aceOf(party));
 
 /** Expected power of a damaging move (average hits for multi-hit moves). 0 for status / fixed-damage moves. */
 function movePower(move) {
@@ -124,11 +133,37 @@ function pickForcedSwitch(db, team, activeIdx, enemy) {
   return best ? best.idx : -1;
 }
 
+/** A move that takes two turns or the user itself costs that also when it finishes the foe. */
+function priceAlways(battle, active, move) {
+  if (SELF_KO_MOVES.has(move.slug)) return 0.1;
+  const sunny = battle.weather === 'sun' && (move.slug === 'solar-beam' || move.slug === 'solar-blade');
+  return move.flags?.includes('charge') && !sunny && active.heldItem !== 'power-herb' ? 0.5 : 1;
+}
+
+/** Attacks that would only fail right now, whatever their power. */
+function failsNow(battle, active, enemy, move) {
+  const v = battle.playerSide.volatile || {};
+  if (FIRST_TURN.has(move.slug)) return (v.movedCount || 0) > 0;
+  if (move.slug === 'dream-eater') return enemy.status !== 'slp';
+  if (move.slug === 'snore') return active.status !== 'slp';
+  if (move.slug === 'fling') return !active.heldItem;
+  if (move.slug === 'spit-up') return !(v.stockpile > 0);
+  if (FUTURE.has(move.slug)) return Boolean(battle.enemySide.future);
+  return (move.slug === 'false-swipe' || move.slug === 'hold-back') && enemy.hp <= 1;
+}
+
+/** What `slot` of the one at `idx` is expected to do to the foe. A Pokémon on the bench comes in fresh. */
+function dealtBy(db, battle, idx, slot) {
+  const move = db.moves?.[slot.slug];
+  const side = battle.playerSide;
+  if (!move || move.category === 'status') return 0;
+  const view = idx === side.activeIdx ? battle : { ...battle, playerSide: { ...side, activeIdx: idx, volatile: {}, stages: {} } };
+  return failsNow(view, side.team[idx], battle.enemySide.team[battle.enemySide.activeIdx], move) ? 0 : estimateMoveDamage(db, view, 'player', move).damage;
+}
+
 /** How much the price of a move takes off its worth when it does not finish the foe. */
 function costOfMove(battle, side, active, move, fit) {
-  if (move.slug === 'misty-explosion') return 0.2;
   if (move.slug === 'steel-beam') return active.hp * 2 <= active.maxHp ? 0.2 : 0.6;
-  if (move.slug === 'meteor-beam' || (move.slug === 'solar-blade' && battle.weather !== 'sun')) return active.heldItem === 'power-herb' ? 1 : 0.6;
   // Nobody fit to come in: going back would only bring out a weak one.
   if (PIVOT_MOVES.has(move.slug)) return side.team.some((mon, idx) => idx !== side.activeIdx && isFighter(mon) && mon.hp > 0) && !side.team.some(fit) ? 0.4 : 1;
   return 1;
@@ -170,8 +205,16 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
     if (best) return { type: 'switch', partyIdx: best.idx };
   }
 
-  // 3. Strongest expected damage; a status move only when no attack can hurt the target.
   const usable = usableMoves(db, battle, 'player'); // Taunt / Disable / Torment / a Choice item
+  // Nothing it can use hurts the foe: anybody who can comes in, also into a bad matchup.
+  if (!trapped && !usable.some((slot) => dealtBy(db, battle, side.activeIdx, slot) > 0)) {
+    const able = side.team.map((mon, idx) => (idx !== side.activeIdx && isFighter(mon) && mon.hp > 0
+      && mon.moves.some((slot) => slot.pp > 0 && dealtBy(db, battle, idx, slot) > 0) ? mon : null));
+    const idx = pickForcedSwitch(db, able, side.activeIdx, enemy);
+    if (idx >= 0) return { type: 'switch', partyIdx: idx };
+  }
+
+  // 3. Strongest expected damage; a status move only when no attack can hurt the target.
   let attack = null;
   let status = null;
   let any = -1;
@@ -179,9 +222,9 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
     if (!usable.includes(slot)) return;
     if (any < 0) any = idx;
     const move = db.moves?.[slot.slug];
-    const dealt = move && move.category !== 'status' ? estimateMoveDamage(db, battle, 'player', move).damage : 0;
+    const dealt = dealtBy(db, battle, side.activeIdx, slot);
     const score = dealt * (typeof move?.accuracy === 'number' ? move.accuracy / 100 : 1)
-      * (dealt < enemy.hp ? costOfMove(battle, side, active, move, fit) : 1);
+      * priceAlways(battle, active, move || {}) * (dealt < enemy.hp ? costOfMove(battle, side, active, move, fit) : 1);
     if (score > 0 && (!attack || score > attack.score)) attack = { idx, score };
     if (db.moves?.[slot.slug]?.category === 'status' && (!status || slot.pp > status.pp)) status = { idx, pp: slot.pp };
   });
@@ -604,7 +647,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
         continue;
       }
       if (canUsePokemonCenter(db, rs, world) && !dev) out.bought += buySupplies(db, rs);
-      if (needsRest(party) && !rs.leagueRun) {
+      if (needsRest(db, party) && !rs.leagueRun) {
         // The walk to the Pokémon Center and back is passed like any other; the rest itself is this point's action.
         if (!dev && pointsLeft() < centerCost) { out.reason = 'budget'; break; }
         const res = await usePokemonCenter(db, rs, api, { devMode: dev });
