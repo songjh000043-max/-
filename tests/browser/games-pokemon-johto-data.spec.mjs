@@ -6,6 +6,7 @@ import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.m
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
 import { arceusLock, createMon, getLevelUpEvolutionCandidates } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { canEnterRegion, dexOrderOf } from '../../public/v2/games/pokemon/engine/region.mjs';
+import { chooseCatchAction } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { gameData } from './games-kit.mjs';
 
 const span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
@@ -301,4 +302,25 @@ test('신오의 볼은 전과 같다', () => {
   for (const [ball, bonus] of [['poke-ball', 1], ['premier-ball', 1], ['heal-ball', 1], ['luxury-ball', 1], ['great-ball', 1.5], ['ultra-ball', 2], ['quick-ball', 5], ['timer-ball', 1], ['net-ball', 1], ['nest-ball', 2.1], ['repeat-ball', 1]]) expectRate(ball, { foe }, 25, bonus);
   expectRate('net-ball', { foe: { key: '245' } }, 3, 3.5);
   expect(thrown('master-ball', { foe }).caught).toBe(true);
+});
+
+test('Lv.13 이하의 야생은 9세대 보정 (36 - 2 × 레벨) ÷ 10만큼 잘 잡히고, Lv.14부터는 그대로다', () => {
+  // Dratini, capture rate 45: low enough for the bonus to show as it is.
+  for (const [level, bonus] of [[1, 3.4], [5, 2.6], [10, 1.6], [12, 1.2], [13, 1], [14, 1], [50, 1]]) {
+    expectRate('poke-ball', { foe: { key: '147', level } }, species[147].captureRate, bonus);
+  }
+  expect(species[147].captureRate).toBe(45);
+  // Pidgey (255) at Lv.3 cannot get away any more.
+  expect(thrown('poke-ball', { foe: { key: '16', level: 3 } }).caught).toBe(true);
+  expect(thrown('poke-ball', { foe: { key: '16', level: 14 } }).caught).toBe(false);
+});
+
+test('스피드 모드도 같은 보정으로 볼을 던질지 정한다', () => {
+  // Beldum, capture rate 3: with 1 HP left one throw is hopeless at Lv.20 and worth a try at Lv.1.
+  const choose = (level) => {
+    const rs = { party: [createMon(sinnoh, '143', 30, { ability: 'none', moves: ['splash'] })], bag: { 'poke-ball': 5 }, badges: [], pokedexSeen: [], pokedexCaught: [], boxes: [Array(30).fill(null)] };
+    const battle = createBattle(sinnoh, { kind: 'wild', regionState: rs, wildMon: Object.assign(createMon(sinnoh, '374', level, { ability: 'none' }), { hp: 1 }) });
+    return chooseCatchAction(sinnoh, battle, rs)?.type ?? null;
+  };
+  expect([choose(1), choose(20)]).toEqual(['ball', null]);
 });

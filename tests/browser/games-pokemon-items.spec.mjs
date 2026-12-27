@@ -85,6 +85,28 @@ test('순백떡: 노력치를 모두 되돌리고, 이미 0이면 쓰지 않는�
   expect(rs.bag['fresh-start-mochi']).toBe(1);
 });
 
+test('영양제: 노력치와 함께 친밀도가 5·3·2 오르고, 못 쓰면 그대로다', () => {
+  const give = (slug, happiness, extra = {}) => {
+    const mon = Object.assign(createMon(db, '399', 20), { happiness }, extra);
+    const rs = start({ party: [mon], bag: { [slug]: 1 } });
+    const { ok } = story.useFieldItem(db, rs, slug, 0);
+    return { ok, up: mon.happiness - happiness, left: rs.bag[slug] || 0, evs: evTotal(mon) };
+  };
+  const vitamins = Object.values(db.items).filter((it) => it.vitamin).map((it) => it.slug);
+  expect(vitamins.sort()).toEqual(['calcium', 'carbos', 'hp-up', 'iron', 'protein', 'zinc']);
+  for (const slug of vitamins) {
+    expect([0, 70, 99, 100, 199, 200, 253, 254, 255].map((n) => give(slug, n).up), slug).toEqual([5, 5, 5, 3, 3, 2, 2, 1, 0]);
+    expect(give(slug, 70), slug).toEqual({ ok: true, up: 5, left: 0, evs: 10 });
+  }
+  // The Soothe Bell adds half again, as it does everywhere else.
+  expect([70, 150, 220].map((n) => give('protein', n, { heldItem: 'soothe-bell' }).up)).toEqual([7, 4, 3]);
+  // Full EVs: refused, nothing spent and no closer.
+  const full = { evs: { hp: 0, atk: 252, def: 0, spa: 0, spd: 0, spe: 0 } };
+  expect(give('protein', 70, full)).toEqual({ ok: false, up: 0, left: 1, evs: 252 });
+  // An Egg takes none, like every other item for a Pokémon.
+  for (const slug of vitamins) expect(give(slug, 70, { isEgg: true }), slug).toEqual({ ok: false, up: 0, left: 1, evs: 0 });
+});
+
 test('기술머신 여러 개 사기와 비밀의힘 가르치기', () => {
   const mon = createMon(db, '133', 20);
   const rs = start({ party: [mon], money: 20000 });

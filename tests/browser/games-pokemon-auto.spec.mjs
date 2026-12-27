@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
-import { createBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
+import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { chooseSmartPlayerAction, runSpeedMode } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { registerRegions, useRegion } from '../../public/v2/games/pokemon/engine/region.mjs';
 import {
@@ -180,6 +180,109 @@ test('금제에 걸리면 상처약을 고르지 않고 싸운다', () => {
   expect(chooseSmartPlayerAction(sinnoh, battle, rs).type).not.toBe('item');
 });
 
+const EVEN = { shiny: false, nature: 'hardy', ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 } }; // the same numbers every time
+/** A wild battle fought by `party` ([key, moves, more]); `pick()` is the move (or the switch) the speed mode chooses. */
+function choosing(party, foe, foeMore = {}) {
+  const rs = at('ch04_eterna_forest', { bag: {}, party: party.map(([key, moves, more]) => Object.assign(createMon(sinnoh, key, 50, { moves, ...EVEN }), { ability: null, heldItem: null }, more)) });
+  const battle = createBattle(sinnoh, { kind: 'wild', wildMon: Object.assign(createMon(sinnoh, foe, 50, { moves: ['splash'], ...EVEN }), { ability: null, heldItem: null }, foeMore), regionState: rs });
+  const pick = () => {
+    const action = chooseSmartPlayerAction(sinnoh, battle, rs);
+    return action.type === 'move' ? battle.playerSide.team[battle.playerSide.activeIdx].moves[action.moveIdx].slug : `${action.type} ${action.partyIdx}`;
+  };
+  return { battle, pick, rs, foe: battle.enemySide.team[0] };
+}
+
+test('두 턴이 드는 기술은 반값으로 친다: 쓰러뜨릴 때도 같고, 맑은 날의 솔라빔과 파워풀허브는 제값이다', () => {
+  const leaf = (more) => choosing([['3', ['solar-beam', 'energy-ball'], more]], '143');
+  expect(leaf().pick()).toBe('energy-ball');
+  const last = leaf();
+  last.foe.hp = 1;
+  expect(last.pick()).toBe('energy-ball');
+  const sunny = leaf();
+  Object.assign(sunny.battle, { weather: 'sun', weatherTurns: 5 });
+  expect(sunny.pick()).toBe('solar-beam');
+  expect(leaf({ heldItem: 'power-herb' }).pick()).toBe('solar-beam');
+  expect(choosing([['398', ['fly', 'wing-attack']]], '143').pick()).toBe('wing-attack');
+  expect(choosing([['398', ['fly', 'growl']]], '143').pick()).toBe('fly'); // nothing better
+});
+
+test('자폭 계열은 다른 공격이 없을 때만 쓴다', () => {
+  for (const hp of [1, 999]) {
+    const f = choosing([['75', ['self-destruct', 'explosion', 'rock-throw']]], '143');
+    f.foe.hp = Math.min(f.foe.maxHp, hp);
+    expect(f.pick(), String(hp)).toBe('rock-throw');
+  }
+  expect(choosing([['75', ['self-destruct', 'growl']]], '143').pick()).toBe('self-destruct');
+});
+
+test('지금 쓰면 반드시 실패하는 공격은 고르지 않는다', () => {
+  const next = (strong, prepare, key = '133') => {
+    const f = choosing([[key, [strong, 'tackle']]], '143');
+    prepare(f);
+    return f.pick();
+  };
+  const mine = (f) => f.battle.playerSide;
+  expect(next('false-swipe', (f) => { f.foe.hp = 1; })).toBe('tackle');
+  expect(choosing([['133', ['false-swipe', 'growl']]], '143', { hp: 1 }).pick()).toBe('growl');
+  const fake = (movedCount) => { const f = choosing([['133', ['first-impression', 'tackle']]], '143'); mine(f).volatile.movedCount = movedCount; return f.pick(); };
+  expect([fake(0), fake(1)]).toEqual(['first-impression', 'tackle']);
+  expect([next('dream-eater', () => {}, '196'), next('dream-eater', (f) => { f.foe.status = 'slp'; f.foe.sleepTurns = 3; }, '196')]).toEqual(['tackle', 'dream-eater']);
+  expect(next('fling', () => {})).toBe('tackle');
+  expect([next('future-sight', () => {}, '196'), next('future-sight', (f) => { f.battle.enemySide.future = { turns: 2, damage: 9 }; }, '196')]).toEqual(['future-sight', 'tackle']);
+});
+
+test('때릴 수 없는 상대 앞에서는 때릴 수 있는 동료로 바꾸고, 그런 동료가 없거나 묶여 있으면 남는다', () => {
+  const guard = [['395', ['surf', 'growl']], ['398', ['wing-attack']]];
+  expect(choosing(guard, '292', { ability: 'wonder-guard' }).pick()).toBe('switch 1');
+  expect(choosing([['405', ['thunderbolt', 'growl']], ['398', ['wing-attack']]], '143', { ability: 'volt-absorb' }).pick()).toBe('switch 1');
+  // Into a bad matchup as well: the Gengar that comes in is weak to the one it meets.
+  expect(choosing([['143', ['body-slam', 'growl']], ['94', ['shadow-ball']]], '94').pick()).toBe('switch 1');
+  expect(choosing([['395', ['surf', 'growl']], ['393', ['surf']]], '292', { ability: 'wonder-guard' }).pick()).toBe('growl');
+  expect(choosing([['395', ['surf', 'growl']], ['398', ['wing-attack'], { hp: 0 }]], '292', { ability: 'wonder-guard' }).pick()).toBe('growl');
+  const bound = choosing(guard, '292', { ability: 'wonder-guard' });
+  bound.battle.playerSide.volatile.cantEscape = true;
+  expect(bound.pick()).toBe('growl');
+});
+
+test('때릴 수 없는 동료로는 바꾸지 않아, 두 포켓몬이 끝없이 번갈아 나오지 않는다', () => {
+  // By type Poltergeist and Horn Drill look fine against the Victreebel; it holds nothing and the Drill never counts: both do 0.
+  const f = choosing([['111', ['aqua-tail', 'double-slap']], ['30', ['poltergeist', 'horn-drill']]], '71', { moves: createMon(sinnoh, '71', 50, { moves: ['tackle'], ...EVEN }).moves });
+  expect(f.pick()).not.toMatch(/^switch/);
+  // The other one, already out, goes back once and the Rhyhorn stays and wins.
+  let switches = 0;
+  f.battle.playerSide.activeIdx = 1;
+  expect(f.pick()).toBe('switch 0');
+  for (let n = 0; n < 60 && !f.battle.outcome; n += 1) {
+    const action = chooseSmartPlayerAction(sinnoh, f.battle, f.rs);
+    if (action.type === 'switch' && !f.battle.forcedSwitch) switches += 1;
+    stepBattle(sinnoh, f.battle, action, f.rs);
+  }
+  expect(f.battle.outcome).toBeTruthy();
+  expect(switches).toBe(1);
+});
+
+test('기술에 묶인 턴에는 교체를 고르지 않아 멈추지 않는다', () => {
+  // Outrage has locked it in, and now a Fairy stands there: nothing hurts, and nobody can come in either.
+  const f = choosing([['149', ['outrage', 'growl']], ['398', ['wing-attack']]], '35');
+  f.battle.playerSide.volatile.lockedMove = 'outrage';
+  f.battle.playerSide.volatile.lockedTurns = 2;
+  const [mon] = f.battle.playerSide.team;
+  const action = chooseSmartPlayerAction(sinnoh, f.battle, f.rs);
+  expect(action.type).toBe('move');
+  expect(stepBattle(sinnoh, f.battle, action, f.rs).turnCost).toBe(1);
+  expect(mon.hp).toBeGreaterThan(0);
+});
+
+test('공격 기술의 PP가 바닥나면 발버둥치지 않고 포켓몬센터에 들른다', async () => {
+  const visit = async (share) => {
+    const rs = at('ch04_eterna_forest', { stageProgress: { dialogueIdx: 100, scenes: {} }, party: [createMon(sinnoh, '392', 60, { moves: ['flare-blitz', 'close-combat', 'growl'] })] });
+    for (const slot of rs.party[0].moves) if (slot.slug !== 'growl') slot.pp = Math.floor(slot.maxPp * share);
+    const run = await runSpeedMode(sinnoh, rs, purse(1), { budget: 1, world: sinnoh.world });
+    return [run.heals, run.turns];
+  };
+  expect([await visit(0), await visit(0.2), await visit(0.5)]).toEqual([[1, 0], [1, 0], [0, 1]]);
+});
+
 test('플레이어가 정할 일 앞에서는 포인트를 쓰지 않고 멈춘다: 이름, 파트너, 되돌릴 수 없는 선택, 이로치', async () => {
   const fresh = createEmptyRegionState('sinnoh');
   fresh.started = true;
@@ -217,8 +320,9 @@ test('플레이어가 정할 일 앞에서는 포인트를 쓰지 않고 멈춘�
   expect(run.holdKo).toContain('이로치');
 });
 
-for (const [id, starter] of [['sinnoh', '390'], ['johto', '158'], ['kanto', '1']]) {
-  test(`처음부터 전당까지 카드 점수만으로 이어진다: ${id}`, async () => {
+// Johto twice: Cyndaquil pays far more than Totodile when the trainers get better at it.
+for (const [id, starter] of [['sinnoh', '390'], ['johto', '158'], ['johto', '155'], ['kanto', '1']]) {
+  test(`처음부터 전당까지 카드 점수만으로 이어진다: ${id} ${starter}`, async () => {
     test.setTimeout(60000);
     const db = regionDb(id);
     useRegion(db);
@@ -233,9 +337,9 @@ for (const [id, starter] of [['sinnoh', '390'], ['johto', '158'], ['kanto', '1']
           spent += run.pointsSpent;
           still = run.pointsSpent ? 0 : still + 1;
           expect(still, `${run.reason} ${rs.stageId}`).toBeLessThan(12);
-          // Only a stop for a run that never ends (`still` finds one that is stuck). The dice decide the length: 30 seeds of Kanto took
-          // 13,316 to 53,076 before the held item of a story Pokémon was rolled and 13,143 to 46,687 after; seed 2 went from 18,439 to 23,307.
-          expect(spent, rs.stageId).toBeLessThan({ sinnoh: 20000, johto: 20000, kanto: 60000 }[id]);
+          // Only a stop for a run that never ends (`still` finds one that is stuck). The dice decide the length: 40 seeds of each took
+          // at most 5,966 (Sinnoh), 11,049 (Johto) and 21,821 (Kanto).
+          expect(spent, rs.stageId).toBeLessThan({ sinnoh: 20000, johto: 20000, kanto: 30000 }[id]);
           if (run.hallOfFame) break;
           const { lines, current } = now(rs, db);
           if (run.reason === 'need_answer') story.answerStoryAsk(db, rs, '');

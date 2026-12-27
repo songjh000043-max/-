@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon, expForLevel, grantExpToParty } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
-import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
+import { createBattle, getEvYield, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { tickDaycareProgress } from '../../public/v2/games/pokemon/engine/daycare.mjs';
 
 const json = (name) => JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url)));
@@ -107,6 +107,30 @@ test('한 줄로 묶여도 배울 기술·진화는 포켓몬마다 남는다', 
   expect(staravia.evolutions.map((e) => e.toKey)).toEqual(['398']);
   expect(luxio).toMatchObject({ leveledUp: true, newLevel: 31, pendingMoves: ['volt-switch'] });
   expect(luxio.evolutions.map((e) => e.toKey)).toEqual(['405']);
+});
+
+test('노력치: 쓰러뜨린 종의 값 그대로, 학습장치가 켜져 있으면 대기 중인 포켓몬도 받는다', () => {
+  // A species with a yield of its own next to the real one, so nothing here hangs on the numbers in the data.
+  const own = { ...db, pokedex: { ...db.pokedex, species: { ...db.pokedex.species, 113: { ...db.pokedex.species['113'], evYield: { hp: 1, spd: 2 } } } } };
+  const after = (extra, heldItem = null) => {
+    const rs = region([mon('392', 40), mon('397', 40, { heldItem }), mon('404', 40, { hp: 0 })], extra);
+    const battle = createBattle(own, { kind: 'wild', wildMon: mon('113', 40), stageId: ROAD, regionState: rs });
+    battle.playerSide.team[0].moves = [{ slug: 'swift', pp: 10, maxPp: 10 }];
+    Object.assign(battle.enemySide.team[0], { hp: 1, ability: null });
+    battle.enemySide.team[0].stats.spe = 1;
+    stepBattle(own, battle, { type: 'move', moveIdx: 0 }, rs);
+    return rs.party.map(({ evs }) => Object.fromEntries(Object.entries(evs).filter(([, n]) => n > 0)));
+  };
+  const one = { hp: 1, spd: 2 };
+  expect(getEvYield(own.pokedex.species['113'])).toEqual(one);
+  expect(after({})).toEqual([one, one, {}]); // the fainted one gets nothing
+  expect(after({ expShareOff: true })).toEqual([one, {}, {}]);
+  expect(after({ bag: {} })).toEqual([one, {}, {}]);
+  // Its own Power item works for the one that waits, too.
+  expect(after({}, 'power-weight')[1]).toEqual({ hp: 9, spd: 2 });
+  // The caller's copy is its own: the data stays as it is.
+  getEvYield(own.pokedex.species['113']).hp = 99;
+  expect(own.pokedex.species['113'].evYield.hp).toBe(1);
 });
 
 /* ------------------------------ 화면 ------------------------------ */

@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { battleItemBlock, computeDamage, createBattle, resolveMoveType, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
+import { battleItemBlock, battleItemPlan, busyWithMove, computeDamage, createBattle, resolveMoveType, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { withJosa } from '../../public/v2/games/pokemon/engine/josa.mjs';
+import { chooseCatchAction, chooseSmartPlayerAction } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
 
 // The moves Platinum has that later games dropped, with the five machine moves of our species' own latest games. Engine only, no page.
@@ -408,7 +410,7 @@ test('참기: 화상·날씨의 데미지는 세지 않고, 받은 공격이 없
   expect([lost(f.d), f.p.volatile.bide]).toEqual([0, null]);
 });
 
-test('참기: 잠들거나 얼거나 교체하거나 쓰러지면 끝난다', () => {
+test('참기: 잠들거나 얼거나 쓰러지면 끝나고, 참는 동안에는 교체할 수 없다', () => {
   const asleep = fight(['bide'], ['spore']);
   asleep.move();
   expect([asleep.a.status, asleep.p.volatile.bide]).toEqual(['slp', null]);
@@ -422,11 +424,13 @@ test('참기: 잠들거나 얼거나 교체하거나 쓰러지면 끝난다', ()
   const away = fight(['bide'], ['sonic-boom'], { bench: true });
   away.move();
   expect(away.p.volatile.bide.damage).toBe(20);
-  away.act({ type: 'switch', partyIdx: 1 });
-  expect(away.p.volatile.bide).toBeNull();
-  away.act({ type: 'switch', partyIdx: 0 });
+  // Gen 9 (and every game before it): a Pokémon that is biding cannot be called back. It used to be, and Bide was over with it.
+  const { turn } = away.b;
+  const stay = away.act({ type: 'switch', partyIdx: 1 });
+  expect([stay.turnCost, stay.events[0].invalid, away.p.activeIdx, away.b.turn]).toEqual([0, true, 0, turn]);
+  expect(away.p.volatile.bide).toEqual({ turns: 2, damage: 20 });
   away.move();
-  expect(away.p.volatile.bide).toEqual({ turns: 2, damage: 20 }); // from the start again
+  expect(away.p.volatile.bide).toEqual({ turns: 1, damage: 40 }); // and it goes on
 
   const down = fight(['bide'], ['sonic-boom'], { bench: true });
   down.a.hp = 10;
@@ -552,4 +556,49 @@ test('충전 다음의 전기타입 기술 한 번만 두 배이고, 성장은 �
     return [g.p.stages.atk, g.p.stages.spa];
   };
   expect([grown(null), grown('sun'), grown('rain')]).toEqual([[1, 1], [2, 2], [1, 1]]);
+});
+
+test('충전·반동·난동·참기 중에는 도구도 볼도 교체도 고를 수 없고, 점수와 도구가 그대로 남는다', () => {
+  for (const [slug, key] of [['fly', '149'], ['hyper-beam', '149'], ['outrage', '149'], ['bide', '133']]) {
+    const f = fight([slug, 'splash'], ['splash'], { key, bench: true });
+    f.d.hp = f.d.maxHp = 9999;
+    f.rs.bag = { potion: 2, 'x-attack': 1, 'poke-ball': 3 };
+    f.move(0);
+    f.a.hp = Math.floor(f.a.maxHp / 4);
+    expect(busyWithMove(f.b, 'player'), slug).toBe(true);
+    const before = JSON.stringify([f.p.volatile, f.b.turn, f.a.hp, f.d.hp, f.rs.bag]);
+    for (const action of [{ type: 'item', itemSlug: 'potion', partyIdx: 0 }, { type: 'item', itemSlug: 'potion', partyIdx: 1 }, { type: 'item', itemSlug: 'x-attack' },
+      { type: 'ball', itemSlug: 'poke-ball' }, { type: 'switch', partyIdx: 1 }]) {
+      const res = f.act(action);
+      expect([res.turnCost, res.events.length, res.events[0].invalid, res.said], `${slug} ${action.type}`)
+        .toEqual([0, 1, true, `${withJosa(f.a.nickname, '은', '는')} 지금 쓰던 기술을 멈출 수 없어요.`]);
+      expect(JSON.stringify([f.p.volatile, f.b.turn, f.a.hp, f.d.hp, f.rs.bag]), `${slug} ${action.type}`).toBe(before);
+    }
+    expect(battleItemBlock(db, f.b, 'potion', 0), slug).toContain('멈출 수 없어요');
+    // A tap in the bag says so too: somebody hurt is there, so not that nobody needs it.
+    for (const item of ['potion', 'x-attack', 'poke-ball']) expect(battleItemPlan(db, f.b, item).why, `${slug} ${item}`).toBe(`${withJosa(f.a.nickname, '은', '는')} 지금 쓰던 기술을 멈출 수 없어요.`);
+    // The speed mode asks for nothing that is turned down: it would ask for it forever.
+    expect(chooseCatchAction(db, f.b, f.rs), slug).toBeNull();
+    expect(chooseSmartPlayerAction(db, f.b, f.rs).type, slug).toBe('move');
+    expect(f.move(1).turnCost, slug).toBe(1);
+  }
+  // Encore only picks the move, and a free Pokémon does as it likes.
+  const free = fight(['tackle', 'splash'], ['splash'], { bench: true });
+  Object.assign(free.p.volatile, { encore: 3, encoreMove: 'splash' });
+  expect([busyWithMove(free.b, 'player'), free.act({ type: 'switch', partyIdx: 1 }).turnCost, free.p.activeIdx]).toEqual([false, 1, 1]);
+});
+
+test('도구나 볼을 쓴 턴에 받은 도발은 기술을 쓴 턴과 똑같이 이어진다', () => {
+  const left = (action) => {
+    const f = fight(['splash', 'tackle'], ['taunt']);
+    f.rs.bag = { 'x-attack': 1, 'poke-ball': 1 };
+    roll(0.999);
+    f.act(action);
+    roll(0.5);
+    return f.p.volatile.taunt;
+  };
+  // After a move, slower than the foe or not, the taunt counts its turns from the next one on.
+  const moved = left({ type: 'move', moveIdx: 1 });
+  expect(moved).toBeGreaterThan(0);
+  expect([left({ type: 'item', itemSlug: 'x-attack' }), left({ type: 'ball', itemSlug: 'poke-ball' })]).toEqual([moved, moved]);
 });

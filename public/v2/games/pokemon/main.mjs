@@ -37,7 +37,7 @@ import {
 import { journeyGuide } from './engine/guide.mjs';
 import { ferryWays, openFerryMenu, playFerry } from './ui/ferry.mjs';
 import { teachMachine } from './engine/machines.mjs';
-import { createBattle, devWinBattle, stepBattle, trainerLabel } from './engine/battle.mjs';
+import { createBattle, devWinBattle, stepBattle, trainerLabel, regiveItem } from './engine/battle.mjs';
 import {
   advanceStage,
   answerStoryAsk,
@@ -660,12 +660,7 @@ export async function mount(host, api) {
     for (const copy of live?.playerSide?.team || []) {
       const mon = rs.party.find((m) => m.uid === copy.uid);
       if (!mon) continue;
-      // `battleOrigItem`: what comes back after the battle for an item knocked off or swapped in it. Only a new item counts here.
-      const own = mon.heldItem ?? null;
-      if (own !== (copy.battleOrigItem === undefined ? copy.heldItem ?? null : copy.battleOrigItem)) {
-        copy.heldItem = own;
-        if (copy.battleOrigItem !== undefined) copy.battleOrigItem = own;
-      }
+      regiveItem(live, copy, mon.heldItem ?? null);
       if (syncMoveOrder(copy, mon)) movesChanged = true;
     }
     const saved = persist();
