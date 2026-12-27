@@ -2859,7 +2859,7 @@ test('타이머: 기록 shows every deck\'s time by deck and by day, 초기화 l
  await page.locator('#toast button').click();await expect(log).toHaveCount(2);expect(await log.allInnerTexts()).toEqual(kept);
 });
 test('타이머 기록: 쉰 시간 has its own row by deck and by day, whatever the goal, and how long the last card has been left goes up by itself (2026-12-28)',async({page})=>{
- await open(page);await seedState(page,timerLib);await seedTimer(page,['t1','t3'],{log:{1:{t3:120000}}});
+ await open(page);await seedState(page,timerLib);await seedTimer(page,['t1','t3'],{log:{0:{t1:30000},1:{t3:120000}}});
  await page.evaluate(k=>{const v=JSON.parse(localStorage.getItem(k)),d=new Date(),p=n=>String(n).padStart(2,'0'),day=x=>x.getFullYear()+'-'+p(x.getMonth()+1)+'-'+p(x.getDate()),y=new Date(d);y.setDate(d.getDate()-1);const at=new Date(d-300000),s=at.getHours()*3600+at.getMinutes()*60+at.getSeconds();
   v.log.s={[day(y)]:[3600,3660,4260,4320]};v.log.s[day(at)]=[...(v.log.s[day(at)]||[]),Math.max(0,s-30),Math.max(1,s)];localStorage.setItem(k,JSON.stringify(v))},TIMER_KEY);
  await page.reload();await navTo(page,'timer');await page.locator('.timer-tabs [data-value="log"]').click();const row=page.locator('.tl-row.is-rest'),away=page.locator('.tl-away b');
