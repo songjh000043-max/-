@@ -1018,6 +1018,50 @@ test('일격필살은 대타출동을 먼저 깨고, 길동무와 원한은 일�
   expect(grudge.a.moves[0].pp).toBe(0);
 });
 
+test('마지막 포켓몬끼리 함께 쓰러지면 누가 먼저 쓰러졌든 진다(원작의 무승부)', () => {
+  const last = (moves, opts = {}) => {
+    const f = fight(moves, ['splash'], { trainer: true, ...opts });
+    f.rs.money = 1000;
+    f.d.hp = 1;
+    return f;
+  };
+  const both = (f) => [f.a.hp, f.d.hp, f.b.outcome, f.rs.money, f.rs.activeBattle];
+  for (const [slug, set] of [['explosion', () => {}], ['brave-bird', (f) => { f.a.hp = 1; }], ['tackle', (f) => { f.a.hp = 1; f.a.heldItem = 'life-orb'; }],
+    ['tackle', (f) => { f.e.volatile.destinyBond = true; }]]) {
+    const f = last([slug]);
+    set(f);
+    const res = f.move();
+    expect(both(f), slug).toEqual([0, 0, 'lose', 1000, null]);
+    expect(res.events.filter((x) => x.type === 'faint').map((x) => x.side)).toEqual(['enemy', 'player']);
+    expect(res.said).toContain('눈앞이 깜깜해졌다');
+    expect(res.said).not.toContain('승부에서 이겼다');
+  }
+  // One more that can fight: the battle is won. A foe with one more: ours to lose, as ever.
+  const bench = last(['explosion'], { bench: true });
+  bench.move();
+  expect([bench.a.hp, bench.b.outcome]).toEqual([0, 'win']);
+  // The one that falls first at the end of a turn ends the battle: the other is not hurt any more.
+  const poison = last(['splash']);
+  Object.assign(poison.d, { status: 'psn' });
+  Object.assign(poison.a, { status: 'brn', hp: 1 });
+  poison.move();
+  expect([poison.a.hp, poison.d.hp, poison.b.outcome]).toEqual([1, 0, 'win']);
+});
+
+test('스피드 모드: 마지막 포켓몬이면 함께 쓰러질 기술을 고르지 않는다', () => {
+  const pick = (moves, set, bench = false) => {
+    const f = fight(moves, ['splash'], { bench });
+    f.d.hp = 1;
+    set(f);
+    return chooseSmartPlayerAction(db, f.b, f.rs).moveIdx;
+  };
+  expect(pick(['brave-bird', 'tackle'], (f) => { f.a.hp = f.a.maxHp; })).toBe(0); // recoil it lives through
+  expect(pick(['explosion', 'tackle'], () => {})).toBe(1);
+  const low = (f) => { f.a.hp = 1; f.d.hp = 30; f.d.stats.def = 400; };
+  expect(pick(['brave-bird', 'tackle'], low)).toBe(1);
+  expect(pick(['brave-bird'], low)).toBe(0); // nothing else to do
+});
+
 test('고스트가 아닌 포켓몬의 저주는 자신에게 쓰는 기술이다', () => {
   const self = (ability, prepare) => {
     const f = fight(['curse'], ['splash'], { foeKey: '197' });
