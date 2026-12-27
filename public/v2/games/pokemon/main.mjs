@@ -115,7 +115,7 @@ import { tickDaycareProgress } from './engine/daycare.mjs';
 import { nurseFindsPokerus, passPokerusDays } from './engine/pokerus.mjs';
 import { noteBagOrder } from './engine/bag_order.mjs';
 import { createServerSave, readServer } from './engine/cloud.mjs';
-import { keepTrial } from './engine/device_save.mjs';
+import { deviceId, keepTrial } from './engine/device_save.mjs';
 import { canPay, gateCost, itemUseCost, needPointsKo, payPoints, payThenDo } from './engine/points.mjs';
 import { searchSpots, swarmToday, wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
 import { POKE_RADAR } from './engine/radar.mjs';
@@ -256,11 +256,13 @@ const SPEED_HOLD = Object.freeze({
 const GOT_LINE_MAX = 44; // characters in two lines of the event box at 320px
 const LOW_POINTS_MSG = '학습 포인트가 모자라요. 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
 const STALE_LOAD_FAILED_MSG = '서버에 연결하지 못했어요. 잠시 뒤에 다시 눌러 주세요.';
-const OFFLINE_MSG = '서버에 저장하지 못하고 있어요. 계속해도 괜찮아요. 연결되면 그동안의 모험도 함께 저장돼요.';
+const OFFLINE_MSG = '연결이 끊겼어요. 계속해도 괜찮아요. 연결되면 그동안의 모험도 저장돼요.';
 const ONLINE_MSG = '다시 연결됐어요. 그동안의 모험을 모두 저장했어요.';
+const TRIAL_MSG = '체험 중이에요. 로그인하면 지금 모험을 저장할 수 있어요.';
+const OFFLINE_SHOW_MS = 10000; // a dropout shorter than this is nothing to worry anybody with
 /** Why nothing is saved right now: the pill of the header, and the window behind it. */
 const UNSAVED_KO = Object.freeze({
-  trial: '로그인하지 않아서 저장되지 않아요. 창을 닫으면 이 모험은 사라져요. 사이트에서 로그인하면 지금 모험을 서버에 옮겨서 이어 할 수 있어요.',
+  trial: "로그인하지 않아서 저장되지 않아요. 창을 닫으면 이 모험은 사라져요. 사이트의 'Google 로그인'을 누르면 지금 모험을 저장하고 이어 할 수 있어요.",
   offline: '서버에 연결하지 못해서 저장되지 않고 있어요. 계속해도 괜찮아요. 연결되면 그동안의 모험도 함께 저장돼요. 그 전에 창을 닫으면 그만큼은 사라져요.',
   refused: '서버가 지금은 저장을 받지 않고 있어요. 계속해도 괜찮아요. 몇 분마다 다시 보내고, 저장되면 알려 드려요. 그 전에 창을 닫으면 그만큼은 사라져요.',
   closed: '지금은 서버에 저장할 수 없어요. 창을 닫으면 이 모험은 사라져요.',
@@ -276,6 +278,8 @@ const TAB = (() => {
   } catch {} // then it is only this page
   return tab;
 })();
+/** What this is played on, for the question which of two adventures goes on. */
+const ON = globalThis.matchMedia?.('(pointer: coarse)').matches ? '휴대폰·태블릿' : '컴퓨터';
 let games = 0;
 
 function isLocalHost() {
@@ -285,9 +289,9 @@ function isLocalHost() {
 
 /**
  * With an account the game begins once the newest save of the server is here (`openSaveGate`); without one it is played unsaved. The handle is
- * there as soon as the game stands or has to wait for the player.
+ * there as soon as the game stands or has to wait for the player. `early` = what `api.cloud.load()` answers, asked for beforehand.
  */
-export async function mount(host, api) {
+export async function mount(host, api, { early = null } = {}) {
   ensureStylesheet();
   const files = Promise.all([loadShared(), loadSpriteMetrics()]); // fetched while the save is read
   files.catch(() => {});
@@ -298,12 +302,12 @@ export async function mount(host, api) {
   let game = null;
   let paused = false;
   let gone = false;
-  const session = { id: `${PAGE}-${games += 1}`, tab: TAB };
+  const session = { id: `${PAGE}-${games += 1}`, tab: TAB, device: deviceId(), on: ON };
   const gate = openSaveGate(host, api, session, async (server) => {
     game = await startGame(host, api, { ...server, session });
     if (gone) game.unmount();
     else if (paused) game.pause();
-  });
+  }, early);
   await gate.first;
   return {
     pause() {
@@ -527,32 +531,48 @@ async function startGame(host, api, server) {
   /** Keeps the save on this page; `server` takes it from there (`persist`). */
   const writeSave = () => saveState(api, save);
 
+  let toldOffline = false;
+  let offlineTimer = null;
   /** Why the game is not being saved, '' = it is. */
-  const unsavedKind = () => (!api?.cloud ? 'trial' : sync.status() === 'offline' ? 'offline' : '');
+  const unsavedKind = () => (!api?.cloud ? 'trial' : toldOffline && sync.status() !== 'saved' ? 'offline' : '');
   function showSaveStatus() {
     if (!disposed) stageUI.updateHeader({ unsaved: unsavedKind() });
   }
   function openSaveInfo() {
     const kind = sync.refused() ? 'refused' : unsavedKind();
     if (!kind || busy || modalOpen) return;
+    stageUI.hideNotice?.();
     openModal(createPtModal({
       name: 'save-info', title: '저장 안 됨', size: 'pk-modal-sm', cls: 'pk-win', onClose: closeModal, bodyChildren: [ptSay(UNSAVED_KO[kind === 'trial' && api?.user?.email ? 'closed' : kind])],
     }).backdrop);
   }
 
-  let wasOffline = false;
   const sync = createServerSave({
     cloud: api?.cloud,
     session: server?.session,
+    ours: (other) => String(other?.id).startsWith(`${PAGE}-`),
+    spentOf: (kept) => Object.values(kept?.regions || {}).reduce((n, rs) => n + (Number(rs?.pointsSpent) || 0), 0),
     getSave: () => heldSave(api), // as it was last kept: never half way through something
     blocked: () => stale || devOn() || Boolean(save.devBackup) || heldSave(api)?.devMode === true || Boolean(heldSave(api)?.devBackup),
     inBattle: () => Boolean(save.currentRegion && getRegionState().activeBattle && !getRegionState().activeBattle.outcome),
     onStatus: (now) => {
       if (disposed || !viewReady) return;
+      if (now === 'offline' && !toldOffline) {
+        offlineTimer ??= setTimeout(() => {
+          offlineTimer = null;
+          if (disposed || sync.status() === 'saved' || stale) return;
+          toldOffline = true;
+          showSaveStatus();
+          toast(sync.refused() ? UNSAVED_KO.refused : OFFLINE_MSG);
+        }, OFFLINE_SHOW_MS);
+      }
+      if (now === 'saved' || now === 'elsewhere') {
+        clearTimeout(offlineTimer);
+        offlineTimer = null;
+        if (now === 'saved' && toldOffline) toast(ONLINE_MSG);
+        toldOffline = false;
+      }
       showSaveStatus();
-      if (now === 'offline' && !wasOffline) toast(sync.refused() ? UNSAVED_KO.refused : OFFLINE_MSG);
-      if (now === 'saved' && wasOffline) toast(ONLINE_MSG);
-      if (now === 'offline' || now === 'saved') wasOffline = now === 'offline';
     },
     onSaved: () => {
       const moved = server?.moved;
@@ -573,9 +593,15 @@ async function startGame(host, api, server) {
     while (!disposed && (!viewReady || busy || speedRunning)) await new Promise((done) => { setTimeout(done, 100); });
     if (disposed) return;
     let theirs = null;
-    for (let i = 0; !theirs && !disposed && i < 5; i += 1) { // an old save asks for a file of its region
-      if (i) await new Promise((done) => { setTimeout(done, 2000); });
+    for (let i = 0; !theirs && !disposed; i += 1) { // an old save asks for a file of its region
+      if (i % 3) await new Promise((done) => { setTimeout(done, 1500); });
       theirs = await readSave(remote.save, storyOf).catch(() => null);
+      // Without the other one there is nothing to choose from, and this one would be written over what nobody has seen.
+      if (!theirs && i % 3 === 2 && !disposed) await new Promise((again) => {
+        staleModal = null;
+        openModal(renderSaveChoiceModal(db, [], { sayKo: '다른 곳에서도 이 모험을 했는데, 그 모험을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.', onRetry: again }));
+        staleModal = activeModal;
+      });
     }
     if (disposed) return;
     const pick = async (id) => {
@@ -586,12 +612,16 @@ async function startGame(host, api, server) {
       toast(STALE_LOAD_FAILED_MSG);
     };
     const modal = renderSaveChoiceModal(db, [
-      { id: 'here', titleKo: '이 창의 모험', save, at: save.updatedAt },
-      ...(theirs ? [{ id: 'there', titleKo: '다른 곳의 모험', save: theirs, at: remote.savedAt }] : []),
-    ], { sayKo: '다른 곳에서도 이 모험을 하고 있어서, 이 창은 저장되지 않고 있어요. 어느 쪽으로 계속할까요?', onPick: pick });
+      { id: 'here', titleKo: '이 창의 모험', save, at: save.updatedAt, on: ON },
+      { id: 'there', titleKo: '다른 곳의 모험', save: theirs, at: remote.savedAt, on: remote.session?.on },
+    ], { sayKo: '다른 곳에서도 이 모험을 해서, 이 창은 저장되지 않고 있어요. 어느 쪽으로 계속할까요?', onPick: pick });
     staleModal = null;
     openModal(modal);
     staleModal = modal;
+    const at = document.activeElement;
+    const card = modal.querySelector('.pk-modal');
+    card.tabIndex = -1;
+    if (!at || at === document.body || host.contains(at)) card.focus({ preventScroll: true });
   }
   /** True when it is settled one way or the other: also when the other window saved once more and the question stands anew. */
   async function keepThis(rev) {
@@ -2068,13 +2098,15 @@ async function startGame(host, api, server) {
   /** A trainer steps up and says their line; the battle comes right after. False when the game was closed meanwhile. */
   async function stepUp(tr, line, backdrop = null) {
     busy = true;
-    stageUI.setRoadTrainers([], { visible: false });
-    if (backdrop) stageUI.setBackdrop(backdrop);
-    stageUI.showSpeaker({ sprite: tr.sprite || '', nameKo: trainerLabel(tr), text: line });
-    stageUI.setPlaying(true);
-    const heard = await stageUI.holdForReading(line);
-    busy = false;
-    return heard && !disposed;
+    try {
+      stageUI.setRoadTrainers([], { visible: false });
+      if (backdrop) stageUI.setBackdrop(backdrop);
+      stageUI.showSpeaker({ sprite: tr.sprite || '', nameKo: trainerLabel(tr), text: line });
+      stageUI.setPlaying(true);
+      return await stageUI.holdForReading(line) && !disposed;
+    } finally {
+      busy = false;
+    }
   }
   /** The first line of a battle whose trainer has already spoken. */
   const challengeKo = (tr) => `${withJosa(trainerLabel(tr), '이', '가')} 승부를 걸어왔다!`;
@@ -3325,6 +3357,7 @@ async function startGame(host, api, server) {
           closeModal();
           await persist();
           renderCurrentView();
+          if (!api?.cloud) toast(TRIAL_MSG);
         },
         currentRegionId: save.currentRegion || null,
         onResetRegion: async (regionId) => {
@@ -4021,7 +4054,7 @@ async function startGame(host, api, server) {
   const onVisibility = () => { if (document.hidden) sync.flush({ leaving: true }); else if (!paused) catchUp(); };
   const onFocus = () => { if (!paused && !document.hidden) catchUp(); };
   /** The browser asks before a page is closed whose adventure could not be sent. */
-  const onLeavePage = (ev) => { if (unsavedKind() === 'offline') ev.preventDefault(); };
+  const onLeavePage = (ev) => { if (sync.status() === 'offline') ev.preventDefault(); };
   document.addEventListener('visibilitychange', onVisibility);
   globalThis.addEventListener('focus', onFocus);
   globalThis.addEventListener('beforeunload', onLeavePage);
@@ -4037,9 +4070,8 @@ async function startGame(host, api, server) {
   }
 
   renderCurrentView({ instant: true });
-  if (!save.currentRegion) {
-    openRegionHubModal(false);
-  }
+  if (!save.currentRegion) openRegionHubModal(false);
+  else if (!api?.cloud) toast(TRIAL_MSG);
 
   return {
     pause() {
@@ -4064,6 +4096,7 @@ async function startGame(host, api, server) {
     },
     unmount() {
       disposed = true;
+      clearTimeout(offlineTimer);
       setClockHour(null);
       const sent = api?.cloud ? closeSave(api, sync) : keepUnsaved();
       globalThis.removeEventListener('pagehide', keepUnsaved);

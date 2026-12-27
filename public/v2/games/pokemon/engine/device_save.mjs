@@ -86,3 +86,43 @@ export function readTrial(key) {
     return null;
   }
 }
+
+/** A name for this device, so that it knows its own last save again. Null when nothing can be kept. */
+export function deviceId() {
+  try {
+    const at = 'dc-game-pokemon-device';
+    const id = localStorage.getItem(at) || Math.random().toString(36).slice(2, 12);
+    localStorage.setItem(at, id);
+    return id;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The one window of this device that plays under `key` holds a lock; the browser lets go of it when the window closes, however it closes.
+ * `alone()`: does no other window hold it? null = this browser cannot tell. `take()`: it is this window's now. `leave()`.
+ */
+export function windowLock(key) {
+  const locks = globalThis.navigator?.locks;
+  const name = `dc-game-pokemon:${key}`;
+  let release = null;
+  return {
+    async alone() {
+      try {
+        return release ? true : !(await locks.query()).held.some((lock) => lock.name === name);
+      } catch {
+        return null;
+      }
+    },
+    take() {
+      if (release || !locks) return;
+      const held = new Promise((done) => { release = done; });
+      locks.request(name, { steal: true }, () => held).catch(() => {}); // another window took it over
+    },
+    leave() {
+      release?.();
+      release = null;
+    },
+  };
+}

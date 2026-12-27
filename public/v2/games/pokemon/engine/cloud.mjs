@@ -10,18 +10,22 @@ export const CLOUD_FORMAT = 2;
 /** So long after its last save a window that did not say goodbye still counts as playing. */
 export const ACTIVE_MS = 3 * 60 * 1000;
 const PULL_GAP_MS = 60000;
-/** From one save to the next. The free writes of the server are shared with the study data, so a turn does not cost one each. */
-const GAPS = Object.freeze({ soon: 1500, calm: 10000, battle: 20000, retry: [3000, 6000, 12000, 30000, 60000], refused: 300000 });
+/**
+ * From one save to the next. The free writes of the server are shared with the study data, so a turn does not cost one each; `points`: with
+ * so many study points spent since the last one it does not wait. A page that is closed can send nothing any more.
+ */
+const GAPS = Object.freeze({ soon: 1500, calm: 10000, battle: 20000, points: 3, slow: 8000, retry: [3000, 6000, 12000, 30000, 60000], refused: 300000 });
 
 export const hasProgress = (save) => Object.values(save?.regions || {}).some((rs) => rs?.started);
 
-/** What goes to the server: everything except developer mode, whose progress is only there to look around. */
+/** What goes to the server: everything except developer mode, whose progress is only there to look around. Shares its parts with `save`. */
 export function sharedPart(save) {
-  const { updatedAt, devMode, devBackup, ...rest } = JSON.parse(JSON.stringify(save));
-  for (const rs of Object.values(rest.regions || {})) {
-    delete rs.devMode;
-    delete rs.devNoWild;
-  }
+  const { updatedAt, devMode, devBackup, ...rest } = save;
+  rest.regions = Object.fromEntries(Object.entries(rest.regions || {}).map(([id, rs]) => {
+    if (!rs || typeof rs !== 'object') return [id, rs];
+    const { devMode: on, devNoWild, ...own } = rs;
+    return [id, own];
+  }));
   return rest;
 }
 
@@ -69,9 +73,16 @@ export async function readServer(cloud) {
   return got ? { rev: got.rev, savedAt: got.savedAt, ...(await unpackSave(got.data)) } : null;
 }
 
-/** Is another window playing on this save right now? A page of the same tab (it was reloaded) is not another one. */
-export const playedElsewhere = (remote, session, at = Date.now()) => Boolean(remote?.session?.open)
-  && remote.session.tab !== session.tab && Math.abs(at - (Number(remote.savedAt) || 0)) < ACTIVE_MS;
+/**
+ * Is another window playing on this save right now? `alone`: no other window of this device has the game open (true / false, null = the
+ * browser cannot tell). A window that was closed cannot say goodbye any more, so what this device wrote last is only another window's when
+ * one is still there. Without knowing, a page of the same tab (it was reloaded) is taken for this one.
+ */
+export function playedElsewhere(remote, session, alone = null, at = Date.now()) {
+  if (!remote?.session?.open || Math.abs(at - (Number(remote.savedAt) || 0)) >= ACTIVE_MS) return false;
+  if (alone !== null && remote.session.device && remote.session.device === session.device) return !alone;
+  return remote.session.tab !== session.tab;
+}
 
 /**
  * Which adventure an opening game goes on with. `own` / `guest` = progress that is only on this device: from before the saves moved to the
@@ -94,13 +105,14 @@ export function startCandidates({ remote = null, own = null, guest = null }) {
 }
 
 /**
- * Keeps the server in step with the game. `session` = `{ id, tab }` of this window.
+ * Keeps the server in step with the game. `session` = `{ id, … }` of this window; `ours(session)`: an earlier game of this same page, whose
+ * last write may arrive late. `spentOf(save)` = the study points spent on it so far.
  * `getSave()` = the save as it was last kept, whole; `blocked()` = nothing may be sent (developer mode); `inBattle()`.
  * `onStatus('saved' | 'saving' | 'offline' | 'elsewhere')`; `onElsewhere(remote)` = another window saved: nothing more is sent from here
  * until `takeOver(rev)` or `begin(…)`.
  */
 export function createServerSave({
-  cloud, session, getSave, blocked = () => false, inBattle = () => false,
+  cloud, session, getSave, blocked = () => false, inBattle = () => false, ours = () => false, spentOf = () => 0,
   onStatus = () => {}, onElsewhere = () => {}, onSaved = () => {}, now = () => Date.now(), gaps = {},
 }) {
   const off = !cloud?.load || !cloud?.save;
@@ -116,6 +128,7 @@ export function createServerSave({
   let lastAt = -Infinity;
   let lastLook = now();
   let failures = 0;
+  let sentSpent = 0;
   let timer = null;
   let due = Infinity;
   let running = null;
@@ -143,7 +156,12 @@ export function createServerSave({
       flush();
     }, ms);
   };
-  const schedule = () => sendIn(Math.max(gap.soon, lastAt + (inBattle() ? gap.battle : gap.calm) - now()));
+  /** The clock of the device may be set back meanwhile: never longer than the gap itself. */
+  const schedule = () => {
+    const wait = inBattle() ? gap.battle : gap.calm;
+    const urgent = spentOf(getSave()) - sentSpent >= gap.points;
+    sendIn(urgent ? 0 : Math.max(gap.soon, Math.min(wait, lastAt + wait - now())));
+  };
 
   function failed(err) {
     if (halted) return 'offline';
@@ -172,6 +190,9 @@ export function createServerSave({
     }
     wantClose = false;
     const mark = changes;
+    const spent = spentOf(getSave());
+    // No answer for so long: the player hears of it, and is asked before the page closes. It may still arrive.
+    const slow = setTimeout(() => { if (!halted) setStatus('offline'); }, gap.slow);
     try {
       const res = await cloud.save(await packSave(getSave(), { ...session, no: mark, open: !bye }), rev);
       if (res?.ok) {
@@ -184,7 +205,8 @@ export function createServerSave({
           dirty = true;
           return 'again';
         }
-        if (remote.session?.id !== session.id) {
+        const same = remote.session?.id === session.id;
+        if (!same && !ours(remote.session)) {
           elsewhere = true;
           stopTimer();
           setStatus('elsewhere');
@@ -193,14 +215,17 @@ export function createServerSave({
         }
         // Ours: it went through although the answer was lost.
         rev = remote.rev;
-        open = remote.session.open === true;
-        if (remote.session.no !== mark) return 'again';
+        open = same && remote.session.open === true;
+        if (!same || remote.session.no !== mark) return 'again';
       } else throw new Error('pokemon save: no answer');
     } catch (err) {
       wantClose = wantClose || bye;
       return failed(err);
+    } finally {
+      clearTimeout(slow);
     }
     lastAt = now();
+    sentSpent = spent;
     lastLook = lastAt;
     failures = 0;
     dirty = changes !== mark;
@@ -223,6 +248,7 @@ export function createServerSave({
     if (leaving) wantClose = true;
     more = Boolean(running);
     running ??= (async () => {
+      stopTimer(); // this is what it waited for
       let res = 'again';
       while (res === 'again') res = await once();
       return res;
@@ -240,6 +266,7 @@ export function createServerSave({
       rev = at;
       elsewhere = false;
       failures = 0;
+      sentSpent = spentOf(getSave());
       dirty = unsent;
       if (unsent) changes += 1;
       open = false;
@@ -267,7 +294,7 @@ export function createServerSave({
     },
     /** The server's save when another window went on since (null = nothing new, or something here is not sent yet). At most once a minute. */
     async news() {
-      if (off || elsewhere || dirty || running || blocked() || now() - lastLook < PULL_GAP_MS) return null;
+      if (off || elsewhere || dirty || running || blocked() || Math.abs(now() - lastLook) < PULL_GAP_MS) return null;
       lastLook = now();
       const before = changes;
       const remote = await readServer(cloud).catch(() => null);

@@ -522,11 +522,9 @@ export const loadSave = (api, story) => readSave(cloneData(heldSave(api)), story
 
 /** Keeps a copy of `state` for this page. What brings it to the server is `createServerSave`. */
 export async function saveState(api, state) {
-  const normalized = mergeSave(state);
-  normalized.updatedAt = Date.now();
-  if (state && typeof state === 'object') state.updatedAt = normalized.updatedAt;
-  memoryStore.set(getStoreKey(api), cloneData(normalized));
-  return normalized;
+  if (!state || typeof state !== 'object') return;
+  state.updatedAt = Date.now();
+  memoryStore.set(getStoreKey(api), cloneData(state)); // brought into shape when it is read (`readSave`)
 }
 
 export function startNewRegion(state, regionId) {

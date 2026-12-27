@@ -609,7 +609,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
         settleExpGains(db, rs, res.battle.expGains, out);
         if (opponentOf(battle) && rs.speedTrain?.who === opponentOf(battle)) delete rs.speedTrain;
       }
-      if (battle.special && onSpecialEnd && res.outcome !== 'lose') {
+      if (battle.special && battle.special.kind !== 'story' && onSpecialEnd && res.outcome !== 'lose') { // 'story' = the first rival battle: only its loss is special
         rs.activeBattle = null;
         onSpecialEnd(battle, res);
       } else if (res.outcome === 'win' || res.outcome === 'caught') {

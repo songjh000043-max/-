@@ -449,35 +449,57 @@ export function renderSprayExpireModal(db, expired, { onYes, onNo } = {}) {
   }).backdrop;
 }
 
-/** Both devices went on separately: pick the progress to keep (closing = decide next time). */
-/** Two adventures, one goes on. There is no way around the choice: the other one is not kept. */
-export function renderSaveChoiceModal(db, options, { sayKo = '', onPick } = {}) {
+/**
+ * Two adventures, one goes on. There is no way around the choice, and the other one is not kept: it is asked twice. What is told covers every
+ * region, or a champion who has just begun the next one would look like a beginner. `on` = the kind of device it was played on.
+ * `onRetry`: the other adventure could not be read, so there is nothing to choose from yet.
+ */
+export function renderSaveChoiceModal(db, options, { sayKo = '', onPick, onRetry = null } = {}) {
   const when = (at) => (at ? new Date(at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
-  const card = ({ id, titleKo, save, at }) => {
+  const begun = (save) => Object.values(save.regions || {}).filter((rs) => rs?.started);
+  const badges = (save) => begun(save).reduce((n, rs) => n + (rs.badges?.length || 0), 0);
+  const placeOf = (save) => {
     const rs = save.regions?.[regionIdOf(save)] || {};
     const stage = (db.story?.stages || []).find((s) => s.id === rs.stageId);
-    const top = Math.max(0, ...getParty(rs).map((m) => Number(m.level) || 0));
+    return stage?.locationKo || stage?.nameKo || '';
+  };
+  const newest = options.length > 1 && Math.max(...options.map((o) => o.at || 0));
+  const say = el('p', { text: sayKo });
+  const small = el('small', { text: '고른 모험만 남아요. 고르지 않은 모험은 사라져요.' });
+  const area = el('div', { className: 'pk-win-grid' });
+  const card = (option) => {
+    const { id, titleKo, save, at, on } = option;
+    const top = Math.max(0, ...begun(save).flatMap((rs) => getParty(rs)).map((m) => Number(m.level) || 0));
     return winBox(titleKo, [
-      winRow('장소', stage?.locationKo || stage?.nameKo || regionNameKo(regionIdOf(save))),
-      winRow('배지', `${rs.badges?.length || 0}개`),
-      winRow('도감', `${(rs.pokedexCaught || []).filter((k) => getSpecies(db, k)?.dexId === Number(k)).length}종`),
+      winRow('지방', regionNameKo(regionIdOf(save))),
+      placeOf(save) ? winRow('장소', placeOf(save)) : null,
+      winRow('배지', `모두 ${badges(save)}개`),
       winRow('가장 높은 레벨', `Lv.${top}`),
       when(at) ? winRow('마지막 모험', when(at)) : null,
-      ptButton('이 진행으로 계속', { tone: 'main', dataset: { pkSavePick: id }, onClick: () => onPick?.(id) }),
-    ], { dataset: { pkSave: id } });
+      on ? winRow('하던 곳', on) : null,
+      ptButton('이 모험으로 계속', { tone: 'main', dataset: { pkSavePick: id }, onClick: () => (options.length > 1 ? sure(option) : onPick?.(id)) }),
+    ], { dataset: { pkSave: id }, note: newest && at === newest && options.some((o) => (o.at || 0) < newest) ? '더 최근' : '' });
   };
+  const choose = () => {
+    say.textContent = sayKo;
+    small.hidden = Boolean(onRetry);
+    area.className = 'pk-win-grid';
+    area.replaceChildren(...(onRetry ? [ptButton('다시 시도', { tone: 'main', dataset: { pkSaveRetry: '1' }, onClick: onRetry })] : options.map(card)));
+  };
+  /** Asked once more. A hasty second press of the button before does nothing here. */
+  const sure = (option) => {
+    const since = performance.now();
+    const gone = options.filter((o) => o !== option).map((o) => `${o.titleKo}(${[placeOf(o.save) || regionNameKo(regionIdOf(o.save)), `배지 ${badges(o.save)}개`].join(' · ')})`);
+    say.textContent = `${gone.join(', ')}은 사라져요. 되돌릴 수 없어요.`;
+    small.hidden = true;
+    area.className = 'pk-win-sure';
+    const back = ptButton('다시 고르기', { dataset: { pkSaveBack: '1' }, onClick: choose });
+    area.replaceChildren(ptButton(`${option.titleKo}으로 계속`, { tone: 'warn', dataset: { pkSaveSure: option.id }, onClick: () => { if (performance.now() - since > 350) onPick?.(option.id); } }), back);
+    back.focus({ preventScroll: true });
+  };
+  choose();
   return winModal({
-    name: 'save-choice',
-    title: '이어 할 모험',
-    size: 'pk-modal-md',
-    allowClose: false,
-    bodyChildren: [
-      winSay(null, [
-        el('p', { text: sayKo }),
-        el('small', { text: '고른 모험만 서버에 저장돼요. 고르지 않은 모험은 사라져요.' }),
-      ]),
-      el('div', { className: 'pk-win-grid' }, options.map(card)),
-    ],
+    name: 'save-choice', title: '이어 할 모험', size: 'pk-modal-md', allowClose: false, bodyChildren: [winSay(null, [say, small]), area],
   }).backdrop;
 }
 

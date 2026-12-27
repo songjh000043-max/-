@@ -59,11 +59,12 @@
 ## 3. 코드·데이터 구조 맵
 
 - `public/v2/games/pokemon/`
-  - `main.mjs`: 진입 모듈 `export async function mount(host, api)` → `{ pause, resume, unmount }`. JSON 싱글턴 캐시(`loadDB`), `toViewBattle` 어댑터, `reopenIfOpen` 비동기 모달 경쟁 방지 가드, `localhost`/`127.0.0.1` 전용 테스트 훅 `window.__pkDebug`(운영 호스트 비활성).
+  - 여는 순서: `games/index.mjs`의 `mount`가 페이지에서 처음 열 때 서버의 저장·모듈 전부(`POKEMON_MODULES`)·공용 데이터를 한꺼번에 부르고 `main.mjs`에 `early`로 넘긴다. 모듈을 더하거나 빼면 목록도 고친다(`games-pokemon-open`이 잡는다).
+  - `main.mjs`: `export async function mount(host, api, { early })` → `{ pause, resume, unmount }`. JSON 싱글턴 캐시(`loadDB`), `toViewBattle` 어댑터, `reopenIfOpen` 비동기 모달 경쟁 방지 가드, `localhost`/`127.0.0.1` 전용 테스트 훅 `window.__pkDebug`(운영 호스트 비활성).
   - `engine/` (순수 ES 모듈 — `pokemon`/`battle`/`story`는 DOM 무의존, Node에서 직접 import 가능):
-    - **저장은 서버에만**(482, 사용자 확정 2026-12-27): 기기에는 아무것도 쓰지 않는다. 한 계정에 최신 저장 하나이고 백업은 없다.
-      - `ui/save_gate.mjs`가 서버의 저장을 다 받은 뒤에야 게임을 시작한다(받지 못하면 5초마다·연결될 때 다시). 3분 안에 다른 탭·기기가 저장했으면 어디서 할지 먼저 묻는다.
-      - `state.mjs`의 `saveState`는 페이지 메모리에 온전한 사본을 두고(`heldSave`), `engine/cloud.mjs`의 `createServerSave`가 그 사본을 `api.cloud`로 보낸다: 바뀐 뒤 1.5초, 다음 저장까지 평소 10초·배틀 20초, 스테이지 끝·나갈 때는 바로. 실패하면 3초부터 60초 간격으로 다시 보낸다. 쓰기 한도를 학습 저장과 같이 쓰므로 이 간격을 줄이지 않는다.
+    - **저장은 서버에만**(482, 사용자 확정 2026-12-27): 기기에는 모험을 쓰지 않는다. 한 계정에 최신 저장 하나이고 백업은 없다.
+      - `ui/save_gate.mjs`가 서버의 저장을 다 받은 뒤에야 게임을 시작한다(받지 못하면 5초마다·연결될 때 다시). 3분 안에 다른 탭·기기가 저장했으면 어디서 할지 먼저 묻는다. 같은 기기의 저장이면 Web Locks로 그 창이 아직 열려 있는지 보고, 닫혔으면 묻지 않는다(`device_save.mjs` `windowLock`, 기기 이름 `dc-game-pokemon-device`).
+      - `state.mjs`의 `saveState`는 페이지 메모리에 온전한 사본을 두고(`heldSave`), `engine/cloud.mjs`의 `createServerSave`가 그 사본을 `api.cloud`로 보낸다: 바뀐 뒤 1.5초, 다음 저장까지 평소 10초·배틀 20초, 스테이지 끝·나갈 때와 포인트를 3점 쓸 때마다 바로. 8초 동안 답이 없으면 끊긴 것으로 보고, 실패하면 3초부터 60초 간격으로 다시 보낸다. 쓰기 한도를 학습 저장과 같이 쓰므로 간격(`GAPS`)을 더 줄이지 않는다. 기기의 시계는 뒤로 갈 수 있으니 기다리는 시간은 간격을 넘지 않게 자른다.
       - 다른 창이 먼저 저장했으면(`conflict`) 이 창은 멈추고 하나를 고르게 한다(`askWhichSave`). 고르지 않은 쪽은 사라진다.
       - `api.cloud`가 없으면(로그인 안 함) 체험이다: 머리줄에 `저장 안 됨`이 늘 보이고 탭을 닫으면 사라진다(폰에서 로그인하러 페이지를 떠나도 옮길 수 있게 `sessionStorage`에만 둔다). 개발자 모드에서 한 일은 보내지 않는다.
       - 옛 기기 저장(`dc-game-pokemon`)은 `engine/device_save.mjs`가 읽어 서버로 옮긴 뒤 지운다. 새 코드는 여기에 쓰지 않는다.
