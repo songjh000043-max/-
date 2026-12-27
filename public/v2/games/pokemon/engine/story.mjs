@@ -1609,7 +1609,7 @@ export function settleBattleWin(db, regionState, battle, opts = {}) {
       res.unlocked = { ...settled, hallOfFame: completeHallOfFame(db, rs), rewards: [{ slug: LEAGUE_PRIZE, qty: 1 }, ...settled.rewards] };
     }
   } else if (meet.daily) {
-    recordDailyWin(rs, meet.daily);
+    recordDailyWin(rs, meet.daily, Math.min(Date.now(), meet.at || Infinity)); // begun before midnight = the win of that day
   } else {
     const before = getStageProgressSummary(db, rs);
     const { stage, must } = before;

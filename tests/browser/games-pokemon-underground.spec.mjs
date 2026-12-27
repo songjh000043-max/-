@@ -763,6 +763,29 @@ test('화면: 화석 복원소에 화석 일곱 가지가 나오고, 되살린 �
   expect(errors).toEqual([]);
 });
 
+test('화면: 첫 곡괭이질에 쓴 포인트와 벽은 바로 저장되고, 쉬지 않고 파도 저장이 밀리지 않는다', async ({ page }) => {
+  const { errors, visit } = await boot(page, 'dc-game:pokemon:ug-keep');
+  const { crack: _, ...wall } = wallOf([{ id: 'fire-stone', x: 9, y: 5 }, { id: 'skull-fossil', x: 4, y: 0 }], { depth: 6 });
+  await visit('ch04_eterna_gym', { bag: { 'explorer-kit': 1 }, underground: { hasKit: true, activeWall: { ...wall, crack: 0 } } });
+  await openPlace(page, 'underground');
+  const kept = await page.evaluate(async () => {
+    const { heldSave } = await import('/v2/games/pokemon/engine/state.mjs');
+    const look = () => { const rs = heldSave({ store: { key: 'dc-game:pokemon:ug-keep' } }).regions.sinnoh; return [rs.pointsSpent || 0, rs.underground.activeWall.crack]; };
+    const cells = [...document.querySelectorAll('[data-pk-ug="wall"] [data-c]')];
+    const hit = (n) => cells[n].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, isPrimary: true }));
+    const nap = (ms) => new Promise((done) => { setTimeout(done, ms); });
+    hit(60);
+    await nap(30);
+    const first = look();
+    for (let i = 0; i < 12; i += 1) { hit(61 + i); await nap(60); } // never 350 ms without a blow
+    return { first, later: look() };
+  });
+  expect(kept.first).toEqual([1, 1]);
+  expect(kept.later[0]).toBe(1);
+  expect(kept.later[1]).toBeGreaterThan(4);
+  expect(errors).toEqual([]);
+});
+
 test('화면: 교역상의 물건을 고른 채 날이 바뀌면 고른 것을 풀고 새 물건을 알린다', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-23T23:58:00'));
   await page.setViewportSize({ width: 1280, height: 800 });

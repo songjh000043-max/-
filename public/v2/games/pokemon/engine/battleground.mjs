@@ -276,12 +276,12 @@ export function dojoBlock(db, rs, id, { devMode = false, now = Date.now() } = {}
 }
 
 /** The real party against the leader's second team. Like in the café, a loss costs nothing. */
-export function dojoOptions(db, rs, id) {
+export function dojoOptions(db, rs, id, now = Date.now()) {
   const { trainer } = leaderOf(db, rs, id);
   return {
     kind: 'boss', ...PLACE, stageId: null, rematch: true,
     enemyTrainer: { ...trainer, role: 'leader', isBoss: true },
-    special: { kind: BATTLEGROUND_KIND, dojo: true, trainerId: id, softLoss: true },
+    special: { kind: BATTLEGROUND_KIND, dojo: true, trainerId: id, softLoss: true, at: now },
   };
 }
 
@@ -291,7 +291,7 @@ export function finishDojo(db, rs, battle, outcome, now = Date.now()) {
   if (!canFight(rs)) healParty(rs);
   const leader = leaderOf(db, rs, id, now);
   if (outcome !== 'win' || !leader) return { first: false, all: false };
-  recordDailyWin(rs, id, now);
+  recordDailyWin(rs, id, Math.min(now, battle.special.at || now)); // begun before midnight = the win of that day
   const first = leader.wins === 0;
   return { first, all: first && dojoLeaders(db, rs, now).every((l) => l.wins > 0) };
 }

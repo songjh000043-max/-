@@ -143,6 +143,7 @@
 - 게임이 화면에서 내려가 있으면(`isAway`) 낚시·포핀 냄비·룰렛이 쉰다(494, `nextFrame`·`backInView`). 새 `requestAnimationFrame` 되풀이는 `nextFrame(node, step)`으로 잇는다.
 - 게임 CSS의 `:has()`는 맨 끝이 클래스를 가진 요소로 끝나야 한다(497, `audit.py`+`stylecost.spec`). 아니면 옆 학습 화면이 조금만 바뀌어도 게임 전체의 모양을 다시 계산한다. 상태는 되도록 만들 때 클래스로 적는다(`has-dev`·`has-moves`·`has-board`).
 - 스피드 모드는 걸음마다 `goesOn()`을 묻는다(497): 나가거나 끄면 그 자리에서 멈추고 포인트를 더 쓰지 않는다. 답을 받지 못한 물음(`asking`)은 다른 창이 자리를 빼앗아도 `waitingAsks`로 돌아가 다시 묻는다.
+- 값을 치른 일은 그 자리에서 저장한다(498). 배틀이 끝나는 턴만 장면 뒤에 정산하는데, 화면이 숨겨지면 장면을 끊고 바로 정산해 보낸다(`onVisibility`). 하루 한 번 재대결은 시작한 날로 도장을 찍는다(`meet.at`·`special.at`). 자료 파일은 `readJson`으로만 받는다(감사 「readJson 없는 fetch」).
 - Pt 기술 전부(415): `moves.json` 624개 = Pt 467개 전부 + 뒤 세대 157개. 다시 만들 때는 `.claude/tools/pk/r412/pt_moves.cjs`, 기술머신은 `tm_full.cjs`(원작 100개 + 우리 종들의 최신작 기술머신 = 297), 트레이너 팀 대조는 `teams_cmp.py`. 다른 기술을 부르는 기술은 `CALLING`, 도구를 막는 것은 `mon.embargo`·`battle.magicRoomTurns`(둘 다 `activeItem`이 본다). 검사 `games-pokemon-ptmoves`.
 - 트레이너의 도구(415): `trainer.healItems`는 원작 목록 그대로다. 배틀용 도구는 나온 첫 턴, 상태 회복약은 상태 이상일 때, 상처약은 HP가 적을 때 쓴다(`useEnemyItem`).
 - 무대 크기(414): 단추 묶음이 바뀌면 그 프레임에 `stageUI.fitNow()`로 맞춘다(`renderControlsForCurrent` 끝). 관찰자가 다음 프레임에 맞추면 한 번 넘쳤다가 줄어든다.

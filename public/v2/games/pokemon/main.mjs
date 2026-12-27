@@ -4087,7 +4087,16 @@ async function startGame(host, api, server) {
   if (server && !server.unsent) server.moved = null;
   const keepUnsaved = () => { if (!api?.cloud) keepTrial(getStoreKey(api), heldSave(api)); };
   globalThis.addEventListener('pagehide', keepUnsaved);
-  const onVisibility = () => { if (document.hidden) sync.flush({ leaving: true }); else if (!paused) catchUp(); };
+  const onVisibility = () => {
+    if (!document.hidden) {
+      if (!paused) catchUp();
+      return;
+    }
+    // Nobody watches the scene that ends a battle any more: it is cut short, so that the outcome is settled and sent (`persistSettled`)
+    // while the page still can.
+    if (settling) stageUI.cancelAnimations();
+    sync.flush({ leaving: true });
+  };
   const onFocus = () => { if (!paused && !document.hidden) catchUp(); };
   /** The browser asks before a page is closed whose adventure could not be sent. */
   const onLeavePage = (ev) => { if (sync.status() === 'offline') ev.preventDefault(); };

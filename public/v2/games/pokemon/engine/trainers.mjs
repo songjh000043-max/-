@@ -257,8 +257,8 @@ export function dailyBoss(db, rs, now = Date.now()) {
   return { stage, trainer: stage.boss, ready: rs.devMode === true || rs.rematch?.stamps?.[stage.boss.id] !== dayStamp(now) };
 }
 
-export const dailyBossOptions = ({ stage, trainer }) => ({
-  kind: 'boss', enemyTrainer: { ...trainer, intro: trainer.rematchLineKo || trainer.intro }, rematch: true, meet: { daily: trainer.id },
+export const dailyBossOptions = ({ stage, trainer }, now = Date.now()) => ({
+  kind: 'boss', enemyTrainer: { ...trainer, intro: trainer.rematchLineKo || trainer.intro }, rematch: true, meet: { daily: trainer.id, at: now },
   bg: stage.bg, enemyGround: stage.enemyGround, playerGround: stage.playerGround, stageId: stage.id,
 });
 
