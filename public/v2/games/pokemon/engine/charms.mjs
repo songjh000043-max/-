@@ -20,5 +20,5 @@ export function dexSeen(db, rs, which) {
     : [...new Set(Object.values(species).filter((sp) => !sp.isMythical && !otherHomeKo(db, sp.key)).map((sp) => Number(sp.dexId)))];
   const met = new Set([...(rs?.pokedexSeen || []), ...(rs?.pokedexCaught || [])].map((key) => Number(species[key]?.dexId)));
   const seen = ids.filter((id) => met.has(id)).length;
-  return { seen, total: ids.length, full: seen >= ids.length };
+  return { seen, total: ids.length, full: ids.length > 0 && seen >= ids.length };
 }

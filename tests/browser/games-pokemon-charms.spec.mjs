@@ -4,12 +4,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { dexSeen, shinyRolls } from '../../public/v2/games/pokemon/engine/charms.mjs';
 import { DAYCARE_EGG_INTERVAL, getDaycareCompatibility, tickDaycareProgress } from '../../public/v2/games/pokemon/engine/daycare.mjs';
+import { giftOffer } from '../../public/v2/games/pokemon/engine/gifts.mjs';
 import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
 import { takeHoneyMon } from '../../public/v2/games/pokemon/engine/honey.mjs';
 import { deptStock, itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 import { peopleStamp, personState, showDex } from '../../public/v2/games/pokemon/engine/people.mjs';
 import { calcStats, createMon, evolveMon, statNature, trainableStats } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import * as V from '../../public/v2/games/pokemon/engine/pokerus.mjs';
+import { itemEffectKo } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { castLine } from '../../public/v2/games/pokemon/engine/resort.mjs';
 import { createEmptyRegionState, normalizeRegionState, STAT_KEYS } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { advanceStage, buyFacilityItem, buyItem, evaluatePokedex, getStageProgressSummary, useFieldItem } from '../../public/v2/games/pokemon/engine/story.mjs';
@@ -224,8 +226,8 @@ test('빛나는부적: 야생과 알에서 세 배, 선물·고정 만남과 부
   expect([shinyRolls(save.sinnoh), shinyRolls(save.johto)]).toEqual([3, 1]);
   for (const slug of ['shiny-charm', 'oval-charm']) {
     expect(db.items[slug]).toMatchObject({ pocket: 'key', buyPrice: 0 });
-    expect(db.items[slug].effectKo).toContain('신오지방');
-    expect(db.items[slug].effectKo).toContain('다른 지방에서는 효과가 없다');
+    expect(itemEffectKo(db, db.items[slug])).toContain('신오지방');
+    expect(itemEffectKo(db, db.items[slug])).toContain('다른 지방에서는 효과가 없다');
   }
   for (const slug of ['shiny-charm', 'oval-charm', 'bottle-cap', 'gold-bottle-cap']) expect(existsSync(new URL(`assets/items/${slug}.png`, ROOT)), slug).toBe(true);
 });
@@ -267,6 +269,25 @@ test('게임 디렉터: 신오도감을 다 만나면 둥근부적, 전국도감
   expect(showDex(db, late, director).items.map((i) => i.slug)).toEqual(['oval-charm', 'shiny-charm']);
   expect(itemSources(db, 'oval-charm')).toEqual(['213번도로 호텔그랜드레이크의 게임 디렉터에게 신오도감의 포켓몬을 만난 도감을 보여 주면 줘요']);
   expect(itemSources(db, 'shiny-charm').join()).toContain('환상의 포켓몬을 뺀');
+});
+
+test('도감 자료가 없는 지방의 빈 도감은 완성이 아니다', () => {
+  const bare = { ...db, region: { id: 'hoenn', nameKo: '호연지방', dexId: 'hoenn' }, pokedex: { ...db.pokedex, species: {}, dexes: {} } };
+  for (const which of ['region', 'national']) expect(dexSeen(bare, start(), which), which).toEqual({ seen: 0, total: 0, full: false });
+  expect(dexSeen(db, start({ pokedexSeen: SINNOH }), 'region').full).toBe(true);
+});
+
+test('공용 코드에 한 지방의 장소와 파일 이름이 박혀 있지 않다: 레드 뒤의 선물, 포켓슬론 자료', () => {
+  const code = (name) => readFileSync(new URL(name, ROOT), 'utf8');
+  expect(code('engine/gifts.mjs')).not.toMatch(/은빛산|레드를/);
+  expect(code('ui/pokeathlon.mjs')).not.toMatch(/johto_|성도/);
+  // The one who hands over a Pokémon for each win says what to do for the next; without words of its own nothing is said.
+  const gifts = json('johto_world').gifts.filter((g) => g.redWins === 'each');
+  expect(gifts.map((g) => g.waitKo)).toEqual(Array(3).fill('은빛산 정상의 레드를 한 번 더 이기면 또 한 마리를 받을 수 있어요.'));
+  const johto = { ...db, region: { id: 'johto', nameKo: '성도지방' } };
+  const rs = start({ completedStages: ['jpg_red'], giftsClaimed: [gifts[0].id] });
+  expect(giftOffer(johto, { gifts }, rs, 'oak_starter')).toMatchObject({ open: [], waitKo: gifts[1].waitKo });
+  expect(giftOffer(johto, { gifts: gifts.map(({ waitKo, ...g }) => g) }, rs, 'oak_starter')).toMatchObject({ open: [], waitKo: '' });
 });
 
 test('오박사가 도감을 바꿔 주며 호텔 이야기를 하고, 다 채우면 가이드가 그리로 보낸다', () => {

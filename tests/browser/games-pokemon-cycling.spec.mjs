@@ -14,7 +14,7 @@ const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, ROOT)));
 const db = {
   pokedex: json('pokedex'), moves: json('moves'), abilities: json('abilities'), items: json('items'), rules: json('rules'),
-  story: json('sinnoh_story'), world: json('sinnoh_world'), rematches: json('rematches'),
+  story: json('sinnoh_story'), world: json('sinnoh_world'), rematches: json('sinnoh_rematches'),
 };
 Object.setPrototypeOf(db.pokedex.species, db.pokedex.trainerSpecies);
 const w = db.world;

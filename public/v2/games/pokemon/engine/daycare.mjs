@@ -229,8 +229,11 @@ export function getDaycareCompatibility(db, rs) {
   return result(level, getBaseFormKey(db, mother.key));
 }
 
-/** Illumise and Nidoran♀ lay an egg of their own kind or of the male one's (Volbeat, Nidoran♂), half and half. */
-const EITHER_EGG = Object.freeze({ 314: ['313', '314'], 29: ['29', '32'] });
+/** Illumise and Nidoran♀ lay an egg of their own kind or of the male one's (Volbeat, Nidoran♂), half and half. So do the males beside a Ditto. */
+const EITHER_EGG = Object.freeze({
+  314: ['313', '314'], 29: ['29', '32'],
+  313: ['313', '314'], 32: ['29', '32'],
+});
 function layWhich(db, key, rng) {
   const kinds = (EITHER_EGG[key] || []).filter((k) => speciesOf(db, k));
   return kinds.length ? kinds[randInt(rng, kinds.length)] : key;

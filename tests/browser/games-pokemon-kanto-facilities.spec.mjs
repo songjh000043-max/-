@@ -1,9 +1,10 @@
 /** Kanto: the houses with their beds, books and shelves, the eighteen move tutors, the nine trades, and a town screen that needs no underground passage. */
 import { test, expect } from '@playwright/test';
 import {
-  buyAt, cornerPrizes, dollsOf, facilitiesOf, feesHeld, gateOpen, houseBooks, houseLines, housesAt, learnFromTutor, readBook, remindFees, remindForFee, restAt, shopItems,
+  buyAt, cornerPrizes, dollsOf, facilitiesOf, feesHeld, floorStock, gateOpen, houseBooks, houseLines, housesAt, learnFromTutor, readBook, remindFees, remindForFee, restAt, shopItems,
   taughtMoves, tutorBlock, tutorsAt,
 } from '../../public/v2/games/pokemon/engine/town_services.mjs';
+import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 import { tradeOptions } from '../../public/v2/games/pokemon/engine/people.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
@@ -200,6 +201,13 @@ test('주민 교환 아홉 건: 자리와 포켓몬이 실제로 있고, 세 사
     for (const o of tradeOptions(p)) expect([Boolean(pokedex.species[o.want]), Boolean(pokedex.species[o.give?.key ?? o.give])], p.id).toEqual([true, true]);
   }
   expect(trades.filter((p) => tradeOptions(p).length === 2)).toHaveLength(3);
+});
+
+test('연결의끈: 무지개백화점 4F에서 배지 조건 없이 8,000원', () => {
+  const floor = data.departmentStore.floors.find((f) => f.id === '4F');
+  expect([floor.labelKo, floor.items.at(-1), db.items['linking-cord'].buyPrice]).toEqual(['선물', 'linking-cord', 8000]);
+  expect(floorStock(data, save({ badges: [], completedStages: [] }), floor).items).toContain('linking-cord');
+  expect(itemSources(db, 'linking-cord')[0]).toBe('무지개백화점 4F · 8,000원');
 });
 
 test('날짜와 무관: 어느 날이든 같은 집과 가르침이 열린다', () => {

@@ -33,7 +33,7 @@ export async function openWalk(regionId = 'sinnoh', root = GAME_ROOT) {
   const db = {
     ...Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((n) => [n, data(n)])), regions,
     region: [].concat(regions?.regions || regions || []).find((r) => r.id === regionId), rules: { ...data('rules'), ...data(`${regionId}_rules`) },
-    story: data(`${regionId}_story`), world, rematches: data(`${regionId}_rematches`) || data('rematches'), mapInfo: null,
+    story: data(`${regionId}_story`), world, rematches: data(`${regionId}_rematches`), mapInfo: null,
   };
   regionM.useRegion?.(db);
   const stages = db.story.stages;

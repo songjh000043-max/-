@@ -1046,15 +1046,24 @@ export function renderPCBox(
     return true;
   }
 
+  let banking = false;
+
+  /** One at a time: until the save is written and the bank drawn again, its places still have the old numbers, and a second press would take the Pokémon next to it. */
   async function bankAction(run, okText, node) {
-    const res = await run?.();
-    if (!isOpen(backdrop)) return;
-    if (!res?.ok) {
-      refuse(res?.reason || '지금은 할 수 없어요.', node);
-      return;
+    if (banking) return;
+    banking = true;
+    try {
+      const res = await run?.();
+      if (!isOpen(backdrop)) return;
+      if (!res?.ok) {
+        refuse(res?.reason || '지금은 할 수 없어요.', node);
+        return;
+      }
+      notice(okText);
+      refresh();
+    } finally {
+      banking = false;
     }
-    notice(okText);
-    refresh();
   }
 
   const withdrawBank = (idx, node) => bankAction(() => onWithdrawBank?.(idx), '전국 PC에서 데려왔어요!', node);
