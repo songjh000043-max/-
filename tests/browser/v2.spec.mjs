@@ -2173,7 +2173,7 @@ test('둘러보기 (? button): a practice library in memory — keys it does not
  const before=await saved();
  await expect(page.locator('#tour')).toHaveCount(0); // never starts by itself under automated tests
  await page.locator('#guide').click();await expect(page.locator('#tour .tour-glass')).toBeVisible();await expect(page.locator('#tour .tour-card h2')).toBeVisible();
- await expect(page.locator('#tour .tour-card h2')).toHaveText('Flash');await page.locator('#tour [data-tour="start"]').click(); // first what the app is, then the keys
+ await expect(page.locator('#tour .tour-card h2').locator('.flash-word')).toHaveAttribute('aria-label','Flash');await page.locator('#tour [data-tour="start"]').click(); // first what the app is, then the keys
  await expect(page.locator('#tour .tour-card.keys')).toBeVisible();await page.keyboard.press('Backspace');await expect(page.locator('#tour .tour-card.intro')).toBeVisible();await page.locator('#tour [data-tour="start"]').click();
  await expect(page.locator('#tour .tour-card.keys')).toBeVisible();await page.keyboard.press('KeyR');await expect(page.locator('#tour .tour-card.keys')).toBeVisible();await page.keyboard.press('KeyW'); // the key it asks for starts the tour, no other does
  await expect(page.locator('.active-study')).toBeVisible();await expect(page.locator('.study-deck-name')).toHaveText('포켓몬 첫걸음');
@@ -2850,7 +2850,7 @@ test('타이머: 일시정지 holds the time wherever the deck is studied from, 
 test('타이머: 기록 shows every deck\'s time by deck and by day, 초기화 leaves it, and 기록 지우기 has a way back',async({page})=>{
  await open(page);await seedState(page,timerLib);await seedTimer(page,['t1','t3'],{ms:{t3:60000},log:{1:{t3:60000}}});await navTo(page,'timer');
  await timerRun(page,'t1');await expect(page.locator('.study-timer b')).toHaveText(/^0:0[1-9]$/,{timeout:6000});await page.locator('.study-heading [data-action="study-exit"]').click();
- const view=v=>page.locator('[data-action="timer-view"][data-value="'+v+'"]'),log=page.locator('.tl-row'),group=v=>page.locator('[data-action="timer-log"][data-value="'+v+'"]');
+ const view=v=>page.locator('.timer-tabs [data-value="'+v+'"]'),log=page.locator('.tl-row:not(.is-rest)'),group=v=>page.locator('[data-action="timer-log"][data-value="'+v+'"]');
  await view('log').click();await expect(view('log')).toHaveAttribute('aria-pressed','true');await expect(log.locator('h3')).toHaveText(['미생물','심장']);await expect(log.locator('> b')).toHaveText(['1분',/^[1-9]초$/]);await expect(log.nth(1)).toContainText('생리학');
  await group('day').click();const days=page.locator('.tl-day');await expect(days).toHaveCount(2);await expect(days.nth(0).locator('h2')).toContainText('오늘');await expect(days.nth(0).locator('h3')).toHaveText(['심장']);await expect(days.nth(1).locator('h2')).toContainText('어제');await expect(days.nth(1).locator('h3')).toHaveText(['미생물']);
  const kept=await log.allInnerTexts();await view('list').click();await page.locator('[data-action="timer-reset"]').click();await page.locator('#modalOK').click();await expect(page.locator('.timer-row .tr-time b')).toHaveText(['0:00','0:00']);
@@ -2859,13 +2859,33 @@ test('타이머: 기록 shows every deck\'s time by deck and by day, 초기화 l
  await page.locator('#toast button').click();await expect(log).toHaveCount(2);expect(await log.allInnerTexts()).toEqual(kept);
 });
 test('타이머 기록: 쉰 시간 has its own row by deck and by day, whatever the goal, and how long the last card has been left goes up by itself (2026-12-28)',async({page})=>{
- await open(page);await seedState(page,timerLib);await seedTimer(page,['t1','t3'],{log:{1:{t3:120000}}});
+ await open(page);await seedState(page,timerLib);await seedTimer(page,['t1','t3'],{log:{0:{t1:30000},1:{t3:120000}}});
  await page.evaluate(k=>{const v=JSON.parse(localStorage.getItem(k)),d=new Date(),p=n=>String(n).padStart(2,'0'),day=x=>x.getFullYear()+'-'+p(x.getMonth()+1)+'-'+p(x.getDate()),y=new Date(d);y.setDate(d.getDate()-1);const at=new Date(d-300000),s=at.getHours()*3600+at.getMinutes()*60+at.getSeconds();
   v.log.s={[day(y)]:[3600,3660,4260,4320]};v.log.s[day(at)]=[...(v.log.s[day(at)]||[]),Math.max(0,s-30),Math.max(1,s)];localStorage.setItem(k,JSON.stringify(v))},TIMER_KEY);
- await page.reload();await navTo(page,'timer');await page.locator('[data-action="timer-view"][data-value="log"]').click();const row=page.locator('.tl-row.is-rest'),away=page.locator('.tl-away b');
- await expect(row).toHaveCount(1);await expect(row).toContainText('쉰 시간');await expect(row.locator('> b')).toHaveText(/^10분|시간/);await expect(page.locator('.tl-total')).toContainText('쉰 시간');
+ await page.reload();await navTo(page,'timer');await page.locator('.timer-tabs [data-value="log"]').click();const row=page.locator('.tl-row.is-rest'),away=page.locator('.tl-away b');
+ await expect(row).toHaveCount(1);await expect(row).toContainText('쉰 시간');await expect(row.locator('> b')).toHaveText(/^1[45]분|시간/); // yesterday's 10 minutes and the 5 going on nowawait expect(page.locator('.tl-total')).toContainText('쉰 시간');
  await expect(away).toHaveText(/^5:\d\d$/);const was=await away.textContent();await expect(away).not.toHaveText(was);
  await page.locator('[data-action="timer-log"][data-value="day"]').click();await expect(page.locator('.tl-day').last().locator('.is-rest')).toHaveCount(1);
+});
+test('타이머 첫 화면: 오늘 쉰 시간 is there from the start and goes up by itself after one run, and 이름순 · 최신순 put the rows in order with a way back (2026-12-28)',async({page})=>{
+ await open(page);await seedState(page,{...timerLib,decks:timerLib.decks.map((d,i)=>({...d,createdAt:1000+i}))});await seedTimer(page,['t2','t1','t3']);await navTo(page,'timer');const rest=page.locator('.tf-rest'),names=page.locator('.timer-row h3'),sort=v=>page.locator('[data-action="timer-sort"][data-value="'+v+'"]').click();
+ await expect(rest).toContainText('오늘 쉰 시간');await expect(rest.locator('strong')).toHaveText('0초');
+ await sort('name');await expect(names).toHaveText(['미생물','심장','호흡']);await sort('latest');await expect(names).toHaveText(await page.evaluate(()=>[...document.querySelectorAll('.timer-row h3')].map(e=>e.textContent)));
+ const latest=await names.allTextContents();expect(latest).toEqual(timerLib.decks.filter(d=>['t1','t2','t3'].includes(d.id)).map(d=>d.name).reverse());await page.locator('#toast button').click();await expect(names).toHaveText(['미생물','심장','호흡']);
+ // one run, left 20 seconds ago
+ await page.evaluate(k=>{const v=JSON.parse(localStorage.getItem(k)),p=n=>String(n).padStart(2,'0'),at=new Date(Date.now()-20000),s=at.getHours()*3600+at.getMinutes()*60+at.getSeconds(),day=at.getFullYear()+'-'+p(at.getMonth()+1)+'-'+p(at.getDate());v.log={e:0,d:{[day]:{t1:{o:60000}}},s:{[day]:[Math.max(0,s-60),s]}};localStorage.setItem(k,JSON.stringify(v))},TIMER_KEY);
+ await page.reload();await navTo(page,'timer');await expect(rest).toContainText('지금 쉬는 중');const v=await rest.locator('strong').textContent();await expect(rest.locator('strong')).not.toHaveText(v);
+ await rest.click();await expect(page.locator('.tl-row').first()).toHaveClass(/is-rest/);await expect(page.locator('[data-action="timer-log-sort"][data-value="time"]')).toHaveAttribute('aria-pressed','true');
+});
+test('덱 담기: sliding down the boxes or the rows picks every deck passed, back up lets go of them, and a folder line starts it too (2026-12-28)',async({page})=>{
+ await open(page);const more=['간','뇌','신장','위','폐'].map((n,i)=>plainDeck('m'+i,n));await seedState(page,{...timerLib,decks:[...timerLib.decks,...more],cards:[...timerLib.cards,...more.map(d=>plainCard('c-'+d.id,d.id,d.name))]});await navTo(page,'timer');await page.locator('[data-action="timer-pick"]').first().click();
+ const row=i=>page.locator('.tp-deck').nth(i),mid=async l=>{const b=await l.boundingBox();return [b.x+b.width*.4,b.y+b.height/2]},picked=()=>page.locator('.tp-deck input').evaluateAll(l=>l.map(x=>x.checked?1:0).join('')),n=await page.locator('.tp-deck').count(),want=(a,b)=>Array.from({length:n},(_,i)=>i>=a&&i<=b?1:0).join('');
+ await page.mouse.move(...await mid(row(1)));await page.mouse.down();await page.mouse.move(...await mid(row(4)),{steps:6});await expect.poll(picked).toBe(want(1,4));await expect(page.locator('.tp-count')).toHaveText('덱 4개를 담아요');
+ await page.mouse.move(...await mid(row(2)),{steps:4});await expect.poll(picked).toBe(want(1,2));await page.mouse.up();expect(await picked()).toBe(want(1,2));
+ await row(1).click();await row(2).click();expect(await picked()).toBe(want(1,0)); // a plain press is still one deck
+ const head=page.locator('.tp-folder').first();await page.mouse.move(...await mid(head));await page.mouse.down();await page.mouse.move(...await mid(row(2)),{steps:6});await page.mouse.up();expect(await picked()).toBe(want(0,2));
+ const box=row(3).locator('input'),b=await box.boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(...await mid(row(5)),{steps:5});await page.mouse.up();expect(await picked()).toBe(want(0,5));
+ await page.locator('#modalOK').click();await expect(page.locator('.timer-row')).toHaveCount(6);
 });
 test('타이머: rows are put in order by dragging, 홈 덱 메뉴 puts a deck on and takes it off, and the saved library brings the list back when this device has none',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await open(page);await page.setViewportSize({width:1440,height:900});await seedState(page,{...timerLib,decks:[...timerLib.decks,plainDeck('t4','약리')],cards:[...timerLib.cards,plainCard('d1','t4','마')]});

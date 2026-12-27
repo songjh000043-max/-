@@ -1007,7 +1007,7 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .shelf-tree input[data-copy-id]{touch-action:none}
 
 /* Selection checkboxes everywhere can be pressed and dragged across (drag-select.mjs). */
-input[data-select],input[data-trash-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck]{touch-action:none}
+input[data-select],input[data-trash-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-pick-deck],input[data-pick-folder]{touch-action:none}
 /* Selected color keeps its ring after a click (a focus rule clears outlines on clicked buttons). */
 .palette .swatch.on,.palette .custom-swatch.on{outline:none!important;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)!important}
 .palette .swatch.on:focus-visible,.palette .custom-swatch.on:focus-visible{outline:2px solid var(--ink)!important;outline-offset:6px}
@@ -3811,7 +3811,10 @@ html,body{overscroll-behavior-y:none}
 .tg-field{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:14px;font-weight:600;color:var(--ink)}
 .tg-field input{width:62px;height:40px;min-height:40px;margin:0;padding:0 10px;text-align:right;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield}
 .tg-field input::-webkit-outer-spin-button,.tg-field input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-.timer-figures{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.timer-figures{display:grid;grid-template-columns:repeat(5,minmax(0,auto));justify-content:space-between}
+button.tf-cell.tf-rest{min-height:0;border-width:0 0 0 1px;border-style:solid;border-color:var(--line);border-radius:0;background:transparent;box-shadow:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+@media(hover:hover){button.tf-cell.tf-rest:hover>span{color:var(--ink);text-decoration:underline;text-underline-offset:3px}}
+.tf-rest>small{font-variant-numeric:tabular-nums}
 .tf-cell{display:grid;align-content:start;gap:2px;min-width:0;padding:1px 16px;border-left:1px solid var(--line)}
 .tf-cell>span{font-size:12px;font-weight:600;color:var(--muted)}
 .tf-cell>strong{font-size:19px;font-weight:800;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3843,7 +3846,8 @@ html,body{overscroll-behavior-y:none}
 @media(max-width:850px){
  .timer-summary{grid-template-columns:minmax(0,1fr);gap:12px;padding:13px}
  .timer-figures{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 0}
- .tf-cell:nth-child(odd){padding-left:0;border-left:0}
+ .timer-figures>.tf-cell:nth-child(odd){padding-left:0;border-left:0}
+ .timer-figures>.tf-cell:last-child{grid-column:1/-1}
  .tg-mode{margin-right:0}
  .tg-field input{height:44px;min-height:44px}
  /* phone: [n 이름 n/N] / [시간 · 진행 바 · ✓ 三] */
@@ -3874,7 +3878,7 @@ html,body{overscroll-behavior-y:none}
 .tl-name small{font-size:12px;line-height:1.35;color:var(--muted);font-variant-numeric:tabular-nums}
 .tl-row>b{font-size:14px;font-weight:800;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tl-row>.tr-bar{flex:none;min-width:0}
-.tl-row.is-rest h3,.tl-row.is-rest>b{color:var(--muted)}
+.tl-sum{white-space:nowrap}.tl-sum::after{content:' · '}
 .tl-row.is-rest .tr-bar i{background:var(--muted);opacity:.45}
 .tl-away:not(:empty){margin-left:10px;padding-left:10px;border-left:1px solid var(--line);white-space:nowrap}
 .tl-away b{font-size:14px}
@@ -3889,7 +3893,9 @@ html,body{overscroll-behavior-y:none}
  .tl-clear{flex:none}
  .tl-away:not(:empty){display:block;margin:2px 0 0;padding:0;border:0}
  .tl-row{grid-template-columns:minmax(0,1fr) 56px auto;gap:0 10px}
- .tl-tools,.tl-tools .fav-sort{width:100%}
+ .tl-sum{display:block}.tl-sum::after{content:none}
+ .tl-tools{width:100%;flex-wrap:nowrap;gap:6px}.tl-tools .fav-sort{flex:2 1 0;width:auto;min-width:0}.tl-tools .fav-sort+.fav-sort{flex-grow:3}.tl-tools .fav-sort button{padding-inline:2px}
+ .timer-toolbar:has(.sort-tools){flex-wrap:nowrap}.timer-toolbar:has(.sort-tools) .timer-tabs{flex:1;width:auto;min-width:0}.timer-toolbar .sort-word{display:none}.timer-toolbar .sort-tools button{padding-inline:10px}
 }
 /* 학습 화면: [⏸][0:03 / 5:00] beside the deck name */
 .study-timer{flex:none;display:inline-flex;align-items:stretch;height:34px;border-radius:999px;border:1.5px solid var(--line);background:var(--sub);color:var(--ink);overflow:hidden;font-size:12.5px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -4069,18 +4075,13 @@ html:has(#tour .tour-glass:not([hidden])){background:color-mix(in srgb,var(--bg)
 /* scrolling: no slow colour changes on the rows passing under the pointer (app.mjs scrollRest) */
 .on-the-move :is(.decktile,.foldertile,.cardrow,.resultrow,.result-open,.deck-description){transition:none!important}
 
-/* Flash (2026-12-27): a white card with an F whose leg ends in a bolt, and a second card peeking out at the left. One drawing (the symbol in the page header) used by the header, the tutorial's first card and the guide. */
-.flash-mark{--fm-tile:#1c1c1e;--fm-card:#a6a6ac;display:block;flex:none;width:28px;height:28px}
-html[data-theme=dark] .flash-mark{--fm-tile:#333338;--fm-card:#aeaeb4}
-.fm-tile{fill:var(--fm-tile)}.fm-card{fill:var(--fm-card)}
-header .brand{display:flex;align-items:center;gap:9px;justify-content:flex-start}
-header .brand>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wordmark{font-weight:820;font-style:italic;letter-spacing:-.035em}
-header .brand .wordmark{padding-right:2px} /* the slant of the last letter is not cut */
-.boot-mark{width:56px;height:56px;margin-bottom:2px}.library-start .flash-mark{width:60px;height:60px;margin-bottom:-2px}
+/* Flash (2026-12-28, 사용자 '로고를 남발하지 말고 Flash에서 F부분만 로고의 F를'): the name is one drawing whose F is the logo's. The card logo itself is only on the app's icon. The drawing leaves as much room above the letters as the bolt takes below, so the letters stand in the middle of the line. */
+.flash-word{display:block;flex:none;width:auto;height:42px;margin-block:-8px;overflow:visible;fill:currentColor;color:var(--ink)}
+header .brand{display:flex;align-items:center;justify-content:flex-start;overflow:visible!important}
+
 /* the first page of the tour: the logo, the name, and the three beats of a card drawn as the logo's own two cards */
-.flash-hero{display:grid;justify-items:center;margin:0 0 6px}.flash-hero .flash-mark{width:84px;height:84px}
-#tour .tour-card .flash-hero h2{margin:12px 0 0;font-size:38px;line-height:1.1;letter-spacing:-.045em;font-weight:850}
+.flash-hero{display:grid;justify-items:center;margin:0 0 6px}.flash-hero .flash-word{height:116px;margin-block:-28px 0}
+#tour .tour-card .flash-hero h2{margin:0;line-height:0}
 .flash-hero p{margin:6px 0 0;font-size:16px;font-weight:600;line-height:1.45;color:var(--ink);word-break:keep-all}
 .flash-loop{list-style:none;margin:0 auto 18px;padding:18px 14px 14px;max-width:440px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border-radius:18px;background:var(--sub)}
 .flash-loop li{display:grid;justify-items:center;gap:11px;position:relative}.flash-loop li>b{font-size:13.5px;font-weight:750;color:var(--ink);word-break:keep-all}
@@ -4089,7 +4090,7 @@ header .brand .wordmark{padding-right:2px} /* the slant of the last letter is no
 .fc>span{position:absolute;inset:0;border-radius:13px;background:var(--surface);box-shadow:0 0 0 1px var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:12px;line-height:1.4;font-weight:650;color:var(--ink);word-break:keep-all}
 .fc strong{font-size:18px;font-weight:820;letter-spacing:-.03em;color:var(--ink)}.fc em{font-style:normal;font-size:12px;font-weight:700}
 #tour .tour-card.intro .tour-lead{margin-bottom:18px}#tour .tour-card.intro .tour-lead.ai{color:var(--ink);font-weight:600;margin-bottom:18px}#tour .tour-safe{margin:12px 0 0;font-size:12.5px;color:var(--muted);word-break:keep-all}#tour .tour-card.intro button.link{margin-top:4px}
-#tour .tour-eyebrow{display:flex;align-items:center;justify-content:center;gap:7px}#tour .tour-eyebrow .flash-mark{width:20px;height:20px}
+#tour .tour-eyebrow{display:flex;align-items:center;justify-content:center;gap:7px}
 /* the four keys the hand rests on are the dark ones; the rest only carry their name */
 #tour .kb-key.on:is(.k-next,.k-explain,.k-star){background:var(--surface);border-color:var(--line);color:var(--ink);animation:none}
 html[data-theme=dark] #tour .tour-card{border-color:var(--line)}
@@ -4097,15 +4098,16 @@ html[data-theme=dark] #tour .tour-card{border-color:var(--line)}
 #tour .tour-phone .ph-btn{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
 #tour .tour-card.keys .tour-actions .primary kbd.tour-key{margin-left:6px;border-color:color-mix(in srgb,var(--surface) 40%,transparent);background:transparent;color:inherit}
 #tour .tour-card.keys .kb-key.k-reveal{outline:3px solid color-mix(in srgb,var(--ink) 32%,transparent);outline-offset:3px}
-@media(max-height:740px){#tour .tour-card.intro{padding-top:20px}.flash-hero{margin-bottom:3px}.flash-hero .flash-mark{width:60px;height:60px}#tour .tour-card .flash-hero h2{font-size:30px;margin-top:8px}.flash-hero p{font-size:14.5px;margin-top:3px}.flash-loop{margin-bottom:12px;padding:14px 10px 11px}.fc{height:66px}.flash-loop li{gap:8px}.flash-loop li:not(:last-child)::after{top:24px}#tour .tour-card.intro .tour-lead{margin-bottom:12px;font-size:14px}}
+@media(max-height:740px){#tour .tour-card.intro{padding-top:20px}.flash-hero{margin-bottom:3px}.flash-hero .flash-word{height:92px;margin-block:-22px 0}.flash-hero p{font-size:14.5px;margin-top:3px}.flash-loop{margin-bottom:12px;padding:14px 10px 11px}.fc{height:66px}.flash-loop li{gap:8px}.flash-loop li:not(:last-child)::after{top:24px}#tour .tour-card.intro .tour-lead{margin-bottom:12px;font-size:14px}}
 @media(max-width:600px){.flash-loop li::after{display:none}}
 @media(max-width:400px){.fc{width:84px}.fc>span{font-size:10.5px}.fc strong{font-size:16px}.fc em{font-size:11px}.flash-loop{padding-inline:8px;gap:6px}.flash-loop li>b{font-size:12.5px}}
 @media(max-width:360px){.fc{width:74px}.fc>span{font-size:10px}.fc em{font-size:10.5px}.flash-loop li>b{font-size:11.5px;letter-spacing:-.04em}#tour .tour-card.intro{padding-top:14px}}
 /* 사용설명서: the same name on top, then one line of what it is */
-.flash-intro{display:flex;align-items:center;gap:13px;text-align:left}.flash-intro .flash-mark{width:52px;height:52px}
-.flash-intro b{display:block;font-size:23px;line-height:1.15;color:var(--ink)}.flash-intro span{display:block;margin-top:3px;font-size:13.5px;line-height:1.4;color:var(--muted);word-break:keep-all}
+.flash-intro{display:flex;align-items:center;gap:13px;text-align:left}.flash-intro .flash-word{height:72px;margin-block:-14px -4px}
+.flash-intro span{display:block;margin-top:3px;font-size:13.5px;line-height:1.4;color:var(--muted);word-break:keep-all}
 .g2>.flash-intro{margin:0 2px 10px}.g2>.flash-what{margin:0 2px 14px;font-size:14px;line-height:1.6;color:var(--muted);word-break:keep-all}.flash-what b{color:var(--ink)}
-@media(max-width:850px){header .brand{gap:7px}header .brand .flash-mark{width:26px;height:26px}}
+@media(max-width:850px){header .brand .flash-word{height:38px}}
+@media(max-width:360px){header .brand .flash-word{height:34px}}
 /* 문제당 시간 제한 (2026-12-27, limit.mjs): the time left in the study screen's top row, the button in 三 and deck editing, the box to set it */
 .limit-tag{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;min-height:34px;padding:0 11px 0 8px!important;border-radius:999px;border:1.5px solid var(--line);background:var(--sub);color:var(--ink);box-shadow:none;font-size:13px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
 .limit-tag svg{flex:none;transform:rotate(-90deg)}
