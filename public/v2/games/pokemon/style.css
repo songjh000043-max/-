@@ -1703,6 +1703,17 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-tmap-frame {
   image-rendering: pixelated;
 }
 
+/* The sea beside the picture is dimmed with it, or its edges show; the badge above both keeps its colours. */
+
+html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-town-layer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--pk-sea, #18a4bd);
+}
+
+html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-town-layer::before,
 html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-town-map {
   filter: brightness(0.92) saturate(0.95);
 }

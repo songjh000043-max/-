@@ -431,10 +431,19 @@ function playTurn(db, rs, battle, dev) {
   return stepBattle(db, battle, action, rs, { devMode: dev });
 }
 
-/** Pays one step of a battle; false when the wallet refused. */
-function payTurn(rs, api, cost) {
+/**
+ * Pays one step of a battle; false when the wallet refused. With `over` (the step ended the battle) a wallet that fails
+ * counts as one that refused: the caller settles the battle either way.
+ */
+export function payTurn(rs, api, cost, { over = false } = {}) {
   if (!(cost > 0)) return true;
-  if (api?.points?.spend?.(cost, '포켓몬 배틀 턴') === false) return false;
+  try {
+    if (api?.points?.spend?.(cost, '포켓몬 배틀 턴') === false) return false;
+  } catch (err) {
+    if (!over) throw err;
+    console.error('pokemon wallet error', err);
+    return false;
+  }
   rs.playTurns = (rs.playTurns || 0) + cost;
   rs.pointsSpent = (rs.pointsSpent || 0) + cost;
   return true;
@@ -589,8 +598,9 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
         out.turns += 1;
         tickDaycare(1);
       }
-      if (!payTurn(rs, api, res.turnCost)) { out.reason = 'budget'; break; }
-      out.pointsSpent += res.turnCost || 0;
+      const paid = payTurn(rs, api, res.turnCost, { over: Boolean(res.outcome) });
+      if (!paid && !res.outcome) { out.reason = 'budget'; break; }
+      if (paid) out.pointsSpent += res.turnCost || 0;
       if (onTurn) await onTurn(battle, res);
       if (!res.outcome) continue;
       if (res.outcome === 'win' || res.outcome === 'caught') {
@@ -604,7 +614,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
         onSpecialEnd(battle, res);
       } else if (res.outcome === 'win' || res.outcome === 'caught') {
         advance(res.battle);
-        if (out.hallOfFame) { out.reason = 'hall_of_fame'; break; }
+        if (paid && out.hallOfFame) { out.reason = 'hall_of_fame'; break; }
       } else if (res.outcome === 'lose') {
         settleExpGains(db, rs, res.battle.expGains, out);
         // Whiteout: free heal at the last visited Pokémon Center (0 P), the road keeps its progress.
@@ -615,6 +625,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
           noteLoss(rs, battle);
         }
       }
+      if (!paid) { out.reason = 'budget'; break; } // settled all the same: its prize and EXP were in the save already
       if (out.evolutionChoices?.length) { out.reason = 'evolution'; break; }
       continue;
     }
