@@ -190,8 +190,8 @@ ${X} .pk-shopx .pk-tm-tools .pk-dev-check, ${X} .pk-shopx :is(.pk-tm-list, .pk-t
 @container pk-modal (max-width: 520px) {
   ${X} .pk-shopx .pk-tm-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; padding: 6px 6px 2px; }
   ${X} .pk-shopx .pk-tm-tools > :is(.pk-dev-filter, .pk-row-between) { display: contents; }
-  ${X} .pk-shopx .pk-tm-tools .pk-input { flex: 0 0 76px; min-width: 0; padding: 4px; font-size: 13px; }
-  ${X} .pk-shopx .pk-tm-tools .pk-input:first-child { flex: 1 1 calc(100% - 168px); }
+  ${X} .pk-shopx .pk-tm-tools .pk-input { flex: 0 0 88px; min-width: 0; padding: 4px; font-size: 13px; }
+  ${X} .pk-shopx .pk-tm-tools .pk-input:first-child { flex: 1 1 calc(100% - 192px); }
   ${X} .pk-shopx .pk-tm-tools .pk-dev-check { flex: 1 1 auto; }
   ${X} .pk-shopx .pk-tm-list { --tm-list: min(24dvh, 168px, max(92px, calc(88dvh - 575px))); }
   @media (max-height: 800px) { ${X} .pk-shopx .pk-tm-list { --tm-list: min(24dvh, 168px, max(92px, calc(100dvh - 645px))); } }
@@ -294,6 +294,8 @@ ${X} .pk-fx-wide { width: 100%; }
 @container pk-modal (max-width: 340px) {
   ${X} .pk-fx-hint { right: 7px; bottom: 5px; left: 44px; font-size: 12px; line-height: 1.1; letter-spacing: -0.4px; }
   ${X} :is(.pk-pt-tab, .pk-tab) { padding: 0 8px; font-size: 13px; }
+  ${X} .pk-shopx .pk-tm-tools .pk-input { flex-basis: 80px; font-size: 12px; letter-spacing: -0.4px; }
+  ${X} .pk-shopx .pk-tm-tools .pk-input:first-child { flex-basis: calc(100% - 176px); }
   /* As wide as the slots of the party screen. */
   ${X} > .pk-modal-body .pk-fx-party { margin-inline: -8px; }
   ${X} .pk-shopx-row { gap: 6px; padding: 2px 6px; }

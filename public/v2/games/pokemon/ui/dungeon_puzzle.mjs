@@ -151,7 +151,7 @@ export function createDungeonPuzzleFeature(ctx) {
         view.scrollLeft = (spot[0] + 0.5) * cell - view.clientWidth / 2;
       };
       return [
-        info(`${floor.id} · ${i + 1}/${cfg.floors.length} · 빨간 칸이 나, 초록 칸이 계단`), view,
+        info(`${floor.id} · ${i + 1}/${cfg.floors.length} · 빨간\u00a0칸이\u00a0나, 초록\u00a0칸이\u00a0계단`), view,
         game.done ? null : pads(game, '걷기'),
         game.done ? null : ptButton(local.one ? '한 칸씩 걷기' : '성큼 걷기', { 'aria-pressed': String(!local.one), dataset: { pkStride: local.one ? 'one' : 'far', pkDp: 'stride' }, onClick: () => { local.one = !local.one; game.paint(); } }),
       ];

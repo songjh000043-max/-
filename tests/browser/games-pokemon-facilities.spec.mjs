@@ -698,7 +698,7 @@ test('화면: 낮은 창의 백화점 — 어느 층에서도, 찾은 물건도 
       await panel.locator('.pk-modal-body').evaluate((n) => { n.scrollTop = 0; });
       await expect(buy, at).toBeInViewport({ ratio: 1 });
       // The list still shows more than one thing at a time.
-      expect(await panel.locator('.pk-shopx-list:visible').evaluate((n) => n.clientHeight), at).toBeGreaterThanOrEqual(80);
+      expect(await panel.locator(':is(.pk-shopx-list, .pk-tm-list):visible').evaluate((n) => n.clientHeight), at).toBeGreaterThanOrEqual(80);
     };
     let floors = 0;
     for (const floor of await panel.locator('[data-pk-floor]').evaluateAll((all) => all.map((n) => n.dataset.pkFloor))) {
@@ -710,8 +710,11 @@ test('화면: 낮은 창의 백화점 — 어느 층에서도, 찾은 물건도 
       expect(tab.wide, `${width}`).toBeGreaterThanOrEqual(40);
       const parts = await panel.locator('[data-pk-dept-part]').evaluateAll((all) => all.map((n) => n.dataset.pkDeptPart));
       for (const part of parts.length ? parts : ['']) {
-        if (part === 'tm' && height < 700 && width < 600) continue; // the search of the TMs, their list and `산다` do not fit on a low phone
         if (part) await panel.locator(`[data-pk-dept-part="${part}"]`).click();
+        if (part === 'tm' && height < 700 && width < 600) { // the search of the TMs, their list and `산다` do not fit on a low phone
+          await shot(`dept-low-tm-${width}x${height}`);
+          continue;
+        }
         const rows = panel.locator('.pk-shopx-row:visible');
         if (!(await rows.count())) continue; // a counter without a list
         await rows.first().click();
