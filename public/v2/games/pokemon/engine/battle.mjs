@@ -4866,18 +4866,29 @@ function chooseEnemyMove(db, battle) {
   return { moveIdx: best.idx, moveSlug: best.slot.slug, slot: best.slot };
 }
 
+/** Can `slot` of the trainer's Pokémon at `idx` hurt ours at all? */
+function hurts(db, battle, idx, slot) {
+  const m = getMoveData(db, slot.slug);
+  if (!m || m.category === 'status' || !(slot.pp > 0)) return false;
+  if (['bide', 'counter', 'mirror-coat', 'metal-burst', 'comeuppance'].includes(m.slug)) return true;
+  const side = battle.enemySide;
+  const view = idx === side.activeIdx ? battle : { ...battle, enemySide: { ...side, activeIdx: idx, volatile: {}, stages: {} } };
+  if (m.ohko) return m.type && getTypeEffectiveness(m.type, monTypes(db, battle, 'player'), db.rules) > 0;
+  return estimateMoveDamage(db, view, 'enemy', m).damage > 0;
+}
+
 /**
  * Best bench Pokémon for the enemy to bring in (-1 = none). `any` (U-turn) takes the best healthy one;
  * otherwise only a Pokémon that the player's moves do not hit super-effectively.
  */
-function pickEnemySwitchTarget(db, battle, any = false) {
+function pickEnemySwitchTarget(db, battle, any = false, mustHurt = false) {
   const side = battle.enemySide;
   const player = getActive(battle, 'player');
   const playerTypes = monTypes(db, battle, 'player');
   let best = -1;
   let bestScore = -Infinity;
   side.team.forEach((m, i) => {
-    if (i === side.activeIdx || !canBattle(m)) return;
+    if (i === side.activeIdx || !canBattle(m) || (mustHurt && !m.moves.some((s) => hurts(db, battle, i, s)))) return;
     const types = getSpecies(db, m.key)?.types || [];
     const threat = bestMoveEffAgainst(db, player, types);
     if (!any && threat >= 2) return;
@@ -4931,6 +4942,11 @@ function chooseEnemyAction(db, battle) {
     const maxSwitches = tier >= 4 ? 3 : 2;
     if (tier >= 3 && (battle.enemySwitches || 0) < maxSwitches && hpRatio > 0.35 && canEscapeOrSwitch(db, battle, 'enemy')) {
       const myTypes = monTypes(db, battle, 'enemy');
+      const useless = !enemy.moves.some((s) => hurts(db, battle, battle.enemySide.activeIdx, s));
+      if (useless || battle.enemySide.volatile.perish === 1) {
+        const idx = pickEnemySwitchTarget(db, battle, true, useless);
+        if (idx !== -1) return { switchTo: idx, moveIdx: -1, moveSlug: null, slot: null };
+      }
       const threat = bestMoveEffAgainst(db, player, myTypes);
       const offense = bestMoveEffAgainst(db, enemy, monTypes(db, battle, 'player'));
       if (threat >= 2 && offense <= 1 && Math.random() < (tier >= 4 ? 0.6 : 0.45)) {

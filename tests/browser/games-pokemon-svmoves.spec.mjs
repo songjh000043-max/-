@@ -1038,3 +1038,42 @@ test('새로 나온 상대는 지난 턴의 날씨와 미래예지를 맞지 않
   seer.move(2);
   expect([seer.e.activeIdx, lostBy(seer.e.team[1])]).toEqual([1, 0]);
 });
+
+/** A trainer of `role` sends out a Snorlax that can do nothing to our Gastly: what it does over a turn. */
+const stuck = (role, { foe = ['body-slam', 'hyper-beam'], bench = [make('359', ['bite'])], prepare = () => {} } = {}) => {
+  const f = fight(['splash'], foe, { key: '92', trainer: true, foes: bench });
+  f.b.enemyTrainer.role = role;
+  f.a.hp = f.a.maxHp = 999;
+  prepare(f);
+  f.move();
+  return f.e.activeIdx;
+};
+
+test('관장·사천왕·챔피언은 공격이 하나도 안 통하면 때릴 수 있는 포켓몬으로 바꾸고, 일반 트레이너는 그대로 싸운다', () => {
+  expect(['leader', 'elite_four', 'champion', undefined, 'rival'].map((role) => stuck(role))).toEqual([1, 1, 1, 0, 1]); // the rival is past Lv.40
+  expect(stuck('rival', { prepare: (f) => f.e.team.forEach((m) => { m.level = 30; }) })).toBe(0);
+  // Never for one that could not hurt us either; the one behind it can.
+  expect(stuck('champion', { bench: [make('133', ['tackle'])] })).toBe(0);
+  expect(stuck('champion', { bench: [make('133', ['tackle']), make('359', ['bite'])] })).toBe(2);
+  // Something that works is enough to stay, an ability counts, and its switches still run out.
+  expect(stuck('champion', { foe: ['body-slam', 'crunch'] })).toBe(0);
+  expect(stuck('champion', { foe: ['earthquake'], prepare: (f) => { f.a.ability = 'levitate'; } })).toBe(1);
+  expect(stuck('champion', { prepare: (f) => { f.b.enemySwitches = 3; } })).toBe(0);
+  expect(stuck('champion', { prepare: (f) => { f.e.volatile.cantEscape = true; } })).toBe(0);
+});
+
+test('강한 트레이너는 멸망의노래로 쓰러지기 바로 전에 교체한다', () => {
+  const at = (role, perish) => stuck(role, { foe: ['crunch'], prepare: (f) => { f.e.volatile.perish = perish; } });
+  expect([at('champion', 1), at('leader', 1), at('champion', 3), at(undefined, 1)]).toEqual([1, 1, 0, 1]);
+  const f = fight(['splash'], ['crunch'], { trainer: true, foes: [make('359', ['bite'])] });
+  f.b.enemyTrainer.role = 'champion';
+  f.a.hp = f.a.maxHp = 999;
+  f.e.volatile.perish = 1;
+  f.move();
+  expect([f.e.activeIdx, f.d.hp > 0]).toEqual([1, true]);
+  // An ordinary trainer lets it fall.
+  const plain = fight(['splash'], ['crunch'], { trainer: true, foes: [make('359', ['bite'])] });
+  plain.e.volatile.perish = 1;
+  plain.move();
+  expect([plain.e.activeIdx, plain.d.hp]).toEqual([1, 0]);
+});
