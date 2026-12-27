@@ -622,6 +622,7 @@ export async function mount(host, api) {
       resetTransientView({ keepAsks: true });
       closeModal();
       renderCurrentView({ instant: true });
+      if (!save.currentRegion) openRegionHubModal(false);
       announce('다른 기기에서 하던 곳부터 이어서 해요!');
     },
     choose: ({ remote, savedAt }) => new Promise((resolve) => {
@@ -733,7 +734,7 @@ export async function mount(host, api) {
     if (!save.currentRegion) return;
     const rs = getRegionState();
     for (const { uid, context, ...ask } of normalizePendingAsk(rs.pendingAsk) || []) {
-      waitingAsks.push({ ...ask, mon: { uid }, region: regionIdOf(save), ...(ask.kind === 'evo' ? { context: evolutionContext({ stageId: rs.stageId, ...context }) } : {}) });
+      waitingAsks.push({ ...ask, mon: { uid }, region: regionIdOf(save), ...(ask.kind === 'evo' ? { context: evolutionContext({ stageId: rs.stageId, ...context, party: rs.party }) } : {}) });
     }
   }
   /** After each redraw: asks what was left open. Never beside a battle, whose copies of the party would not learn of the answer. */
@@ -3650,9 +3651,16 @@ export async function mount(host, api) {
       speedWaits(held);
       return;
     }
+    speedRunning = true; // nothing else starts while the disk is looked at
+    const elsewhere = await isSaveStale(api).catch(() => false);
+    if (elsewhere || disposed || paused || stale || save.speedMode !== true || busy || paying || advancing || modalOpen || rs !== getRegionState()) {
+      speedRunning = false;
+      if (elsewhere) foundStale(); // no point is spent on turns that cannot be kept
+      else scheduleSpeedRun(SPEED_RETRY_MS);
+      return;
+    }
     const budget = pendingSpeedBudget;
     pendingSpeedBudget = 0;
-    speedRunning = true;
     let result = null;
     try {
       pushDevHistory('스피드');
@@ -3685,11 +3693,15 @@ export async function mount(host, api) {
       console.error('pokemon speed mode error', err);
       toast('스피드 모드에서 문제가 생겨 멈췄어요.');
     }
-    if (result) tellSpeedRun(result);
-    for (const evo of result?.evolved || []) later({ kind: 'evolved', mon: evo.before, toKey: evo.toKey, autoMs: SPEED_EVO_MS });
-    for (const { uid, context } of result?.evolutionChoices || []) {
-      const mon = getRegionState().party.find(m => m.uid === uid);
-      if (mon) later({ kind: 'evo', mon, context });
+    try {
+      for (const evo of result?.evolved || []) later({ kind: 'evolved', mon: evo.before, toKey: evo.toKey, autoMs: SPEED_EVO_MS });
+      for (const { uid, context } of result?.evolutionChoices || []) {
+        const mon = getRegionState().party.find(m => m.uid === uid);
+        if (mon) later({ kind: 'evo', mon, context });
+      }
+      if (result) tellSpeedRun(result);
+    } catch (err) {
+      console.error('pokemon speed news error', err); // the news is lost, the turns are not
     }
     try {
       await persistSettled();

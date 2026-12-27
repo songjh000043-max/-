@@ -327,3 +327,30 @@ test('기술·진화 물음은 답하기 전에 새로고침해도 다시 묻고
   await page.waitForTimeout(300);
   expect(await windowOf(page)).toBe(null);
 });
+
+test('파티에 동료가 있어야 하는 진화 물음도 새로고침한 뒤 다시 묻는다 (타만타와 총어)', async ({ page }) => {
+  await bootAlone(page, 'evo-party');
+  await page.evaluate(async () => {
+    const { createMon } = await import('../engine/pokemon.mjs');
+    const debug = window.__pkDebug, save = debug.getState(), db = debug.getDb();
+    save.currentRegion = 'sinnoh';
+    Object.assign(save.regions.sinnoh, { started: true, stageId: 'ch04_eterna_forest', bag: { 'rare-candy': 1 },
+      party: [createMon(db, '458', 17, { moves: ['tackle'] }), createMon(db, '223', 10)] });
+    await debug.setState(save);
+    debug.openMenu('bag');
+  });
+  await page.locator('[data-pk-bag-peek="item:rare-candy"]').click();
+  await page.locator('[data-pk-bag-act="use"]').click();
+  await page.locator('.pk-target-card').first().click();
+  await expect.poll(() => windowOf(page)).toBe('evolution');
+  await expect.poll(async () => (await asksOf(page, 'evo-party')).map(([kind]) => kind)).toEqual(['evo']);
+
+  for (let i = 0; i < 2; i += 1) { // asking again must not lose it either
+    await page.reload();
+    await bootAlone(page, 'evo-party');
+    await expect.poll(() => windowOf(page)).toBe('evolution');
+  }
+  await page.locator('[data-pk-evo="confirm"]').click();
+  await expect.poll(async () => (await savedRegion(page, 'evo-party')).party[0].key).toBe('226');
+  await expect.poll(() => asksOf(page, 'evo-party')).toEqual([]);
+});

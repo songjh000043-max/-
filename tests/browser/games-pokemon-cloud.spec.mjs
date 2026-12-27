@@ -715,3 +715,105 @@ test('화면: 다른 창에서 이어 한 모험을 옛 창이 덮지 않고, �
   await expect(one.locator('[data-pk-modal]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('화면: 다른 창보다 뒤처진 창의 스피드 모드는 포인트를 쓰지 않고, 불러온 뒤에 이어서 돈다', async ({ context }) => {
+  const errors = [];
+  const openWindow = async () => {
+    const page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+    await page.addStyleTag({ url: '/v2/style.css' });
+    await page.evaluate(async () => {
+      window.__pkFastAnim = true;
+      window.left = 0;
+      document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+      const { mount } = await import('/v2/games/pokemon/main.mjs');
+      window.game = await mount(document.querySelector('.game-host'), { store: { key: 'dc-game:pokemon:windows-speed', set() {} }, points: {
+        balance: () => window.left, spend: (n) => (window.left >= n ? ((window.left -= n), true) : false),
+        onChange: (f) => { window.earn = (n) => { window.left += n; f(window.left); }; return () => {}; },
+      } });
+    });
+    return page;
+  };
+  const play = (page, money) => page.evaluate(async (money) => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug, save = debug.getState(), db = debug.getDb(), rs = save.regions.sinnoh;
+    const ids = db.story.stages.map((s) => s.id);
+    save.currentRegion = 'sinnoh';
+    save.speedMode = true;
+    if (!rs.party.length) rs.party = [createMon(db, '387', 40, { moves: ['tackle', 'razor-leaf'] })];
+    Object.assign(rs, { started: true, money, stageId: 'ch03_route_204', completedStages: ids.slice(0, ids.indexOf('ch03_route_204')), stageProgress: { dialogueIdx: 100, trainerIdx: 0 } });
+    await debug.setState(save);
+  }, money);
+  const left = (page) => page.evaluate(() => window.left);
+  const disk = (page) => page.evaluate(async () => {
+    const db = await new Promise((ok) => { const r = indexedDB.open('dc-game-pokemon'); r.onsuccess = () => ok(r.result); });
+    const save = await new Promise((ok) => { const r = db.transaction('saves').objectStore('saves').get('dc-game:pokemon:windows-speed'); r.onsuccess = () => ok(r.result); });
+    db.close();
+    return { money: save.regions.sinnoh.money, exp: save.regions.sinnoh.party[0].exp };
+  });
+
+  const one = await openWindow();
+  await play(one, 1000);
+  const two = await openWindow();
+  await play(one, 5000);
+  const before = await disk(one);
+
+  await two.evaluate(() => window.earn(20));
+  const modal = two.locator('[data-pk-modal="save-elsewhere"]');
+  await expect(modal).toBeVisible();
+  expect(await left(two)).toBe(20); // turns that could not be saved are not paid for
+  expect(await disk(two)).toEqual(before);
+
+  await modal.getByRole('button', { name: '불러오기' }).click();
+  await expect.poll(() => left(two)).toBeLessThan(20); // the points kept waiting go on in the adventure read just now
+  await expect.poll(async () => (await disk(two)).exp).toBeGreaterThan(before.exp);
+  expect((await disk(two)).money).toBeGreaterThan(1000); // of the 5000 of the other window, less a few supplies
+  await expect(modal).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('화면: 받은 진행이 지방을 고르기 전이면 지방 선택 창이 열린다', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async () => {
+    window.__pkFastAnim = true;
+    window.later = 0;
+    const now = Date.now;
+    Date.now = () => now() + window.later;
+    window.server = { doc: null };
+    let n = 0;
+    const cloud = {
+      load: async () => window.server.doc && { ...window.server.doc },
+      save: async (data, base) => {
+        if ((window.server.doc?.rev ?? null) !== base) return { ok: false, conflict: true };
+        n += 1;
+        window.server.doc = { rev: n, savedAt: Date.now(), data };
+        return { ok: true, rev: n };
+      },
+    };
+    document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    window.game = await mount(document.querySelector('.game-host'), { cloud, store: { key: 'dc-game:pokemon:cloud-nowhere', set() {} }, points: { balance: () => 50, spend: () => true } });
+    const debug = window.__pkDebug, save = debug.getState();
+    save.currentRegion = 'sinnoh';
+    Object.assign(save.regions.sinnoh, { started: true, stageId: 'ch02_oreburgh_gym', party: [createMon(debug.getDb(), '399', 14)] });
+    await debug.setState(save);
+    window.game.pause(); // shares it at once
+  });
+  await expect.poll(() => page.evaluate(() => Boolean(window.server.doc))).toBe(true);
+  await expect(page.locator('[data-pk-modal]')).toHaveCount(0);
+  await page.evaluate(() => {
+    const doc = JSON.parse(window.server.doc.data);
+    doc.save.currentRegion = null;
+    window.server.doc = { rev: 'other', savedAt: Date.now(), data: JSON.stringify(doc) };
+    window.later = 120000; // the shared progress is looked at once a minute
+    window.game.resume();
+  });
+  await expect(page.locator('[data-pk-modal="region-hub"]')).toBeVisible();
+  expect(await page.evaluate(() => window.__pkDebug.getState().currentRegion)).toBe(null);
+  expect(errors).toEqual([]);
+});

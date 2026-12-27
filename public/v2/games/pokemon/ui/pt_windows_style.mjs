@@ -8,6 +8,7 @@ ${R} .pk-modal-foot { padding: 0 12px 12px; border-top: 0; background: #414152; 
 ${R} :is(p, h3, ol) { margin: 0; }
 ${R} .pk-modal-body > * { flex: none; }
 ${R} .pk-modal-foot > .pk-pt-round { width: auto; min-width: 112px; padding: 0 10px; }
+${R} .pk-modal-foot > [data-pk-save-reload] { min-height: 44px; }
 ${R} .pk-win-note { color: #fff; font-size: 13px; line-height: 1.5; word-break: keep-all; }
 
 /* White box, blue head line */

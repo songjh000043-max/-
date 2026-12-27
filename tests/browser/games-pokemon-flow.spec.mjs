@@ -509,26 +509,39 @@ test('진 배틀 뒤: 첫 라이벌전은 져도 묻고 나서 암전 없이 라
   let rs = await live(page);
   expect([rs.activeBattle, rs.money, rs.stageProgress.rivalDone, slugs(rs.party[0])[3]]).toEqual([null, 5000, true, 'leech-seed']);
   // The story goes on from there: the rest of the scene, and out of the stage's battle for good.
-  await readOn(page, async () => (await page.locator('.pk-dialogue-text').textContent()).includes('졌다고 풀 죽을 것 없다'));
+  // Looked up in the lines shown so far: a second press can land before the first one has moved the line on.
+  await readOn(page, async () => (await seen(page)).some((l) => l.includes('졌다고 풀 죽을 것 없다')));
   rs = await live(page);
   expect([rs.activeBattle, rs.money]).toEqual([null, 5000]);
   expect(errors).toEqual([]);
 });
 
-test('진 배틀 뒤: 묻는 동안 새로고침하면 센터에서 시작하고 돈이 또 줄지 않는다', async ({ page }) => {
+test('진 배틀 뒤: 묻는 동안 새로고침하면 센터에서 다시 묻고, 돈이 또 줄지 않는다', async ({ page }) => {
   const errors = await open(page, { size: { width: 390, height: 844 }, party: grotle(), battle: LOST });
   await loseToQuestion(page);
   const was = await live(page);
   expect(was.money).toBe(5000 - FINE);
-  for (let i = 0; i < 2; i += 1) {
+  const reload = async () => {
     await openGame(page, { key: 'dc-game:pokemon:flow-test' }); // nothing is saved by hand: the loss was, before the question
     await expect(page.locator('.pk-controls-slot button:enabled').first()).toBeVisible();
-    await expect(page.locator('.pk-modal-backdrop')).toHaveCount(0);
     await expect(dark(page)).toHaveCount(0);
     const rs = await live(page);
     expect([rs.stageId, rs.lastCenterStageId, rs.activeBattle, rs.money, rs.party[0].key, rs.party[0].level]).toEqual([was.stageId, was.lastCenterStageId, null, 5000 - FINE, '388', 32]);
     expect(rs.party[0].hp).toBe(rs.party[0].maxHp);
-    await expect(page.locator('.pk-controls-slot').getByRole('button', { name: '포켓몬센터' })).toBeVisible();
+    await expect(page.locator('.pk-controls-slot').getByRole('button', { name: '포켓몬센터', includeHidden: true })).toBeVisible();
+  };
+  for (let i = 0; i < 2; i += 1) { // the question left open comes back, however often the page is read again
+    await reload();
+    await expect(learn(page)).toContainText('씨뿌리기');
   }
+  await learn(page).getByRole('button', { name: '흡수를 잊고 배우기' }).click();
+  await evolving(page).locator('[data-pk-evo="cancel"]').click();
+  await expect(page.locator('.pk-modal-backdrop')).toHaveCount(0);
+  await expect(dark(page)).toHaveCount(0); // the way to the Center was gone already
+  await expect.poll(async () => (await live(page)).pendingAsk?.length ?? 0).toBe(0);
+  await reload(); // and what was answered is not asked again
+  await page.waitForTimeout(300);
+  await expect(page.locator('.pk-modal-backdrop')).toHaveCount(0);
+  expect(slugs((await live(page)).party[0])[3]).toBe('leech-seed');
   expect(errors).toEqual([]);
 });
