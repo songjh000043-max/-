@@ -6,11 +6,13 @@
 // library as settings.timer, which is what goes between devices — stamp() puts this device's copy into a save that is happening anyway, absorb() takes
 // in what a load brought, both through model.mjs mergeTimer (the shape is described there). Each device only ever raises its own number of a time.
 // 기록: the same seconds are also written down by day (log), which 초기화 and 빼기 leave alone — how long each deck took, kept.
+// 목표 시각 (2026-12-28, 사용자 '목표 시각(시간 말고)를 설정해두고, 학습을 하지 않더라도 당연히 시간이 흘러가도록'): instead of an amount of study, a moment (오후 6시까지). What is left
+// is that moment − now, whatever is on the screen: it goes down while nothing is studied, on 일시정지 and with the page closed. The decks' own times are counted as ever.
 import * as M from './model.mjs';
 import {esc,icon,ib,counts,deckRows} from './library-ui.mjs';
 import {deviceId} from './points.mjs';
 
-export const IDLE_MS=300000,BEAT_CAP=1500,GOAL_MAX=24*3600000,ITEM_MAX=M.TIMER_ITEM_MAX;
+export const IDLE_MS=300000,BEAT_CAP=1500,GOAL_MAX=24*3600000,ITEM_MAX=M.TIMER_ITEM_MAX,UNTIL_KEEP=6*3600000; // UNTIL_KEEP: how long after the 목표 시각 it still says that it is past; then the field is empty again
 let key='v2:guest',cache=null,savedAt=0,last=0,touched=0,beating=0,src=null,paused=false,rev=0,stamped='',tNow=()=>performance.now(),wall=()=>Date.now();
 const pending=new Map(),mem=new Map(); // pending: 'day|deck id' → ms counted in this window since its last save · mem: the copy when the browser refuses to store it
 // 일시정지 is this device's own, per account, and stays on through a reload or another window (user 2026-12-23 '일시정지 새로고침해도 유지되게') — 'dc-timer-paused:<key>' is there only while it is on
@@ -31,13 +33,18 @@ function fromOld(){let v=null;try{v=JSON.parse(got('dc-timer:'+key)||'null')}cat
 function read(){const raw=got(K());let v=null;try{v=JSON.parse(raw||'null')}catch{}if(raw==null){const old=fromOld();if(old){put(JSON.stringify(old));return old}}return M.timerDoc(v,wall())||blank()}
 // seconds go to this device's number of the row (if the deck is on the list) and of the day
 function count(doc,day,id,d){const m=me(),x=doc.items[id];if(x?.on)x.ms[m]=(x.ms[m]||0)+d;const o=(doc.log.d[day]??={})[id]??={};o[m]=(o[m]||0)+d}
+// 쉰 시간 (2026-12-28, 사용자 '쉬는 시간(덱에서 나가있었던 시간)도 계산해줘'): what is written down is when a card was being studied; the rest is what lies between, so it is right with the
+// page closed too, and whichever goal is set. A deck that is not on the list is no rest either (once the day has a listed one). spans: [from,to] ms of this window, not saved yet.
+let spans=[];
+function mark(doc,a,b){for(;a<b;){const day=M.timerDay(a),d=new Date(a);d.setHours(0,0,0,0);const zero=d.getTime(),end=Math.min(b,zero+86400000),s=Math.floor((a-zero)/1000),e=Math.max(s+1,Math.round((end-zero)/1000));if(doc.log.d[day]){const all=doc.log.s??={};if(all[day]===undefined||Array.isArray(all[day]))all[day]=M.timerSpans(all[day]||[],[s,Math.min(e,86400)])}a=end}}
+const note=(a,b)=>{const l=spans[spans.length-1];if(l&&a>=l[0]&&a-l[1]<=M.TIMER_NEAR*1000)l[1]=Math.max(l[1],b);else spans.push([a,b])};
 // what the screen shows: the saved copy plus this window's seconds not saved yet
-function load(){if(!cache){cache=read();for(const [k,d] of pending){const i=k.indexOf('|');count(cache,k.slice(0,i),k.slice(i+1),d)}}return cache}
+function load(){if(!cache){cache=read();for(const [k,d] of pending){const i=k.indexOf('|');count(cache,k.slice(0,i),k.slice(i+1),d)}for(const [a,b] of spans)mark(cache,a,b)}return cache}
 // Every write starts from the copy as it is saved now — another window may have added a deck or changed the goal since this one last read it —
 // puts this window's unsaved seconds on top, then the change (2026-12-23 review: a window that was studying wrote its old copy back over the other's change).
-function commit(fn){cache=null;const w=load();fn?.(w);cache=M.timerDoc(w,wall())||blank();put(JSON.stringify(cache));pending.clear();savedAt=tNow();rev++;return cache}
-export function flush(){if(pending.size)commit()}
-export function setAccount(k){flush();k=k||'v2:guest';if(k===key)return;key=k;cache=null;pending.clear();paused=wasPaused();stamped=''}
+function commit(fn){cache=null;const w=load();fn?.(w);cache=M.timerDoc(w,wall())||blank();put(JSON.stringify(cache));pending.clear();spans=[];savedAt=tNow();rev++;return cache}
+export function flush(){if(pending.size||spans.length)commit()}
+export function setAccount(k){flush();k=k||'v2:guest';if(k===key)return;key=k;cache=null;pending.clear();spans=[];paused=wasPaused();stamped=''}
 
 // ── between devices ──
 const text=d=>JSON.stringify(M.timerDoc(d,wall()));
@@ -53,6 +60,18 @@ const view=(id,x)=>({id,ms:sum(x.ms),done:x.done});
 function listIds(d){const pos=new Map(d.order[1].map((id,i)=>[id,i])),at=id=>pos.has(id)?pos.get(id):1e9;return Object.keys(d.items).filter(id=>d.items[id].on).sort((a,b)=>at(a)-at(b)||d.items[a].t-d.items[b].t||(a<b?-1:1))}
 export const items=()=>{const d=load();return listIds(d).map(id=>view(id,d.items[id]))};
 export const goal=()=>load().goal[0];
+// 목표 시각: clockMode() = the goal is a moment · until() = that moment, 0 while none is set (or it is long past)
+export const clockMode=()=>!!load().until?.[0];
+export const until=()=>{const at=load().until?.[0]||0;return at>1&&wall()-at<UNTIL_KEEP?at:0};
+export function setUntil(at){if((load().until?.[0]||0)===at)return false;commit(w=>{const was={};for(const id of listIds(w)){const x=w.items[id],n=sum(x.ms);if(n)was[id]=[x.r,n]}w.until=[at,after(w.until?.[1]),was]});return true}
+let left=null; // the moment that was set when 목표 시간 was pressed: 목표 시각 brings it back
+export function setMode(clockwise){if(clockMode()===!!clockwise)return false;if(!clockwise){left={key,at:until()};return setUntil(0)}return setUntil(left?.key===key&&left.at>wall()?left.at:1)}
+// '18:30' → the next time the clock says so (already past today: tomorrow) · back to the field's text · 오후 6:30 · 내일 오전 1:00
+export function nextAt(v){const m=/^(\d\d):(\d\d)/.exec(v||'');if(!m)return 0;const d=new Date(wall());d.setHours(+m[1],+m[2],0,0);if(d.getTime()<=wall())d.setDate(d.getDate()+1);return d.getTime()}
+const hhmm=at=>{if(!at)return '';const d=new Date(at),p=n=>String(n).padStart(2,'0');return p(d.getHours())+':'+p(d.getMinutes())};
+export const atName=at=>{const d=new Date(at),h=d.getHours();return(at>wall()&&M.timerDay(at)!==M.timerDay(wall())?'내일 ':'')+(h<12?'오전 ':'오후 ')+(h%12||12)+':'+String(d.getMinutes()).padStart(2,'0')};
+// what a deck took since the 목표 시각 was set
+const since=(id,ms)=>{const b=load().until?.[2]?.[id];return b&&b[0]===load().items[id]?.r?Math.max(0,ms-b[1]):ms};
 export const entry=id=>{const x=load().items[id];return x?.on?view(id,x):null};
 export const has=id=>!!load().items[id]?.on;
 // alive: the decks that exist now, the 휴지통 included — a row whose deck is gone for good leaves the list when new ones are added.
@@ -68,6 +87,8 @@ export function remove(id){const k=key;let ok=false,before=[];commit(w=>{const x
  return()=>{if(key!==k)return;commit(w=>{const x=w.items[id];if(x&&!x.on){x.on=true;x.t=after(x.t);putBack(w,before,[id])}})}}
 export function setGoal(v){const g=Math.min(num(v),GOAL_MAX);if(goal()===g)return false;commit(w=>{w.goal=[g,after(w.goal[1])]});return true}
 export function setDone(id,on){const x=entry(id);if(!x||x.done===!!on)return false;commit(w=>{const y=w.items[id];if(y){y.done=!!on;y.dt=after(y.dt)}});return true}
+// 이름순 · 최신순 (사용자 2026-12-28), as on the home page: the newest deck is the one made last
+export function sorted(list,mode){const l=[...list];l.sort(mode==='name'?(a,b)=>a.deck.name.localeCompare(b.deck.name,'ko',{numeric:true}):(a,b)=>(b.deck.createdAt||0)-(a.deck.createdAt||0));return l.map(x=>x.id)}
 // 줄 순서 바꾸기: ids = the rows as they now stand on the page (a row the page did not have keeps its place after them)
 export function reorder(ids){const now=items().map(x=>x.id),want=[...new Set(ids)].filter(id=>now.includes(id)),next=[...want,...now.filter(id=>!want.includes(id))];if(next.join('\n')===now.join('\n'))return false;commit(w=>{w.order=[after(w.order[0]),next]});return true}
 // 초기화: every time and ✓ back to nothing (the list, the goal and the 기록 stay) — or the list as well. → the way back: the old times and ✓ are put back
@@ -76,10 +97,14 @@ export function reorder(ids){const now=items().map(x=>x.id),want=[...new Set(ids
 export function reset(all=false){const k=key;let was=[];commit(w=>{was=listIds(w).map(id=>({id,ms:{...w.items[id].ms},done:w.items[id].done}));
   for(const {id} of was){const x=w.items[id];if(all){x.on=false;x.t=after(x.t)}else{x.r=after(x.r);x.ms={};x.done=false;x.dt=after(x.dt)}}});
  return()=>{if(key!==k)return;commit(w=>{const m=me(),back=[];for(const o of was){const x=w.items[o.id];if(!x)continue;if(all){if(!x.on){x.on=true;x.t=after(x.t);back.push(o.id)}continue}
-   const since=sum(x.ms);x.r=after(x.r);x.ms={...o.ms};if(since)x.ms[m]=(x.ms[m]||0)+since;if(o.done&&!x.done){x.done=true;x.dt=after(x.dt)}}putBack(w,was.map(o=>o.id),back)})}}
+   const since=sum(x.ms);x.r=after(x.r);if(w.until?.[2]?.[o.id])w.until[2][o.id][0]=x.r;x.ms={...o.ms};if(since)x.ms[m]=(x.ms[m]||0)+since;if(o.done&&!x.done){x.done=true;x.dt=after(x.dt)}}putBack(w,was.map(o=>o.id),back)})}}
 
 // 목표 시간 ÷ 덱 수 = 한 덱당 평균. What is left of the goal ÷ the decks not finished yet = the pace from here on.
-export function plan(list,g=goal()){const n=list.length,spent=list.reduce((a,x)=>a+x.ms,0),fin=list.filter(x=>x.done),open=n-fin.length,left=g?g-spent:0;
+// With a 목표 시각: left = until then, pace = left ÷ the decks not finished yet, share = what each of those gets of it, the time they already took since it was set counted in —
+// so the deck being studied loses a second a second, and time that nothing was studied in is taken from all of them alike.
+export function plan(list,g){if(g===undefined&&clockMode()){const p=plan(list,0),at=until();if(!at)return{...p,at:0};const left=at-wall(),open=list.filter(x=>!x.done),took=open.reduce((a,x)=>a+since(x.id,x.ms),0);
+  return{...p,at,left,pace:p.open&&left>0?left/p.open:0,share:p.open?(left+took)/p.open:0}}
+ g??=goal();const n=list.length,spent=list.reduce((a,x)=>a+x.ms,0),fin=list.filter(x=>x.done),open=n-fin.length,left=g?g-spent:0;
  return{n,open,done:fin.length,doneMs:fin.reduce((a,x)=>a+x.ms,0),goal:g,spent,avg:g&&n?g/n:0,left,pace:g&&open&&left>0?left/open:0}}
 // 18:20 · 1:02:05 (rows and the study screen)
 export function clock(v){const s=Math.floor(num(v)/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),p=n=>String(n).padStart(2,'0');return(h?h+':'+p(m):m)+':'+p(s%60)}
@@ -89,24 +114,26 @@ export function span(v){const s=Math.floor(num(v)/1000),h=Math.floor(s/3600),m=M
 // ── the clock ──
 const hidden=()=>typeof document!=='undefined'&&document.hidden;
 export const idle=()=>tNow()-touched>IDLE_MS;
+let onAny=false; // a card of any deck was on it (쉰 시간 is the time without one)
 let onDeck=null; // the listed deck whose card has been on the study screen since the last beat
 const running=()=>!!onDeck&&!paused&&!idle()&&!hidden();
 // One beat: the time since the last one goes to the deck that was on screen during it (onDeck), then the deck on screen now (src) is noted for the next.
 // The app also beats every time it draws, so the time is cut exactly where a card, a deck or a page changes — a run just started gets nothing of the
 // second before it, and the last part of a second before leaving is counted and saved at once. force: the tab is just being hidden.
 export function beat(force=false){const t=tNow(),dt=Math.min(Math.max(0,t-last),BEAT_CAP);last=t;const id=onDeck&&has(onDeck)?onDeck:null,on=!!id&&!paused&&!idle()&&(force||!hidden());
- if(on){const day=M.timerDay(wall()),k=day+'|'+id;count(load(),day,id,dt);pending.set(k,(pending.get(k)||0)+dt)}
- const now=src?.()||null;onDeck=now&&has(now)?now:null;if(!onDeck||t-savedAt>5000)flush();
+ const here=onAny&&!paused&&!idle()&&(force||!hidden())&&dt>0;if(on){const day=M.timerDay(wall()),k=day+'|'+id;count(load(),day,id,dt);pending.set(k,(pending.get(k)||0)+dt)}
+ if(here&&(on||load().log.d[M.timerDay(wall())])){const t=wall();note(t-dt,t);mark(load(),t-dt,t)}
+ const now=src?.()||null;onAny=!!now;onDeck=now&&has(now)?now:null;if(!onAny||t-savedAt>5000)flush();
  paintTag();return on?entry(id):null}
 export function touch(){touched=tNow()}
 // 일시정지: nothing is counted until it is taken off again (this window only — a new visit starts running). The seconds up to the press are kept.
 export const isPaused=()=>paused;
 export function pause(on=!paused){beat();paused=!!on;keepPaused();last=touched=tNow();flush();paintTag();return paused}
 // current(): the id of the deck being studied right now, or null. test: {now} replaces the clock (no interval, no listeners), {date} the calendar.
-export function startClock(current,{now=null,date=null}={}){src=current;onDeck=null;if(now)tNow=now;if(date)wall=date;last=touched=savedAt=tNow();if(beating||now||typeof setInterval!=='function'||typeof addEventListener!=='function')return;
+export function startClock(current,{now=null,date=null}={}){src=current;onDeck=null;onAny=false;if(now)tNow=now;if(date)wall=date;last=touched=savedAt=tNow();if(beating||now||typeof setInterval!=='function'||typeof addEventListener!=='function')return;
  beating=setInterval(beat,1000);for(const t of ['pointerdown','keydown','wheel'])addEventListener(t,touch,{capture:true,passive:true});
  addEventListener('pagehide',()=>{beat(true);flush()});document.addEventListener('visibilitychange',()=>{if(document.hidden){beat(true);flush()}else last=tNow()});
- addEventListener('storage',e=>{if(e.key===PK()){beat();paused=wasPaused();last=touched=tNow();paintTag();return}if(e.key!==K())return;if(pending.size)commit();else{cache=null;rev++}})} // another window changed the list: this one goes on from there
+ addEventListener('storage',e=>{if(e.key===PK()){beat();paused=wasPaused();last=touched=tNow();paintTag();return}if(e.key!==K())return;if(pending.size||spans.length)commit();else{cache=null;rev++}})} // another window changed the list: this one goes on from there
 
 // ── study screen ──
 const deckOfCard=(ctx,s)=>ctx.state.cards.find(c=>c.id===s?.ids?.[s.i])?.deckId||null;
@@ -116,20 +143,21 @@ export function studying(ctx){const s=ctx.session;if(ctx.route!=='study'||!s||s.
 export const down=v=>v>0?clock(Math.ceil(v/1000)*1000):v<=-1000?'+'+clock(-v):'0:00';
 // With a 목표 시간 the study screen counts down (user 2026-12-23 '실시간으로 줄어드는 시간이 … 학습 하는 중간에도 보이도록'): 이 덱 = what is left of this deck's share
 // (한 덱당 평균 − its time), 전체 = what is left of the whole goal. Without a goal there is nothing to count down from: the deck's time so far, counting up.
-const tagParts=(x,p)=>p.avg?[['st-deck',p.avg-x.ms,'이 덱 '],['st-all',p.left,'전체 ']]:[['st-deck',null,'']];
+// 목표 시각: 전체 = until then. A deck that is not on the list (x null) has only that; one already ✓ has no share left, so its own time stands there.
+const tagParts=(x,p)=>p.at?[...(x?[x.done?['st-deck',null,'']:['st-deck',p.share-since(x.id,x.ms),'이 덱 ']]:[]),['st-all',p.left,'전체 ']]:p.avg?[['st-deck',p.avg-x.ms,'이 덱 '],['st-all',p.left,'전체 ']]:[['st-deck',null,'']];
 const tagText=(x,p)=>tagParts(x,p).map(([c,v,l])=>'<span class="'+c+(v!==null&&v<=-1000?' over':'')+'">'+(l?'<i>'+l+'</i>':'')+'<b>'+(v===null?clock(x.ms):down(v))+'</b></span>').join('');
 let tagCtx=null;
 const pauseTip=()=>paused?'타이머 멈춤 · 눌러서 다시 재기':'타이머 일시정지';
 // Beside the deck name while a listed deck is studied: [⏸][이 덱 4:32 · 전체 44:32] (no goal: its time so far). ⏸ stops and starts the timer; the time opens the 타이머 page (the card only waits).
-export function timerTag(ctx,s=ctx.session){if(!s||s.complete||ctx.sandbox)return '';const id=s.deckId||deckOfCard(ctx,s),x=id?entry(id):null;if(!x)return '';tagCtx=ctx;const p=plan(live(ctx));
- return '<span class="study-timer'+(p.avg?' has-goal':'')+(paused?' is-paused':'')+'" data-timer-id="'+esc(id)+'"><button type="button" class="st-pause" data-action="timer-pause" aria-pressed="'+paused+'" title="'+pauseTip()+'" aria-label="'+pauseTip()+'">'+icon(paused?'play':'pause')+'</button>'
-  +'<button type="button" class="st-open" data-action="timer-open" title="'+(p.avg?'타이머 — 이 덱에 남은 시간 (한 덱당 평균 '+span(p.avg)+' 중) · 목표 시간 전체에서 남은 시간':'타이머 — 이 덱을 본 시간')+' · 누르면 타이머로" aria-label="타이머'+(p.avg?', 이 덱에 남은 시간과 전체 남은 시간':', 이 덱을 본 시간')+'"><span class="st-time">'+tagText(x,p)+'</span></button></span>'}
+export function timerTag(ctx,s=ctx.session){if(!s||s.complete||ctx.sandbox)return '';const id=s.deckId||deckOfCard(ctx,s),x=id?entry(id):null;if(!x&&!until())return '';tagCtx=ctx;const p=plan(live(ctx));
+ return '<span class="study-timer'+(p.avg||p.at?' has-goal':'')+(p.at?' is-clock':'')+(paused?' is-paused':'')+'" data-timer-id="'+esc(x?id:'')+'">'+(!x?'':'<button type="button" class="st-pause" data-action="timer-pause" aria-pressed="'+paused+'" title="'+pauseTip()+'" aria-label="'+pauseTip()+'">'+icon(paused?'play':'pause')+'</button>')
+  +'<button type="button" class="st-open" data-action="timer-open" title="'+(p.at?'타이머 — '+(x&&!x.done?'이 덱에 남은 시간 · ':'')+atName(p.at)+'까지 남은 시간':p.avg?'타이머 — 이 덱에 남은 시간 (한 덱당 평균 '+span(p.avg)+' 중) · 목표 시간 전체에서 남은 시간':'타이머 — 이 덱을 본 시간')+' · 누르면 타이머로" aria-label="타이머'+(p.at?', '+atName(p.at)+'까지 남은 시간':p.avg?', 이 덱에 남은 시간과 전체 남은 시간':', 이 덱을 본 시간')+'"><span class="st-time">'+tagText(x,p)+'</span></button></span>'}
 // the parts of the pages that follow the clock, without drawing anything again: the study screen's time, and the 일시정지 buttons wherever they are
 function paintTag(){if(typeof document==='undefined')return;
  for(const b of document.querySelectorAll('[data-action="timer-pause"]')){if(b.getAttribute('aria-pressed')===String(paused))continue;b.setAttribute('aria-pressed',String(paused));
   if(b.classList.contains('st-pause')){b.innerHTML=icon(paused?'play':'pause');b.title=pauseTip();b.setAttribute('aria-label',pauseTip())}else b.innerHTML=pauseLabel()}
- const el=document.querySelector('.study-timer');if(!el||!tagCtx)return;const x=entry(el.dataset.timerId),t=el.querySelector('.st-time');if(!x||!t)return;
- const parts=tagParts(x,plan(live(tagCtx)));if(t.children.length!==parts.length){t.innerHTML=tagText(x,plan(live(tagCtx)));el.classList.toggle('has-goal',parts.length>1)} /* a goal put in or taken away meanwhile (another window) */
+ const el=document.querySelector('.study-timer');paintFigures();paintAway();if(!el||!tagCtx)return;const x=el.dataset.timerId?entry(el.dataset.timerId):null,t=el.querySelector('.st-time'),p=plan(live(tagCtx));if(!t||!x&&(el.dataset.timerId||!p.at))return;
+ const parts=tagParts(x,p);if(t.children.length!==parts.length){t.innerHTML=tagText(x,p);el.classList.toggle('has-goal',!!(p.avg||p.at));el.classList.toggle('is-clock',!!p.at)} /* a goal put in or taken away meanwhile (another window) */
  else parts.forEach(([c,v],i)=>{const s=t.children[i],b=s.querySelector('b'),now=v===null?clock(x.ms):down(v);if(b.textContent!==now)b.textContent=now;s.classList.toggle('over',v!==null&&v<=-1000)});
  el.classList.toggle('is-paused',paused);el.classList.toggle('waiting',!paused&&!running())}
 // 학습 끝 화면: the deck's line, and the next deck of the list that is not finished yet (after this one, then from the top)
@@ -143,12 +171,22 @@ export function noteEnd(ctx){const s=ctx.session;if(!s?.complete||!s.deckId||ctx
 // rows of decks that still exist (a deck in the 휴지통 is left out, and comes back with its time if it is restored)
 export function live(ctx){const by=new Map(ctx.state.decks.map(d=>[d.id,d]));return items().filter(x=>by.has(x.id)).map(x=>({id:x.id,ms:x.ms,done:x.done,deck:by.get(x.id)}))}
 const cell=(name,v,sub='',cls='')=>'<div class="tf-cell'+(cls?' '+cls:'')+'"><span>'+name+'</span><strong>'+v+'</strong>'+(sub?'<small>'+sub+'</small>':'')+'</div>';
-export function figures(p){const none='<i class="tf-none">–</i>';
+let pageCtx=null;
+// the 타이머 page follows 쉰 시간 and a 목표 시각 by itself, a second at a time
+// 쉰 시간 stands among the figures from the start, so it is found without opening 기록; pressing it opens the 기록
+function restCell(){const ms=restToday(),now=away();return '<button type="button" class="tf-cell tf-rest" aria-live="off" data-action="timer-view" data-value="log" title="'+REST+' · 누르면 기록"><span>오늘 쉰 시간</span><strong>'+span(ms)+'</strong><small>'+(now?'지금 쉬는 중 '+clock(now):load().log.s?.[M.timerDay(wall())]?'덱에서 나가 있던 시간':'덱을 보다가 나가면 재요')+'</small></button>'}
+function paintFigures(){const f=document.querySelector('.timer-figures');if(!f||!pageCtx)return;const t=document.createElement('div');t.innerHTML=figures(plan(live(pageCtx)));
+ [...f.children].forEach((c,i)=>{const n=t.children[i];if(n&&c.outerHTML!==n.outerHTML){c.className=n.className;c.innerHTML=n.innerHTML}});const i=document.querySelector('#timerUntil');if(i&&i.value&&i!==document.activeElement&&!until())i.value=''}
+function clockFigures(p,none){const past=p.at&&p.left<=0;
+ return cell('담은 덱',p.n+'개',p.n?p.done+'개 끝냄':'')+cell('한 덱당 평균',p.pace?span(p.pace):none,p.pace?'남은 시간 ÷ 남은 덱 '+p.open+'개':!p.n?'덱을 담으면 보여요':!p.open?'모든 덱을 끝냈어요':'','tf-main')+cell('지금까지',span(p.spent),p.done?'끝낸 덱 평균 '+span(p.doneMs/p.done):'')
+  +(!p.at?cell('남은 시간',none,'목표 시각을 넣으면 보여요'):past?cell('남은 시간','0:00',p.left>-60000?'목표 시각이 됐어요':atName(p.at)+'에서 '+span(Math.floor(-p.left/60000)*60000)+' 지났어요','over'):cell('남은 시간',down(p.left),atName(p.at)+'까지'))+restCell()}
+export function figures(p){const none='<i class="tf-none">–</i>';if(p.at!==undefined)return clockFigures(p,none);
  const over=p.left<0?'목표보다 '+span(-p.left)+(p.open?' 넘겼어요':' 더 봤어요'):'',
   left=!p.goal?cell('남은 시간',none,'목표 시간을 넣으면 보여요'):!p.n?cell('남은 시간',down(p.goal)):cell('남은 시간',p.left>0?down(p.left):'0:00',[p.open?'':'모든 덱을 끝냈어요',over,p.open?'남은 덱 '+p.open+'개'+(p.pace?' · 한 덱당 '+span(p.pace):''):''].filter(Boolean).join(' · '),over?'over':'');
- return cell('담은 덱',p.n+'개',p.n?p.done+'개 끝냄':'')+cell('한 덱당 평균',p.avg?span(p.avg):none,p.avg?'목표 시간 ÷ 덱 '+p.n+'개':p.goal?'덱을 담으면 보여요':'','tf-main')+cell('지금까지',span(p.spent),p.done?'끝낸 덱 평균 '+span(p.doneMs/p.done):'')+left}
+ return cell('담은 덱',p.n+'개',p.n?p.done+'개 끝냄':'')+cell('한 덱당 평균',p.avg?span(p.avg):none,p.avg?'목표 시간 ÷ 덱 '+p.n+'개':p.goal?'덱을 담으면 보여요':'','tf-main')+cell('지금까지',span(p.spent),p.done?'끝낸 덱 평균 '+span(p.doneMs/p.done):'')+left+restCell()}
 const goalHTML=g=>{const h=Math.floor(g/3600000),m=Math.round(g%3600000/60000),f=(id,v,max,unit)=>'<label class="tg-field"><input id="'+id+'" type="number" inputmode="numeric" min="0" max="'+max+'" step="1" placeholder="0" value="'+(v||'')+'" aria-label="목표 시간 — '+unit+'"><span>'+unit+'</span></label>';
- return '<div class="timer-goal"><span class="tg-label">'+icon('clock')+'목표 시간</span>'+f('timerGoalH',h,24,'시간')+f('timerGoalM',m,1440,'분')+'</div>'};
+ const clk=clockMode();return '<div class="timer-goal'+(clk?' is-clock':'')+'"><div class="fav-sort tg-mode" role="group" aria-label="목표 정하는 방법">'+[['time','목표 시간','학습한 시간만 재요'],['clock','목표 시각','학습하지 않아도 그 시각까지 남은 시간이 줄어요']].map(([k,t,tip])=>'<button type="button" data-action="timer-mode" data-value="'+k+'" aria-pressed="'+(clk===(k==='clock'))+'" title="'+tip+'">'+t+'</button>').join('')+'</div>'
+  +(clk?'<label class="tg-field tg-until"><input id="timerUntil" type="time" value="'+hhmm(until())+'" aria-label="목표 시각"><span>까지</span></label>':f('timerGoalH',h,24,'시간')+f('timerGoalM',m,1440,'분'))+'</div>'};
 // A row is the home page's list row of the deck (library-ui deckRows — the same name, bar, 학습 drawer with every way to study, and 三 menu) with the timer's
 // parts put in: its number, the time it took / 한 덱당 평균, ✓ where ☆ stands, and in the menu 타이머에서 빼기 in place of the things that arrange the library.
 const KEEP=/data-action="(open-deck|deck-ai-fix|deck-export)"/; // 랜덤 · 시험 모드 · 초기화 are in the row's drawer (library-ui studyOpts)
@@ -159,22 +197,26 @@ function slots(x,i,p,all){const a='data-id="'+esc(x.id)+'"';return{cls:' timer-r
  side:ib('check',x.done?'끝냄 표시 지우기':'끝낸 덱으로 표시 — 남은 덱 계산에서 빠져요','timer-done',a+' aria-pressed="'+x.done+'"',x.done?'tr-done on':'tr-done'),
  tray:list=>[...list.filter(h=>KEEP.test(h)),ib('close','타이머에서 빼기','timer-remove',a,'tr-remove').replace('<button','<button data-tray="빼기"')]}}
 export function pagePlan(ctx){const list=live(ctx);return{list,p:plan(list)}}
-const EMPTY='<div class="empty timer-empty"><p>학습할 덱을 담으면 덱마다 걸린 시간을 재요.<br>목표 시간을 넣으면 한 덱당 평균 몇 분씩 봐야 하는지도 보여 줘요.</p><button type="button" class="primary with-icon" data-action="timer-pick">'+icon('plus')+'덱 담기</button></div>';
+const EMPTY='<div class="empty timer-empty"><p>학습할 덱을 담으면 덱마다 걸린 시간을 재요.<br>목표를 넣으면 한 덱당 평균 몇 분씩 봐야 하는지도 보여 줘요.</p><button type="button" class="primary with-icon" data-action="timer-pick">'+icon('plus')+'덱 담기</button></div>';
 export function listHTML(ctx,list,p){if(!list.length)return EMPTY;const tot=totals();return deckRows(ctx,list.map(x=>x.deck),(d,i)=>slots(list[i],i,p,tot.get(d.id)||0))}
 const pauseLabel=()=>icon(paused?'play':'pause')+(paused?'다시 재기':'일시정지');
 const tabs=(ctx,log)=>'<div class="fav-sort timer-tabs" role="group" aria-label="타이머 보기">'+[['list','덱 목록'],['log','기록']].map(([k,t])=>'<button type="button" data-action="timer-view" data-value="'+k+'" aria-pressed="'+((log?'log':'list')===k)+'">'+t+'</button>').join('')+'</div>';
-export function timerView(ctx){const {list,p}=pagePlan(ctx),log=ctx.timerView==='log';
+export function timerView(ctx){pageCtx=ctx;const {list,p}=pagePlan(ctx),log=ctx.timerView==='log';
  return '<div class="row between page-head"><h1>타이머</h1><div class="row timer-acts">'+(list.length&&!log?'<button type="button" class="with-icon timer-pause" data-action="timer-pause" aria-pressed="'+paused+'" title="멈춰 둔 동안에는 덱을 학습해도 시간을 재지 않아요">'+pauseLabel()+'</button><button type="button" data-action="timer-reset" title="잰 시간과 끝냄 표시를 지워요 (기록은 남아요)">초기화</button><button type="button" class="primary with-icon" data-action="timer-pick">'+icon('plus')+'덱 담기</button>':'')+'</div></div>'
-  +'<div class="toolbar timer-toolbar">'+tabs(ctx,log)+(log?logTools(ctx):'')+'</div>'
-  +(log?logHTML(ctx):'<section class="panel timer-summary" aria-label="목표 시간과 한 덱당 평균">'+goalHTML(p.goal)+'<div class="timer-figures" aria-live="polite">'+figures(p)+'</div></section>'
+  +'<div class="toolbar timer-toolbar">'+tabs(ctx,log)+(log?logTools(ctx):list.length>1?listTools():'')+'</div>'
+  +(log?logHTML(ctx):'<section class="panel timer-summary" aria-label="목표 시간과 한 덱당 평균">'+goalHTML(goal())+'<div class="timer-figures"'+(clockMode()?'':' aria-live="polite"')+'>'+figures(p)+'</div></section>'
   +'<div class="'+(list.length?'deckgrid library-list timer-list" role="list" aria-label="타이머에 담은 덱" data-group="deck':'panel timer-list is-empty')+'">'+listHTML(ctx,list,p)+'</div>')}
 // 목표 시간 칸을 고치는 동안: the two fields keep the cursor — only the figures and the rows are drawn again, and only when the goal really changed
 // (leaving the field by pressing a row fires 'change' in the middle of that press: rows drawn again there would swallow the press).
 // settle (the field was left): 90 typed into 분 turns into 1시간 30분 in the fields too.
-export function timerInput(ctx,root,settle=false){const h=root.querySelector('#timerGoalH'),m=root.querySelector('#timerGoalM');if(!h||!m)return false;
+export function timerInput(ctx,root,settle=false){const u=root.querySelector('#timerUntil');if(u)return untilInput(ctx,root,u,settle);
+ const h=root.querySelector('#timerGoalH'),m=root.querySelector('#timerGoalM');if(!h||!m)return false;
  const val=x=>Math.max(0,Number(x.value)||0),changed=setGoal(Math.round(Math.min(24,val(h))*60+Math.min(1440,val(m)))*60000),g=goal(); // 1.5 in 시간 and 90 in 분 are both 1시간 30분
  if(settle){const hv=String(Math.floor(g/3600000)||''),mv=String(Math.round(g%3600000/60000)||'');if(h.value!==hv)h.value=hv;if(m.value!==mv)m.value=mv}
- if(!changed)return false;const {list,p}=pagePlan(ctx),f=root.querySelector('.timer-figures'),l=root.querySelector('.timer-list');if(f)f.innerHTML=figures(p);if(l)l.innerHTML=listHTML(ctx,list,p);return true}
+ if(changed)repaint(ctx,root);return changed}
+// while a time is typed the field is empty for a moment: it is taken away only when the field is left empty
+function untilInput(ctx,root,u,settle){const v=u.value.slice(0,5);if(v===hhmm(until())||!v&&!settle)return false;const changed=setUntil(nextAt(v)||1);if(changed)repaint(ctx,root);return changed}
+function repaint(ctx,root){const {list,p}=pagePlan(ctx),f=root.querySelector('.timer-figures'),l=root.querySelector('.timer-list');if(f)f.innerHTML=figures(p);if(l)l.innerHTML=listHTML(ctx,list,p)}
 
 // ── 기록 (사용자 '각 덱 당 얼마나 걸렸는지도 볼 수 있게') ── every second the timer counted, by deck and by day. It outlives 초기화 and 빼기; 기록 지우기 empties it.
 const totals=()=>{const out=new Map();for(const decks of Object.values(load().log.d))for(const [id,sl] of Object.entries(decks))out.set(id,(out.get(id)||0)+sum(sl));return out};
@@ -183,8 +225,14 @@ export function records(){const d=load().log.d,days=[],decks=new Map();let ms=0;
  for(const day of Object.keys(d).sort().reverse()){const rows=[];let total=0;for(const [id,sl] of Object.entries(d[day])){const v=sum(sl);if(v<1000)continue;rows.push({id,ms:v});total+=v;const k=decks.get(id)||{id,ms:0,days:[]};k.ms+=v;k.days.push({day,ms:v});decks.set(id,k)}
   if(rows.length){rows.sort((a,b)=>b.ms-a.ms);days.push({day,ms:total,rows});ms+=total}}
  return{days,decks:[...decks.values()].sort((a,b)=>b.ms-a.ms),ms,n:days.length}}
-export function clearLog(){const k=key;let was=null;commit(w=>{was=structuredClone(w.log.d);w.log={e:after(w.log.e),d:{}}});
- return()=>{if(key!==k||!was)return;const old=was;was=null;commit(w=>{const cur=w.log.d,m=me();w.log={e:after(w.log.e),d:old};for(const [day,decks] of Object.entries(cur))for(const [id,sl] of Object.entries(decks)){const o=(w.log.d[day]??={})[id]??={};o[m]=(o[m]||0)+sum(sl)}})}}
+// 쉰 시간 of the days that have a record, newest first: [{day,ms}] · away: how long the last card has been left now (0 while one is studied, or once it is no rest any more)
+// The rest going on now is in it from the start (2026-12-28 사용자 '쉰 시간이 안 뜨는 거 같은데': it used to appear only once the next card was studied).
+export function rests(days=records().days){const s=load().log.s,now=awayNow();return days.map(x=>({day:x.day,ms:M.timerRest(s,x.day)*1000+(now.day===x.day?now.ms:0)})).filter(x=>x.ms)}
+export const restToday=()=>{const day=M.timerDay(wall()),now=awayNow();return M.timerRest(load().log.s,day)*1000+(now.day===day?now.ms:0)};
+export const away=()=>awayNow().ms;
+function awayNow(){const s=load().log.s,now=wall();const none={day:'',ms:0};if(onAny&&!paused&&!idle())return none;for(const day of [M.timerDay(now),M.timerDay(now-86400000)]){const l=s?.[day];if(!Array.isArray(l)||!l.length)continue;const d=dateOf(day).getTime()+l[l.length-1]*1000,ms=now-d;return ms>M.TIMER_NEAR*1000&&ms<M.TIMER_AWAY*1000?{day,ms}:none}return none}
+export function clearLog(){const k=key;let was=null,wasS=null;commit(w=>{was=structuredClone(w.log.d);wasS=structuredClone(w.log.s||{});w.log={e:after(w.log.e),d:{}}});
+ return()=>{if(key!==k||!was)return;const old=was;was=null;commit(w=>{const cur=w.log.d,m=me(),curS=w.log.s||{};w.log={e:after(w.log.e),d:old,s:wasS};for(const [day,l] of Object.entries(curS))wasS[day]=Array.isArray(l)&&Array.isArray(wasS[day])?M.timerSpans(wasS[day],l):wasS[day]??l;for(const [day,decks] of Object.entries(cur))for(const [id,sl] of Object.entries(decks)){const o=(w.log.d[day]??={})[id]??={};o[m]=(o[m]||0)+sum(sl)}})}}
 const WEEK='일월화수목금토';
 // 12월 23일 (수) · 오늘 / 어제 · another year: 2025년 12월 23일
 const dateOf=day=>{const [y,m,d]=day.split('-').map(Number);return new Date(y,m-1,d)};
@@ -193,12 +241,21 @@ const shortDay=day=>{const [,m,d]=day.split('-').map(Number);return m+'/'+d};
 // a deck by its id: the deck itself, one waiting in the 휴지통, or only that it is gone
 function namer(ctx){const s=ctx.state,by=new Map(s.decks.map(d=>[d.id,d])),gone=new Map();for(const t of s.trash||[])for(const r of t.decks||[])if(r.item?.id)gone.set(r.item.id,r.item);
  return id=>{const d=by.get(id);if(d)return{name:d.name,sub:[...(d.shared?['공유 드라이브']:[]),...M.folderPath(s,d.folderId).map(f=>f.name)].join(' › ')};const g=gone.get(id);return g?{name:g.name||'이름 없는 덱',sub:'휴지통'}:{name:'지운 덱',sub:''}}}
-const logTools=ctx=>{const by=ctx.timerLog==='day'?'day':'deck';return '<div class="row tl-tools"><div class="fav-sort" role="group" aria-label="기록 묶기">'+[['deck','덱별'],['day','날짜별']].map(([k,t])=>'<button type="button" data-action="timer-log" data-value="'+k+'" aria-pressed="'+(by===k)+'">'+t+'</button>').join('')+'</div></div>'};
+// 덱별 기록의 순서: 오래 본 덱 · 이름순 · 최신순 (the deck studied last on top)
+const LOG_SORTS={time:{name:'시간순',by:l=>l},name:{name:'이름순',by:(l,n)=>[...l].sort((a,b)=>n(a.id).localeCompare(n(b.id),'ko',{numeric:true}))},latest:{name:'최신순',by:l=>[...l].sort((a,b)=>a.days[0].day<b.days[0].day?1:a.days[0].day>b.days[0].day?-1:0)}};
+export const logSort=ctx=>LOG_SORTS[ctx.timerLogSort]?ctx.timerLogSort:'time';
+const listTools=()=>'<div class="sort-tools" role="group" aria-label="정렬">'+[['name','이름순'],['latest','최신순']].map(([k,t])=>'<button type="button" data-action="timer-sort" data-value="'+k+'" title="'+t+' 정렬">'+t+'<span class="sort-word"> 정렬</span></button>').join('')+'</div>';
+const logTools=ctx=>{const by=ctx.timerLog==='day'?'day':'deck';return '<div class="row tl-tools"><div class="fav-sort" role="group" aria-label="기록 묶기">'+[['deck','덱별'],['day','날짜별']].map(([k,t])=>'<button type="button" data-action="timer-log" data-value="'+k+'" aria-pressed="'+(by===k)+'">'+t+'</button>').join('')+'</div>'+(by==='deck'?'<div class="fav-sort" role="group" aria-label="정렬">'+Object.entries(LOG_SORTS).map(([k,x])=>'<button type="button" data-action="timer-log-sort" data-value="'+k+'" aria-pressed="'+(logSort(ctx)===k)+'">'+x.name+'</button>').join('')+'</div>':'')+'</div>'};
 const bar=(ms,top)=>'<span class="tr-bar" aria-hidden="true"><i style="width:'+(top?Math.max(1.5,ms/top*100):0).toFixed(1)+'%"></i></span>';
-const logRow=(name,sub,ms,top,title='')=>'<div class="tl-row" role="listitem"><div class="tl-name"><h3 class="ellipsis" title="'+esc(title||name)+'">'+esc(name)+'</h3>'+(sub?'<small class="ellipsis">'+sub+'</small>':'')+'</div>'+bar(ms,top)+'<b>'+span(ms)+'</b></div>';
-export function logHTML(ctx){const r=records(),who=namer(ctx),by=ctx.timerLog==='day'?'day':'deck';
+const awayText=ms=>ms?'지금 쉬는 중 <b>'+clock(ms)+'</b>':'';
+function paintAway(){const el=document.querySelector('.tl-away');if(!el)return;const t=awayText(away());if(el.innerHTML===t)return;el.innerHTML=t;const rs=rests(),all=rs.reduce((a,x)=>a+x.ms,0);
+ for(const b of document.querySelectorAll('[data-rest]')){const d=b.dataset.rest,v=span(d?rs.find(x=>x.day===d)?.ms||0:all);if(b.textContent!==v)b.textContent=v}}
+const logRow=(name,sub,ms,top,title='',cls='',rest=null)=>'<div class="tl-row'+cls+'" role="listitem"><div class="tl-name"><h3 class="ellipsis" title="'+esc(title||name)+'">'+esc(name)+'</h3>'+(sub?'<small class="ellipsis">'+sub+'</small>':'')+'</div>'+bar(ms,top)+'<b'+(rest===null?'':' data-rest="'+rest+'"')+'>'+span(ms)+'</b></div>';
+const REST='덱을 보다가 나가 있던 시간이에요. 일시정지한 시간과 5분 넘게 아무것도 누르지 않은 시간도 들어가요. 4시간 넘게 나가 있으면 넣지 않아요';
+const daysText=days=>days.slice(0,4).map(x=>shortDay(x.day)+' '+span(x.ms)).join(' · ')+(days.length>4?' · 외 '+(days.length-4)+'일':'');
+export function logHTML(ctx){const r=records(),rs=rests(r.days),rest=rs.reduce((a,x)=>a+x.ms,0),restOf=new Map(rs.map(x=>[x.day,x.ms])),who=namer(ctx),by=ctx.timerLog==='day'?'day':'deck';
  if(!r.n)return '<div class="panel timer-log is-empty"><div class="empty timer-empty"><p>아직 기록이 없어요.<br>타이머에 담은 덱을 학습하면 덱마다 걸린 시간이 날짜별로 남아요.</p></div></div>';
- const head='<div class="row between tl-head"><p class="tl-total">전체 <b>'+span(r.ms)+'</b><span> · '+r.n+'일 · 덱 '+r.decks.length+'개</span></p><button type="button" class="tl-clear" data-action="timer-log-clear" title="기록을 모두 지워요 (담아 둔 덱과 지금 재는 시간은 그대로)">기록 지우기</button></div>';
- if(by==='deck'){const top=r.decks[0]?.ms||0;return '<div class="panel timer-log">'+head+'<div class="tl-list" role="list" aria-label="덱별 기록">'+r.decks.map(k=>{const w=who(k.id),days=k.days.slice(0,4).map(x=>shortDay(x.day)+' '+span(x.ms)).join(' · ')+(k.days.length>4?' · 외 '+(k.days.length-4)+'일':'');
+ const head='<div class="row between tl-head"><p class="tl-total"><span class="tl-sum">공부한 시간 <b>'+span(r.ms)+'</b></span><span class="tl-sum">쉰 시간 <b data-rest="">'+span(rest)+'</b></span><span>'+r.n+'일 · 덱 '+r.decks.length+'개</span><span class="tl-away">'+awayText(away())+'</span></p><button type="button" class="tl-clear" data-action="timer-log-clear" title="기록을 모두 지워요 (담아 둔 덱과 지금 재는 시간은 그대로)">기록 지우기</button></div>';
+ if(by==='deck'){const top=Math.max(r.decks[0]?.ms||0,rest);const decks=LOG_SORTS[logSort(ctx)].by(r.decks,id=>who(id).name);return '<div class="panel timer-log">'+head+'<div class="tl-list" role="list" aria-label="덱별 기록">'+(rest?logRow('쉰 시간',(rs.length>1?rs.length+'일 · ':'')+daysText(rs),rest,top,REST,' is-rest',''):'')+decks.map(k=>{const w=who(k.id),days=daysText(k.days);
    return logRow(w.name,esc(w.sub?w.sub+' · ':'')+(k.days.length>1?k.days.length+'일 · ':'')+esc(days),k.ms,top,w.name)}).join('')+'</div></div>'}
- return '<div class="panel timer-log">'+head+r.days.map(d=>{const top=d.rows[0]?.ms||0;return '<section class="tl-day" aria-label="'+esc(dayName(d.day))+'"><h2><span>'+esc(dayName(d.day))+'</span><b>'+span(d.ms)+'</b></h2><div class="tl-list" role="list">'+d.rows.map(x=>{const w=who(x.id);return logRow(w.name,esc(w.sub),x.ms,top)}).join('')+'</div></section>'}).join('')+'</div>'}
+ return '<div class="panel timer-log">'+head+r.days.map(d=>{const away=restOf.get(d.day)||0,top=Math.max(d.rows[0]?.ms||0,away);return '<section class="tl-day" aria-label="'+esc(dayName(d.day))+'"><h2><span>'+esc(dayName(d.day))+'</span><b>'+span(d.ms)+'</b></h2><div class="tl-list" role="list">'+(away?logRow('쉰 시간','',away,top,REST,' is-rest',d.day):'')+d.rows.map(x=>{const w=who(x.id);return logRow(w.name,esc(w.sub),x.ms,top)}).join('')+'</div></section>'}).join('')+'</div>'}

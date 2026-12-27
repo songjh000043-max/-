@@ -15,9 +15,11 @@ import {
   renameBox,
   reorderMoves,
   searchPC,
+  sortAllBoxes,
   sortBox,
   swapHeldItems,
   takeHeldItem,
+  takeHeldItems,
   toggleMonMarking,
 } from '../engine/state.mjs';
 import { settleOrbForm } from '../engine/gifts.mjs';
@@ -131,6 +133,7 @@ export function renderPCBox(
   let lift = null; // 이동한다: the Pokémon put down by the next tap
   let menu = null; // { mon, page: 'root' | 'item' | 'mark' | 'swap', win }
   let sortMenu = null; // open 정렬 window
+  let sorted = null; // the last sort of this window, { before, after }: undone while nothing has moved since
   let carry = null; // 지닌 물건 정리: the item picked up by a tap, { slug, mon } (mon: null = from the bag)
   const picked = new Set(); // Pokémon objects, may span several boxes
   let subPanel = null; // 'boxes'
@@ -533,14 +536,39 @@ export function renderPCBox(
     if (focused) barEl.querySelector(`[data-pk-pc="${focused}"]`)?.focus({ preventScroll: true });
   }
 
-  function openSort(ev) {
-    const anchor = ev.currentTarget;
+  const layOut = () => boxes().map((box) => [...box]);
+  const canUnsort = () => Boolean(sorted) && boxes().every((box, b) => box.every((mon, i) => mon === sorted.after[b][i]));
+
+  /** `all`: every box as one, packed from the first box on. */
+  function sortBy(id, label, all) {
+    const before = layOut();
+    const res = all ? sortAllBoxes(rs, id, db) : sortBox(rs, boxIdx, id, db);
+    if (!res.ok) {
+      refuse(res.reason);
+      return;
+    }
+    sorted = { before, after: layOut() };
+    pcMemory.sort = id;
+    commit(`${withJosa(all ? '모든 박스' : boxName(boxIdx), '을', '를')} ${withJosa(label, '으로', '로')} 정렬했어요.${all ? ' 정렬에서 되돌릴 수 있어요.' : ''}`);
+  }
+
+  function unsort() {
+    if (!canUnsort()) return;
+    sorted.before.forEach((box, b) => { boxes()[b] = box; });
+    sorted = null;
+    commit('정렬하기 전으로 되돌렸어요.');
+  }
+
+  const openSort = (ev) => sortWindow(ev.currentTarget, false);
+
+  function sortWindow(anchor, all) {
     anchor.setAttribute('aria-expanded', 'true');
     sortMenu = openPtMenu({
       host: panel,
       anchor,
       above: true,
-      label: '정렬',
+      label: all ? '모든 박스 정렬' : '정렬',
+      say: all ? '모든 박스를 앞에서부터 채워요.' : '',
       at: Math.max(0, PC_SORTS.findIndex(([id]) => id === pcMemory.sort)),
       onClose: () => {
         sortMenu = null;
@@ -549,16 +577,10 @@ export function renderPCBox(
       rows: [
         ...PC_SORTS.map(([id, label]) => [label, {
           dataset: { pkPcSort: id },
-          onClick: () => {
-            const res = sortBox(rs, boxIdx, id, db);
-            if (!res.ok) {
-              refuse(res.reason);
-              return;
-            }
-            pcMemory.sort = id;
-            commit(`${withJosa(boxName(boxIdx), '을', '를')} ${withJosa(label, '으로', '로')} 정렬했어요.`);
-          },
+          onClick: () => sortBy(id, label, all),
         }]),
+        all ? null : ['모든 박스 정렬…', { dataset: { pkPcSort: 'all' }, onClick: () => sortWindow(anchor, true) }],
+        !all && canUnsort() ? ['정렬 되돌리기', { dataset: { pkPcSort: 'undo' }, onClick: unsort }] : null,
         ['그만두다', { dataset: { pkPcSort: 'cancel' } }],
       ],
     });
@@ -991,13 +1013,25 @@ export function renderPCBox(
           else movePicked(Number(multiSelect.value));
         },
       }),
-      ...(isBank ? [] : [ptButton('놓아주기', {
+      ...(isBank ? [] : [ptButton('도구 회수', {
+        disabled: ![...picked].some((m) => m.heldItem),
+        dataset: { pkPc: 'multi-take' },
+        onClick: takePicked,
+      }), ptButton('놓아주기', {
         tone: 'warn',
         disabled: none,
         dataset: { pkPc: 'multi-release' },
         onClick: () => askRelease([...picked]),
       })]),
     );
+  }
+
+  /** What the chosen ones hold goes into the bag; they stay chosen, to be moved next. */
+  function takePicked() {
+    const res = takeHeldItems(rs, [...picked].map(locate).filter((l) => l?.area === 'box'), { devMode });
+    if (!res.ok) return refuse(res.reason);
+    commit(`도구 ${res.taken.length}개를 가방에 넣었어요.${res.taken.map(({ mon }) => turn(mon)).join('')}`);
+    return true;
   }
 
   function movePicked(target, node) {

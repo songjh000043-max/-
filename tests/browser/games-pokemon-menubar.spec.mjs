@@ -110,6 +110,17 @@ for (const [width, height, theme] of [[1280, 800, 'light'], [390, 844, 'dark'], 
     const over = await dex.evaluate((n) => [document.documentElement.scrollWidth - innerWidth,
       ...[...n.querySelectorAll('.pk-modal-body, .pk-pt-tools, .pk-dexx, .pk-dexx-list, .pk-dexx-detail, .pk-dexx-facts, .pk-pt-seg button')].map((e) => e.scrollWidth - e.clientWidth)]);
     expect(Math.max(...over)).toBeLessThanOrEqual(0);
+    // 못 잡음 = met, not caught: together with 포획 it is everyone met, and nobody unknown is in it.
+    const keysOf = async (name) => {
+      await dex.getByRole('button', { name, exact: true }).click();
+      return dex.locator('.pk-dexx-row').evaluateAll((list) => list.map((n) => n.dataset.pkDexKey));
+    };
+    const [met, got, missing] = [await keysOf('발견'), await keysOf('포획'), await keysOf('못 잡음')];
+    await shot(page, `dex-missing-${width}`);
+    expect(missing).toContain('388');
+    expect(missing.filter((k) => got.includes(k))).toEqual([]);
+    expect([...missing, ...got].sort()).toEqual([...met].sort());
+    expect(await dex.locator('.pk-pt-seg button').evaluateAll((list) => list.filter((n) => n.scrollWidth > n.clientWidth || n.getBoundingClientRect().height > 60).map((n) => n.textContent))).toEqual([]);
     expect(g.errors).toEqual([]);
   });
 }

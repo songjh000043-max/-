@@ -251,7 +251,7 @@ async function open(page, kind, more = {}) {
       const stage = db.story.stages.find((s) => s.id === rs.stageId);
       const base = { regionState: rs, stageId: rs.stageId, bg: stage.bg, enemyGround: stage.enemyGround, playerGround: stage.playerGround };
       const battle = kind === 'wild'
-        ? createBattle(db, { ...base, kind: 'wild', wildMon: make('399', 5), catchable: true })
+        ? createBattle(db, { ...base, kind: 'wild', wildMon: make(...(more.foe || ['399', 5])), catchable: true })
         : createBattle(db, { ...base, kind: 'trainer', enemyTrainer: trainerData });
       const own = battle.playerSide.team[0];
       own.moves = ['swift', 'flamethrower', 'close-combat', 'slash'].map((slug) => ({ slug, pp: 10, maxPp: 10 }));
@@ -575,3 +575,54 @@ for (const width of [320, 390, 402, 420, 600]) {
     expect(errors).toEqual([]);
   });
 }
+
+for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
+  test(`마지막에 던진 볼 ${width}px: 가방 옆에서 한 번에 던지고, 두 번 눌러도 하나, 마스터볼과 트레이너전에는 없다`, async ({ page }) => {
+    const size = { width, height };
+    const errors = await open(page, 'wild', { size, foe: ['374', 30], rs: { bag: { potion: 3, 'poke-ball': 5, 'ultra-ball': 4, 'master-ball': 1 }, lastBall: 'ultra-ball' } });
+    // Every throw misses.
+    await page.evaluate(() => { Math.random = () => 0.9999; });
+    const ball = page.locator('[data-pk-last-ball]');
+    await expect(ball).toHaveAccessibleName('하이퍼볼 던지기, 4개 남음');
+    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/last-ball-${width}.png` });
+    expect(await page.locator('.pk-cmd-pad').evaluate((pad) => {
+      const box = pad.getBoundingClientRect();
+      const bad = [...pad.querySelectorAll('button')].filter((n) => {
+        const b = n.getBoundingClientRect();
+        return b.right > box.right + 0.5 || b.height < (innerWidth > 1000 ? 34 : 39.5) || b.width < 40 || n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1;
+      }).map((n) => n.className);
+      // The four places stay as wide as each other.
+      const wide = [...pad.children].map((n) => Math.round(n.getBoundingClientRect().width));
+      return [bad, Math.max(...wide) - Math.min(...wide) <= 1];
+    })).toEqual([[], true]);
+    await ball.dblclick();
+    await expect(ball).toHaveAccessibleName('하이퍼볼 던지기, 3개 남음', { timeout: 20000 });
+    await expect(ball).toBeEnabled({ timeout: 20000 });
+    expect([(await live(page)).bag['ultra-ball'], await page.evaluate(() => window.bal)]).toEqual([3, 49]);
+    // Medicine in between does not push it out, another ball from the bag takes its place.
+    await command(page, /^가방/);
+    await item(page, '몬스터볼').click();
+    await expect(ball).toHaveAccessibleName('몬스터볼 던지기, 4개 남음', { timeout: 20000 });
+    await expect.poll(async () => (await live(page)).lastBall).toBe('poke-ball');
+    await page.evaluate(async () => {
+      const save = window.__pkDebug.getState();
+      save.regions.sinnoh.bag['poke-ball'] = 0;
+      delete save.regions.sinnoh.bag['poke-ball'];
+      await window.__pkDebug.setState(save);
+    });
+    await expect(page.locator('.pk-cmd-pad')).toBeVisible();
+    await expect(ball).toHaveCount(0); // none left
+    // The Master Ball is thrown from the bag only.
+    await command(page, /^가방/);
+    await item(page, '마스터볼').click();
+    await expect.poll(async () => (await live(page)).bag['master-ball'] || 0, { timeout: 20000 }).toBe(0);
+    expect((await live(page)).lastBall).toBe('poke-ball');
+    expect(errors).toEqual([]);
+  });
+}
+
+test('마지막에 던진 볼: 트레이너의 포켓몬에게는 나오지 않는다', async ({ page }) => {
+  await open(page, 'trainer', { rs: { lastBall: 'poke-ball' } });
+  await expect(page.locator('.pk-cmd-bag')).toBeEnabled();
+  await expect(page.locator('[data-pk-last-ball]')).toHaveCount(0);
+});

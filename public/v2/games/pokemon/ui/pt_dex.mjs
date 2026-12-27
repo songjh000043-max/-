@@ -104,6 +104,7 @@ const FILTERS = [
   ['all', '전체'],
   ['seen', '발견'],
   ['caught', '포획'],
+  ['missing', '못 잡음'], // met, but not caught yet
   ['unseen', '미발견'],
 ];
 
@@ -265,6 +266,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     if (!sp) return false;
     if (filter === 'seen' && !seen.has(key)) return false;
     if (filter === 'caught' && !caught.has(key)) return false;
+    if (filter === 'missing' && (!seen.has(key) || caught.has(key))) return false;
     if (filter === 'unseen' && seen.has(key)) return false;
     if (!query) return true;
     const byName = `${sp.nameKo || ''} ${sp.nameEn || ''}`.toLowerCase().includes(query);
@@ -282,7 +284,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     rowByKey.clear();
     const keys = order[mode].filter(matches);
     if (!keys.length) {
-      listEl.replaceChildren(el('div', { className: 'pk-dexx-none', text: '조건에 맞는 포켓몬이 없어요.' }));
+      listEl.replaceChildren(el('div', { className: 'pk-dexx-none', text: filter === 'missing' && !query ? '만난 포켓몬은 모두 잡았어요!' : '조건에 맞는 포켓몬이 없어요.' }));
       return;
     }
     listEl.replaceChildren(...keys.map((key) => {
