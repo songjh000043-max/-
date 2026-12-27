@@ -688,8 +688,9 @@ export function pickStarter(db, regionState, starterKey, playerName, playerGende
   };
 }
 
+/** `rewardClaimed` belongs to the stage that hands out, which need not be the one the player stands on (`settleRuleStages`). */
 function claimStageRewards(regionState, stage) {
-  const prog = ensureStageProgress(regionState);
+  const prog = regionState.stageId === stage.id ? ensureStageProgress(regionState) : regionState.stageProgressMemo?.[stage.id] || {};
   if (prog.rewardClaimed) return [];
   prog.rewardClaimed = true;
   const granted = [];

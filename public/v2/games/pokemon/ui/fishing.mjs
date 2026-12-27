@@ -5,7 +5,7 @@
 import { castRod } from '../engine/fishing.mjs';
 import { timedArt } from '../engine/clock.mjs';
 import { costTag } from '../engine/points.mjs';
-import { backInView, createNotice, el, getItem, isOpen, itemImg } from './menu_kit.mjs';
+import { backInView, createNotice, el, getItem, isOpen, itemImg, nextFrame } from './menu_kit.mjs';
 import { facModal } from './pt_fac.mjs';
 import { ptButton, ptSay } from './pt_kit.mjs';
 
@@ -417,7 +417,7 @@ export function createFishing(ctx) {
         }
       }
       draw(now);
-      requestAnimationFrame(frame);
+      nextFrame(node, frame);
     }
 
     ctx.openModal(backdrop);
