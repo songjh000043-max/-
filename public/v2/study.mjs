@@ -1,7 +1,7 @@
 
 import {cardImageBlob} from './print-export.mjs';
 import {earn as earnPoints} from './points.mjs';
-import {timerTag,timerResult} from './timer.mjs';
+import {timerTag,timerResult,timerAim} from './timer.mjs';
 import {limitOf,limitTag,watchLimit,renew,rested} from './limit.mjs';
 import {applySilhouettes} from './silhouette.mjs';
 import {clone as copyData,studyCard,choiceCountOf,photoMasks,cardById} from './model.mjs';
@@ -491,7 +491,7 @@ function studyViewBase(ctx){const s=ctx.session,c0=current(ctx),c=imgView(ctx,c0
  question+='</div>'+(sideAnswer?SPLIT_():'')+sideAnswer+'</div>';
  const autoAdvance=autoAdvanceFor(ctx.state,s.ratingTrigger),stat=x=>cardStatus(ctx,s,x),gauge=s.deckId&&ctx.state.decks.some(d=>d.id===s.deckId)?ctx.state.cards.filter(x=>x.deckId===s.deckId).map(x=>x.id):s.ids /* the top gauge always shows the whole deck, whatever was started (오답 복습, 이어서…) — user 2026-12-12 */,known=gauge.filter(x=>stat(x)==='known').length,missed=gauge.filter(x=>stat(x)==='missed').length,posBtn='<button type="button" class="study-jump-open" data-action="study-jump-open" aria-haspopup="dialog" aria-expanded="'+!!s.jumpOpen+'" title="카드 목록 펼치기">'+icon('jump')+'<span class="study-position">'+(s.i+1)+' / '+s.ids.length+'</span></button>',
   desk=innerWidth>850 /* desktop (user 2026-12-15): ‹ › sit beside '3 / 23' up top, the card takes the freed width */,
-  progress=progressBar({total:gauge.length,known,missed,fresh:gauge.length-known-missed},{compact:true})+(s.random?'':'<div class="strip-row">'+cardStrip(ctx,s)+'POSNAV</div>'); // 랜덤: no strip (its order means nothing) — the position button stays up top
+  progress=progressBar({total:gauge.length,known,missed,fresh:gauge.length-known-missed},{compact:true}).replace(/<\/div>$/,()=>timerAim(ctx,s,gauge.length)+'</div>')+(s.random?'':'<div class="strip-row">'+cardStrip(ctx,s)+'POSNAV</div>'); // 랜덤: no strip (its order means nothing) — the position button stays up top
  const button=(action,label,shortcut,cls='',extra='')=>'<div class="study-control"><button type="button" class="'+cls+'" data-action="'+action+'" '+extra+'><span class="study-button-label">'+label+'</span></button>'+key(shortcut)+'</div>';
  // Dock (user 2026-12-12): ‹ › sit on both sides of the card; below it only [정답 보기], then [다시 풀기][다시 보기 →][암기 완료 →] in the user's drag order (settings.dockOrder) — rating moves on at once.
  const go='<svg class="rate-go" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6l6 6-6 6"/></svg>'; // same chevron as the › beside the card
