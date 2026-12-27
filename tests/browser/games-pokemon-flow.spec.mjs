@@ -224,6 +224,19 @@ test('꾹 누르고 있어도 장면·지도·버튼이 줄거나 움직이지 �
     await page.mouse.up();
   };
   await held('.pk-town-layer.is-clickable');
+  // In the dark the sea beside the map is dimmed just like the map, or its edges show.
+  const dim = await page.evaluate(() => {
+    const root = document.documentElement;
+    const was = root.dataset.theme;
+    const look = () => [getComputedStyle(document.querySelector('.pk-town-map')).filter, getComputedStyle(document.querySelector('.pk-town-layer'), '::before').filter];
+    root.dataset.theme = 'dark';
+    const dark = look();
+    if (was) root.dataset.theme = was;
+    else delete root.dataset.theme;
+    return dark;
+  });
+  expect(dim[0]).toContain('brightness');
+  expect(dim[1]).toBe(dim[0]);
   await held('.pk-ctrl-road [data-pk-action="wild"]');
   await page.evaluate(async () => {
     window.__pkFastAnim = false; // the scene stays until it is pressed

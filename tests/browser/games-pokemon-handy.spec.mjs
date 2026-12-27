@@ -313,9 +313,12 @@ test('가이드 움직임: 그림은 크기 그대로 미끄러지고, 안내 �
     expect(await page.evaluate(() => ['.pk-journey', '.pk-view-row', '.pk-controls-area'].map((s) => document.querySelector(s).getAttribute('style') || ''))).toEqual(['', '', '']);
   };
   await still(on);
-  check(await page.evaluate(() => window.__slide([0, 40, 100])), '끄기');
+  const up = await page.evaluate(() => window.__slide([0, 40, 100, 159.9]));
+  check(up, '끄기');
   await page.evaluate(() => window.__go());
   await still(off);
+  // The last moment of the slide is the place itself: nothing jumps when it is over.
+  expect(Math.abs(up.seen.at(-1).y - await page.locator('.pk-stage').evaluate((n) => n.getBoundingClientRect().top))).toBeLessThan(1);
   await expect(page.locator('.pk-journey-goal')).toBeHidden();
 });
 

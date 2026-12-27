@@ -7,11 +7,11 @@ import { expectNoOverflow, gameData, openGame, openPlace, patchState, readState 
 const items = gameData('items');
 const moves = gameData('moves');
 const TM_PRICE = 2000;
-/** `item` and `tm` are sold on another floor than `home`, the one that is open when the search begins. */
+/** `item` and `tm` are sold on another floor than `home`, the one that is open when the search begins; `tags`: some of the floors found for `기`. */
 const STORES = [
-  { region: 'sinnoh', home: '2F', homeItem: 'max-potion', item: 'protein', floor: '4F', english: 'protein', tm: 'earthquake', tmFloor: '3F' },
-  { region: 'johto', home: '2F', homeItem: 'potion', item: 'old-gateau', floor: '6F', english: 'old gateau', tm: 'giga-drain', tmFloor: '5F' },
-  { region: 'kanto', home: '5F', homeItem: 'x-attack', item: 'fire-stone', floor: '4F', english: 'FireStone', tm: 'dig', tmFloor: '2F' },
+  { region: 'sinnoh', home: '2F', homeItem: 'max-potion', item: 'protein', floor: '4F', english: 'protein', tm: 'earthquake', tmFloor: '3F', tags: ['1F', '2F', 'B1F'] },
+  { region: 'johto', home: '2F', homeItem: 'potion', item: 'old-gateau', floor: '6F', english: 'old gateau', tm: 'giga-drain', tmFloor: '5F', tags: ['2F', '옥상'] },
+  { region: 'kanto', home: '5F', homeItem: 'x-attack', item: 'fire-stone', floor: '4F', english: 'FireStone', tm: 'dig', tmFloor: '2F', tags: ['2F', '5F'] },
 ];
 
 /** The store of the region on screen. `champion`: the whole story is behind the player; otherwise it goes up to the town of the store. */
@@ -300,6 +300,18 @@ test('장막백화점: 챔피언이 되면 금색병뚜껑도 찾는다', async 
   const { find, item } = await openStore(page, 'sinnoh', { champion: true });
   await find.fill('금색병뚜껑');
   await expect(item('gold-bottle-cap').locator('.pk-shopx-floor')).toHaveText('4F');
+});
+
+test('찾은 물건의 층 표는 층 이름의 길이와 상관없이 폭이 같다', async ({ page }) => {
+  for (const { region, tags: floors } of STORES) {
+    const { win, find } = await openStore(page, region, { champion: true });
+    await find.fill('기');
+    const tags = await win.locator('.pk-shopx-floor').evaluateAll((all) => all.map((n) => ({ floor: n.textContent, left: n.getBoundingClientRect().left, wide: n.offsetWidth, cut: n.scrollWidth > n.clientWidth })));
+    for (const floor of floors) expect(tags.map((t) => t.floor), region).toContain(floor);
+    expect(new Set(tags.map((t) => t.wide)).size, region).toBe(1);
+    expect(tags.some((t) => t.cut), region).toBe(false);
+    await shot(page, `tags-${region}`);
+  }
 });
 
 test('장막백화점: 포핀을 찾으면 지하 1층 포핀 매장으로 간다', async ({ page }) => {

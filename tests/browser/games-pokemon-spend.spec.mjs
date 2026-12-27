@@ -6,6 +6,7 @@ import { teachMachine } from '../../public/v2/games/pokemon/engine/machines.mjs'
 import { canPay, costTag, gateCost, itemUseCost, payThenDo } from '../../public/v2/games/pokemon/engine/points.mjs';
 import { trainerNo } from '../../public/v2/games/pokemon/engine/people.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { runSpeedMode } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { gameData, openGame, openJohto, openPlace, patchState } from './games-kit.mjs';
@@ -156,6 +157,55 @@ test('규칙: 센터는 1 P로 모두 회복하고, 없으면 회복하지 않�
   }
 });
 
+/** The rival of Route 203, one hit from losing. */
+const lastTurn = async (more = {}) => {
+  const ids = sinnoh.story.stages.map((s) => s.id);
+  const rs = Object.assign(createEmptyRegionState('sinnoh'), {
+    started: true, stageId: 'ch02_route_203', completedStages: ids.slice(0, ids.indexOf('ch02_route_203')), money: 3000,
+    stageProgress: { dialogueIdx: 100, wildWins: 2, wildSteps: 2, trainerIdx: 0 }, party: [createMon(sinnoh, '143', 60, { moves: ['surf'], ability: 'thick-fat' })], ...more,
+  });
+  await runSpeedMode(sinnoh, rs, purse(0), { world: sinnoh.world }); // reads on to the battle and has no point for its first turn
+  const foe = rs.activeBattle.enemySide;
+  foe.team.length = 1;
+  Object.assign(foe.team[0], { hp: 1, ability: null, heldItem: null });
+  return rs;
+};
+const BROKEN = { false: () => false, throw: () => { throw new Error('wallet'); } };
+
+test('규칙: 스피드 모드의 마지막 턴은 지갑이 거절하거나 던져도 정산을 마치고 멈춘다', async () => {
+  const start = await lastTurn();
+  expect(start.activeBattle.kind).toBe('boss');
+  const real = Math.random;
+  Math.random = () => 0.5;
+  try {
+    const play = async (spend, from = start) => {
+      const rs = structuredClone(from);
+      const turns = [];
+      const run = await runSpeedMode(sinnoh, rs, { points: { balance: () => 5, spend } }, { budget: 1, world: sinnoh.world, onTurn: (battle, res) => { turns.push(res.outcome); } });
+      return { rs, run, turns };
+    };
+    const paid = await play(() => true);
+    expect(paid.rs.money).toBeGreaterThan(start.money);
+    expect([paid.rs.stageProgress.rivalDone, paid.run.pointsSpent, paid.rs.playTurns, paid.rs.pointsSpent]).toEqual([true, 1, 1, 1]);
+    for (const [name, spend] of Object.entries(BROKEN)) {
+      const { rs, run, turns } = await play(spend);
+      expect(run, name).toMatchObject({ reason: 'budget', wins: 1, turns: 1, pointsSpent: 0 });
+      expect(turns, name).toEqual(['win']); // the screen hears of it before anything is settled
+      expect([rs.money, rs.party[0].exp, rs.stageProgress.rivalDone], name).toEqual([paid.rs.money, paid.rs.party[0].exp, true]);
+      expect([rs.playTurns || 0, rs.pointsSpent || 0, rs.activeBattle || null], name).toEqual([0, 0, null]);
+    }
+    // A battle that goes on stops where it is, as before.
+    const long = structuredClone(start);
+    Object.assign(long.activeBattle.enemySide.team[0], { hp: 9999, maxHp: 9999 });
+    const { rs, run, turns } = await play(BROKEN.false, long);
+    expect(run).toMatchObject({ reason: 'budget', wins: 0, pointsSpent: 0 });
+    expect([turns, rs.activeBattle.outcome || null, rs.money]).toEqual([[], null, start.money]);
+    await expect(play(BROKEN.throw, long)).rejects.toThrow('wallet');
+  } finally {
+    Math.random = real;
+  }
+});
+
 /* ------------------------------------------------------------------ */
 
 /** The game in Sinnoh with `points` to spend. The site answers a moment later here, so a second tap can come in between. */
@@ -168,13 +218,14 @@ async function open(page, state, points, admin = false) {
     const { mount } = await import('/v2/games/pokemon/main.mjs');
     await mount(document.querySelector('.game-host'), { user: { isAdmin }, toast() {}, store: { key: 'dc-game:pokemon:spend', set() {} }, points: {
       balance: () => window.__left,
-      spend: async (n, why) => {
+      // `__spend`: a battle turn asks without waiting, and a test may have the wallet fail there.
+      spend: (n, why) => (window.__spend && why === '포켓몬 배틀 턴' ? window.__spend(() => true) : (async () => {
         await new Promise((done) => { setTimeout(done, 60); });
         if (window.__left < n) return false;
         window.__left -= n;
         window.__paid.push([n, why]);
         return true;
-      },
+      })()),
       onChange: () => () => {},
     } });
   }, [points, admin]);
@@ -317,3 +368,54 @@ test('화면: 성도도 같은 값으로 걷는다', async ({ page }) => {
   expect((await g.region()).pointsSpent).toBe(1);
   expect(g.errors).toEqual([]);
 });
+
+for (const how of ['false', 'throw', 'scene']) {
+  const name = { false: '지갑이 거절해도', throw: '지갑이 던져도', scene: '장면이 끊겨도' }[how];
+  test(`화면: 배틀이 끝난 턴은 ${name} 상금·이야기·저장이 함께 맞고 다음 화면으로 넘어간다`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const rs = await lastTurn(player);
+    await open(page, rs, 5);
+    await page.evaluate((kind) => {
+      window.__broke = 0;
+      window.__spend = (real) => {
+        if (kind === 'scene') return real();
+        window.__broke += 1;
+        if (kind === 'throw') throw new Error('wallet');
+        return false;
+      };
+      if (kind !== 'scene') return;
+      // The lines of the turn ask for the time: the first of them to do so breaks off.
+      const now = performance.now.bind(performance);
+      performance.now = () => {
+        if (window.__broke || !/emitText|playBattleEvents/.test(new Error().stack)) return now();
+        window.__broke += 1;
+        throw new Error('scene');
+      };
+    }, how);
+    await page.locator('.pk-cmd-fight').click();
+    await page.locator('.pk-move-btn').first().click();
+    await expect.poll(async () => (await region(page)).stageProgress.rivalDone).toBe(true);
+    expect(await page.evaluate(() => window.__broke)).toBe(1);
+    await expect.poll(async () => (await region(page)).activeBattle || null).toBe(null);
+    const now = await region(page);
+    expect(now.money).toBeGreaterThan(rs.money);
+    expect([now.playTurns || 0, now.pointsSpent || 0]).toEqual(how === 'scene' ? [1, 1] : [0, 0]);
+
+    // What is on the disk is the same whole step.
+    const saved = () => page.evaluate(async () => {
+      const { loadSave } = await import('/v2/games/pokemon/engine/state.mjs');
+      const { money, stageProgress, activeBattle, playTurns, pointsSpent } = (await loadSave({ store: { key: 'dc-game:pokemon:spend' } })).regions.sinnoh;
+      return [money, Boolean(stageProgress.rivalDone), activeBattle || null, playTurns || 0, pointsSpent || 0];
+    });
+    await expect.poll(saved).toEqual([now.money, true, null, now.playTurns || 0, now.pointsSpent || 0]);
+
+    // The battle is off the screen and the story goes on: its next line can be read.
+    await expect(page.locator('.pk-cmd-fight, .pk-move-btn')).toHaveCount(0);
+    const line = async () => { const { stageProgress: at } = await region(page); return JSON.stringify(at); };
+    const was = await line();
+    await expect(async () => {
+      await page.locator('.pk-dialogue').click({ timeout: 1000 });
+      expect(await line()).not.toBe(was);
+    }).toPass({ timeout: 10000 });
+  });
+}

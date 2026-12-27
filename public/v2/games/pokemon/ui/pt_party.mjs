@@ -8,11 +8,13 @@ import {
   el,
   fluidSprite,
   getParty,
+  getSpecies,
   heldItemOf,
   isEggMon,
   lvText,
   menuFastAnim,
   monHp,
+  monKey,
   monName,
   monSprite,
   shakeNode,
@@ -54,6 +56,20 @@ const nameLen = (name) => [...name].reduce((n, ch) => n + (ch.charCodeAt(0) < 12
 const nameFit = (name) => Math.max(0.62, Math.min(1, 6 / nameLen(name)));
 
 /**
+ * `로토무(프로스트로토무)`: the form stays in one piece, so a line only breaks before its bracket. A nickname is left as it is.
+ * `--form-len` / `--form-n` (its width in letters, its letters) let a narrow slot draw the letters closer together.
+ */
+function nameParts(db, mon, name) {
+  const base = getSpecies(db, monKey(mon))?.nameKo;
+  const form = base && name.startsWith(`${base}(`) && name.endsWith(')') ? name.slice(base.length) : '';
+  if (!form) return [name];
+  const node = el('span', { className: 'pk-ptc-form', text: form });
+  node.style.setProperty('--form-len', String(nameLen(form)));
+  node.style.setProperty('--form-n', String([...form].length));
+  return [base, node];
+}
+
+/**
  * One slot of the 2-column party board, laid out on the 128 × 48 grid of the original: round-sided for the lead,
  * cut corner for the others, striped when empty. `tag` / `props` make it a button or a drag card; `open` opens the
  * ball and bounces the icon; `out` marks the Pokémon in battle (its plate is the bright one).
@@ -68,7 +84,7 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
   const held = egg ? null : heldItemOf(db, mon);
   const status = egg ? null : ptStatus(monStatus(mon));
   const name = slotName(db, mon);
-  const label = el('strong', { text: name });
+  const label = el('strong', {}, egg ? [name] : nameParts(db, mon, name));
   label.style.setProperty('--fit', String(nameFit(name)));
   label.style.setProperty('--len', String(nameLen(name)));
   return el(tag, {

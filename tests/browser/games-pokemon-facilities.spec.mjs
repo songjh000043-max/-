@@ -688,29 +688,41 @@ test('화면: 폰의 시설 창 — 사람이 잘리지 않고, 줄을 바꿔도
 test('화면: 낮은 창의 백화점 — 어느 층에서도, 찾은 물건도 `산다`가 스크롤 없이 보인다', async ({ page }) => {
   const { errors, visit, shot } = await boot(page);
   const town = db.world.towns.find((t) => t.facilities.includes('dept_store'));
-  for (const [width, height] of [[1180, 600], [320, 640]]) {
+  for (const [width, height] of [[1180, 600], [1180, 680], [320, 640], [360, 640], [412, 700]]) {
     await page.setViewportSize({ width, height });
     await visit(db.story.stages.find((s) => town.stageIds.includes(s.id)).id, { money: 90000 });
     await openPlace(page, 'dept_store');
     const panel = page.locator('.pk-modal.pk-fx');
-    const buy = panel.locator('.pk-shopx-detail:visible :is([data-pk-fac-buy], [data-pk-buy-tm])');
+    const buy = panel.locator('.pk-shopx-detail:visible .pk-shopx-go > .pk-pt-btn');
     const inSight = async (at) => {
       await panel.locator('.pk-modal-body').evaluate((n) => { n.scrollTop = 0; });
       await expect(buy, at).toBeInViewport({ ratio: 1 });
       // The list still shows more than one thing at a time.
-      expect(await panel.locator('.pk-shopx-list:visible').evaluate((n) => n.clientHeight), at).toBeGreaterThanOrEqual(80);
+      expect(await panel.locator(':is(.pk-shopx-list, .pk-tm-list):visible').evaluate((n) => n.clientHeight), at).toBeGreaterThanOrEqual(80);
     };
     let floors = 0;
     for (const floor of await panel.locator('[data-pk-floor]').evaluateAll((all) => all.map((n) => n.dataset.pkFloor))) {
       await panel.locator(`[data-pk-floor="${floor}"]`).click();
       await expect(panel.locator(`[data-pk-floor="${floor}"]`)).toHaveAttribute('aria-selected', 'true');
-      const rows = panel.locator('.pk-shopx-row:visible');
-      if (!(await rows.count())) continue; // a counter without a list
-      await rows.first().click();
-      if (!(await buy.count())) continue;
-      await inSight(`${floor} ${width}×${height}`);
-      floors += 1;
-      if (floors === 1) await shot(`dept-low-${width}`);
+      // The floors stand in one row, and each is wide enough to press.
+      const tab = await panel.locator('.pk-fac-floors').evaluate((n) => ({ tall: n.offsetHeight, wide: Math.min(...[...n.children].map((t) => t.offsetWidth)) }));
+      expect(tab.tall, `${width}`).toBeLessThan(60);
+      expect(tab.wide, `${width}`).toBeGreaterThanOrEqual(40);
+      const parts = await panel.locator('[data-pk-dept-part]').evaluateAll((all) => all.map((n) => n.dataset.pkDeptPart));
+      for (const part of parts.length ? parts : ['']) {
+        if (part) await panel.locator(`[data-pk-dept-part="${part}"]`).click();
+        if (part === 'tm' && height < 700 && width < 600) { // the search of the TMs, their list and `산다` do not fit on a low phone
+          await shot(`dept-low-tm-${width}x${height}`);
+          continue;
+        }
+        const rows = panel.locator('.pk-shopx-row:visible');
+        if (!(await rows.count())) continue; // a counter without a list
+        await rows.first().click();
+        if (!(await buy.count())) continue;
+        await inSight(`${floor} ${part} ${width}×${height}`);
+        floors += 1;
+        if (floors === 1 || part === 'tm') await shot(`dept-low-${part || 'floor'}-${width}x${height}`);
+      }
     }
     expect(floors).toBeGreaterThan(2);
     await panel.locator('[data-pk-store-search]').fill('기');

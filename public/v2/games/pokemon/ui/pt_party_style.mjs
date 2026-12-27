@@ -111,6 +111,9 @@ ${plate(':is(.is-swap, .is-dragging)', 'swap')}
   line-height: 1.05;
 }
 .game-host[data-game="pokemon"] .pk-ptc-name > strong { flex: 0 1 auto; min-width: 0; font-size: calc(var(--name) * var(--fit, 1)); font-weight: 700; word-break: keep-all; overflow-wrap: anywhere; }
+/* The form behind a name is one piece; \`--form-room\` is the line it has in a narrow slot */
+.game-host[data-game="pokemon"] .pk-ptc-form { display: inline-block; white-space: nowrap; }
+.game-host[data-game="pokemon"] .pk-ptp .pk-ptc-form { letter-spacing: clamp(-0.09em, calc((var(--form-room, 100cqw) - 0.87em * var(--form-len, 1)) / var(--form-n, 1)), 0px); }
 .game-host[data-game="pokemon"] .pk-ptc .pk-pt-gender { margin-left: auto; }
 .game-host[data-game="pokemon"] .pk-ptc .pk-pt-gender.is-m { color: #0062de; text-shadow: ${HALO}; }
 .game-host[data-game="pokemon"] .pk-ptc .pk-pt-gender.is-f { color: #d81808; text-shadow: ${HALO}; }
@@ -163,6 +166,7 @@ ${plate(':is(.is-swap, .is-dragging)', 'swap')}
 /* Narrow slots: the same 2× art, the ball and the name closer together, the level and the HP below */
 @container pk-party (max-width: 511px) {
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-icon { left: 16px; }
+  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-form { --form-room: calc(50cqw - 94px); }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-mon { width: 80px; }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-mon > .pk-pt-hold { left: 62px; top: 42px; }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-name { left: 82px; right: 10px; gap: 2px; font-size: 16px; }
@@ -208,6 +212,7 @@ ${plate(':is(.is-swap, .is-dragging)', 'swap')}
 }
 @container pk-party (max-width: 345px) {
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-icon { left: 6px; }
+  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-form { --form-room: calc(50cqw - 80px); }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-mon > .pk-pt-hold { left: 54px; }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-name { left: 74px; right: 4px; top: 13px; height: 32px; align-items: flex-start; font-size: 14px; }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptc .pk-pt-gender { position: absolute; right: 4px; bottom: 0; }

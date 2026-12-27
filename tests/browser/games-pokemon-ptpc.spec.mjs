@@ -653,6 +653,26 @@ for (const width of [320, 390, 514]) {
   });
 }
 
+test('낮은 폰의 지닌 물건 정리: 맨 아래 단추 다섯 개가 테두리까지 창 안에 있고, 박스 칸은 40px보다 작아지지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await open(page);
+  const { panel, tool, box } = parts(page);
+  await tool('items').click();
+  for (const [width, height] of [[320, 640], [360, 640], [340, 700], [412, 700], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    const room = await panel.evaluate((n) => {
+      const body = n.querySelector('.pk-modal-body');
+      body.scrollTop = 0;
+      return Math.min(...[...n.querySelectorAll('.pk-pcx-key')].map((key) => body.getBoundingClientRect().bottom - key.getBoundingClientRect().bottom));
+    });
+    await expect(panel.locator('.pk-pcx-key')).toHaveCount(5);
+    expect(room, `${width}×${height}`).toBeGreaterThanOrEqual(4);
+    const cell = await box(0).boundingBox();
+    expect(Math.min(cell.width, cell.height), `${width}×${height}`).toBeGreaterThanOrEqual(40);
+    if (height === 640) await shot(page, `pc-items-low-${width}`);
+  }
+});
+
 test('폰: 가방 도구 줄은 옆으로 밀면 넘어가고 도구가 집히지 않는다', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   const page = await context.newPage();

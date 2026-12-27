@@ -21,7 +21,7 @@ const DIR_ICON = { up: '▲', left: '◀', down: '▼', right: '▶' };
 const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 const ROOMS_KO = ['문 앞', '1F', 'B1F', 'B2F', 'B3F', 'B4F'];
 const ROCK_REACH = 20; // a boulder is 24 pixels on a phone: a press this near to its middle still means it
-const PX = 16; // a tile of the arrow floor as it is drawn; the style shows it at 8 or 16
+const PX = 16; // a tile of the arrow floor in the numbers of `drawFloor`; the style shows it at 8 to 16
 
 function ensureStyle() {
   if (document.getElementById('pk-puzzle-style')) return;
@@ -57,6 +57,11 @@ const brailleTable = (cfg, open, onToggle) => el('details', { className: 'pk-dp-
 function drawFloor(canvas, { rows, goal }, at) {
   const g = canvas.getContext?.('2d');
   if (!g) return;
+  // As many dots as the screen shows, so no line of an arrow comes out thicker than another.
+  const dots = Math.round((canvas.clientHeight / rows.length) * (window.devicePixelRatio || 1)) || PX;
+  canvas.width = rows[0].length * dots;
+  canvas.height = rows.length * dots;
+  g.scale(dots / PX, dots / PX);
   const box = (x, y, color, pad = 0) => { g.fillStyle = color; g.fillRect(x * PX + pad, y * PX + pad, PX - pad * 2, PX - pad * 2); };
   const shape = (x, y, color, points) => {
     g.fillStyle = color;
@@ -135,18 +140,18 @@ export function createDungeonPuzzleFeature(ctx) {
       const spot = game.done ? floor.goal : at;
       const [cols, rows] = [floor.rows[0].length, floor.rows.length];
       const open = Object.keys(DIRS).filter((d) => (floor.rows[spot[1] + DIRS[d][1]]?.[spot[0] + DIRS[d][0]] ?? '#') !== '#').map((d) => DIR_KO[d]);
-      const canvas = el('canvas', { className: 'pk-dp-floor', width: cols * PX, height: rows * PX, role: 'img', style: `--cols:${cols};--rows:${rows}`,
+      const canvas = el('canvas', { className: 'pk-dp-floor', role: 'img', style: `--cols:${cols};--rows:${rows}`,
         'aria-label': `${floor.id}. 지금 ${placeKo(spot)}, 계단은 ${placeKo(floor.goal)}. 갈 수 있는 쪽: ${open.join(', ')}` });
-      drawFloor(canvas, floor, spot);
       const view = el('div', { className: 'pk-dp-view' }, [canvas]);
       // The part of the floor around the walker, where the window shows only a part.
       game.after = () => {
+        drawFloor(canvas, floor, spot);
         const cell = canvas.clientHeight / rows;
         view.scrollTop = (spot[1] + 0.5) * cell - view.clientHeight / 2;
         view.scrollLeft = (spot[0] + 0.5) * cell - view.clientWidth / 2;
       };
       return [
-        info(`${floor.id} · ${i + 1}/${cfg.floors.length} · 빨간 칸이 나, 초록 칸이 계단`), view,
+        info(`${floor.id} · ${i + 1}/${cfg.floors.length} · 빨간\u00a0칸이\u00a0나, 초록\u00a0칸이\u00a0계단`), view,
         game.done ? null : pads(game, '걷기'),
         game.done ? null : ptButton(local.one ? '한 칸씩 걷기' : '성큼 걷기', { 'aria-pressed': String(!local.one), dataset: { pkStride: local.one ? 'one' : 'far', pkDp: 'stride' }, onClick: () => { local.one = !local.one; game.paint(); } }),
       ];
@@ -235,7 +240,7 @@ export function createDungeonPuzzleFeature(ctx) {
         }, [el('b', { 'aria-hidden': 'true', text: plate ? '✓' : String(rock + 1) })]);
       }));
       return [
-        info(needKo || `들어맞은 바위 ${fitted}/${cfg.plates.length} · ${local.rock == null ? '바위를 고르거나 방향으로 걷는다' : `바위 ${local.rock + 1}번을 밀 방향을 고른다`}`),
+        info(needKo || `들어맞은 바위 ${fitted}/${cfg.plates.length}${game.done ? '' : ` · ${local.rock == null ? '바위를 고르거나 방향으로 걷는다' : `바위 ${local.rock + 1}번을 밀 방향을 고른다`}`}`),
         el('div', { className: 'pk-dp-rocks', role: 'group', 'aria-label': '바위가 있는 방', style: `--cols:${cfg.rows[0].length}`,
           // Beside a boulder: the nearest one, which stays chosen if it is. On a boulder, or by a key, its own button does it.
           onClick: (ev) => {

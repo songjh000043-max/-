@@ -386,6 +386,38 @@ test.describe('퍼즐 창', () => {
     await expect(page.locator('button[data-pk-puzzle="again"]')).toBeInViewport({ ratio: 1 });
     await expect(pad).toHaveCount(0);
     await whole('푼 뒤');
+    await expect(page.locator('.pk-dp-info')).toHaveText('들어맞은 바위 7/7'); // nothing is left to choose or to walk
+  });
+
+  test('화살표 바닥: 넓은 창에서는 두 층 모두 층 전체와 나, 방향 단추, 아래 단추가 스크롤 없이 한 화면에 있다', async ({ page }) => {
+    await open(page);
+    for (const [width, height] of [[1180, 600], [1180, 790], [620, 600]]) {
+      await page.setViewportSize({ width, height });
+      for (const floor of [0, 1]) {
+        const label = `${puzzles.hideout_spin.floors[floor].id} ${width}×${height}`;
+        await at(page, STAGE.hideout_spin, { kantoPuzzle: { boards: { hideout_spin: { floor, at: null } } } });
+        await show(page);
+        await expect(page.locator('.pk-dp-info'), label).toContainText(puzzles.hideout_spin.floors[floor].id);
+        const board = page.locator('.pk-dp-floor');
+        const seen = await board.evaluate((n) => {
+          const body = n.closest('.pk-modal-body');
+          const [cols, rows] = ['--cols', '--rows'].map((name) => Number(n.style.getPropertyValue(name)));
+          return { cell: [n.clientWidth / cols, n.clientHeight / rows], dots: [n.width / cols, n.height / rows], ratio: devicePixelRatio, more: body.scrollHeight - body.clientHeight, cut: body.scrollWidth - body.clientWidth };
+        });
+        expect(seen.cell[0], label).toBe(seen.cell[1]);
+        expect(Number.isInteger(seen.cell[0]) && seen.cell[0] >= 11, `${label} ${seen.cell[0]}`).toBe(true);
+        expect(seen.dots, `${label}: drawn dot for dot`).toEqual(seen.cell.map((v) => v * seen.ratio));
+        expect([seen.more, seen.cut], label).toEqual([0, 0]);
+        const pad = page.locator('.pk-dp-pad > button');
+        await expect(pad).toHaveCount(4);
+        for (const node of [board, ...await pad.all(), page.locator('[data-pk-stride]'), ...await page.locator('.pk-dp-acts > button').all()]) await expect(node, label).toBeInViewport({ ratio: 1 });
+        const [room, left] = [await board.boundingBox(), await page.locator('[data-pk-dir="left"]').boundingBox()];
+        expect(left.x, label).toBeGreaterThanOrEqual(room.x + room.width);
+        if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/kanto-spin${floor}-${width}x${height}.png` });
+        await page.keyboard.press('Escape');
+        await expect(page.locator('.pk-dp')).toHaveCount(0);
+      }
+    }
   });
 
   test('바위의 숫자와 ✓는 밝은 쪽에서도 어두운 쪽에서도 읽힌다 (4.5:1 이상)', () => {
