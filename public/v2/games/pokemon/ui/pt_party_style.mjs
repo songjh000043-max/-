@@ -221,6 +221,14 @@ ${plate(':is(.is-swap, .is-dragging)', 'swap')}
   .game-host[data-game="pokemon"] .pk-root .pk-ptb .pk-ptx-grid { --u: 1.25px; --name: 15px; --small: 13px; grid-template-columns: repeat(3, minmax(0, 192px)); }
   .game-host[data-game="pokemon"] .pk-root .pk-ptb .pk-ptc > .pk-pt-status { top: 40px; height: 16px; padding: 0 6px; font-size: 12px; }
 }
+/* A low window: the four commands two by two, so all six slots stay whole with the menu open too */
+@media (max-height: 640px) { @container pk-modal (min-width: 480px) {
+  .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-desk { min-height: 92px; }
+  .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-desk > .pk-ptp-menu { grid-template-columns: repeat(2, auto); }
+  .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-desk > .pk-ptp-menu > .pk-ptp-cmd { margin: 0; }
+  .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-desk > .pk-ptp-menu > .pk-ptp-cmd:nth-child(-n+2) { margin-top: -6px; }
+  .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-desk > .pk-ptp-menu > .pk-ptp-cmd:nth-child(n+3) { margin-bottom: -6px; }
+} }
 @container pk-modal (max-width: 511px) {
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-say { --px: 1; min-height: 52px; font-size: 15px; }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-menu { min-width: 160px; }
