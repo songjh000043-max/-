@@ -2158,7 +2158,9 @@ test('둘러보기 (? button): a practice library in memory — keys it does not
  const before=await saved();
  await expect(page.locator('#tour')).toHaveCount(0); // never starts by itself under automated tests
  await page.locator('#guide').click();await expect(page.locator('#tour .tour-glass')).toBeVisible();await expect(page.locator('#tour .tour-card h2')).toBeVisible();
- await page.locator('#tour [data-tour="start"]').click();
+ await expect(page.locator('#tour .tour-card h2')).toHaveText('Flash');await page.locator('#tour [data-tour="start"]').click(); // first what the app is, then the keys
+ await expect(page.locator('#tour .tour-card.keys')).toBeVisible();await page.keyboard.press('Backspace');await expect(page.locator('#tour .tour-card.intro')).toBeVisible();await page.locator('#tour [data-tour="start"]').click();
+ await expect(page.locator('#tour .tour-card.keys')).toBeVisible();await page.keyboard.press('KeyR');await expect(page.locator('#tour .tour-card.keys')).toBeVisible();await page.keyboard.press('KeyW'); // the key it asks for starts the tour, no other does
  await expect(page.locator('.active-study')).toBeVisible();await expect(page.locator('.study-deck-name')).toHaveText('포켓몬 첫걸음');
  const tip=page.locator('#tour .tour-tip h3');await expect(tip).toHaveText('첫 카드예요');
  await page.keyboard.press('KeyR');await expect(page.locator('#tour .tour-hint')).toBeVisible();await expect(tip).toHaveText('첫 카드예요'); // not this step's key: held back with a hint
@@ -2200,7 +2202,7 @@ test('a message shown while a window is open appears above the window, not behin
 test('튜토리얼 모의고사: copied from the practice 공유 드라이브, it stays in a brand-new library (and only there)',async({page})=>{
  await open(page);
  const saved=()=>page.evaluate(()=>new Promise(ok=>{const r=indexedDB.open('dailycards',1);r.onsuccess=()=>{const g=r.result.transaction('data').objectStore('data').get('v2:guest');g.onsuccess=()=>{const s=g.result||{decks:[],cards:[]};ok({decks:s.decks.filter(d=>!d.shared).map(d=>d.name),cards:s.cards.length})}}}));
- const run=async()=>{await page.locator('#guide').click();await page.locator('#tour [data-tour="start"]').click();await expect(page.locator('#tour .tour-tip h3')).toHaveText('첫 카드예요');
+ const run=async()=>{await page.locator('#guide').click();await page.locator('#tour .intro [data-tour="start"]').click();await page.locator('#tour .keys [data-tour="start"]').click();await expect(page.locator('#tour .tour-tip h3')).toHaveText('첫 카드예요');
   expect(await page.evaluate(()=>window.__dcTourGo('모의고사 가져오기'))).toBe(true);await expect(page.locator('#tour .tour-tip h3')).toHaveText('모의고사 가져오기');await expect(page.locator('.shared-section .decktile').filter({hasText:'전설의 포켓몬 모의고사'})).toHaveCount(1);
   await page.locator('.shared-section .share-copy').first().click();await expect(page.locator('#tour .tour-card h2')).toHaveText('전설의 포켓몬 모의고사');
   await page.locator('#tour [data-tour="practice-skip"]').click();await page.locator('#tour [data-tour="finish"]').click();await expect(page.locator('#tour')).toHaveCount(0);await page.waitForTimeout(600)};
