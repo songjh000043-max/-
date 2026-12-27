@@ -544,19 +544,15 @@ test('화면: PP 업은 기술을 골라 쓰고, 다 올린 기술은 고를 수
   await bag.locator('[data-pk-pp-up="0"]').click();
   await expect.poll(async () => (await now()).party[0].moves[0].ppUps).toBe(1);
   expect((await now()).party[0].moves[0].maxPp).toBeGreaterThan(before);
-  // Every use closes the list; wait for that, or the click lands on a list that is about to go.
-  const again = async () => {
-    await expect(bag.locator('.pk-ptc')).toHaveCount(0);
-    await pick('medicine', 'pp-up');
-    await bag.locator('[data-pk-bag-act="use"]').click();
-  };
+  // Every use draws the bag anew with the same choice open; wait for the new one, or the click lands on a board that is about to go.
+  const left = (n) => expect(bag.locator('[data-pk-bag-peek="item:pp-up"] .pk-bagx-count')).toHaveText(`×${n}`);
+  await left(3);
   for (const n of [2, 3]) {
-    await again();
     await bag.locator('.pk-ptc').first().click();
     await bag.locator('[data-pk-pp-up="0"]').click();
     await expect.poll(async () => (await now()).party[0].moves[0].ppUps).toBe(n);
+    await left(4 - n);
   }
-  await again();
   await bag.locator('.pk-ptc').first().click();
   await expect(bag.locator('[data-pk-pp-up="0"]')).toBeDisabled();
   await expect(bag.locator('[data-pk-pp-up="1"]')).toBeEnabled();

@@ -131,6 +131,53 @@ test('나가는 인사가 못 갔어도, 돌아와서 한 것은 저절로 올�
   expect(JSON.parse(s.doc.data).session.open).toBe(true); // it plays on
 });
 
+test('기기의 시계를 뒤로 돌려도 저장이 멈추지 않는다', async () => {
+  const s = server();
+  let at = 1e9;
+  const a = player(s, { now: () => at });
+  await a.open(); a.play(100); await a.sync.flush();
+  at -= 3600000;
+  a.play(200);
+  await expect.poll(s.money, { timeout: 1000 }).toBe(200);
+  a.sync.close();
+});
+
+test('포인트를 셋 쓰면 기다리지 않고 저장하고, 답이 늦으면 저장되지 않는다고 여긴다', async () => {
+  const s = server();
+  const spent = (save) => save.regions.sinnoh.pointsSpent || 0;
+  const a = player(s, { spentOf: spent, gaps: { ...GAPS, calm: 60000, slow: 40 } });
+  await a.open(); a.play(100); await a.sync.flush();
+  for (const n of [1, 2]) { a.save.regions.sinnoh.pointsSpent = n; a.play(100 + n); }
+  await nap(60);
+  expect(await s.money()).toBe(100);
+  a.save.regions.sinnoh.pointsSpent = 3;
+  a.play(103);
+  await expect.poll(s.money, { timeout: 1000 }).toBe(103);
+  // A request that hangs: told before it fails, and all is well when it arrives after all.
+  const { save } = s.api;
+  let go;
+  s.api.save = async (...x) => { await new Promise((ok) => { go = ok; }); return save(...x); };
+  a.play(104);
+  const sending = a.sync.flush();
+  await expect.poll(() => a.sync.status()).toBe('offline');
+  go();
+  expect([await sending, a.sync.status(), await s.money()]).toEqual(['saved', 'saved', 104]);
+  a.sync.close();
+});
+
+test('같은 페이지의 지난 게임이 보낸 것이 늦게 닿아도 다른 창으로 여기지 않는다', async () => {
+  const s = server();
+  const a = player(s);
+  await a.open(); a.play(100); await a.sync.flush();
+  const b = player(s, { ours: (other) => other?.id === a.id });
+  await b.open();
+  a.play(150);
+  await a.sync.flush(); // lands after the new game has read the server
+  b.play(160);
+  expect(await b.sync.flush()).toBe('saved');
+  expect([b.asked.length, await s.money()]).toEqual([0, 160]);
+});
+
 test('보내는 중에 더 한 것까지 올라가야 저장됐다고 한다. 멈췄던 저장은 다시 이어진다', async () => {
   const s = server();
   const a = player(s);
@@ -284,9 +331,12 @@ test('시작할 모험: 서버에 이미 있는 것은 묻지 않고, 더 나아
   expect(ids({ remote, guest: { save: normalizeSave(createEmptySave()) } })).toEqual(['server']);
   expect(guestKeyOf('dc-game:pokemon:v2:account:abc')).toBe('dc-game:pokemon:v2:guest');
   expect([guestKeyOf('dc-game:pokemon:v2:guest'), guestKeyOf('dc-game:pokemon:kit')]).toEqual([null, null]);
-  const now = 1e9, at = (ago, session) => playedElsewhere({ savedAt: now - ago, session }, { id: 'me', tab: 'T' }, now);
+  const now = 1e9, at = (ago, session, alone = null) => playedElsewhere({ savedAt: now - ago, session }, { id: 'me', tab: 'T', device: 'D' }, alone, now);
   expect([at(1000, { tab: 'U', open: true }), at(1000, { tab: 'U', open: false }), at(1000, { tab: 'T', open: true }), at(4 * 60000, { tab: 'U', open: true }), at(0, null)])
     .toEqual([true, false, false, false, false]);
+  // This device's own last save: another window's only when one is still there (a tab that was copied has the same name).
+  const mine = { tab: 'U', device: 'D', open: true };
+  expect([at(1000, mine, true), at(1000, mine, false), at(1000, { ...mine, tab: 'T' }, false), at(1000, { ...mine, device: 'E' }, true)]).toEqual([false, true, true, true]);
 });
 
 test('대회 배틀이 끝난 채 정산 없이 남은 저장은 풀숲 조사로 이어진다', () => {
@@ -359,6 +409,11 @@ const served = async (page) => (await onServer(page, ACCOUNT))?.save.regions.sin
 const pill = (page) => page.locator('.pk-unsaved-pill');
 const gate = (page, name) => page.locator(`[data-pk-gate="${name}"]`);
 const shot = async (page, name) => { if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/${name}.png` }); };
+const choose = async (ask, id) => {
+  await ask.locator(`[data-pk-save-pick="${id}"]`).click();
+  await ask.page().waitForTimeout(400);
+  await ask.locator(`[data-pk-save-sure="${id}"]`).click();
+};
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
 test('화면: 최신 모험을 다 받기 전에는 시작하지 않고, 기기에는 아무것도 남기지 않는다', async ({ page }) => {
@@ -383,7 +438,7 @@ test('화면: 최신 모험을 다 받기 전에는 시작하지 않고, 기기�
   await page.evaluate(async () => { window.answer(); await window.opening; });
   expect(await place(page)).toBe('ch02_oreburgh_gym');
   await expect(gate(page, 'loading')).toHaveCount(0);
-  expect(await page.evaluate(async () => [await indexedDB.databases(), Object.keys(localStorage).filter((k) => !k.startsWith('server:'))])).toEqual([[], []]);
+  expect(await page.evaluate(async () => [await indexedDB.databases(), Object.keys(localStorage).filter((k) => !k.startsWith('server:'))])).toEqual([[], ['dc-game-pokemon-device']]); // a name for the device, no save
   expect(errors).toEqual([]);
 });
 
@@ -395,7 +450,7 @@ test('화면: 서버에 닿지 못하면 시작하지 않고 기다리며, 연�
   await expect.poll(() => served(page)).toBe('ch02_oreburgh_gym');
   await page.evaluate(() => { window.game.unmount(); window.game = null; window.__pkNet.down = true; });
   await login(page);
-  await expect(gate(page, 'failed')).toContainText('최신 모험을 받아야 시작할 수 있어요');
+  await expect(gate(page, 'failed')).toContainText('저장된 모험은 그대로 있어요');
   await expect(page.locator('.pk-root')).toHaveCount(0);
   await shot(page, 'save-failed-390');
   await page.locator('[data-pk-gate-retry]').click();
@@ -418,8 +473,9 @@ test('화면: 하는 중에 끊기면 저장 안 됨이 보이고, 계속 하다
   await expect.poll(() => served(page)).toBe('ch02_oreburgh_gym');
   await page.evaluate(() => { window.__pkNet.down = true; });
   await play(page, 'ch04_eterna_gym', 22);
+  await page.evaluate(() => window.__pkDebug.sendNow());
   await expect(pill(page)).toBeVisible({ timeout: 15000 });
-  await expect(page.locator('.game-host')).toContainText('연결되면 그동안의 모험도 함께 저장돼요');
+  await expect(page.locator('.game-host')).toContainText('연결되면 그동안의 모험도 저장돼요');
   await shot(page, 'save-offline-390');
   await pill(page).click();
   await expect(page.locator('[data-pk-modal="save-info"]')).toContainText('연결되면 그동안의 모험도 함께 저장돼요');
@@ -437,7 +493,7 @@ test('화면: 하는 중에 끊기면 저장 안 됨이 보이고, 계속 하다
 });
 
 test('화면: 두 창에서 하면 어디서 할지 고르고, 나머지 창은 저장되지 않는다고 알린다', async ({ context }) => {
-  const [a, b] = [await context.newPage(), await context.newPage()];
+  let [a, b] = [await context.newPage(), await context.newPage()];
   const errors = [await site(a), await site(b)];
   await a.setViewportSize({ width: 1280, height: 800 });
   await b.setViewportSize({ width: 390, height: 844 });
@@ -451,12 +507,22 @@ test('화면: 두 창에서 하면 어디서 할지 고르고, 나머지 창은 
   await a.evaluate(() => window.__pkDebug.setState(window.__pkDebug.getState()));
   await expect.poll(async () => [(await onServer(a, ACCOUNT)).session.open, await a.evaluate(() => window.__pkDebug.saved().dirty)], { timeout: 20000 }).toEqual([true, false]);
 
+  // Closed without a goodbye and opened again in a new tab: nobody is playing elsewhere.
+  await a.evaluate(() => { window.__pkNet.down = true; });
+  await a.close();
+  a = await context.newPage();
+  errors.push(await site(a));
+  await a.setViewportSize({ width: 1280, height: 800 });
+  await login(a);
+  expect(await place(a)).toBe('ch02_oreburgh_gym');
+  await a.evaluate(() => window.__pkDebug.setState(window.__pkDebug.getState()));
+  await expect.poll(async () => [(await onServer(a, ACCOUNT)).session.open, await a.evaluate(() => window.__pkDebug.saved().dirty)], { timeout: 20000 }).toEqual([true, false]);
   await login(b);
-  await expect(gate(b, 'elsewhere')).toContainText('다른 곳에서 모험하는 중이에요');
+  await expect(gate(b, 'elsewhere')).toContainText('다른 창이나 기기에서 모험하는 중이에요');
   await expect(b.locator('.pk-root')).toHaveCount(0);
   await shot(b, 'save-where-390');
   await b.locator('[data-pk-gate-there]').click();
-  await expect(gate(b, 'elsewhere')).toContainText('이 창은 저장되지 않아요');
+  await expect(gate(b, 'stay')).toContainText('이 창은 저장되지 않아요');
   await expect(b.locator('[data-pk-gate-there]')).toHaveCount(0);
   await shot(b, 'save-stay-390');
   await b.locator('[data-pk-gate-here]').click();
@@ -477,14 +543,21 @@ test('화면: 두 창에서 하면 어디서 할지 고르고, 나머지 창은 
   await a.keyboard.press('Escape');
   await expect(ask).toBeVisible();
   expect(await served(a)).toBe('ch04_eterna_gym');
+  // Asked once more, with what is lost; a hasty second press does nothing.
   await ask.locator('[data-pk-save-pick="there"]').click();
+  await expect(ask).toContainText('이 창의 모험은 사라져요(꽃향기마을 · 배지 0개)');
+  await ask.locator('[data-pk-save-sure]').evaluate((n) => n.click());
+  await shot(a, 'save-sure-390');
+  await ask.locator('[data-pk-save-back]').click();
+  await expect(ask.locator('[data-pk-save]')).toHaveCount(2);
+  await choose(ask, 'there');
   await expect(ask).toHaveCount(0);
   expect(await place(a)).toBe('ch04_eterna_gym');
   // Now the second one is behind, and keeps its own.
   await play(b, 'ch05_hearthome_gym', 30);
   const other = b.locator('[data-pk-modal="save-choice"]');
   await expect(other).toBeVisible({ timeout: 20000 });
-  await other.locator('[data-pk-save-pick="here"]').click();
+  await choose(other, 'here');
   await expect(other).toHaveCount(0);
   await expect.poll(() => served(b)).toBe('ch05_hearthome_gym');
   expect(errors.flat()).toEqual([]);
@@ -499,7 +572,7 @@ test('화면: 기기에 있던 모험은 서버로 옮겨 간 뒤에만 기기�
   await page.evaluate(() => { const make = window.__pkServer; window.__pkServer = (k) => { const c = make(k); return { ...c, save: async (...x) => { if (window.noSave) throw new Error('offline'); return c.save(...x); } }; }; window.noSave = true; });
   await login(page);
   expect(await place(page)).toBe('ch02_oreburgh_gym');
-  await expect(pill(page)).toBeVisible();
+  await expect(pill(page)).toBeVisible({ timeout: 15000 });
   expect(await onDevice()).toContain(ACCOUNT);
   await page.evaluate(() => { window.noSave = false; window.dispatchEvent(new Event('online')); });
   await expect.poll(() => served(page)).toBe('ch02_oreburgh_gym');
@@ -516,8 +589,9 @@ test('화면: 기기에 있던 모험은 서버로 옮겨 간 뒤에만 기기�
   await expect(ask.locator('[data-pk-save="server"]')).toContainText('무쇠시티');
   await expect(ask.locator('[data-pk-save="own"]')).toContainText('영원시티');
   await expect(page.locator('.pk-root')).toHaveCount(0);
+  expect(await ask.locator('.pk-win-bar').first().evaluate((n) => getComputedStyle(n).backgroundColor)).toBe('rgb(49, 82, 164)'); // dressed although no screen came before it
   await shot(page, 'save-moving');
-  await ask.locator('[data-pk-save-pick="own"]').click();
+  await choose(ask, 'own');
   await expect.poll(() => place(page)).toBe('ch04_eterna_gym');
   await expect.poll(() => served(page)).toBe('ch04_eterna_gym');
   await expect.poll(onDevice).toEqual([]);
@@ -540,7 +614,7 @@ test('화면: 로그인하지 않으면 저장되지 않는다고 늘 보이고,
     await shot(page, `save-trial-${width}`);
   }
   await pill(page).click();
-  await expect(page.locator('[data-pk-modal="save-info"]')).toContainText('로그인하면 지금 모험을 서버에 옮겨서');
+  await expect(page.locator('[data-pk-modal="save-info"]')).toContainText('Google 로그인');
   await login(page);
   expect(await place(page)).toBe('ch04_eterna_gym');
   await expect.poll(() => served(page)).toBe('ch04_eterna_gym');
@@ -622,7 +696,7 @@ test('화면: 게임 파일을 받지 못하면 다시 시도할 수 있고, 아
     };
   });
   await login(page);
-  await expect(gate(page, 'failed')).toContainText('필요한 파일을 받지 못했어요');
+  await expect(gate(page, 'failed')).toContainText('게임 파일을 받지 못했어요');
   await page.locator('[data-pk-gate-retry]').click();
   await expect.poll(() => place(page)).toBe('ch04_eterna_gym');
   await expect.poll(() => served(page)).toBe('ch04_eterna_gym');

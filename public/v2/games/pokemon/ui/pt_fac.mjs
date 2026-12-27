@@ -181,7 +181,10 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
     const all = room?.() || rows;
     if (!width || (fitted?.rows === all && fitted.width === width)) return;
     fitted = { rows: all, width };
-    const ruler = el('div', { className: 'pk-shopx-ruler', 'aria-hidden': 'true', style: { width: `${width}px` } }, all.map((entry) => aboutOf(entry, el('span', { className: 'pk-shopx-meta' }, ptFacts(metaKo(entry))))));
+    // Only the longest texts can be the tallest; a counter has hundreds.
+    const length = (entry) => (entry.text?.length || 0) + (entry.tip ? entry.tip.length + 20 : 0);
+    const longest = all.length > 24 ? [...all].sort((a, b) => length(b) - length(a)).slice(0, 16) : all;
+    const ruler = el('div', { className: 'pk-shopx-ruler', 'aria-hidden': 'true', style: { width: `${width}px` } }, longest.map((entry) => aboutOf(entry, el('span', { className: 'pk-shopx-meta' }, ptFacts(metaKo(entry))))));
     detailEl.append(ruler);
     const tallest = Math.max(0, ...[...ruler.children].map((n) => n.offsetHeight));
     ruler.remove();

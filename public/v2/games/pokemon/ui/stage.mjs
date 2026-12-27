@@ -308,7 +308,7 @@ export function createStageUI(host, callbacks = {}) {
   const repelEl = el('span', { class: 'pk-stat-pill pk-repel-pill', hidden: true });
   const boostEl = el('span', { class: 'pk-stat-pill pk-boost-pill', hidden: true });
   // Only there while the adventure is not being saved; opens the reason.
-  const unsavedBtn = el('button', { type: 'button', class: 'pk-stat-pill pk-unsaved-pill', hidden: true, onClick: () => callbacks.onUnsaved?.() }, ['저장 안 됨']);
+  const unsavedBtn = el('button', { type: 'button', class: 'pk-stat-pill pk-unsaved-pill', hidden: true, title: '저장되지 않는 이유 보기', 'aria-haspopup': 'dialog', onClick: () => callbacks.onUnsaved?.() }, ['저장 안 됨']);
   // Admin-only developer mode switch + tools button (never rendered unless the caller opts in).
   const devSwitch = callbacks.showDev === true
     ? createPkSwitch({

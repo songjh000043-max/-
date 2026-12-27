@@ -819,7 +819,7 @@ export function renderPCBox(
         summary,
         loc.area === 'box'
           ? row('withdraw', full ? '파티가 가득 찼어요' : '파티로 데려온다', () => moveMon(loc, { area: 'party', idx: getParty(rs).length }), { disabled: full })
-          : row('deposit', '박스에 맡긴다', () => moveToBox(loc, boxIdx, slotNode(loc))),
+          : row('deposit', '박스에 맡긴다', () => storeMon(loc, slotNode(loc))),
         toBank,
         !egg && row('give-item', '지닌 물건', () => openMenu(mon, 'item')),
         !egg && payRename && row('nickname', '별명 바꾸기', () => openDetailLayer(mon, { rename: true })),
@@ -1034,6 +1034,16 @@ export function renderPCBox(
     const slotIdx = boxes()[target].findIndex((m) => !m);
     if (slotIdx < 0) return refuse(`${withJosa(boxName(target), '이', '가')} 가득 찼어요.`, node);
     return moveMon(from, { area: 'box', boxIdx: target, slotIdx }, node);
+  }
+
+  /** `박스에 맡긴다`: into the open box, or the next one with room when it is full. A drop names its box itself (`moveToBox`). */
+  function storeMon(from, node) {
+    const target = boxes().map((_, i) => (boxIdx + i) % PC_BOX_COUNT).find((i) => usedIn(i) < PC_BOX_CAPACITY);
+    if (target == null) return refuse('박스가 모두 가득 찼어요.', node);
+    const name = nameOf(getMonAt(rs, from));
+    if (!moveToBox(from, target, node)) return false;
+    if (target !== boxIdx) notice(`${withJosa(boxName(boxIdx), '이', '가')} 가득 차 ${withJosa(name, '을', '를')} ${boxName(target)}에 맡겼어요.`);
+    return true;
   }
 
   /** Move order change from the inspector or the detail layer (saved right away, battle copy synced by onChange). */

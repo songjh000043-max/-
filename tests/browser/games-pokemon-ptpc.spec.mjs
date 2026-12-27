@@ -486,6 +486,35 @@ test('메뉴: 일곱 동작, 이동한다로 집어 놓기, 마킹, 이름, 정�
   await expect.poll(async () => (await slots(2)).slice(0, 2)).toEqual(['396', '447']);
 });
 
+test('박스에 맡긴다: 연 박스가 가득 차면 자리가 있는 다음 박스로 가고 어디인지 말한다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  const { pc, party, pick } = parts(page);
+  const notice = pc.locator('.pk-notice.is-on');
+  const fill = async (count) => {
+    await page.evaluate(async (n) => {
+      const save = window.__pkDebug.getState();
+      const { boxes } = save.regions.sinnoh;
+      const seed = boxes[0][0];
+      for (let b = 0; b < n; b += 1) boxes[b] = boxes[b].map((mon, i) => mon || { ...structuredClone(seed), uid: `full_${b}_${i}` });
+      await window.__pkDebug.setState(save);
+    }, count);
+    if (!(await pc.isVisible())) await page.locator('[data-menu="pc"]').first().click();
+  };
+  await fill(2);
+  await party(1).click();
+  await pick('deposit').click();
+  await expect(notice).toHaveText('박스 1이 가득 차 찌르호크를 박스 3에 맡겼어요.');
+  await expect.poll(async () => (await region(page)).boxes[2][0]?.key).toBe('398');
+  expect((await region(page)).party.map((m) => m.key)).toEqual(['445', '447']);
+  // No room anywhere: it stays.
+  await fill(18);
+  await party(1).click();
+  await pick('deposit').click();
+  await expect(notice).toHaveText('박스가 모두 가득 찼어요.');
+  expect((await region(page)).party.map((m) => m.key)).toEqual(['445', '447']);
+});
+
 test('놓아준다는 두 번 묻고, 싸울 수 있는 마지막 포켓몬은 파티를 떠나지 못한다', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 900, height: 700 });

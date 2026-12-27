@@ -276,24 +276,25 @@ const ASK = { use: '누구에게 사용할까요?', give: '누구에게 건네�
 
 const EXP_SHARE = 'exp-share'; // switched on and off from its row
 
-// Session-only: the pocket that was open last, and the chosen row of each pocket ({ key, idx, picked }).
+// Session-only: the pocket that was open last, and the chosen row of each pocket ({ key, idx, picked, follow }).
+// `follow`: the player pressed this row, or the one whose place it took.
 let bagLastTab = 'all';
 const bagLastRow = {};
 
 /**
  * @param {object} options
- *   onUseItem(slug, partyIdx|null, mon|null, { recent, moveIdx, stat }?)  uses an item (`moveIdx`: the move for a PP Up, `stat`: the one for a Bottle Cap)
+ *   onUseItem(slug, partyIdx|null, mon|null, { moveIdx, stat }?)  uses an item (`moveIdx`: the move for a PP Up, `stat`: the one for a Bottle Cap)
  *   onTeachMove(moveSlug, partyIdx)                         teaches a TM
  *   onChange()                                              saves after an item was given to a Pokémon (without it `건네준다` is hidden)
  *   onSort()                                                saves after the order of the list was changed
- *   recentOpen                                              opens the target choice of the last used item right away
+ *   recentOpen                                              opens the target choice of the last used item right away, while someone can still use it
  */
 export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSort, devMode = false, onTeachMove, initialTab, tmState, recentOpen = false } = {}) {
   const pocketIndex = (id) => POCKETS.findIndex(([pocket]) => pocket === id);
   let activeTab = [initialTab, bagLastTab].find((id) => pocketIndex(id) >= 0) || 'all';
   let rows = []; // { key, node, info() } of the open pocket
   let menu = null; // the open command window (openPtMenu)
-  let picker = null; // { kind: 'use' | 'give' | 'teach', slug, recent }
+  let picker = null; // { kind: 'use' | 'give' | 'teach', slug }
   let tmPocket = null;
   let query = ''; // the words in the search box: they look through the whole bag, whatever pocket was open
 
@@ -378,11 +379,21 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
     else renderContent();
     const node = follow && chosen()?.node;
     if (!node) contentEl.scrollTop = 0;
-    else {
-      const [box, list] = [node.getBoundingClientRect(), contentEl.getBoundingClientRect()];
-      contentEl.scrollTop += box.top - list.top - (list.height - box.height) / 2;
-    }
+    else toMiddle(node);
     onSort?.();
+  }
+
+  function toMiddle(node) {
+    const [box, list] = [node.getBoundingClientRect(), contentEl.getBoundingClientRect()];
+    contentEl.scrollTop += box.top - list.top - (list.height - box.height) / 2;
+  }
+
+  /** For a bag that has just been opened: the row the player used last is not left somewhere below. */
+  function showChosen() {
+    const node = bagLastRow[shelf()]?.follow && chosen()?.node;
+    if (!node) return;
+    const [box, list] = [node.getBoundingClientRect(), contentEl.getBoundingClientRect()];
+    if (box.top < list.top || box.bottom > list.bottom) toMiddle(node);
   }
 
   const inOrder = (list, slugOf, nameOf) => sortBag(regionState, list, { slugOf, nameOf, devMode });
@@ -452,7 +463,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
   /** `picked`: the player pressed this row. It stays so while the same row is drawn again. */
   function choose(key, picked = false) {
     const last = bagLastRow[shelf()];
-    bagLastRow[shelf()] = { key, idx: rows.findIndex((row) => row.key === key), picked: picked || (last?.key === key && last.picked) };
+    bagLastRow[shelf()] = { key, idx: rows.findIndex((row) => row.key === key), picked: picked || (last?.key === key && last.picked), follow: picked || Boolean(last?.follow) };
     for (const row of rows) {
       const on = row.key === key;
       row.node.classList.toggle('is-peek', on);
@@ -480,6 +491,12 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
     if (activeTab === 'held') return item.pocket === 'held' || isEvolutionItem(db, item.slug) || pocketIndex(item.pocket) < 0;
     return item.pocket === activeTab;
   }
+
+  /** A row whose line is drawn when it is shown: a search goes through the whole bag for a few of them. */
+  const drawnLater = (row, draw) => {
+    let node = null;
+    return Object.defineProperty(row, 'node', { get: () => (node ??= draw()) });
+  };
 
   const machineRows = new Map();
   function machineRow(m) {
@@ -523,23 +540,22 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
   const itemRows = () => Object.keys(regionState?.bag || {})
     .map((slug) => ({ slug, item: getItem(db, slug), count: bagCount(slug) }))
     .filter(({ item, count }) => item && count > 0 && matchesPocket(item))
-    .map(({ slug, item, count }) => ({
+    .map(({ slug, item, count }) => drawnLater({
       key: `item:${slug}`,
       slug,
       name: item.nameKo || slug,
       words: searchWords(item),
-      node: bagRow(`item:${slug}`, {
-        icon: itemImg(item, 30, { lazy: true }),
-        name: item.nameKo || slug,
-        tail: [slug === EXP_SHARE
-          ? el('span', { className: `pk-bagx-state ${expShareOn() ? 'is-on' : ''}`, text: expShareOn() ? '켜짐' : '꺼짐' })
-          : item.pocket === 'key' && count === 1 ? null
-            : el('span', { className: 'pk-bagx-count', text: `×${count}` })],
-      }),
       info: () => itemInfo(item),
-    }));
+    }, () => bagRow(`item:${slug}`, {
+      icon: itemImg(item, 30, { lazy: true }),
+      name: item.nameKo || slug,
+      tail: [slug === EXP_SHARE
+        ? el('span', { className: `pk-bagx-state ${expShareOn() ? 'is-on' : ''}`, text: expShareOn() ? '켜짐' : '꺼짐' })
+        : item.pocket === 'key' && count === 1 ? null
+          : el('span', { className: 'pk-bagx-count', text: `×${count}` })],
+    })));
 
-  const machineLine = (m) => ({ key: `tm:${m.slug}`, slug: `tm-${m.slug}`, name: m.nameKo || m.slug, words: searchWords(m), node: machineRow(m), info: () => machineInfo(m) });
+  const machineLine = (m) => drawnLater({ key: `tm:${m.slug}`, slug: `tm-${m.slug}`, name: m.nameKo || m.slug, words: searchWords(m), info: () => machineInfo(m) }, () => machineRow(m));
 
   const sortRows = (list) => inOrder(list, (row) => row.slug, (row) => row.name);
 
@@ -663,6 +679,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
     picker = null;
     renderPicker();
     renderDetail();
+    showChosen(); // the list had no room of its own behind the choice
     chosen()?.node.focus({ preventScroll: true });
     return true;
   }
@@ -685,7 +702,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
 
   /** What the open choice means for one party member: { ok, label, run }. */
   function pickFor(mon, idx) {
-    const { kind, slug, recent } = picker;
+    const { kind, slug } = picker;
     if (kind === 'teach') {
       const blocked = machineBlock(db, regionState, mon, slug, devMode);
       return { ok: !blocked, label: blocked === '이미 배운 기술' ? '이미 배웠어요' : blocked || '배울 수 있어요', run: () => onTeachMove(slug, idx) };
@@ -726,7 +743,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
           rows: [...mon.moves.map((m, moveIdx) => [getMove(db, m.slug)?.nameKo || m.slug, {
             disabled: (m.ppUps || 0) >= PP_UPS_MAX || (getMove(db, m.slug)?.pp || 0) < 5,
             dataset: { pkPpUp: moveIdx },
-            onClick: () => onUseItem(slug, idx, mon, { recent: Boolean(recent), moveIdx }),
+            onClick: () => onUseItem(slug, idx, mon, { moveIdx }),
           }, { tail: `PP ${m.maxPp}${(m.ppUps || 0) < PP_UPS_MAX ? '' : ' · 최대'}` }]), ['그만두다', { dataset: { pkPpUp: 'cancel' } }]],
         });
       } };
@@ -743,13 +760,13 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
           rows: [...STAT_META.map(([stat]) => [STAT_FULL_KO[stat], {
             disabled: !open.includes(stat),
             dataset: { pkCap: stat },
-            onClick: () => onUseItem(slug, idx, mon, { recent: Boolean(recent), stat }),
+            onClick: () => onUseItem(slug, idx, mon, { stat }),
           }, { tail: mon.hyper?.includes(stat) ? '특훈 마침' : `개체값 ${mon.ivs?.[stat] ?? 0}` }]), ['그만두다', { dataset: { pkCap: 'cancel' } }]],
         });
       } };
     }
     // The HP numbers are already on the card.
-    return { ok: hint.ok, label: hint.label.startsWith('HP ') ? '' : hint.label, run: () => onUseItem(slug, idx, mon, recent ? { recent: true } : undefined) };
+    return { ok: hint.ok, label: hint.label.startsWith('HP ') ? '' : hint.label, run: () => onUseItem(slug, idx, mon) };
   }
 
   /** The board of the party screen; a card says in place of its HP numbers what the item does for it. */
@@ -784,7 +801,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
     pickerEl.scrollTop = 0;
   }
 
-  /** The last used item, one tap away in every pocket; its choice stays open while the same item is used again. */
+  /** The last used item, one tap away in every pocket. */
   function renderRecent() {
     const slug = regionState?.recentItem;
     const item = slug ? getItem(db, slug) : null;
@@ -800,8 +817,8 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
       ptButton('또 사용한다', {
         dataset: { pkBagRecent: slug },
         onClick: () => {
-          if (!targeted) onUseItem(slug, null, null, { recent: true });
-          else openPicker({ kind: 'use', slug, recent: true });
+          if (!targeted) onUseItem(slug, null, null);
+          else openPicker({ kind: 'use', slug });
         },
       }),
     );
@@ -835,12 +852,17 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
   });
   const notice = createNotice(modal.panel);
   modal.backdrop.pkEscape = () => Boolean(menu?.close()) || closePicker();
+  modal.backdrop.pkShowChosen = showChosen;
 
   renderPocket();
   renderContent();
   renderRecent();
-  if (recentOpen && !recentEl.hidden && isTargetedItem(db, getItem(db, regionState.recentItem))) {
-    picker = { kind: 'use', slug: regionState.recentItem, recent: true };
+  const again = recentOpen && !recentEl.hidden ? getItem(db, regionState.recentItem) : null;
+  if (again && isTargetedItem(db, again) && getParty(regionState).some((mon) => getTargetHint(db, mon, again, regionState).ok)) {
+    picker = { kind: 'use', slug: again.slug };
+    // The second press of a double tap would use up another one.
+    pickerEl.style.pointerEvents = 'none';
+    setTimeout(() => { pickerEl.style.pointerEvents = ''; }, 350);
     renderPicker();
     renderDetail();
   }

@@ -84,6 +84,20 @@ test('질문: 묻기 전에는 이름이 나오지 않고, 건너뛰기·스피�
   expect(rs.rivalName).toBe('용식');
 });
 
+test('스피드 모드: 첫 라이벌전은 이겨도 져도 한 번이면 이야기가 이어진다', async () => {
+  for (const level of [30, 2]) {
+    const rs = at('ch01_starter_pick', { party: [createMon(db, '387', level)], stageProgress: { dialogueIdx: 999, scenes: { names: 99, starter: 99, rival: 99 } } });
+    expect(now(rs).rivalBattle).toBe(true);
+    let points = 40;
+    const ended = [];
+    const res = await runSpeedMode(db, rs, { points: { balance: () => points, spend: (n) => { points -= n; return true; } } }, {
+      world: db.world, budget: 40, onSpecialEnd: (b) => ended.push(b.special.kind), onTurn: (b) => { if (b.special?.kind === 'story') ended.push('turn'); },
+    });
+    expect(ended.filter((x) => x !== 'turn'), `Lv.${level}`).toEqual([]);
+    expect([res.wins > 0 || res.losses > 0 || rs.stageProgress.rivalDone === true || rs.stageId !== 'ch01_starter_pick', rs.completedStages.includes('ch01_starter_pick') || rs.stageProgress.rivalDone === true], `Lv.${level}`).toEqual([true, true]);
+  }
+});
+
 test('모든 스테이지: 장면은 실제로 있는 배틀 앞뒤에만 놓이고, 라이벌은 싸우기 전에 말을 건다', () => {
   for (const s of db.story.stages) {
     for (const [id, lines] of Object.entries(s.scenes || {})) {

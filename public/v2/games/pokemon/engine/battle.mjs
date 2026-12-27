@@ -5564,6 +5564,20 @@ function stampStageResult(db, battle, regionState, outcome) {
   }
 }
 
+/**
+ * A trainer's Pokémon whose last four moves by level are all status moves (Roserade, Vileplume: their attacks come first now) knows its
+ * strongest attack in place of the oldest one. One that learns no attack (Kakuna, Abra) stays as it is.
+ */
+function armTrainerMon(db, mon) {
+  const attack = (slug) => db?.moves?.[slug]?.category !== 'status' && db?.moves?.[slug]?.power > 0;
+  if (!mon.moves?.length || mon.moves.some((m) => attack(m.slug))) return;
+  const known = (getSpecies(db, mon.key)?.levelUpMoves || []).filter(([lv, slug]) => lv <= mon.level && attack(slug) && db.moves[slug].power <= 120);
+  const best = known.sort((a, b) => db.moves[b[1]].power - db.moves[a[1]].power)[0]?.[1];
+  if (!best) return;
+  const pp = db.moves[best].pp ?? 35;
+  mon.moves[0] = { slug: best, pp, maxPp: pp };
+}
+
 export function createBattle(db, opts = {}) {
   const {
     kind = 'wild',
@@ -5611,7 +5625,7 @@ export function createBattle(db, opts = {}) {
           custom.push({ slug, pp: maxPp, maxPp });
         }
         if (custom.length > 0) m.moves = custom;
-      }
+      } else armTrainerMon(db, m);
       if (p.look) m.look = p.look;
       if (regionState) seeMon(db, regionState, m);
       return m;

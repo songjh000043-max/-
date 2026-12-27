@@ -11,6 +11,7 @@ import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { buyMachine, machineCatalog, teachMachine } from '../../public/v2/games/pokemon/engine/machines.mjs';
 import { allDexItems, deptStock, itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 import { itemEffectKo } from '../../public/v2/games/pokemon/engine/region.mjs';
+import { getTargetHint, isTargetedItem, isUsableItem } from '../../public/v2/games/pokemon/ui/menu_kit.mjs';
 import { amityBlock, amitySpots, walkAmity } from '../../public/v2/games/pokemon/engine/amity.mjs';
 
 /** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
@@ -109,6 +110,36 @@ test('영양제: 노력치와 함께 친밀도가 5·3·2 오르고, 못 쓰면 
   expect(give('protein', 70, full)).toEqual({ ok: false, up: 0, left: 1, evs: 252 });
   // An Egg takes none, like every other item for a Pokémon.
   for (const slug of vitamins) expect(give(slug, 70, { isEgg: true }), slug).toEqual({ ok: false, up: 0, left: 1, evs: 0 });
+});
+
+test('가방의 안내는 엔진과 같다: 쓸 수 있다고 한 도구는 정말 듣고, 영양제는 바뀔 값과 못 쓰는 까닭을 말한다', () => {
+  const hint = (slug, extra = {}) => getTargetHint(db, Object.assign(createMon(db, '399', 20), extra), db.items[slug], start());
+  const evs = (over) => ({ evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0, ...over } });
+  expect(hint('protein', evs({ atk: 120 }))).toEqual({ ok: true, label: '노력치 120 → 130' });
+  expect(hint('protein', evs({ atk: 248 }))).toEqual({ ok: true, label: '노력치 248 → 252' });
+  expect(hint('protein', evs({ hp: 252, def: 252 }))).toEqual({ ok: true, label: '노력치 0 → 6' });
+  expect(hint('protein', evs({ atk: 252 }))).toEqual({ ok: false, label: '노력치가 이미 252예요' });
+  expect(hint('protein', evs({ hp: 252, def: 252, spe: 6 }))).toEqual({ ok: false, label: '노력치 합이 이미 510이에요' });
+  // What the card says is what happens.
+  const states = [{}, { hp: 5 }, { hp: 0 }, { status: 'psn' }, { status: 'brn' }, evs({ atk: 248 }), evs({ hp: 252, def: 252 }), evs({ hp: 252, atk: 252, spe: 6 }), { isEgg: true }];
+  for (const item of Object.values(db.items).filter((it) => isTargetedItem(db, it) && !it.evoItem)) {
+    for (const state of states) {
+      const mon = Object.assign(createMon(db, '399', 20, { shiny: false, ivs: { hp: 3 } }), structuredClone(state)) /* a Bottle Cap has something to do */;
+      const told = getTargetHint(db, mon, item, start());
+      const was = mon.evs?.[item.vitamin] || 0;
+      const did = story.useFieldItem(db, start({ party: [mon], bag: { [item.slug]: 1 } }), item.slug, 0, item.ppUp ? 0 : 'hp').ok;
+      const at = `${item.slug} ${JSON.stringify(state)}`;
+      if (told.ok) expect(did, at).toBe(true);
+      if (item.vitamin) expect(told.ok, at).toBe(did);
+      if (item.vitamin && did) expect(told.label, at).toBe(`노력치 ${was} → ${mon.evs[item.vitamin]}`);
+    }
+  }
+});
+
+test('동굴탈출로프는 쓸 데가 없으니 사용한다고 하지 않는다', () => {
+  expect(isUsableItem(db, db.items['escape-rope'])).toBe(false);
+  expect(story.useFieldItem(db, start({ bag: { 'escape-rope': 1 } }), 'escape-rope', 0).ok).toBe(false);
+  for (const slug of ['repel', 'explorer-kit', 'town-map', 'potion']) expect(isUsableItem(db, db.items[slug]), slug).toBe(true);
 });
 
 test('럭셔리볼: 친밀도가 오를 때마다 1이 더해지고, 평온의방울의 1.5배는 그다음이다', () => {
@@ -466,9 +497,18 @@ test('화면: 상점의 개수 입력 — 사기·팔기·경계값', async ({ p
   await expect(qty(box, 'more')).toBeDisabled();
   await input.fill('1');
   await input.blur();
+  // From the untouched 1 the tens are round, and the last press stops at what can be paid.
+  for (const n of [10, 20, most]) {
+    await qty(box, 'ten').click();
+    await expect(input).toHaveValue(String(n));
+  }
+  await expect(qty(box, 'ten')).toBeDisabled();
+  await input.fill('3');
   await qty(box, 'ten').click();
-  await expect(input).toHaveValue('11');
-  await qty(box, 'less').click();
+  await expect(input).toHaveValue('13');
+  await input.fill('1');
+  await input.blur();
+  await qty(box, 'ten').click();
   await expect(input).toHaveValue('10');
   await fits('shop-buy');
   await buy.click();
@@ -552,6 +592,39 @@ test('화면: 특성패치는 누가 어떤 특성이 되는지 보여 주고, �
   await page.locator('[data-pk-party-detail]').click();
   await expect(page.locator('.pk-pkd-layer [data-pk-detail="ability"]')).toContainText('숨겨진 특성피뢰침');
   await fits('ability-detail', null, '.pk-pkd-layer');
+  expect(errors).toEqual([]);
+});
+
+test('화면: 영양제는 누구의 노력치가 얼마가 되는지 보여 주고, 다 찬 포켓몬은 못 고른다. 동굴탈출로프에는 사용한다가 없다', async ({ page }) => {
+  const { errors, visit, region, fits } = await boot(page);
+  await visit('ch02_jubilife', { bag: { protein: 2, 'escape-rope': 1 } }, [['445', 60], ['398', 50], ['399', 24]]);
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    const none = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+    const [a, b, c] = save.regions.sinnoh.party;
+    a.evs = { ...none, atk: 120 };
+    b.evs = { ...none, atk: 252 };
+    c.evs = { ...none, hp: 252, def: 252, spe: 6 };
+    await window.__pkDebug.setState(save);
+    window.__pkDebug.openMenu('bag');
+  });
+  const bag = page.locator('[data-pk-modal="bag"]');
+  await bag.locator('[data-pk-bag-peek="item:escape-rope"]').click();
+  await expect(bag.locator('[data-pk-bag-act="give"]')).toBeVisible();
+  await expect(bag.locator('[data-pk-bag-act="use"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await bag.locator('[data-pk-bag-peek="item:protein"]').click();
+  await bag.locator('[data-pk-bag-act="use"]').click();
+  const cards = bag.locator('.pk-target-card');
+  await expect(cards.nth(0)).toContainText('노력치 120 → 130');
+  await expect(cards.nth(1)).toContainText('노력치가 이미 252예요');
+  await expect(cards.nth(1)).toBeDisabled();
+  await expect(cards.nth(2)).toContainText('노력치 합이 이미 510이에요');
+  await expect(cards.nth(2)).toBeDisabled();
+  await fits('bag-vitamin');
+  await cards.nth(0).click();
+  await expect(cards.nth(0)).toContainText('노력치 130 → 140');
+  expect((await region()).party[0].evs.atk).toBe(130);
   expect(errors).toEqual([]);
 });
 

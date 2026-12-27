@@ -31,6 +31,7 @@ ${R} .pk-win-say small { color: #506070; font-size: 13px; }
 
 /* Plates to press */
 ${R} .pk-win-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
+${R} .pk-win-sure { display: grid; gap: 8px; }
 ${R} .pk-win-list { display: grid; gap: 8px; }
 ${R} .pk-win-plate { position: relative; box-sizing: border-box; min-width: 0; margin: 0; border: 2px solid #292929; border-radius: 0; background: #d6e6ef; box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #94adbd; color: #283038; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
 @media (hover: hover) { ${R} .pk-win-plate:hover { background: #e7f2f8; } }

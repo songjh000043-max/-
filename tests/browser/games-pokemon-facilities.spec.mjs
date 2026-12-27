@@ -606,6 +606,30 @@ test('화면: 꿀 가게·꿀나무 21곳·흔들리는 나무·다른 곳으로
   expect(errors).toEqual([]);
 });
 
+test('화면: 포켓몬센터는 다치거나 상태가 나쁘거나 PP가 줄었으면 회복 탭으로 열린다', async ({ page }) => {
+  const { errors, visit, region } = await boot(page);
+  await visit('ch02_jubilife');
+  const box = page.locator('[data-pk-modal="center"]');
+  for (const hurt of [{ hp: 1 }, { status: 'psn' }, { pp: 0 }]) {
+    await page.evaluate(async (what) => {
+      const save = window.__pkDebug.getState();
+      const [mon] = save.regions.sinnoh.party;
+      if (what.pp != null) mon.moves[0].pp = what.pp;
+      else Object.assign(mon, what);
+      await window.__pkDebug.setState(save);
+    }, hurt);
+    await page.locator('[data-pk-facility="center"]').click();
+    await expect(box.locator('[data-pk-tab="heal"]'), JSON.stringify(hurt)).toHaveAttribute('aria-selected', 'true');
+    await box.locator('[data-pk-action="center-heal"]').click();
+    await expect(box.locator('[data-pk-action="center-heal"]')).toHaveText('모두 건강해요'); // healed, and still the same tab
+    const [mon] = (await region()).party;
+    expect([mon.hp, mon.status ?? null, mon.moves[0].pp]).toEqual([mon.maxHp, null, mon.moves[0].maxPp]);
+    await page.keyboard.press('Escape');
+    await expect(box).toHaveCount(0);
+  }
+  expect(errors).toEqual([]);
+});
+
 test('화면: 시설 창은 한 가지 모양 — 네모 탭, 가방 줄을 고르면 아래 창에서 사고판다', async ({ page }) => {
   const { errors, visit, region, fits } = await boot(page);
   await visit('ch02_jubilife', { bag: { potion: 2 } });
@@ -617,6 +641,11 @@ test('화면: 시설 창은 한 가지 모양 — 네모 탭, 가방 줄을 고�
   const tabs = box.locator('[data-pk-tab]');
   await expect(tabs).toHaveCount(3);
   expect(await tabs.evaluateAll((list) => list.map((n) => `${n.getAttribute('role')} ${getComputedStyle(n).borderRadius}`))).toEqual(Array(3).fill('tab 0px'));
+  // Everybody is well: it opens on the shop. The other tab is one press away.
+  await expect(box.locator('[data-pk-tab="shop"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(box.locator('[data-pk-shop-item]:visible').first()).toBeVisible();
+  await box.locator('[data-pk-tab="heal"]').click();
+  await expect(box.locator('[data-pk-action="center-heal"]')).toHaveText('모두 건강해요');
   await expect(box.locator('.pk-ptc').first()).toBeVisible(); // the slots of the party screen
   await fits('[data-pk-modal="center"] .pk-modal', 'center-heal');
 

@@ -217,6 +217,11 @@ export function createFrontierFeature(ctx) {
   let spin = 0;
   // Choices on screen only; everything that matters is saved in rs.frontier.
   let ui = {};
+  // Who went in last, by uid, for each streak of its own: the next entry starts with them.
+  const lastTeams = {};
+  const teamKey = (facility, duo) => F.streakKey(facility, undefined, duo);
+  const lastPicks = (facility, duo = false) => (lastTeams[teamKey(facility, duo)] || [])
+    .map((uid) => ctx.rs().party.findIndex((m) => m.uid === uid && !m.isEgg)).filter((i) => i >= 0);
   const freshUi = (tab = 'run') => ({ tab, facility: null, picks: [], level: 50, partner: null, group: 'heal', service: null, item: null, type: null, rank: 0, mine: null, theirs: null, giveUp: false, mon: -1 });
 
   const frontier = () => ctx.rs().frontier;
@@ -322,7 +327,7 @@ export function createFrontierFeature(ctx) {
       const now = Math.max(f.streaks[id] || 0, f.streaks[`${id}50`] || 0, f.streaks[`${id}100`] || 0);
       return el('button', {
         type: 'button', className: 'pk-fr-card', disabled: locked, dataset: { frFacility: id },
-        onClick: () => set({ facility: id, picks: [], partner: null }),
+        onClick: () => set({ facility: id, picks: lastPicks(id), partner: null }),
       }, [
         makeImg(def.brain.sprite, '', { size: 56 }),
         el('span', { className: 'pk-fr-text' }, [
@@ -342,7 +347,7 @@ export function createFrontierFeature(ctx) {
     const withPartner = f.streaks.towerPartner;
     return el('button', {
       type: 'button', className: 'pk-fr-card is-main', disabled: locked, dataset: { frFacility: 'tower' },
-      onClick: () => set({ facility: 'tower', picks: [], partner: null }),
+      onClick: () => set({ facility: 'tower', picks: lastPicks('tower'), partner: null }),
     }, [
       makeImg(def.brain.sprite, '', { size: 72 }),
       el('span', { className: 'pk-fr-text' }, [
@@ -517,7 +522,7 @@ export function createFrontierFeature(ctx) {
         btn('뒤로', () => set({ facility: null }), { data: { frBack: '1' } }),
       ]),
       def.id === 'tower' ? chips('도전 방식', [['single', '싱글'], ['partner', '파트너']], duo ? 'partner' : 'single', 'frMode',
-        (id) => set({ partner: id === 'partner' ? '' : null, picks: [] })) : null,
+        (id) => set({ partner: id === 'partner' ? '' : null, picks: lastPicks('tower', id === 'partner') })) : null,
       el('p', { className: 'pk-fr-small', text: info.join(' ') }),
       duo ? title('함께할 파트너') : null,
       duo ? el('div', { className: 'pk-fr-partners', role: 'group', 'aria-label': '함께할 파트너' }, Object.entries(F.partnersOf(data)).map(([id, p]) => el('button', {
@@ -535,7 +540,10 @@ export function createFrontierFeature(ctx) {
       el('div', { className: 'pk-fr-acts is-stuck' }, [
         why(res.ok ? '' : res.reason),
         btn(streak ? `${streak}연승에서 이어서 도전한다` : '도전한다', () => {
-          act(F.startRun(db, data, rs, { facility: def.id, picks: ui.picks, level: ui.level, partner: duo ? ui.partner : null, devMode: ctx.devOn() }), { picks: [] });
+          const team = ui.picks.map((i) => rs.party[i]?.uid);
+          if (act(F.startRun(db, data, rs, { facility: def.id, picks: ui.picks, level: ui.level, partner: duo ? ui.partner : null, devMode: ctx.devOn() }), { picks: [] })) {
+            lastTeams[teamKey(def.id, duo)] = team;
+          }
         }, { primary: true, disabled: !res.ok, data: { frStart: '1' } }),
       ]),
     ];
@@ -799,7 +807,7 @@ export function createFrontierFeature(ctx) {
     return [
       el('div', { className: 'pk-fr-big' }, [el('strong', { text: run.streak ? `${run.streak}연승에서 끝났어요` : '이번 도전은 여기까지예요' }), small(`최고 기록 ${run.partner ? frontier().towerStats.partnerBest : frontier().best[run.facility]}연승`)]),
       el('div', { className: 'pk-fr-acts is-even' }, [
-        btn('다시 도전한다', () => { F.leaveRun(ctx.rs()); save(); set({ facility: def.id, picks: [], level: run.level, partner: run.partner || null }); }, { primary: true, data: { frRetry: '1' } }),
+        btn('다시 도전한다', () => { F.leaveRun(ctx.rs()); save(); set({ facility: def.id, picks: lastPicks(def.id, Boolean(run.partner)), level: run.level, partner: run.partner || null }); }, { primary: true, data: { frRetry: '1' } }),
         btn('다른 시설을 본다', () => { F.leaveRun(ctx.rs()); save(); set({ facility: null }); }, { data: { frLeave: '1' } }),
       ]),
     ];

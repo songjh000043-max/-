@@ -187,9 +187,10 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     await bag.getByRole('button', { name: '사용한다' }).click();
     await bag.locator('.pk-target-card').nth(1).click();
     await expect.poll(async () => (await region(page)).bag['rare-candy']).toBe(4);
-    await page.waitForTimeout(400);
-    for (let i = 0; i < 5 && !(await bag.isVisible()); i += 1) await page.keyboard.press('Escape');
-    if (!(await bag.isVisible())) await page.locator('[data-menu="bag"]').click();
+    // The board is open for the next candy; closed, the last used item is one tap away.
+    await expect(bag.locator('[data-pk-bag-peek="item:rare-candy"] .pk-bagx-count')).toHaveText('×4');
+    await expect(bag.locator('.pk-bagx-picker')).toBeVisible();
+    await page.keyboard.press('Escape');
     await bag.locator('[data-pk-bag-recent="rare-candy"]').click();
     await expect(bag.locator('.pk-bagx-picker .pk-target-card')).toHaveCount(2);
     await shot(page, `bag-recent-${label}`);

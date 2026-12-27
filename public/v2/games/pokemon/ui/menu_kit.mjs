@@ -5,7 +5,7 @@ import { evTotal, getLevelUpEvolutionCandidates, getUsableEvoTargets, isHiddenAb
 import { withJosa } from '../engine/josa.mjs';
 import { lookOf } from '../engine/looks.mjs';
 import { configOf, regionById, regionOf } from '../engine/region.mjs';
-import { isHoldable } from '../engine/state.mjs';
+import { EV_STAT_MAX, EV_TOTAL_MAX, isHoldable } from '../engine/state.mjs';
 import { getPokemonSprite, hasShinySprite, withLook } from './assets.mjs';
 import { PT_FLY_CSS } from './pt_fly_style.mjs';
 import { PT_KIT_CSS } from './pt_kit_style.mjs';
@@ -1004,7 +1004,7 @@ export function isUsableItem(db, item) {
   if (item.pocket === 'medicine' || (item.pocket === 'berries' && berryWorks(item)) || item.flute) return true;
   if (isEvolutionItem(db, item.slug)) return true;
   if (item.slug === 'repel' || item.slug === 'super-repel' || item.slug === 'max-repel') return true;
-  if (item.slug === 'escape-rope' || item.slug === 'explorer-kit' || item.slug === 'town-map' || item.slug === 'poke-radar' || item.slug === 'poffin-case' || item.slug === 'apricorn-box') return true;
+  if (item.slug === 'explorer-kit' || item.slug === 'town-map' || item.slug === 'poke-radar' || item.slug === 'poffin-case' || item.slug === 'apricorn-box') return true;
   return false;
 }
 
@@ -1018,7 +1018,7 @@ export function itemMatches(item, query) {
 export const QTY_MAX = 999;
 
 /**
- * The one amount picker of every shop: `− [number] ＋ | ＋10 | 최대`. `max()` = how many can be bought or sold now
+ * The one amount picker of every shop: `− [number] ＋ | ＋10 | 최대` (from 1, ＋10 goes to 10, then 20, 30). `max()` = how many can be bought or sold now
  * (kept within 1…999). The box is never rebuilt while typing: it corrects itself and calls `onChange(qty)`.
  * Returns `{ node, qty(), sync(), reset() }`; call `sync()` when money or stock changed.
  */
@@ -1057,7 +1057,7 @@ export function qtyPicker({ max, allLabel = '최대', label = '개수', onChange
   const key = (id, text, name, onClick) => el('button', { type: 'button', className: 'pk-qty-btn', text, 'aria-label': name, dataset: { pkQty: id }, onClick });
   const less = key('less', '−', '하나 줄이기', () => put(qty - 1));
   const more = key('more', '＋', '하나 늘리기', () => put(qty + 1));
-  const ten = key('ten', '＋10', '열 개 늘리기', () => put(qty + 10));
+  const ten = key('ten', '＋10', '열 개 늘리기', () => put(qty === 1 ? 10 : qty + 10));
   const all = key('all', allLabel, `${allLabel} 개수`, () => put(QTY_MAX));
   const node = el('div', { className: 'pk-qty-group', role: 'group', 'aria-label': label }, [less, input, more, ten, all]);
 
@@ -1111,8 +1111,17 @@ export function getTargetHint(db, mon, item, regionState) {
     if (had) return { ok: true, label: `노력치 ${had} → ${Math.max(0, had - 10)}` };
     return (mon.happiness ?? 70) < 255 ? { ok: true, label: '더 친해져요' } : { ok: false, label: '효과가 없어요' };
   }
+  // Vitamins: the limits of `useFieldItem`. A fainted Pokémon may have one too.
+  if (item.vitamin) {
+    const had = mon.evs?.[item.vitamin] || 0;
+    if (had >= EV_STAT_MAX) return { ok: false, label: `노력치가 이미 ${EV_STAT_MAX}예요` };
+    const room = EV_TOTAL_MAX - evTotal(mon);
+    if (room <= 0) return { ok: false, label: `노력치 합이 이미 ${EV_TOTAL_MAX}이에요` };
+    return { ok: true, label: `노력치 ${had} → ${had + Math.min(10, EV_STAT_MAX - had, room)}` };
+  }
   const { cur, max } = monHp(mon);
   const slug = item.slug;
+  const curable = Boolean(mon.status) && Boolean(item.cures?.includes('all') || item.cures?.includes(mon.status));
   if (slug === 'gracidea') {
     const block = gracideaBlock(mon);
     return { ok: !block, label: block || (mon.key === 'shaymin-sky' ? '랜드폼이 돼요' : '스카이폼이 돼요') };
@@ -1139,13 +1148,17 @@ export function getTargetHint(db, mon, item, regionState) {
   }
   if (cat.includes('상태이상')) {
     if (cur === 0) return { ok: false, label: '기절했어요' };
-    return mon.status ? { ok: true, label: '나을 수 있어요' } : { ok: false, label: '아픈 곳이 없어요' };
+    return curable ? { ok: true, label: '나을 수 있어요' } : { ok: false, label: mon.status ? '효과가 없어요' : '아픈 곳이 없어요' };
   }
   if (cat.includes('PP')) {
     const needs = normalizeMoves(db, mon).some((m) => m.pp < m.maxPp);
     return needs ? { ok: true, label: 'PP를 채울 수 있어요' } : { ok: false, label: 'PP가 가득해요' };
   }
-  return { ok: cur > 0, label: cur > 0 ? '쓸 수 있어요' : '기절했어요' };
+  // Berries.
+  if (cur === 0) return { ok: false, label: '기절했어요' };
+  const helps = ((item.healHp || item.healPct) && cur < max) || curable
+    || (item.ppRestore && normalizeMoves(db, mon).some((m) => m.pp < m.maxPp));
+  return helps ? { ok: true, label: '쓸 수 있어요' } : { ok: false, label: '효과가 없어요' };
 }
 
 // ---------------------------------------------------------------------------
