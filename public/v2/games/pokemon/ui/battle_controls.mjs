@@ -1,5 +1,5 @@
 import { el, getItemIcon } from './assets.mjs';
-import { estimateMoveDamage, pickBlockReason, resolveMoveType, usableMoves } from '../engine/battle.mjs';
+import { estimateMoveDamage, isBattleItem, pickBlockReason, resolveMoveType, usableMoves } from '../engine/battle.mjs';
 import { costTag } from '../engine/points.mjs';
 import { professorKo, regionOf } from '../engine/region.mjs';
 import { safariPlace } from '../engine/safari.mjs';
@@ -732,6 +732,9 @@ function renderBattleAsk(ctx) {
 /** Nobody can tell what it is (`battle.disguise`): its turns are free, and no button says what works on it. */
 const isVeiled = (ctx) => Boolean(ctx.battle?.disguise);
 
+const DOUBLE_TAP_MS = 500;
+let thrownAt = -Infinity;
+
 function renderBattleRoot(ctx, isWild) {
   const disabled = Boolean(ctx.busy);
   const lowPoints = Boolean(ctx.lowPointsMsg);
@@ -741,13 +744,29 @@ function renderBattleRoot(ctx, isWild) {
   const noBag = ctx.battle?.special?.noBag === true;
   const forfeit = noBag && typeof ctx.onForfeit === 'function';
   const canThrow = ctx.battle?.catchable === true;
+  // The ball thrown last, one tap away beside the bag, while there are some left.
+  const ball = canThrow && !noBag ? normalizeBagItems(ctx).find((item) => item.slug === ctx.lastBall && isBattleItem(ctx.battle, item)) : null;
+  const bag = commandButton('가방', noBag ? '여기서는 쓸 수 없어요' : ball ? '볼 · 도구' : canThrow ? '볼 · 회복 · 배틀' : '회복 · 배틀', 'pk-cmd-bag', {
+    disabled: disabled || noBag,
+    onClick: () => ctx.onSetSubView?.('bag'),
+  });
 
   const pad = el('div', { class: 'pk-ctrl-grid-2 pk-cmd-pad' }, [
     commandButton('싸우기', fightHint, 'pk-cmd-fight', { disabled, onClick: () => ctx.onSetSubView?.('moves') }),
-    commandButton('가방', noBag ? '여기서는 쓸 수 없어요' : canThrow ? '볼 · 회복 · 배틀' : '회복 · 배틀', 'pk-cmd-bag', {
-      disabled: disabled || noBag,
-      onClick: () => ctx.onSetSubView?.('bag'),
-    }),
+    ball ? el('div', { class: 'pk-cmd-duo' }, [bag, el('button', {
+      type: 'button',
+      class: 'pk-cmd-btn pk-cmd-bag pk-cmd-ball',
+      disabled,
+      title: `${withJosa(ball.nameKo, '을', '를')} 던진다`,
+      'aria-label': `${ball.nameKo} 던지기, ${ball.count}개 남음`,
+      dataset: { pkLastBall: ball.slug },
+      onClick: () => {
+        // Without the animations the turn is over before the second tap of a double tap lands: that one is not another ball.
+        if (performance.now() - thrownAt < DOUBLE_TAP_MS) return;
+        thrownAt = performance.now();
+        ctx.onBattleAction?.({ type: 'item', itemSlug: ball.slug, slug: ball.slug });
+      },
+    }, [el('img', { src: getItemIcon(ball.icon || ball.slug), alt: '', draggable: 'false' }), el('small', {}, [`×${ball.count}`])])]) : bag,
     commandButton('포켓몬', '교체 · 상태', 'pk-cmd-mon', { disabled, onClick: () => ctx.onSetSubView?.('party') }),
     commandButton(forfeit ? '기권' : '도망', forfeit ? '도전 그만두기' : isWild ? '배틀에서 벗어나기' : '지금은 도망칠 수 없어요', 'pk-cmd-run', {
       disabled: disabled || (!isWild && !forfeit),

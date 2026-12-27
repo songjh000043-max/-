@@ -1,6 +1,6 @@
 // The party screen: the field modal with its command menu, and the battle switch picker.
 
-import { withJosa } from '../engine/story.mjs';
+import { planQuickHeal, withJosa } from '../engine/story.mjs';
 import {
   attachDrag,
   createNotice,
@@ -8,6 +8,7 @@ import {
   el,
   fluidSprite,
   getParty,
+  getItem,
   getSpecies,
   heldItemOf,
   isEggMon,
@@ -20,7 +21,7 @@ import {
   shakeNode,
 } from './menu_kit.mjs';
 import { battleItemBlock, battleItemMoves } from '../engine/battle.mjs';
-import { createPtModal, monStatus, openPtMenu, ptBall, ptGender, ptHead, ptHoldMark, ptMenu, ptRound, ptSay, ptShiny, ptStatus } from './pt_kit.mjs';
+import { createPtModal, ptButton, monStatus, openPtMenu, ptBall, ptGender, ptHead, ptHoldMark, ptMenu, ptRound, ptSay, ptShiny, ptStatus } from './pt_kit.mjs';
 import { beginMoveDrag, acceptsMoveDrop, createDetailLayer, renderPokemonDetail } from './pt_detail.mjs';
 
 const PARTY_SIZE = 6;
@@ -109,10 +110,11 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
   ]);
 }
 
-export function renderParty(db, regionState, { onReorder, onReorderMoves, onChange, payRename, payItem, devMode = false, onClose } = {}) {
+export function renderParty(db, regionState, { onReorder, onReorderMoves, onChange, onQuickHeal, payRename, payItem, devMode = false, onClose } = {}) {
   const party = getParty(regionState);
   const canDrag = party.length > 1 && typeof onReorder === 'function';
   let picked = null; // the Pokémon whose command menu is open
+  let healing = false; // the quick heal of the whole party has told what it takes and waits for the answer
   let swapping = false; // `picked` waits for the slot to trade places with
 
   const board = el('div', { className: 'pk-ptx-grid', role: 'group', 'aria-label': '지닌 포켓몬' });
@@ -135,6 +137,7 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
   function choose(mon, { swap = false } = {}) {
     picked = mon;
     swapping = Boolean(mon) && swap;
+    healing = false;
     paint();
   }
 
@@ -190,7 +193,7 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
             if (ev.key !== 'Enter' && ev.key !== ' ') return;
             ev.preventDefault();
             pressCard(idx);
-            if (picked && !swapping) desk.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
+            if (picked && !swapping) desk.querySelector('.pk-ptp-cmd:not(:disabled)')?.focus({ preventScroll: true });
           },
         } : {},
       });
@@ -208,19 +211,74 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
     ]);
   }
 
+  // --- quick heal (9세대의 자동 회복) ------------------------------------------
+
+  const all = () => party.map((_, i) => i);
+  const usesKo = (uses) => uses.map(({ slug, qty }) => `${getItem(db, slug)?.nameKo || slug} ${qty}개`).join(', ');
+  const inBattle = () => Boolean(regionState.activeBattle && !regionState.activeBattle.outcome);
+
+  function heal(idxs) {
+    const res = onQuickHeal(idxs);
+    healing = false;
+    if (!res.ok) notice(res.msg, true);
+    else {
+      const who = idxs.length === 1 ? slotName(db, party[idxs[0]]) : '파티';
+      notice(`${withJosa(usesKo(res.uses), '으로', '로')} ${withJosa(who, '을', '를')} 회복했어요.${res.short ? ' 상처약이 모자라 다 채우지는 못했어요.' : ''}`);
+    }
+    paint();
+    board.querySelector(`[data-pk-idx="${picked ? party.indexOf(picked) : 0}"]`)?.focus({ preventScroll: true });
+  }
+
+  /** Over the message window, always in the same place: one Pokémon at once, the whole party after telling what it takes. */
+  function healButton() {
+    if (typeof onQuickHeal !== 'function' || inBattle()) return null;
+    const idxs = picked ? [party.indexOf(picked)] : all();
+    const plan = planQuickHeal(db, regionState, idxs);
+    if (!plan.hurt) return null;
+    return ptButton(!plan.steps.length ? '쓸 상처약이 없어요' : picked ? '상처약으로 회복' : '파티 모두 회복', {
+      tone: 'mint',
+      cls: 'pk-ptx-heal',
+      disabled: !plan.steps.length,
+      title: plan.steps.length ? `${usesKo(plan.uses)} 사용` : null,
+      dataset: { pkPartyHeal: picked ? 'one' : 'all' },
+      onClick: () => {
+        if (picked) heal(idxs);
+        else {
+          healing = true;
+          paintDesk();
+          desk.querySelector('.pk-ptp-cmd')?.focus({ preventScroll: true });
+        }
+      },
+    });
+  }
+
+  const deskSay = (text) => el('div', { className: 'pk-ptx-ask' }, [swapping || healing ? null : healButton(), ptSay(text)]);
+
+  function healAsk() {
+    const plan = planQuickHeal(db, regionState, all());
+    const left = party.some((m) => m && !isEggMon(m) && monStatus(m));
+    return `${withJosa(usesKo(plan.uses), '을', '를')} 쓸까요?${plan.short ? ' 다 채우기에는 모자라요.' : ''}${left ? ' 기절과 상태 이상은 그대로예요.' : ''}`;
+  }
+
   function paintDesk() {
-    if (!picked) {
+    desk.classList.toggle('is-heal', healing);
+    if (healing) {
+      desk.replaceChildren(deskSay(healAsk()), ptMenu('파티 모두 회복', [
+        ['회복한다', { dataset: { pkPartyCmd: 'heal' }, onClick: () => heal(all()) }],
+        ['그만두다', { dataset: { pkPartyCmd: 'heal-cancel' }, onClick: () => choose(null) }],
+      ]));
+    } else if (!picked) {
       desk.replaceChildren(
-        ptSay(party.length ? '포켓몬을 선택해 주세요.' : '파티에 포켓몬이 없어요.'),
+        deskSay(party.length ? '포켓몬을 선택해 주세요.' : '파티에 포켓몬이 없어요.'),
         ptRound('돌아가기', { onClick: close }),
       );
     } else if (swapping) {
       desk.replaceChildren(
-        ptSay('누구와 자리를 바꿀까요?'),
+        deskSay('누구와 자리를 바꿀까요?'),
         ptRound('돌아가기', { dataset: { pkPartyCmd: 'swap-cancel' }, onClick: () => choose(picked) }),
       );
     } else {
-      desk.replaceChildren(ptSay(`${withJosa(slotName(db, picked), '을', '를')} 어떻게 할까요?`), commands(party.indexOf(picked)));
+      desk.replaceChildren(deskSay(`${withJosa(slotName(db, picked), '을', '를')} 어떻게 할까요?`), commands(party.indexOf(picked)));
     }
   }
 
@@ -285,7 +343,7 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
       detail.escape();
       return true;
     }
-    if (!picked) return false;
+    if (!picked && !healing) return false;
     choose(swapping ? picked : null);
     return true;
   };

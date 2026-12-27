@@ -2108,6 +2108,55 @@ export function useFieldItems(db, regionState, itemSlug, targetMonIdx = 0, qty =
   return out;
 }
 
+/** What the quick heal takes, weakest first, as in the ninth generation: only these. The full ones, herbs and berries are left alone. */
+const QUICK_HEALS = ['potion', 'fresh-water', 'soda-pop', 'super-potion', 'lemonade', 'moomoo-milk', 'hyper-potion'];
+
+/**
+ * Quick heal of the party slots `idxs`: the HP of those who are hurt, not the fainted and not a status. `steps` = `{ idx, slug }` one by one,
+ * `uses` = `[{ slug, qty }]`, `short` = the bag does not fill everyone up. A weaker one that the last one makes needless stays in the bag.
+ */
+export function planQuickHeal(db, regionState, idxs) {
+  const left = new Map(QUICK_HEALS.map((slug) => [slug, regionState?.bag?.[slug] || 0]));
+  const steps = [];
+  let hurt = 0;
+  let short = false;
+  for (const idx of idxs) {
+    const mon = regionState?.party?.[idx];
+    if (!mon || mon.isEgg || mon.hp <= 0 || mon.hp >= mon.maxHp) continue;
+    hurt += 1;
+    let need = mon.maxHp - mon.hp;
+    let taken = [];
+    for (const slug of QUICK_HEALS) {
+      while (need > 0 && left.get(slug) > 0) {
+        taken.push(slug);
+        left.set(slug, left.get(slug) - 1);
+        need -= db.items[slug].healHp;
+      }
+    }
+    if (need > 0) short = true;
+    for (const slug of [...taken].reverse()) {
+      if (need + db.items[slug].healHp > 0) continue;
+      need += db.items[slug].healHp;
+      left.set(slug, left.get(slug) + 1);
+      taken.splice(taken.indexOf(slug), 1);
+    }
+    steps.push(...taken.map((slug) => ({ idx, slug })));
+  }
+  const uses = QUICK_HEALS.map((slug) => ({ slug, qty: steps.filter((s) => s.slug === slug).length })).filter((u) => u.qty);
+  return { hurt, steps, uses, short };
+}
+
+/** Does what `planQuickHeal` says. */
+export function quickHeal(db, regionState, idxs) {
+  const plan = planQuickHeal(db, regionState, idxs);
+  if (!plan.steps.length) return { ok: false, msg: plan.hurt ? '쓸 수 있는 상처약이 없어요.' : '지금은 써도 효과가 없어요.' };
+  for (const { idx, slug } of plan.steps) {
+    const res = useFieldItem(db, regionState, slug, idx);
+    if (!res.ok) return res;
+  }
+  return { ok: true, ...plan };
+}
+
 export function completeHallOfFame(db, regionState) {
   regionState.championCleared = true;
   if (!Array.isArray(regionState.hallOfFame)) regionState.hallOfFame = [];
