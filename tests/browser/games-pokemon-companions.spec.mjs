@@ -48,6 +48,7 @@ test('스피드 모드: 모미와 걷는 숲도 읽은 것과 똑같이 이어�
     const idx = rs.stageProgress.trainerIdx || 0;
     if (rs.party[0].hp > 0) rs.party[0].hp = Math.max(1, Math.round(rs.party[0].maxHp * 0.6)); // somebody is always a little hurt
     const run = await runSpeedMode(db, rs, wallet(1), { budget: 1, world: w });
+    if (run.holdKo?.includes('이로치')) { rs.activeBattle = null; continue; } // once in a long while a shiny one stands in the way
     expect(run.reason).toBe('budget');
     const after = rs.stageProgress.trainerIdx || 0;
     if (rs.stageId === stage.id && after > idx && after > stage.partner.fromTrainer && after <= stage.partner.toTrainer + 1) {

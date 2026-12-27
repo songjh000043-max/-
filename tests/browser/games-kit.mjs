@@ -34,12 +34,66 @@ export async function routeTestRegion(page, over = {}) {
   return { asked, block };
 }
 
+/**
+ * Runs in the page: `window.__pkServer(key)` = the `api.cloud` of one account. What was saved outlives the page (localStorage of the test's
+ * browser stands for the server). `window.__pkNet`: `down` = every call fails, `calls` counts the saves that went through.
+ */
+export const installServer = () => {
+  window.__pkNet = { down: false, calls: 0 };
+  window.__pkServer = (key) => {
+    const at = `server:${key}`;
+    const read = () => JSON.parse(localStorage.getItem(at) || 'null');
+    const reach = () => { if (window.__pkNet.down) throw new Error('offline'); };
+    return {
+      load: async () => { reach(); return read(); },
+      save: async (data, baseRev = null) => {
+        reach();
+        const rev = read()?.rev ?? null;
+        if (rev !== baseRev) return { ok: false, conflict: true };
+        localStorage.setItem(at, JSON.stringify({ rev: (rev ?? 0) + 1, savedAt: Date.now(), data }));
+        window.__pkNet.calls += 1;
+        return { ok: true, rev: (rev ?? 0) + 1 };
+      },
+    };
+  };
+};
+/** What the server has for `key`, unpacked: `{ rev, savedAt, save, session }` or null. */
+export const onServer = (page, key) => page.evaluate(async (at) => {
+  const { readServer } = await import('/v2/games/pokemon/engine/cloud.mjs');
+  return readServer({ load: async () => JSON.parse(localStorage.getItem(`server:${at}`) || 'null') });
+}, key);
+
+/** The save as the page keeps it: what goes to the server next. */
+export const heldOnPage = (page, key) => page.evaluate(async (at) => (await import('/v2/games/pokemon/engine/state.mjs')).heldSave({ store: { key: at } }), key);
+/** What the server has once this window sent everything it kept. */
+export const sentSave = async (page, key) => {
+  await page.evaluate(() => window.__pkDebug.sendNow());
+  return (await onServer(page, key))?.save;
+};
+/**
+ * Gives the game of the whole site an account to save to, on every page `page` opens from now on. The site itself stays without a login; its
+ * saves are read with `sentSave(page, SITE_KEY)`.
+ */
+export const SITE_KEY = 'site';
+export async function withServer(page) {
+  await page.addInitScript(installServer);
+  await page.route((url) => url.pathname.endsWith('/games/pokemon/main.mjs') && !url.searchParams.has('real'), (route) => {
+    const real = new URL(route.request().url());
+    real.searchParams.set('real', '1');
+    return route.fulfill({ contentType: 'text/javascript', body: `import { mount as real } from ${JSON.stringify(real.href)};
+export const mount = (host, api) => real(host, { ...api, cloud: window.__pkServer(${JSON.stringify(SITE_KEY)}) });` });
+  });
+}
+
 /** Puts the game alone on a page of the site's origin. Calling it again is closing and opening the app: the save is read back. */
 export async function openGame(page, { isAdmin = false, points = 500, key = 'dc-game:pokemon:kit' } = {}) {
+  // Closing the app sends what is left; a page torn away by the test would not wait for it.
+  await page.evaluate(() => window.__pkDebug?.sendNow?.()).catch(() => {});
   page.setDefaultTimeout(10000);
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/style.css`);
   await page.setContent('<!doctype html><div class="game-host"></div><div id="toast" hidden></div>');
   await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(installServer);
   await page.evaluate(async (opts) => {
     window.__pkFastAnim = true;
     const { mount } = await import('/v2/games/pokemon/main.mjs');
@@ -48,6 +102,7 @@ export async function openGame(page, { isAdmin = false, points = 500, key = 'dc-
       user: { isAdmin: opts.isAdmin },
       toast() {},
       store: { key: opts.key, set() {} },
+      cloud: window.__pkServer(opts.key),
       points: { balance: () => left, spend: (n) => { left -= n; return true; }, onChange: () => () => {} },
     });
   }, { isAdmin, points, key });

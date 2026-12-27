@@ -431,6 +431,8 @@ for (const size of SIZES) {
 
   test(`스피드 모드 ${size.width}: 켜도 모아 둔 포인트는 그대로고, 얻은 1점만 바로 한 턴이 된다`, async ({ page }) => {
     const { errors, region, left, earn, shot } = await open(page, at('ch04_eterna_forest'), { size });
+    // Speed mode leaves a shiny Pokémon to the player: none may turn up here.
+    await page.evaluate(() => { const roll = Math.random; Math.random = () => Math.max(roll(), 0.002); });
     await page.locator('[data-pk-switch="speed"]').click({ force: true });
     await expect(page.locator('.pk-alert')).toContainText('저절로');
     await expect(page.locator('[data-pk-modal]')).toHaveCount(0);

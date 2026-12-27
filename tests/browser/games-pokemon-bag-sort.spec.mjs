@@ -1,7 +1,7 @@
 /** The order of the bag: the newest first or by name, in every pocket and in what the search finds, kept in the save. */
 import { test, expect } from '@playwright/test';
 import { bagSortOf, noteBagOrder, setBagSort, sortBag } from '../../public/v2/games/pokemon/engine/bag_order.mjs';
-import { gameData, openGame, openPlace, patchState, readState } from './games-kit.mjs';
+import { gameData, openGame, openPlace, patchState, readState, sentSave } from './games-kit.mjs';
 
 const items = gameData('items');
 const moves = gameData('moves');
@@ -40,17 +40,14 @@ const parts = (page) => {
 /** Reading a save hands out the key items it lacks: the lines without them. */
 const KEYS = new Set(Object.values(items).filter((i) => i.pocket === 'key').map((i) => i.nameKo));
 const expectLines = (names, want) => expect.poll(async () => (await names.allTextContents()).filter((t) => !KEYS.has(t))).toEqual(want);
-/** The same of the list on the disk. */
+/** The same of the list on the server. */
 const saved = async (page) => { const got = await onDisk(page); return { ...got, order: got.order?.filter((slug) => items[slug]?.pocket !== 'key') ?? null }; };
 const region = async (page) => (await readState(page)).regions.sinnoh;
-/** What the disk holds, not what the screen shows: only that is still there after a reload. */
-const onDisk = (page) => page.evaluate(async (key) => {
-  const db = await new Promise((ok, no) => { const r = indexedDB.open('dc-game-pokemon'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-  const save = await new Promise((ok, no) => { const r = db.transaction('saves').objectStore('saves').get(key); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-  db.close();
-  const rs = save?.regions?.sinnoh;
+/** What the server holds, not what the screen shows: only that is still there after a reload. */
+const onDisk = async (page) => {
+  const rs = (await sentSave(page, KEY))?.regions?.sinnoh;
   return { sort: rs?.bagSort ?? null, order: rs?.bagOrder ?? null };
-}, KEY);
+};
 async function buy(page, slug) {
   await openPlace(page, 'dept_store');
   const store = page.locator('[data-pk-modal="dept-store"]');

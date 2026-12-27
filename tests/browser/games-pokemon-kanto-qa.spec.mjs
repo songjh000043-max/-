@@ -5,7 +5,7 @@
 import { test, expect } from '@playwright/test';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { createBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
-import { createCloudSync } from '../../public/v2/games/pokemon/engine/cloud.mjs';
+import { createServerSave, readServer } from '../../public/v2/games/pokemon/engine/cloud.mjs';
 import { makeGiftEgg } from '../../public/v2/games/pokemon/engine/daycare.mjs';
 import { countFinds, lookAround } from '../../public/v2/games/pokemon/engine/finds.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -74,27 +74,23 @@ test('클라우드: 두 기기의 관동 진행이 이어지고, 다른 지방�
       return { ok: true, rev: doc.rev };
     },
   };
-  const device = (start) => {
-    const d = { save: start, meta: null };
-    d.sync = createCloudSync({
-      cloud, getSave: () => d.save, normalize: normalizeSave, readMeta: async () => d.meta, writeMeta: async (m) => { d.meta = { ...m }; }, blocked: () => false, idle: () => true,
-      apply: async (next) => { d.save = next; }, now: () => 1, choose: () => { throw new Error('묻지 않아야 함'); }, backup: async () => {},
-    });
+  const windowOf = (id, save) => {
+    const d = { save, sync: createServerSave({ cloud, session: { id, tab: id }, getSave: () => d.save, onElsewhere: () => { throw new Error('묻지 않아야 함'); }, now: () => 1 }) };
     return d;
   };
-  const a = device(threeRegions());
+  const a = windowOf('a', threeRegions());
   const { sinnoh, johto } = plain(a.save.regions);
-  await a.sync.start();
+  a.sync.begin({ rev: null });
   a.sync.changed();
-  await a.sync.flush();
-  const b = device(normalizeSave(createEmptySave()));
-  await b.sync.start();
+  expect(await a.sync.flush()).toBe('saved');
+  const first = await readServer(cloud);
+  const b = windowOf('b', normalizeSave(first.save));
   expect(plain(b.save.regions)).toEqual(plain(a.save.regions));
+  b.sync.begin({ rev: first.rev });
   b.save.regions.kanto.money = 77;
   b.sync.changed();
   expect(await b.sync.flush()).toBe('saved');
-  await a.sync.refresh();
-  await a.sync.start();
+  a.save = normalizeSave((await readServer(cloud)).save);
   expect(plain(a.save.regions)).toMatchObject({ sinnoh, johto, kanto: { money: 77, daycareSolo: { mon: { key: '21' } }, trainerTower: { clears: { single: 2 } } } });
   // An app whose list of regions ends before Kanto keeps what it does not know: its save has a region of that name and no rules for it.
   const strange = normalizeSave({ ...plain(a.save), regions: { ...plain(a.save.regions), atlantis: { ...plain(a.save.regions.kanto), money: 5 } } });

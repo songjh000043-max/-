@@ -2,7 +2,7 @@
 // middle, no two texts lie on each other, nothing is cut without `…` or hangs out of its button. The screens are the most
 // crowded ones: spray on, developer switches, long names, three-figure HP, every way of the place.
 import { test, expect } from '@playwright/test';
-import { gameData } from './games-kit.mjs';
+import { gameData, installServer } from './games-kit.mjs';
 
 /** Every region with a story to play. */
 const REGIONS = gameData('regions').filter((r) => r.startStageId).map((r) => r.id);
@@ -66,18 +66,20 @@ const TIDY = () => {
   return out;
 };
 
-async function open(page, { width, height, top, host, wide = 0 }) {
+/** `trial`: played without an account: no developer switches, and the header says that nothing is saved. */
+async function open(page, { width, height, top, host, wide = 0, trial = false }) {
   await page.setViewportSize({ width, height });
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
   if (wide) await page.addStyleTag({ content: `.game-host, .game-host * { letter-spacing: ${wide}em !important; }` });
-  await page.evaluate(async ([top, host]) => {
+  await page.evaluate(installServer);
+  await page.evaluate(async ([top, host, trial]) => {
     window.__pkFastAnim = true;
     document.body.innerHTML = `<div style="height:${top}px"></div><div style="padding:0 12px"><div class="game-host" style="width:${host};margin:0 auto"></div></div>`;
     document.body.style.margin = '0';
     const { mount } = await import('/v2/games/pokemon/main.mjs');
     await mount(document.querySelector('.game-host'), {
-      user: { isAdmin: true }, store: { key: 'dc-game:pokemon:tidy-test', set() {} }, points: { balance: () => 1279, spend: () => true },
+      user: { isAdmin: !trial }, cloud: trial ? null : window.__pkServer('tidy'), store: { key: 'dc-game:pokemon:tidy-test', set() {} }, points: { balance: () => 1279, spend: () => true },
     });
     const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
     const { createBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
@@ -104,7 +106,7 @@ async function open(page, { width, height, top, host, wide = 0 }) {
       if (foe) rs.activeBattle = createBattle(db, { kind: 'wild', wildMon: createMon(db, party[2].key, 100, { shiny: false }), catchable: true, stageId: id, regionState: rs });
       await debug.setState(save);
     };
-  }, [top, host]);
+  }, [top, host, trial]);
 }
 
 const SIZES = [
@@ -221,3 +223,28 @@ for (const width of [360, 391]) {
     expect(bad.out).toEqual([]);
   });
 }
+
+test('로그인하지 않아 `저장 안 됨`이 보여도 어느 폭에서도 장소 이름이 잘리지 않고 글이 겹치지 않는다', async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page, { width: 391, height: 700, top: 60, host: 'auto', trial: true });
+  await expect(page.locator('.pk-unsaved-pill')).toBeVisible();
+  const longest = await page.evaluate(async (regions) => {
+    const all = [];
+    for (const region of regions) {
+      await window.__at(region, window.__pkDebug.getDb().story.stages[0].id);
+      for (const s of window.__pkDebug.getDb().story.stages) all.push([region, s.id, (s.locationKo || s.nameKo || '').length]);
+    }
+    return regions.flatMap((r) => all.filter((x) => x[0] === r).sort((a, b) => b[2] - a[2]).slice(0, 12));
+  }, REGIONS);
+  const bad = [];
+  for (const [width, height] of [[360, 640], [391, 700], [402, 844], [470, 700], [520, 800], [600, 800], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    for (const [region, id] of longest) {
+      await page.evaluate((a) => window.__at(...a), [region, id]);
+      const cut = await page.locator('.pk-location').evaluate((n) => [n.innerText, n.clientWidth, n.scrollWidth]);
+      if (width > 380 && cut[2] > cut[1]) bad.push(`${width} ${cut.join(' ')}`);
+    }
+    bad.push(...(await page.evaluate(TIDY)).map((x) => `${width} ${x}`));
+  }
+  expect(bad).toEqual([]);
+});

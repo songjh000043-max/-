@@ -61,7 +61,14 @@
 - `public/v2/games/pokemon/`
   - `main.mjs`: 진입 모듈 `export async function mount(host, api)` → `{ pause, resume, unmount }`. JSON 싱글턴 캐시(`loadDB`), `toViewBattle` 어댑터, `reopenIfOpen` 비동기 모달 경쟁 방지 가드, `localhost`/`127.0.0.1` 전용 테스트 훅 `window.__pkDebug`(운영 호스트 비활성).
   - `engine/` (순수 ES 모듈 — `pokemon`/`battle`/`story`는 DOM 무의존, Node에서 직접 import 가능):
-    - `state.mjs`: 자체 IndexedDB `dc-game-pokemon`(objectStore `saves`, 키 `api.store.key`) + `api.store` 경량 요약 미러. `startNewRegion`, `depositToCrossRegionBank`, `withdrawFromCrossRegionBank`, PC 입출금, 도감 seen/caught.
+    - **저장은 서버에만**(482, 사용자 확정 2026-12-27): 기기에는 아무것도 쓰지 않는다. 한 계정에 최신 저장 하나이고 백업은 없다.
+      - `ui/save_gate.mjs`가 서버의 저장을 다 받은 뒤에야 게임을 시작한다(받지 못하면 5초마다·연결될 때 다시). 3분 안에 다른 탭·기기가 저장했으면 어디서 할지 먼저 묻는다.
+      - `state.mjs`의 `saveState`는 페이지 메모리에 온전한 사본을 두고(`heldSave`), `engine/cloud.mjs`의 `createServerSave`가 그 사본을 `api.cloud`로 보낸다: 바뀐 뒤 1.5초, 다음 저장까지 평소 10초·배틀 20초, 스테이지 끝·나갈 때는 바로. 실패하면 3초부터 60초 간격으로 다시 보낸다. 쓰기 한도를 학습 저장과 같이 쓰므로 이 간격을 줄이지 않는다.
+      - 다른 창이 먼저 저장했으면(`conflict`) 이 창은 멈추고 하나를 고르게 한다(`askWhichSave`). 고르지 않은 쪽은 사라진다.
+      - `api.cloud`가 없으면(로그인 안 함) 체험이다: 머리줄에 `저장 안 됨`이 늘 보이고 탭을 닫으면 사라진다(폰에서 로그인하러 페이지를 떠나도 옮길 수 있게 `sessionStorage`에만 둔다). 개발자 모드에서 한 일은 보내지 않는다.
+      - 옛 기기 저장(`dc-game-pokemon`)은 `engine/device_save.mjs`가 읽어 서버로 옮긴 뒤 지운다. 새 코드는 여기에 쓰지 않는다.
+      - 검사: `games-pokemon-cloud`. 저장을 다시 여는 검사는 `games-kit.mjs`의 `openGame`·`installServer`·`sentSave`(사이트째 여는 검사는 `withServer`)를 쓴다.
+    - `state.mjs`: `startNewRegion`, `depositToCrossRegionBank`, `withdrawFromCrossRegionBank`, PC 입출금, 도감 seen/caught.
     - 꼭 이겨야 하는 사람 = `trainers` + 조건 없는 `extraTrainers`(`trainers.mjs` `mustCount`). 새 곳으로 가는 문·남은 수·안내·스피드 모드가 모두 이것 하나만 센다(`holdsBack`). `hm`·`hours`·`days`·`seatOf`·`seeker` 조건이 있는 사람과 곁길(`side`)은 막지 않고, 나갈 문이 하나도 없으면 잠금을 푼다. 검사는 `games-pokemon-mustwin`.
     - 진화 장면은 하나(`renderEvolutionModal`): 이미 끝난 진화(도구·스피드 모드)는 배틀 뒤 큐에 `{ kind: 'evolved' }`로 넣고 `{ applied, autoMs }`로 연다. `a · b · c` 정보는 `ptFacts`, 닫는 괄호 뒤 조사는 `.pk-joint`가 붙들고, 글자 꺾임은 `games-pokemon-tidy`가 잡는다.
     - `pokemon.mjs`: 개체 생성, 능력치/성격/경험치 곡선, 타입 상성, 학습장치(`grantExpToParty`, `expShareOn`), 기술 습득·교체, 레벨·도구 진화.
@@ -185,7 +192,7 @@
 - **수정 범위**: `public/v2/games/` 안과 `tests/browser/games-*.spec.mjs`만 수정.
   - 예외 1: `node scripts/release.mjs <이름>` 실행 시 `public/v2/{sw.js,index.html,app.mjs,style.css}`의 릴리스 번호가 갱신된다.
   - 예외 2(기완료): `pokemon` 등록으로 인해 `tests/browser/v2.spec.mjs` **1795행**에 `await page.evaluate(()=>window.__dcSetGames([]));` 1줄을 추가해 빈 게임 목록 검증을 유지하고 `REQUESTS.md`에 기록했다.
-- **절대 건드리지 않을 것**: `ctx.state`, 사이트 IndexedDB(`dailycards`), Firestore, `dc-points:*`. 포인트는 `api.points`로만, 세이브는 `api.store` / `dc-game-pokemon`에만.
+- **절대 건드리지 않을 것**: `ctx.state`, 사이트 IndexedDB(`dailycards`), Firestore, `dc-points:*`. 포인트는 `api.points`로만, 세이브는 `api.cloud`로만.
 - **`BRIDGE.md` v1**: `mount(host, api)` → `{ unmount, pause, resume }`, `api.points.{balance, spend, onChange}`, `api.store.{get, set, key}`, `api.toast`, `api.theme`.
 - **카드 채팅 소통**: 요청은 `public/v2/games/REQUESTS.md`에 `- [ ] 날짜 · 게임 → 카드 · 내용`으로 남기고 사용자에게 확인을 부탁한다.
 - **공개 저장소**: 비밀 키 커밋 금지. 포켓몬 공식 이미지는 공개 저장소에 넣어도 됨(2026-12-20 재효 님 결정). 음원은 넣기 전에 사용자와 먼저 상의.
@@ -232,5 +239,4 @@
    - 보스 트레이너 회복약 사용 AI, 배틀 이펙트/날씨 시각 연출 강화, 비전 스킬 필드 보너스 이벤트 추가.
    - 음원은 사용자와 먼저 상의 후 진행.
 3. **카드 채팅 연동 요청 후보 (`REQUESTS.md`)**:
-   - 게임 세이브·포인트 클라우드 동기화(현재 게임 세이브는 기기별 IndexedDB 보관)
    - 학습 화면 내 게임 연동 또는 오프라인용 게임 파일 프리캐시.

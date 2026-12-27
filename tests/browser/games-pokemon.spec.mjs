@@ -1,6 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { SITE_KEY, sentSave, withServer } from './games-kit.mjs';
 
 /** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
 async function openPlace(page, id) {
@@ -71,26 +72,10 @@ async function snapPair(page, first, fname) {
   fs.writeFileSync(path.join(SHOT_DIR, fname), Buffer.from(png, 'base64'));
 }
 
-async function savedSinnoh(page) {
-  return page.evaluate(async () => {
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open('dc-game-pokemon', 1);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    try {
-      return await new Promise((resolve, reject) => {
-        const request = db.transaction('saves').objectStore('saves').getAll();
-        request.onsuccess = () => resolve(request.result[0]?.regions.sinnoh);
-        request.onerror = () => reject(request.error);
-      });
-    } finally {
-      db.close();
-    }
-  });
-}
+const savedSinnoh = async (page) => (await sentSave(page, SITE_KEY))?.regions.sinnoh;
 
 async function openSite(page) {
+  await withServer(page);
   await page.goto(URL);
   await expect(page.locator('#main h1')).toHaveText('홈');
   await expect(page.locator('#syncStatus')).toContainText('기기 내 저장');
@@ -437,7 +422,6 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
 
   // 5. Reload the saved battle. No point means no turn or HP change.
   const savedBattle = (await region()).activeBattle;
-  // The turn is written behind the scene: wait until the disk has it.
   await expect.poll(async () => (await savedSinnoh(page))?.activeBattle?.turn).toBe(savedBattle.turn);
   await page.reload();
   await page.evaluate(() => { window.__pkFastAnim = true; });

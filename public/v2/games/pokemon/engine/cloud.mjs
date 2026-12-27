@@ -1,12 +1,29 @@
 /**
- * Shared progress between devices through the optional site api `api.cloud` (REQUESTS.md, 2026-12-22):
- * `load()` → `{ rev, savedAt, data } | null`, `save(data, baseRev)` → `{ ok, rev } | { ok: false, conflict: true }`.
- * No DOM. The save on this device stays the working copy; the shared one is read on opening and written on
- * stage clears, on leaving and every few minutes. Without `api.cloud` every call does nothing.
+ * The save lives on the server and nowhere else (사용자 2026-12-27): one per account, only the newest. The optional site api is `api.cloud`
+ * (BRIDGE.md): `load()` → `{ rev, savedAt, data } | null`, `save(data, baseRev)` → `{ ok, rev } | { ok: false, conflict: true }`.
+ * No DOM. What is played is kept in memory and sent a moment later; while the server cannot be reached it waits here and goes up as a whole
+ * as soon as it can. A save only ever replaces the version it was based on: two windows at once find out, and one of them is chosen.
  */
 
-export const CLOUD_FORMAT = 1;
+/** 1 = `{ save }` as it is (before 2026-12-27). 2 = `{ session, z }`: the save packed, and who wrote it. */
+export const CLOUD_FORMAT = 2;
+/** So long after its last save a window that did not say goodbye still counts as playing. */
+export const ACTIVE_MS = 3 * 60 * 1000;
 const PULL_GAP_MS = 60000;
+/** From one save to the next. The free writes of the server are shared with the study data, so a turn does not cost one each. */
+const GAPS = Object.freeze({ soon: 1500, calm: 10000, battle: 20000, retry: [3000, 6000, 12000, 30000, 60000], refused: 300000 });
+
+export const hasProgress = (save) => Object.values(save?.regions || {}).some((rs) => rs?.started);
+
+/** What goes to the server: everything except developer mode, whose progress is only there to look around. */
+export function sharedPart(save) {
+  const { updatedAt, devMode, devBackup, ...rest } = JSON.parse(JSON.stringify(save));
+  for (const rs of Object.values(rest.regions || {})) {
+    delete rs.devMode;
+    delete rs.devNoWild;
+  }
+  return rest;
+}
 
 /** Same content → same text, whatever order the keys were added in. */
 function canonical(value) {
@@ -17,139 +34,270 @@ function canonical(value) {
   }
   return JSON.stringify(value ?? null);
 }
+export const sameProgress = (a, b) => canonical(sharedPart(a)) === canonical(sharedPart(b));
 
-/** What is shared: everything except developer mode, the speed switch (per device) and the save time. */
-export function sharedPart(save) {
-  const { updatedAt, devMode, devBackup, speedMode, ...rest } = JSON.parse(JSON.stringify(save));
-  for (const rs of Object.values(rest.regions || {})) {
-    delete rs.speedMode;
-    delete rs.devMode;
-    delete rs.devNoWild;
-  }
-  return rest;
+const through = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+const toBase64 = (bytes) => {
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(text);
+};
+const fromBase64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+
+/** The save is copied before anything is waited for: what is played meanwhile is not half in it. */
+export async function packSave(save, session) {
+  const body = sharedPart(save);
+  if (typeof CompressionStream === 'undefined') return JSON.stringify({ format: CLOUD_FORMAT, session, save: body });
+  return JSON.stringify({ format: CLOUD_FORMAT, session, z: toBase64(await through(new TextEncoder().encode(JSON.stringify(body)), new CompressionStream('gzip'))) });
 }
 
-export const hasProgress = (save) => Object.values(save?.regions || {}).some((rs) => rs?.started);
+/** `{ save, session }` of what `cloud.load()` gave. Rejects for what this version cannot read; that is never taken for `no save`. */
+export async function unpackSave(data) {
+  const body = JSON.parse(data);
+  if (!(body?.format <= CLOUD_FORMAT)) throw Object.assign(new Error('더 새로운 버전에서 저장한 모험이에요.'), { name: 'NewerSaveError' });
+  if (body.z === undefined) {
+    if (!body.save || typeof body.save !== 'object') throw new Error('저장된 모험을 읽지 못했어요.');
+    return { save: body.save, session: body.session || null };
+  }
+  if (typeof DecompressionStream === 'undefined') throw Object.assign(new Error('이 브라우저는 저장된 모험을 읽지 못해요.'), { name: 'OldBrowserError' });
+  return { save: JSON.parse(new TextDecoder().decode(await through(fromBase64(body.z), new DecompressionStream('gzip')))), session: body.session || null };
+}
+
+/** `{ rev, savedAt, save, session }`, or null when this account never saved. */
+export async function readServer(cloud) {
+  const got = await cloud.load();
+  return got ? { rev: got.rev, savedAt: got.savedAt, ...(await unpackSave(got.data)) } : null;
+}
+
+/** Is another window playing on this save right now? A page of the same tab (it was reloaded) is not another one. */
+export const playedElsewhere = (remote, session, at = Date.now()) => Boolean(remote?.session?.open)
+  && remote.session.tab !== session.tab && Math.abs(at - (Number(remote.savedAt) || 0)) < ACTIVE_MS;
 
 /**
- * `meta` = `{ rev, dirty }` kept on this device: the shared version it last matched, and whether it moved on since.
- * `prepare(save)` reads what the shared progress needs before anything is decided. `apply(save, swapped)` puts it on this device and calls
- * `swapped()` the moment it is in place: what is done after that, while it is still being saved, is new progress; `choose({ remote, savedAt })` → `'local' | 'remote' | null`
- * (null = later) is only asked when both devices moved on separately; `backup(which, save)` keeps the other one.
- * `settled()` = false while the save is half way through a battle's end: it is not sent then.
- * `fresh()` → false when the save on this device went on without this window: it neither sends nor takes anything then.
+ * Which adventure an opening game goes on with. `own` / `guest` = progress that is only on this device: from before the saves moved to the
+ * server, or played without an account. `own.note` = `{ rev, dirty }`, the server version it last matched and whether it went on since.
+ * Returns the candidates that are left, newest knowledge first: none = a new game, one = that one, more = the player chooses.
  */
-export function createCloudSync({ cloud, getSave, normalize, readMeta, writeMeta, blocked, prepare = async () => {}, settled = () => true, fresh = async () => true, idle, apply, choose, backup, now = Date.now }) {
+export function startCandidates({ remote = null, own = null, guest = null }) {
+  const list = hasProgress(remote?.save) ? [{ id: 'server', save: remote.save, at: remote.savedAt }] : [];
+  const isNew = (kept) => hasProgress(kept?.save) && !list.some((c) => sameProgress(c.save, kept.save));
+  // The same adventure, further on: also when `further on` is that everything was begun anew.
+  if (remote && own?.note?.dirty && own.note.rev === remote.rev) {
+    list.length = 0;
+    if (!hasProgress(own.save)) list.push({ id: 'own', save: own.save, at: own.save.updatedAt });
+  }
+  if (isNew(own) && !(remote && own.note && !own.note.dirty)) {
+    list.push({ id: 'own', save: own.save, at: own.save.updatedAt });
+  }
+  if (isNew(guest)) list.push({ id: 'guest', save: guest.save, at: guest.save.updatedAt });
+  return list.length > 1 ? list.filter((c) => hasProgress(c.save)) : list;
+}
+
+/**
+ * Keeps the server in step with the game. `session` = `{ id, tab }` of this window.
+ * `getSave()` = the save as it was last kept, whole; `blocked()` = nothing may be sent (developer mode); `inBattle()`.
+ * `onStatus('saved' | 'saving' | 'offline' | 'elsewhere')`; `onElsewhere(remote)` = another window saved: nothing more is sent from here
+ * until `takeOver(rev)` or `begin(…)`.
+ */
+export function createServerSave({
+  cloud, session, getSave, blocked = () => false, inBattle = () => false,
+  onStatus = () => {}, onElsewhere = () => {}, onSaved = () => {}, now = () => Date.now(), gaps = {},
+}) {
   const off = !cloud?.load || !cloud?.save;
-  let meta = { rev: null, dirty: false };
-  let baseline = '';
-  let held = false;
-  let leaving = false;
-  let lastPull = 0;
-  let round = 0; // `start` was called again: the save is another one, and what is still under way speaks of the old one
-  let queue = Promise.resolve();
+  const gap = { ...GAPS, ...gaps };
+  let rev = null;
+  let dirty = false;
+  let changes = 0; // counts up with every change; a save carries the count it was taken at
+  let status = 'saved';
+  let refused = false; // the server answers, but takes nothing (its limit for the day, a save too large, no right to it)
+  let elsewhere = false;
+  let wantClose = false;
+  let open = false; // the server thinks this window is playing
+  let lastAt = -Infinity;
+  let lastLook = now();
+  let failures = 0;
+  let timer = null;
+  let due = Infinity;
+  let running = null;
+  let more = false; // somebody asked for a save while one was on its way: that one may have left without the latest
+  let ended = false;
+  let halted = false;
 
-  const text = (save) => canonical(sharedPart(save));
-  const setMeta = (rev, dirty) => {
-    meta = { rev, dirty };
-    baseline = dirty ? '' : text(getSave());
-    return writeMeta(meta);
+  const setStatus = (next) => {
+    if (status === next) return;
+    status = next;
+    onStatus(next);
   };
-  const enqueue = (job) => {
-    queue = queue.then(job).catch(() => 'offline');
-    return queue;
+  const stopTimer = () => {
+    clearTimeout(timer);
+    timer = null;
+    due = Infinity;
   };
+  const sendIn = (ms) => {
+    const at = now() + ms;
+    if (timer && due <= at) return;
+    stopTimer();
+    due = at;
+    timer = setTimeout(() => {
+      stopTimer();
+      flush();
+    }, ms);
+  };
+  const schedule = () => sendIn(Math.max(gap.soon, lastAt + (inBattle() ? gap.battle : gap.calm) - now()));
 
-  async function push() {
-    const mine = round;
-    const nothing = () => held || !meta.dirty || blocked() || !settled() || !hasProgress(getSave()) || mine !== round;
-    if (nothing() || !(await fresh()) || nothing()) return 'idle';
-    const sent = sharedPart(getSave());
-    const res = await cloud.save(JSON.stringify({ format: CLOUD_FORMAT, save: sent }), meta.rev);
-    if (mine !== round) return 'idle';
-    if (res?.ok) {
-      await setMeta(res.rev, canonical(sent) !== text(getSave()));
-      return 'saved';
-    }
-    return res?.conflict ? pull() : 'offline';
+  function failed(err) {
+    if (halted) return 'offline';
+    if (err?.name === 'NewerSaveError') console.warn('pokemon save', err);
+    failures += 1;
+    refused = err instanceof RangeError || /permission-denied|resource-exhausted/.test(err?.code || '');
+    setStatus('offline');
+    stopTimer();
+    if (!ended || failures <= gap.retry.length) sendIn(refused ? gap.refused : gap.retry[Math.min(failures, gap.retry.length) - 1]);
+    return 'offline';
   }
 
-  async function pull() {
-    const mine = round;
-    if (held || blocked() || !(await fresh()) || blocked() || mine !== round) return 'idle';
-    lastPull = now();
-    const remote = await cloud.load();
-    if (mine !== round || blocked()) return 'idle';
-    if (!remote) {
-      if (hasProgress(getSave())) await setMeta(null, true);
-      return push();
-    }
-    if (remote.rev === meta.rev) return push();
-    const body = JSON.parse(remote.data);
-    if (body.format > CLOUD_FORMAT) {
-      held = true; // written by a newer game version: never touch it from here
-      return 'newer';
-    }
-    const theirs = normalize(body.save);
-    await prepare(theirs);
-    // Never swap the progress in the middle of a move.
-    while (!leaving && mine === round && !idle()) await new Promise((resolve) => { setTimeout(resolve, 200); });
-    if (leaving || mine !== round || blocked()) return 'idle';
-    if (text(theirs) === text(normalize(getSave()))) {
-      await setMeta(remote.rev, false);
-      return 'same';
-    }
-    let pick = 'remote';
-    if (meta.dirty) {
-      pick = await choose({ remote: theirs, savedAt: remote.savedAt });
-      if (!pick) {
-        held = true;
-        return 'later';
+  async function once() {
+    if (halted) return 'idle';
+    if (elsewhere) return 'elsewhere';
+    if (blocked()) return 'idle';
+    const bye = wantClose;
+    const news = dirty || (bye && open && now() - lastAt < ACTIVE_MS);
+    if (!news || (rev === null && !hasProgress(getSave()) && !getSave()?.currentRegion)) {
+      wantClose = false;
+      if (!dirty) { // a goodbye that never arrived is not worth another try
+        failures = 0;
+        setStatus('saved');
       }
-      await backup(pick === 'remote' ? 'local' : 'remote', pick === 'remote' ? getSave() : theirs);
+      return 'idle';
     }
-    if (pick === 'local') {
-      await setMeta(remote.rev, true);
-      return push();
+    wantClose = false;
+    const mark = changes;
+    try {
+      const res = await cloud.save(await packSave(getSave(), { ...session, no: mark, open: !bye }), rev);
+      if (res?.ok) {
+        rev = res.rev;
+        open = !bye;
+      } else if (res?.conflict) {
+        const remote = await readServer(cloud);
+        if (!remote) {
+          rev = null; // the account's save was taken away: this is the only one there is
+          dirty = true;
+          return 'again';
+        }
+        if (remote.session?.id !== session.id) {
+          elsewhere = true;
+          stopTimer();
+          setStatus('elsewhere');
+          onElsewhere(remote);
+          return 'elsewhere';
+        }
+        // Ours: it went through although the answer was lost.
+        rev = remote.rev;
+        open = remote.session.open === true;
+        if (remote.session.no !== mark) return 'again';
+      } else throw new Error('pokemon save: no answer');
+    } catch (err) {
+      wantClose = wantClose || bye;
+      return failed(err);
     }
-    let mark = null;
-    await apply(theirs, () => { mark = text(getSave()); });
-    await setMeta(remote.rev, mark !== null && text(getSave()) !== mark);
-    return 'loaded';
+    lastAt = now();
+    lastLook = lastAt;
+    failures = 0;
+    dirty = changes !== mark;
+    setStatus(dirty ? 'saving' : 'saved');
+    onSaved();
+    if (wantClose) return 'again';
+    if (dirty) {
+      if (bye || more) {
+        more = false;
+        return 'again';
+      }
+      schedule();
+    }
+    return 'saved';
   }
+
+  /** Sends what is not on the server yet; 'saved' = everything up to this call is there. `leaving`: the player goes away; another window may go on without being asked. */
+  function flush({ leaving = false } = {}) {
+    if (off) return Promise.resolve('off');
+    if (leaving) wantClose = true;
+    more = Boolean(running);
+    running ??= (async () => {
+      let res = 'again';
+      while (res === 'again') res = await once();
+      return res;
+    })().finally(() => {
+      running = null;
+    });
+    return running;
+  }
+  const onOnline = () => { if (dirty || failures) flush(); };
+  if (!off) globalThis.addEventListener?.('online', onOnline);
 
   return {
-    /** First look at the shared progress, and again for a save read anew from this device; the caller may stop waiting for it (offline). */
-    async start() {
-      if (off) return 'off';
-      round += 1;
-      meta = { rev: null, dirty: false };
-      baseline = '';
-      const opened = text(getSave());
-      const saved = await readMeta();
-      meta = saved ? { rev: saved.rev ?? null, dirty: saved.dirty === true } : { rev: null, dirty: hasProgress(getSave()) };
-      if (!meta.dirty) {
-        baseline = opened;
-        this.changed(); // played on while the note was read
-      }
-      return enqueue(pull);
+    /** The game stands on version `at` of the server (null = none yet); `unsent`: it is already further on. */
+    begin({ rev: at = null, unsent = false } = {}) {
+      rev = at;
+      elsewhere = false;
+      failures = 0;
+      dirty = unsent;
+      if (unsent) changes += 1;
+      open = false;
+      lastLook = now();
+      setStatus(unsent ? 'saving' : 'saved');
+      if (unsent && !off) sendIn(0);
     },
-    /** After each save on this device. Only the first change since the last match costs a comparison. */
     changed() {
-      if (off || meta.dirty || blocked() || !baseline || text(getSave()) === baseline) return;
-      meta = { ...meta, dirty: true };
-      writeMeta(meta);
+      changes += 1;
+      if (off || elsewhere) return;
+      dirty = true;
+      if (blocked()) return;
+      if (status === 'saved') setStatus('saving');
+      if (!failures || !timer) schedule(); // a retry that waits already takes this along
     },
-    flush: () => (off ? Promise.resolve('off') : enqueue(push)),
-    /** Coming back to the game: look for progress made elsewhere, at most once a minute. */
-    refresh() {
-      if (off || now() - lastPull < PULL_GAP_MS) return Promise.resolve('off');
-      return enqueue(pull);
+    flush,
+    /** The adventure of this window replaces version `at`, which another one saved. */
+    takeOver(at) {
+      rev = at;
+      elsewhere = false;
+      dirty = true;
+      changes += 1;
+      setStatus('saving');
+      return flush();
     },
-    /** Leaving: send what is left, take nothing in any more. */
+    /** The server's save when another window went on since (null = nothing new, or something here is not sent yet). At most once a minute. */
+    async news() {
+      if (off || elsewhere || dirty || running || blocked() || now() - lastLook < PULL_GAP_MS) return null;
+      lastLook = now();
+      const before = changes;
+      const remote = await readServer(cloud).catch(() => null);
+      return remote && remote.rev !== rev && remote.session?.id !== session.id && !dirty && !running && changes === before ? remote : null;
+    },
+    status: () => status,
+    refused: () => refused && status === 'offline',
+    /** `{ rev, dirty }`: what a game opened again on this page has to know. */
+    note: () => ({ rev, dirty }),
+    /** Nothing more is sent from here. Settles when what is on its way has arrived or failed. */
+    async halt() {
+      halted = true;
+      stopTimer();
+      globalThis.removeEventListener?.('online', onOnline);
+      await running;
+    },
+    /** Nobody went on with it after all: what is left is sent from here again. */
+    resume() {
+      if (!halted) return;
+      halted = false;
+      globalThis.addEventListener?.('online', onOnline);
+      if (dirty) flush();
+    },
+    /** The game is closed. What is left is still sent, with a few more tries. */
     close() {
-      leaving = true;
-      return this.flush();
+      ended = true;
+      return flush({ leaving: true }).then((res) => {
+        if (res !== 'offline') globalThis.removeEventListener?.('online', onOnline);
+        return res;
+      });
     },
   };
 }
