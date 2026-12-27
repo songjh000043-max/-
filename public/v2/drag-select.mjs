@@ -4,12 +4,13 @@
 const KINDS=[
  ['data-select',b=>'input[data-select="'+CSS.escape(b.dataset.select)+'"][data-id="'+CSS.escape(b.dataset.id)+'"]'],
  ['data-trash-check',b=>'input[data-trash-check="'+CSS.escape(b.dataset.trashCheck)+'"]'],
+ ['data-pick-deck',b=>'input[data-pick-deck="'+CSS.escape(b.dataset.pickDeck)+'"]'],
  ['data-draft-check',b=>'input[data-draft-check="'+CSS.escape(b.dataset.draftCheck)+'"]'],
  ['data-pdf-check',b=>'input[data-pdf-check="'+CSS.escape(b.dataset.pdfCheck)+'"]'],
  ['data-dup-id',b=>'input[data-dup-id="'+CSS.escape(b.dataset.dupId)+'"]'],
  ['data-linked-deck',b=>'input[data-linked-deck="'+CSS.escape(b.dataset.linkedDeck)+'"]']
 ];
-const OWN_LISTS='.work-target,.shelf-tree',LIVE=3; // the first LIVE kinds tell the app at once (it only repaints ticks and the bar); the others redraw their window, so they are told when the pointer is let go
+const OWN_LISTS='.work-target,.shelf-tree',LIVE=4; // the first LIVE kinds tell the app at once (it only repaints ticks and the bar); the others redraw their window, so they are told when the pointer is let go
 const ROWS='.decktile,.foldertile,.resultrow,.cardrow,label,li,article';
 // a press on these is their own, not the row's
 const OWN='input,select,textarea,.tile-more,.row-actions,.trash-actions,.deck-inline-input,.resultrow>[data-action="star"],[data-recent]';
@@ -24,14 +25,15 @@ function zoneOf(scroller,inDialog){
  for(const c of covers)if(c.top<=z.top+10&&c.bottom>z.top)z.top=c.bottom;return z}
 
 // rows: the list's rows in order · at: the pressed one · on: what the slide gives · was(i): the state a row has now · set(i,on) · flush(): once per frame in which rows changed
-export function slide({rows,at,on,e,was,set,flush}){
+// head: the slide was begun on this line just above rows[at] (a folder in 덱 고르기), which is no row itself: nothing happens while the pointer is on it, and going up from it leaves rows[at] out
+export function slide({rows,at,on,e,was,set,flush,head=null}){
  const scroller=scrollerOf(rows[at]),inDialog=!!rows[at].closest('dialog'),old=new Map(),sy=e.clientY;
  let x=e.clientX,y=sy,moved=false,lo=0,hi=-1,raf=0,last=performance.now(),rest=0;
  const top=i=>rows[i].getBoundingClientRect().top;
  const under=z=>{const Y=Math.max(z.top+1,Math.min(y,z.bottom-1));let a=0,b=rows.length-1,k=0;while(a<=b){const m=(a+b)>>1;if(top(m)<=Y){k=m;a=m+1}else b=m-1}
   while(k>0&&rows[k].getBoundingClientRect().left>x&&Math.abs(top(k-1)-top(k))<3)k--; // tiles stand side by side
   return k};
- const range=k=>{if(hi<lo&&k===at)return; /* still on the pressed row: that is a plain click */const a=Math.min(at,k),b=Math.max(at,k);if(a===lo&&b===hi)return;const put=(i,v)=>{if(!old.has(i))old.set(i,was(i));if(was(i)!==v)set(i,v)};
+ const range=k=>{let from=at;if(head){const r=head.getBoundingClientRect();if(hi<lo&&y>=r.top&&y<=r.bottom)return;if(y<r.top){if(!at)return;from=at-1}}else if(hi<lo&&k===at)return; /* still on the pressed row: that is a plain click */const a=Math.min(from,k),b=Math.max(from,k);if(a===lo&&b===hi)return;const put=(i,v)=>{if(!old.has(i))old.set(i,was(i));if(was(i)!==v)set(i,v)};
   for(let i=lo;i<=hi;i++)if(i<a||i>b)put(i,old.get(i));for(let i=a;i<=b;i++)if(hi<lo||i<lo||i>hi)put(i,on);lo=a;hi=b;flush?.()};
  const tick=t=>{raf=requestAnimationFrame(tick);const dt=Math.min(50,Math.max(0,t-last));last=t;if(!moved||!rows[at].isConnected)return;const z=zoneOf(scroller,inDialog),edge=Math.min(80,(z.bottom-z.top)*.2);
   let d=y<z.top+edge?y-(z.top+edge):y>z.bottom-edge?y-(z.bottom-edge):0;if(d<0&&y>=sy-4||d>0&&y<=sy+4)d=0; // a slide that begins at the edge scrolls only once it goes that way
@@ -44,11 +46,13 @@ export function slide({rows,at,on,e,was,set,flush}){
 
 export function bindDragSelect(root=document){
  let s=null,p=null,eatUntil=0;
- root.addEventListener('pointerdown',e=>{eatUntil=0;if(s||e.button!==0)return;let box=e.target,k=kindOf(box),row=false;
-  if(k<0&&e.pointerType==='mouse'){const t=e.target.closest?.('.decktile,.foldertile,.resultrow');box=t&&!e.target.closest(OWN)?t.querySelector('input[data-select],input[data-trash-check]'):null;k=box?kindOf(box):-1;row=k>=0}
+ root.addEventListener('pointerdown',e=>{eatUntil=0;if(s||e.button!==0)return;let box=e.target,k=kindOf(box),row=false,head=null,on=null;
+  const line=e.target.closest?.('.tp-folder'),tick=line&&!e.target.closest('.tp-fold')&&(e.pointerType==='mouse'||e.target.matches('input'))?line.querySelector('[data-pick-folder]:not(:disabled)'):null; // 덱 고르기: a folder's line begins the slide at the first deck below it
+  if(tick){box=[...root.querySelectorAll('input[data-pick-deck]:not(:disabled)')].find(b=>b.getClientRects().length&&line.compareDocumentPosition(b)&4)||null;k=box?kindOf(box):-1;if(k>=0){head=line;on=!tick.checked;row=e.target!==tick}}
+  if(k<0&&!tick&&e.pointerType==='mouse'){const t=e.target.closest?.('.decktile,.foldertile,.resultrow,.tp-deck');box=t&&!e.target.closest(OWN)?t.querySelector('input[data-select],input[data-trash-check],input[data-pick-deck]'):null;k=box?kindOf(box):-1;row=k>=0}
   if(k<0)return;if(row)e.preventDefault(); // no text gets marked under the slide
   const [attr,key]=KINDS[k],live=k<LIVE,boxes=[...root.querySelectorAll('input['+attr+']')].filter(b=>!b.disabled&&!b.closest(OWN_LISTS)&&b.getClientRects().length);
-  p={boxes,key,live};s=slide({rows:boxes.map(b=>b.closest(ROWS)||b.parentElement),at:boxes.indexOf(box),on:!box.checked,e,was:i=>boxes[i].checked,set:(i,on)=>{boxes[i].checked=on;if(live)boxes[i].dispatchEvent(new Event('change',{bubbles:true}))}})},true);
+  p={boxes,key,live};s=slide({rows:boxes.map(b=>b.closest(ROWS)||b.parentElement),at:boxes.indexOf(box),on:on??!box.checked,head,e,was:i=>boxes[i].checked,set:(i,on)=>{boxes[i].checked=on;if(live)boxes[i].dispatchEvent(new Event('change',{bubbles:true}))}})},true);
  addEventListener('pointermove',e=>{if(s?.pointer===e.pointerId)s.move(e)},{passive:true});
  const end=e=>{if(s?.pointer!==e.pointerId)return;const done=s.end(),was=p;s=p=null;if(!done)return;eatUntil=performance.now()+350;if(was.live)return;
   // A handler may redraw its window, so each box is found again by its key.
