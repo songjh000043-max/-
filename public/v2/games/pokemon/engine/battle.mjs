@@ -1720,6 +1720,7 @@ const CALLING = new Set(['metronome', 'copycat', 'sleep-talk', 'mirror-move', 'a
 const NATURE_POWER = { electric: 'thunderbolt', grassy: 'energy-ball', misty: 'moonblast', psychic: 'psychic' };
 const TERRAIN_TYPE = { electric: 'electric', grassy: 'grass', misty: 'fairy', psychic: 'psychic' };
 const LOCK_MOVES = new Set(['thrash', 'outrage', 'petal-dance', 'raging-fury', 'uproar', 'rollout', 'ice-ball']);
+const RAMPAGES = new Set(['thrash', 'outrage', 'petal-dance', 'raging-fury']);
 const ROLL_MOVES = new Set(['rollout', 'ice-ball']);
 const CRASH_MOVES = new Set(['jump-kick', 'high-jump-kick', 'axe-kick', 'supercell-slam']);
 const SCREEN_BREAKERS = new Set(['brick-break', 'raging-bull', 'psychic-fangs']);
@@ -1760,6 +1761,29 @@ function terrainGuards(db, battle, attSideName, move) {
 function lastResortReady(mon, side) {
   const others = (mon.moves || []).filter((m) => m.slug !== 'last-resort');
   return others.length > 0 && others.length < mon.moves.length && others.every((m) => side.volatile.usedMoves?.includes(m.slug));
+}
+
+/** Attacks that only work in a set situation: true when this is not it. */
+function noOccasion(db, battle, sideName, move) {
+  const side = getSide(battle, sideName);
+  const mon = getActive(battle, sideName);
+  const foeName = oppSideName(sideName);
+  const ts = turnState(battle);
+  const foeSlug = ts.choice?.[foeName];
+  const foeMove = getMoveData(db, foeSlug);
+  if (FIRST_TURN_MOVES.has(move.slug)) return (side.volatile.movedCount || 0) > 1;
+  switch (move.slug) {
+    case 'sucker-punch': case 'thunderclap':
+      return Boolean(ts.moved[foeName] || !foeMove || foeMove.category === 'status' || getSide(battle, foeName).volatile.recharge);
+    case 'upper-hand': return Boolean(ts.moved[foeName] || foeMove?.category === 'status' || !(movePriority(db, battle, foeName, foeSlug) > 0));
+    case 'poltergeist': return !getActive(battle, foeName).heldItem;
+    case 'spit-up': return !(side.volatile.stockpile > 0);
+    case 'fling': return !mon.heldItem || Boolean(multitype(mon));
+    case 'natural-gift': return !naturalGift(db, mon);
+    case 'snore': return mon.status !== 'slp';
+    case 'last-resort': return !lastResortReady(mon, side);
+    default: return false;
+  }
 }
 
 function interruptMove(side) {
@@ -2506,6 +2530,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events, callOpts = 
       if (attacker.hp <= cost || cost < 1) return fail('하지만 대타를 만들기에는 체력이 부족했다!');
       attacker.hp -= cost;
       attSide.volatile.substituteHp = cost;
+      Object.assign(attSide.volatile, { bound: 0, boundKo: null }); // the stand-in slips out of what squeezed it
       pushEvent(events, battle, { type: 'damage', side: attSideName, value: cost, hp: attacker.hp, maxHp: attacker.maxHp, text: `${monLabel(attacker, attSideName)}의 대타가 나타났다!` });
       return true;
     }
@@ -2721,7 +2746,9 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
   const side = getSide(battle, attSideName);
   const user = getActive(battle, attSideName);
   const { recharge, hitsMade } = side.volatile;
+  const rampage = !callOpts.called && RAMPAGES.has(side.volatile.lockedMove) ? side.volatile.lockedTurns : 0;
   runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts);
+  if (rampage) endRampage(db, battle, attSideName, rampage, side.volatile.hitsMade === hitsMade, events);
   if (!callOpts.called) {
     const seen = events.slice(from);
     side.volatile.lastFailed = keptStill(seen, recharge) || (!recharge && seen.some((e) => e.type !== 'switch' && MOVE_FAILED.test(e.text || '')));
@@ -2735,6 +2762,21 @@ function executeMove(db, battle, attSideName, moveSlug, moveSlot, events, callOp
   } else if (moveSlug === 'steel-beam') {
     dealDamageWithSurvival(battle, attSideName, Math.ceil(half), events, { ignoreSash: true, text: `${U} 기술의 반동으로 체력을 잃었다!` });
   }
+}
+
+/**
+ * A rampage of `left` more turns has had one of them. On its last turn the user is worn out and confused, whatever came of the move;
+ * a turn before that in which nothing was hit breaks it off without a price. Falling asleep calms the user.
+ */
+function endRampage(db, battle, sideName, left, missed, events) {
+  const mon = getActive(battle, sideName);
+  const v = getSide(battle, sideName).volatile;
+  if (left > 1 && !missed) return;
+  v.lockedMove = null;
+  v.lockedTurns = 0;
+  if (left > 1 || !(mon?.hp > 0) || mon.status === 'slp' || v.confusion > 0 || mon.ability === 'own-tempo' || fieldPrevents(db, battle, sideName, 'confusion')) return;
+  v.confusion = 2 + Math.floor(Math.random() * 4);
+  pushEvent(events, battle, { type: 'status', side: sideName, value: 'confusion', text: `${withJosa(monLabel(mon, sideName), '은', '는')} 지쳐서 혼란에 빠졌다!` });
 }
 
 function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) {
@@ -2978,7 +3020,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
   if (!called && !CALLING.has(move.slug)) battle.lastMoveUsed = move.slug;
 
   // Protean: once each time it comes in, the user takes the type of the move it is about to use.
-  if (attacker.ability === 'protean' && !attSide.volatile.protean && !callOpts.reflected && move.slug !== 'struggle' && !CALLING.has(move.slug) && !FUTURE_MOVES.has(move.slug)) {
+  if (attacker.ability === 'protean' && !attSide.volatile.protean && !callOpts.reflected && move.slug !== 'struggle' && !CALLING.has(move.slug) && !FUTURE_MOVES.has(move.slug) && !noOccasion(db, battle, attSideName, move)) {
     const type = resolveMoveType(battle, move, db, attSideName);
     if (db.rules.typesKo[type] && monTypes(db, battle, attSideName).join() !== type) {
       attSide.volatile.protean = true;
@@ -3294,7 +3336,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
   if (spark) attSide.volatile.charged = false;
   if (SELF_KO_MOVES.has(move.slug)) selfKnockOut(battle, attSideName, events);
 
-  // Thrash / Outrage lock: 2–3 turns, then the user becomes confused.
+  // Thrash / Outrage lock: 2–3 turns (`endRampage` has what follows).
   if (LOCK_MOVES.has(move.slug) && attacker.hp > 0 && !called) {
     const rolling = ROLL_MOVES.has(move.slug);
     const missed = hitBefore === attSide.volatile.hitsMade;
@@ -3314,15 +3356,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
       attSide.volatile.lockedMove = null;
       attSide.volatile.lockedTurns = 0;
       attSide.volatile.rollout = 0;
-      if (rolling) return;
-      if (move.slug === 'uproar') {
-        pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 얌전해졌다!` });
-        return;
-      }
-      if (attSide.volatile.confusion <= 0 && attacker.ability !== 'own-tempo' && !fieldPrevents(db, battle, attSideName, 'confusion')) {
-        attSide.volatile.confusion = 2 + Math.floor(Math.random() * 4);
-        pushEvent(events, battle, { type: 'status', side: attSideName, value: 'confusion', text: `${A} 지쳐서 혼란에 빠졌다!` });
-      }
+      if (move.slug === 'uproar') pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 얌전해졌다!` });
     }
   }
 }
@@ -3372,35 +3406,19 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
   const flags = move.flags || [];
   const fail = (text = '하지만 실패했다!') => pushEvent(events, battle, { type: 'text', side: attSideName, text });
 
-  // Moves that only work in a set situation
-  if (FIRST_TURN_MOVES.has(move.slug) && (attSide.volatile.movedCount || 0) > 1) return fail();
-  if (move.slug === 'sucker-punch' || move.slug === 'thunderclap') {
-    const foeChoice = getMoveData(db, ts.choice?.[defSideName]);
-    if (ts.moved[defSideName] || !foeChoice || foeChoice.category === 'status' || defSide.volatile.recharge) return fail();
-  }
-  if (move.slug === 'upper-hand') {
-    const foeChoice = ts.choice?.[defSideName];
-    if (ts.moved[defSideName] || getMoveData(db, foeChoice)?.category === 'status' || !(movePriority(db, battle, defSideName, foeChoice) > 0)) return fail();
-  }
+  if (noOccasion(db, battle, attSideName, move)) return fail();
   if (move.slug === 'poltergeist') {
-    if (!defender.heldItem) return fail();
     pushEvent(events, battle, { type: 'text', side: defSideName, text: `${monLabel(defender, defSideName)}의 ${withJosa(db.items?.[defender.heldItem]?.nameKo || '도구', '이', '가')} 떠올라 덮쳐든다!` });
   }
   if (move.slug === 'dream-eater' && defender.status !== 'slp') {
     return pushEvent(events, battle, { type: 'text', side: defSideName, text: `${monLabel(defender, defSideName)}에게는 효과가 없는 것 같다…` });
   }
-  if ((move.slug === 'spit-up') && !(attSide.volatile.stockpile > 0)) return fail();
-  if (move.slug === 'fling' && (!attacker.heldItem || multitype(attacker))) return fail();
   if (move.slug === 'natural-gift') {
-    const gift = naturalGift(db, attacker);
-    if (!gift) return fail();
-    move = { ...move, ...gift };
+    move = { ...move, ...naturalGift(db, attacker) };
     rememberItem(attacker, attSideName);
     consumeHeldItem(attacker, battle);
   }
   if (move.slug === 'twineedle') move = { ...move, secondaries: [...move.secondaries, ...move.secondaries] };
-  if (move.slug === 'snore' && attacker.status !== 'slp') return fail();
-  if (move.slug === 'last-resort' && !lastResortReady(attacker, attSide)) return fail();
 
   const type = resolveMoveType(battle, move, db, attSideName);
   if (type !== move.type) move = { ...move, type };
@@ -4430,6 +4448,10 @@ function runEndOfTurn(db, battle, events) {
   });
   each((mon, sideName, v, L) => {
     if (!(v.bound > 0)) return;
+    if (!(getActive(battle, oppSideName(sideName))?.hp > 0)) { // the one that held it is down
+      Object.assign(v, { bound: 0, boundKo: null });
+      return;
+    }
     v.bound -= 1;
     if (v.bound > 0) hurt(mon, sideName, 8, `${L} ${v.boundKo || '조이기'}의 피해를 입었다!`);
     else {

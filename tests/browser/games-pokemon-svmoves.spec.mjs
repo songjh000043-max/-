@@ -665,6 +665,49 @@ test('잠듦은 1~3턴을 온전히 자고, 맹독은 1/16부터 늘며 교체�
   expect(Math.round(((hp - f.a.hp) * 16) / f.a.maxHp)).toBe(1);
 });
 
+test('날뛰던 기술은 마지막 턴이면 막혀도 혼란에 빠지고, 그 전에 빗나가면 혼란 없이 끝난다', () => {
+  const second = (left, foe, setup = () => {}) => {
+    const f = fight(['outrage', 'splash'], [foe]);
+    Object.assign(f.p.volatile, { lockedMove: 'outrage', lockedTurns: left });
+    f.d.stats.spe = 400;
+    setup(f);
+    f.move(0);
+    return [f.p.volatile.confusion > 0, f.p.volatile.lockedMove];
+  };
+  expect(second(1, 'splash')).toEqual([true, null]);
+  expect(second(1, 'protect')).toEqual([true, null]);
+  expect(second(2, 'protect')).toEqual([false, null]);
+  expect(second(2, 'splash')).toEqual([false, 'outrage']);
+  const fairy = (f) => { f.e.volatile.typeOverride = ['fairy']; };
+  expect([second(1, 'splash', fairy), second(2, 'splash', fairy)]).toEqual([[true, null], [false, null]]);
+  expect(second(1, 'splash', (f) => { f.a.ability = 'own-tempo'; })).toEqual([false, null]);
+});
+
+test('변환자재는 쓸 수 없는 때의 기술로는 타입이 바뀌지 않는다', () => {
+  const type = (slug, setup = () => {}) => {
+    const f = fight([slug], ['splash']);
+    f.a.ability = 'protean';
+    setup(f);
+    f.move(0);
+    return f.p.volatile.typeOverride?.[0] ?? null;
+  };
+  expect(['fling', 'sucker-punch', 'snore', 'natural-gift', 'last-resort'].map((slug) => type(slug))).toEqual([null, null, null, null, null]);
+  expect(type('fling', (f) => { f.a.heldItem = 'iron-ball'; })).toBe('dark');
+  expect(type('bite')).toBe('dark');
+});
+
+test('대타출동을 쓰면 조이기에서 풀려나고, 조이던 상대가 쓰러진 턴에는 피해가 없다', () => {
+  const f = fight(['substitute', 'splash'], ['splash']);
+  Object.assign(f.p.volatile, { bound: 4, boundKo: '바다회오리' });
+  f.move(0);
+  expect([f.p.volatile.bound, f.a.hp]).toEqual([0, f.a.maxHp - Math.floor(f.a.maxHp / 4)]);
+  const g = fight(['tackle'], ['splash'], { trainer: true, foes: [make('390', ['splash'])] });
+  Object.assign(g.p.volatile, { bound: 4, boundKo: '바다회오리' });
+  g.d.hp = 1;
+  g.move(0);
+  expect([g.d.hp, g.a.hp, g.p.volatile.bound]).toEqual([0, g.a.maxHp, 0]);
+});
+
 test('묶은 상대가 물러나거나 쓰러지면 조이기와 도망 금지가 풀린다', () => {
   for (const hold of [{ bound: 5, boundKo: '김밥말이' }, { cantEscape: true }]) {
     const f = fight(['tackle'], ['splash'], { bench: true, trainer: true, foes: [make('143', ['splash'])] });
