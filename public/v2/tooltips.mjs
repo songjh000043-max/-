@@ -106,9 +106,10 @@ function show(el, text) {
 export function bindTooltips(root = document) {
   root.addEventListener('pointerover', (e) => {
     if (e.pointerType === 'touch') return;
+    if (e.buttons) { if (over) hide(); return; } // something is being dragged: no names along the way
     const el = e.target.closest?.(TARGET);
     if (el === over && el) return;
-    hide();
+    if (over) hide();
     if (!el || el.closest('.row-actions')) return; // the row tray names its own icons (drag.mjs)
     const shown = words(el.textContent || ''), title = el.getAttribute('title');
     if (!shown && !el.closest('.game-host')) {

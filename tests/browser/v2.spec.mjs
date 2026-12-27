@@ -2019,6 +2019,16 @@ test('dragging my decks on 홈 reorders them even with 공유 드라이브 decks
  await page.mouse.move(h.x+h.width/2,h.y+h.height/2);await page.mouse.down();await page.mouse.move(z.x+z.width/2,z.y+2,{steps:15});await page.mouse.up();
  await expect(mine).toHaveText(['Order C','Order A','Order B']);await expect(page.locator('#toast')).not.toContainText('잘못된 순서');await navTo(page,'shared');await expect(page.locator('.shared-section .decktile h3')).toHaveText(['Shared S']);expect(errors).toEqual([]);
 });
+test('덱 끌기: letting go keeps the rows on the page (nothing is drawn again), the order is saved, and a drop outside the list puts them back (2026-12-27 렉)',async({page})=>{
+ await page.setViewportSize({width:1280,height:900});await open(page);await seedState(page,{decks:['A','B','C','D'].map(x=>plainDeck('d'+x,'순서 '+x)),cards:['A','B','C','D'].map(x=>plainCard('c'+x,'d'+x,'Q'+x))});
+ const mine=page.locator('.decktile:not([data-recent]) h3'),bars=page.locator('.decktile:not([data-recent]) .progress-track'),at=async i=>{const b=await bars.nth(i).boundingBox();return[b.x+b.width/2,b.y+b.height/2]};await expect(mine).toHaveText(['순서 A','순서 B','순서 C','순서 D']);
+ await page.evaluate(()=>{for(const t of document.querySelectorAll('.decktile'))t.dataset.kept='1'});const kept=page.locator('.decktile[data-kept]');
+ let [x,y]=await at(3),[X,Y]=await at(0);await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(X,Y-6,{steps:12});await expect(page.locator('.drag-ghost')).toHaveCount(1);await page.mouse.up();
+ await expect(mine).toHaveText(['순서 D','순서 A','순서 B','순서 C']);await expect(page.locator('.drag-ghost,.drag-placeholder')).toHaveCount(0);await page.waitForTimeout(500);await expect(kept).toHaveCount(4);
+ [x,y]=await at(0);[X,Y]=await at(2);await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(X,Y+6,{steps:12});await page.waitForTimeout(250);await page.mouse.move(X,880,{steps:4});await page.mouse.up();
+ await expect(mine).toHaveText(['순서 D','순서 A','순서 B','순서 C']);await expect(page.locator('.drag-ghost,.drag-placeholder')).toHaveCount(0);
+ await page.reload();await expect(mine).toHaveText(['순서 D','순서 A','순서 B','순서 C'],{timeout:15000});
+});
 test('검사 수치 folds and unfolds with a height glide, and the choice is remembered',async({page})=>{
  await open(page);const state={schema:2,folders:[],decks:[{id:'d1',name:'Labs',folderId:null,color:'none',description:''}],cards:[{id:'c1',deckId:'d1',type:'mcq',front:'Q labs',back:'',options:['a','b'],correctIndices:[0],labs:'Na 135 mEq/L\nK 4.1 mEq/L'}],ratings:{},events:[],trash:[],media:{},settings:{}};
  await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
