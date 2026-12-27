@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { createCloudSync } from '../../public/v2/games/pokemon/engine/cloud.mjs';
-import { createEmptySave, loadSave, normalizeSave, readSaveNote, readSavedRegion, resetAllGameSave, saveState, writeSaveNote } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { createEmptySave, loadSave, normalizeRegionState, normalizeSave, readSaveNote, readSavedRegion, resetAllGameSave, saveState, writeSaveNote } from '../../public/v2/games/pokemon/engine/state.mjs';
 
 function server() {
   const s = { doc: null, saves: 0, online: true };
@@ -23,7 +23,7 @@ function device(api, pick = () => { throw new Error('묻지 않아야 함'); }) 
     d.save = normalizeSave(d.save);
     d.sync = createCloudSync({
       cloud: api, getSave: () => d.save, normalize: normalizeSave, readMeta: async () => d.meta, writeMeta: async (m) => { d.meta = { ...m }; },
-      blocked: () => d.dev, idle: () => true, apply: async (next) => { d.save = next; }, now: () => d.time,
+      blocked: () => d.dev, settled: () => !d.settling, idle: () => true, apply: async (next) => { d.save = next; }, now: () => d.time,
       choose: async () => { d.asked += 1; return pick(); }, backup: async (which, save) => { d.backups.push([which, save.regions.sinnoh.money]); },
     });
     return d.sync.start();
@@ -130,6 +130,27 @@ test('모든 모험을 처음으로 되돌린 뒤에도 새 진행이 올라간�
   expect(await a.sync.flush()).toBe('saved');
   expect(s.saves).toBe(2);
   expect(JSON.parse(s.doc.data).save.regions.sinnoh.money).toBe(777);
+});
+
+test('배틀이 끝나고 정산되기 전에는 올리지 않고, 정산되면 올린다', async () => {
+  const { s, api } = server();
+  const a = device(api);
+  await a.reopen();
+  a.play(100);
+  await a.sync.flush();
+  a.settling = true;
+  a.play(180); // the prize is in, the trainer still waits on the road
+  expect(await a.sync.flush()).toBe('idle');
+  expect(JSON.parse(s.doc.data).save.regions.sinnoh.money).toBe(100);
+  a.settling = false;
+  expect(await a.sync.flush()).toBe('saved');
+  expect(JSON.parse(s.doc.data).save.regions.sinnoh.money).toBe(180);
+});
+
+test('대회 배틀이 끝난 채 정산 없이 남은 저장은 풀숲 조사로 이어진다', () => {
+  const run = { leadUid: 'm1', npcs: Array.from({ length: 5 }, (_, id) => ({ id, score: 1, species: '10' })), balls: 9, phase: 'battle' };
+  const phase = (activeBattle) => normalizeRegionState({ started: true, activeBattle, bugContest: { run } }, 'johto').bugContest.run.phase;
+  expect([phase(null), phase({ kind: 'wild' })]).toEqual(['walk', 'battle']);
 });
 
 test('화면: 다른 기기의 진행으로 열리고, 따로 진행했으면 고르는 창이 뜬다', async ({ page }) => {

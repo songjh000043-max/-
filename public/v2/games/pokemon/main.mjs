@@ -309,6 +309,8 @@ export async function mount(host, api) {
   let busy = false;
   let loadingRegion = false; // the files of another region are being read (`busy` as well)
   let paused = false;
+  /** A battle is decided and its scene plays: the catch, the prize and the levels are in, the story is not. Nothing is saved or shared until both are. */
+  let settling = false;
   let speedRunning = false;
   let pendingSpeedBudget = 0;
   let speedTimer = null;
@@ -495,6 +497,7 @@ export async function mount(host, api) {
       throw err;
     }),
     blocked: () => save.devMode === true || Boolean(save.devBackup),
+    settled: () => !settling,
     idle: () => !viewReady || (!busy && !speedRunning && (!modalOpen || !save.currentRegion)),
     apply: async (next) => {
       const speed = save.speedMode === true;
@@ -591,6 +594,7 @@ export async function mount(host, api) {
 
   /** Saves the game (`writeSave`: it never rejects). */
   function persist() {
+    if (settling) return Promise.resolve(null); // goes along with the save of the settled battle (`persistSettled`)
     // Dev mode: every item stays at 999 no matter what was just used, given or sold.
     if (devOn()) refillDevBag(db, getRegionState());
     else noteBagOrder(getRegionState());
@@ -601,6 +605,14 @@ export async function mount(host, api) {
     const cleared = clearedCount();
     if (cleared > sharedCleared) saved.then(() => cloud.flush());
     sharedCleared = cleared;
+    return saved;
+  }
+
+  /** The battle and everything that follows from it are in the save. A game out of sight could not share it before, so it does now. */
+  async function persistSettled() {
+    settling = false;
+    const saved = await persist();
+    if (document.hidden || paused || disposed) cloud.flush();
     return saved;
   }
 
@@ -2601,7 +2613,7 @@ export async function mount(host, api) {
     if (settled) showUnlockedToasts(settled);
     tickDaycare(rs, battle.turn || 1);
     tickFeatures(battle.turn || 1);
-    await persist();
+    await persistSettled();
     updateHeader();
     busy = false;
     processPostBattleQueue(() => {
@@ -2621,7 +2633,7 @@ export async function mount(host, api) {
     showRoadFinds(adv);
     tickDaycare(rs, turns);
     tickFeatures(turns);
-    await persist();
+    await persistSettled();
     updateHeader();
     busy = false;
     processPostBattleQueue(() => {
@@ -2942,6 +2954,7 @@ export async function mount(host, api) {
         sayInBattle(res.events[0].text);
         return;
       }
+      if (res.outcome) settling = true;
 
       if (!invalid && res.turnCost > 0) {
         const spent = api?.points?.spend?.(res.turnCost, '포켓몬 배틀 턴');
@@ -2979,7 +2992,7 @@ export async function mount(host, api) {
         battleSubView = 'root';
         tickDaycare(rs, battle.turn || 1);
         tickFeatures(battle.turn || 1);
-        await persist();
+        await persistSettled();
         busy = false;
         renderCurrentView();
         return;
@@ -2996,13 +3009,13 @@ export async function mount(host, api) {
         if (wo.goesOn) {
           // The first rival battle: the rival speaks and the story goes on.
           pushDevHistory('배틀');
-          await persist();
+          await persistSettled();
           busy = false;
           processPostBattleQueue(() => renderCurrentView());
           return;
         }
         rushedTo(wo, wo.paidKo);
-        await persist();
+        await persistSettled();
         busy = false;
         processPostBattleQueue(() => renderCurrentView());
         return;
@@ -3018,6 +3031,8 @@ export async function mount(host, api) {
       console.error('pokemon battle error', err);
       toast('배틀에서 문제가 생겼어요. 다시 해 봐요.');
       renderControlsForCurrent('battle');
+    } finally {
+      settling = false;
     }
   }
 
@@ -3494,8 +3509,9 @@ export async function mount(host, api) {
         world: world(),
         maxTurns: Math.max(SPEED_MAX_TURNS, budget),
         onTurn: async (battle, res) => {
+          settling = Boolean(res.outcome); // also for a battle nobody watches: the run settles it after this
           if (battle !== watched || disposed || paused) return;
-          saveBehind(); // the point is spent: what it bought is kept, whatever happens to this screen
+          if (!settling) saveBehind(); // the point is spent: what it bought is kept, whatever happens to this screen
           updateHeader();
           renderControlsForCurrent('battle');
           const seen = await stageUI.playBattleEvents(db, toViewBattle(battle), res.events || [], { onText: (t) => { lastBattleText = t; } });
@@ -3513,7 +3529,7 @@ export async function mount(host, api) {
     }
     if (result) tellSpeedRun(result);
     try {
-      await persist();
+      await persistSettled();
     } finally {
       speedRunning = false;
       busy = false;

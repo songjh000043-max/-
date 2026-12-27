@@ -454,6 +454,8 @@ function mergeRegionState(regionId, raw) {
   merged.leagueRun = normalizeLeagueRun(raw.leagueRun, region);
   merged.seeker = normalizeSeeker(raw.seeker);
   for (const [key, normalize] of Object.entries(OWN_PARTS)) if (raw[key] !== undefined) merged[key] = normalize(raw[key]);
+  // Saved between the end of a contest battle and what follows from it (before release 473): on with the search.
+  if (!merged.activeBattle && merged.bugContest?.run?.phase === 'battle') merged.bugContest.run.phase = 'walk';
   merged.dowsing = typeof raw.dowsing === 'string' && raw.dowsing ? raw.dowsing : null;
   migrationOf(regionId)?.migrate(merged, raw);
   if (merged.expShareOff !== true) delete merged.expShareOff;

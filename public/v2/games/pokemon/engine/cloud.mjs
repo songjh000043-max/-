@@ -35,8 +35,9 @@ export const hasProgress = (save) => Object.values(save?.regions || {}).some((rs
  * `meta` = `{ rev, dirty }` kept on this device: the shared version it last matched, and whether it moved on since.
  * `apply(save)` puts the shared progress on this device; `choose({ remote, savedAt })` → `'local' | 'remote' | null`
  * (null = later) is only asked when both devices moved on separately; `backup(which, save)` keeps the other one.
+ * `settled()` = false while the save is half way through a battle's end: it is not sent then.
  */
-export function createCloudSync({ cloud, getSave, normalize, readMeta, writeMeta, blocked, idle, apply, choose, backup, now = Date.now }) {
+export function createCloudSync({ cloud, getSave, normalize, readMeta, writeMeta, blocked, settled = () => true, idle, apply, choose, backup, now = Date.now }) {
   const off = !cloud?.load || !cloud?.save;
   let meta = { rev: null, dirty: false };
   let baseline = '';
@@ -57,7 +58,7 @@ export function createCloudSync({ cloud, getSave, normalize, readMeta, writeMeta
   };
 
   async function push() {
-    if (held || !meta.dirty || blocked() || !hasProgress(getSave())) return 'idle';
+    if (held || !meta.dirty || blocked() || !settled() || !hasProgress(getSave())) return 'idle';
     const sent = sharedPart(getSave());
     const res = await cloud.save(JSON.stringify({ format: CLOUD_FORMAT, save: sent }), meta.rev);
     if (res?.ok) {
