@@ -251,11 +251,8 @@ export function createUndergroundFeature(ctx) {
       timer = 0;
       return ctx.persist();
     };
-    /** Hits come fast: one save after the last of them. */
-    const saveSoon = () => {
-      clearTimeout(timer);
-      timer = setTimeout(save, SAVE_DELAY);
-    };
+    /** Hits come fast: they share one save, and going on hitting never puts it off. */
+    const saveSoon = () => { timer ||= setTimeout(save, SAVE_DELAY); };
     const flush = () => { if (timer) save(); };
 
     const tabBar = el('div', { className: 'pk-tabs', role: 'tablist' });
@@ -353,7 +350,8 @@ export function createUndergroundFeature(ctx) {
 
       /** The first blow pays for the whole wall. */
       async function hit(c) {
-        if (!wall.crack && ctx.priceOf('field')) {
+        const first = !wall.crack;
+        if (first && ctx.priceOf('field')) {
           const paid = await ctx.payFor({ cost: ctx.priceOf('field'), reasonKo: '포켓몬 지하통로 채굴', whatKo: '이 벽을 파려면' });
           if (!paid) return;
           if (!paid.ok) {
@@ -381,7 +379,7 @@ export function createUndergroundFeature(ctx) {
           ctx.updateHeader();
         }
         if (res.state === 'digging') {
-          if (res.found.length) save();
+          if (first || res.found.length) save(); // the point is spent: the wall it bought is kept at once
           else saveSoon();
           return;
         }

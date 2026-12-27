@@ -1,5 +1,6 @@
 /** 장막게임코너: 찌리리공 뒤집기(하트골드·소울실버의 규칙), 코인케이스, 경품 교환과 창. */
 import { test, expect } from '@playwright/test';
+import { isDeepStrictEqual } from 'node:util';
 import { existsSync, readFileSync } from 'node:fs';
 import * as G from '../../public/v2/games/pokemon/engine/game_corner.mjs';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
@@ -33,26 +34,29 @@ const CONFIGS = [
 ];
 
 test('판 80가지가 원작 표와 같고, 만든 판마다 장수·줄 합·찌리리공 수·공짜 배수 제한이 맞다', () => {
+  const bad = []; // one look at all 4,800 boards
   expect(G.BOARDS.map((b) => b.map((n) => n.toString(16)).join(''))).toEqual(CONFIGS.flatMap((l) => l.split(' ')));
   for (let board = 0; board < 80; board += 1) {
     const [voltorbs, twos, threes, perLine, inAll] = G.BOARDS[board];
     for (let n = 0; n < 60; n += 1) {
       const cards = G.makeBoard(board);
-      expect(cards).toMatch(/^[0-3]{25}$/);
-      expect([count(cards, 0), count(cards, 2), count(cards, 3)], `${board}`).toEqual([voltorbs, twos, threes]);
+      const sure = (ok, what) => { if (!ok) bad.push(`판 ${board} ${cards}: ${what}`); };
+      sure(/^[0-3]{25}$/.test(cards), '카드 25장');
+      sure([count(cards, 0), count(cards, 2), count(cards, 3)].join() === [voltorbs, twos, threes].join(), '장수');
       const grid = Array.from({ length: 5 }, (_, r) => [...cards.slice(r * 5, r * 5 + 5)].map(Number));
       const turned = grid.map((_, c) => grid.map((row) => row[c]));
       const { rows, cols } = G.lineCounts(cards);
       for (const [lines, got] of [[grid, rows], [turned, cols]]) {
-        expect(got).toEqual(lines.map((l) => [l.reduce((a, b) => a + b), l.filter((v) => !v).length]));
+        sure(isDeepStrictEqual(got, lines.map((l) => [l.reduce((a, b) => a + b), l.filter((v) => !v).length])), '줄 합');
       }
       // Free = a 2 or 3 whose row or column holds no Voltorb.
       const free = grid.map((row, r) => row.map((v, c) => (v > 1 && (!rows[r][1] || !cols[c][1]) ? 1 : 0)));
       const sums = [...free, ...free.map((_, c) => free.map((row) => row[c]))].map((l) => l.reduce((a, b) => a + b));
-      expect(Math.max(...sums), `${board} ${cards}`).toBeLessThan(perLine);
-      expect(free.flat().reduce((a, b) => a + b), `${board} ${cards}`).toBeLessThan(inAll);
+      sure(Math.max(...sums) < perLine, '한 줄의 공짜 배수');
+      sure(free.flat().reduce((a, b) => a + b) < inAll, '모두 합친 공짜 배수');
     }
   }
+  expect(bad).toEqual([]);
 });
 
 test('공짜 배수가 많은 판은 버리고, 천 번 만에도 안 되면 마지막 판을 쓴다', () => {

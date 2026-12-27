@@ -135,10 +135,14 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
   const notice = (text, bad = false) => (detail.isOpen ? detail.notice(text, bad) : panelNotice(text, bad));
 
   function choose(mon, { swap = false } = {}) {
+    // The button pressed goes away with its menu: on to what opened it, or to what comes next.
+    const next = !desk.contains(document.activeElement) ? ''
+      : healing ? '[data-pk-party-heal]' : mon && !swap ? '.pk-ptp-cmd:not(:disabled)' : `[data-pk-idx="${party.indexOf(picked)}"]`;
     picked = mon;
     swapping = Boolean(mon) && swap;
     healing = false;
     paint();
+    if (next) (desk.querySelector(next) || board.querySelector(next))?.focus({ preventScroll: true });
   }
 
   /** The traded slots come back in from their own side of the screen, as in the original. */
@@ -214,7 +218,9 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
   // --- quick heal (9세대의 자동 회복) ------------------------------------------
 
   const all = () => party.map((_, i) => i);
-  const usesKo = (uses) => uses.map(({ slug, qty }) => `${getItem(db, slug)?.nameKo || slug} ${qty}개`).join(', ');
+  /** Two kinds by name; of more the number, so that seven kinds still fit the message window of a phone. */
+  const usesKo = (uses, max = 2) => uses.slice(0, uses.length > max ? max : undefined).map(({ slug, qty }) => `${getItem(db, slug)?.nameKo || slug} ${qty}개`).join(', ')
+    + (uses.length > max ? ` 등 모두 ${uses.reduce((n, u) => n + u.qty, 0)}개` : '');
   const inBattle = () => Boolean(regionState.activeBattle && !regionState.activeBattle.outcome);
 
   function heal(idxs) {
@@ -239,7 +245,7 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
       tone: 'mint',
       cls: 'pk-ptx-heal',
       disabled: !plan.steps.length,
-      title: plan.steps.length ? `${usesKo(plan.uses)} 사용` : null,
+      title: plan.steps.length ? `${usesKo(plan.uses, 9)} 사용` : null,
       dataset: { pkPartyHeal: picked ? 'one' : 'all' },
       onClick: () => {
         if (picked) heal(idxs);

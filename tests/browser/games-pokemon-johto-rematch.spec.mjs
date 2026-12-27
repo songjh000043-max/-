@@ -10,7 +10,7 @@ import { johtoLeadersCleared, normalizeJohto } from '../../public/v2/games/pokem
 import { runSpeedMode, speedHoldReason } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
-import { dailyBossOptions } from '../../public/v2/games/pokemon/engine/trainers.mjs';
+import { dailyBoss, dailyBossOptions } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { expectNoOverflow, gameData, openGame, patchState, readState } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((name) => [name, gameData(name)]));
@@ -60,8 +60,8 @@ test('도장: 챔피언·전화번호가 있어야 하고, 이기면 그날은 �
   expect(block(save(), 'roark')).not.toBe('');
   const rs = save();
   expect([block(rs, first), block(rs, second)]).toEqual(['', '']);
-  const opts = G.dojoOptions(db, rs, first);
-  expect([opts.stageId, opts.kind, opts.special]).toEqual([null, 'boss', { kind: 'battleground', dojo: true, trainerId: first, softLoss: true }]);
+  const opts = G.dojoOptions(db, rs, first, NOON);
+  expect([opts.stageId, opts.kind, opts.special]).toEqual([null, 'boss', { kind: 'battleground', dojo: true, trainerId: first, softLoss: true, at: NOON }]);
   const before = rs.money;
   const battle = play(rs, opts);
   expect(battle.outcome).toBe('win');
@@ -75,6 +75,24 @@ test('도장: 챔피언·전화번호가 있어야 하고, 이기면 그날은 �
   // The same after a reload.
   const again = normalizeRegionState(JSON.parse(JSON.stringify(rs)), 'johto');
   expect(again.rematch).toEqual(rs.rematch);
+});
+
+test('하루 한 번 재대결: 자정 전에 시작해 자정을 넘겨 이기면 전날의 승리다', () => {
+  const [first] = LEADERS;
+  const rs = save();
+  const late = NOON + DAY / 2 - 120000; // 23:58
+  const battle = play(rs, G.dojoOptions(db, rs, first, late));
+  G.finishDojo(db, rs, battle, 'win', late + 300000);
+  expect([late, late + 300000].map((now) => G.dojoBlock(db, rs, first, { now }))).toEqual(['오늘은 이미 이겼어요', '']);
+
+  const red = db.story.stages.find((s) => s.boss?.again === 'daily');
+  const boss = save({ stageId: red.id, completedStages: [...rs.completedStages, red.id] });
+  const yesterday = Date.now() - DAY;
+  const meet = (at) => story.settleBattleWin(db, boss, { ...dailyBossOptions({ stage: red, trainer: red.boss }, at), outcome: 'win' }, { world: db.world });
+  meet(yesterday);
+  expect([dailyBoss(db, boss, yesterday).ready, dailyBoss(db, boss).ready]).toEqual([false, true]);
+  meet(Date.now());
+  expect(dailyBoss(db, boss).ready).toBe(false);
 });
 
 test('도장: 져도 돈이 줄지 않고 모두 회복하며, 여덟 명을 이기면 조건이 참이 된다', () => {

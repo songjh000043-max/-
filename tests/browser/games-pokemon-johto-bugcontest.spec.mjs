@@ -354,11 +354,19 @@ test('그만두기와 두 마리 고르기, 스피드 모드 막기', async ({ p
   joinContest(db, cfg, rs);
   rs.bugContest.run.caught = createMon(db, '13', 9);
   rs.bugContest.run.fresh = createMon(db, '123', 14);
+  rs.bag['vs-seeker'] = 1;
   await openJohto(page, rs);
   await expect(page.locator('[data-pk-contest="search"]')).toHaveCount(0);
   await page.locator('[data-pk-contest="swap"]').click();
   await expect(page.locator('[data-pk-contest="search"]')).toBeVisible();
   expect((await region(page)).bugContest.run.caught.key).toBe('123');
+  // The Vs. Seeker finds nobody while the contest is on: a loss there would carry the player off to a Center.
+  await page.evaluate(() => window.__pkDebug.openMenu('bag'));
+  await page.locator('[data-pk-bag-tab="key"]').click();
+  await page.locator('[data-pk-bag-peek="item:vs-seeker"]').click();
+  await page.locator('[data-pk-bag-act="use"]').click();
+  await expect(page.getByText('지금 하던 일을 마친 뒤에 쓸 수 있어요.').first()).toBeVisible();
+  await expect(page.locator('[data-pk-seek], [data-pk-seeker]')).toHaveCount(0);
   await page.locator('[data-pk-contest="quit"]').click();
   await page.locator('[data-pk-contest="quit-no"]').click();
   await expect(page.locator('[data-pk-contest="search"]')).toBeVisible();

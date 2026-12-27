@@ -45,17 +45,20 @@ test('108곳: 본 이야기 79곳은 한 줄로 이어져 레드에서 끝나고
 
 test('화면에 나오는 모든 문장: 56자 이내, 출처·말하는 사람·그림이 있고 모르는 낱말표나 금칙어가 없다', () => {
   expect(said.length).toBeGreaterThan(1500);
+  // One list of what is wrong, not an `expect` for every line: there are thousands.
+  const wrong = [];
   for (const { line, at } of said) {
-    expect(line.text, at).toBeTruthy();
-    expect(size(line.text), `${at} ${line.text}`).toBeLessThanOrEqual(56);
-    expect(line.source, at).toMatch(/^(ko:\d+(·(ko:)?\d+)*|authored_\w+)/);
-    expect([...line.text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).filter((t) => !['player', 'assistant', 'starter', 'rivalStarter', 'rival'].includes(t)), at).toEqual([]);
-    expect(line.text, at).not.toMatch(/\p{Emoji_Presentation}|\u{FE0F}|제? ?\d+장\b|금선|심향|Wi-?Fi|게임보이|A 버튼|이\(가\)|은\(는\)|을\(를\)|와\(과\)/u);
-    expect(typeof line.nameKo, at).toBe('string');
-    if (line.sprite && !line.sprite.startsWith('{')) expect(png(line.sprite), `${at} ${line.sprite}`).toBe(true);
-    if (line.speaker !== 'narrator') expect(line.nameKo, at).toBeTruthy();
-    if (line.bg) expect([line.bg, line.enemyGround, line.playerGround].filter((p) => !png(p)), at).toEqual([]);
+    const check = (ok, what) => { if (!ok) wrong.push(`${at} ${what}: ${line.text}`); };
+    check(line.text, '빈 줄');
+    check(size(line.text) <= 56, '56자 초과');
+    check(/^(ko:\d+(·(ko:)?\d+)*|authored_\w+)/.test(line.source), '출처');
+    check([...line.text.matchAll(/\{(\w+)\}/g)].every((m) => ['player', 'assistant', 'starter', 'rivalStarter', 'rival'].includes(m[1])), '낱말표');
+    check(!(/\p{Emoji_Presentation}|\u{FE0F}|제? ?\d+장\b|금선|심향|Wi-?Fi|게임보이|A 버튼|이\(가\)|은\(는\)|을\(를\)|와\(과\)/u).test(line.text), '금칙어');
+    check(typeof line.nameKo === 'string' && (line.nameKo || line.speaker === 'narrator'), '말하는 사람');
+    check(!line.sprite || line.sprite.startsWith('{') || png(line.sprite) === true, `그림 ${line.sprite}`);
+    check(!line.bg || [line.bg, line.enemyGround, line.playerGround].every((p) => png(p)), '배경');
   }
+  expect(wrong).toEqual([]);
   expect(stages.filter((s) => !linesOf(s).length).map((s) => s.id).sort()).toEqual([...SILENT].sort());
 });
 

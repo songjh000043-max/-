@@ -5,7 +5,7 @@ import {
 } from '../../public/v2/games/pokemon/engine/cloud.mjs';
 import { guestKeyOf } from '../../public/v2/games/pokemon/engine/device_save.mjs';
 import { createEmptySave, normalizeRegionState, normalizeSave, resetAllGameSave } from '../../public/v2/games/pokemon/engine/state.mjs';
-import { installServer, onServer } from './games-kit.mjs';
+import { installServer, onServer, openGame, patchState } from './games-kit.mjs';
 
 const GAPS = { soon: 5, calm: 40, battle: 120, retry: [10, 20, 30] };
 const nap = (ms) => new Promise((done) => { setTimeout(done, ms); });
@@ -750,3 +750,44 @@ test('화면: 옮기는 사이에 옛 창이 더 저장한 것은 지우지 않�
   }, ACCOUNT);
   expect(kept).toEqual(['ch04_eterna_gym', []]);
 });
+
+for (const end of ['win', 'lose']) {
+  test(`화면: 배틀이 끝나는 장면을 보다가 화면을 떠나도, 그 턴의 포인트와 결과(${end})는 바로 저장된다`, async ({ page }) => {
+    const key = 'dc-game:pokemon:leave-end';
+    await openGame(page, { key });
+    await patchState(page, async (save, how) => {
+      const { createEmptyRegionState } = await import('/v2/games/pokemon/engine/state.mjs');
+      const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+      const { createBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
+      const db = window.__pkDebug.getDb();
+      const rs = createEmptyRegionState('sinnoh');
+      Object.assign(rs, { started: true, playerName: '빛나', stageId: 'ch01_route_202', visitedCenters: ['ch01_route_202'], party: [createMon(db, '399', 40, { moves: ['swift'] })] });
+      const foe = createMon(db, '399', 40, { moves: ['swift'] });
+      rs.activeBattle = createBattle(db, { kind: 'wild', wildMon: foe, regionState: rs, stageId: 'ch01_route_202' });
+      const { playerSide, enemySide } = rs.activeBattle;
+      const [falls, stands] = how === 'win' ? [enemySide.team[0], playerSide.team[0]] : [playerSide.team[0], enemySide.team[0]];
+      falls.hp = 1;
+      rs.party[0].hp = playerSide.team[0].hp;
+      stands.stats.spe = 500;
+      save.currentRegion = 'sinnoh';
+      save.regions.sinnoh = rs;
+    }, end);
+    await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
+    const kept = await page.evaluate(async (at) => {
+      const { heldSave } = await import('/v2/games/pokemon/engine/state.mjs');
+      const nap = (ms) => new Promise((done) => { setTimeout(done, ms); });
+      const look = () => { const rs = heldSave({ store: { key: at } }).regions.sinnoh; return [rs.pointsSpent || 0, Boolean(rs.activeBattle)]; };
+      window.__pkFastAnim = false;
+      document.querySelector('.pk-cmd-fight').click();
+      document.querySelector('.pk-move-btn').click();
+      await nap(150);
+      const during = look();
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      await nap(150);
+      return { during, left: look() };
+    }, key);
+    expect(kept).toEqual({ during: [0, true], left: [1, false] });
+    await expect.poll(async () => { const rs = (await onServer(page, key)).save.regions.sinnoh; return [rs.pointsSpent, Boolean(rs.activeBattle)]; }).toEqual([1, false]);
+  });
+}

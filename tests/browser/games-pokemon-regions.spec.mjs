@@ -1,6 +1,8 @@
 /** Regions side by side, on a test region of two stages (tests/fixtures/pk-region): its files, its save, its way in, and no region named in shared code. */
 import { test, expect } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
+import { loadFacilities } from '../../public/v2/games/pokemon/engine/town_services.mjs';
+import { loadSafariAreas } from '../../public/v2/games/pokemon/engine/safari.mjs';
 import { loadMapInfo, readJson } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { createEmptySave, disableDevMode, enableDevMode, keepDevBackup, normalizeRegionState, normalizeSave, refillDevBag, resetRegionSave } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { TEST_REGION, expectNoOverflow, openGame, patchState, playUntil, readState, routeTestRegion, setPane } from './games-kit.mjs';
@@ -202,6 +204,28 @@ test('멈춘 요청: 30초 동안 아무것도 오지 않으면 끊기고, 다�
     await looks(6);
     expect(await half).toBe('given up');
     expect(watching()).toBe(false);
+  });
+});
+
+test('시설 자료도 오다가 멈추면 포기하고, 다시 열면 다시 받는다', async () => {
+  await withSlowNet(async ({ asked, settle, looks, watching }) => {
+    const db = { region: { id: 'johto' }, world: { config: { safari: { zonesFile: 'johto_safari.json' } } } };
+    for (const load of [loadFacilities, loadSafariAreas]) {
+      const at = asked.length;
+      const first = load(db).then(() => 'read', () => 'given up');
+      asked[at].open();
+      await settle();
+      await looks(6);
+      expect(await first).toBe('given up');
+      const second = load(db);
+      expect(asked).toHaveLength(at + 2);
+      asked[at + 1].open();
+      await settle();
+      asked[at + 1].send('{"areas":[]}');
+      asked[at + 1].end();
+      expect(await second).toEqual({ areas: [] });
+      expect(watching()).toBe(false);
+    }
   });
 });
 

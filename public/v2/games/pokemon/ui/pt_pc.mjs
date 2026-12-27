@@ -988,6 +988,7 @@ export function renderPCBox(
     const here = isBank ? getBank(saveState).slice(bankPage * 30, bankPage * 30 + 30) : boxes()[boxIdx].filter(Boolean);
     const allHere = here.length > 0 && here.every((m) => picked.has(m));
     const none = picked.size === 0;
+    const used = multiEl.contains(document.activeElement) ? document.activeElement.dataset.pkPc : null;
     multiEl.replaceChildren(
       el('strong', { className: 'pk-pcx-multi-n', text: none ? '포켓몬을 골라 주세요' : `${picked.size}마리 골랐어요` }),
       ptButton(allHere ? '모두 빼기' : '모두 고르기', {
@@ -1024,6 +1025,8 @@ export function renderPCBox(
         onClick: () => askRelease([...picked]),
       })]),
     );
+    // The button just pressed is a new one now, and may have nothing left to do.
+    if (used) (multiEl.querySelector(`[data-pk-pc="${used}"]:enabled`) || multiEl.querySelector('button:enabled'))?.focus({ preventScroll: true });
   }
 
   /** What the chosen ones hold goes into the bag; they stay chosen, to be moved next. */

@@ -1,5 +1,6 @@
 /** 포인트 교환소: 특별한 만남(30 P), 이로치 부스트(100 P), 오늘의 물건. 머리줄의 포인트를 누르면 열린다. */
 import { test, expect } from '@playwright/test';
+import { isDeepStrictEqual } from 'node:util';
 import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { dayNumber, setClockHour } from '../../public/v2/games/pokemon/engine/clock.mjs';
 import { boostLeft, goodsEver, goodsToday, startBoost, takeGoods } from '../../public/v2/games/pokemon/engine/exchange.mjs';
@@ -112,6 +113,7 @@ test('스피드 모드: 부스트로 나온 이로치와 불러낸 포켓몬 앞
 /* ------------------------------------------------------------------ 특별한 만남 */
 
 test('특별한 만남: 두 지방의 야생이 있는 모든 곳에서 지금 열린 자리의 만난 종만, 한 번씩', () => {
+  const bad = []; // one look at every place
   for (const db of REGIONS) {
     let places = 0;
     for (const place of [...db.story.stages, ...db.world.towns].filter((p) => wildPool(p).length)) {
@@ -124,21 +126,23 @@ test('특별한 만남: 두 지방의 야생이 있는 모든 곳에서 지금 �
         // The same answer by drawing: whoever turns up there can be called, and nobody else.
         const drawn = new Set(spots.flatMap((s) => Array.from({ length: 60 }, () => drawWild(db, place, rs, { spotId: s.id }).mon.key)).filter((k) => k !== '201'));
         const keys = met.map((r) => r.key);
-        expect(new Set(keys).size, at).toBe(keys.length);
-        expect([...drawn].filter((k) => !keys.includes(k)), at).toEqual([]);
-        expect(unmet, at).toBe(0);
+        const sure = (ok, what) => { if (!ok) bad.push(`${at}: ${what}`); };
+        sure(new Set(keys).size === keys.length, '한 번씩');
+        for (const k of drawn) sure(keys.includes(k), `${k}: 나오는데 못 부름`);
+        sure(unmet === 0, `못 만난 ${unmet}`);
         for (const row of met) {
-          expect(spots.map((s) => s.id), `${at} ${row.key}`).toContain(row.spot.id);
-          expect(wildPool(place).some((e) => String(e.key) === row.key) || place.encounters.swarms || place.encounters.radio, `${at} ${row.key}`).toBeTruthy();
-          expect(species[row.key].isLegendary || species[row.key].isMythical || row.key === '201', `${at} ${row.key}`).toBe(false);
+          sure(spots.some((s) => s.id === row.spot.id), `${row.key}: 닫힌 자리 ${row.spot.id}`);
+          sure(wildPool(place).some((e) => String(e.key) === row.key) || place.encounters.swarms || place.encounters.radio, `${row.key}: 여기 살지 않음`);
+          sure(species[row.key].isLegendary === false && species[row.key].isMythical === false && row.key !== '201', `${row.key}: 부르면 안 됨`);
         }
         // Nobody met yet: only their number.
-        expect(callable(db, place, { ...rs, pokedexSeen: [] }), at).toEqual({ met: [], unmet: keys.length });
+        sure(isDeepStrictEqual(callable(db, place, { ...rs, pokedexSeen: [] }), { met: [], unmet: keys.length }), '못 만난 수');
         places += keys.length > 0;
       }
     }
     expect(places, db.region.id).toBeGreaterThan(100);
   }
+  expect(bad).toEqual([]);
 });
 
 test('특별한 만남: 숨겨진 특성과 최고 개체값 셋(숨겨진 특성이 없으면 넷), 레벨과 풍경은 그 자리 것', () => {
@@ -177,20 +181,24 @@ const DAY = 86400000;
 const NOON = new Date(2026, 0, 5, 12).getTime();
 
 test('오늘의 물건: 1년 내내 여섯 개, 겹치지 않고, 묶음·값·개수가 정한 대로다', () => {
+  const bad = []; // one look at all of them: a thousand days, six things each
   for (const db of REGIONS) {
     const useful = new Set(dexOrderOf(db).flatMap((k) => species[k]?.evolutions || []).flatMap((e) => [e.item, e.heldItem]));
     for (const champion of [false, true]) {
       const rs = { championCleared: champion, bag: {} };
       const seen = new Set();
+      const good = /^(5×3|8×2|10×1|10×2|3×3)$/;
+      const terms = [good, good, /^8×1$/, /^20×1$/, /^20×1$/, champion ? /^(25|40|50)×1$/ : /^25×1$/];
       for (let d = 0; d < 365; d += 1) {
         const now = new Date(2026, 0, 5 + d, 12).getTime(); // noon by the clock, also where summer time moves it
         const rows = goodsToday(db, rs, now);
-        expect(rows.map((r) => r.groupKo)).toEqual(['키우기', '키우기', '진화 도구', '지닌 도구', '지닌 도구', '귀한 것']);
-        expect(new Set(rows.map((r) => r.slug)).size).toBe(6);
-        for (const r of rows) expect(db.items[r.slug]?.icon, r.slug).toBeTruthy();
-        expect(goodsToday(db, rs, now + 11 * 3600000)).toEqual(rows); // the same until midnight
-        expect(useful.has(rows[2].slug), rows[2].slug).toBe(true);
-        expect(rows.map((r) => `${r.cost}×${r.max}`)).toEqual([expect.stringMatching(/^(5×3|8×2|10×1|10×2|3×3)$/), expect.stringMatching(/^(5×3|8×2|10×1|10×2|3×3)$/), '8×1', '20×1', '20×1', expect.stringMatching(champion ? /^(25|40|50)×1$/ : /^25×1$/)]);
+        const sure = (ok, what) => { if (!ok) bad.push(`${db.region.id} ${champion} ${d}: ${what} ${JSON.stringify(rows)}`); };
+        sure(rows.map((r) => r.groupKo).join() === '키우기,키우기,진화 도구,지닌 도구,지닌 도구,귀한 것', '묶음');
+        sure(new Set(rows.map((r) => r.slug)).size === 6, '여섯 개');
+        sure(rows.every((r) => db.items[r.slug]?.icon), '그림');
+        sure(isDeepStrictEqual(goodsToday(db, rs, now + 11 * 3600000), rows), '자정까지 같음');
+        sure(useful.has(rows[2].slug), '쓰이는 진화 도구');
+        sure(rows.every((r, i) => terms[i].test(`${r.cost}×${r.max}`)), '값과 개수');
         rows.forEach((r) => seen.add(r.slug));
       }
       const rare = ['ability-capsule', 'gold-bottle-cap', 'ability-patch', 'bottle-cap'].filter((s) => seen.has(s));
@@ -198,6 +206,7 @@ test('오늘의 물건: 1년 내내 여섯 개, 겹치지 않고, 묶음·값·�
       expect(seen.size).toBeGreaterThan(champion ? 40 : 37);
     }
   }
+  expect(bad).toEqual([]);
   // Two regions, two shelves.
   const week = (db) => Array.from({ length: 7 }, (_, d) => goodsToday(db, {}, NOON + d * DAY).map((r) => r.slug).join()).join('|');
   expect(new Set(REGIONS.map(week)).size).toBe(REGIONS.length);
