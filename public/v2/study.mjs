@@ -107,6 +107,9 @@ export const answersWaiting=()=>!!held||running.size>0;
 // 오프라인에서 온라인으로 (seat.mjs): what waited to be written is let go of with the rest of the offline study
 export function forgetWaiting(){unsaved.length=0;pendingSeen.clear()}
 export async function settleSaves(){for(const f of [...laterWaits])f();await Promise.allSettled([...running])}
+// A save nobody waits for. Written where it is called, its error handler kept everything around it alive until the save was done — and answers are saved together when the study is left, so
+// every card gone through stayed in memory with its whole screen and photos, about 1,100 elements a card, until a phone threw the page away (2026-12-28 '한참 공부 중인데 다시 로딩'). Here it holds only ctx.
+function persistLater(ctx,o){persist(ctx,o).catch(err=>ctx.fail?.(err))}
 function persist(...a){const p=persistNow(...a);running.add(p);p.then(()=>running.delete(p),()=>running.delete(p));return p}
 // 학습 포인트 (2026-12-20): 카드를 평가하면 1점, 시험 모드는 맞으면 2점·틀리면 1점 — 한 번의 학습에서 카드마다 한 번만. 튜토리얼 연습은 제외.
 const pointed=new WeakMap(),deckRun=new Map(); // deckRun: the deck's run under way — left and taken up again it is still the same run (2026-12-25)
@@ -148,7 +151,7 @@ async function persistNow(ctx,{rating=null,draw=true,later=0,keep=false,hold=fal
 // on a phone the question under a wide photo sat low for one frame and jumped up 180px (2026-12-23). Later cards were already read ahead (warmNeighbours).
 async function warmFirst(ctx){const c=current(ctx);if(!c||typeof Image!=='function')return;await photosReady(ctx.state,comingRefs(ctx,8),{limit:400});const jobs=[];
  for(const u of [...(c.frontMedia||[]).map((_,i)=>cardPhoto(ctx.state,c,i,{open:!!ctx.session?.submitted})),...(c.optionMedia||[]).flat().map(ref=>mediaUrl(ctx.state,ref))]){if(!u||isWaiting(u)||warmed.has(u))continue;const im=new Image();im.decoding='async';im.src=u;warmed.set(u,im);if(im.decode)jobs.push(im.decode().catch(()=>{}))}
- while(warmed.size>24)warmed.delete(warmed.keys().next().value);if(jobs.length)await Promise.race([Promise.all(jobs),new Promise(r=>setTimeout(r,120))])}
+ if(jobs.length)await Promise.race([Promise.all(jobs),new Promise(r=>setTimeout(r,120))]);coolOld()}
 // 사진은 필요할 때만 (2026-12-25, photos.mjs): the photos of the cards about to come — this one, the next n in the order 다음 goes, the last two.
 function comingRefs(ctx,n){const s=ctx.session,by=new Map(ctx.state.cards.map(c=>[c.id,c])),out=[];if(!s?.ids?.length)return out;const add=j=>{const c=by.get(s.ids[j]);if(c)out.push(...cardRefs(c).filter(r=>isCold(ctx.state.media?.[r])))};
  let j=Math.min(s.i,s.ids.length-1);for(let k=0;k<=n&&j<s.ids.length;k++){add(j);j=nextIndex(ctx,{...s,i:j})}add(s.i-1);add(s.i-2);return out}
@@ -159,7 +162,7 @@ async function deckPhotos(ctx){const s=ctx.session,me=++deckJob,st=ctx.state;if(
  await Promise.all([photos.ready,new Promise(r=>setTimeout(r,700))]);const here=refs.filter(r=>photos.onDisk.has(r)&&!photos.has(r));
  for(let i=0;i<here.length&&me===deckJob&&ctx.session===s&&photos.room>.4;i+=16){await photos.load(here.slice(i,i+16),{strict:false});await new Promise(r=>setTimeout(r,30))}
  if(me===deckJob)await photos.download(refs,{go:()=>me===deckJob})}
-async function openStudy(ctx){const s=ctx.session;deckPhotos(ctx).catch(e=>console.warn('deck photos',e));if(ctx.resumeAt){const k=s?.ids?.indexOf(ctx.resumeAt)??-1;ctx.resumeAt=null;if(k>=0&&k!==s.i&&!s.complete){s.i=k;s.jumping=true;prepare(ctx);delete s.jumping}} /* after a reload: the card that was on screen (app backToStudy) */await warmFirst(ctx);if(ctx.session!==s)return;if(ctx.sandbox||ctx.bootStudy||ctx.waitStudy||ctx.out){await persist(ctx,{draw:false});ctx.go('study');return}ctx.go('study');persist(ctx,{draw:false,later:420,hold:true}).catch(err=>ctx.fail?.(err))}
+async function openStudy(ctx){const s=ctx.session;deckPhotos(ctx).catch(e=>console.warn('deck photos',e));if(ctx.resumeAt){const k=s?.ids?.indexOf(ctx.resumeAt)??-1;ctx.resumeAt=null;if(k>=0&&k!==s.i&&!s.complete){s.i=k;s.jumping=true;prepare(ctx);delete s.jumping}} /* after a reload: the card that was on screen (app backToStudy) */await warmFirst(ctx);if(ctx.session!==s)return;if(ctx.sandbox||ctx.bootStudy||ctx.waitStudy||ctx.out){await persist(ctx,{draw:false});ctx.go('study');return}ctx.go('study');persistLater(ctx,{draw:false,later:420,hold:true})}
 export async function pauseStudy(ctx,{later=0}={}){cancelAuto();const s=ctx.session;if(!s||ctx.route!=='study')return;tick(s);s.clock=0;if(s.busy)return;await persist(ctx,{draw:false,later})}
 // 랜덤 for a list of cards or ids: the deck position (deck neighbours stay apart) and the card itself (same answer · photo · topic stay apart) of each; `after` = ids just shown
 const mixed=(ctx,list,after=[])=>{const at=new Map(ctx.state.cards.map((c,k)=>[c.id,k])),k=x=>at.get(x&&typeof x==='object'?x.id:x);return spreadShuffle(list,k,{after,card:x=>ctx.state.cards[k(x)]})};
@@ -1151,7 +1154,7 @@ export async function studyAction(ctx,d,b,e){
    else foldStrip(cells).catch(()=>{}).finally(()=>{done();if(ctx.session===s&&s.jumpOpen){s.jumpOpen=false;s.jumpQuery='';ctx.draw();document.querySelector('.study-jump-open')?.focus({preventScroll:true})}});return true}
   else{s.jumpOpen=opening;s.jumpEnter=s.jumpOpen;if(!s.jumpOpen)s.jumpQuery='';ctx.draw();s.jumpEnter=false}
   if(!s.jumpOpen)document.querySelector('.study-jump-open')?.focus({preventScroll:true});return true}
- cancelAuto();const previous=copySession(s);s.busy=true;busyWith=a;let rated=null,paint=true,painted=false,autoSlide=null,autoNext=null;
+ cancelAuto();const previous=copySession(s);s.busy=true;busyWith=a;let rated=null,paint=true,painted=false,autoSlide=null;
  const paintNow=()=>{painted=true;if(ctx.session!==s||ctx.route!=='study')return;ctx.draw();if(choiceAnchor!=null){if(innerWidth<=850)showAllChoices();else holdChoice(d.index,choiceAnchor)}if(flipFrom&&!!s.submitted!==flipFrom.submitted&&current(ctx)?.id===flipFrom.id)playReveal(flipFrom,!!s.submitted);if(blanksFrom&&current(ctx)?.id===c.id){document.querySelector('.active-study>.study-stage>.question')?._fitText?.();playBlanks(blanksFrom);if(motionOK())carryPhotos(document.querySelector('.active-study>.study-stage>.question'),blanksFrom._shots,260,'cubic-bezier(.2,.8,.2,1)')} /* same frame as the draw (text sized first): waiting a frame painted the new layout bare once — the flicker */if(rated)scheduleAuto(ctx,rated,s.ratingTrigger);if(['study-next','study-skip','study-prev','study-delete','study-jump','study-strip'].includes(a))window.scrollTo(0,0)};
  try{
   if(a==='study-exit'){ // leave at once, save behind: waiting for the save (whole library to IndexedDB) first held the 돌아가기 tap ~0.3s (user 2026-12-18 '돌아가기 렉')
@@ -1230,11 +1233,11 @@ export async function studyAction(ctx,d,b,e){
   if(paint&&!s.complete&&!((rated==='known'||rated==='missed'&&s.ratingTrigger==='memorized')&&!document.hidden&&autoAdvanceFor(ctx.state,s.ratingTrigger))){paintNow();if(!document.hidden)await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))} // let the new card reach the screen before the save's heavy copy runs
   const advance=paint&&!s.complete&&(rated==='known'||rated==='missed'&&s.ratingTrigger==='memorized')&&!document.hidden&&autoAdvanceFor(ctx.state,s.ratingTrigger);
   const lazy=!rated&&!s.complete&&(d.hold||['study-next','study-skip','study-prev','study-jump','study-strip'].includes(a));
-  if(advance){const last=nextIndex(ctx,s)>=s.ids.length;autoNext=persist(ctx,{rating:rated,draw:false,keep:true,hold:!last,later:last?0:420}).catch(err=>ctx.fail?.(err));if(ctx.swipeTo&&innerWidth<=850&&motionOK()){cancelAuto();autoSlide=ctx.swipeTo(1,'study-next')}} // 다시 보기/암기 완료: the record is saved while the card already slides on, exactly like ›
+  if(advance){const last=nextIndex(ctx,s)>=s.ids.length;persistLater(ctx,{rating:rated,draw:false,keep:true,hold:!last,later:last?0:420});if(ctx.swipeTo&&innerWidth<=850&&motionOK()){cancelAuto();autoSlide=ctx.swipeTo(1,'study-next')}} // 다시 보기/암기 완료: the record is saved while the card already slides on, exactly like ›
   else if(lazy){const cur=current(ctx);if(cur){s.visited.add(cur.id);pendingSeen.add(cur.id)}saveSoon(ctx)} // just moving between cards: the position is saved a moment later, once — so cards can be flipped through back to back
   // 정답 공개·선지 선택·빈칸: the save (a copy of the library) used to start ~35ms after the tap, on the first frames of the reveal — an 85–130ms pause on a phone
   // (2026-12-23). It waits like 암기 완료's does and is not awaited (busy would hold the next tap); leaving study or hiding the app still saves at once.
-  else if(!s.complete&&['study-reveal','study-choice','study-submit','study-retry-card','cloze-one','cloze-all'].includes(a)){ /* 다시 풀기 too (2026-12-27 '다시 풀기 누를 때 렉'): it alone still wrote the whole library at the press, with every answer that was waiting, and set off a cloud save */if(rated)persist(ctx,{rating:rated,draw:false,keep:true,hold:true,later:420}).catch(err=>ctx.fail?.(err));else{const cur=current(ctx);if(cur){s.visited.add(cur.id);pendingSeen.add(cur.id)}saveSoon(ctx)}}
+  else if(!s.complete&&['study-reveal','study-choice','study-submit','study-retry-card','cloze-one','cloze-all'].includes(a)){ /* 다시 풀기 too (2026-12-27 '다시 풀기 누를 때 렉'): it alone still wrote the whole library at the press, with every answer that was waiting, and set off a cloud save */if(rated)persistLater(ctx,{rating:rated,draw:false,keep:true,hold:true,later:420});else{const cur=current(ctx);if(cur){s.visited.add(cur.id);pendingSeen.add(cur.id)}saveSoon(ctx)}}
   else await persist(ctx,{rating:rated,draw:false});if(s.complete)s.clock=0;
  }catch(err){if(ctx.session===s){for(const k of ['batchGraded','batchReview','batchSeen'])if(!(k in previous))delete s[k]; /* the exam was not graded after all: left set, the next try skipped grading and showed 0% */Object.assign(s,previous,{visited:new Set(previous.visited),clock:Date.now()});ctx.draw()}throw err}finally{s.busy=false;for(const r of idleWaiters.splice(0))r();setTimeout(()=>flushKey(ctx),0)}
  if(ctx.session===s&&ctx.route==='study'&&paint){
@@ -1458,7 +1461,7 @@ function holdStep(dir,interval=HOLD_START){const ctx=holdCtx,s=ctx?.session;if(!
 let holdFlush=0,sliding=false,waitingActions=0,busyWith='';const idleWaiters=[],waitingTaps=new Set(),MOVES=['study-next','study-skip','study-prev','study-rate'];
 const whenIdle=s=>s?.busy?new Promise(r=>idleWaiters.push(r)):Promise.resolve();
 let holdSince=0;
-function saveSoon(ctx){clearTimeout(holdFlush);const t=Date.now();if(!holdSince||t-holdSince>9000)holdSince=t; /* never put off longer than 4s: at a steady pace (an exam answered card after card, typing) nothing was ever written, and a reload lost it all (2026-12-25) */holdFlush=setTimeout(()=>{const s2=ctx.session;if(!s2||ctx.route!=='study'){holdSince=0;return}if(s2.busy){saveSoon(ctx);return}holdSince=0;persist(ctx,{draw:false,later:1,hold:true}).catch(err=>ctx.fail?.(err))},Math.max(120,Math.min(1400,holdSince+4000-t)))} // a save writes the whole library (~0.15s with many photos): after a short pause in tapping it used to land right under the next taps (2026-12-18 '턱'); leaving study / hiding the app still saves at once
+function saveSoon(ctx){clearTimeout(holdFlush);const t=Date.now();if(!holdSince||t-holdSince>9000)holdSince=t; /* never put off longer than 4s: at a steady pace (an exam answered card after card, typing) nothing was ever written, and a reload lost it all (2026-12-25) */holdFlush=setTimeout(()=>{const s2=ctx.session;if(!s2||ctx.route!=='study'){holdSince=0;return}if(s2.busy){saveSoon(ctx);return}holdSince=0;persistLater(ctx,{draw:false,later:1,hold:true})},Math.max(120,Math.min(1400,holdSince+4000-t)))} // a save writes the whole library (~0.15s with many photos): after a short pause in tapping it used to land right under the next taps (2026-12-18 '턱'); leaving study / hiding the app still saves at once
 // Slides (‹ › taps, held arrows, 다시 보기/암기 완료) run one after another: a tap during a slide waits for it, then plays its own, a little quicker.
 let slideChain=Promise.resolve(),slidePending=0;
 function queueSlide(ctx,dir,action,opts={}){if(slidePending>=2)return Promise.resolve(true); // at most the running slide + one more: when the taps stop, the cards stop right there (user 2026-12-13 '누른 만큼 전부 다 갚지 말고')
@@ -1582,11 +1585,13 @@ export function bindCardHead(){placeOpts();keepTyping();noCardScroll();sideTop()
 }
 // Photos of the cards around the current one are fetched and decoded ahead (while nothing else is happening), so the next card's
 // photo is ready the moment it is drawn: no decode pause, no photo popping in after the text was sized (2026-12-13).
-const warmed=new Map();
+const warmed=new Map(),WARM=typeof matchMedia==='function'&&matchMedia('(hover:none)').matches?10:24;
+// A photo read ahead is 2–6MB once it is drawn out: those around the card stay (now), the others go at once — the oldest first (2026-12-28 '한참 공부 중인데 튕김')
+const coolOld=(now=new Set())=>{for(const [u,im] of warmed){if(warmed.size<=WARM)break;if(now.has(u))continue;warmed.delete(u);im.removeAttribute('src')}};
 function cardUrls(state,c){if(!c)return [];const refs=[...(c.backMedia||[]),...(c.optionMedia||[]).flat()].filter(Boolean);return [...(c.frontMedia||[]).flatMap((_,i)=>photoMasks(c,i).length?[cardPhoto(state,c,i),cardPhoto(state,c,i,{open:true})] /* covered and answered: both ready */:[cardPhoto(state,c,i)]),...refs.map(r=>mediaUrl(state,r))].filter(u=>u&&!isWaiting(u))}
 export function warmNeighbours(ctx){const s=ctx.session;if(!s||s.complete)return;const coming=comingRefs(ctx,10).filter(r=>!photos.has(r));if(coming.length)photos.load(coming,{strict:false}).then(()=>{if(ctx.session===s)warmNear(ctx)},()=>{});warmNear(ctx)}
 function warmNear(ctx){const s=ctx.session;if(!s||s.complete)return;const at=[nextIndex(ctx,s),s.i-1,s.i,nextIndex(ctx,{...s,i:Math.min(s.ids.length-1,nextIndex(ctx,s))})];
- for(const j of at){const c=j>=0&&j<s.ids.length?cardById(ctx.state,s.ids[j]):null;for(const u of cardUrls(ctx.state,c)){if(warmed.has(u)){const v=warmed.get(u);warmed.delete(u);warmed.set(u,v);continue}const im=new Image();im.decoding='async';im.src=u;im.decode?.().catch(()=>{});warmed.set(u,im);while(warmed.size>24)warmed.delete(warmed.keys().next().value)}}}
+ const now=new Set();for(const j of at){const c=j>=0&&j<s.ids.length?cardById(ctx.state,s.ids[j]):null;for(const u of cardUrls(ctx.state,c)){now.add(u);if(warmed.has(u)){const v=warmed.get(u);warmed.delete(u);warmed.set(u,v);continue}const im=new Image();im.decoding='async';im.src=u;im.decode?.().catch(()=>{});warmed.set(u,im)}}coolOld(now)}
 // The neighbouring card rendered with the real study view on a copy of the session (nothing in the real session changes, except that an MCQ's
 // shuffled order is decided now and kept, so the card opens with the same choice order the stand-in showed).
 function neighbourCard(ctx,j){const s=ctx.session;if(!s||j<0||j>=s.ids.length)return null;let t;try{t=structuredClone(s)}catch{return null}
