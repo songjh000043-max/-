@@ -2858,6 +2858,15 @@ test('타이머: 기록 shows every deck\'s time by deck and by day, 초기화 l
  await page.locator('[data-action="timer-log-clear"]').click();await page.locator('#modalOK').click();await expect(log).toHaveCount(0);await expect(page.locator('.timer-log')).toContainText('아직 기록이 없어요');
  await page.locator('#toast button').click();await expect(log).toHaveCount(2);expect(await log.allInnerTexts()).toEqual(kept);
 });
+test('타이머 기록: 쉰 시간 has its own row by deck and by day, whatever the goal, and how long the last card has been left goes up by itself (2026-12-28)',async({page})=>{
+ await open(page);await seedState(page,timerLib);await seedTimer(page,['t1','t3'],{log:{1:{t3:120000}}});
+ await page.evaluate(k=>{const v=JSON.parse(localStorage.getItem(k)),d=new Date(),p=n=>String(n).padStart(2,'0'),day=x=>x.getFullYear()+'-'+p(x.getMonth()+1)+'-'+p(x.getDate()),y=new Date(d);y.setDate(d.getDate()-1);const at=new Date(d-300000),s=at.getHours()*3600+at.getMinutes()*60+at.getSeconds();
+  v.log.s={[day(y)]:[3600,3660,4260,4320]};v.log.s[day(at)]=[...(v.log.s[day(at)]||[]),Math.max(0,s-30),Math.max(1,s)];localStorage.setItem(k,JSON.stringify(v))},TIMER_KEY);
+ await page.reload();await navTo(page,'timer');await page.locator('[data-action="timer-view"][data-value="log"]').click();const row=page.locator('.tl-row.is-rest'),away=page.locator('.tl-away b');
+ await expect(row).toHaveCount(1);await expect(row).toContainText('쉰 시간');await expect(row.locator('> b')).toHaveText(/^10분|시간/);await expect(page.locator('.tl-total')).toContainText('쉰 시간');
+ await expect(away).toHaveText(/^5:\d\d$/);const was=await away.textContent();await expect(away).not.toHaveText(was);
+ await page.locator('[data-action="timer-log"][data-value="day"]').click();await expect(page.locator('.tl-day').last().locator('.is-rest')).toHaveCount(1);
+});
 test('타이머: rows are put in order by dragging, 홈 덱 메뉴 puts a deck on and takes it off, and the saved library brings the list back when this device has none',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await open(page);await page.setViewportSize({width:1440,height:900});await seedState(page,{...timerLib,decks:[...timerLib.decks,plainDeck('t4','약리')],cards:[...timerLib.cards,plainCard('d1','t4','마')]});
  await seedTimer(page,['t1','t2','t3'],{goal:2400000,ms:{t2:65000}});await navTo(page,'timer');const names=page.locator('.timer-row h3'),rows=page.locator('.timer-row');
