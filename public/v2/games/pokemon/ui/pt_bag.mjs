@@ -220,7 +220,7 @@ const ASK = { use: '누구에게 사용할까요?', give: '누구에게 건네�
 
 const EXP_SHARE = 'exp-share'; // switched on and off from its row
 
-// Session-only: the pocket that was open last, and the chosen row of each pocket.
+// Session-only: the pocket that was open last, and the chosen row of each pocket ({ key, idx, picked }).
 let bagLastTab = 'all';
 const bagLastRow = {};
 
@@ -310,16 +310,19 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
     }
   }
 
-  /** Another order of the same list: the chosen row stays chosen and comes into view. */
+  /** Another order of the same list: a row the player pressed stays chosen and comes into view; otherwise the list starts again at its first row. */
   function sortBy(sort) {
     if (sort === bagSortOf(regionState)) return;
     menu?.close();
+    const follow = Boolean(bagLastRow[shelf()]?.picked);
+    if (!follow) delete bagLastRow[shelf()];
     setBagSort(regionState, sort);
     paintSort();
     if (activeTab === 'tms') tmPocket.pkRenew();
     else renderContent();
-    const node = chosen()?.node;
-    if (node) {
+    const node = follow && chosen()?.node;
+    if (!node) contentEl.scrollTop = 0;
+    else {
       const [box, list] = [node.getBoundingClientRect(), contentEl.getBoundingClientRect()];
       contentEl.scrollTop += box.top - list.top - (list.height - box.height) / 2;
     }
@@ -375,7 +378,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
   }
 
   function pressRow(key) {
-    choose(key);
+    choose(key, true);
     const row = chosen();
     const { title, acts = [] } = row.info();
     if (!acts.length) return;
@@ -390,8 +393,10 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
     });
   }
 
-  function choose(key) {
-    bagLastRow[shelf()] = { key, idx: rows.findIndex((row) => row.key === key) };
+  /** `picked`: the player pressed this row. It stays so while the same row is drawn again. */
+  function choose(key, picked = false) {
+    const last = bagLastRow[shelf()];
+    bagLastRow[shelf()] = { key, idx: rows.findIndex((row) => row.key === key), picked: picked || (last?.key === key && last.picked) };
     for (const row of rows) {
       const on = row.key === key;
       row.node.classList.toggle('is-peek', on);
@@ -502,7 +507,8 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
           arrange: (moves) => inOrder(moves, (m) => `tm-${m.slug}`, (m) => m.nameKo || m.slug),
           onList: (moves) => setRows(moves.map(machineLine)),
         });
-      } else setRows([...tmPocket.querySelectorAll('[data-pk-tm]')].map((node) => machineLine(db.moves[node.dataset.pkTm])));
+      } else if (tmPocket.pkRenew) tmPocket.pkRenew(); // the search may have taken its rows, and the order may be another one
+      else setRows([]);
       contentEl.replaceChildren(tmPocket);
       return;
     }
