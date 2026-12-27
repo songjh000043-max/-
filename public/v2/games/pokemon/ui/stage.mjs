@@ -307,6 +307,8 @@ export function createStageUI(host, callbacks = {}) {
   const badgeEl = el('span', { class: 'pk-stat-pill pk-badge-pill', hidden: true }, ['']);
   const repelEl = el('span', { class: 'pk-stat-pill pk-repel-pill', hidden: true });
   const boostEl = el('span', { class: 'pk-stat-pill pk-boost-pill', hidden: true });
+  // Only there while the adventure is not being saved; opens the reason.
+  const unsavedBtn = el('button', { type: 'button', class: 'pk-stat-pill pk-unsaved-pill', hidden: true, onClick: () => callbacks.onUnsaved?.() }, ['저장 안 됨']);
   // Admin-only developer mode switch + tools button (never rendered unless the caller opts in).
   const devSwitch = callbacks.showDev === true
     ? createPkSwitch({
@@ -349,7 +351,7 @@ export function createStageUI(host, callbacks = {}) {
   const headerToggles = speedSwitch || guideSwitch || devCtl
     ? el('div', { class: 'pk-header-toggles' }, [speedSwitch, guideSwitch, devCtl])
     : null;
-  const headerRight = el('div', { class: 'pk-header-right' }, [repelEl, boostEl, badgeEl, moneyEl, pointsBtn, headerToggles]);
+  const headerRight = el('div', { class: 'pk-header-right' }, [unsavedBtn, repelEl, boostEl, badgeEl, moneyEl, pointsBtn, headerToggles]);
   let headerDevMode = false;
 
   const headerBar = el('div', { class: 'pk-header' }, [headerLeft, headerRight]);
@@ -1789,6 +1791,7 @@ export function createStageUI(host, callbacks = {}) {
       goal.textContent = info.guide;
       guideSwitch?.setChecked(on);
     }
+    if (info.unsaved !== undefined) unsavedBtn.hidden = !info.unsaved;
     if (info.regionName !== undefined) {
       regionPill.textContent = info.regionName || regionOf().nameKo;
     }

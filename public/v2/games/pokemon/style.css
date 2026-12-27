@@ -122,6 +122,18 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] {
   line-height: 1.3;
 }
 
+/* Not being saved: a pill of the header that opens the reason */
+.game-host[data-game="pokemon"] .pk-unsaved-pill { position: relative; min-height: 26px; cursor: pointer; background: #b3261e; border-color: #b3261e; color: #ffffff; }
+.game-host[data-game="pokemon"] .pk-unsaved-pill[hidden] { display: none; }
+.game-host[data-game="pokemon"] .pk-unsaved-pill:focus-visible { outline: 2px solid var(--pk-ink); outline-offset: 2px; }
+
+/* Before the game: the newest save is being read, or asked about */
+.game-host[data-game="pokemon"] .pk-gate-screen { display: grid; place-items: center; min-height: min(420px, 60dvh); padding: 16px; }
+.game-host[data-game="pokemon"] .pk-gate-box { display: grid; gap: 10px; justify-items: center; width: min(100%, 360px); padding: 22px 18px; border: 1px solid var(--pk-line); border-radius: 4px; background: var(--pk-card-bg); color: var(--pk-ink); text-align: center; word-break: keep-all; text-wrap: balance; }
+.game-host[data-game="pokemon"] .pk-gate-box > strong { font-size: 17px; }
+.game-host[data-game="pokemon"] .pk-gate-box > p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--pk-muted); }
+.game-host[data-game="pokemon"] .pk-gate-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+
 .game-host[data-game="pokemon"] .pk-points-pill {
   position: relative;
   cursor: pointer;
@@ -2230,7 +2242,9 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   .game-host[data-game="pokemon"] .pk-header:not(:has(.pk-dev-ctl)):has(.pk-boost-pill:not([hidden])):has(.pk-repel-pill:not([hidden])) .pk-location-town { display: none; }
 }
 @container pk-root (min-width: 440.02px) and (max-width: 540px) {
-  .game-host[data-game="pokemon"] .pk-header:not(:has(.pk-dev-ctl)):has(:is(.pk-boost-pill, .pk-repel-pill):not([hidden])) .pk-location-town { display: none; }
+  .game-host[data-game="pokemon"] .pk-header:not(:has(.pk-dev-ctl)):has(:is(.pk-boost-pill, .pk-repel-pill, .pk-unsaved-pill):not([hidden])) .pk-location-town { display: none; }
+  /* That nothing is saved matters more than the badges, which the trainer card has as well. */
+  .game-host[data-game="pokemon"] .pk-header:not(:has(.pk-dev-ctl)):has(.pk-unsaved-pill:not([hidden])) .pk-badge-pill { display: none; }
 }
 @container pk-root (min-width: 440.02px) and (max-width: 480px) {
   .game-host[data-game="pokemon"] .pk-header:not(:has(.pk-dev-ctl)) .pk-location-town { display: none; }
@@ -2949,7 +2963,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 /* Header, menu line and guide keep their place and size; the invisible edge makes each at least 40px to hit. The menu takes the gap
    above itself and a little of the header, so the header reaches up; the guide takes the gap above itself and the upper edge of the picture. */
 
-.game-host[data-game="pokemon"] :is(.pk-points-pill, .pk-dev-gear, .pk-quick-btn, .pk-journey-main)::after { content: ""; position: absolute; z-index: 1; inset: -12px 0 -9px; }
+.game-host[data-game="pokemon"] :is(.pk-points-pill, .pk-unsaved-pill, .pk-dev-gear, .pk-quick-btn, .pk-journey-main)::after { content: ""; position: absolute; z-index: 1; inset: -12px 0 -9px; }
 .game-host[data-game="pokemon"] .pk-dev-gear::after { top: -14px; }
 .game-host[data-game="pokemon"] .pk-header-toggles .pk-switch-input { inset: -11px 0 auto; height: 41px; }
 .game-host[data-game="pokemon"] .pk-root .pk-quick-menu { margin: -8px 0 -5px; padding: 8px 0 5px; }
@@ -2965,7 +2979,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 
 /* A phone: the lines are lower than a thumb. The header takes the rest above itself, the menu the gaps on both sides of it, the guide
    the upper edge of the picture. */
-.game-host[data-game="pokemon"] .is-pocket .pk-header :is(.pk-points-pill, .pk-dev-gear)::after { inset: -16px 0 -3px; }
+.game-host[data-game="pokemon"] .is-pocket .pk-header :is(.pk-points-pill, .pk-unsaved-pill, .pk-dev-gear)::after { inset: -16px 0 -3px; }
 .game-host[data-game="pokemon"] .is-pocket .pk-header-toggles .pk-switch-input { top: -15px; }
 .game-host[data-game="pokemon"] .pk-root.is-pocket .pk-quick-menu { z-index: 9; margin: -7px 0 -4px; padding: 7px 0 4px; pointer-events: none; }
 .game-host[data-game="pokemon"] .pk-root.is-pocket .pk-quick-btn { pointer-events: auto; }

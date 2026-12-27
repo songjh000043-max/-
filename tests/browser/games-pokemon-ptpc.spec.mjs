@@ -1,6 +1,6 @@
 /** 재효의 PC(Pt 화면): 미리보기 | 6×5 박스, 늘 보이는 지닌 포켓몬, 메뉴 창, 끌어 옮기기, 지닌 물건 정리, 벽지 없음, 좁은 창. */
 import { test, expect } from '@playwright/test';
-import { openJohto, patchState, setPane } from './games-kit.mjs';
+import { heldOnPage, openJohto, patchState, setPane } from './games-kit.mjs';
 import {
   createEmptyRegionState, depositToPC, giveHeldItem, moveOrSwapSlot, normalizeRegionState, releasePokemon, swapHeldItems, takeHeldItem,
 } from '../../public/v2/games/pokemon/engine/state.mjs';
@@ -73,24 +73,7 @@ async function open(page, over = {}, bank = []) {
   await page.locator('[data-menu="pc"]').first().click();
 }
 const region = (page) => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
-const saved = (page) => page.evaluate(async () => {
-  const db = await new Promise((resolve, reject) => {
-    const request = indexedDB.open('dc-game-pokemon', 1);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-  try {
-    const rows = await new Promise((resolve, reject) => {
-      const store = db.transaction(db.objectStoreNames[0], 'readonly').objectStore(db.objectStoreNames[0]);
-      const request = store.getAll();
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    return JSON.stringify(rows);
-  } finally {
-    db.close();
-  }
-});
+const saved = async (page) => JSON.stringify(await heldOnPage(page, 'dc-game:pokemon:ptpc-test'));
 const shot = async (page, name) => {
   if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/${name}.png` });
 };

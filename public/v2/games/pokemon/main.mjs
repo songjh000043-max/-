@@ -10,13 +10,13 @@ import {
   devJumpToStage,
   disableDevMode,
   enableDevMode,
-  isSaveStale,
+  getStoreKey,
   keepDevBackup,
+  heldSave,
+  holdSave,
   loadSave,
   normalizePendingAsk,
-  normalizeSave,
-  readSavedRegion,
-  readSaveNote,
+  readSave,
   recoverHere,
   repairHatchlings,
   refillDevBag,
@@ -26,8 +26,6 @@ import {
   resetRegionSave,
   saveState,
   withdrawFromCrossRegionBank,
-  writeSaveNote,
-  writeSyncNote,
 } from './engine/state.mjs';
 import {
   createMon,
@@ -116,7 +114,8 @@ import {
 import { tickDaycareProgress } from './engine/daycare.mjs';
 import { nurseFindsPokerus, passPokerusDays } from './engine/pokerus.mjs';
 import { noteBagOrder } from './engine/bag_order.mjs';
-import { createCloudSync } from './engine/cloud.mjs';
+import { createServerSave, readServer } from './engine/cloud.mjs';
+import { keepTrial } from './engine/device_save.mjs';
 import { canPay, gateCost, itemUseCost, needPointsKo, payPoints, payThenDo } from './engine/points.mjs';
 import { searchSpots, swarmToday, wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
 import { POKE_RADAR } from './engine/radar.mjs';
@@ -130,6 +129,7 @@ import { nextMeeting } from './engine/adventure.mjs';
 import { payTurn, runSpeedMode } from './engine/speed.mjs';
 import { boostKo, boostLeft } from './engine/exchange.mjs';
 import { createStageUI } from './ui/stage.mjs';
+import { closeSave, openSaveGate, openTrial } from './ui/save_gate.mjs';
 import { createExchangeFeature } from './ui/exchange.mjs';
 import { pickFlyMon } from './ui/pt_fly.mjs';
 import { createSafariFeature } from './ui/safari.mjs';
@@ -255,25 +255,81 @@ const SPEED_HOLD = Object.freeze({
 });
 const GOT_LINE_MAX = 44; // characters in two lines of the event box at 320px
 const LOW_POINTS_MSG = '학습 포인트가 모자라요. 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
-const STALE_MSG = '다른 창에서 모험을 이어 했어요. 그 모험을 불러올게요.';
-const STALE_LOAD_FAILED_MSG = '모험을 불러오지 못했어요. 잠시 뒤에 다시 눌러 주세요.';
-const SAVE_FAILED_MSG = '모험을 저장하지 못했어요. 기기의 저장 공간을 확인해 주세요.';
-const CLOUD_SAVE_MS = 3 * 60 * 1000;
+const STALE_LOAD_FAILED_MSG = '서버에 연결하지 못했어요. 잠시 뒤에 다시 눌러 주세요.';
+const OFFLINE_MSG = '서버에 저장하지 못하고 있어요. 계속해도 괜찮아요. 연결되면 그동안의 모험도 함께 저장돼요.';
+const ONLINE_MSG = '다시 연결됐어요. 그동안의 모험을 모두 저장했어요.';
+/** Why nothing is saved right now: the pill of the header, and the window behind it. */
+const UNSAVED_KO = Object.freeze({
+  trial: '로그인하지 않아서 저장되지 않아요. 창을 닫으면 이 모험은 사라져요. 사이트에서 로그인하면 지금 모험을 서버에 옮겨서 이어 할 수 있어요.',
+  offline: '서버에 연결하지 못해서 저장되지 않고 있어요. 계속해도 괜찮아요. 연결되면 그동안의 모험도 함께 저장돼요. 그 전에 창을 닫으면 그만큼은 사라져요.',
+  refused: '서버가 지금은 저장을 받지 않고 있어요. 계속해도 괜찮아요. 몇 분마다 다시 보내고, 저장되면 알려 드려요. 그 전에 창을 닫으면 그만큼은 사라져요.',
+  closed: '지금은 서버에 저장할 수 없어요. 창을 닫으면 이 모험은 사라져요.',
+});
+
+const PAGE = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+/** The tab this page is in: a page that was reloaded is not another window. */
+const TAB = (() => {
+  let tab = PAGE;
+  try {
+    tab = sessionStorage.getItem('dc-game-pokemon-tab') || PAGE;
+    sessionStorage.setItem('dc-game-pokemon-tab', tab);
+  } catch {} // then it is only this page
+  return tab;
+})();
+let games = 0;
 
 function isLocalHost() {
   const h = globalThis.location?.hostname || '';
   return h === 'localhost' || h === '127.0.0.1';
 }
 
+/**
+ * With an account the game begins once the newest save of the server is here (`openSaveGate`); without one it is played unsaved. The handle is
+ * there as soon as the game stands or has to wait for the player.
+ */
 export async function mount(host, api) {
   ensureStylesheet();
+  const files = Promise.all([loadShared(), loadSpriteMetrics()]); // fetched while the save is read
+  files.catch(() => {});
+  if (!api?.cloud) {
+    await openTrial(api);
+    return startGame(host, api, null);
+  }
+  let game = null;
+  let paused = false;
+  let gone = false;
+  const session = { id: `${PAGE}-${games += 1}`, tab: TAB };
+  const gate = openSaveGate(host, api, session, async (server) => {
+    game = await startGame(host, api, { ...server, session });
+    if (gone) game.unmount();
+    else if (paused) game.pause();
+  });
+  await gate.first;
+  return {
+    pause() {
+      paused = true;
+      game?.pause();
+    },
+    resume() {
+      paused = false;
+      game?.resume();
+    },
+    unmount() {
+      gone = true;
+      gate.close();
+      return game?.unmount();
+    },
+  };
+}
+
+/** `server` = `{ rev, unsent, moved, session }` of the save that lies ready (`openSaveGate`), null = nothing is saved. */
+async function startGame(host, api, server) {
   const isAdmin = api?.user?.isAdmin === true;
-  // The files of the region the save stands in are fetched while the rest is read. A failure shows where they are asked for.
-  readSavedRegion(api).then((id) => loadRegion(id || firstRegionId())).catch(() => {});
   // Sprite metrics (enemy foot alignment) load next to the game data; they never block on failure.
   await Promise.all([loadShared(), loadSpriteMetrics()]);
   const storyOf = async (id) => (await loadRegion(id)).story;
   // Read once more after a failure, then the host shows its error: an empty save here would be written over the real one.
+  loadRegion(regionIdOf(heldSave(api))).catch(() => {});
   let save = await loadSave(api, storyOf).catch(() => loadSave(api, storyOf));
   if (!canEnterRegion(regionById(regionIdOf(save)), isAdmin && save.devMode === true)) save.currentRegion = null;
   /** Data of the region being played; another region is another object (`enterRegion`). */
@@ -301,7 +357,7 @@ export async function mount(host, api) {
   }
   const makeMon = (key, level, opts) => createMon(db, key, level, opts);
   if (repairHatchlings(save, makeMon) > 0 || rolledBack) {
-    await saveState(api, save).catch((err) => console.error('pokemon save error', err)); // the next save writes it again
+    await saveState(api, save);
   }
   const devOn = () => isAdmin && save.devMode === true;
   if (devOn() && save.regions[db.region.id].currentFlyId) await loadMapOf(db).catch(() => {});
@@ -466,183 +522,143 @@ export async function mount(host, api) {
   const clearedCount = () => Object.values(save.regions).reduce((n, r) => n + (r?.completedStages?.length || 0), 0);
   let sharedCleared = clearedCount();
   let viewReady = false;
-  let openEarly = () => {};
 
-  let stale = false; // another window went on with this save: nothing of this one is saved, shared or paid for until it is read again
-  let unsaved = false; // the last save did not reach the disk
-  let cloudNote = null; // waits for it (`writeCloudNote`)
-  let lastNote = null; // the newest one asked for
-  /** Writes the save. Never rejects, so that no caller stops half way: a failure is told once, until a save gets through again. */
-  function writeSave() {
-    if (stale) return Promise.resolve(null);
-    const mine = save;
-    return saveState(api, save).then((saved) => {
-      unsaved = false;
-      if (cloudNote) writeCloudNote(cloudNote);
-      return saved;
-    }, (err) => {
-      if (err?.name === 'StaleSaveError') {
-        if (mine === save) foundStale(); // else it was read again meanwhile
-        return null;
-      }
-      console.error('pokemon save error', err);
-      if (!unsaved) toast(SAVE_FAILED_MSG);
-      unsaved = true;
-      return null;
-    });
+  let stale = false; // another window went on with this save: nothing of this one is saved or paid for until one of the two is chosen
+  /** Keeps the save on this page; `server` takes it from there (`persist`). */
+  const writeSave = () => saveState(api, save);
+
+  /** Why the game is not being saved, '' = it is. */
+  const unsavedKind = () => (!api?.cloud ? 'trial' : sync.status() === 'offline' ? 'offline' : '');
+  function showSaveStatus() {
+    if (!disposed) stageUI.updateHeader({ unsaved: unsavedKind() });
   }
-  /** The note tells which shared version the save on the disk matches, so it waits while that save is behind. One that fails is written again with the next save. */
-  async function writeCloudNote(meta) {
-    lastNote = meta;
-    cloudNote = unsaved ? meta : null;
-    const mine = save;
-    if (!unsaved && !stale) await writeSyncNote(api, meta).catch((err) => {
-      if (err?.name === 'StaleSaveError') {
-        if (mine === save) foundStale();
-        return;
-      }
-      console.error('pokemon save error', err);
-      if (lastNote === meta) cloudNote = meta; // an older one that fails late never replaces a newer one
-    });
+  function openSaveInfo() {
+    const kind = sync.refused() ? 'refused' : unsavedKind();
+    if (!kind || busy || modalOpen) return;
+    openModal(createPtModal({
+      name: 'save-info', title: '저장 안 됨', size: 'pk-modal-sm', cls: 'pk-win', onClose: closeModal, bodyChildren: [ptSay(UNSAVED_KO[kind === 'trial' && api?.user?.email ? 'closed' : kind])],
+    }).backdrop);
   }
 
-  /** The save on the disk is another window's by now. What this one has is a copy of what was before it. */
-  function foundStale() {
-    if (stale || disposed) return;
-    stale = true;
-    stopSpeedTimer();
-    askReload();
-  }
-  let staleModal = null; // stays until the save is read again: no other window takes its place (`openModal`, `closeModal`)
-  /** Tells it as soon as nothing plays any more. The only way on is the save of the other window. */
-  function askReload() {
-    if (!stale || staleModal || disposed) return;
-    if (!viewReady || busy || speedRunning || activeModal?.dataset?.pkModal === 'save-choice') {
-      setTimeout(askReload, 100);
-      return;
+  let wasOffline = false;
+  const sync = createServerSave({
+    cloud: api?.cloud,
+    session: server?.session,
+    getSave: () => heldSave(api), // as it was last kept: never half way through something
+    blocked: () => stale || devOn() || Boolean(save.devBackup) || heldSave(api)?.devMode === true || Boolean(heldSave(api)?.devBackup),
+    inBattle: () => Boolean(save.currentRegion && getRegionState().activeBattle && !getRegionState().activeBattle.outcome),
+    onStatus: (now) => {
+      if (disposed || !viewReady) return;
+      showSaveStatus();
+      if (now === 'offline' && !wasOffline) toast(sync.refused() ? UNSAVED_KO.refused : OFFLINE_MSG);
+      if (now === 'saved' && wasOffline) toast(ONLINE_MSG);
+      if (now === 'offline' || now === 'saved') wasOffline = now === 'offline';
+    },
+    onSaved: () => {
+      const moved = server?.moved;
+      if (moved) server.moved = null;
+      Promise.resolve(moved?.()).catch((err) => console.warn('pokemon save', err)); // still there: it is looked at again next time
+    },
+    onElsewhere: (remote) => {
+      if (disposed) return;
+      stale = true;
+      stopSpeedTimer();
+      askWhichSave(remote);
+    },
+  });
+
+  let staleModal = null; // stays until one of the two is chosen: no other window takes its place (`openModal`, `closeModal`)
+  /** Two windows played on the same save. Tells it as soon as nothing plays any more; this one is not saved until one of them is chosen. */
+  async function askWhichSave(remote) {
+    while (!disposed && (!viewReady || busy || speedRunning)) await new Promise((done) => { setTimeout(done, 100); });
+    if (disposed) return;
+    let theirs = null;
+    for (let i = 0; !theirs && !disposed && i < 5; i += 1) { // an old save asks for a file of its region
+      if (i) await new Promise((done) => { setTimeout(done, 2000); });
+      theirs = await readSave(remote.save, storyOf).catch(() => null);
     }
-    const button = ptButton('불러오기', { tone: 'main', dataset: { pkSaveReload: '1' }, onClick: async () => {
-      button.disabled = true;
-      if (!(await reloadSave())) toast(STALE_LOAD_FAILED_MSG);
-      button.disabled = false;
-    } });
-    const modal = createPtModal({
-      name: 'save-elsewhere', title: '이어 할 모험', size: 'pk-modal-sm', cls: 'pk-win', allowClose: false, bodyChildren: [ptSay(STALE_MSG)], footChildren: [button],
-    }).backdrop;
+    if (disposed) return;
+    const pick = async (id) => {
+      for (const b of modal.querySelectorAll('button')) b.disabled = true;
+      const done = id === 'here' ? await keepThis(remote.rev) : await takeOther();
+      if (disposed || done) return;
+      for (const b of modal.querySelectorAll('button')) b.disabled = false;
+      toast(STALE_LOAD_FAILED_MSG);
+    };
+    const modal = renderSaveChoiceModal(db, [
+      { id: 'here', titleKo: '이 창의 모험', save, at: save.updatedAt },
+      ...(theirs ? [{ id: 'there', titleKo: '다른 곳의 모험', save: theirs, at: remote.savedAt }] : []),
+    ], { sayKo: '다른 곳에서도 이 모험을 하고 있어서, 이 창은 저장되지 않고 있어요. 어느 쪽으로 계속할까요?', onPick: pick });
+    staleModal = null;
     openModal(modal);
     staleModal = modal;
   }
-  /** Reads the save of the other window and goes on from there. False when it cannot be read: everything waits as it is. */
-  async function reloadSave() {
-    stale = true;
+  /** True when it is settled one way or the other: also when the other window saved once more and the question stands anew. */
+  async function keepThis(rev) {
+    stale = false;
+    const res = await sync.takeOver(rev);
+    if (res === 'elsewhere') return true;
+    if (res !== 'saved') {
+      stale = true;
+      return false;
+    }
+    goOn();
+    return true;
+  }
+  async function takeOther() {
+    const remote = await readServer(api.cloud).catch(() => null);
+    if (!remote || disposed || !(await adopt(remote))) return false;
+    sync.begin({ rev: remote.rev, unsent: true }); // the other window learns that it goes on here
+    return true;
+  }
+  function goOn() {
+    stale = false;
+    staleModal = null;
+    closeModal();
+    showSaveStatus();
+    renderCurrentView({ instant: true });
+    if (!save.currentRegion) openRegionHubModal(false);
+    scheduleSpeedRun(0);
+  }
+  /** The server's save takes the place of the one on screen. False when its files cannot be read: everything stays as it is. */
+  async function adopt(remote) {
+    const was = heldSave(api);
     busy = true;
     try {
-      const next = await loadSave(api, storyOf);
-      if (!isAdmin && (next.devMode === true || next.devBackup)) disableDevMode(next);
-      if (!canEnterRegion(regionById(regionIdOf(next)), isAdmin && next.devMode === true)) next.currentRegion = null;
+      const next = await readSave(remote.save, storyOf);
+      if (!canEnterRegion(regionById(regionIdOf(next)), false)) next.currentRegion = null;
       await enterRegion(regionIdOf(next));
       if (disposed) return true;
       save = next;
     } catch (err) {
       console.error('pokemon save error', err);
+      holdSave(api, was);
       return false;
     } finally {
       busy = false;
     }
     save.speedMode = Object.values(save.regions).some((r) => r?.speedMode === true);
     if (save.speedMode !== true) pendingSpeedBudget = 0;
-    repairHatchlings(save, makeMon);
+    repairHatchlings(save, makeMon); // the other device may not have opened this version yet
+    writeSave();
     sharedCleared = clearedCount();
     devHistory.length = 0;
-    unsaved = false;
-    cloudNote = null;
-    staleModal = null;
-    stale = false;
     resetTransientView();
     restoreAsks();
-    closeModal();
-    renderCurrentView({ instant: true });
-    if (!save.currentRegion) openRegionHubModal(false);
-    cloud.start();
+    goOn();
     return true;
   }
-  /** Back in front of the player: progress of another window first, only then that of another device. */
+  /** Back in front of the player: what was played elsewhere meanwhile. In the middle of something the next save finds out, and asks. */
   async function catchUp() {
-    const elsewhere = !stale && await isSaveStale(api).catch(() => false);
-    if (disposed || paused || stale) return;
-    if (!elsewhere) cloud.refresh();
-    else if (canReload()) {
-      if (!(await reloadSave())) askReload();
-    }
-    // In the middle of something: the next save finds out, and asks.
+    const remote = canAdopt() ? await sync.news() : null;
+    if (remote && !disposed && !paused && canAdopt()) await follow(remote);
   }
-  const canReload = () => viewReady && !busy && !speedRunning && !settling && !paying && !advancing && (!modalOpen || activeModal?.dataset?.pkModal === 'region-hub');
-
-  /** Progress shared between devices (`api.cloud`; without it nothing happens). */
-  const cloud = createCloudSync({
-    cloud: api?.cloud,
-    getSave: () => save,
-    normalize: normalizeSave,
-    readMeta: () => readSaveNote(api, 'cloud').catch(() => null),
-    writeMeta: writeCloudNote,
-    // Without the copy nothing is replaced: the question comes back with the next look at the shared progress.
-    backup: (which, kept) => writeSaveNote(api, 'backup', { which, at: Date.now(), save: kept }).catch((err) => {
-      toast(SAVE_FAILED_MSG);
-      throw err;
-    }),
-    blocked: () => stale || save.devMode === true || Boolean(save.devBackup),
-    fresh: async () => !stale && !(await isSaveStale(api).catch(() => false)),
-    settled: () => !settling,
-    idle: () => !viewReady || (!busy && !speedRunning && (!modalOpen || !save.currentRegion)),
-    prepare: (next) => loadRegion(regionIdOf(next)), // kept there, so `apply` waits for no file
-    apply: async (next, swapped) => {
-      const speed = save.speedMode === true;
-      if (!canEnterRegion(regionById(regionIdOf(next)), devOn())) next.currentRegion = null;
-      if (regionIdOf(next) !== db.region.id) {
-        busy = true; // nothing moves here while the other region's files are read; without them the game stays as it is
-        loadingRegion = true;
-        try {
-          await enterRegion(regionIdOf(next));
-        } finally {
-          busy = false;
-          loadingRegion = false;
-        }
-      }
-      save = next;
-      repairHatchlings(save, makeMon); // the other device may not have opened this version yet
-      save.speedMode = speed;
-      mirrorSpeedFlag();
-      sharedCleared = clearedCount();
-      devHistory.length = 0;
-      restoreAsks(); // before anything else can be saved
-      swapped();
-      await writeSave();
-      if (stale) throw new Error('다른 창에서 모험을 이어 했어요.'); // the note must not call this save the shared one
-      if (!viewReady || disposed) return;
-      resetTransientView({ keepAsks: true });
-      closeModal();
-      renderCurrentView({ instant: true });
-      if (!save.currentRegion) openRegionHubModal(false);
-      announce('다른 기기에서 하던 곳부터 이어서 해요!');
-    },
-    choose: ({ remote, savedAt }) => new Promise((resolve) => {
-      if (!viewReady) openEarly(); // the question needs the game behind it
-      setTimeout(() => {
-        if (disposed) {
-          resolve(null);
-          return;
-        }
-        const done = (pick) => {
-          closeModal();
-          resolve(pick);
-        };
-        openModal(renderSaveChoiceModal(db, [
-          { id: 'local', titleKo: '이 기기', save, at: save.updatedAt },
-          { id: 'remote', titleKo: '다른 기기', save: remote, at: savedAt },
-        ], { onPick: done, onClose: () => done(null) }));
-      }, 0);
-    }),
-  });
+  async function follow(remote) {
+    if (sync.note().dirty || !(await adopt(remote))) return;
+    sync.begin({ rev: remote.rev });
+    announce('다른 곳에서 하던 데부터 이어서 해요!');
+  }
+  const canAdopt = () => viewReady && !stale && !busy && !speedRunning && !settling && !paying && !advancing && !devOn() && (!modalOpen || activeModal?.dataset?.pkModal === 'region-hub');
 
   /**
    * Facility features (safari, honey trees, Underground…). Every member is optional:
@@ -702,9 +718,9 @@ export async function mount(host, api) {
     noteAsks();
     mirrorSpeedFlag();
     const saved = writeSave();
-    cloud.changed();
+    sync.changed();
     const cleared = clearedCount();
-    if (cleared > sharedCleared) saved.then(() => cloud.flush());
+    if (cleared > sharedCleared) sync.flush();
     sharedCleared = cleared;
     return saved;
   }
@@ -749,11 +765,11 @@ export async function mount(host, api) {
     }, 0);
   }
 
-  /** The battle and everything that follows from it are in the save. A game out of sight could not share it before, so it does now. */
+  /** The battle and everything that follows from it are in the save. A game out of sight could not send it before, so it does now. */
   async function persistSettled() {
     settling = false;
     const saved = await persist();
-    if (document.hidden || paused || disposed) cloud.flush();
+    if (document.hidden || paused || disposed) sync.flush({ leaving: true });
     return saved;
   }
 
@@ -1059,6 +1075,7 @@ export async function mount(host, api) {
         shinyBoostKo: boostKo(rs),
         devMode: devOn(),
         speedMode: save.speedMode === true,
+        unsaved: unsavedKind(),
         devNoWild: devOn() && rs.devNoWild === true,
         guideOn: rs.guideOn === true,
         guide: whiteoutMode ? '지친 포켓몬들을 쉬게 해 주세요' : (featureOf(rs.activeBattle) || viewOwner())?.guideKo?.(rs) || journeyGuide(db, rs, summary),
@@ -2924,6 +2941,13 @@ export async function mount(host, api) {
       return;
     }
     const rid = regionIdOf(save);
+    // What is done from here on is not saved, so what was done before has to be.
+    if (next && await sync.flush() === 'offline') {
+      toast('서버에 저장하지 못하고 있어서 지금은 개발자 모드를 켤 수 없어요.');
+      updateHeader();
+      return;
+    }
+    if (disposed || Boolean(next) === devOn()) return;
     resetTransientView();
     devHistory.length = 0;
     if (next) {
@@ -2941,7 +2965,7 @@ export async function mount(host, api) {
     }
     await persist();
     toast(next
-      ? '개발자 모드를 켰어요. 원래 모험은 따로 보관했어요.'
+      ? '개발자 모드를 켰어요. 여기서 한 일은 저장되지 않아요.'
       : '개발자 모드를 껐어요. 켜기 전 모험으로 돌아왔어요.');
     closeModal();
     renderCurrentView({ instant: true });
@@ -3657,12 +3681,12 @@ export async function mount(host, api) {
       speedWaits(held);
       return;
     }
-    speedRunning = true; // nothing else starts while the disk is looked at
-    const elsewhere = await isSaveStale(api).catch(() => false);
-    if (elsewhere || disposed || paused || stale || save.speedMode !== true || busy || paying || advancing || modalOpen || rs !== getRegionState()) {
+    speedRunning = true; // nothing else starts while the server is looked at (once a minute at most)
+    const remote = await sync.news();
+    if (remote || disposed || paused || stale || save.speedMode !== true || busy || paying || advancing || modalOpen || rs !== getRegionState()) {
       speedRunning = false;
-      if (elsewhere) foundStale(); // no point is spent on turns that cannot be kept
-      else scheduleSpeedRun(SPEED_RETRY_MS);
+      if (remote && !disposed && !paused && canAdopt()) await follow(remote); // no point is spent on an adventure that went on elsewhere
+      scheduleSpeedRun(SPEED_RETRY_MS);
       return;
     }
     const budget = pendingSpeedBudget;
@@ -3782,6 +3806,7 @@ export async function mount(host, api) {
     onToggleSpeed: (next) => { handleToggleSpeed(next); },
     onToggleDev: (next) => { handleDevToggle(next, { reopenPanel: false }); },
     onOpenMenu: (id) => openMenu(id),
+    onUnsaved: openSaveInfo,
     onToggleGuide: () => {
       const rs = getRegionState();
       if (rs.guideOn) delete rs.guideOn;
@@ -3974,21 +3999,33 @@ export async function mount(host, api) {
         closeModal();
         renderCurrentView({ instant: true });
       },
-      saveNow: () => persist(),
+      /** `{ rev, dirty }` of the server's save. */
+      saved: () => sync.note(),
+      /** Everything is on the server when it settles (without an account: on this page). */
+      saveNow: async () => {
+        await persist();
+        await sync.flush({ leaving: true });
+      },
+      /** The same with what the game kept by itself. */
+      sendNow: () => sync.flush({ leaving: true }),
       openMenu: (id) => openMenu(id),
     };
   }
 
-  // Progress from another device first, so the game opens on it; offline it opens on its own save.
-  const firstSync = cloud.start();
-  await Promise.race([firstSync, new Promise((resolve) => {
-    openEarly = resolve;
-    setTimeout(resolve, 2500);
-  })]);
   viewReady = true;
-  const cloudTimer = setInterval(() => cloud.flush(), CLOUD_SAVE_MS);
-  const onVisibility = () => { if (document.hidden) cloud.flush(); else if (!paused) catchUp(); };
+  sync.begin(server || {});
+  if (server && !server.unsent) Promise.resolve(server.moved?.()).catch((err) => console.warn('pokemon save', err)); // the server has it all
+  if (server && !server.unsent) server.moved = null;
+  const keepUnsaved = () => { if (!api?.cloud) keepTrial(getStoreKey(api), heldSave(api)); };
+  globalThis.addEventListener('pagehide', keepUnsaved);
+  const onVisibility = () => { if (document.hidden) sync.flush({ leaving: true }); else if (!paused) catchUp(); };
+  const onFocus = () => { if (!paused && !document.hidden) catchUp(); };
+  /** The browser asks before a page is closed whose adventure could not be sent. */
+  const onLeavePage = (ev) => { if (unsavedKind() === 'offline') ev.preventDefault(); };
   document.addEventListener('visibilitychange', onVisibility);
+  globalThis.addEventListener('focus', onFocus);
+  globalThis.addEventListener('beforeunload', onLeavePage);
+  showSaveStatus();
 
   restoreAsks(); // before the first save of this visit
 
@@ -4011,7 +4048,7 @@ export async function mount(host, api) {
       document.removeEventListener('keydown', onKeyDown);
       stageUI.cancelPendingOverlays();
       stageUI.cancelAnimations();
-      cloud.flush();
+      sync.flush({ leaving: true });
     },
     resume() {
       if (disposed) return;
@@ -4028,9 +4065,11 @@ export async function mount(host, api) {
     unmount() {
       disposed = true;
       setClockHour(null);
-      cloud.close();
-      clearInterval(cloudTimer);
+      const sent = api?.cloud ? closeSave(api, sync) : keepUnsaved();
+      globalThis.removeEventListener('pagehide', keepUnsaved);
       document.removeEventListener('visibilitychange', onVisibility);
+      globalThis.removeEventListener('focus', onFocus);
+      globalThis.removeEventListener('beforeunload', onLeavePage);
       stopSpeedTimer();
       if (typeof offPoints === 'function') offPoints();
       document.removeEventListener('keydown', onKeyDown);
@@ -4045,6 +4084,7 @@ export async function mount(host, api) {
       if (isLocalHost() && globalThis.__pkDebug) {
         delete globalThis.__pkDebug;
       }
+      return sent; // settles when the last of it is on the server, or could not be sent
     },
   };
 }

@@ -4,6 +4,7 @@ import { createMon, getLevelUpEvolutionCandidates, getUsableEvoTargets } from '.
 import { useFieldItem } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { settleExpGains } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { installServer } from './games-kit.mjs';
 
 const db = Object.fromEntries(['pokedex', 'moves', 'items', 'rules'].map((name) => [
   name, JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url))),
@@ -155,10 +156,12 @@ test('이브이 사탕 사용부터 진화 선택과 도감 저장까지', async
   expect(saved.bag['rare-candy'] || 0).toBe(0);
 });
 
-/** The game alone on a page, its save kept in this browser: `page.reload()` + `boot()` is a refresh. */
+/** The game alone on a page with an account. Called again it is a refresh: only what the game kept by itself is there. */
 async function bootAlone(page, key, fast = true) {
+  await page.evaluate(() => window.__pkDebug?.sendNow()).catch(() => {});
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(installServer);
   await page.evaluate(async ([key, fast]) => {
     window.__pkFastAnim = fast;
     document.body.replaceChildren();
@@ -166,7 +169,7 @@ async function bootAlone(page, key, fast = true) {
     host.className = 'game-host';
     document.body.append(host);
     const { mount } = await import('../main.mjs');
-    await mount(host, { store: { key: `dc-game:pokemon:${key}`, set() {} }, points: { balance: () => 50, spend: () => true } });
+    await mount(host, { store: { key: `dc-game:pokemon:${key}`, set() {} }, cloud: window.__pkServer(key), points: { balance: () => 50, spend: () => true } });
   }, [key, fast]);
 }
 const seedStone = (page) => page.evaluate(async () => {
@@ -223,9 +226,7 @@ test('도구 진화 장면 도중 새로고침해도 진화와 도구가 맞는�
   await seedStone(page);
   await useStone(page, 'fire-stone', 1);
   await expect(page.locator('[data-pk-modal="evolution"] .pk-evo-stage')).toHaveAttribute('data-phase', /glow|morph/);
-  // The save is written behind the scene: wait until the disk has the evolution.
   await expect.poll(async () => (await savedRegion(page, 'evo-reload')).party.map((m) => m.key)).toEqual(['123', '136']);
-  await page.reload();
   await bootAlone(page, 'evo-reload');
   const rs = await page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
   expect(rs.party.map((m) => m.key)).toEqual(['123', '136']);
@@ -301,7 +302,6 @@ test('기술·진화 물음은 답하기 전에 새로고침해도 다시 묻고
   await expect.poll(async () => (await asksOf(page, 'evo-ask')).map(([kind]) => kind)).toEqual(['move', 'evo']);
   const move = 'bite';
 
-  await page.reload();
   await bootAlone(page, 'evo-ask');
   await expect.poll(() => windowOf(page)).toBe('move-learn');
   expect((await asksOf(page, 'evo-ask'))[0]).toEqual(['move', move]);
@@ -309,7 +309,6 @@ test('기술·진화 물음은 답하기 전에 새로고침해도 다시 묻고
   await expect.poll(() => windowOf(page)).toBe('evolution');
   await expect.poll(async () => (await asksOf(page, 'evo-ask')).map(([kind]) => kind)).toEqual(['evo']); // the refusal is kept
 
-  await page.reload();
   await bootAlone(page, 'evo-ask');
   await expect.poll(() => windowOf(page)).toBe('evolution');
   await page.locator('[data-pk-evo="confirm"]').click();
@@ -322,7 +321,6 @@ test('기술·진화 물음은 답하기 전에 새로고침해도 다시 묻고
   expect(await asksOf(page, 'evo-ask')).toEqual([]);
   expect((await savedRegion(page, 'evo-ask')).party[0].moves.map((m) => m.slug)).not.toContain(move);
 
-  await page.reload();
   await bootAlone(page, 'evo-ask');
   await page.waitForTimeout(300);
   expect(await windowOf(page)).toBe(null);
@@ -346,7 +344,6 @@ test('파티에 동료가 있어야 하는 진화 물음도 새로고침한 뒤 
   await expect.poll(async () => (await asksOf(page, 'evo-party')).map(([kind]) => kind)).toEqual(['evo']);
 
   for (let i = 0; i < 2; i += 1) { // asking again must not lose it either
-    await page.reload();
     await bootAlone(page, 'evo-party');
     await expect.poll(() => windowOf(page)).toBe('evolution');
   }

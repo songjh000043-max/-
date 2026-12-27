@@ -9,7 +9,7 @@ import {
   settleContest, stepContest, afterContestBattle, claimPendingPrize, nextTable,
 } from '../../public/v2/games/pokemon/engine/bug_contest.mjs';
 import { payThenDo } from '../../public/v2/games/pokemon/engine/points.mjs';
-import { expectNoOverflow, gameData, openGame, patchState, readState } from './games-kit.mjs';
+import { expectNoOverflow, gameData, openGame, patchState, readState, sentSave } from './games-kit.mjs';
 
 const pokedex = gameData('pokedex');
 Object.setPrototypeOf(pokedex.species, pokedex.trainerSpecies || Object.prototype);
@@ -301,14 +301,7 @@ for (const width of [1200, 390]) {
     const met = (await region(page)).activeBattle.enemySide.team[0].uid;
     expect((await region(page)).pointsSpent).toBe(points + 1);
     // Reload in the middle of the battle: the same Pokémon, the same balls.
-    // The write goes on behind the screen: the reload waits for it and for nothing else.
-    await expect.poll(() => page.evaluate(() => new Promise((ok) => {
-      const open = indexedDB.open('dc-game-pokemon');
-      open.onsuccess = () => {
-        const get = open.result.transaction('saves').objectStore('saves').get('dc-game:pokemon:johto-facilities');
-        get.onsuccess = () => { open.result.close(); ok(get.result.regions.johto.activeBattle?.enemySide.team[0].uid); };
-      };
-    }))).toBe(met);
+    expect((await sentSave(page, 'dc-game:pokemon:johto-facilities')).regions.johto.activeBattle?.enemySide.team[0].uid).toBe(met);
     await openGame(page, { points: 200, key: 'dc-game:pokemon:johto-facilities' });
     await expect(page.locator('[data-pk-contest="ball"]:enabled')).toBeVisible();
     expect((await region(page)).activeBattle.enemySide.team[0].uid).toBe(met);

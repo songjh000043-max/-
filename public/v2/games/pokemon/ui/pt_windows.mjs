@@ -450,7 +450,8 @@ export function renderSprayExpireModal(db, expired, { onYes, onNo } = {}) {
 }
 
 /** Both devices went on separately: pick the progress to keep (closing = decide next time). */
-export function renderSaveChoiceModal(db, options, { onPick, onClose } = {}) {
+/** Two adventures, one goes on. There is no way around the choice: the other one is not kept. */
+export function renderSaveChoiceModal(db, options, { sayKo = '', onPick } = {}) {
   const when = (at) => (at ? new Date(at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
   const card = ({ id, titleKo, save, at }) => {
     const rs = save.regions?.[regionIdOf(save)] || {};
@@ -469,11 +470,11 @@ export function renderSaveChoiceModal(db, options, { onPick, onClose } = {}) {
     name: 'save-choice',
     title: '이어 할 모험',
     size: 'pk-modal-md',
-    onClose,
+    allowClose: false,
     bodyChildren: [
       winSay(null, [
-        el('p', { text: '두 기기에서 모험이 따로 이어졌어요. 어느 쪽으로 계속할까요?' }),
-        el('small', { text: '고르지 않은 쪽은 이 기기에 따로 보관해요.' }),
+        el('p', { text: sayKo }),
+        el('small', { text: '고른 모험만 서버에 저장돼요. 고르지 않은 모험은 사라져요.' }),
       ]),
       el('div', { className: 'pk-win-grid' }, options.map(card)),
     ],

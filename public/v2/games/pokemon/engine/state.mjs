@@ -5,9 +5,6 @@
  * Never touches `ctx.state`, `dailycards`, Firestore, or `dc-points:*`.
  */
 
-const IDB_NAME = 'dc-game-pokemon';
-const IDB_VERSION = 1;
-const IDB_STORE = 'saves';
 const MAX_PARTY_SIZE = 6;
 
 import { normalizeSafari } from './safari.mjs';
@@ -48,6 +45,7 @@ export const MON_MARKINGS = Object.freeze(['circle', 'triangle', 'square', 'hear
 /** Parts of the save only some regions have: brought into shape when they are there, never made up. */
 const OWN_PARTS = { apricorn: normalizeApricorn, bugContest: normalizeBugContest, alphRuins: normalizeAlphRuins, pokeathlon: normalizePokeathlon, daycareSolo: normalizeDaycareSolo, kantoPuzzle: normalizeKantoPuzzle, trainerTower: normalizeTrainerTower };
 
+/** The saves of the games played on this page, by store key. They are only here and on the server (engine/cloud.mjs), never on the device. */
 const memoryStore = new Map();
 
 function cloneData(value) {
@@ -58,120 +56,8 @@ function cloneData(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-function getStoreKey(api) {
+export function getStoreKey(api) {
   return String(api?.store?.key || 'pokemon-default');
-}
-
-/**
- * The database, or null where there is no `indexedDB` at all (Node): only then the Map above is the store. A database that is
- * there but cannot be opened, read or written is an error: taken for `no save yet`, a new game would be written over the real one.
- */
-async function openDatabase() {
-  if (typeof indexedDB === 'undefined' || !indexedDB) return null;
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(IDB_NAME, IDB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(IDB_STORE)) {
-        db.createObjectStore(IDB_STORE);
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error || new Error('indexedDB open failed'));
-  });
-}
-
-/**
- * Runs one request (and those that follow from it) in one transaction and closes `db`. Resolves once the transaction is through,
- * not when it was asked for. `stop(why)` gives it up: nothing of it is written.
- */
-async function runOnStore(db, mode, request) {
-  try {
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction(IDB_STORE, mode);
-      let why = null;
-      const stop = (err) => {
-        why = err;
-        tx.abort();
-      };
-      const req = request(tx.objectStore(IDB_STORE), stop);
-      const fail = (ev) => reject(why || tx.error || ev?.target?.error || req.error || new Error(`indexedDB ${mode} failed`));
-      tx.oncomplete = () => resolve(req.result);
-      tx.onerror = fail;
-      tx.onabort = fail;
-    });
-  } finally {
-    try { db.close(); } catch {}
-  }
-}
-
-/** The record, or null when there is none. Rejects when it cannot be read. */
-async function idbGet(key) {
-  const db = await openDatabase();
-  if (!db) return memoryStore.has(key) ? cloneData(memoryStore.get(key)) : null;
-  return (await runOnStore(db, 'readonly', (store) => store.get(key))) ?? null;
-}
-
-/** Rejects when the record did not reach the disk. The copy is taken at once. */
-async function idbPut(key, value) {
-  const snapshot = cloneData(value);
-  const db = await openDatabase();
-  if (db) await runOnStore(db, 'readwrite', (store) => store.put(snapshot, key));
-  else memoryStore.set(key, snapshot);
-  return true;
-}
-
-/* Several windows, one save: each writes the whole of it, so a window may only write over the save it has read or written itself.
- * Every save carries the page that wrote it and that page's count. The page alone would not do: a window that read the first of
- * several saves of another one would take the later ones for known. */
-
-/** This page. Two games one after the other on it are the same one: the last save of the first may arrive late. */
-const PAGE = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-let saveNo = 0;
-/** Store key → the mark of the save this page last read (`loadSave`). */
-const seen = new Map();
-/** Which save this is. Versions before the marks wrote only the time. */
-const markOf = (record) => (record?.savedBy ? `${record.savedBy}:${record.savedNo}` : record?.updatedAt ?? null);
-const isForeign = (record, known) => known !== undefined && record != null && record.savedBy !== PAGE && markOf(record) !== known;
-
-/** The save on the disk was written by another window since this one read it. The disk is left as it is. */
-export class StaleSaveError extends Error {
-  constructor() {
-    super('다른 창에서 모험을 이어 했어요.');
-    this.name = 'StaleSaveError';
-  }
-}
-
-/** `idbPut`, unless the save under `saveKey` is another window's: looked up and written in one transaction. */
-async function idbPutChecked(key, value, saveKey) {
-  const snapshot = cloneData(value);
-  const known = seen.get(saveKey);
-  const db = await openDatabase();
-  if (!db) {
-    memoryStore.set(key, snapshot);
-    return;
-  }
-  await runOnStore(db, 'readwrite', (store, stop) => {
-    const read = store.get(saveKey);
-    read.onsuccess = () => {
-      if (isForeign(read.result, known)) {
-        stop(new StaleSaveError());
-        return;
-      }
-      try {
-        store.put(snapshot, key);
-      } catch (err) {
-        stop(err);
-      }
-    };
-    return read;
-  });
-}
-
-/** Has another window saved since this one read the save? */
-export async function isSaveStale(api) {
-  const key = getStoreKey(api);
-  return isForeign(await idbGet(key), seen.get(key));
 }
 
 /**
@@ -609,55 +495,21 @@ function mergeDevFields(raw) {
   return out;
 }
 
-function buildSummary(state) {
-  const regions = {};
-  for (const [id, rs] of Object.entries(state.regions || {})) {
-    regions[id] = {
-      started: Boolean(rs.started),
-      playerName: rs.playerName || '트레이너',
-      stageId: rs.stageId || null,
-      badges: Array.isArray(rs.badges) ? rs.badges.length : 0,
-      partyCount: Array.isArray(rs.party) ? rs.party.length : 0,
-      pokedexSeen: Array.isArray(rs.pokedexSeen) ? rs.pokedexSeen.length : 0,
-      pokedexCaught: Array.isArray(rs.pokedexCaught) ? rs.pokedexCaught.length : 0,
-      championCleared: Boolean(rs.championCleared),
-      money: rs.money ?? 0,
-      battlesWon: rs.battlesWon ?? 0,
-      playTurns: rs.playTurns ?? 0,
-      pointsSpent: rs.pointsSpent ?? 0,
-    };
-  }
-  return {
-    version: state.version ?? 1,
-    currentRegion: state.currentRegion ?? null,
-    updatedAt: state.updatedAt,
-    crossRegionBankCount: Array.isArray(state.crossRegionBank) ? state.crossRegionBank.length : 0,
-    regions,
-  };
-}
-
 /** A save from elsewhere (shared progress) brought to the current shape. */
 export const normalizeSave = (raw) => mergeSave(raw);
 
-/** Small side records next to the save (`cloud` = sync state, `backup` = progress set aside by a choice). */
-export const readSaveNote = (api, name) => idbGet(`${getStoreKey(api)}:${name}`);
-export const writeSaveNote = (api, name, value) => idbPut(`${getStoreKey(api)}:${name}`, value);
-/** The `cloud` note speaks of the save on the disk, so a window whose save is not that one leaves it alone (`StaleSaveError`). */
-export const writeSyncNote = (api, value) => idbPutChecked(`${getStoreKey(api)}:cloud`, value, getStoreKey(api));
-
-/** The region the save on this device stands in, read ahead of `loadSave` so that its files can be fetched meanwhile. */
-export async function readSavedRegion(api) {
-  const id = (await idbGet(getStoreKey(api)))?.currentRegion;
-  return typeof id === 'string' && id ? id : null;
+/** The save this page holds for `api`, as it is (undefined = none), and another one in its place (null = none). */
+export const heldSave = (api) => memoryStore.get(getStoreKey(api));
+export function holdSave(api, raw) {
+  if (raw) memoryStore.set(getStoreKey(api), cloneData(raw));
+  else memoryStore.delete(getStoreKey(api));
 }
 
 /**
- * `story`: the story of the first region, or `async (regionId) => story`, asked only for a save so old that its lines have to
- * be counted again. Rejects when the save cannot be read: a new game is only what a device without a save gets.
+ * `raw` in the current shape. `story`: the story of the first region, or `async (regionId) => story`, asked only for a save so old that its
+ * lines have to be counted again.
  */
-export async function loadSave(api, story) {
-  const raw = await idbGet(getStoreKey(api));
-  seen.set(getStoreKey(api), markOf(raw));
+export async function readSave(raw, story) {
   const save = mergeSave(raw);
   for (const [id, old] of Object.entries(raw?.regions || {})) {
     const rules = migrationOf(id);
@@ -666,25 +518,14 @@ export async function loadSave(api, story) {
   }
   return save;
 }
+export const loadSave = (api, story) => readSave(cloneData(heldSave(api)), story);
 
-/** Rejects when the save did not reach the disk (`StaleSaveError`: another window went on with it); `state` itself stays usable. */
+/** Keeps a copy of `state` for this page. What brings it to the server is `createServerSave`. */
 export async function saveState(api, state) {
-  const key = getStoreKey(api);
   const normalized = mergeSave(state);
   normalized.updatedAt = Date.now();
-  if (state && typeof state === 'object') {
-    state.updatedAt = normalized.updatedAt;
-  }
-  // The mark is only on the disk: `mergeSave` drops it, so it never reaches the shared progress.
-  saveNo += 1;
-  await idbPutChecked(key, { ...normalized, savedBy: PAGE, savedNo: saveNo }, key);
-  if (api?.store?.set && typeof api.store.set === 'function') {
-    try {
-      await Promise.resolve(api.store.set(buildSummary(normalized)));
-    } catch {
-      // Lightweight mirror failure should not break IDB save.
-    }
-  }
+  if (state && typeof state === 'object') state.updatedAt = normalized.updatedAt;
+  memoryStore.set(getStoreKey(api), cloneData(normalized));
   return normalized;
 }
 

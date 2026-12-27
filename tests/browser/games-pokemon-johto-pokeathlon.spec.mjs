@@ -5,7 +5,7 @@ import * as A from '../../public/v2/games/pokemon/engine/pokeathlon.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { athlonRecords } from '../../public/v2/games/pokemon/engine/region_johto.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
-import { expectNoOverflow, gameData, openGame, patchState, readState } from './games-kit.mjs';
+import { expectNoOverflow, gameData, openGame, patchState, readState, sentSave } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((name) => [name, gameData(name)]));
 const db = { ...shared, region: gameData('regions').find((r) => r.id === 'johto'), rules: { ...gameData('rules'), ...gameData('johto_rules') }, story: gameData('johto_story'), world: gameData('johto_world') };
@@ -255,14 +255,7 @@ test('화면: 운동복 → 추천 팀 → 지시 → 새로고침 → 시상식
   await order('steady');
   const before = JSON.stringify((await athlon(page)).run);
   // Closing the app in the middle keeps the course as it stands.
-  // The write goes on behind the screen: the reload waits for it and for nothing else.
-  await expect.poll(() => page.evaluate(() => new Promise((ok) => {
-    const open = indexedDB.open('dc-game-pokemon');
-    open.onsuccess = () => {
-      const get = open.result.transaction('saves').objectStore('saves').get('dc-game:pokemon:athlon');
-      get.onsuccess = () => { open.result.close(); ok(JSON.stringify(get.result.regions.johto.pokeathlon.run)); };
-    };
-  }))).toBe(before);
+  expect(JSON.stringify((await sentSave(page, 'dc-game:pokemon:athlon')).regions.johto.pokeathlon.run)).toBe(before);
   await openGame(page, { isAdmin: true, key: 'dc-game:pokemon:athlon' });
   expect(JSON.stringify((await athlon(page)).run)).toBe(before);
   await openDome(page);

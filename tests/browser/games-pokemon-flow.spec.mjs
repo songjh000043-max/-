@@ -1,7 +1,7 @@
 // How a battle opens and closes, and how large the picture stays: the picture never changes size between the boards,
 // the buttons are always under it, and there is always something under the lines that answers.
 import { test, expect } from '@playwright/test';
-import { gameData, openGame, openJohto, patchState } from './games-kit.mjs';
+import { gameData, installServer, openGame, openJohto, patchState, sentSave } from './games-kit.mjs';
 
 /** Route 203 with a party. `battle`: a battle at once. `at`: another place. */
 async function open(page, { size = { width: 1280, height: 800 }, battle = null, at = null, party = null, rs = {}, fast = true, money = 5000 } = {}) {
@@ -10,12 +10,13 @@ async function open(page, { size = { width: 1280, height: 800 }, battle = null, 
   await page.setViewportSize(size);
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(installServer);
   await page.evaluate(async ([battle, at, party, more, fast, money]) => {
     window.__pkFastAnim = fast;
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
     const { mount } = await import('/v2/games/pokemon/main.mjs');
     await mount(document.querySelector('.game-host'), {
-      store: { key: 'dc-game:pokemon:flow-test', set() {} }, points: { balance: () => 50, spend: (n) => { window.__spent = (window.__spent || 0) + n; return true; } },
+      store: { key: 'dc-game:pokemon:flow-test', set() {} }, cloud: window.__pkServer('dc-game:pokemon:flow-test'), points: { balance: () => 50, spend: (n) => { window.__spent = (window.__spent || 0) + n; return true; } },
     });
     const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
     const { createBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
@@ -78,12 +79,7 @@ async function open(page, { size = { width: 1280, height: 800 }, battle = null, 
 const box = (page, sel) => page.locator(sel).first().evaluate((n) => { const b = n.getBoundingClientRect(); return [b.width, b.height].map(Math.round); });
 const live = (page) => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
 /** The save as a reload would find it. */
-const onDisk = (page) => page.evaluate(async (key) => {
-  const db = await new Promise((ok, no) => { const r = indexedDB.open('dc-game-pokemon'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-  const save = await new Promise((ok, no) => { const r = db.transaction('saves').objectStore('saves').get(key); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-  db.close();
-  return save.regions.sinnoh;
-}, 'dc-game:pokemon:flow-test');
+const onDisk = async (page) => (await sentSave(page, 'dc-game:pokemon:flow-test')).regions.sinnoh;
 const seen = (page) => page.evaluate(() => [...new Set(window.__flow.flatMap((r) => [r.text, r.evt]).filter(Boolean))]);
 /** The lines whose first letters matter, in the order they came. */
 const order = (lines, wanted) => wanted.map((w) => lines.findIndex((l) => l.includes(w)));
@@ -558,7 +554,7 @@ test('진 배틀 뒤: 묻는 동안 새로고침하면 센터에서 다시 묻�
   await evolving(page).locator('[data-pk-evo="cancel"]').click();
   await expect(page.locator('.pk-modal-backdrop')).toHaveCount(0);
   await expect(dark(page)).toHaveCount(0); // the way to the Center was gone already
-  await expect.poll(async () => (await onDisk(page)).pendingAsk?.length ?? 0).toBe(0); // the disk, not the screen: a reload reads only that
+  await expect.poll(async () => (await onDisk(page)).pendingAsk?.length ?? 0).toBe(0); // the server, not the screen: a reload reads only that
   await reload(); // and what was answered is not asked again
   await page.waitForTimeout(300);
   await expect(page.locator('.pk-modal-backdrop')).toHaveCount(0);

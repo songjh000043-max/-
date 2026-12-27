@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { SITE_KEY, installServer, sentSave, withServer } from './games-kit.mjs';
 
 // Keyboard, click and scroll behaviour of the Pokémon game screen: the game never scrolls the page,
 // lines never get selected or outlined, and nothing stays blocked once the game is left.
@@ -23,6 +24,7 @@ async function navTo(page, route) {
 
 /** Opens the site with a small deck, earns `points` by studying, turns game mode on and starts Sinnoh. */
 async function openGame(page, points = 6) {
+  await withServer(page);
   await page.addInitScript(() => {
     window.__pkFastAnim = true;
     // Live document / window listeners by type, to prove the game lets go of its own.
@@ -867,16 +869,8 @@ test('Escape: 수량 칸에서는 창이 닫히고, 조합 중이거나 글자�
   }
 });
 
-/** The save as the disk has it. */
-const onDisk = (page) => page.evaluate(() => new Promise((resolve, reject) => {
-  const request = indexedDB.open('dc-game-pokemon', 1);
-  request.onerror = () => reject(request.error);
-  request.onsuccess = () => {
-    const rows = request.result.transaction('saves').objectStore('saves').getAll();
-    rows.onerror = () => reject(rows.error);
-    rows.onsuccess = () => { request.result.close(); resolve(rows.result[0]?.regions.sinnoh); };
-  };
-}));
+/** What the server has of Sinnoh once everything is sent that the game kept by itself. */
+const onDisk = async (page, key = SITE_KEY) => (await sentSave(page, key))?.regions.sinnoh;
 
 test('턴 연출 중에 새로고침해도 낸 1P와 그 턴이 함께 남는다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -913,12 +907,13 @@ test('턴 연출 중에 새로고침해도 낸 1P와 그 턴이 함께 남는다
 async function lastHit(page, key, { speed = false } = {}) {
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(installServer);
   await page.evaluate(async ([key, speed]) => {
     window.__pkFastAnim = true;
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
     let left = 50;
     const { mount } = await import('/v2/games/pokemon/main.mjs');
-    window.__game = await mount(document.querySelector('.game-host'), { store: { key: `dc-game:pokemon:${key}`, set() {} }, points: {
+    window.__game = await mount(document.querySelector('.game-host'), { store: { key: `dc-game:pokemon:${key}`, set() {} }, cloud: window.__pkServer(key), points: {
       balance: () => left, spend: (n) => (left >= n ? ((left -= n), true) : false), onChange: (f) => { window.__earn = (n) => { left += n; f(left); }; return () => {}; },
     } });
     const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
@@ -942,7 +937,7 @@ async function lastHit(page, key, { speed = false } = {}) {
 for (const speed of [false, true]) {
   test(`이긴 연출 중에는 상금만 먼저 저장되지 않는다: 끝난 뒤 상금과 진행이 함께 남는다 (${speed ? '스피드 모드' : '직접 배틀'})`, async ({ page }) => {
     await lastHit(page, `settle-${speed}`, { speed });
-    const kept = async () => { const rs = await onDisk(page); return { money: rs.money, trainerIdx: rs.stageProgress.trainerIdx, battle: Boolean(rs.activeBattle) }; };
+    const kept = async () => { const rs = await onDisk(page, `settle-${speed}`); return { money: rs.money, trainerIdx: rs.stageProgress.trainerIdx, battle: Boolean(rs.activeBattle) }; };
     const before = { money: 3000, trainerIdx: 0, battle: true };
     await expect.poll(kept).toEqual(before);
     await fast(page, false);
@@ -968,31 +963,33 @@ test('답을 기다리는 물음은 배틀 옆에서 묻지 않고, 저장해도
   await lastHit(page, 'ask-wait');
   // The save of someone who closed the game on a question and is in a battle now.
   await page.evaluate(async () => {
+    await window.__pkDebug.sendNow();
     await window.__game.unmount();
-    const db = await new Promise((ok) => { const r = indexedDB.open('dc-game-pokemon'); r.onsuccess = () => ok(r.result); });
-    const store = () => db.transaction('saves', 'readwrite').objectStore('saves');
-    const key = 'dc-game:pokemon:ask-wait';
-    const save = await new Promise((ok) => { const r = store().get(key); r.onsuccess = () => ok(r.result); });
+    const { heldSave, holdSave } = await import('/v2/games/pokemon/engine/state.mjs');
+    const store = { key: 'dc-game:pokemon:ask-wait', set() {} };
+    const save = heldSave({ store });
     const [mon] = save.regions.sinnoh.party;
     for (const team of [save.regions.sinnoh.party, save.regions.sinnoh.activeBattle.playerSide.team]) team[0].moves = ['ember', 'leer', 'scratch', 'growl'].map((slug) => ({ slug, pp: 20, maxPp: 20 }));
     save.regions.sinnoh.pendingAsk = [{ kind: 'move', uid: 'gone', moveSlug: 'taunt' }, { kind: 'move', uid: mon.uid, moveSlug: 'taunt' }];
-    await new Promise((ok) => { const r = store().put(save, key); r.onsuccess = ok; });
-    db.close();
+    holdSave({ store }, save);
+    const { packSave } = await import('/v2/games/pokemon/engine/cloud.mjs');
+    const cloud = window.__pkServer('ask-wait');
+    await cloud.save(await packSave(save, { id: 'was', tab: 'was', no: 1, open: false }), (await cloud.load()).rev);
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
     const { mount } = await import('/v2/games/pokemon/main.mjs');
-    await mount(document.querySelector('.game-host'), { store: { key, set() {} }, points: { balance: () => 50, spend: () => true } });
+    await mount(document.querySelector('.game-host'), { store, cloud, points: { balance: () => 50, spend: () => true } });
   });
   const modal = page.locator('[data-pk-modal]');
   await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
   await page.waitForTimeout(200);
   await expect(modal).toHaveCount(0);
   await page.evaluate(() => window.__pkDebug.saveNow());
-  expect((await onDisk(page)).pendingAsk).toHaveLength(2);
+  expect((await onDisk(page, 'ask-wait')).pendingAsk).toHaveLength(2);
   await page.locator('.pk-cmd-fight').click();
   await page.locator('.pk-move-btn').first().click();
   await expect(modal).toContainText('도발', { timeout: 15000 });
   await page.locator('[data-pk-modal="move-learn"]').getByRole('button', { name: '배우지 않기' }).click();
   await page.locator('[data-pk-learn-skip="yes"]').click();
   await expect(modal).toHaveCount(0);
-  await expect.poll(async () => (await onDisk(page)).pendingAsk ?? null).toBe(null);
+  await expect.poll(async () => (await onDisk(page, 'ask-wait')).pendingAsk ?? null).toBe(null);
 });
