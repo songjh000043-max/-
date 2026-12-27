@@ -67,6 +67,18 @@ test('출현표: 네 표 모두 열 줄에 합이 100이고, 스라크와 쁘사
   expect(drawContestWild(cfg.tables['4'], seq(0.999, 0.999))).toEqual({ key: '127', level: 28 });
 });
 
+test('빛나는부적: 대회의 포켓몬도 세 배 잘 빛난다', () => {
+  const real = Math.random;
+  const shiny = (bag, n) => {
+    const rs = saveAt(PARK);
+    rs.bag = bag;
+    joinContest(db, cfg, rs, { now: new Date(2026, 0, 6, 12), rng: () => 0 });
+    Math.random = () => n / 4096;
+    try { return searchContest(db, cfg, rs, { rng: () => 0 }).mon?.shiny; } finally { Math.random = real; }
+  };
+  expect([shiny({}, 0.9), shiny({}, 1), shiny({ 'shiny-charm': 1 }, 2.9), shiny({ 'shiny-charm': 1 }, 3)]).toEqual([true, false, true, false]);
+});
+
 test('상대: 열 명 가운데 서로 다른 다섯 명, 점수는 기준 ± 폭 안이고 표에 나오는 종만 잡는다', () => {
   expect(cfg.opponents.map((o) => o.nameKo)).toEqual(['미키', '태민', '혜리', '인명', '정남', '웅일', '미지', '희주', '동석', '지선']);
   for (const table of TIERS) {
