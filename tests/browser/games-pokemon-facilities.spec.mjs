@@ -96,15 +96,16 @@ test('사파리: 구역 표와 오늘의 희귀종, 망원경', () => {
   safari.enterSafari(rs, { now: NOW });
   for (let zone = 1; zone <= 6; zone += 1) {
     const met = new Set();
+    const off = [];
     for (let i = 0; i < 1000; i += 1) {
       setClockHour(i % 2 ? 12 : 22); // both halves of the day
       Object.assign(rs.safari, { zone, steps: 30 });
       const { mon } = safari.searchSafari(db, rs, { now: NOW });
       const [, , lo, hi] = safari.SAFARI_ZONES[zone - 1].find(([k]) => k === mon.key) || [0, 0, 26, 30];
-      expect(mon.level).toBeGreaterThanOrEqual(Math.min(lo, 27));
-      expect(mon.level).toBeLessThanOrEqual(hi);
+      if (!(mon.level >= Math.min(lo, 27) && mon.level <= hi)) off.push(`${mon.key} Lv.${mon.level}`);
       met.add(mon.key);
     }
+    expect(off).toEqual([]);
     expect([...met].sort()).toEqual([...new Set([...safari.SAFARI_ZONES[zone - 1].map(([k]) => k), day[zone - 1]])].sort());
   }
   setClockHour(null);

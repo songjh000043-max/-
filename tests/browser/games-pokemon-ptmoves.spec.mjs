@@ -70,7 +70,7 @@ test('원작 기술머신 92개와 비전머신 8개를 모두 살 수 있고, �
   const { species } = db.pokedex;
   expect(species['241'].eggMoves).toContain('dizzy-punch');
   expect(species['453'].eggMoves).toContain('smelling-salts');
-  for (const s of Object.values(species)) for (const slug of [...(s.tmMoves || []), ...(s.eggMoves || [])]) expect(db.moves[slug], `${s.key} ${slug}`).toBeTruthy();
+  expect(Object.values(species).flatMap((s) => [...(s.tmMoves || []), ...(s.eggMoves || [])].filter((slug) => !db.moves[slug]).map((slug) => `${s.key} ${slug}`))).toEqual([]);
 });
 
 test('58개 모두 배틀에서 이름을 부르고, 공격기는 데미지를 준다', () => {
