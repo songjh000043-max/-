@@ -35,7 +35,6 @@ import {
   DEFAULT_RIVAL_NAME,
   getMonAt,
   markCaught,
-  markSeen,
   PARTY_CAPACITY,
   recordMetTrainer,
   REPEL_TRAINER_COUNTS,

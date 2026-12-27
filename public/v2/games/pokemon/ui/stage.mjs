@@ -1007,6 +1007,7 @@ export function createStageUI(host, callbacks = {}) {
   let playerGenderState = 'male';
 
   function wait(ms, token) {
+    if (token !== animToken) return Promise.resolve(false); // cut short: not one timer more
     if (ms <= 0 || isFastAnim()) return Promise.resolve(token === animToken);
     return new Promise((resolve) => {
       const id = setTimeout(() => {
@@ -1025,6 +1026,7 @@ export function createStageUI(host, callbacks = {}) {
     return Math.max(READ_HOLD_MIN_MS, Math.min(READ_HOLD_MAX_MS, READ_HOLD_BASE_MS + len * READ_HOLD_PER_CHAR_MS));
   }
   function readHold(ms, token) {
+    if (token !== animToken) return Promise.resolve(false);
     if (ms <= 0 || isFastAnim() || hurry) {
       hurry = false;
       return Promise.resolve(token === animToken);

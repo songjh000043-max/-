@@ -1025,8 +1025,8 @@ export function renderPCBox(
         onClick: () => askRelease([...picked]),
       })]),
     );
-    // The button just pressed is a new one now, and may have nothing left to do.
-    if (used) (multiEl.querySelector(`[data-pk-pc="${used}"]:enabled`) || multiEl.querySelector('button:enabled'))?.focus({ preventScroll: true });
+    // The button just pressed is a new one now, and may have nothing left to do. (Focus on the list of boxes could open it on a phone.)
+    if (used && used !== 'multi-target') (multiEl.querySelector(`[data-pk-pc="${used}"]:enabled`) || multiEl.querySelector('button:enabled'))?.focus({ preventScroll: true });
   }
 
   /** What the chosen ones hold goes into the bag; they stay chosen, to be moved next. */

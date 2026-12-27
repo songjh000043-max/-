@@ -579,6 +579,33 @@ test('스피드 모드의 한 턴은 옆에서 보이게 움직이고, 다음 �
   expect(errors).toEqual([]);
 });
 
+test('스피드 모드: 화면을 떠난 뒤의 턴은 장면을 기다리지 않아, 이긴 결과가 포인트와 함께 저장된다', async ({ page }) => {
+  await page.addInitScript(installServer);
+  const rs = at('ch04_eterna_forest', {}, 26);
+  rs.party = [createMon(sinnoh, '398', 60, { moves: ['aerial-ace'], shiny: false })]; // it never misses
+  rs.activeBattle = createBattle(sinnoh, { kind: 'trainer', regionState: rs, stageId: 'ch04_eterna_forest',
+    enemyTrainer: { nameKo: '민수', titleKo: '반바지 꼬마', prizeMult: 4, party: Array.from({ length: 3 }, () => ({ key: '401', level: 5, moves: ['growl'] })) } });
+  const { left, earn, errors } = await open(page, rs, { points: 0, speed: true, fast: false });
+  await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
+  await earn(3);
+  await expect.poll(left).toBe(2);
+  const late = await page.evaluate(async () => {
+    const { unpackSave } = await import('/v2/games/pokemon/engine/cloud.mjs');
+    // Won: the trainer is behind the player (the run may have met somebody wild since).
+    const won = async () => (await unpackSave(JSON.parse(localStorage.getItem('server:auto')).data)).save.regions.sinnoh.activeBattle?.kind !== 'trainer';
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    const nap = () => new Promise((done) => { setTimeout(done, 20); });
+    const until = performance.now() + 30000;
+    while (window.__left > 0 && performance.now() < until) await nap();
+    const since = performance.now();
+    while (!(await won()) && performance.now() < until) await nap();
+    return performance.now() - since;
+  });
+  expect(late).toBeLessThan(1500); // with its scenes: ten seconds
+  expect(errors).toEqual([]);
+});
+
 test('스피드 모드로 가는 동안 다른 창의 모험이 저장되면, 그 턴에서 멈추고 남은 포인트는 쓰지 않는다', async ({ page }) => {
   await page.addInitScript(installServer);
   const rs = at('ch04_eterna_forest', {}, 26);

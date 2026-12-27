@@ -134,34 +134,15 @@ async function enableGameAndOpen(page) {
   await expect(page.locator('.game-host[data-game="pokemon"] .pk-root')).toBeVisible();
 }
 
+/** Every picture in sight is there. One still on its way (a long list keeps asking for more) gets its time; a missing one never comes. */
 async function assertNoBrokenImages(page, label) {
-  await page.evaluate(async () => {
-    const imgs = Array.from(document.querySelectorAll('.game-host[data-game="pokemon"] img'));
-    await Promise.all(imgs.map((img) => {
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('.game-host[data-game="pokemon"] img')]
+    .filter((img) => {
       const st = window.getComputedStyle(img);
-      if (img.hidden || st.display === 'none' || st.visibility === 'hidden' || !img.getAttribute('src')) return null;
-      if (img.complete) return null;
-      return new Promise((resolve) => {
-        const done = () => resolve();
-        img.addEventListener('load', done, { once: true });
-        img.addEventListener('error', done, { once: true });
-        setTimeout(done, 4000);
-      });
-    }));
-  });
-  const broken = await page.evaluate(() => {
-    const imgs = Array.from(document.querySelectorAll('.game-host[data-game="pokemon"] img'));
-    return imgs
-      .filter((img) => {
-        const st = window.getComputedStyle(img);
-        if (img.hidden || st.display === 'none' || st.visibility === 'hidden') return false;
-        const src = img.getAttribute('src') || '';
-        if (!src) return false;
-        return !img.complete || img.naturalWidth === 0;
-      })
-      .map((img) => img.getAttribute('src'));
-  });
-  expect(broken, `Broken images at ${label}`).toEqual([]);
+      if (img.hidden || st.display === 'none' || st.visibility === 'hidden' || !img.getAttribute('src')) return false;
+      return !img.complete || img.naturalWidth === 0;
+    })
+    .map((img) => img.getAttribute('src'))), { message: `Broken images at ${label}`, timeout: 10000, intervals: [50, 100, 250, 500] }).toEqual([]);
 }
 
 async function assertEnemyFeet(page, key, minGap = 0) {
