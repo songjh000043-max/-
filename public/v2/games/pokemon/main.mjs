@@ -3087,17 +3087,23 @@ export async function mount(host, api) {
             toast('아직 준비 중인 지방이에요!');
             return;
           }
+          let entered = false;
           busy = true; // no battle starts while the other region's files are read
           try {
             await enterRegion(regionId);
+            entered = true;
           } catch (err) {
             console.error('pokemon region error', err);
             toast('지방을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 골라 주세요.');
-            return;
           } finally {
             busy = false;
           }
           if (disposed) return;
+          if (!entered) {
+            // Drawn again while the files were read (the game was left and opened), the buttons are still grey.
+            if (!paused && !modalOpen) renderCurrentView({ instant: true });
+            return;
+          }
           stageUI.cancelPendingOverlays();
           save.currentRegion = regionId;
           if (!save.regions[regionId]) save.regions[regionId] = createEmptyRegionState(regionId);
@@ -3680,8 +3686,9 @@ export async function mount(host, api) {
     if (key === 'Tab') pointerFocus = false;
     const tag = ev.target?.tagName?.toLowerCase() || '';
     const isToggle = tag === 'input' && /^(checkbox|radio)$/.test(ev.target.type);
-    // Focus on the study screen (or in one of the site's dialogs): the key is theirs.
-    const away = ev.target !== document.body && ev.target !== document.documentElement && !host.contains(ev.target);
+    // Focus on the study screen (or in one of the site's dialogs): the key is theirs. What holds the game
+    // (the page, `#main`) is not the study screen: a click on an empty part of a window puts the focus there.
+    const away = !ev.target?.contains?.(host) && !host.contains(ev.target);
     if (key === 'Escape' && away && (isEmbedded() || ev.target?.closest?.('dialog[open]'))) return;
     // Escape in a box of a window is the window's, but not while a Korean letter is being composed,
     // nor with text in a search box (the browser empties that first).

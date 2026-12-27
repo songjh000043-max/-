@@ -855,6 +855,16 @@ test('Escape: 수량 칸에서는 창이 닫히고, 조합 중이거나 글자�
   await page.evaluate(() => document.activeElement?.blur?.());
   await page.keyboard.press('Escape');
   await expect(dex).toHaveCount(0);
+
+  // A click on an empty part of a window puts the focus on `#main`, which holds the game: still the game's Escape.
+  for (const id of ['pokedex', 'bag']) {
+    const win = await open(id);
+    await win.locator('.pk-modal-title').first().click();
+    expect(await page.evaluate(() => document.activeElement.id), id).toBe('main');
+    await snap(page, `pane_escape_${id}`);
+    await page.keyboard.press('Escape');
+    await expect(win, id).toHaveCount(0);
+  }
 });
 
 /** The save as the disk has it. */

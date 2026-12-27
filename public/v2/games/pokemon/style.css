@@ -2243,7 +2243,9 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   .game-host[data-game="pokemon"] .pk-root.is-lower > .pk-header { order: 0; }
   .game-host[data-game="pokemon"] .pk-root.is-lower > .pk-progress-bar { order: 1; }
   .game-host[data-game="pokemon"] .pk-root.is-lower > .pk-quick-menu { order: 2; }
-  .game-host[data-game="pokemon"] .pk-root.is-lower > .pk-progress-bar.is-off { order: 2; }
+  /* Folded, its tab hangs under the menu line and clear of it; on its way up it still is the bar above the line. */
+  .game-host[data-game="pokemon"] .pk-root.is-lower > .pk-progress-bar.is-off { margin: -4px 0 -6px; }
+  .game-host[data-game="pokemon"] .pk-root.is-lower > .pk-progress-bar.is-off:not(.is-folding) { order: 2; }
   .game-host[data-game="pokemon"] .pk-root.is-lower:has(> .pk-progress-bar:not([hidden], .is-off)) > .pk-header {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
@@ -2964,6 +2966,9 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .pk-root.is-pocket .pk-quick-menu { z-index: 9; margin: 0 0 -12px; padding: 0 0 12px; pointer-events: none; }
 .game-host[data-game="pokemon"] .pk-root.is-pocket .pk-quick-btn { pointer-events: auto; }
 .game-host[data-game="pokemon"] .pk-root.is-pocket .pk-quick-btn::after { inset: -3px 0 -12px; }
+/* The tab of the folded guide has the room below: the line takes it from the gap above, and the switch a hair more from above itself. */
+.game-host[data-game="pokemon"] .pk-root.is-lower.is-pocket:has(> .pk-journey.is-off:not(.is-folding, [hidden])) > .pk-quick-menu .pk-quick-btn::after { top: -10px; }
+.game-host[data-game="pokemon"] .pk-root.is-lower.is-pocket:has(> .pk-journey.is-off:not(.is-folding, [hidden])) .pk-header-toggles .pk-switch-input { top: -14px; }
 
 /* While an event line is up nobody stands on the stage: the words are not theirs. */
 .game-host[data-game="pokemon"] .pk-stage.has-evt:not(.is-battle) .pk-actor-enemy:has(.pk-is-trainer) { visibility: hidden; }

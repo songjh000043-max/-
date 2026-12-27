@@ -189,6 +189,7 @@ export function createRadarFeature(ctx) {
     }
 
     function search() {
+      if (box.classList.contains('is-off')) return; // on the way to a patch
       if (chargedAt > Date.now()) return;
       chargedAt = Date.now() + RADAR_CHARGE_MS;
       if (!startRadar(rs, stage, spot)) shakePatches(rs);

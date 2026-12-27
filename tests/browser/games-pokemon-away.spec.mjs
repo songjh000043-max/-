@@ -34,12 +34,21 @@ async function open(page, fast) {
     const host = window.gameHost = slot.firstChild;
     const { mount } = await import('/v2/games/pokemon/main.mjs');
     let left = 500;
+    let tell = () => {};
+    // Like the site's wallet, it tells the new balance after spending as well as after earning.
+    const change = (n) => { left += n; tell(left); };
+    window.earn = change;
     const handle = await mount(host, { store: { key: 'dc-game:pokemon:away', set() {} }, points: {
-      balance: () => left, spend: (n) => (left >= n ? ((left -= n), true) : false), onChange: (f) => { window.earn = (n) => { left += n; f(left); }; return () => {}; },
+      balance: () => left, spend: (n) => left >= n && (change(-n), true), onChange: (f) => { tell = f; return () => { tell = () => {}; }; },
     } });
     // The same steps as `hideGame()` and `showGame()` of games-host.mjs.
     window.leave = () => { handle.pause(); host.remove(); };
     window.back = () => { slot.append(host); handle.resume(); };
+    window.quit = () => handle.unmount();
+    // How often an open window looks whether the game is back (`backInView`).
+    const later = window.setTimeout;
+    window.looks = 0;
+    window.setTimeout = (fn, ms, ...rest) => { if (ms === 250) window.looks += 1; return later(fn, ms, ...rest); };
     // Acts in the very change that brings `selector` up, so no machine is too slow for the short moments.
     window.when = (selector, act) => {
       const seen = new MutationObserver(() => { if (document.querySelector(selector)) { seen.disconnect(); act(); } });
@@ -231,3 +240,97 @@ for (const fast of [true, false]) {
     expect(g.errors).toEqual([]);
   });
 }
+
+const seekerRoad = () => champion({ bag: { 'vs-seeker': 1 } });
+
+test('배틀서처: 신호를 보내는 중에 다녀오면 돌아온 뒤 대답이 이어서 나온다', async ({ page }) => {
+  const g = await open(page, false);
+  const box = page.locator('[data-pk-modal="seeker"]');
+  await g.show(seekerRoad());
+  await openPlace(page, 'vs-seeker');
+  await expect(box).toContainText('신호가 퍼져 나간다');
+  await g.leave();
+  await page.waitForTimeout(3000); // the whole signal would have been over by now
+  expect(await g.has('.pk-seek.is-seeking .is-waiting')).toBe(true);
+  await g.back();
+  await expect(box.locator('.pk-seek.is-seeking')).toHaveCount(0, { timeout: 15000 });
+  await expect(box.locator('.pk-seek-row')).not.toHaveCount(0);
+  await expect(box.locator('.is-waiting')).toHaveCount(0);
+  await expect(box).not.toContainText('신호가 퍼져 나간다');
+  await g.shot('seeker-back');
+  expect(g.errors).toEqual([]);
+});
+
+/** Each way of leaving with a window that waits for the game to come back. */
+const WAITING = {
+  낚시: async (page, g) => {
+    await g.show(champion());
+    await openPlace(page, 'wild_fish');
+    await g.leaveWhen('.pk-fish[data-pk-fish="hook"]');
+    await g.cast('[data-pk-fish-rod="old"]', true);
+    await g.gone();
+  },
+  포켓트레: async (page, g) => {
+    await g.show(champion());
+    await g.walkAndLeave();
+  },
+  배틀서처: async (page, g) => {
+    await g.show(seekerRoad());
+    await openPlace(page, 'vs-seeker');
+    await expect(page.locator('.pk-seek.is-seeking')).toHaveCount(1);
+    await g.leave();
+  },
+};
+for (const [name, leaveOpen] of Object.entries(WAITING)) {
+  test(`자리를 비운 채 unmount()(${name}): 기다리던 창이 끝나고 아무것도 남지 않는다`, async ({ page }) => {
+    const g = await open(page, false);
+    const looks = () => page.evaluate(() => window.looks);
+    await leaveOpen(page, g);
+    const before = await looks();
+    await expect.poll(looks).toBeGreaterThan(before + 1); // it waits while the game is away
+    await page.evaluate(() => window.quit());
+    await page.waitForTimeout(400); // the last look
+    const last = await looks();
+    await page.waitForTimeout(1200);
+    expect(await looks()).toBe(last);
+    expect(await page.evaluate(() => window.gameHost.childElementCount)).toBe(0);
+    expect(g.errors).toEqual([]);
+  });
+}
+
+test('포켓트레: 걷는 중에 다녀온 직후 `다시 찾기`를 눌러도 가던 풀숲은 그대로다', async ({ page }) => {
+  const g = await open(page, false);
+  await g.show(champion());
+  await g.walkAndLeave();
+  await expect.poll(() => g.has('[data-pk-radar="again"]:not(:disabled)')).toBe(true); // charged meanwhile
+  const patches = async () => (await g.region()).radar.patches;
+  const before = await patches();
+  await page.evaluate(() => { window.back(); document.querySelector('[data-pk-radar="again"]').click(); });
+  expect(await patches()).toEqual(before);
+  await g.battle('radar');
+  expect(g.errors).toEqual([]);
+});
+
+test('지방 자료를 받는 동안 다녀왔는데 받지 못하면 단추가 회색으로 남지 않는다', async ({ page }) => {
+  let fail;
+  const held = new Promise((done) => { fail = done; });
+  let waiting = 0;
+  await page.route(/\/data\/johto_world\.json$/, async (route) => { waiting += 1; await held; await route.abort(); });
+  const g = await open(page, true);
+  await g.show(champion());
+  const wild = page.locator('[data-pk-action="wild"]').first();
+  await expect(wild).toBeEnabled();
+  await page.locator('.pk-quick-menu button', { hasText: '지방' }).click();
+  const hub = page.locator('[data-pk-modal="region-hub"]');
+  await hub.locator('.pk-region-card', { hasText: '성도지방' }).getByRole('button').first().click();
+  await expect.poll(() => waiting).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect(hub).toHaveCount(0);
+  await g.leave();
+  await g.back();
+  await expect(wild).toBeDisabled(); // nothing starts while the files are read
+  fail();
+  await expect(wild).toBeEnabled();
+  expect(await page.evaluate(() => window.__pkDebug.getState().currentRegion)).toBe('sinnoh');
+  expect(g.errors).toEqual([]);
+});
