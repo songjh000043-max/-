@@ -19,6 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       fast: ${{ steps.fast.outputs.fast }}
+      game_mode: ${{ steps.scope.outputs.mode }}
+      game_shards: ${{ steps.scope.outputs.shards }}
+      game_total: ${{ steps.scope.outputs.total }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,6 +36,12 @@ jobs:
         env:
           MSG: ${{ github.event.head_commit.message }}
         run: node scripts/ci/check-fast.mjs
+      # Site-only changes since the last fully tested release: 3 bridge shards before deploy, all 7 game shards after it (game_after).
+      - name: Decide game test scope
+        id: scope
+        env:
+          FAST: ${{ steps.fast.outputs.fast }}
+        run: node scripts/ci/scope.mjs
       - run: npm install --no-audit --no-fund
       - run: npm run build
       - name: Verify source and data model
@@ -41,13 +50,13 @@ jobs:
           find public/v2 -name '*.mjs' -not -path '*/vendor/*' -print0 | xargs -0 -n1 -P4 node --check
           npm test
 
-  # Site E2E split into 5 balanced shards (v2.spec.mjs is --fully-parallel).
+  # Site E2E split into 8 balanced shards (v2.spec.mjs is --fully-parallel). No needs: starts at once.
   browser_site:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,9 +64,9 @@ jobs:
           node-version: '22'
       - run: npm install --no-audit --no-fund
       - run: npm run build
-      - name: Browser UI regression tests — site (shard ${{ matrix.shard }}/5)
+      - name: Browser UI regression tests — site (shard ${{ matrix.shard }}/8)
         run: |
-          ARGS="v2.spec.mjs --reporter=line --fully-parallel --workers=1 --retries=1 --shard=${{ matrix.shard }}/5"
+          ARGS="v2.spec.mjs --reporter=line --fully-parallel --workers=1 --retries=1 --shard=${{ matrix.shard }}/8"
           if command -v google-chrome >/dev/null 2>&1; then
             PW_CHANNEL=chrome npx playwright test $ARGS
           else
@@ -70,13 +79,14 @@ jobs:
           name: browser-failure-site-${{ matrix.shard }}
           path: test-results/
 
-  # Game E2E split into 7 duration-weighted shards via scripts/ci/shard.mjs.
+  # Game E2E: full = 7 duration-weighted shards via scripts/ci/shard.mjs; bridge = the 3 specs that touch the site (see scope.mjs).
   browser_game:
+    needs: [verify]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7]
+        shard: ${{ fromJSON(needs.verify.outputs.game_shards) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -84,10 +94,16 @@ jobs:
           node-version: '22'
       - run: npm install --no-audit --no-fund
       - run: npm run build
-      - name: Browser UI regression tests — game (shard ${{ matrix.shard }}/7)
+      - name: Browser UI regression tests — game (${{ needs.verify.outputs.game_mode }} ${{ matrix.shard }}/${{ needs.verify.outputs.game_total }})
+        env:
+          GAME_MODE: ${{ needs.verify.outputs.game_mode }}
         run: |
-          files=$(node scripts/ci/shard.mjs ${{ matrix.shard }} 7)
-          ARGS="$files --reporter=line --fully-parallel --workers=1 --retries=1"
+          if [ "$GAME_MODE" = "bridge" ]; then
+            ARGS="games-pokemon.spec.mjs games-pokemon-input.spec.mjs games-pokemon-cloud.spec.mjs --reporter=line --fully-parallel --workers=1 --retries=1 --shard=${{ matrix.shard }}/3"
+          else
+            files=$(node scripts/ci/shard.mjs ${{ matrix.shard }} 7)
+            ARGS="$files --reporter=line --fully-parallel --workers=1 --retries=1"
+          fi
           if command -v google-chrome >/dev/null 2>&1; then
             PW_CHANNEL=chrome npx playwright test $ARGS
           else
@@ -103,7 +119,7 @@ jobs:
   # [fast] pushes: hosting only (never Firestore rules), guarded against overwriting newer live releases.
   fast_deploy:
     needs: [verify]
-    if: needs.verify.outputs.fast == 'true'
+    if: github.ref == 'refs/heads/main' && needs.verify.outputs.fast == 'true'
     runs-on: ubuntu-latest
     concurrency:
       group: daily-cards-production
@@ -136,7 +152,7 @@ jobs:
 
   build_and_deploy:
     needs: [verify, browser_site, browser_game]
-    if: needs.verify.outputs.fast != 'true'
+    if: github.ref == 'refs/heads/main' && needs.verify.outputs.fast != 'true'
     runs-on: ubuntu-latest
     concurrency:
       group: daily-cards-production
@@ -156,10 +172,16 @@ jobs:
         with:
           node-version: '22'
       - if: steps.guard.outputs.go == 'true'
+        env:
+          GAME_MODE: ${{ needs.verify.outputs.game_mode }}
+          PREV_TESTED: ${{ steps.guard.outputs.tested }}
         run: |
           npm install --no-audit --no-fund
           npm run build
-          jq -n --arg sha "$GITHUB_SHA" --arg t "$GITHUB_SHA" '{sha:$sha,testedSha:$t}' > public/v2/deployed.json
+          # bridge: the full game suite has not passed yet (game_after), so testedSha stays and the next deploy looks at the whole difference again.
+          T="$GITHUB_SHA"
+          [ "$GAME_MODE" = "full" ] || T="$PREV_TESTED"
+          jq -n --arg sha "$GITHUB_SHA" --arg t "$T" '{sha:$sha,testedSha:$t}' > public/v2/deployed.json
       - name: Detect Firestore rules/index changes since live release
         id: rules
         if: steps.guard.outputs.go == 'true'
@@ -186,3 +208,35 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DAILY_CARDS_8FE0B }}
           channelId: live
           projectId: daily-cards-8fe0b
+
+  # Bridge deploys only: the full game suite runs once the site is live.
+  game_after:
+    needs: [verify, build_and_deploy]
+    if: github.ref == 'refs/heads/main' && needs.verify.outputs.fast != 'true' && needs.verify.outputs.game_mode == 'bridge'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Browser UI regression tests — game after deploy (shard ${{ matrix.shard }}/7)
+        run: |
+          files=$(node scripts/ci/shard.mjs ${{ matrix.shard }} 7)
+          ARGS="$files --reporter=line --fully-parallel --workers=1 --retries=1"
+          if command -v google-chrome >/dev/null 2>&1; then
+            PW_CHANNEL=chrome npx playwright test $ARGS
+          else
+            npx playwright install chromium
+            npx playwright test $ARGS
+          fi
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-failure-game-after-${{ matrix.shard }}
+          path: test-results/

@@ -51,8 +51,9 @@ const PROTECTED = [
   /^playwright\.config\./,
   /^public\/v2\/sw\.js$/,
   /^public\/v2\/index\.html$/,
-  /^public\/v2\/(model|account|remote|storage|shared|game-cloud|games-host|points)\.mjs$/,
+  /^public\/v2\/(model|account|remote|storage|shared|game-cloud|games-host|points|vault|photos|pack|fast-read)\.mjs$/,
   /^public\/v2\/games\/pokemon\/engine\/(state|cloud|migrate\w*)\.mjs$/,
+  /^public\/v2\/games\/pokemon\/data\/regions\.json$/,
 ];
 
 const eventName = process.env.GITHUB_EVENT_NAME || 'push';
