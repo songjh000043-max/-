@@ -11,6 +11,7 @@ import {
   disableDevMode,
   enableDevMode,
   isSaveStale,
+  keepDevBackup,
   loadSave,
   normalizeSave,
   readSavedRegion,
@@ -3221,6 +3222,7 @@ export async function mount(host, api) {
           stageUI.cancelPendingOverlays();
           save.currentRegion = regionId;
           if (!save.regions[regionId]) save.regions[regionId] = createEmptyRegionState(regionId);
+          if (devOn()) keepDevBackup(save, regionId);
           whiteoutMode = false;
           devHistory.length = 0;
           closeModal();

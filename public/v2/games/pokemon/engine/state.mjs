@@ -1138,6 +1138,16 @@ export function refillDevBag(db, regionState) {
   }
 }
 
+/** Developer mode goes on in the region `rid`: that one is kept as it was, too, before the bag of ×999 reaches it. */
+export function keepDevBackup(state, rid) {
+  if (state?.devMode !== true || !rid || !state.regions?.[rid]) return false;
+  if (!isObject(state.devBackup)) state.devBackup = {};
+  if (state.devBackup[rid]) return false;
+  state.devBackup[rid] = cloneData(state.regions[rid]);
+  syncDevFlag(state);
+  return true;
+}
+
 /**
  * Turns developer mode on for `regionId`: the region is backed up untouched, then the active party
  * becomes a single Lv.100 shiny Arceus.
@@ -1304,6 +1314,7 @@ export function resetRegionSave(save, regionId) {
       delete save.devBackup;
       save.devMode = false;
     }
+    keepDevBackup(save, rid); // still on, for the sake of another region: the fresh start is what OFF comes back to
   } else if (save.devMode === true) {
     save.devMode = false;
   }
