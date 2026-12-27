@@ -1564,6 +1564,12 @@ test('문제당 시간 제한: 3–600 seconds or none, kept with the deck\'s ot
  const w=W.makeWorkshop(s,null,d.id);delete w.workspace.decks[0].studySettings.timeLimit;W.syncWorkshopPrefs(s,w);assert.equal(w.workspace.decks[0].studySettings.timeLimit,30); // not touched here: follows the deck
  delete w.workspace.decks[0].studySettings.timeLimit;W.touchWorkshopPref(w,'timeLimit');W.syncWorkshopPrefs(s,w);assert.equal('timeLimit' in w.workspace.decks[0].studySettings,false);
 });
+test('deck editor undo: steps share the cards that did not change, a step without a change is not kept, and going back is a copy',()=>{
+ const card=(id,front)=>({id,front,options:['a','b'],deckId:'d'}),state=n=>({cards:[card('1','하나'),card('2','둘 '+n)],ratings:{},settings:{}}),h={undo:[],redo:[{}]};
+ pushHistory(h,historySnapshot(state(0)),historySnapshot(state(0)));assert.equal(h.undo.length,0);assert.equal(h.redo.length,1);
+ for(let n=0;n<3;n++)pushHistory(h,historySnapshot(state(n)),historySnapshot(state(n+1)));assert.equal(h.undo.length,3);assert.equal(h.redo.length,0);
+ assert.equal(h.undo[2].cards[0],h.undo[0].cards[0]);assert.deepEqual(h.undo.map(x=>x.cards[1].front),['둘 0','둘 1','둘 2']);
+ const s=state(9);restoreHistory(s,h.undo[1]);assert.deepEqual(s.cards,state(1).cards);s.cards[0].front='바꿈';assert.equal(h.undo[1].cards[0].front,'하나')});
 test('clone copies library data as structuredClone does, sharing nothing (2026-12-28 렉)',()=>{
  const when=new Date(5),s={a:[1,'가',null,undefined,{b:[{c:true}]}],d:{},when,big:Array.from({length:50},(_,i)=>({i,o:['x']})),bytes:new Uint8Array([1,2]),['__proto__x']:1},n=M.clone(s);
  assert.deepEqual(n,structuredClone(s));assert.notEqual(n.a[4].b[0],s.a[4].b[0]);assert.notEqual(n.when,when);assert.notEqual(n.big[3].o,s.big[3].o);n.a[4].b.push(1);assert.equal(s.a[4].b.length,1);
