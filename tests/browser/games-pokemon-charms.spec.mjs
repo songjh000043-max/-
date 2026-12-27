@@ -10,6 +10,7 @@ import { deptStock, itemSources } from '../../public/v2/games/pokemon/engine/ite
 import { peopleStamp, personState, showDex } from '../../public/v2/games/pokemon/engine/people.mjs';
 import { calcStats, createMon, evolveMon, statNature, trainableStats } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import * as V from '../../public/v2/games/pokemon/engine/pokerus.mjs';
+import { itemEffectKo } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { castLine } from '../../public/v2/games/pokemon/engine/resort.mjs';
 import { createEmptyRegionState, normalizeRegionState, STAT_KEYS } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { advanceStage, buyFacilityItem, buyItem, evaluatePokedex, getStageProgressSummary, useFieldItem } from '../../public/v2/games/pokemon/engine/story.mjs';
@@ -224,8 +225,8 @@ test('빛나는부적: 야생과 알에서 세 배, 선물·고정 만남과 부
   expect([shinyRolls(save.sinnoh), shinyRolls(save.johto)]).toEqual([3, 1]);
   for (const slug of ['shiny-charm', 'oval-charm']) {
     expect(db.items[slug]).toMatchObject({ pocket: 'key', buyPrice: 0 });
-    expect(db.items[slug].effectKo).toContain('신오지방');
-    expect(db.items[slug].effectKo).toContain('다른 지방에서는 효과가 없다');
+    expect(itemEffectKo(db, db.items[slug])).toContain('신오지방');
+    expect(itemEffectKo(db, db.items[slug])).toContain('다른 지방에서는 효과가 없다');
   }
   for (const slug of ['shiny-charm', 'oval-charm', 'bottle-cap', 'gold-bottle-cap']) expect(existsSync(new URL(`assets/items/${slug}.png`, ROOT)), slug).toBe(true);
 });
