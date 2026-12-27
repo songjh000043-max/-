@@ -620,12 +620,6 @@ export const iconLock = (size = 15) =>
 export const iconBagPlaceholder = (size = 24) =>
   svgEl(['M6 7h12l1 13H5L6 7z', 'M9 7a3 3 0 0 1 6 0'], size);
 
-const iconArrowRight = (size = 20) =>
-  svgEl(['M5 12h14', 'M13 6l6 6-6 6'], size);
-
-const iconBack = (size = 16) =>
-  svgEl(['M15 18l-6-6 6-6'], size);
-
 /** `lazy`: a row of a long list. Its picture is only fetched once the row is about to be seen. */
 export function makeImg(rel, alt, { size, cls = '', pixel = true, fallbackRel = null, lazy = false } = {}) {
   if (!rel) return el('span', { className: 'pk-muted pk-xs', text: '?' });
