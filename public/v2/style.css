@@ -3858,7 +3858,7 @@ html,body{overscroll-behavior-y:none}
 .tg-field input{width:62px;height:40px;min-height:40px;margin:0;padding:0 10px;text-align:right;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield}
 .tg-field input::-webkit-outer-spin-button,.tg-field input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 /* 지금까지 / 앞으로: names once on top, two rows of big numbers with small units */
-.timer-figures{display:grid;grid-template-columns:auto repeat(5,minmax(0,1fr));padding-top:12px;border-top:1px solid var(--line)}
+.timer-figures{display:grid;grid-template-columns:auto minmax(0,.7fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.2fr) minmax(0,1.05fr);padding-top:12px;border-top:1px solid var(--line)}
 .tf-line{display:contents}
 .tf-line>*{display:flex;align-items:center;min-width:0;padding:9px 8px 9px 0;border-top:1px solid var(--line);white-space:nowrap}
 .tf-line>:first-child{padding-right:36px;font-size:15px;font-weight:800}
@@ -3870,8 +3870,7 @@ html,body{overscroll-behavior-y:none}
 .tc-side{display:grid;gap:4px;justify-items:start}
 .tc-fact{display:flex;align-items:baseline;gap:8px;margin:0;font-size:13px;line-height:1.4;color:var(--muted);white-space:nowrap}
 .tc-fact>b{font-size:15px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}.tc-fact.late>b{color:var(--bad)}
-button.tc-fact{min-height:0;padding:0;border:0;border-radius:4px;background:transparent;box-shadow:none}
-@media(hover:hover){button.tc-fact:hover>span{color:var(--ink);text-decoration:underline;text-underline-offset:3px}}
+@container (max-width:800px){@media(min-width:851px){.tf-line>strong{font-size:18px}.tf-line>:first-child{padding-right:20px}}}
 .timer-list.is-empty{padding:0;overflow:hidden}
 .timer-empty{display:grid;justify-items:center;gap:14px}
 .timer-empty p{margin:0;line-height:1.65}
@@ -3901,11 +3900,11 @@ button.tc-fact{min-height:0;padding:0;border:0;border-radius:4px;background:tran
  .timer-start{min-width:0;max-width:none;width:100%;margin:0;min-height:64px}
  .tc-end{margin:0 auto}
  .timer-goal{justify-content:center;gap:8px 6px}.timer-goal>.tg-mode{flex:none;width:auto}.timer-goal>.tg-mode button{padding-inline:9px}.timer-goal .tg-field{gap:4px}.timer-goal .tg-field input:not(#timerUntil){width:48px;padding-inline:4px 8px}.timer-goal .tg-until input{min-width:0;width:142px;padding-inline:8px}.timer-goal .tg-until>span{display:none}
- .timer-figures{grid-auto-flow:column;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(6,auto);padding-top:10px}
+ .timer-figures{grid-auto-flow:column;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(7,auto);padding-top:10px}
  .tf-line>*,.tf-head>*,.tf-next>*{padding:7px 0;border-top:1px solid var(--line);font-size:14px}
  .tf-line>:first-child{padding:0 0 5px;border-top:0;font-size:14px}.tf-line>:last-child{padding-bottom:0}
  .tf-head>*{padding-right:14px;font-size:13px}.tf-line>strong{font-size:17.5px}
- .tc-side{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 16px}.tc-fact{gap:6px;font-size:12.5px}.tc-fact>b{font-size:14px}button.tc-fact{min-height:32px;align-items:center}p.tc-fact{align-items:center}
+ .tc-side{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 16px}.tc-fact{gap:6px;font-size:12.5px}.tc-fact>b{font-size:14px}.tc-side:empty{display:none}
  .tg-mode{margin-right:0}
  .tg-field input{height:44px;min-height:44px}
  /* phone: [n 이름 n/N] / [시간 · 진행 바 · ✓ 三] */

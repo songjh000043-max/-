@@ -2754,7 +2754,7 @@ test('타이머 목표 시각: the time left goes down with nothing studied, on 
  const mode=page.locator('.tg-mode'),cell=n=>page.locator('.timer-figures [role=cell]').nth(n),chip=page.locator('.study-timer');
  await mode.getByRole('button',{name:'목표 시각'}).click();const time=page.locator('#timerUntil');await expect(time).toBeFocused();await expect(page.locator('.tc-face')).toContainText('–');await expect(page.locator('#timerGoalH')).toHaveCount(0);
  const at=await page.evaluate(()=>{const d=new Date(Date.now()+90*60000),p=n=>String(n).padStart(2,'0');return p(d.getHours())+':'+p(d.getMinutes())});await time.fill(at);
- const left=page.locator('.tc-face strong'),secs=async l=>(await l.textContent()).split(':').reduce((a,n)=>a*60+Number(n),0);await expect(left).toHaveText(/^1:(29|30):\d\d$/);await expect(page.locator('.tc-face')).toContainText('까지 남은 시간');await expect(cell(5)).toHaveText('2개');await expect(cell(8)).toContainText('분');
+ const left=page.locator('.tc-face strong'),secs=async l=>(await l.textContent()).split(':').reduce((a,n)=>a*60+Number(n),0);await expect(left).toHaveText(/^1:(29|30):\d\d$/);await expect(page.locator('.tc-face')).toContainText('까지 남은 시간');await expect(cell(6)).toHaveText('2개');await expect(cell(10)).toContainText('분');
  const a=await secs(left);await expect.poll(async()=>a-await secs(left)).toBeGreaterThanOrEqual(2);
  await page.reload();await navTo(page,'timer');await expect(time).toHaveValue(at);await expect(left).toHaveText(/^1:(28|29|30):/);
  await page.locator('.timer-start').click();await expect(chip).toHaveClass(/is-clock/);await chip.locator('.st-pause').click();
@@ -2778,20 +2778,20 @@ test('타이머: decks go on the list from the folder tree, a goal gives the ave
  await expect(page.locator('.timer-row')).toHaveCount(0);await page.locator('.timer-empty [data-action="timer-pick"]').click();
  const pick=page.locator('#modalBody'),ok=page.locator('#modalOK');await expect(ok).toBeDisabled();
  await pick.locator('[data-pick-folder="f1"]').check();await expect(pick.locator('[data-pick-deck]:checked')).toHaveCount(2);await pick.locator('[data-pick-deck="t3"]').check();await expect(pick.locator('.tp-count')).toHaveText('덱 3개를 담아요');
- await ok.click();const rows=page.locator('.timer-row'),cell=n=>page.locator('.timer-figures [role=cell]').nth(n);await expect(rows.locator('h3')).toHaveText(['심장','호흡','미생물']);await expect(cell(8)).toHaveText('–'); // no goal yet
+ await ok.click();const rows=page.locator('.timer-row'),cell=n=>page.locator('.timer-figures [role=cell]').nth(n);await expect(rows.locator('h3')).toHaveText(['심장','호흡','미생물']);await expect(cell(10)).toHaveText('–'); // no goal yet
  await expect(rows.nth(0).locator('.tr-time')).toHaveText('0:00');
  // 90 typed into 분 is 1시간 30분: 90분 ÷ 3 = 30분 a deck
- await page.locator('#timerGoalM').fill('90');await expect(cell(8)).toHaveText('30분 안에');await expect(cell(9)).toHaveText('22분 30초 안에');await expect(rows.locator('.tr-time small')).toHaveText(['/ 30:00','/ 30:00','/ 30:00']);await expect(cell(6)).toHaveText('4장');
+ await page.locator('#timerGoalM').fill('90');await expect(cell(10)).toHaveText('30분 안에');await expect(cell(11)).toHaveText('22분 30초 안에');await expect(rows.locator('.tr-time small')).toHaveText(['/ 30:00','/ 30:00','/ 30:00']);await expect(cell(7)).toHaveText('4장');
  await page.locator('#timerGoalM').blur();await expect(page.locator('#timerGoalH')).toHaveValue('1');await expect(page.locator('#timerGoalM')).toHaveValue('30');
  // the times stand in one column
  {const x=await rows.locator('.tr-time b').evaluateAll(bs=>bs.map(b=>Math.round(b.getBoundingClientRect().right)));expect(new Set(x).size).toBe(1)}
  // ✓: a finished deck leaves the pace of the rest
- await rows.nth(0).locator('[data-action="timer-done"]').click();await expect(page.locator('.timer-row.is-done')).toHaveCount(1);await expect(cell(0)).toHaveText('1개');await expect(cell(5)).toHaveText('2개');await expect(cell(8)).toHaveText('45분 안에');
+ await rows.nth(0).locator('[data-action="timer-done"]').click();await expect(page.locator('.timer-row.is-done')).toHaveCount(1);await expect(cell(0)).toHaveText('1개');await expect(cell(6)).toHaveText('2개');await expect(cell(10)).toHaveText('45분 안에');
  // 빼기 in the row's menu and its 실행 취소: the row returns to its place
- await rows.nth(1).locator('[data-action="tile-more"]').click();await rows.nth(1).locator('.row-actions [data-action="timer-remove"]').click();await expect(rows.locator('h3')).toHaveText(['심장','미생물']);await expect(cell(8)).toHaveText('1시간 30분 안에');
+ await rows.nth(1).locator('[data-action="tile-more"]').click();await rows.nth(1).locator('.row-actions [data-action="timer-remove"]').click();await expect(rows.locator('h3')).toHaveText(['심장','미생물']);await expect(cell(10)).toHaveText('1시간 30분 안에');
  await page.locator('#toast button').click();await expect(rows.locator('h3')).toHaveText(['심장','호흡','미생물']);
  // 초기화 keeps the list and the goal; 실행 취소 puts the ✓ back
- await page.locator('[data-action="timer-reset"]').click();await ok.click();await expect(page.locator('.timer-row.is-done')).toHaveCount(0);await expect(rows).toHaveCount(3);await expect(cell(8)).toHaveText('30분 안에');
+ await page.locator('[data-action="timer-reset"]').click();await ok.click();await expect(page.locator('.timer-row.is-done')).toHaveCount(0);await expect(rows).toHaveCount(3);await expect(cell(10)).toHaveText('30분 안에');
  await page.locator('#toast button').click();await expect(page.locator('.timer-row.is-done')).toHaveCount(1);
  // already on the list: ticked and fixed in the window, nothing new to add
  await page.locator('.timer-acts [data-action="timer-pick"]').click();await expect(pick.locator('[data-pick-deck]:disabled:checked')).toHaveCount(3);await expect(ok).toBeDisabled();await page.locator('.modal-close').click();
@@ -2835,15 +2835,15 @@ test('타이머: a listed deck\'s time runs on the study screen, a run from the 
 test('타이머 시작: one press opens the first deck, its time runs from there, the bar tells what is done from what should be, and the numbers say what a card took and may take (2026-12-28)',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await open(page);await page.setViewportSize({width:1440,height:900});await seedState(page,{...timerLib,ratings:{a1:'known'}});await seedTimer(page,['t1','t2','t3'],{goal:1800000,ms:{t1:60000}});await navTo(page,'timer');
  const start=page.locator('.timer-start'),bar=page.locator('.timer-pace'),cell=n=>page.locator('.timer-figures [role=cell]').nth(n),chip=page.locator('.study-timer');
- await expect(start).toContainText('시작');await expect(start).toContainText('심장');await expect(page.locator('.timer-acts [data-action="timer-pause"]')).toHaveCount(0);await expect(bar).toContainText('학습 완료 1 / 4장');await expect(bar.locator('.tp-aim')).toHaveCount(0);await expect(cell(4)).toHaveText('1분');await expect(page.locator('.tf-head span')).toHaveText(['','덱 수','카드 수','총 학습 시간','덱당 평균 시간','카드당 평균 시간']);
+ await expect(start).toContainText('시작');await expect(start).toContainText('심장');await expect(page.locator('.timer-acts [data-action="timer-pause"]')).toHaveCount(0);await expect(bar).toContainText('학습 완료 1 / 4장');await expect(bar.locator('.tp-aim')).toHaveCount(0);await expect(cell(5)).toHaveText('1분');await expect(page.locator('.tf-head span')).toHaveText(['','덱 수','카드 수','총 학습 시간','쉬는 시간','덱당 평균 시간','카드당 평균 시간']);
  await start.click();await expect(page.locator('.active-study')).toBeVisible();await expect(page.locator('.study-deck-name')).toHaveText('심장');await expect(page.locator('.active-study .study-question-body')).toContainText('나');await expect(page.locator('.study-pace .tp-aim')).toHaveCount(1);await expect(page.locator('.study-pace')).toContainText('전체 1 / 4장');await expect(page.locator('.timer-fly')).toHaveCount(0);await expect(chip).not.toHaveClass(/kick/);
  const run=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).run,TIMER_KEY);expect(run[0]).toBeGreaterThan(0);expect(run[2].t1.slice(1)).toEqual([60000,1]);expect(run[2].t2.slice(1)).toEqual([0,0]); // what was there before the start is not this run's
  await expect(chip.locator('.st-deck b')).toHaveText(/^8:5\d$/,{timeout:6000});await timerRate(page);await page.locator('.summary-view [data-action="study-exit"]').click();
  // one card of the three left is done within seconds of a 30 minute goal: ahead, and the row of what may be taken stands beside what it took
- await expect(start).toContainText('이어서 하기');await expect(start).toContainText('호흡');await expect(bar).toContainText('학습 완료 2 / 4장');await expect(bar.locator('.tp-aim')).toHaveCount(1);await expect(bar).toContainText('지금 맞춰야 할 진도 1장');await expect(cell(4)).toHaveText(/^3\d초$/);await expect(cell(1)).toHaveText('2장');await expect(cell(6)).toHaveText('2장');await expect(page.locator('.timer-figures small')).toHaveCount(0);await expect(cell(9)).toContainText('14분');await expect(page.locator('.tc-side')).toContainText(/끝나는 시각\s*(내일 )?(오전|오후)/);
+ await expect(start).toContainText('이어서 하기');await expect(start).toContainText('호흡');await expect(bar).toContainText('학습 완료 2 / 4장');await expect(bar.locator('.tp-aim')).toHaveCount(1);await expect(bar).toContainText('지금 맞춰야 할 진도 1장');await expect(cell(5)).toHaveText(/^3\d초$/);await expect(cell(1)).toHaveText('2장');await expect(cell(7)).toHaveText('2장');await expect(page.locator('.timer-figures small')).toHaveCount(0);await expect(cell(11)).toContainText('14분');await expect(page.locator('.tc-side')).toContainText(/끝나는 시각\s*(내일 )?(오전|오후)/);
  // 초기화 is a new start, 실행 취소 brings the old one back
  await page.locator('[data-action="timer-reset"]').click();await page.locator('#modalOK').click();await expect(start).toContainText('시작');await expect(bar.locator('.tp-aim')).toHaveCount(0);await page.locator('#toast button').click();await expect(start).toContainText('이어서 하기');await expect(cell(1)).toHaveText('2장');
- await page.setViewportSize({width:390,height:844});await expect(start).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);const so=await cell(1).boundingBox(),on=await cell(6).boundingBox();expect(Math.abs(so.y-on.y)).toBeLessThan(2);expect(on.x).toBeGreaterThan(so.x+100); // phone: 지금까지 and 앞으로 side by side
+ await page.setViewportSize({width:390,height:844});await expect(start).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);const so=await cell(1).boundingBox(),on=await cell(7).boundingBox();expect(Math.abs(so.y-on.y)).toBeLessThan(2);expect(on.x).toBeGreaterThan(so.x+100); // phone: 지금까지 and 앞으로 side by side
  expect(errors).toEqual([]);
 });
 test('타이머: 일시정지 holds the time wherever the deck is studied from, a run started from the row (처음부터) takes it off, and ⏸ on the study screen stops and starts it',async({page})=>{
@@ -2883,14 +2883,14 @@ test('타이머 기록: 쉰 시간 has its own row by deck and by day, whatever 
  await page.locator('[data-action="timer-log"][data-value="day"]').click();await expect(page.locator('.tl-day').last().locator('.is-rest')).toHaveCount(1);
 });
 test('타이머 첫 화면: 오늘 쉰 시간 is there from the start and goes up by itself after one run, and 이름순 · 최신순 put the rows in order with a way back (2026-12-28)',async({page})=>{
- await open(page);await seedState(page,{...timerLib,decks:timerLib.decks.map((d,i)=>({...d,createdAt:1000+i}))});await seedTimer(page,['t2','t1','t3']);await navTo(page,'timer');const rest=page.locator('.tc-fact').first(),names=page.locator('.timer-row h3'),sort=v=>page.locator('[data-action="timer-sort"][data-value="'+v+'"]').click();
- await expect(rest).toContainText('오늘 쉰 시간');await expect(rest.locator('b')).toHaveText('0초');
+ await open(page);await seedState(page,{...timerLib,decks:timerLib.decks.map((d,i)=>({...d,createdAt:1000+i}))});await seedTimer(page,['t2','t1','t3']);await navTo(page,'timer');const rest=page.locator('.timer-figures [role=cell]').nth(3),names=page.locator('.timer-row h3'),sort=v=>page.locator('[data-action="timer-sort"][data-value="'+v+'"]').click();
+ await expect(page.locator('.tf-head span').nth(4)).toHaveText('쉬는 시간');await expect(rest).toHaveText('0초');
  await sort('name');await expect(names).toHaveText(['미생물','심장','호흡']);await sort('latest');await expect(names).toHaveText(await page.evaluate(()=>[...document.querySelectorAll('.timer-row h3')].map(e=>e.textContent)));
  const latest=await names.allTextContents();expect(latest).toEqual(timerLib.decks.filter(d=>['t1','t2','t3'].includes(d.id)).map(d=>d.name).reverse());await page.locator('#toast button').click();await expect(names).toHaveText(['미생물','심장','호흡']);
  // one run, left 20 seconds ago
  await page.evaluate(k=>{const v=JSON.parse(localStorage.getItem(k)),p=n=>String(n).padStart(2,'0'),at=new Date(Date.now()-20000),s=at.getHours()*3600+at.getMinutes()*60+at.getSeconds(),day=at.getFullYear()+'-'+p(at.getMonth()+1)+'-'+p(at.getDate());v.log={e:0,d:{[day]:{t1:{o:60000}}},s:{[day]:[Math.max(0,s-60),s]}};localStorage.setItem(k,JSON.stringify(v))},TIMER_KEY);
- await page.reload();await navTo(page,'timer');const v=await rest.locator('b').textContent();await expect(rest.locator('b')).not.toHaveText(v);
- await rest.click();await expect(page.locator('.tl-row').first()).toHaveClass(/is-rest/);await expect(page.locator('[data-action="timer-log-sort"][data-value="time"]')).toHaveAttribute('aria-pressed','true');
+ await page.reload();await navTo(page,'timer');const v=await rest.textContent();await expect(rest).not.toHaveText(v);
+ await page.locator('.timer-tabs [data-value="log"]').click();await expect(page.locator('.tl-row').first()).toHaveClass(/is-rest/);await expect(page.locator('[data-action="timer-log-sort"][data-value="time"]')).toHaveAttribute('aria-pressed','true');
 });
 test('덱 담기: sliding down the boxes or the rows picks every deck passed, back up lets go of them, and a folder line starts it too (2026-12-28)',async({page})=>{
  await open(page);const more=['간','뇌','신장','위','폐'].map((n,i)=>plainDeck('m'+i,n));await seedState(page,{...timerLib,decks:[...timerLib.decks,...more],cards:[...timerLib.cards,...more.map(d=>plainCard('c-'+d.id,d.id,d.name))]});await navTo(page,'timer');await page.locator('[data-action="timer-pick"]').first().click();
