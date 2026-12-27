@@ -5,6 +5,7 @@
 
 import {
   createEmptyRegionState,
+  depositManyToBank,
   depositToCrossRegionBank,
   devAddMon,
   devJumpToStage,
@@ -26,6 +27,7 @@ import {
   resetRegionSave,
   saveState,
   withdrawFromCrossRegionBank,
+  withdrawManyFromBank,
 } from './engine/state.mjs';
 import {
   createMon,
@@ -97,6 +99,7 @@ import {
   stepBackStory,
   travelThroughGate,
   useFieldItem,
+  useFieldItems,
   usePokemonCenter,
   travelToLead,
   travelToVisitedStage,
@@ -832,10 +835,10 @@ async function startGame(host, api, server) {
   }
 
   const ITEM_WHAT = '이 도구를 쓰려면';
-  /** Uses an item outside a battle: `run(rs)` does it, the important ones cost a point (`itemUseCost`). */
+  /** Uses an item outside a battle: `run(rs)` does it, the important ones cost a point each (`itemUseCost`; `used` of what it returns = how many). */
   async function payItem(slug, run) {
     const cost = itemUseCost(db, slug);
-    const res = await payFor({ cost, reasonKo: `포켓몬 도구 ${itemNameKo(db, slug)}`, whatKo: ITEM_WHAT, run });
+    const res = await payFor({ cost: cost && ((tried) => cost * (tried.used ?? 1)), reasonKo: `포켓몬 도구 ${itemNameKo(db, slug)}`, whatKo: ITEM_WHAT, run });
     if (cost && res?.ok && !disposed) updateHeader();
     return res;
   }
@@ -3512,9 +3515,10 @@ async function startGame(host, api, server) {
       openModal(
         renderBag(db, rs, {
           recentOpen: menuOpts.recentOpen === true,
+          getPoints: () => (devOn() ? Infinity : api?.points?.balance?.() ?? 0),
           onChange: () => afterRosterChange(rs, rs.party[0]?.uid),
           onSort: () => persist(),
-          onUseItem: async (slug, monIdx, _mon, { moveIdx = null, stat = null } = {}) => {
+          onUseItem: async (slug, monIdx, _mon, { moveIdx = null, stat = null, qty = 1 } = {}) => {
             if (rs.leagueRun && ['explorer-kit', POKE_RADAR].includes(slug)) {
               toast('포켓몬리그 도전 중에는 쓸 수 없어요.');
               return;
@@ -3551,7 +3555,7 @@ async function startGame(host, api, server) {
             // The bag comes back with the same choice open while the item can be used again (`recentOpen`).
             const bagAgain = () => openMenu('bag', { recentOpen: monIdx != null });
             const before = clone(rs.party[monIdx ?? 0] ?? null);
-            const res = await payItem(slug, (r) => useFieldItem(db, r, slug, monIdx ?? 0, moveIdx ?? stat));
+            const res = await payItem(slug, (r) => (qty > 1 ? useFieldItems(db, r, slug, monIdx, qty) : useFieldItem(db, r, slug, monIdx ?? 0, moveIdx ?? stat)));
             if (!res || disposed) return;
             // An evolution item: the item and the change are saved together first, so the scene can be left at any moment.
             // It takes the bag's place at once: a second tap finds nothing to press.
@@ -3641,6 +3645,8 @@ async function startGame(host, api, server) {
             ? depositToCrossRegionBank(save, rid, 'box', arg.boxIdx, arg.slotIdx)
             : depositToCrossRegionBank(save, rid, 'party', arg))),
           onWithdrawBank: (bankIdx) => bankAction(() => withdrawFromCrossRegionBank(save, rid, bankIdx)),
+          onDepositMany: (locs) => bankAction(() => depositManyToBank(save, rid, locs)),
+          onWithdrawMany: (idxs, boxIdx) => bankAction(() => withdrawManyFromBank(save, rid, idxs, boxIdx)),
           onClose: closeModal,
         }),
       );

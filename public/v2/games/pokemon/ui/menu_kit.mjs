@@ -1080,7 +1080,8 @@ export function qtyPicker({ max, allLabel = '최대', label = '개수', onChange
   return { node, qty: () => qty, sync, reset: () => put(1) };
 }
 
-export function getTargetHint(db, mon, item, regionState) {
+/** What an item does for one Pokémon: `{ ok, label }`. `qty` = how many of it (`itemUsesFor`). */
+export function getTargetHint(db, mon, item, regionState, qty = 1) {
   if (isEggMon(mon)) return { ok: false, label: '알에게는 쓸 수 없어요' };
   if (item.evReset) {
     const total = evTotal(mon);
@@ -1108,7 +1109,7 @@ export function getTargetHint(db, mon, item, regionState) {
   }
   if (item.evLower) {
     const had = mon.evs?.[item.evLower] || 0;
-    if (had) return { ok: true, label: `노력치 ${had} → ${Math.max(0, had - 10)}` };
+    if (had) return { ok: true, label: `노력치 ${had} → ${Math.max(0, had - 10 * qty)}` };
     return (mon.happiness ?? 70) < 255 ? { ok: true, label: '더 친해져요' } : { ok: false, label: '효과가 없어요' };
   }
   // Vitamins: the limits of `useFieldItem`. A fainted Pokémon may have one too.
@@ -1117,7 +1118,7 @@ export function getTargetHint(db, mon, item, regionState) {
     if (had >= EV_STAT_MAX) return { ok: false, label: `노력치가 이미 ${EV_STAT_MAX}예요` };
     const room = EV_TOTAL_MAX - evTotal(mon);
     if (room <= 0) return { ok: false, label: `노력치 합이 이미 ${EV_TOTAL_MAX}이에요` };
-    return { ok: true, label: `노력치 ${had} → ${had + Math.min(10, EV_STAT_MAX - had, room)}` };
+    return { ok: true, label: `노력치 ${had} → ${had + Math.min(10 * qty, EV_STAT_MAX - had, room)}` };
   }
   const { cur, max } = monHp(mon);
   const slug = item.slug;
@@ -1137,7 +1138,7 @@ export function getTargetHint(db, mon, item, regionState) {
   if (slug === 'rare-candy' && mon.level >= 100 && getLevelUpEvolutionCandidates(db, mon, regionState).length) {
     return { ok: true, label: '진화할 수 있어요' };
   }
-  if (slug === 'rare-candy') return { ok: Number(mon.level || 1) < 100, label: Number(mon.level || 1) < 100 ? `Lv.${mon.level || 1} → Lv.${Number(mon.level || 1) + 1}` : '이미 최고 레벨이에요' };
+  if (slug === 'rare-candy') return { ok: Number(mon.level || 1) < 100, label: Number(mon.level || 1) < 100 ? `Lv.${mon.level || 1} → Lv.${Math.min(100, Number(mon.level || 1) + qty)}` : '이미 최고 레벨이에요' };
   const cat = String(item.category || '');
   if (cat.includes('기절 회복')) {
     return cur === 0 ? { ok: true, label: '되살릴 수 있어요' } : { ok: false, label: '기절하지 않았어요' };

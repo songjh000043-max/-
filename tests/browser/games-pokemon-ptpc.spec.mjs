@@ -2,7 +2,8 @@
 import { test, expect } from '@playwright/test';
 import { heldOnPage, openJohto, patchState, setPane } from './games-kit.mjs';
 import {
-  createEmptyRegionState, depositToPC, giveHeldItem, moveOrSwapSlot, normalizeRegionState, releasePokemon, swapHeldItems, takeHeldItem,
+  createEmptyRegionState, createEmptySave, depositManyToBank, depositToPC, giveHeldItem, moveOrSwapSlot, normalizeRegionState, releasePokemon, swapHeldItems, takeHeldItem,
+  withdrawManyFromBank,
 } from '../../public/v2/games/pokemon/engine/state.mjs';
 
 test('도구 옮기기: 알에는 줄 수 없고, 거절되면 도구가 그대로 남는다', () => {
@@ -223,6 +224,94 @@ test('전국 PC: 저장이 끝나기 전에 또 눌러도 한 마리만 나오�
   await expect(pc.locator('.pk-pcx-slot.is-filled')).toHaveCount(3);
   expect(errors).toEqual([]);
 });
+
+test('전국 PC 여러 마리: 잃거나 겹치는 포켓몬 없이 옮기고, 자리만큼만 나오며, 챔피언 전에는 안 된다', () => {
+  const make = (cleared = true) => {
+    const save = createEmptySave();
+    const rs = createEmptyRegionState('sinnoh');
+    rs.championCleared = cleared;
+    rs.party = [{ uid: 'p', key: '445' }];
+    for (let i = 0; i < 28; i += 1) rs.boxes[0][i] = { uid: `a${i}`, key: '396' };
+    rs.boxes[1][4] = { uid: 'b4', key: '387' };
+    save.regions = { ...save.regions, sinnoh: rs };
+    save.crossRegionBank = ['x', 'y', 'z', 'w'].map((uid) => ({ uid, key: '1' }));
+    return [save, rs];
+  };
+  const all = (save, rs) => [...rs.party, ...rs.boxes.flat().filter(Boolean), ...save.crossRegionBank].map((m) => m.uid).sort();
+  const [save, rs] = make();
+  const before = all(save, rs);
+  // Two places are free in the first box: two of three come, the rest keeps its order.
+  expect(withdrawManyFromBank(save, 'sinnoh', [3, 0, 2], 0)).toMatchObject({ ok: true, mons: [{ uid: 'x' }, { uid: 'z' }], left: 1 });
+  expect(save.crossRegionBank.map((m) => m.uid)).toEqual(['y', 'w']);
+  expect(rs.pokedexCaught).toContain('1');
+  expect(withdrawManyFromBank(save, 'sinnoh', [0], 0)).toMatchObject({ ok: false, reason: expect.stringContaining('가득') });
+  expect(withdrawManyFromBank(save, 'sinnoh', [9], 1).ok).toBe(false);
+  expect(withdrawManyFromBank(save, 'sinnoh', [0], 99).ok).toBe(false);
+  expect(depositManyToBank(save, 'sinnoh', [{ boxIdx: 0, slotIdx: 0 }, { boxIdx: 1, slotIdx: 4 }, { boxIdx: 1, slotIdx: 5 }])).toMatchObject({ ok: true, left: 1, mons: [{ uid: 'a0' }, { uid: 'b4' }] });
+  expect(all(save, rs)).toEqual(before);
+  const [locked, lockedRs] = make(false);
+  const was = structuredClone(locked);
+  expect(depositManyToBank(locked, 'sinnoh', [{ boxIdx: 0, slotIdx: 0 }]).ok).toBe(false);
+  expect(withdrawManyFromBank(locked, 'sinnoh', [0], 1).ok).toBe(false);
+  expect(locked).toEqual(was);
+  expect(lockedRs.boxes[0][0].uid).toBe('a0');
+});
+
+for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
+  test(`전국 PC(${width}): 다중 선택으로 여러 마리를 맡기고 데려온다. 알은 남고, 저장된다`, async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    await page.setViewportSize({ width, height });
+    await open(page, { championCleared: true }, [['1', 5], ['4', 6], ['7', 7]]);
+    const { pc, tool, box } = parts(page);
+    const cell = (i) => pc.locator(`.pk-pcx-slot[data-pk-idx="${i}"]`);
+    const keys = () => page.evaluate(() => {
+      const save = window.__pkDebug.getState();
+      const { boxes } = save.regions.sinnoh;
+      return { bank: save.crossRegionBank.map((m) => m.key), boxes: [boxes[0], boxes[1]].map((b) => b.filter(Boolean).map((m) => m.key)) };
+    });
+    await tool('multi').click();
+    await tool('multi-all').click(); // two and an egg
+    await tool('multi-target').selectOption('bank');
+    await tool('multi-move').click();
+    await expect.poll(keys).toEqual({ bank: ['1', '4', '7', '387', '396'], boxes: [['447'], []] });
+    await expect(pc).toContainText('2마리를 전국 PC에 맡겼어요. 알은 맡길 수 없어 그대로예요.');
+    await expect(tool('multi-move')).toBeEnabled(); // the egg is still chosen
+    await tool('multi-move').click();
+    await expect(pc).toContainText('알은 전국 PC에 맡길 수 없어요.');
+    await page.keyboard.press('Escape');
+
+    await pc.locator('[data-pk-pc-mode="bank"]').click();
+    await expect(tool('items')).toBeDisabled();
+    await tool('multi').click();
+    await expect(tool('multi-release')).toHaveCount(0);
+    await expect(tool('multi-target').locator('option')).toHaveCount(18);
+    await cell(0).click();
+    await cell(3).click();
+    await expect(cell(3)).toHaveClass(/is-picked/);
+    await expect(pc.locator('.pk-pcx-multi-n')).toHaveText('2마리 골랐어요');
+    const over = await pc.locator('.pk-pcx-multi').evaluate((n) => {
+      const r = n.getBoundingClientRect();
+      return [...n.children].filter((c) => { const b = c.getBoundingClientRect(); return b.right > r.right + 0.5 || b.bottom > r.bottom + 0.5 || c.scrollWidth > c.clientWidth + 1; }).length;
+    });
+    expect(over).toBe(0);
+    await shot(page, `pc-bank-multi-${width}`);
+    await tool('multi-target').selectOption('1');
+    // Pressed twice before the save is written: moved once.
+    await tool('multi-move').evaluate((n) => { n.click(); n.click(); });
+    await expect.poll(keys).toEqual({ bank: ['4', '7', '396'], boxes: [['447'], ['1', '387']] });
+    await expect(pc).toContainText('2마리를 박스 2로 데려왔어요.');
+    // Whoever is left can be taken all at once; an empty bank still lets the mode be left.
+    await tool('multi-all').click();
+    await tool('multi-move').click();
+    await expect.poll(async () => (await keys()).bank).toEqual([]);
+    await expect(tool('multi')).toBeEnabled();
+    await tool('multi').click();
+    await expect(tool('multi')).toBeDisabled();
+    expect((await keys()).boxes[1]).toEqual(['1', '387', '4', '7', '396']);
+    expect(errors).toEqual([]);
+  });
+}
 
 test('포켓몬 정리: 박스↔파티, ◀▶, 박스 이름, 박스 목록', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });

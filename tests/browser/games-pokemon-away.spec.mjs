@@ -15,7 +15,7 @@ const champion = (extra = {}) => Object.assign(createEmptyRegionState('sinnoh'),
   started: true, starterSlug: 'turtwig', starterKey: '387', party: [createMon(db, '387', 100)], playerName: '빛나', playerGender: 'female',
   completedStages: [...db.story.stages.filter((s) => !s.postgame).map((s) => s.id), 'pg_rowan_lab', ROAD], stageId: ROAD, stageProgress: { ...HUB },
   hms: db.rules.hms.map((h) => h.id), badges: db.rules.badges.map((b) => b.id), championCleared: true, nationalDex: true,
-  bag: { 'poke-radar': 1, 'old-rod': 1 }, ...extra,
+  bag: { 'poke-radar': 1, 'old-rod': 1, 'good-rod': 1 }, ...extra,
 });
 /** One Rare Candy before Grotle. */
 const nearly = () => champion({ party: [createMon(db, '387', 17, { moves: ['tackle'] })], bag: { 'rare-candy': 1 } });

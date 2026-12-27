@@ -1362,7 +1362,7 @@ export function findWild(db, stage, regionState, { roamers = true, rng = Math.ra
 
 export const rollWildEncounter = (db, stage, regionState, opts) => findWild(db, stage, regionState, opts)?.mon || null;
 
-/** Repels in the bag: `[{ slug, nameKo, trainers, qty }]` (weakest first). */
+/** Repels in the bag: `[{ slug, nameKo, trainers, qty }]`, the kind used last (`rs.lastRepel`) first, then weakest first. */
 export function getOwnedRepels(db, regionState) {
   return Object.entries(REPEL_TRAINER_COUNTS)
     .map(([slug, trainers]) => ({
@@ -1371,7 +1371,8 @@ export function getOwnedRepels(db, regionState) {
       trainers,
       qty: regionState?.bag?.[slug] || 0,
     }))
-    .filter((r) => r.qty > 0);
+    .filter((r) => r.qty > 0)
+    .sort((a, b) => (b.slug === regionState?.lastRepel) - (a.slug === regionState?.lastRepel));
 }
 
 /**
@@ -1404,6 +1405,7 @@ export function applyRepel(db, regionState, itemSlug) {
   }
   regionState.repelRemaining = trainers;
   regionState.repelActiveType = itemSlug;
+  regionState.lastRepel = itemSlug;
   return {
     ok: true,
     slug: itemSlug,
@@ -2063,6 +2065,47 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, part =
   }
 
   return { ok: false, msg: '지금은 쓸 수 없는 도구예요.' };
+}
+
+/** How many of an item one Pokémon can take in a row before the next one would be wasted. 1 = it is used one at a time. */
+export function itemUsesFor(item, mon) {
+  if (!item || !mon || mon.isEgg) return 1;
+  const tens = (n) => Math.max(1, Math.ceil(n / 10));
+  if (item.rareCandy) return Math.max(1, 100 - mon.level);
+  if (item.vitamin) return tens(Math.min(MAX_SINGLE_EV - (mon.evs?.[item.vitamin] || 0), MAX_TOTAL_EV - evTotal(mon)));
+  if (item.evLower) return tens(mon.evs?.[item.evLower] || 0);
+  return 1;
+}
+
+/**
+ * `qty` of an item on one Pokémon, the same as one after the other, but told and asked about once: `used` = how many went (never one
+ * that would be wasted), `pendingMoves` = those of every level, `evolutions` = where it stands at the end.
+ */
+export function useFieldItems(db, regionState, itemSlug, targetMonIdx = 0, qty = 1) {
+  const item = db?.items?.[itemSlug];
+  const mon = regionState?.party?.[targetMonIdx];
+  const had = { ...mon?.evs };
+  const count = Math.min(Math.max(1, Math.floor(qty) || 1), itemUsesFor(item, mon));
+  const first = useFieldItem(db, regionState, itemSlug, targetMonIdx);
+  if (!first.ok) return { ...first, used: 0 };
+  let last = first;
+  let used = 1;
+  const moves = new Set(first.pendingMoves);
+  while (used < count) {
+    const next = useFieldItem(db, regionState, itemSlug, targetMonIdx);
+    if (!next.ok) break;
+    last = next;
+    used += 1;
+    for (const slug of next.pendingMoves || []) moves.add(slug);
+  }
+  const out = { ...last, used };
+  if (first.pendingMoves) Object.assign(out, { oldLevel: first.oldLevel, pendingMoves: [...moves] });
+  const stat = item.vitamin || item.evLower;
+  if (used > 1 && stat) {
+    const change = Math.abs((mon.evs[stat] || 0) - (had[stat] || 0));
+    out.msg = `${mon.nickname}의 ${EV_KO[stat]} 노력치가 ${change} ${item.vitamin ? '올랐다' : '줄었다'}!`;
+  }
+  return out;
 }
 
 export function completeHallOfFame(db, regionState) {

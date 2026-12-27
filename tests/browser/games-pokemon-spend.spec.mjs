@@ -284,11 +284,13 @@ test('화면: 게이트는 다른 곳으로 갈 때만 1 P이고, 두 번 눌러
 test('화면: 낚시는 던질 때마다 1 P이고, 모자라면 던지지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, stand(sinnoh, 'sinnoh', 'ch03_route_204', { ...player, bag: { 'old-rod': 1 } }), 1);
-  await openPlace(page, 'wild_fish');
-  const rod = page.locator('[data-pk-fish-rod="old"]');
-  await expect(rod).toContainText('1 P');
+  // One rod: the button throws the line, so the price stands on it.
+  const outdoors = page.locator('[data-pk-hub-group][data-pk-hub-holds~="wild_fish"]');
+  const throwIt = page.locator('.pk-hub-menu [data-pk-facility="wild_fish"]');
+  await outdoors.click();
+  await expect(throwIt).toContainText('1 P');
   await page.evaluate(() => { window.__real = Math.random; Math.random = () => 0.99; }); // nothing bites
-  await tapTwice(rod);
+  await tapTwice(throwIt);
   await expect(page.locator('.pk-fish')).toHaveAttribute('data-pk-fish', 'none');
   await page.evaluate(() => { Math.random = window.__real; });
   expect(await purseOf(page)).toEqual([0, [1]]);
@@ -301,7 +303,37 @@ test('화면: 낚시는 던질 때마다 1 P이고, 모자라면 던지지 않�
   await expect(page.locator('.pk-fish .pk-ptp-say')).toContainText('학습 포인트 1 P가 있어야 해요');
   await expect(page.locator('.pk-fish')).toHaveAttribute('data-pk-fish', 'none');
   expect(await kept(page)).toEqual(was);
+  // Opened with nothing left: told why, and the rod waits to be chosen.
+  await page.locator('.pk-close-btn').click();
+  await outdoors.click();
+  await throwIt.click();
+  await expect(page.locator('.pk-fish .pk-ptp-say')).toContainText('학습 포인트 1 P가 있어야 해요');
+  await expect(page.locator('.pk-fish')).toHaveAttribute('data-pk-fish', 'ask');
+  await expect(page.locator('[data-pk-fish-rod="old"]')).toContainText('1 P');
+  expect(await kept(page)).toEqual(was);
   expect(await purseOf(page)).toEqual([0, [1]]);
+});
+
+test('화면: 이상한사탕 여러 개는 쓴 만큼만 포인트가 들고, 가진 포인트까지만 고를 수 있다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rs = stand(sinnoh, 'sinnoh', 'ch02_jubilife', { ...player, bag: { 'rare-candy': 30 } });
+  rs.party = [createMon(sinnoh, '143', 97, { moves: ['tackle'] }), createMon(sinnoh, '143', 30, { moves: ['tackle'] })];
+  await open(page, rs, 8);
+  const bag = page.locator('[data-pk-modal="bag"]');
+  await page.evaluate(() => window.__pkDebug.openMenu('bag'));
+  await bag.locator('[data-pk-bag-peek="item:rare-candy"]').click();
+  await bag.locator('[data-pk-bag-act="use"]').click();
+  await expect(bag.locator('.pk-bagx-detail .pk-ptp-say')).toContainText('1개에 1 P');
+  await bag.locator('[data-pk-qty="all"]').click();
+  await expect(bag.locator('[data-pk-qty="input"]')).toHaveValue('8');
+  const cards = bag.locator('.pk-target-card');
+  await expect(cards.nth(0)).toContainText('Lv.97 → Lv.100 · 3개');
+  await expect(cards.nth(1)).toContainText('Lv.30 → Lv.38');
+  await tapTwice(cards.nth(0));
+  await expect.poll(async () => (await region(page)).party[0].level).toBe(100);
+  await page.waitForTimeout(150);
+  expect((await region(page)).bag['rare-candy']).toBe(27);
+  expect(await purseOf(page)).toEqual([5, [3]]);
 });
 
 test('화면: 이상한사탕은 1 P, 상처약은 0 P, 모자라면 사탕이 그대로 남는다', async ({ page }) => {

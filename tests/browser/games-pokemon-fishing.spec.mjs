@@ -159,6 +159,17 @@ async function open(page, { size = { width: 1280, height: 800 }, fast = true } =
       window.next(r, p);
       node.click();
     }, [selector, roll, press]),
+    /** With one rod the button itself throws the line. */
+    throwOne: async (roll, press) => {
+      const group = page.locator('[data-pk-hub-group][data-pk-hub-holds~="wild_fish"]');
+      const held = await group.count();
+      if (held) await group.first().click();
+      await page.evaluate(([sel, r, p]) => {
+        const node = document.querySelector(sel);
+        window.next(r, p);
+        node.click();
+      }, [`${held ? '.pk-hub-menu ' : ''}[data-pk-facility="wild_fish"]`, roll, press]);
+    },
     async fits() {
       const over = await page.evaluate(() => {
         const box = document.querySelector('.pk-fish')?.closest('.pk-modal').getBoundingClientRect();
@@ -226,14 +237,34 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
   });
 }
 
+test('화면: 낚싯대가 하나면 묻지 않고 던진다. 버튼이 값을 먼저 말하고, 포인트가 모자라면 던지지 않는다', async ({ page }) => {
+  const g = await open(page, { size: { width: 390, height: 844 } });
+  await g.show(save({ bag: { 'good-rod': 1 } }));
+  await expect(page.locator('.pk-controls-slot [data-pk-facility="wild_fish"]')).toHaveText('낚시1 P');
+  await g.throwOne(0.99);
+  await g.phase('none');
+  await expect(page.locator('.pk-fish-rod')).toHaveText('좋은낚싯대');
+  await expect(page.locator('.pk-fish-pick')).toHaveCount(0);
+  await expect(page.locator('[data-pk-fish-act="rods"]')).toHaveCount(0); // no other rod to change to
+  expect(await page.evaluate(() => window.spent.map(([n]) => n))).toEqual([1]);
+  await g.fits();
+  await page.locator('.pk-close-btn').click();
+  // Two rods: asked again, and nothing is paid before the answer.
+  await g.show(save({ bag: { 'old-rod': 1, 'good-rod': 1 } }));
+  await expect(page.locator('.pk-controls-slot [data-pk-facility="wild_fish"]')).toHaveText('낚시');
+  await g.fish();
+  await g.phase('ask');
+  await expect(page.locator('.pk-fish-pick')).toHaveCount(2);
+  expect(await page.evaluate(() => window.spent.length)).toBe(1);
+  expect(g.errors).toEqual([]);
+});
+
 test('화면: 평소 속도에서 느낌표가 뜬 뒤 스페이스로 낚고, 닫으면 아무 일도 없고, 스피드 모드도 눌러야 한다', async ({ page }) => {
   const g = await open(page, { fast: false });
   await g.show(save({ bag: { 'old-rod': 1 }, currentFlyId: 'TWINLEAF_TOWN' }));
   await expect(page.locator('.pk-controls-slot [data-pk-facility="wild_surf"], .pk-controls-slot [data-pk-hub-holds~="wild_surf"]')).toHaveCount(0);
   await expect(page.locator('.pk-controls-slot [data-pk-facility="wild_fish"], .pk-controls-slot [data-pk-hub-holds~="wild_fish"]')).toBeVisible();
-  await g.fish();
-  await expect(page.locator('.pk-fish-pick')).toHaveCount(1); // asked for even with one rod
-  await g.go('[data-pk-fish-rod="old"]', 0.2);
+  await g.throwOne(0.2);
   await g.phase('cast');
   await g.phase('wait');
   await page.waitForTimeout(150);
@@ -243,8 +274,7 @@ test('화면: 평소 속도에서 느낌표가 뜬 뒤 스페이스로 낚고, �
   expect((await g.region()).activeBattle).toBeFalsy();
   await expect(page.locator('.pk-fish')).toHaveCount(0);
 
-  await g.fish();
-  await g.go('[data-pk-fish-rod="old"]', 0);
+  await g.throwOne(0);
   await g.phase('bite');
   await page.keyboard.press('Space');
   await g.phase('hook');
@@ -253,9 +283,8 @@ test('화면: 평소 속도에서 느낌표가 뜬 뒤 스페이스로 낚고, �
   expect((await g.region()).activeBattle).toMatchObject({ stageId: null, kind: 'wild' });
   await expect(page.locator('.pk-cmd-fight')).toBeEnabled({ timeout: 20000 });
 
-  await g.show(save({ currentFlyId: 'TWINLEAF_TOWN' }), { speedMode: true });
-  await g.fish();
-  await g.go('[data-pk-fish-rod="old"]', 0);
+  await g.show(save({ bag: { 'old-rod': 1 }, currentFlyId: 'TWINLEAF_TOWN' }), { speedMode: true });
+  await g.throwOne(0);
   await g.phase('bite');
   await g.shot('fish-bite');
   await g.phase('late'); // 1.5 seconds without a press

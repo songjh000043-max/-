@@ -112,6 +112,55 @@ test('영양제: 노력치와 함께 친밀도가 5·3·2 오르고, 못 쓰면 
   for (const slug of vitamins) expect(give(slug, 70, { isEgg: true }), slug).toEqual({ ok: false, up: 0, left: 1, evs: 0 });
 });
 
+test('여러 개 쓰기: 하나씩 쓴 것과 똑같고, 헛되이 쓰지 않으며, 안내한 값 그대로다', () => {
+  const NONE = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+  const cases = [
+    ['protein', { evs: { ...NONE, atk: 3 }, happiness: 60 }], ['protein', { evs: { ...NONE, hp: 252, def: 200 } }], ['hp-up', { heldItem: 'soothe-bell' }],
+    ['rare-candy', {}], ['rare-candy', { level: 95 }], ['pomeg-berry', { evs: { ...NONE, hp: 95 }, happiness: 90 }], ['potion', { hp: 1 }],
+  ];
+  for (const [slug, over] of cases) {
+    for (const qty of [1, 2, 7, 99]) {
+      const { level = 20, ...rest } = structuredClone(over);
+      const born = Object.assign(createMon(db, '396', level, { shiny: false }), rest);
+      const item = db.items[slug];
+      const run = () => start({ party: [structuredClone(born)], bag: { [slug]: 99 } });
+      const [many, single] = [run(), run()];
+      const uses = Math.min(qty, story.itemUsesFor(item, born));
+      const told = getTargetHint(db, born, item, many, uses).label;
+      const res = story.useFieldItems(db, many, slug, 0, qty);
+      const moves = [];
+      for (let i = 0; i < uses; i += 1) moves.push(...(story.useFieldItem(db, single, slug, 0).pendingMoves || []));
+      const at = `${slug} ×${qty} ${JSON.stringify(over)}`;
+      expect(res, at).toMatchObject({ ok: true, used: uses });
+      expect(many.party, at).toEqual(single.party);
+      expect(many.bag, at).toEqual(single.bag);
+      if (item.rareCandy) expect(res.pendingMoves, at).toEqual([...new Set(moves)]);
+      const now = many.party[0];
+      if (item.vitamin || item.evLower) expect(told, at).toContain(`→ ${now.evs[item.vitamin || item.evLower]}`);
+      if (item.rareCandy) expect(told, at).toContain(`→ Lv.${now.level}`);
+    }
+  }
+  // Refused: nothing is spent. At Lv.100 one candy asks about the evolution, not a second one.
+  const full = start({ party: [Object.assign(createMon(db, '399', 20), { evs: { ...NONE, atk: 252 } })], bag: { protein: 5 } });
+  expect(story.useFieldItems(db, full, 'protein', 0, 5)).toMatchObject({ ok: false, used: 0 });
+  expect(full.bag.protein).toBe(5);
+  const late = start({ party: [createMon(db, '396', 100)], bag: { 'rare-candy': 5 } });
+  expect(story.useFieldItems(db, late, 'rare-candy', 0, 5)).toMatchObject({ ok: true, used: 1 });
+  expect(late.bag['rare-candy']).toBe(4);
+});
+
+test('스프레이: 마지막에 쓴 종류가 맨 앞에 오고, 저장을 다시 읽어도 그대로다', () => {
+  const rs = start({ bag: { repel: 2, 'super-repel': 2, 'max-repel': 2 } });
+  const order = (r) => story.getOwnedRepels(db, r).map((x) => x.slug);
+  expect(order(rs)).toEqual(['repel', 'super-repel', 'max-repel']);
+  expect(story.applyRepel(db, rs, 'max-repel').ok).toBe(true);
+  expect(order(rs)).toEqual(['max-repel', 'repel', 'super-repel']);
+  const again = normalizeRegionState(JSON.parse(JSON.stringify(rs)), 'sinnoh');
+  expect(order(again)).toEqual(['max-repel', 'repel', 'super-repel']);
+  delete again.bag['max-repel'];
+  expect(order(again)).toEqual(['repel', 'super-repel']);
+});
+
 test('가방의 안내는 엔진과 같다: 쓸 수 있다고 한 도구는 정말 듣고, 영양제는 바뀔 값과 못 쓰는 까닭을 말한다', () => {
   const hint = (slug, extra = {}) => getTargetHint(db, Object.assign(createMon(db, '399', 20), extra), db.items[slug], start());
   const evs = (over) => ({ evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0, ...over } });
@@ -625,6 +674,58 @@ test('화면: 영양제는 누구의 노력치가 얼마가 되는지 보여 주
   await cards.nth(0).click();
   await expect(cards.nth(0)).toContainText('노력치 130 → 140');
   expect((await region()).party[0].evs.atk).toBe(130);
+  expect(errors).toEqual([]);
+});
+
+test('화면: 영양제와 사탕은 개수를 정해 한 번에 쓰고, 한 개는 전처럼 카드만 누른다', async ({ page }) => {
+  const { errors, visit, region, fits } = await boot(page);
+  await visit('ch02_jubilife', { bag: { protein: 40, 'rare-candy': 12, potion: 9 } }, [['445', 60], ['398', 50], ['396', 12]]);
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    const none = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+    save.regions.sinnoh.party.forEach((mon, i) => { mon.evs = { ...none, atk: [0, 200, 252][i] }; mon.hp = 1; });
+    save.regions.sinnoh.party[2].moves.length = 1; // room for what it learns: only the evolution is left to ask about
+    await window.__pkDebug.setState(save);
+    window.__pkDebug.openMenu('bag');
+  });
+  const bag = page.locator('[data-pk-modal="bag"]');
+  const cards = bag.locator('.pk-target-card');
+  const choose = async (slug) => {
+    await bag.locator(`[data-pk-bag-peek="item:${slug}"]`).click();
+    await bag.locator('[data-pk-bag-act="use"]').click();
+  };
+  // One at a time for what is of no more use in numbers.
+  await choose('potion');
+  await expect(qty(bag, 'input')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await choose('protein');
+  await expect(qty(bag, 'input')).toHaveValue('1');
+  await expect(cards.nth(0)).toContainText('노력치 0 → 10');
+  await qty(bag, 'ten').click();
+  await expect(cards.nth(0)).toContainText('노력치 0 → 100');
+  await expect(cards.nth(1)).toContainText('200 → 252 · 6개');
+  await expect(cards.nth(2)).toBeDisabled();
+  await fits('bag-many');
+  await qty(bag, 'all').click();
+  await expect(qty(bag, 'input')).toHaveValue('26'); // no more than the neediest can take
+  await cards.nth(0).click();
+  await expect(cards.nth(0)).toContainText('노력치가 이미 252예요');
+  await expect(qty(bag, 'input')).toHaveValue('1'); // the next one starts from one again
+  let rs = await region();
+  expect([rs.party[0].evs.atk, rs.bag.protein]).toEqual([252, 14]);
+  await page.waitForTimeout(400); // the guard against a double tap
+  await cards.nth(1).click();
+  await expect(cards.nth(1)).toContainText('노력치 210 → 220');
+  await page.keyboard.press('Escape');
+  // Twelve levels at once: past the evolution, asked about once.
+  await choose('rare-candy');
+  await qty(bag, 'input').fill('5');
+  await expect(cards.nth(2)).toContainText('Lv.12 → Lv.17');
+  await fits('bag-candy');
+  await cards.nth(2).click();
+  await expect(page.locator('[data-pk-modal="evolution"]').or(page.locator('[data-pk-evo="confirm"]')).first()).toBeVisible();
+  rs = await region();
+  expect([rs.party[2].level, rs.bag['rare-candy']]).toEqual([17, 7]);
   expect(errors).toEqual([]);
 });
 
