@@ -2,6 +2,7 @@
 // All stand on the slate floor with white boxes under blue head lines (pt_windows_style.mjs, parts from pt_kit.mjs).
 import { clockHour, dayPart, hourNow } from '../engine/clock.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { syncRivalName } from '../engine/story.mjs';
 import { playerArt, professorKo, regionIdOf, regionOf, regionRule, textOf } from '../engine/region.mjs';
 import { createPkSwitch } from './stage.mjs';
 import { createTownMapView } from './town_map.mjs';
@@ -131,6 +132,7 @@ export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads =
       currentStageId: regionState?.currentFlyId ? '' : regionState?.stageId,
       onLead,
       pageOpen: (gate) => regionRule(db, regionState, gate),
+      onInfo: () => syncRivalName(db, regionState),
     })],
   }).backdrop;
 }
