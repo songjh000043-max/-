@@ -2321,7 +2321,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 @container pk-root (max-width: 599px) {
   .game-host[data-game="pokemon"] .pk-root > :is(.pk-journey, .pk-view-row, .pk-controls-area) { --pk-guide-h: 34px; }
   .game-host[data-game="pokemon"] .pk-journey-main { padding: 0 8px; }
-  .game-host[data-game="pokemon"] .pk-journey-goal { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+  .game-host[data-game="pokemon"] .pk-journey-goal { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
 }
 @container pk-root (max-width: 350px) {
   .game-host[data-game="pokemon"] .pk-journey .pk-progress-label { display: none; }

@@ -364,3 +364,39 @@ test('441~600px 칸: 배지·돈·이로치·포인트가 모두 있어도 머�
     await shot(page, `header-${col}`);
   }
 });
+
+test('가이드 문장: 두 줄을 넘지 않고, 두 줄이면 마지막 줄에 한 낱말만 남지 않는다', async ({ page }) => {
+  const seen = [];
+  for (const [width, height] of [[320, 640], [360, 740], [1180, 600]]) {
+    await page.setViewportSize({ width, height });
+    for (const stageId of ['ch02_route_203', 'ch04_galactic_eterna']) {
+      await open(page, { stageId });
+      await page.locator('[data-pk-switch="guide"]').click();
+      const goal = page.locator('.pk-journey-goal');
+      await expect(goal).toBeVisible();
+      const { lines, clipped } = await goal.evaluate((node) => {
+        const range = document.createRange();
+        const rows = [];
+        const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) {
+          for (const { 0: word, index } of walk.currentNode.data.matchAll(/\S+/g)) {
+            range.setStart(walk.currentNode, index);
+            range.setEnd(walk.currentNode, index + word.length);
+            const { top } = range.getClientRects()[0];
+            const row = rows.find((r) => Math.abs(r.top - top) < 4);
+            if (row) row.words.push(word);
+            else rows.push({ top, words: [word] });
+          }
+        }
+        return { lines: rows.map((r) => r.words), clipped: node.scrollHeight - node.clientHeight };
+      });
+      const at = `${stageId} ${width}×${height}: ${lines.map((l) => l.join(' ')).join(' / ')}`;
+      expect(lines.length, at).toBeLessThanOrEqual(2);
+      expect(clipped, at).toBeLessThanOrEqual(1);
+      if (lines.length === 2 && lines.flat().length > 3) expect(lines[1].length, at).toBeGreaterThan(1);
+      seen.push(lines.length);
+      await shot(page, `guide-lines-${stageId}-${width}`);
+    }
+  }
+  expect(seen).toContain(2);
+});
