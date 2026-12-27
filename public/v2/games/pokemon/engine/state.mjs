@@ -909,6 +909,12 @@ export function takeHeldItem(rs, loc, opts) {
   return { ok: true, mon, itemId };
 }
 
+/** Takes the held items of several Pokémon back into the bag. The empty-handed are passed over; `taken` = `{ mon, itemId }` of the others. */
+export function takeHeldItems(rs, locs, opts) {
+  const taken = locs.map((loc) => takeHeldItem(rs, loc, opts)).filter((res) => res.ok);
+  return taken.length ? { ok: true, taken } : fail('지니고 있는 도구가 없어요.', { taken });
+}
+
 /** Exchanges the held items of two Pokémon (one side may be empty-handed). The bag is not involved. */
 export function swapHeldItems(rs, locA, locB) {
   const a = getMonAt(rs, locA);
@@ -946,11 +952,10 @@ function dexNo(db, mon) {
 }
 
 /**
- * Sorts a box and packs it from slot 0.
- * 'dex' (national no.), 'level' (high → low), 'name' (nickname), 'type' (needs `db`; without it falls back to 'dex').
+ * How a box is sorted: 'dex' (national no.), 'level' (high → low), 'name' (nickname), 'type' (needs `db`; without it falls back to 'dex').
+ * Eggs come last in the order they lay in: a place among the others would tell what is inside.
  */
-export function sortBox(rs, boxIdx, mode, db = null) {
-  if (!rs || !inRange(boxIdx, PC_BOX_COUNT)) return fail(BAD_BOX_REASON);
+function boxOrder(mode, db) {
   const nameOf = (m) => String(m.nickname || speciesOf(db, m)?.nameKo || m.key);
   const typeOf = (m) => (speciesOf(db, m)?.types || []).join('/');
   const compare = {
@@ -959,13 +964,33 @@ export function sortBox(rs, boxIdx, mode, db = null) {
     name: (a, b) => nameOf(a).localeCompare(nameOf(b), 'ko'),
     type: (a, b) => typeOf(a).localeCompare(typeOf(b)),
   }[mode];
-  if (!compare) return fail('정렬하지 못했어요.');
+  return compare && ((a, b) => {
+    if (a.isEgg || b.isEgg) return Boolean(a.isEgg) - Boolean(b.isEgg);
+    return compare(a, b) || dexNo(db, a) - dexNo(db, b) || (b.level || 0) - (a.level || 0);
+  });
+}
+
+/** Sorts a box and packs it from slot 0. */
+export function sortBox(rs, boxIdx, mode, db = null) {
+  if (!rs || !inRange(boxIdx, PC_BOX_COUNT)) return fail(BAD_BOX_REASON);
+  const order = boxOrder(mode, db);
+  if (!order) return fail('정렬하지 못했어요.');
   const boxes = ensurePC(rs);
-  const mons = boxes[boxIdx].filter(Boolean).sort(
-    (a, b) => compare(a, b) || dexNo(db, a) - dexNo(db, b) || (b.level || 0) - (a.level || 0)
-  );
+  const mons = boxes[boxIdx].filter(Boolean).sort(order);
   boxes[boxIdx] = [...mons, ...Array(PC_BOX_CAPACITY - mons.length).fill(null)];
   return { ok: true, boxIdx, mode, count: mons.length };
+}
+
+/** Sorts all boxes as one and packs them from the first box on. The names of the boxes stay where they are. */
+export function sortAllBoxes(rs, mode, db = null) {
+  const order = boxOrder(mode, db);
+  if (!rs || !order) return fail('정렬하지 못했어요.');
+  const boxes = ensurePC(rs);
+  const mons = boxes.flat().filter(Boolean).sort(order);
+  for (let i = 0; i < PC_BOX_COUNT; i += 1) {
+    boxes[i] = Array.from({ length: PC_BOX_CAPACITY }, (_, slot) => mons[i * PC_BOX_CAPACITY + slot] || null);
+  }
+  return { ok: true, mode, count: mons.length };
 }
 
 /**

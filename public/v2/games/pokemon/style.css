@@ -2727,6 +2727,10 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .pk-controls-slot :is(.pk-cta-stack, .pk-hub-btn) strong { font-size: 15px; font-weight: 700; line-height: 1.25; }
 .game-host[data-game="pokemon"] .pk-controls-slot :is(.pk-cmd-btn, .pk-cta-stack, .pk-hub-btn) small { max-width: 100%; color: inherit; font-size: 12px; font-weight: 600; line-height: 1.25; word-break: keep-all; overflow-wrap: anywhere; }
 .game-host[data-game="pokemon"] .pk-ctrl-battle .pk-ask-pad .pk-cmd-btn { padding-inline: 6px; }
+/* The bag and the ball thrown last share one of the four places. */
+.game-host[data-game="pokemon"] .pk-cmd-duo { display: grid; grid-template-columns: minmax(0, 1fr) 52px; gap: 4px; min-width: 0; }
+.game-host[data-game="pokemon"] .pk-controls-slot .pk-cmd-duo > .pk-cmd-btn { padding-inline: 4px; }
+.game-host[data-game="pokemon"] .pk-cmd-ball > img { width: 26px; height: 26px; margin: -2px 0 -3px; image-rendering: pixelated; }
 
 .game-host[data-game="pokemon"] .pk-controls-slot .pk-spray-switch { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; justify-items: start; column-gap: 8px; text-align: left; }
 .game-host[data-game="pokemon"] .pk-spray-switch > .pk-switch-track { grid-column: 3; }

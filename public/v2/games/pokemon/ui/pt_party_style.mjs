@@ -149,6 +149,9 @@ ${plate(':is(.is-swap, .is-dragging)', 'swap')}
 .game-host[data-game="pokemon"] .pk-ptc-egg { left: calc(48 * var(--u)); right: calc(8 * var(--u)); bottom: calc(4 * var(--u)); font-size: max(12px, calc(5 * var(--u))); font-weight: 600; line-height: 1.2; word-break: keep-all; text-shadow: ${RING}; }
 /* The desk keeps the height of the open menu, so the slots never move */
 .game-host[data-game="pokemon"] .pk-ptp-desk { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: end; align-items: end; gap: 8px; min-height: 172px; }
+.game-host[data-game="pokemon"] .pk-ptx-ask { display: grid; justify-items: start; gap: 4px; min-width: 0; }
+.game-host[data-game="pokemon"] .pk-ptx-ask > .pk-ptp-say { justify-self: stretch; }
+.game-host[data-game="pokemon"] .pk-ptx-heal { min-height: 40px; }
 
 /* Battle board: short slots, two rows of three (two columns on a phone), never stretched far beyond the art. */
 .game-host[data-game="pokemon"] .pk-root .pk-ptb { position: relative; }
@@ -228,7 +231,8 @@ ${plate(':is(.is-swap, .is-dragging)', 'swap')}
 }
 /* A low window: the four commands two by two, so all six slots stay whole with the menu open too */
 @media (max-height: 640px) { @container pk-modal (min-width: 480px) {
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-desk { min-height: 96px; }
+  .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-desk { min-height: 120px; }
+  .game-host[data-game="pokemon"] .pk-ptp .pk-ptx-ask > .pk-ptp-say { min-height: 52px; }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-desk > .pk-ptp-menu { grid-template-columns: repeat(2, auto); }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-desk > .pk-ptp-menu > .pk-ptp-cmd { margin: 0; }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-desk > .pk-ptp-menu > .pk-ptp-cmd:nth-child(-n+2) { margin-top: -6px; }
@@ -237,6 +241,10 @@ ${plate(':is(.is-swap, .is-dragging)', 'swap')}
 @container pk-modal (max-width: 511px) {
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-say { --px: 1; min-height: 52px; font-size: 15px; }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-menu { min-width: 160px; }
+  /* What the quick heal takes may be a long line: over the two answers, not beside them. */
+  .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-desk.is-heal { grid-template-columns: minmax(0, 1fr); }
+  .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-desk.is-heal > .pk-ptp-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-desk.is-heal .pk-ptp-cmd { margin-block: -6px; }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-cmd { font-size: 16px; }
 }
 

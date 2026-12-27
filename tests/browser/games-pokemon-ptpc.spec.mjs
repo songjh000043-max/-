@@ -2,8 +2,8 @@
 import { test, expect } from '@playwright/test';
 import { heldOnPage, openJohto, patchState, setPane } from './games-kit.mjs';
 import {
-  createEmptyRegionState, createEmptySave, depositManyToBank, depositToPC, giveHeldItem, moveOrSwapSlot, normalizeRegionState, releasePokemon, swapHeldItems, takeHeldItem,
-  withdrawManyFromBank,
+  createEmptyRegionState, createEmptySave, depositManyToBank, depositToPC, giveHeldItem, moveOrSwapSlot, normalizeRegionState, releasePokemon, sortAllBoxes, sortBox, swapHeldItems, takeHeldItem,
+  takeHeldItems,  withdrawManyFromBank,
 } from '../../public/v2/games/pokemon/engine/state.mjs';
 
 test('도구 옮기기: 알에는 줄 수 없고, 거절되면 도구가 그대로 남는다', () => {
@@ -904,3 +904,113 @@ test('곤충채집 대회 중: 참가한 포켓몬은 놓아줄 수 없고, 여�
   await expect(pc.getByRole('alertdialog')).toContainText('2마리');
   expect(errors).toEqual([]);
 });
+
+test('모든 박스 정렬: 잃거나 겹치는 포켓몬 없이 앞에서부터 채우고, 알은 맨 뒤에 있던 차례로 남는다', () => {
+  const rs = createEmptyRegionState('sinnoh');
+  let n = 0;
+  for (const [b, i] of [[17, 29], [3, 4], [0, 7], [9, 0]]) rs.boxes[b][i] = { uid: `e${n += 1}`, key: String(n), level: 1, isEgg: true };
+  for (let i = 0; i < 65; i += 1) rs.boxes[(i * 7) % 18][(i * 11) % 28 + 1] ??= { uid: `m${i}`, key: String(493 - i), level: 1 + (i % 9), nickname: `이름${i % 5}` };
+  const uids = () => rs.boxes.flat().filter(Boolean).map((m) => m.uid);
+  const before = uids().sort();
+  rs.boxMeta[2].name = '내 박스';
+  expect(sortAllBoxes(rs, 'nothing').ok).toBe(false);
+  for (const mode of ['dex', 'level', 'name', 'type']) {
+    expect(sortAllBoxes(rs, mode)).toMatchObject({ ok: true, count: before.length });
+    expect(uids().sort()).toEqual(before);
+    expect(rs.boxes.map((b) => b.length)).toEqual(Array(18).fill(30));
+    const flat = rs.boxes.flat();
+    expect(flat.slice(before.length).every((m) => m === null)).toBe(true);
+    expect(flat.slice(before.length - 4, before.length).map((m) => m.uid)).toEqual(['e3', 'e2', 'e4', 'e1']);
+  }
+  sortAllBoxes(rs, 'level');
+  const levels = rs.boxes.flat().filter((m) => m && !m.isEgg).map((m) => m.level);
+  expect(levels).toEqual([...levels].sort((a, b) => b - a));
+  expect(rs.boxMeta[2].name).toBe('내 박스');
+  // One box: an Egg does not tell what is inside by its place either.
+  rs.boxes[5] = [{ uid: 'egg', key: '1', isEgg: true }, { uid: 'a', key: '400', level: 3 }, ...Array(28).fill(null)];
+  sortBox(rs, 5, 'dex');
+  expect(rs.boxes[5].slice(0, 3).map((m) => m?.uid)).toEqual(['a', 'egg', undefined]);
+});
+
+test('도구 한꺼번에 빼기: 빈손은 지나치고, 가방에 정확히 그만큼 들어온다', () => {
+  const rs = createEmptyRegionState('sinnoh');
+  rs.bag = { leftovers: 1 };
+  ['leftovers', null, 'charcoal', 'leftovers'].forEach((heldItem, i) => { rs.boxes[0][i] = { uid: `m${i}`, key: '396', heldItem }; });
+  const locs = [0, 1, 2, 3, 9].map((slotIdx) => ({ area: 'box', boxIdx: 0, slotIdx }));
+  expect(takeHeldItems(rs, locs).taken.map((t) => t.itemId)).toEqual(['leftovers', 'charcoal', 'leftovers']);
+  expect(rs.bag).toEqual({ leftovers: 3, charcoal: 1 });
+  expect(rs.boxes[0].slice(0, 4).map((m) => m.heldItem)).toEqual([null, null, null, null]);
+  expect(takeHeldItems(rs, locs).ok).toBe(false);
+  expect(rs.bag).toEqual({ leftovers: 3, charcoal: 1 });
+});
+
+for (const [width, height] of [[1280, 800], [700, 800], [390, 844], [320, 640]]) {
+  test(`모든 박스 정렬과 도구 회수(${width}): 정렬을 되돌리고, 고른 포켓몬의 도구를 한 번에 가방에 넣는다`, async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await page.evaluate(async () => {
+      const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+      const debug = window.__pkDebug;
+      const save = debug.getState();
+      const mk = (key, level, extra) => Object.assign(createMon(debug.getDb(), key, level, { shiny: false }), extra);
+      const { boxes } = save.regions.sinnoh;
+      boxes[4][9] = mk('25', 9, { heldItem: 'charcoal' });
+      boxes[17][29] = mk('1', 30, { heldItem: 'leftovers' });
+      await debug.setState(save);
+    });
+    if (!await page.locator('[data-pk-modal="pc-box"]').count()) await page.locator('[data-menu="pc"]').first().click();
+    const { pc, tool, box, menu } = parts(page);
+    const keys = async () => (await region(page)).boxes.map((b) => b.map((m) => m?.key || '').join()).join('/').replace(/,{2,}/g, ',');
+    const first = async () => (await region(page)).boxes[0].slice(0, 6).map((m) => m?.key || null);
+    const was = await keys();
+    const by = (id) => menu.locator(`[data-pk-pc-sort="${id}"]`);
+    await tool('sort').click();
+    await expect(by('undo')).toHaveCount(0);
+    await by('all').click();
+    await expect(menu).toContainText('모든 박스를 앞에서부터 채워요.');
+    await shot(page, `pc-sort-all-${width}`);
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    expect(await keys()).toBe(was);
+    await tool('sort').click();
+    await by('all').click();
+    await by('dex').click();
+    await expect.poll(first).toEqual(['1', '25', '387', '396', '447', null]);
+    await expect(pc).toContainText('모든 박스를 도감순으로 정렬했어요.');
+    await tool('sort').click();
+    await shot(page, `pc-sort-undo-${width}`);
+    await by('undo').click();
+    await expect.poll(keys).toBe(was);
+    await tool('sort').click();
+    await expect(by('undo')).toHaveCount(0);
+    await by('all').click();
+    await by('dex').click();
+    await expect.poll(first).toEqual(['1', '25', '387', '396', '447', null]);
+
+    await tool('multi').click();
+    await expect(tool('multi-take')).toBeDisabled();
+    await box(2).click();
+    await expect(tool('multi-take')).toBeDisabled(); // it holds nothing
+    await tool('multi-all').click();
+    await expect(tool('multi-take')).toBeEnabled();
+    expect(await pc.locator('.pk-pcx-multi').evaluate((n) => {
+      const r = n.getBoundingClientRect();
+      return [...n.children].filter((c) => { const b = c.getBoundingClientRect(); return b.right > r.right + 0.5 || b.left < r.left - 0.5 || b.bottom > r.bottom + 0.5 || c.scrollWidth > c.clientWidth + 1; }).map((c) => c.textContent);
+    })).toEqual([]);
+    await shot(page, `pc-multi-take-${width}`);
+    await tool('multi-take').click();
+    await expect.poll(async () => (await region(page)).bag).toEqual({ 'oran-berry': 2, charcoal: 2, potion: 3, leftovers: 1, 'sitrus-berry': 1 });
+    await expect(pc).toContainText('도구 3개를 가방에 넣었어요.');
+    await expect(tool('multi-take')).toBeDisabled();
+    await expect(pc.locator('.pk-pcx-multi-n')).toHaveText('5마리 골랐어요'); // still chosen
+    // Something has moved since the sort: it can no longer be undone.
+    await tool('multi-move').click();
+    await page.keyboard.press('Escape');
+    await tool('sort').click();
+    await expect(by('undo')).toHaveCount(0);
+    await expect.poll(async () => (await saved(page)).includes('"leftovers":1')).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}

@@ -1,5 +1,7 @@
 /** Pt 포켓몬 선택창: 2열 지그재그 6칸, 상태별 색, 커맨드 메뉴, 순서 바꾸기, 배틀 교체창. */
 import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { planQuickHeal, quickHeal } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { depositToCrossRegionBank, depositToPC, moveOrSwapSlot, normalizeRegionState, releasePokemon, reorderParty } from '../../public/v2/games/pokemon/engine/state.mjs';
 
 const SHOTS = process.env.PK_SHOTS_DIR;
@@ -482,3 +484,103 @@ test('낮은 창(1180×600): 평소에도, 명령 창을 열어도, 긴 별명�
   }
   expect(g.errors).toEqual([]);
 });
+
+/* ------------------------------ 빠른 회복 ------------------------------ */
+
+const items = JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/items.json', import.meta.url)));
+
+test('빠른 회복: 약한 상처약부터, 남는 것은 쓰지 않고, 기절·상태 이상·알과 아끼는 약은 건드리지 않는다', () => {
+  const db = { items };
+  const hurt = (hp, maxHp, more = {}) => ({ nickname: '가', hp, maxHp, status: null, moves: [], ...more });
+  const run = (party, bag) => {
+    const rs = { party, bag: { ...bag } };
+    const idxs = party.map((_, i) => i);
+    const plan = planQuickHeal(db, rs, idxs);
+    expect(rs.bag).toEqual(bag); // telling takes nothing
+    const res = quickHeal(db, rs, idxs);
+    return { rs, plan, res };
+  };
+  // 20 + 20 is enough for 40; the strong one stays.
+  let r = run([hurt(60, 100)], { potion: 5, 'hyper-potion': 2 });
+  expect(r.plan.uses).toEqual([{ slug: 'potion', qty: 2 }]);
+  expect([r.rs.party[0].hp, r.rs.bag, r.res.short]).toEqual([100, { potion: 3, 'hyper-potion': 2 }, false]);
+  // 20 + 120 for 110: the first potion was needless.
+  r = run([hurt(10, 120)], { potion: 1, 'hyper-potion': 1 });
+  expect(r.plan.uses).toEqual([{ slug: 'hyper-potion', qty: 1 }]);
+  expect([r.rs.party[0].hp, r.rs.bag]).toEqual([120, { potion: 1 }]);
+  // Too few: the first in line gets them, and it says so.
+  r = run([hurt(10, 60), hurt(10, 60)], { potion: 3 });
+  expect([r.plan.short, r.rs.party.map((m) => m.hp), r.rs.bag]).toEqual([true, [60, 10], {}]);
+  // Nobody here takes part.
+  const rest = [hurt(0, 60), hurt(60, 60, { status: 'par' }), hurt(5, 60, { isEgg: true })];
+  r = run(structuredClone(rest), { potion: 9 });
+  expect([r.plan.hurt, r.res.ok, r.rs.party, r.rs.bag]).toEqual([0, false, rest, { potion: 9 }]);
+  // The full ones, herbs and berries are the player's to give.
+  r = run([hurt(1, 60, { status: 'psn' })], { 'max-potion': 1, 'full-restore': 1, 'energy-root': 1, 'sitrus-berry': 4 });
+  expect([r.plan.hurt, r.plan.steps, r.res.ok, r.rs.party[0].hp]).toEqual([1, [], false, 1]);
+  // During a battle the party in the save is not the one that fights.
+  const rs = { party: [hurt(10, 60)], bag: { potion: 5 }, activeBattle: { outcome: null } };
+  expect([quickHeal(db, rs, [0]).ok, rs.bag.potion, rs.party[0].hp]).toEqual([false, 5, 10]);
+});
+
+for (const [name, width, height] of [['desktop', 1200, 900], ['short', 1280, 600], ['mobile', 390, 844], ['small', 320, 640]]) {
+  test(`빠른 회복 (${name}): 한 마리는 바로, 파티는 무엇을 쓰는지 보여 준 뒤에. 칸은 움직이지 않는다`, async ({ page }) => {
+    const g = await open(page, { width, height });
+    const setUp = (bag) => page.evaluate(async (given) => {
+      const save = window.__pkDebug.getState();
+      const rs = save.regions.sinnoh;
+      rs.party[0].hp = rs.party[0].maxHp - 30;
+      rs.party[1].hp = rs.party[1].maxHp - 50;
+      rs.party[3].hp = rs.party[3].maxHp - 70;
+      rs.bag = given;
+      await window.__pkDebug.setState(save);
+    }, bag);
+    await setUp({ potion: 7, 'super-potion': 1 });
+    const { modal, cards, say, cmd } = await openParty(page);
+    const heal = modal.locator('[data-pk-party-heal]');
+    const lost = async () => (await g.region()).party.map((m) => m.maxHp - m.hp).filter((_, i) => [0, 1, 3].includes(i));
+    const where = () => cards.evaluateAll((list) => list.map((n) => Math.round(n.getBoundingClientRect().top)));
+    const at = await where();
+    await expect(heal).toHaveText('파티 모두 회복');
+    expect(await overflow(page, '.pk-ptp')).toEqual([]);
+    await g.shot(`heal-idle-${name}`);
+    // One Pokémon: a single press, like the original.
+    await cards.nth(0).click();
+    await expect(heal).toHaveText('상처약으로 회복');
+    expect(await where()).toEqual(at);
+    expect(await overflow(page, '.pk-ptp')).toEqual([]);
+    expect((await heal.boundingBox()).height).toBeGreaterThanOrEqual(39.5);
+    await g.shot(`heal-one-${name}`);
+    await heal.dblclick();
+    await expect.poll(lost).toEqual([0, 50, 70]);
+    expect((await g.region()).bag).toEqual({ potion: 5, 'super-potion': 1 });
+    await expect(page.locator('.pk-notice.is-on')).toHaveText('상처약 2개로 한카리아스대장을 회복했어요.');
+    await expect(heal).toHaveCount(0); // full now
+    await page.keyboard.press('Escape');
+    // The party: told first, and 그만두다 and Escape take nothing.
+    await heal.click();
+    await expect(say).toHaveText('상처약 4개, 좋은상처약 1개를 쓸까요? 기절과 상태 이상은 그대로예요.');
+    expect(await where()).toEqual(at);
+    expect(await overflow(page, '.pk-ptp')).toEqual([]);
+    await g.shot(`heal-ask-${name}`);
+    await cmd('heal-cancel').click();
+    await heal.click();
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeVisible();
+    expect((await g.region()).bag).toEqual({ potion: 5, 'super-potion': 1 });
+    await heal.click();
+    await cmd('heal').click();
+    await expect.poll(lost).toEqual([0, 0, 0]);
+    expect((await g.region()).bag).toEqual({ potion: 1 }); // 70 = 20 + 60, not 20 + 20 + 60
+    expect((await g.region()).party.map((m) => [m.status || null, m.hp > 0])).toEqual([[null, true], ['par', true], [null, false], [null, true], ['tox', true], [null, true]]);
+    await expect(heal).toHaveCount(0);
+    await expect(say).toHaveText('포켓몬을 선택해 주세요.');
+    await modal.locator('.pk-ptp-end').click();
+    // Nothing to use: the button says so.
+    await setUp({ 'max-potion': 1 });
+    await page.locator('[data-menu="party"]').click();
+    await expect(heal).toHaveText('쓸 상처약이 없어요');
+    await expect(heal).toBeDisabled();
+    expect(g.errors).toEqual([]);
+  });
+}
