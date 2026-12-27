@@ -768,6 +768,9 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 @media(min-width:851px){.workshop .cardrow .ops .icon{width:34px;height:34px;min-height:34px}}
 /* a long deck: rows off the screen are laid out only when they come near (2026-12-23). The kept size is a row's exact inside height — 45px, phones 60px with padding and line — so the scrollbar never moves. Beside the shelf rows differ in height, so not there. */
 .workshop .work-split:not(.shelf-open) .cardrow{content-visibility:auto;contain-intrinsic-size:auto 42px}
+/* 다른 덱에서 가져오기: both columns too (300 cards on each side were laid out at every press there, 2026-12-28 '렉'); the rows of the deck are given their last heights by app.mjs giveRowHeights */
+.workshop .shelf-open .cardrow{content-visibility:auto;contain-intrinsic-size:auto 58px}
+.shelf-card{content-visibility:auto;contain-intrinsic-size:auto 28px;overflow-clip-margin:4px}
 @media(max-width:850px){.workshop .work-split:not(.shelf-open) .cardrow{contain-intrinsic-size:auto 57px}}
 .card-line{display:flex;align-items:center;gap:8px}
 .card-line .cl-q,.card-line .cl-a{display:contents}
