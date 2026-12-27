@@ -180,11 +180,62 @@ export const isVillainStage = (stage) => VILLAINS.includes(stage?.type);
 /* Files                                                               */
 /* ------------------------------------------------------------------ */
 
-async function readData(name) {
-  const res = await fetch(new URL(`${name}.json`, DATA).href);
-  if (!res.ok) throw new Error(`데이터를 불러오지 못했어요: ${name}.json`);
-  return res.json();
+const QUIET_STEP_MS = 5000;
+const QUIET_STEPS = 6; // 30 seconds without a single byte of any file
+/** The requests under way (`AbortController`). They share one clock: a file that waits behind a large one is not a stalled one. */
+const underWay = new Set();
+let quietSteps = 0;
+let quietClock = null;
+
+const heard = () => { quietSteps = 0; };
+
+/** Counted in looks, not by the time of day: an app that slept in the background has not been waiting. */
+function lookForStall() {
+  quietSteps += 1;
+  if (quietSteps < QUIET_STEPS) return;
+  heard();
+  for (const request of underWay) request.abort(new Error('데이터가 오다가 멈췄어요.'));
 }
+
+function stopWatching(request) {
+  underWay.delete(request);
+  if (underWay.size) return;
+  clearInterval(quietClock);
+  quietClock = null;
+}
+
+/** Reads a JSON file. However slow it comes, it may take its time; one that stops coming is given up, so that it can be asked for again. */
+export async function readJson(url) {
+  const request = new AbortController();
+  underWay.add(request);
+  heard();
+  quietClock ??= setInterval(lookForStall, QUIET_STEP_MS);
+  try {
+    const res = await fetch(url, { signal: request.signal });
+    heard();
+    if (!res.ok) throw new Error(`${res.status} ${url}`);
+    if (!res.body?.getReader) {
+      stopWatching(request); // its bytes cannot be seen coming: a slow file would look like a stalled one
+      return await res.json();
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let text = '';
+    for (;;) {
+      // eslint-disable-next-line no-await-in-loop
+      const { done, value } = await reader.read();
+      heard();
+      if (done) return JSON.parse(text + decoder.decode());
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    stopWatching(request);
+  }
+}
+
+const readData = (name) => readJson(new URL(`${name}.json`, DATA).href).catch((err) => {
+  throw new Error(`데이터를 불러오지 못했어요: ${name}.json`, { cause: err });
+});
 
 const loads = new Map();
 /** One load for each `key`, for as long as it does not fail: opening it again tries again. */
