@@ -173,27 +173,39 @@ const SEP=/[,，、;\/·]+/gu,partKeys=x=>{const w=answerKey(x),m=/^([^()]+)\(([
 export function sameAnswers(parts,given){const g=answerKey(given).replace(SEP,''),keys=arr(parts).map(partKeys),used=new Set();if(!g||!keys.length||keys.some(k=>!k.length))return false;
  const go=rest=>{if(used.size===keys.length)return !rest;for(let i=0;i<keys.length;i++){if(used.has(i))continue;used.add(i);for(const k of keys[i])if(rest.startsWith(k)&&go(rest.slice(k.length)))return true;used.delete(i)}return false};return go(g)}
 export function grade(c,answer){if(c.type==='mcq'){const expected=answerIndices(c),selected=Array.isArray(answer)?answer:[answer];return validAnswers(c)&&selected.length===expected.length&&new Set(selected).size===selected.length&&selected.every(i=>Number.isInteger(i)&&expected.includes(i))}if(['text','image'].includes(c.type))return (arr(c.answerParts).length>1&&sameAnswers(c.answerParts,answer))||[c.back,...arr(c.accepted)].flatMap(x=>String(x??'').split(/\r?\n/)).some(a=>sameAnswer(a,answer));return null}
-// 카드 랜덤 순서 (user 2026-12-18 '골고루 잘 안 섞이는 느낌'): a uniform shuffle often puts deck neighbours (cards written from the same
-// question or sentence, numbered together) right next to each other — about two such pairs per deck, plus near-neighbours.
-// This one is still random but keeps each card away from the deck neighbours of the last few cards: candidates are drawn at random,
-// the first that is at least `gap` deck positions away from the last 3 is taken (else the least crowded of 12 tries); the whole
-// order is built a few times and the least clumped one is kept. `pos(id)` = deck position; `after` = cards just shown before these.
-export function spreadShuffle(list,pos=null,{random=Math.random,after=[]}={}){
- const n=list.length,P=(x,i)=>{const v=pos?pos(x):undefined;return Number.isFinite(v)?v:i};
- const plain=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
- if(n<3)return plain([...list]);
- const total=n+after.length,gap=Math.max(2,Math.min(6,Math.round(total/8))),W=[1,.6,.35];
- const crowd=(p,recent)=>{let c=0;for(let r=0;r<recent.length;r++){const d=Math.abs(p-recent[recent.length-1-r]);if(d<gap)c+=(gap-d)*W[r]}return c};
- const start=after.map((x,i)=>P(x,-1-i)).slice(-3);
- let best=null,bestScore=Infinity;
- for(let attempt=0;attempt<6;attempt++){
-  const left=plain(list.map((x,i)=>({x,p:P(x,i)}))),out=[],recent=[...start];let score=0;
-  while(left.length){let pick=-1,low=Infinity;
-   for(let t=0;t<Math.min(12,left.length);t++){const k=Math.floor(random()*left.length),c=crowd(left[k].p,recent);if(c<low){low=c;pick=k;if(c===0)break}}
-   const [it]=left.splice(pick,1);out.push(it.x);recent.push(it.p);if(recent.length>3)recent.shift();score+=low}
-  if(score<bestScore){best=out;bestScore=score;if(score===0)break}
- }
- return best
+// 카드 랜덤 순서 (user 2026-12-18 '골고루 잘 안 섞이는 느낌', 2026-12-27 '정답이 같거나 주제가 비슷한 것들은 근처에서 안 나오게'): a uniform shuffle
+// leaves cards of one answer, one photo page or one topic side by side by chance. What cards have in common is read off them (mixTraits);
+// the order starts as a plain shuffle, then cards sitting too near one like them trade places with random others while that helps.
+// `pos(x)` = deck position (deck neighbours are kept apart too); `card(x)` = the card itself; `after` = what was just shown before these.
+const MIX_STOP=new Set('the and for with from that this which what are not of in to view views anterior posterior lateral medial superior inferior anatomy 다음 중 것은 것을 무엇 무엇인가 옳은 옳지 않은 해당하는 들어갈 구조는 이름은 대한 설명 있는 없는'.split(' '));
+const mixWords=t=>[...new Set((normalizeText(t).toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]).map(w=>/^[가-힣]{3,}$/u.test(w)?w.replace(/(?:에서|으로|[은는이가을를의에와과로도])$/u,''):w))].filter(w=>(/[가-힣]/u.test(w)?w.length>1:w.length>3)&&!/^\d+$/.test(w)&&!MIX_STOP.has(w));
+const mixKey=t=>normalizeText(t).toLowerCase().replace(/\([^()]*\)/gu,'').replace(/\s+/gu,'')||normalizeText(t).toLowerCase().replace(/\s+/gu,'');
+export function mixTraits(c){const out=[],add=(kind,key,w)=>{if(key)out.push([kind+':'+key,w])};if(!c)return out;
+ const front=String(c.front||''),blanks=[...front.matchAll(/\{\{(?:c\d+::)?(.*?)(?:::.*?)?\}\}/gsu)].map(m=>m[1]),answers=c.type==='mcq'?answerIndices(c).map(i=>arr(c.options)[i]):c.type==='cloze'?blanks:arr(c.answerParts).length>1?arr(c.answerParts):[c.back];
+ for(const k of new Set(answers.map(v=>mixKey(v??''))))add('a',k,10); // the same answer
+ for(const m of arr(c.frontMedia))add('p',String(m),6); // the same photo
+ const note=normalizeText(c.note).replace(/^(?:\[[^\]]*\]\s*)+/u,''),page=/^.*?(?:\d+\s*쪽|p\.?\s*\d+)/iu.exec(note);add('n',mixKey(page?page[0]:note),5); // the same page of the same material
+ const src=sourceText(c.source),part=src.split(/\s*[·>|]\s*/u)[0];add('s',mixKey(src),4);if(part!==src)add('s',mixKey(part),4); // the same chapter
+ for(const w of mixWords(answers.join(' ')))add('w',w,2.5);for(const w of mixWords(front.replace(/[{}]/g,' ')).slice(0,40))add('w',w,1);for(const w of mixWords(src))add('w',w,1.5); // words in common
+ add('d',c.deckId,3);return out}
+export function spreadShuffle(list,pos=null,{random=Math.random,after=[],card=null}={}){
+ const plain=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a},n=list.length;if(n<3&&!after.length||n<2)return plain([...list]);
+ const seen=after.slice(-40),h=seen.length,N=h+n,all=[...seen,...list],P=Float64Array.from(all,(x,i)=>{const v=pos?pos(x):undefined;return Number.isFinite(v)?v:i-h});
+ // groups: cards that share a trait, with how far apart they would sit if spread evenly (`want`)
+ const by=new Map();if(card)all.forEach((x,i)=>{const own=new Map();for(const [k,w] of mixTraits(card(x)))own.set(k,Math.max(w,own.get(k)||0));for(const [k,w] of own){let g=by.get(k);if(!g)by.set(k,g={k,w:0,m:[]});g.m.push(i);g.w=Math.max(g.w,w)}});
+ const of=Array.from({length:N},()=>[]);
+ for(const g of by.values()){const k=g.m.length,kind=g.k[0];if(k<2||k===N)continue;if(kind==='a'&&k>Math.max(2,N/4))continue; // O/X and the like: keeping equal answers apart would give the next one away
+  if(kind==='w'){if(k>Math.max(2,N/6))continue;g.w*=Math.min(1,Math.log(N/k)/Math.log(20))}
+  g.want=Math.max(1.6,Math.min(40,N/k*.75));g.near=Math.ceil(g.want)-1;if(k>2*g.near){g.has=new Uint8Array(N);for(const i of g.m)g.has[i]=1}for(const i of g.m)of[i].push(g)}
+ const gap=Math.max(2,Math.min(6,Math.round(N/8))),at=Int32Array.from([...seen.map((_,i)=>i),...plain(list.map((_,i)=>h+i))]),slot=new Int32Array(N);at.forEach((c,s)=>slot[c]=s);
+ const cost=c=>{const s=slot[c];let v=0;
+  for(const g of of[c]){let t=0;if(g.has)for(let d=1;d<=g.near;d++){const q=1-d/g.want,x=(s>=d&&g.has[at[s-d]]?1:0)+(s+d<N&&g.has[at[s+d]]?1:0);if(x)t+=x*q*q}else for(const o of g.m){if(o===c)continue;const d=Math.abs(slot[o]-s);if(d<g.want){const q=1-d/g.want;t+=q*q}}v+=t*g.w}
+  for(let d=1;d<4;d++)for(const t of [s-d,s+d])if(t>=0&&t<N){const near=Math.abs(P[c]-P[at[t]]);if(near<gap)v+=5*(gap-near)/gap/d}return v};
+ const swap=(a,b)=>{const s=slot[a],t=slot[b];slot[a]=t;slot[b]=s;at[s]=b;at[t]=a};
+ let left=Math.min(9000,n*36);for(let pass=0;pass<8&&left>0;pass++){let moved=0;
+  for(const i of plain(list.map((_,i)=>h+i))){let own=cost(i);if(own<.05)continue;let best=-1,gain=.01;for(let t=0;t<8&&left-->0;t++){const j=h+Math.floor(random()*n);if(j===i)continue;const was=own+cost(j);swap(i,j);const now=cost(i)+cost(j);swap(i,j);if(was-now>gain){gain=was-now;best=j}}if(best>=0){swap(i,best);moved++}}
+  if(!moved)break}
+ return Array.from(at.subarray(h),c=>all[c])
 }
 // 선지 섞기: a plain shuffle leaves the answer on its original number 1 time in n (20% with five choices) — people who remember
 // "the answer was ③" felt it never moved (user 2026-12-12). If every answer would stay on its own number, shuffle once more:

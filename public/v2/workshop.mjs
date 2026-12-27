@@ -5,7 +5,7 @@ import {sib,selectButton,$,esc,icon,ib,attrs,grip,cardThumb,typeNames,pathName,s
 import {openEditor,openBulk,importData,validateCard,draftHasChanges,bulkView,importSummaryText} from './editor.mjs';
 import {openPDF,resumePDFDraft} from './pdf.mjs';
 export const PREFS=[
- ['random','랜덤 학습','카드 순서를 무작위로 섞어요.',false],
+ ['random','랜덤 학습','정답이나 주제가 같은 카드끼리 떨어지게 섞어요.',false],
  ['gradingMode','학습 모드 / 시험 모드','학습 모드: 문제마다 바로 정답·해설을 보여줘요(객관식은 누르면 바로 채점). 시험 모드: 객관식은 고르기만, 주관식·빈칸은 답을 직접 써서 끝까지 푼 뒤 한꺼번에 채점해요.','individual'],
  ['shuffleChoices','객관식 선지 섞기','선지의 표시 순서를 무작위로 섞어요.',true]
 ];
