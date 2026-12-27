@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/vendor-pdf.mjs",
+    "build": "node scripts/vendor-pdf.mjs && node scripts/file-list.mjs",
     "test": "node --test tests/v2.test.mjs"
   },
   "dependencies": {
