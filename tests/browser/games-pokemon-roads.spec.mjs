@@ -115,34 +115,49 @@ test('모든 이동 게이트는 원작 지도에서 맞닿은 곳으로만 이�
   }
 });
 
-/** Every place walked to from `start` through open gates, its trainers beaten. Unfinished story scenes are not a way through. */
-function reach(done, start) {
+/**
+ * Every place walked to from `start` through open gates, its trainers beaten. Unfinished story scenes are not a way through.
+ * `ways` keeps the open gates of each place: they hang on `done` alone, not on where the walk began.
+ */
+function reach(done, start, ways = new Map()) {
+  const openFrom = (id) => {
+    if (!ways.has(id)) {
+      const rs = save(done.at(-1), done.includes(id) ? id : done.at(-1), done.includes(id) ? {} : { stageProgressMemo: { [id]: { ...HUB } } });
+      ways.set(id, story.getStageGates(db, w, rs, id).filter((g) => g.unlocked).map((g) => g.to));
+    }
+    return ways.get(id);
+  };
   const seen = new Set([start]);
   for (const id of seen) {
     const st = story.getStage(db, id);
     if (id === 'ch09_canalave_library') seen.add('ch09_canalave_gym'); // a scene of the same harbour
     if (id !== start && !done.includes(id) && !st.passage && !st.storyAfter && !st.side && !st.battleZone && !st.quest) continue;
-    for (const g of story.getStageGates(db, w, save(done.at(-1), done.includes(id) ? id : done.at(-1), done.includes(id) ? {} : { stageProgressMemo: { [id]: { ...HUB } } }), id)) if (g.unlocked) seen.add(g.to);
+    for (const to of openFrom(id)) seen.add(to);
   }
   return seen;
 }
 const spots = (ids) => new Set([...ids].map((id) => w.stageToMapId[id]));
 
 test('이야기 어느 때든 지나온 모든 곳은 걸어서 오갈 수 있고, 잠긴 길은 이유를 말한다', () => {
+  const bad = []; // all at once: tens of thousands of checks
+  let walks = 0;
   for (const last of chain.slice(chain.indexOf('ch01_starter_pick'))) {
     const done = upTo(last);
     if (story.getStage(db, last).type === 'league' && !['ch17_e4_aaron', 'ch17_champion_cynthia'].includes(last)) continue; // 리그 도전 중
-    const all = reach(done, last);
-    const near = spots(all);
-    for (const id of done) expect(near.has(w.stageToMapId[id]), `${last} 뒤 ${id}`).toBe(true);
-    for (const id of done) expect(spots(reach(done, id)).has(w.stageToMapId[last]), `${last} 뒤 ${id}에서 돌아오기`).toBe(true);
+    const ways = new Map();
+    const near = spots(reach(done, last, ways));
+    walks += done.length;
     for (const id of done) {
+      if (!near.has(w.stageToMapId[id])) bad.push(`${last} 뒤 ${id}에 못 감`);
+      if (!spots(reach(done, id, ways)).has(w.stageToMapId[last])) bad.push(`${last} 뒤 ${id}에서 못 돌아옴`);
       const gates = story.getStageGates(db, w, save(last, id), id);
-      expect(gates.some((g) => g.unlocked), `${last} 뒤 ${id}`).toBe(true);
-      expect(new Set(gates.map((g) => g.labelKo)).size, `${last} 뒤 ${id}`).toBe(gates.length);
-      for (const g of gates) if (!g.unlocked) expect(g.lockReasonKo, `${id} → ${g.to}`).toMatch(/있어요$|열려요( \(\d+\/\d+종\))?$/);
+      if (!gates.some((g) => g.unlocked)) bad.push(`${last} 뒤 ${id}에 열린 길이 없음`);
+      if (new Set(gates.map((g) => g.labelKo)).size !== gates.length) bad.push(`${last} 뒤 ${id}에 같은 이름의 길`);
+      for (const g of gates) if (!g.unlocked && !/있어요$|열려요( \(\d+\/\d+종\))?$/.test(g.lockReasonKo)) bad.push(`${last} 뒤 ${id} → ${g.to}: ${g.lockReasonKo}`);
     }
   }
+  expect(bad).toEqual([]);
+  expect(walks).toBeGreaterThan(1000);
 });
 
 test('예지호수는 217번도로·선단시티 사이의 예지호수 근처로 이어지고, 이야기 전에는 잠겨 있다', () => {

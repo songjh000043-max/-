@@ -9,6 +9,7 @@ import {
   createEmptyRegionState, createEmptySave, disableDevMode, enableDevMode, loadSave, normalizeRegionState, normalizeSave, repairHatchlings, saveState,
 } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { installServer } from './games-kit.mjs';
 
 const json = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
 const shared = { pokedex: json('pokedex'), moves: json('moves'), abilities: json('abilities'), items: json('items') };
@@ -392,7 +393,7 @@ async function open(page, rs, { size = { width: 1280, height: 800 }, points = 50
       balance: () => window.__left,
       spend: (n) => { if (n > window.__left) return false; window.__left -= n; subs.forEach((f) => f(window.__left)); return true; },
       onChange: (f) => { subs.push(f); return () => {}; },
-    } });
+    }, ...(window.__pkServer ? { cloud: window.__pkServer('auto') } : {}) });
     window.__earn = (n) => { window.__left += n; subs.forEach((f) => f(window.__left)); };
     const save = window.__pkDebug.getState();
     save.currentRegion = 'sinnoh';
@@ -575,6 +576,31 @@ test('스피드 모드의 한 턴은 옆에서 보이게 움직이고, 다음 �
   await expect.poll(left).toBe(500);
   await expect.poll(async () => (await region()).pointsSpent, { timeout: 4000 }).toBe((rs.pointsSpent || 0) + 7);
   expect(Date.now() - from).toBeLessThan(5000);
+  expect(errors).toEqual([]);
+});
+
+test('스피드 모드로 가는 동안 다른 창의 모험이 저장되면, 그 턴에서 멈추고 남은 포인트는 쓰지 않는다', async ({ page }) => {
+  await page.addInitScript(installServer);
+  const rs = at('ch04_eterna_forest', {}, 26);
+  const foe = createMon(sinnoh, '143', 26, { moves: ['splash'], shiny: false });
+  foe.hp = foe.maxHp = 9999;
+  rs.activeBattle = createBattle(sinnoh, { kind: 'wild', wildMon: foe, regionState: rs, stageId: 'ch04_eterna_forest' });
+  const { left, earn, errors } = await open(page, rs, { points: 0, speed: true, fast: false });
+  await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
+  await page.evaluate(() => window.__pkDebug.sendNow());
+  await earn(3);
+  await expect.poll(left).toBe(2);
+  await page.evaluate(async () => {
+    const { packSave } = await import('/v2/games/pokemon/engine/cloud.mjs');
+    const other = window.__pkDebug.getState();
+    other.regions.sinnoh.money = 1;
+    const at = 'server:auto';
+    const { rev } = JSON.parse(localStorage.getItem(at));
+    localStorage.setItem(at, JSON.stringify({ rev: rev + 1, savedAt: Date.now(), data: await packSave(other, { id: 'phone', open: true, device: 'x', tab: 'y', no: 1 }) }));
+    await window.__pkDebug.sendNow();
+  });
+  await expect(page.locator('[data-pk-modal="save-choice"]')).toBeVisible({ timeout: 15000 });
+  expect(await left()).toBe(2);
   expect(errors).toEqual([]);
 });
 

@@ -361,8 +361,10 @@ async function open(page, size) {
     rest: async () => ui.show({ ...(({ party, ...rs }) => rs)(await ui.region()), party: save(ROAD).party }),
     gate: (id) => page.locator(`[data-pk-gate="${id}"]`),
     place: page.locator('.pk-header-place, .pk-location, .pk-town-name').first(),
-    shot: async (name) => {
-      if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/${name}-${page.viewportSize().width}.png` });
+    shot: async (name, wait = 0) => {
+      if (!process.env.PK_SHOTS_DIR) return;
+      await page.waitForTimeout(wait);
+      await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/${name}-${page.viewportSize().width}.png` });
     },
     async travel(id) {
       await ui.gate(id).click();
@@ -393,7 +395,7 @@ async function open(page, size) {
         if (await answer.count()) { await answer.first().click({ timeout: 2000 }).catch(() => {}); continue; }
         const fight = page.locator('.pk-controls-slot [data-pk-action="wild"]:enabled, .pk-controls-slot [data-pk-action="next"]:enabled');
         const phase = `${rs.stageId}-${rs.stageProgress.trainerIdx}-${await fight.count() ? 'fight' : 'talk'}`;
-        if (shots && !seen.has(phase)) { seen.add(phase); await page.waitForTimeout(250); await ui.shot(`${shots}-${phase}`); }
+        if (shots && !seen.has(phase)) { seen.add(phase); await ui.shot(`${shots}-${phase}`, 250); }
         if (await fight.count()) await fight.first().click({ timeout: 2000 }).catch(() => {});
         else await page.locator('.pk-dialogue').click({ timeout: 2000 }).catch(() => {});
         await page.waitForTimeout(30);
@@ -412,7 +414,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
     page.on('pageerror', (e) => errors.push(e.message));
     const ui = await open(page, size);
     const header = (text) => expect(page.locator('.game-host')).toContainText(text);
-    const shot = async (n) => { await page.waitForTimeout(350); await ui.shot(n); };
+    const shot = (n) => ui.shot(n, 350);
     await ui.show(save('ch03_jubilife_galactic', undefined, { hms: ['rock-smash'] }));
     await expect(ui.gate('ch02_jubilife')).toHaveAccessibleName(/돌아가기/);
     await expect(page.locator('[data-pk-action="repel"]')).toHaveCount(0);

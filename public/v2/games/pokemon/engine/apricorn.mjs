@@ -96,17 +96,18 @@ const shortColor = (slug) => String(slug || '').replace(/-apricorn$/, '');
 export const apricornTrees = (db) => Object.entries(db?.world?.apricornTrees || {})
   .flatMap(([at, list]) => list.map((t) => ({ id: t.id, color: shortColor(t.color), placeKo: t.placeKo, at, hm: t.hm || [] })));
 
-/** Is the tree bare? Ripe again on another day or after the turns. A clock set back counts from today. */
-function bare(tree, today) {
+/** Is the tree bare? Ripe again on another day or after the turns. A clock set back counts from today: that day goes into the save too. */
+function bare(rs, id, today) {
+  const tree = apricornState(rs).trees[id];
   if (!tree || tree.turns <= 0) return false;
-  if (tree.stamp > today) tree.stamp = today;
-  return tree.stamp === today;
+  if (tree.stamp > today) rs.apricorn.trees[id].stamp = today;
+  return tree.stamp >= today;
 }
 
 /** `{ ripe, turns, lockKo }`: `turns` until it is ripe, `lockKo` = why the player cannot get there. */
 export function treeState(db, rs, tree, now = Date.now()) {
   const saved = apricornState(rs).trees[tree.id];
-  const off = !bare(saved, safariDateStamp(now));
+  const off = !bare(rs, tree.id, safariDateStamp(now));
   const need = rs?.devMode === true ? null : tree.hm.find((id) => !hasHM(rs, id, db));
   const hmKo = need && db?.rules?.hms?.find((h) => h.id === need)?.nameKo;
   return { ripe: off, turns: off ? 0 : saved.turns, lockKo: need ? `${withJosa(hmKo || '비전기술', '으로', '로')} 갈 수 있어요` : '' };

@@ -37,6 +37,8 @@ test('나무 24그루: 색별 수가 원작과 같고, 하루 또는 12턴이면
   expect(apricorn.pickApricorn(db, rs, id, { now: DAY1 }).ok).toBe(true);
   expect(apricorn.treeState(db, rs, tree, DAY2).ripe).toBe(true);
   expect(apricorn.treeState(db, rs, tree, DAY1 - 5 * 86400000).ripe).toBe(false);
+  // …and the tree is ripe again the day after that one, not only when the old day comes round.
+  expect(apricorn.treeState(db, rs, tree, DAY1 - 4 * 86400000).ripe).toBe(true);
   // A full box leaves the tree alone; without the box, or without the way there, nothing is picked.
   Object.assign(rs.apricorn, { trees: {}, box: { ...rs.apricorn.box, green: 99 } });
   expect(apricorn.pickApricorn(db, rs, id, { now: DAY1 }).reason).toContain('더 담을 수 없어요');

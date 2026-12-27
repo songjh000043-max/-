@@ -8,7 +8,7 @@ import { coinsOf, hasCoinCase } from './game_corner.mjs';
 import { catchMon } from './looks.mjs';
 import { withJosa } from './josa.mjs';
 import { createMon, gainFriendship, healParty, learnOrReplaceMove } from './pokemon.mjs';
-import { ownOf, regionOf } from './region.mjs';
+import { ownOf, readJson, regionOf } from './region.mjs';
 import { safariDateStamp } from './safari.mjs';
 import { hasNationalDex, PARTY_CAPACITY, PC_BOX_CAPACITY, PC_BOX_COUNT, storeMonInPC } from './state.mjs';
 
@@ -25,10 +25,9 @@ export function loadFacilities(db) {
   if (ready) return Promise.resolve(ready);
   const { id } = regionOf(db);
   if (!loading.has(id)) {
-    loading.set(id, fetch(new URL(`../data/${id}_facilities.json`, import.meta.url)).then(async (res) => {
-      if (!res.ok) throw new Error(`데이터를 불러오지 못했어요: ${id}_facilities.json`);
-      files.set(id, await res.json());
-      return files.get(id);
+    loading.set(id, readJson(new URL(`../data/${id}_facilities.json`, import.meta.url).href).then((data) => {
+      files.set(id, data);
+      return data;
     }).catch((err) => {
       loading.delete(id);
       throw err;

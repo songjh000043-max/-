@@ -994,6 +994,7 @@ for (const [width, height] of [[1280, 800], [700, 800], [390, 844], [320, 640]])
     await box(2).click();
     await expect(tool('multi-take')).toBeDisabled(); // it holds nothing
     await tool('multi-all').click();
+    await expect(tool('multi-all')).toBeFocused();
     await expect(tool('multi-take')).toBeEnabled();
     expect(await pc.locator('.pk-pcx-multi').evaluate((n) => {
       const r = n.getBoundingClientRect();
@@ -1005,6 +1006,7 @@ for (const [width, height] of [[1280, 800], [700, 800], [390, 844], [320, 640]])
     await expect(pc).toContainText('도구 3개를 가방에 넣었어요.');
     await expect(tool('multi-take')).toBeDisabled();
     await expect(pc.locator('.pk-pcx-multi-n')).toHaveText('5마리 골랐어요'); // still chosen
+    await expect(tool('multi-all')).toBeFocused(); // the button pressed has nothing left to do
     // Something has moved since the sort: it can no longer be undone.
     await tool('multi-move').click();
     await page.keyboard.press('Escape');
