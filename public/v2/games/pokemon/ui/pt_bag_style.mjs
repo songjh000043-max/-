@@ -179,13 +179,21 @@ export const PT_BAG_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-bagx-recent-name small { color: #505870; font-size: 12px; }
 
 /* The search over the list, and the one of the TMs */
-.game-host[data-game="pokemon"] .pk-bagx-find { position: sticky; top: -2px; z-index: 2; padding: 4px 4px 6px; background: #ffffff; }
-.game-host[data-game="pokemon"] .pk-bagx-find .pk-input { width: 100%; }
+.game-host[data-game="pokemon"] .pk-bagx-find { position: sticky; top: -2px; z-index: 2; display: flex; gap: 6px; padding: 4px 4px 6px; background: #ffffff; }
+.game-host[data-game="pokemon"] .pk-bagx-find .pk-input { flex: 1 1 0; width: 0; min-width: 0; }
+/* The order of the list: two keys side by side, the chosen one like the open pocket */
+.game-host[data-game="pokemon"] .pk-bagx-sort { flex: none; display: grid; grid-template-columns: repeat(2, 52px); }
+.game-host[data-game="pokemon"] .pk-bagx-sort[hidden] { display: none; }
+.game-host[data-game="pokemon"] .pk-bagx-sort button { min-width: 0; height: 40px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: #5a83d6; box-shadow: inset 0 0 0 2px #3152a4; color: #ffffff; font: inherit; font-size: 13px; font-weight: 700; line-height: 1; white-space: nowrap; text-shadow: 1px 1px 0 #213a7b, -1px 1px 0 #213a7b, 1px -1px 0 #213a7b, -1px -1px 0 #213a7b; cursor: pointer; }
+.game-host[data-game="pokemon"] .pk-bagx-sort button.is-active { background: #ffffff; box-shadow: inset 0 0 0 3px #f05800; color: var(--ink); text-shadow: none; }
+.game-host[data-game="pokemon"] .pk-bagx-sort button:focus-visible { outline: 2px solid #ffffff; outline-offset: -4px; }
+.game-host[data-game="pokemon"] .pk-bagx-sort button.is-active:focus-visible { outline-color: var(--ink); outline-offset: -5px; }
 .game-host[data-game="pokemon"] .pk-tm-pocket { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 .game-host[data-game="pokemon"] .pk-tm-tools { display: grid; gap: 8px; min-width: 0; }
 .game-host[data-game="pokemon"] .pk-bagx .pk-tm-pocket { gap: 0; }
 .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools { position: sticky; top: 0; z-index: 2; gap: 0; padding: 6px 8px 0; border-bottom: 2px solid #acbdc5; background: #ffffff; }
-.game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-dev-filter { gap: 4px; }
+.game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-dev-filter { grid-template-columns: minmax(0, 2fr) auto minmax(0, 1fr) minmax(0, 1fr); gap: 4px; }
+.game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-dev-filter > .pk-input:first-child { grid-column: auto; }
 .game-host[data-game="pokemon"] .pk-bagx :is(.pk-tm-tools, .pk-bagx-find) .pk-input { min-height: 40px; padding: 4px 8px; border: 2px solid #5a5a6b; border-radius: 0; background: #ffffff; box-shadow: none; color: var(--ink); font-size: 13px; }
 .game-host[data-game="pokemon"] .pk-bagx :is(.pk-tm-tools, .pk-bagx-find) .pk-input::placeholder { color: #585868; opacity: 1; }
 .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-dev-check { min-height: 40px; color: var(--ink); font-size: 12px; }
@@ -239,6 +247,12 @@ export const PT_BAG_CSS = String.raw`
     .game-host[data-game="pokemon"] .pk-bagx { --u: 2px; grid-template-columns: 232px minmax(0, 1fr); flex: 1 1 auto; height: calc(100dvh - 92px); min-height: 400px; }
   }
 }
+@container pk-modal (max-width: 860px) {
+  /* TMs: the sort beside the search as in the other pockets, the filters below */
+  .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-dev-filter { display: flex; flex-wrap: wrap; }
+  .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-dev-filter > .pk-input { flex: 1 1 calc(50% - 4px); width: 0; min-width: 0; }
+  .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-dev-filter > .pk-input:first-child { flex-basis: calc(100% - 112px); }
+}
 /* Compact: bag and folder side by side, then the board, then the bar */
 @container pk-modal (max-width: 680px) {
   .game-host[data-game="pokemon"] .pk-bagx { --u: 2px; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 6px; padding: 6px; flex: 1 1 auto; height: auto; min-height: 400px; }
@@ -279,12 +293,18 @@ export const PT_BAG_CSS = String.raw`
     .game-host[data-game="pokemon"] .pk-bagx-row { height: 40px; padding: 0 8px; }
     .game-host[data-game="pokemon"] .pk-bagx-recent { height: 48px; }
     .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools { padding: 4px 4px 0; }
-    .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-dev-check { margin: 0; }
-    .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-dev-filter { grid-template-columns: minmax(0, 1fr) 72px 72px; }
-    .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-dev-filter > .pk-input:first-child { grid-column: auto; }
+    /* Two lines in all: search and filters, then the switch, the count and the sort */
+    .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+    .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools > :is(.pk-dev-filter, .pk-row-between) { display: contents; }
+    .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-dev-filter > .pk-input { flex: 0 0 72px; }
+    .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-dev-filter > .pk-input:first-child { flex: 1 1 calc(100% - 153px); }
+    .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-dev-check { order: 1; flex: 1 1 calc(100% - 164px); min-width: 0; margin: 0; line-height: 1.2; white-space: normal; word-break: keep-all; }
+    .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-dev-check input { flex: none; }
+    .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-row-between > .pk-muted { order: 2; flex: none; white-space: nowrap; }
+    .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-bagx-sort { order: 3; grid-template-columns: repeat(2, 44px); }
+    .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-bagx-sort button { font-size: 12px; }
     .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-input { padding: 4px; font-size: 12px; letter-spacing: -0.3px; }
     .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-dev-select { padding-right: 13px; appearance: none; background: #ffffff ${ARROW} right 3px center / 9px 5px no-repeat; }
-    .game-host[data-game="pokemon"] .pk-bagx .pk-tm-tools .pk-row-between { flex-wrap: nowrap; }
     .game-host[data-game="pokemon"] .pk-bagx-detail-text { font-size: 13px; line-height: 1.35; }
     .game-host[data-game="pokemon"] .pk-bagx-pad { width: 36px; height: 36px; }
     .game-host[data-game="pokemon"] .pk-bagx-pad .pk-bagx-ico { transform: none; }

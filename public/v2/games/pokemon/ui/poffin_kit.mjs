@@ -41,7 +41,7 @@ ${R} .pk-pot-steps > i { height: 10px; border: 2px solid #314a62; background: li
 @container pk-modal (min-width: 536px) { @media (min-height: 700px) { ${R} .pk-pot { --k: 2; } } }
 @container pk-modal (max-width: 520px) { @media (max-height: 700px) {
   ${R} .pk-pof .pk-shopx-list { max-height: 30dvh; }
-  ${R} .pk-pof-store .pk-shopx-list { max-height: max(88px, calc(100dvh - 542px)); }
+  ${R} .pk-pof-store .pk-shopx-list { max-height: max(88px, calc(100dvh - 546px)); }
 } }
 @media (prefers-reduced-motion: reduce) { ${R} .pk-pot-fire { animation: none; } }
 `;

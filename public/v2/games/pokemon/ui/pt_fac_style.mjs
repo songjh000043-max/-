@@ -234,9 +234,10 @@ ${X} .pk-fx-wide { width: 100%; }
   ${X} .pk-shopx-go { justify-content: space-between; }
   ${X} .pk-shopx-list { max-height: min(26dvh, 184px); }
   ${X} .pk-fx-found > .pk-shopx-list { height: min(26dvh, 184px); }
-  ${X} .pk-fx-top:has(+ .pk-fac-content > .pk-fx-find) > .pk-fx-npc { height: 62px; } /* clear above the head */
+  ${X} .pk-fx-top:has(+ .pk-fac-content > .pk-fx-find) { margin-bottom: -6px; }
+  ${X} .pk-fx-top:has(+ .pk-fac-content > .pk-fx-find) > .pk-fx-npc { margin-top: -8px; } /* up to the title bar, never over it */
   ${X} .pk-fx-top:has(+ .pk-fac-content > .pk-fx-find) > .pk-fx-wallet { position: relative; z-index: 3; align-items: center; height: 40px; }
-  ${X} .pk-fac-content > .pk-fx-find { order: -1; flex: 0 0 calc(100% - 118px); margin: -56px 0 -4px; }
+  ${X} .pk-fac-content > .pk-fx-find { order: -1; flex: 0 0 calc(100% - 118px); margin: -48px 0 -4px; }
   ${X} .pk-fac-content > .pk-fx-find::before { content: ""; position: absolute; z-index: -1; inset: 0 -118px 0 0; background: inherit; }
   ${X} .pk-fx-moves { grid-template-columns: minmax(0, 1fr); }
   ${X} .pk-fx-hint { right: 10px; left: 62px; font-size: 13px; }

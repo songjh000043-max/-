@@ -111,6 +111,7 @@ import {
 } from './engine/region.mjs';
 import { tickDaycareProgress } from './engine/daycare.mjs';
 import { nurseFindsPokerus, passPokerusDays } from './engine/pokerus.mjs';
+import { noteBagOrder } from './engine/bag_order.mjs';
 import { createCloudSync } from './engine/cloud.mjs';
 import { canPay, gateCost, itemUseCost, needPointsKo, payPoints, payThenDo } from './engine/points.mjs';
 import { searchSpots, swarmToday, wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
@@ -589,6 +590,7 @@ export async function mount(host, api) {
   function persist() {
     // Dev mode: every item stays at 999 no matter what was just used, given or sold.
     if (devOn()) refillDevBag(db, getRegionState());
+    else noteBagOrder(getRegionState());
     noteShinySeen(getRegionState());
     mirrorSpeedFlag();
     const saved = writeSave();
@@ -1273,6 +1275,7 @@ export async function mount(host, api) {
   function renderCurrentView({ instant = false } = {}) {
     if (disposed) return;
     const rs = getRegionState();
+    if (!devOn()) noteBagOrder(rs); // a save just read: the counts the next gain is measured by
     stageUI.dropEventsElsewhere(placeKey());
     updateHeader();
     scheduleSpeedRun(SPEED_RETRY_MS); // points kept while a story was read
@@ -3266,6 +3269,7 @@ export async function mount(host, api) {
         renderBag(db, rs, {
           recentOpen: menuOpts.recentOpen === true,
           onChange: () => afterRosterChange(rs, rs.party[0]?.uid),
+          onSort: () => persist(),
           onUseItem: async (slug, monIdx, _mon, { recent = false, moveIdx = null, stat = null } = {}) => {
             if (rs.leagueRun && ['explorer-kit', POKE_RADAR].includes(slug)) {
               toast('포켓몬리그 도전 중에는 쓸 수 없어요.');
