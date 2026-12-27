@@ -1,5 +1,6 @@
 /** The search of the department stores: every floor at once, bought on the spot, the same box in every region. */
 import { test, expect } from '@playwright/test';
+import { findByWords, searchWords } from '../../public/v2/games/pokemon/ui/pt_bag.mjs';
 import { expectNoOverflow, gameData, openGame, openPlace, patchState, readState } from './games-kit.mjs';
 
 const items = gameData('items');
@@ -43,6 +44,62 @@ async function openStore(page, id, { champion = false, ...more } = {}) {
   };
 }
 const shot = async (page, name) => { if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/store-search-${name}.png` }); };
+
+const found = (query, list = [...Object.values(items), ...Object.values(moves)]) => findByWords(list, query, searchWords);
+
+test('찾기 규칙: 영어는 낱말 처음에서만 다음 낱말로 이어지고, 붙여 써도 띄어 써도 찾는다', () => {
+  const slugs = (query) => found(query).map((thing) => thing.slug);
+  // `adamanT Mint`: letters of two words that only happen to meet.
+  expect(slugs('tm')).not.toContain('adamant-mint');
+  expect(items['adamant-mint'].nameEn).toMatch(/t m/i);
+  for (const query of ['hp', 'tm', 'pp']) {
+    for (const thing of found(query)) {
+      const starts = searchWords(thing).some((word) => String(word || '').toLowerCase().split(/[\s-]+/).some((part, i, parts) => part.includes(query) || parts.slice(i).join('').startsWith(query)));
+      expect(starts, `${query} ${thing.slug}`).toBe(true);
+    }
+  }
+  for (const [query, slug] of [['old gateau', 'old-gateau'], ['FireStone', 'fire-stone'], ['fire-stone', 'fire-stone'], ['gigadrain', 'giga-drain'], ['quake', 'earthquake'], ['xattack', 'x-attack'], ['칼 춤', 'swords-dance']]) expect(slugs(query), query).toEqual([slug]);
+  expect(found('')).toHaveLength(Object.keys(items).length + Object.keys(moves).length);
+});
+
+test('찾기 규칙: 한글을 치는 동안에도 결과가 비지 않고, 맞는 이름이 있으면 그것만 나온다', () => {
+  const goods = Object.values(items);
+  for (const [slug, steps] of [
+    ['potion', ['ㅅ', '사', '상', '상ㅊ', '상처', '상청', '상처야', '상처약']],
+    ['revive', ['ㄱ', '기', '길', '기려', '기력', '기력ㅇ', '기력으', '기력의', '기력읮', '기력의조', '기력의족', '기력의조가', '기력의조각']],
+    ['hp-up', ['ㅁ', '매', '맥', '맧', '맥스', '맥승', '맥스어', '맥스업']],
+    ['bottle-cap', ['ㅇ', '으', '은', '은ㅇ', '은오', '은와', '은왕', '은왕ㄱ', '은왕고', '은왕과', '은왕관']],
+    ['rare-candy', ['ㅇ', '이', '잇', '이사', '이상', '이상ㅎ', '이상하', '이상한', '이상한ㅅ', '이상한사', '이상한샅', '이상한사타', '이상한사탕']],
+  ]) {
+    expect(found(steps.at(-1), goods)).toContain(items[slug]); // 은왕관 is another name of the 은색병뚜껑
+    for (const step of steps) expect(found(step, goods).length, step).toBeGreaterThan(0);
+  }
+  // A name that holds the letters as they stand: the half-typed ones stay out.
+  expect(found('기', goods).every((item) => item.nameKo.includes('기'))).toBe(true);
+  expect(found('없는도구')).toEqual([]);
+  expect(found('상처약'.normalize('NFD'), goods)).toEqual(found('상처약', goods));
+  expect(found('상처약', goods).length).toBeGreaterThan(1);
+});
+
+test('장막백화점: 글자를 치는 중에도 찾은 물건이 남고, 기술머신 칸도 같은 규칙으로 찾는다', async ({ page }) => {
+  const { errors, win, find, floor, item, tm } = await openStore(page, 'sinnoh');
+  for (const word of ['ㅅ', '상ㅊ', '상처야']) {
+    await find.fill(word);
+    await expect(item('potion'), word).toHaveCount(1);
+  }
+  await shot(page, 'compose');
+  await find.fill('포ㅍ');
+  await expect(win.locator('[data-pk-store-link="poffin"]')).toHaveCount(1);
+  await floor('3F').click();
+  await win.locator('[data-pk-dept-part="tm"]').click();
+  const search = win.locator('[data-pk-tm-search]');
+  for (const [word, slug] of [['칼 춤', 'swords-dance'], ['gigadrain', 'giga-drain'], ['칼ㅊ', 'swords-dance']]) {
+    await search.fill(word);
+    await expect(win.locator('[data-pk-tm]'), word).toHaveCount(1);
+    await expect(tm(slug)).toHaveCount(1);
+  }
+  expect(errors).toEqual([]);
+});
 
 for (const s of STORES) {
   test(`${s.region}: 다른 층 물건과 기술머신을 찾아 그 자리에서 사고, 층으로 돌아간다`, async ({ page }) => {

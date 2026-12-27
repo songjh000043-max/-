@@ -3,7 +3,7 @@
 
 import { MACHINE_MAX, machineCount, TM_PRICE } from '../engine/machines.mjs';
 import { el, formatMoney, getMoney, getParty, isEggMon, itemImg, lvText, makeImg, createNotice, qtyPicker } from './menu_kit.mjs';
-import { discIcon, searchWords, wordsMatch } from './pt_bag.mjs';
+import { discIcon, findByWords, searchWords } from './pt_bag.mjs';
 import { createPtModal, ptButton, ptCategory, ptFacts, ptMenu, ptSay, ptType } from './pt_kit.mjs';
 import { partyCard } from './pt_party.mjs';
 
@@ -365,8 +365,9 @@ export function storeSearch({ goods, links = [], tabs, paneEl, say, onTrade, onL
   }
 
   function show() {
-    pane.set(all.filter((entry) => wordsMatch(entry.words, input.value)));
-    const ways = links.filter((link) => wordsMatch(link.words, input.value)).map((link) => el('button', {
+    const found = new Set(findByWords([...all, ...links], input.value));
+    pane.set(all.filter((entry) => found.has(entry)));
+    const ways = links.filter((link) => found.has(link)).map((link) => el('button', {
       type: 'button', role: 'option', 'aria-selected': 'false', className: 'pk-shopx-row', dataset: link.data, onClick: link.onPick,
     }, [el('span', { className: 'pk-shopx-ico' }, [link.icon()]), el('span', { className: 'pk-shopx-name', text: link.text }), el('span', { className: 'pk-shopx-floor', text: link.floor })]));
     if (ways.length) {

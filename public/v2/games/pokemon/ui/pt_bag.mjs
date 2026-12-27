@@ -34,7 +34,6 @@ import {
   isTargetedItem,
   isUsableItem,
   getTargetHint,
-  itemMatches,
   createNotice,
   deptStoreKo,
   menuFastAnim,
@@ -92,9 +91,65 @@ function sheetIcon(sheet, index) {
 const pocketIcon = (id) => sheetIcon('pockets', POCKETS.find(([pocket]) => pocket === id)[3]);
 export const discIcon = (type) => sheetIcon('tm_discs', Math.max(0, DISC_TYPES.indexOf(type)));
 
-/** What an item or a move (a TM) is looked up by, and whether one of those words holds `query`, spaces and hyphens or not. The bag and the department store share it. */
+// ---------------------------------------------------------------------------
+// Search words: the bag, its TM pocket and the department store look things up by the same rules
+// ---------------------------------------------------------------------------
+
+/** What an item or a move (a TM) is looked up by. */
 export const searchWords = (thing) => [thing.nameKo, thing.nameEn, thing.slug, ...(thing.aliasKo || [])];
-export const wordsMatch = (words, query) => itemMatches({ aliasKo: words.flatMap((word) => [word, String(word || '').replace(/-/g, '')]) }, query);
+
+const HANGUL = /[ㄱ-ㅎㅏ-ㅣ가-힣]/;
+/** The words of a name, or of what was typed: spaces and hyphens part them. */
+const splitWords = (text) => String(text || '').normalize('NFC').toLowerCase().split(/[\s-]+/).filter(Boolean);
+
+/**
+ * Whether one of `words` holds `query`, spaces and hyphens or not. Letters that run on over a space or a hyphen
+ * count from the start of a word only: `firestone` finds the Fire Stone, `tm` does not find the Adamant Mint.
+ */
+export function wordsMatch(words, query) {
+  const wanted = splitWords(query).join('');
+  if (!wanted) return !String(query || '').trim();
+  const anywhere = HANGUL.test(wanted);
+  return words.some((word) => {
+    const parts = splitWords(word);
+    if (anywhere) return parts.join('').includes(wanted);
+    return parts.some((part, i) => part.includes(wanted) || parts.slice(i).join('').startsWith(wanted));
+  });
+}
+
+const LEADS = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'];
+const VOWELS = [...'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'];
+const TAILS = ['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
+/** Letters typed with two keys. */
+const TWO_KEYS = {
+  ㅘ: 'ㅗㅏ', ㅙ: 'ㅗㅐ', ㅚ: 'ㅗㅣ', ㅝ: 'ㅜㅓ', ㅞ: 'ㅜㅔ', ㅟ: 'ㅜㅣ', ㅢ: 'ㅡㅣ',
+  ㄳ: 'ㄱㅅ', ㄵ: 'ㄴㅈ', ㄶ: 'ㄴㅎ', ㄺ: 'ㄹㄱ', ㄻ: 'ㄹㅁ', ㄼ: 'ㄹㅂ', ㄽ: 'ㄹㅅ', ㄾ: 'ㄹㅌ', ㄿ: 'ㄹㅍ', ㅀ: 'ㄹㅎ', ㅄ: 'ㅂㅅ',
+};
+/** One character as the keys it is typed with: 약 → ㅇㅑㄱ. */
+function keysOf(char) {
+  const n = char.charCodeAt(0) - 0xac00;
+  const letters = n >= 0 && n < 11172 ? [LEADS[Math.floor(n / 588)], VOWELS[Math.floor(n / 28) % 21], TAILS[n % 28]] : [char];
+  return letters.map((letter) => TWO_KEYS[letter] || letter).join('');
+}
+
+/** Whether `query` is a name on the way: its keys are the first ones from some character of a word on (`상ㅊ` → 상처약). */
+function keysMatch(words, query) {
+  const wanted = splitWords(query).join('');
+  if (!HANGUL.test(wanted)) return false;
+  const keys = [...wanted].map(keysOf).join('');
+  return words.some((word) => {
+    const name = splitWords(word).join('');
+    if (!HANGUL.test(name)) return false;
+    const chars = [...name].map(keysOf);
+    return chars.some((_, i) => chars.slice(i).join('').startsWith(keys));
+  });
+}
+
+/** The things of `list` that `query` names. Only when there are none, those whose name is still being typed. */
+export function findByWords(list, query, wordsOf = (thing) => thing.words) {
+  const found = list.filter((thing) => wordsMatch(wordsOf(thing), query));
+  return found.length ? found : list.filter((thing) => keysMatch(wordsOf(thing), query));
+}
 
 /** `5F` as it is said: 5층, `B1F`: 지하 1층. */
 const floorKo = (id) => id.replace(/^(B?)(\d+)F$/, (_, below, n) => `${below ? '지하 ' : ''}${n}층`);
@@ -117,7 +172,7 @@ export function buildTmPocket(db, regionState, { devMode = false, tmState = {}, 
     .sort((a, b) => String(a.nameKo || a.slug).localeCompare(String(b.nameKo || b.slug), 'ko'));
   const types = [...new Set(allMoves.map((m) => m.type).filter(Boolean))];
   // `tmState` lives in the caller so search/filters survive the modal being rebuilt after teaching.
-  let query = String(tmState.query || '').trim().toLowerCase();
+  let query = tmState.query || '';
   let typeFilter = tmState.type || '';
   let catFilter = tmState.cat || '';
   let pickingMove = null;
@@ -142,7 +197,7 @@ export function buildTmPocket(db, regionState, { devMode = false, tmState = {}, 
     dataset: { pkTmSearch: '1' },
     onInput: (e) => {
       tmState.query = String(e.target.value || '');
-      query = tmState.query.trim().toLowerCase();
+      query = tmState.query;
       pickingMove = null;
       renderList();
     },
@@ -174,18 +229,15 @@ export function buildTmPocket(db, regionState, { devMode = false, tmState = {}, 
     ...Object.entries(CATEGORY_KO).map(([k, v]) => el('option', { value: k, text: v })),
   ]);
 
-  function matches(m) {
+  function fits(m) {
     if (typeFilter && m.type !== typeFilter) return false;
     if (catFilter && m.category !== catFilter) return false;
-    if (!query) return true;
-    return String(m.nameKo || '').toLowerCase().includes(query)
-      || String(m.nameEn || '').toLowerCase().includes(query)
-      || String(m.slug).includes(query);
+    return true;
   }
 
   function renderList() {
     const party = getParty(regionState);
-    const shown = arrange(allMoves.filter((m) => matches(m) && (!compatible.checked
+    const shown = arrange(findByWords(allMoves, query, searchWords).filter((m) => fits(m) && (!compatible.checked
       || party.some((mon) => !machineBlock(db, regionState, mon, m.slug, devMode)))));
     countEl.textContent = `${shown.length} / ${allMoves.length}종`;
     listEl.replaceChildren(...(shown.length
@@ -494,7 +546,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
   /** Everything in the bag whose name holds the words, spaces or not. The HMs come last, by their number. */
   function foundRows() {
     const machines = Object.values(db.moves).filter((m) => machineCount(regionState, m.slug) > 0).map(machineLine);
-    return [...sortRows([...itemRows(), ...machines]), ...hmRows()].filter((row) => wordsMatch(row.words, query));
+    return findByWords([...sortRows([...itemRows(), ...machines]), ...hmRows()], query);
   }
 
   function renderContent() {
