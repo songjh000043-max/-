@@ -74,7 +74,7 @@
       - `api.cloud`가 없으면(로그인 안 함) 체험이다: 머리줄에 `저장 안 됨`이 늘 보이고 탭을 닫으면 사라진다(폰에서 로그인하러 페이지를 떠나도 옮길 수 있게 `sessionStorage`에만 둔다). 개발자 모드에서 한 일은 보내지 않는다.
       - 옛 기기 저장(`dc-game-pokemon`)은 `engine/device_save.mjs`가 읽어 서버로 옮긴 뒤 지운다. 새 코드는 여기에 쓰지 않는다.
       - 검사: `games-pokemon-cloud`. 저장을 다시 여는 검사는 `games-kit.mjs`의 `openGame`·`installServer`·`sentSave`(사이트째 여는 검사는 `withServer`)를 쓴다.
-    - `state.mjs`: `startNewRegion`, `depositToCrossRegionBank`, `withdrawFromCrossRegionBank`, PC 입출금, 도감 seen/caught.
+    - `state.mjs`: `createEmptyRegionState`, `depositToCrossRegionBank`, `withdrawFromCrossRegionBank`, PC 입출금, 도감 seen/caught.
     - 꼭 이겨야 하는 사람 = `trainers` + 조건 없는 `extraTrainers`(`trainers.mjs` `mustCount`). 새 곳으로 가는 문·남은 수·안내·스피드 모드가 모두 이것 하나만 센다(`holdsBack`). `hm`·`hours`·`days`·`seatOf`·`seeker` 조건이 있는 사람과 곁길(`side`)은 막지 않고, 나갈 문이 하나도 없으면 잠금을 푼다. 검사는 `games-pokemon-mustwin`.
     - 진화 장면은 하나(`renderEvolutionModal`): 이미 끝난 진화(도구·스피드 모드)는 배틀 뒤 큐에 `{ kind: 'evolved' }`로 넣고 `{ applied, autoMs }`로 연다. `a · b · c` 정보는 `ptFacts`, 닫는 괄호 뒤 조사는 `.pk-joint`가 붙들고, 글자 꺾임은 `games-pokemon-tidy`가 잡는다.
     - `pokemon.mjs`: 개체 생성, 능력치/성격/경험치 곡선, 타입 상성, 학습장치(`grantExpToParty`, `expShareOn`), 기술 습득·교체, 레벨·도구 진화.
@@ -143,7 +143,7 @@
 - 게임이 화면에서 내려가 있으면(`isAway`) 낚시·포핀 냄비·룰렛이 쉰다(494, `nextFrame`·`backInView`). 새 `requestAnimationFrame` 되풀이는 `nextFrame(node, step)`으로 잇는다.
 - 게임 CSS의 `:has()`는 맨 끝이 클래스를 가진 요소로 끝나야 한다(497, `audit.py`+`stylecost.spec`). 아니면 옆 학습 화면이 조금만 바뀌어도 게임 전체의 모양을 다시 계산한다. 상태는 되도록 만들 때 클래스로 적는다(`has-dev`·`has-moves`·`has-board`).
 - 스피드 모드는 걸음마다 `goesOn()`을 묻는다(497): 나가거나 끄면 그 자리에서 멈추고 포인트를 더 쓰지 않는다. 답을 받지 못한 물음(`asking`)은 다른 창이 자리를 빼앗아도 `waitingAsks`로 돌아가 다시 묻는다.
-- 값을 치른 일은 그 자리에서 저장한다(500). 배틀이 끝나는 턴만 장면 뒤에 정산하는데, 화면이 숨겨지면 장면을 끊고 바로 정산해 보낸다(`onVisibility`). 하루 한 번 재대결은 시작한 날로 도장을 찍는다(`meet.at`·`special.at`). 자료 파일은 `readJson`으로만 받는다(감사 「readJson 없는 fetch」). 다른 창이 저장을 가져가면(`stale`) 스피드 모드도 그 턴에서 멈춘다(`goesOn`).
+- 값을 치른 일은 그 자리에서 저장한다(500). 배틀이 끝나는 턴만 장면 뒤에 정산하는데, 화면이 숨겨지면 장면을 끊고 바로 정산해 보낸다(`onVisibility`). 하루 한 번 재대결은 시작한 날로 도장을 찍는다(`meet.at`·`special.at`). 자료 파일은 `readJson`으로만 받는다(감사 「readJson 없는 fetch」). 다른 창이 저장을 가져가면(`stale`) 스피드 모드도 그 턴에서 멈춘다(`goesOn`). 화면이 숨겨진 뒤의 스피드 모드 턴은 장면 없이 끝까지 가서 바로 저장하고, 끊긴 장면은 새 타이머를 만들지 않는다(502).
 - 맞은 쪽에게 돌아가는 뒤처리(변색, 나쁜손버릇 …)는 `dragOut` 뒤에 `defSide`가 다른 포켓몬일 수 있다. 쓰기 전에 `getActive(…) === defender`를 본다(`stays`).
 - Pt 기술 전부(415): `moves.json` 624개 = Pt 467개 전부 + 뒤 세대 157개. 다시 만들 때는 `.claude/tools/pk/r412/pt_moves.cjs`, 기술머신은 `tm_full.cjs`(원작 100개 + 우리 종들의 최신작 기술머신 = 297), 트레이너 팀 대조는 `teams_cmp.py`. 다른 기술을 부르는 기술은 `CALLING`, 도구를 막는 것은 `mon.embargo`·`battle.magicRoomTurns`(둘 다 `activeItem`이 본다). 검사 `games-pokemon-ptmoves`.
 - 트레이너의 도구(415): `trainer.healItems`는 원작 목록 그대로다. 배틀용 도구는 나온 첫 턴, 상태 회복약은 상태 이상일 때, 상처약은 HP가 적을 때 쓴다(`useEnemyItem`).
@@ -244,7 +244,7 @@
 ## 7. 다음 AI를 위한 이어받기 우선순위 (백로그)
 
 1. **추가 지방 제작 (관동·성도·호연·하나·칼로스·알로라·가라르·팔데아)**:
-   - `regions.json`에서 해당 지방 `playable: true` 전환 → `<region>_story.json` 작성 → `startNewRegion`으로 지방별 독립 세이브(타 지방 이동 시 처음부터 육성, 해당 지방 챔피언 클리어 후 `crossRegionBank` 잠금 해제).
+   - `regions.json`에서 해당 지방 `playable: true` 전환 → `<region>_story.json` 작성 → `createEmptyRegionState`로 지방별 독립 세이브(타 지방 이동 시 처음부터 육성, 해당 지방 챔피언 클리어 후 `crossRegionBank` 잠금 해제).
    - 6~9세대·리전폼은 `.claude/ref/pokemon-gen9-pokedex/sprites_option_a_manifest.json`의 Showdown `gen5/` 도트 활용, 번들 용량 관리 유의.
 2. **신오지방 디테일 고도화(선택)**:
    - `pt_complete_guide.txt`에 정리된 관장·사천왕·챔피언·갤럭시단의 **실제 전용 기술배치(moves)** 반영(현재는 레벨업 기준 자동 편성).

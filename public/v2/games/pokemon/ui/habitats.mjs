@@ -9,7 +9,7 @@ import { placeNameOf, tradeWantKo } from '../engine/people.mjs';
 import { hasFeature, regionShortKo, textOf } from '../engine/region.mjs';
 import { hasSafariAreas, loadSafariAreas, safariAreas, safariPlace, SAFARI_SPOTS, SAFARI_ZONES, safariHabitats } from '../engine/safari.mjs';
 import { facilitiesOf } from '../engine/town_services.mjs';
-import { MAIN_SPOT, partsOf, spotOf, spotsOf, swarmPools, wildPool } from '../engine/wild.mjs';
+import { partsOf, spotOf, spotsOf, swarmPools, wildPool } from '../engine/wild.mjs';
 import { DAY_PARTS } from '../engine/clock.mjs';
 import { POND_TABLE, RESORT_PLACE } from '../engine/resort.mjs';
 import { facilityTownKo } from './menu_kit.mjs';

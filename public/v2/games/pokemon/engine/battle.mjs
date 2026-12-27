@@ -1745,7 +1745,6 @@ const TERRAIN_POWER = { 'expanding-force': 'psychic', 'misty-explosion': 'misty'
 const TRI_ATTACK = ['brn', 'frz', 'par'];
 const RAISED_TARGET = { 'burning-jealousy': { chance: 100, status: 'brn' }, 'alluring-voice': { chance: 100, volatileStatus: 'confusion' } };
 const KICK_MOVES = new Set(['triple-kick', 'triple-axel']);
-const PHAZE_MOVES = new Set(['roar', 'whirlwind']);
 const MOODY_STATS = ['atk', 'def', 'spa', 'spd', 'spe'];
 /** Attacks with an extra effect that is not in their `secondaries`. */
 const EXTRA_IN_CODE = new Set(['tri-attack', 'burning-jealousy', 'alluring-voice', 'throat-chop']);

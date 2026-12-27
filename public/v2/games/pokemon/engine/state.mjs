@@ -527,22 +527,6 @@ export async function saveState(api, state) {
   memoryStore.set(getStoreKey(api), cloneData(state)); // brought into shape when it is read (`readSave`)
 }
 
-export function startNewRegion(state, regionId) {
-  if (!state || typeof state !== 'object') {
-    throw new Error('저장된 모험을 읽지 못했어요.');
-  }
-  if (!state.regions || typeof state.regions !== 'object') {
-    state.regions = {};
-  }
-  // Does not carry over Pokémon from any previous region; existing regions stay intact.
-  const fresh = createEmptyRegionState(regionId);
-  state.regions[regionId] = fresh;
-  state.currentRegion = regionId;
-  syncDevFlag(state);
-  state.updatedAt = Date.now();
-  return fresh;
-}
-
 const LAST_MON_REASON = '파티에 한 마리는 남겨 두어야 해요.';
 
 /**

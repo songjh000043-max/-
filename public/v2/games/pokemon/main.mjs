@@ -112,7 +112,7 @@ import {
   syncRivalName,
 } from './engine/story.mjs';
 import {
-  assetOf, canEnterRegion, configOf, firstRegionId, hasFeature, loadMapInfo, loadRegion, loadShared, professorKo, regionById, regionIdOf, regionShortKo, textOf,
+  assetOf, canEnterRegion, configOf, hasFeature, loadMapInfo, loadRegion, loadShared, professorKo, regionById, regionIdOf, regionShortKo, textOf,
   useRegion,
   pageOf as mapPageOf,
 } from './engine/region.mjs';
@@ -167,7 +167,7 @@ import { itemNameKo } from './engine/item_sources.mjs';
 import { catchMon } from './engine/looks.mjs';
 import { getBadgeIcon, getItemIcon, loadSpriteMetrics } from './ui/assets.mjs';
 import { discIcon } from './ui/pt_bag.mjs';
-import { createPtModal, ptButton, ptSay } from './ui/pt_kit.mjs';
+import { createPtModal, ptSay } from './ui/pt_kit.mjs';
 import { keepScroll, renderControls } from './ui/battle_controls.mjs';
 import {
   ensureMenuStyles,
@@ -1103,7 +1103,6 @@ async function startGame(host, api, server) {
     const summary = getStageProgressSummary(db, rs);
     freshRoadClear(rs, summary); // every screen marks the visit, so leaving a road ends its 'just cleared'
     const stage = summary.stage;
-    const devFlight = devOn() && rs.currentFlyId;
     keepScroll(host, () => {
       stageUI.updateHeader({
         regionName: db.region.nameKo,
@@ -3775,7 +3774,7 @@ async function startGame(host, api, server) {
         goesOn: () => !disposed && !stale && save.speedMode === true && rs === getRegionState(),
         onTurn: async (battle, res) => {
           settling = Boolean(res.outcome); // also for a battle nobody watches: the run settles it after this
-          if (battle !== watched || disposed || paused) return;
+          if (battle !== watched || disposed || paused || document.hidden) return; // nobody looks: the run goes to its end and is saved there
           if (!settling) saveBehind(); // the point is spent: what it bought is kept, whatever happens to this screen
           try {
             updateHeader();
