@@ -165,7 +165,7 @@ test('원작에서 다른 모습을 데리고 나오는 트레이너 셋과, 도
   expect(shown(extra('bug_catcher_donald'))).toEqual(['모래땅도롱', '슈레도롱']);
   expect(shown(extra('beauty_devon'))).toEqual(['초목도롱', '모래땅도롱', '슈레도롱']);
   expect(shown(extra('tuber_jared'))).toEqual(['동쪽바다', '동쪽바다', '서쪽바다']);
-  for (const again of json('rematches').trainers.tuber_jared.filter(Boolean)) expect(shown({ ...extra('tuber_jared'), party: again.party })).toEqual(['동쪽바다', '동쪽바다', '서쪽바다']);
+  for (const again of json('sinnoh_rematches').trainers.tuber_jared.filter(Boolean)) expect(shown({ ...extra('tuber_jared'), party: again.party })).toEqual(['동쪽바다', '동쪽바다', '서쪽바다']);
   expect(habitatLines(db, {}, '413-trash')).toEqual(['진화 · 슈레도롱 도롱충이 (암컷 · Lv.20 이상)']);
   for (const key of ['201', '412', '413', '422', '423', '351', '421', '479', '487', '492']) expect(L.lookHow(db, key), key).not.toBe('');
 });
