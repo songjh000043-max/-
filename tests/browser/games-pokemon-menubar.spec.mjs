@@ -218,7 +218,7 @@ test('창 바깥을 눌러도 창이 닫히지 않는다: 메뉴, 그 안의 능
   await page.locator('[data-pk-evo="confirm"]').click();
   await expect.poll(async () => (await g.region()).party[1].key).toBe('130');
   await expect.poll(shown).toBe('bag');
-  await candy(0);
+  await page.locator('.pk-target-card').nth(0).click(); // one candy is left: its choice is open again
   await expect.poll(shown).toBe('move-learn');
   await outside();
   await page.mouse.click(dex.x + dex.width / 2, dex.y + dex.height / 2);

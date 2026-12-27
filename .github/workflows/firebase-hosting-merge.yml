@@ -17,6 +17,10 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    # actions: read lets check-fast.mjs look up the pre-site.yml result of the merged commit.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       fast: ${{ steps.fast.outputs.fast }}
       game_mode: ${{ steps.scope.outputs.mode }}
@@ -30,11 +34,13 @@ jobs:
         with:
           node-version: '22'
       # Fast path: compares against the LIVE deployed.json sha (never github.event.before).
-      # Pushes touching rules, workflow/scripts, sw.js/index.html logic, sync/cloud, or game saves always take the full path.
+      # Pushes touching rules, workflow/scripts, sw.js/index.html logic, sync/cloud, or game saves take the full path,
+      # unless the exact merged tree already passed pre-site.yml on a pre/ branch (check-fast.mjs preTested).
       - name: Decide fast or full deploy
         id: fast
         env:
           MSG: ${{ github.event.head_commit.message }}
+          GH_TOKEN: ${{ github.token }}
         run: node scripts/ci/check-fast.mjs
       # Site-only changes since the last fully tested release: 3 bridge shards before deploy, all 7 game shards after it (game_after).
       - name: Decide game test scope

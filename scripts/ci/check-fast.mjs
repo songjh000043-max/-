@@ -1,7 +1,9 @@
 // Computes fast=true|false by comparing the LIVE deployed.json sha against HEAD (never github.event.before).
-// Supports dry testing with DRY_LIVE_SHA and DRY_HEAD (plus optional MSG / GITHUB_EVENT_NAME).
+// A [fast] push that touches protected files still goes fast when its exact tree already passed pre-site.yml (see preTested).
+// Supports dry testing with DRY_LIVE_SHA, DRY_TESTED_SHA, DRY_PRE_OK and DRY_HEAD (plus optional MSG / GITHUB_EVENT_NAME).
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
+import { findNonSiteFiles, isSha } from './scope.mjs';
 
 const git = (...args) =>
   execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
@@ -56,10 +58,85 @@ const PROTECTED = [
   /^public\/v2\/games\/pokemon\/data\/regions\.json$/,
 ];
 
+// Never skipped by a pre-test: rules, CI itself, hosting config and dependencies always take the full path.
+const NEVER_PRE_FAST = [
+  /^firestore\.(rules|indexes\.json)$/,
+  /^\.github\//,
+  /^scripts\//,
+  /^firebase\.json$/,
+  /^package\.json$/,
+  /^playwright\.config\./,
+];
+
+const DAY = 24 * 60 * 60 * 1000;
+const inCi = process.env.GITHUB_ACTIONS === 'true';
+const short = (sha) => String(sha || 'none').slice(0, 7);
+const withParents = (rev) => git('rev-list', '--parents', '-n', '1', rev).trim().split(/\s+/);
+
+// True only when pre-site.yml passed on exactly this commit, from a pre/ branch push, within the last 24 hours.
+const prePassed = async (preSha) => {
+  const dry = inCi ? '' : process.env.DRY_PRE_OK;
+  if (dry) return dry === 'true';
+  const token = process.env.GH_TOKEN;
+  const repo = process.env.GITHUB_REPOSITORY;
+  if (!token || !repo) throw new Error('GH_TOKEN or GITHUB_REPOSITORY missing');
+  const res = await fetch(
+    `https://api.github.com/repos/${repo}/actions/workflows/pre-site.yml/runs?head_sha=${preSha}&event=push&status=completed&per_page=10`,
+    {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      signal: AbortSignal.timeout(20000),
+    },
+  );
+  if (!res.ok) throw new Error(`pre-site runs HTTP ${res.status}`);
+  const data = await res.json();
+  return (data?.workflow_runs || []).some((run) => {
+    const age = Date.now() - Date.parse(run.updated_at);
+    return (
+      run.head_sha === preSha &&
+      run.conclusion === 'success' &&
+      run.event === 'push' &&
+      typeof run.head_branch === 'string' &&
+      run.head_branch.startsWith('pre/') &&
+      age >= -5 * 60 * 1000 &&
+      age <= DAY
+    );
+  });
+};
+
+// Pre-tested reuse. Returns { preSha } when every condition holds, otherwise { why }.
+const preTested = async (files, liveSha, testedSha, head) => {
+  const never = files.filter((f) => NEVER_PRE_FAST.some((re) => re.test(f)));
+  if (never.length) return { why: `never pre-fast: ${never.join(', ')}` };
+
+  // head must be the release stamp on top of a merge of the pre-tested commit straight into the live commit.
+  const stamp = withParents(head);
+  if (stamp.length !== 2) return { why: 'head is not a single-parent release commit' };
+  const merge = withParents(stamp[1]);
+  if (merge.length !== 3) return { why: `${short(stamp[1])} is not a two-parent merge` };
+  const [, baseMain, preSha] = merge;
+  if (baseMain !== liveSha) return { why: `merge base ${short(baseMain)} is not live ${short(liveSha)}` };
+
+  const drift = changedFiles(preSha, head);
+  if (drift.length) return { why: `differs from pre-tested ${short(preSha)}: ${drift.slice(0, 5).join(', ')}` };
+
+  if (!isSha(testedSha)) return { why: 'no valid tested sha' };
+  if (!isAncestor(testedSha, head)) return { why: `tested sha ${short(testedSha)} is not an ancestor` };
+  const { outside } = findNonSiteFiles(testedSha, head);
+  if (outside.length) return { why: `not site-only since ${short(testedSha)}: ${outside.slice(0, 5).join(', ')}` };
+
+  if (!(await prePassed(preSha))) return { why: `no recent pre-site pass for ${short(preSha)}` };
+  return { preSha };
+};
+
 const eventName = process.env.GITHUB_EVENT_NAME || 'push';
 const msg = process.env.MSG || '';
-const head = process.env.DRY_HEAD || 'HEAD';
-let liveSha = process.env.DRY_LIVE_SHA || '';
+const head = (!inCi && process.env.DRY_HEAD) || 'HEAD';
+let liveSha = (!inCi && process.env.DRY_LIVE_SHA) || '';
+let testedSha = (!inCi && process.env.DRY_TESTED_SHA) || '';
 let fast = false;
 let reason = '';
 
@@ -75,7 +152,8 @@ if (eventName !== 'push') {
       });
       if (res.ok) {
         const data = await res.json();
-        liveSha = typeof data?.sha === 'string' ? data.sha : '';
+        liveSha = isSha(data?.sha) ? data.sha : '';
+        if (!testedSha) testedSha = isSha(data?.testedSha) ? data.testedSha : '';
       } else {
         reason = `deployed.json HTTP ${res.status}`;
       }
@@ -92,6 +170,18 @@ if (eventName !== 'push') {
     const blocked = files.filter((f) => PROTECTED.some((re) => re.test(f)));
     if (blocked.length) {
       reason = `protected files changed since live ${liveSha.slice(0, 7)}: ${blocked.join(', ')}`;
+      let pre;
+      try {
+        pre = await preTested(files, liveSha, testedSha, head);
+      } catch (err) {
+        pre = { why: `check failed: ${err?.message || err}`.split('\n')[0] };
+      }
+      if (pre.preSha) {
+        fast = true;
+        reason = `pre-tested ${short(pre.preSha)}`;
+      } else {
+        reason += `; pre-test not reusable (${pre.why})`;
+      }
     } else {
       fast = true;
     }

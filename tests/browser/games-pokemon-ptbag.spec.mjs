@@ -213,16 +213,40 @@ test('가방에서 사용한다: 대상 고르기, 취소, Escape 단계 닫기,
   await picker.locator('.pk-target-card').nth(1).click();
   await expect.poll(async () => (await region(page)).bag.potion).toBe(2);
   await expect(bag.locator('[data-pk-bag-peek="item:potion"] .pk-bagx-count')).toHaveText('×2');
+  // The choice stays open for the next one, from the first use on.
+  await expect(picker).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
   await bag.locator('[data-pk-bag-recent="potion"]').click();
   await picker.locator('.pk-target-card').nth(1).click();
   await expect.poll(async () => (await region(page)).bag.potion).toBe(1);
   await expect(bag.locator('[data-pk-bag-peek="item:potion"] .pk-bagx-count')).toHaveText('×1'); // saved, and the bag opened anew
-  // The choice stays open for the next one.
   await expect(picker).toBeVisible();
-  await page.keyboard.press('Escape');
+  // The last one is gone: back to the list.
+  await picker.locator('.pk-target-card').nth(1).click();
+  await expect.poll(async () => (await region(page)).bag.potion || 0).toBe(0);
+  await expect(bag.locator('[data-pk-bag-peek="item:potion"]')).toHaveCount(0);
   await expect(picker).toBeHidden();
   await bag.getByRole('button', { name: '닫기' }).click();
   await expect(bag).toHaveCount(0);
+});
+
+test('도구가 남아도 더 쓸 포켓몬이 없으면 고르는 판이 닫힌다', async ({ page }) => {
+  await open(page);
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    const mon = save.regions.sinnoh.party[1];
+    mon.hp = mon.maxHp - 1;
+    await window.__pkDebug.setState(save);
+  });
+  await page.locator('[data-menu="bag"]').click();
+  const bag = page.locator('[data-pk-modal="bag"]');
+  await bag.locator('[data-pk-bag-peek="item:potion"]').click();
+  await bag.locator('[data-pk-bag-act="use"]').click();
+  await bag.locator('.pk-target-card').nth(1).click();
+  await expect(bag.locator('[data-pk-bag-peek="item:potion"] .pk-bagx-count')).toHaveText('×2');
+  await expect(bag.locator('.pk-bagx-picker')).toBeHidden();
+  await expect(bag.locator('[data-pk-bag-recent="potion"]')).toBeVisible();
 });
 
 test('가방에서 건네준다: 지니던 도구는 가방으로, 저장 요청', async ({ page }) => {

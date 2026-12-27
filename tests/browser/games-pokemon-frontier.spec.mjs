@@ -944,6 +944,57 @@ test('화면: 브레인 등장 → 은프린트·BP → 트레이너 카드, 교
   expect(g.errors).toEqual([]);
 });
 
+test('화면: 다시 도전하면 지난번 팀이 순서대로 골라져 있고, 바꿀 수 있으며, 파티를 떠난 포켓몬은 빠진다', async ({ page }) => {
+  const g = await openGame(page);
+  const { fr } = g;
+  /** The keys of the chosen ones, in the order they go out. */
+  const chosen = async () => {
+    const list = await page.locator('[data-fr-pick][aria-pressed="true"]').evaluateAll((all) => all.map((n) => [parseInt(n.querySelector('.pk-fx-hint').textContent, 10), Number(n.dataset.frPick)]));
+    const { party } = await g.region();
+    return list.sort((a, b) => a[0] - b[0]).map(([, i]) => party[i].key);
+  };
+  const giveUp = async () => {
+    await fr('giveup').click();
+    await fr('giveup').click();
+    await expect(fr('phase', 'over')).toBeVisible();
+  };
+  await g.hub();
+  await fr('facility', 'tower').click();
+  expect(await chosen()).toEqual([]);
+  for (const i of [1, 0, 2]) await fr('pick', i).click();
+  await fr('start').click();
+  await giveUp();
+  await fr('retry').click();
+  expect(await chosen()).toEqual(['448', '445', '395']);
+  await expect(fr('start')).toBeEnabled();
+  // Another team, and that one is the last from now on.
+  await fr('pick', 0).click();
+  await expect(fr('start')).toBeDisabled();
+  await fr('pick', 4).click();
+  await fr('start').click();
+  await expect(fr('phase', 'ready')).toBeVisible();
+  expect((await g.region()).frontier.run.team.map((m) => m.key)).toEqual(['448', '395', '143']);
+  await giveUp();
+  await fr('leave').click();
+  // Every facility has its own, and so has the tower with a partner.
+  await fr('facility', 'castle').click();
+  expect(await chosen()).toEqual([]);
+  await fr('back').click();
+  await fr('facility', 'tower').click();
+  expect(await chosen()).toEqual(['448', '395', '143']);
+  await fr('mode', 'partner').click();
+  expect(await chosen()).toEqual([]);
+  await fr('mode', 'single').click();
+  expect(await chosen()).toEqual(['448', '395', '143']);
+  // By who they are, not by their place.
+  await g.change((rs) => { rs.party.splice(2, 1); rs.party.reverse(); });
+  await g.hub();
+  await fr('facility', 'tower').click();
+  expect(await chosen()).toEqual(['448', '143']);
+  await expect(fr('start')).toBeDisabled();
+  expect(g.errors).toEqual([]);
+});
+
 test('화면: 데려온 포켓몬이 모자라면 고르라고 하지 않고 몇 마리가 있어야 하는지 말한다', async ({ page }) => {
   const g = await openGame(page);
   await g.change((rs) => { rs.party.length = 2; });

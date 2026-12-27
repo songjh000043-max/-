@@ -611,7 +611,7 @@
     "kind": "route",
     "unlock": {
      "requireStageCleared": "kt01_catch_lesson",
-     "lockReasonKo": "오박사님의 심부름을 마치면 열려요"
+     "lockReasonKo": "할아버지에게 포켓몬 잡는 법을 배우면 열려요"
     }
    },
    {

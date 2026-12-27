@@ -248,7 +248,9 @@ export function renderPokemonCenter(db, regionState, stock, {
   onSell,
   onClose,
 } = {}) {
-  let tab = initialTab === 'shop' ? 'shop' : 'heal';
+  const party = getParty(regionState);
+  // With nobody to heal, the visit is for the shop.
+  let tab = initialTab === 'shop' || !party.some(monNeedsHeal) ? 'shop' : 'heal';
   let healing = false;
   const cost = Math.max(0, Math.floor(Number(healCost) || 0));
   const costLabel = `${cost} P`;
@@ -260,7 +262,6 @@ export function renderPokemonCenter(db, regionState, stock, {
   const paneEl = keepTallest(el('div', { className: 'pk-center-pane' }));
 
   // --- Heal tab: the slots of the party screen, redrawn after the rest
-  const party = getParty(regionState);
   const partyEl = el('div', { className: 'pk-fx-party pk-ptx pk-ptp pk-center-party' });
   const healBtn = ptButton('', {
     tone: 'main',

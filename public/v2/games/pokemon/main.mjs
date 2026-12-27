@@ -959,15 +959,17 @@ async function startGame(host, api, server) {
     return { type, count: boxes.length, tops, at: Date.now() };
   }
 
+  /** True when the window came back as it was left. */
   function restoreModalScroll(node, memo) {
-    if (!memo || memo.type !== node?.dataset?.pkModal || Date.now() - memo.at > 1500) return;
+    if (!memo || memo.type !== node?.dataset?.pkModal || Date.now() - memo.at > 1500) return false;
     const boxes = [node, ...node.querySelectorAll(MODAL_SCROLLERS)];
     // A different layout (another tab, another inner layer) has other scrollers: start from the top.
-    if (boxes.length !== memo.count) return;
+    if (boxes.length !== memo.count) return false;
     for (const [i, top, left] of memo.tops) {
       boxes[i].scrollTop = top;
       boxes[i].scrollLeft = left;
     }
+    return true;
   }
 
   // Opening / closing a menu fades (a re-render or a swap to the next menu does not).
@@ -1038,7 +1040,8 @@ async function startGame(host, api, server) {
       modalOpen = true;
       host.appendChild(node);
       stageUI.placeAlert(node);
-      restoreModalScroll(node, modalScrollMemo);
+      // Another window was in between (a move, an evolution): the bag shows the row that is still chosen.
+      if (!restoreModalScroll(node, modalScrollMemo)) node.pkShowChosen?.();
     });
     modalScrollMemo = null;
     if (fresh && !quickModalAnim() && typeof node.animate === 'function') {
@@ -3511,7 +3514,7 @@ async function startGame(host, api, server) {
           recentOpen: menuOpts.recentOpen === true,
           onChange: () => afterRosterChange(rs, rs.party[0]?.uid),
           onSort: () => persist(),
-          onUseItem: async (slug, monIdx, _mon, { recent = false, moveIdx = null, stat = null } = {}) => {
+          onUseItem: async (slug, monIdx, _mon, { moveIdx = null, stat = null } = {}) => {
             if (rs.leagueRun && ['explorer-kit', POKE_RADAR].includes(slug)) {
               toast('포켓몬리그 도전 중에는 쓸 수 없어요.');
               return;
@@ -3545,6 +3548,8 @@ async function startGame(host, api, server) {
               features.find((f) => f.kind === 'radar')?.open();
               return;
             }
+            // The bag comes back with the same choice open while the item can be used again (`recentOpen`).
+            const bagAgain = () => openMenu('bag', { recentOpen: monIdx != null });
             const before = clone(rs.party[monIdx ?? 0] ?? null);
             const res = await payItem(slug, (r) => useFieldItem(db, r, slug, monIdx ?? 0, moveIdx ?? stat));
             if (!res || disposed) return;
@@ -3556,7 +3561,7 @@ async function startGame(host, api, server) {
                 ...res.pendingMoves.map((moveSlug) => ({ kind: 'move', mon: before, moveSlug })));
               const saved = persist();
               updateHeader();
-              processPostBattleQueue(() => openMenu('bag'));
+              processPostBattleQueue(bagAgain);
               await saved;
               return;
             }
@@ -3569,10 +3574,10 @@ async function startGame(host, api, server) {
               if (Array.isArray(res.evolutions)) later({ kind: 'evo', mon: rs.party[monIdx ?? 0], context: evolutionContext(rs) });
               await persist(); // with the questions the item brought
               updateHeader();
-              reopenIfOpen('bag', () => openMenu('bag', { recentOpen: recent && monIdx != null }));
+              reopenIfOpen('bag', bagAgain);
               if (pendingPostBattleQueue.length > 0 && modalOpen && activeModal?.dataset?.pkModal === 'bag') {
                 closeModal();
-                processPostBattleQueue(() => openMenu('bag'));
+                processPostBattleQueue(bagAgain);
               }
             }
           },

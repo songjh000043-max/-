@@ -91,6 +91,14 @@ test('관동: 이야기를 앞질러 가는 문은 제때가 정해진 길(story
   expect(door(save(upTo('kt11_seafoam_islands'), { stageId: 'krt_route_21' }), 'kt11_cinnabar_island').unlocked).toBe(true);
 });
 
+test('관동: 2번도로가 잠긴 까닭은 심부름 앞에서도 뒤에서도 맞는 말이다', () => {
+  const at = { stageId: 'kt01_viridian_city' };
+  for (const last of ['kt01_viridian_city', 'kt01_oaks_parcel']) {
+    expect(door(save(upTo(last), at), 'kt02_route_2'), last).toMatchObject({ unlocked: false, lockReasonKo: '할아버지에게 포켓몬 잡는 법을 배우면 열려요' });
+  }
+  expect(door(save(upTo('kt01_catch_lesson'), at), 'kt02_route_2')).toMatchObject({ unlocked: true, lockReasonKo: null });
+});
+
 test('관동: 잠만보·바위깨기처럼 이야기 밖의 일이 길을 막으면 그 일로 안내하고, 자전거가 없으면 12번도로로 돌아간다', () => {
   const west = upTo('kt10_route_16');
   const bike = save(west);
