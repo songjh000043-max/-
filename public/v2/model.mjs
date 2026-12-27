@@ -5,7 +5,10 @@ export const DEFAULT_FOLDER_COLOR='#FFCA47',DEFAULT_DECK_COLOR='#70D629';
 export const TYPES=['basic','image','mcq','text','cloze','occlusion'];
 export const PALETTE=['#FFCA47','#FF9D42','#FF647C','#FF9DD7','#B591FA','#53A7F5','#32C7DF','#70D629','#A8E85D','#8793A5','#D5A479','#526D9A'];
 export const id=()=>crypto.randomUUID();
-const clone=x=>structuredClone(x);
+// A copy of plain library data (objects, lists, words, numbers). The browser's own structuredClone took 13ms for 5,000 cards and 12,000 records, this 1.4ms, and every change of the
+// library makes one (2026-12-28 렉). Anything that is not plain data (a file, a date) still goes through structuredClone.
+export function clone(v){if(v===null||typeof v!=='object')return v;if(Array.isArray(v)){const n=v.length,o=new Array(n);for(let i=0;i<n;i++)o[i]=clone(v[i]);return o}
+ const p=Object.getPrototypeOf(v);if(p!==Object.prototype)return structuredClone(v);const o={...v};for(const k in o){const x=o[k];if(x!==null&&typeof x==='object')o[k]=clone(x)}return o}
 const arr=x=>Array.isArray(x)?x:[];
 export const normalizeText=x=>String(x??'').normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('ko');
 // 'none' = 색상 없음 (the default for new folders/decks since 2026-12-11); colorCss turns it into the neutral line colour for display.
@@ -239,10 +242,12 @@ function sameWritten(c,v){let i=0;for(const k of TEXTS)if(c[k]!==v[i++])return f
  const src=c.source;if(src&&typeof src==='object'){for(const k in src)if(src[k]!==v[i++])return false}else if(src!==v[i++])return false;return i===v.length}
 export function searchWords(kind,x){const had=readyText.get(x);if(kind!=='card'){const text=[x.name,x.description].join(' ');if(had?.text===text)return had.norm;const norm=normalizeText(text);readyText.set(x,{text,norm});return norm}
  if(had?.v&&sameWritten(x,had.v))return had.norm;const norm=normalizeText(cardSearchText(x));readyText.set(x,{v:written(x),norm});return norm}
+// a copy of the library (every change makes one) keeps the words already made ready; searchWords still checks each card's own text
+export function keepWords(from,to){if(from.length!==to.length)return;for(let i=0;i<from.length;i++){const had=readyText.get(from[i]);if(had)readyText.set(to[i],had)}}
 // letters come quickly one after another: within a second the same list of cards is not looked through for changes again
 const passes=new WeakMap();
 function allWords(cards){const now=performance.now(),had=passes.get(cards);if(had&&had.words.length===cards.length&&now<=had.until)return had.words;const words=cards.map(c=>searchWords('card',c));passes.set(cards,{words,until:now+1000});return words}
-export function search(s,q,{kind='all',color:col='',type='',star=false,rating=''}={}){const term=normalizeText(q),out=[],deckOf=new Map(s.decks.map(d=>[d.id,d]));for(const [k,a] of [['folder',s.folders],['deck',s.decks],['card',s.cards]]){if(kind!=='all'&&kind!==k)continue;const words=k==='card'?allWords(a):null;let i=-1;for(const x of a){i++;const deck=k==='card'?deckOf.get(x.deckId):null;if(star&&!x.star||col&&(deck?.color||x.color)!==col||type&&(k!=='card'||((x.type==='image'||x.type==='basic')&&type==='text'?'text':x.type)!==type)||rating&&(k!=='card'||(rating==='fresh'?ratingStatus(s.ratings[x.id]):s.ratings[x.id])!==rating))continue;if((words?words[i]:searchWords(k,x)).includes(term))out.push({kind:k,item:x})}}return out}
+export function search(s,q,{kind='all',color:col='',type='',star=false,rating=''}={}){const term=normalizeText(q),out=[],deckOf=new Map(s.decks.map(d=>[d.id,d]));for(const [k,a] of [['folder',s.folders],['deck',s.decks],['card',s.cards]]){if(kind!=='all'&&kind!==k)continue;const words=k==='card'&&term?allWords(a):null;let i=-1;for(const x of a){i++;const deck=k==='card'?deckOf.get(x.deckId):null;if(star&&!x.star||col&&(deck?.color||x.color)!==col||type&&(k!=='card'||((x.type==='image'||x.type==='basic')&&type==='text'?'text':x.type)!==type)||rating&&(k!=='card'||(rating==='fresh'?ratingStatus(s.ratings[x.id]):s.ratings[x.id])!==rating))continue;if(!term||(words?words[i]:searchWords(k,x)).includes(term))out.push({kind:k,item:x})}}return out}
 export function makeCloze(text,spans){let out='',at=0;for(const x of [...spans].sort((a,b)=>a.start-b.start)){if(x.start<at||x.end>text.length||x.end<=x.start)continue;out+=text.slice(at,x.start)+'{{'+text.slice(x.start,x.end).replace(/[{}]/g,'')+'}}';at=x.end}return out+text.slice(at)}
 
 export function sentenceClozes(text){

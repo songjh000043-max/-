@@ -63,14 +63,14 @@ export function newDeckDraft(d){
 }
 export function makeWorkshop(s,folderId,deckId=null){
  const d=deckId?s.decks.find(x=>x.id===deckId):null;if(deckId&&!d)throw Error('덱이 없어요.');
- const w=M.empty();w.folders=structuredClone(s.folders);w.settings=structuredClone(s.settings);delete w.settings.sessions;
- const deck=d?structuredClone(d):M.createDeck(w,'새 덱',folderId);if(d)w.decks.push(deck);else deck.name='';
+ const w=M.empty();w.folders=M.clone(s.folders);w.settings=M.clone(s.settings);delete w.settings.sessions;
+ const deck=d?M.clone(d):M.createDeck(w,'새 덱',folderId);if(d)w.decks.push(deck);else deck.name='';
  // The in-progress name is kept separately, so the workspace is always valid.
  const name=d?.name||'';if(!d)deck.name='새 덱';deck.studySettings=d?deckPrefs(s,d):{...M.NEW_DECK_STUDY}; // new decks: 개별, no shuffle, no random
- w.cards=structuredClone(s.cards.filter(c=>c.deckId===deck.id));for(const c of w.cards){addRefs(w,s,c);if(s.ratings[c.id])w.ratings[c.id]=s.ratings[c.id]}
+ w.cards=M.clone(s.cards.filter(c=>c.deckId===deck.id));for(const c of w.cards){addRefs(w,s,c);if(s.ratings[c.id])w.ratings[c.id]=s.ratings[c.id]}
  return {kind:'deck',id:M.id(),deckId:deck.id,existing:!!d,baseline:d?snapshot(s,d.id):null,initial:deckContent(w,deck,name),name,workspace:w,children:[],bulk:null,tab:'cards',updatedAt:Date.now()}
 }
-export function copyCards(d,s,ids){const w=d.workspace,set=new Set(ids);let count=0;for(const c of s.cards.filter(c=>set.has(c.id))){const n={...structuredClone(c),id:M.id(),deckId:d.deckId,star:false,linkedRoot:M.copyRoot(s,c),origin:{deckId:c.deckId,cardId:c.id,path:pathName(s,c.deckId)}};w.settings.copyBaselines??={};w.settings.copyBaselines[n.id]=structuredClone(n);w.cards.push(n);addRefs(w,s,c);count++}return count}
+export function copyCards(d,s,ids){const w=d.workspace,set=new Set(ids);let count=0;for(const c of s.cards.filter(c=>set.has(c.id))){const n={...M.clone(c),id:M.id(),deckId:d.deckId,star:false,linkedRoot:M.copyRoot(s,c),origin:{deckId:c.deckId,cardId:c.id,path:pathName(s,c.deckId)}};w.settings.copyBaselines??={};w.settings.copyBaselines[n.id]=M.clone(n);w.cards.push(n);addRefs(w,s,c);count++}return count}
 // A deck-edit draft keeps its own copy of the deck, but study settings also change outside it (the study screen switch '객관식 즉시 채점').
 // So the draft only owns the setting keys changed inside it (d.prefsTouched); every other key always follows the live deck.
 // (Bug 2026-12-11: an older draft's 일괄 was written back over a deck the user had switched to 개별 when the deck edit was saved.)
@@ -86,7 +86,7 @@ export function syncWorkshopStars(s,d){if(!d?.existing||!d.baseline)return;let b
 export const workshopStale=(s,d)=>!!d?.existing&&contentOf(snapshot(s,d.deckId))!==contentOf(d.baseline);
 export function commitWorkshop(s,d,verify=validateCard){
  syncWorkshopPrefs(s,d);syncWorkshopStars(s,d);
- const w=d.workspace,deck=structuredClone(w.decks[0]),name=String(d.name||'').trim();if(!name)throw Error('덱 이름을 입력하세요.');
+ const w=d.workspace,deck=M.clone(w.decks[0]),name=String(d.name||'').trim();if(!name)throw Error('덱 이름을 입력하세요.');
  if(!d.existing&&!w.cards.length)throw Error('카드를 한 장 이상 추가하세요.');
  if(deck.folderId!==null&&!s.folders.some(f=>f.id===deck.folderId))throw Error('저장할 폴더가 없어졌어요. 저장 위치를 다시 골라 주세요.');
  if(workshopStale(s,d))throw Error('이 덱이 다른 곳에서 바뀌어 저장하지 않았어요. 덱을 다시 열어 최신 내용에서 고쳐 주세요.');
@@ -102,7 +102,7 @@ export function commitWorkshop(s,d,verify=validateCard){
  s.cards=s.cards.filter(c=>!moveIds.has(c.id));
  const session=s.settings.sessions?.[deck.id];if(session?.attempts){const live=new Map(s.cards.map(c=>[c.id,c]));for(const c of w.cards){const prior=session.attempts[c.id]&&live.get(c.id);if(prior&&JSON.stringify({...prior,star:0})!==JSON.stringify({...c,star:0}))delete session.attempts[c.id]}}// New cards join the end of an unfinished session, so 이어서 학습 reaches them; ratings of existing cards stay.
  {const live=s.settings.sessions?.[deck.id];if(live&&!live.complete&&Array.isArray(live.ids)){const have=new Set(live.ids);for(const c of w.cards)if(!original.has(c.id)&&!have.has(c.id))live.ids.push(c.id)}}
- const first=s.cards.findIndex(x=>x.deckId===deck.id),cards=structuredClone(w.cards);s.cards=s.cards.filter(x=>x.deckId!==deck.id);s.cards.splice(first<0?s.cards.length:first,0,...cards);M.validate(s);return deck
+ const first=s.cards.findIndex(x=>x.deckId===deck.id),cards=M.clone(w.cards);s.cards=s.cards.filter(x=>x.deckId!==deck.id);s.cards.splice(first<0?s.cards.length:first,0,...cards);M.validate(s);return deck
 }
 // 'AI로 카드 만들기' three steps — the deck editor's attach panel and the 새 덱 → 파일 첨부 dialog share it (user 2026-12-20).
 // The tips step: how this user's cards are made (handover notes §7) — shown as phrases to add, and copyable in one go.
