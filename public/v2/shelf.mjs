@@ -35,8 +35,8 @@ export function pendingMoves(work,live){
  }
  return moves
 }
-export function historySnapshot(s){return structuredClone({cards:s.cards,ratings:s.ratings,moves:s.settings.pendingMoves||{}})}
-export function restoreHistory(s,h){s.cards=structuredClone(h.cards);s.ratings=structuredClone(h.ratings);s.settings.pendingMoves=structuredClone(h.moves)}
+export function historySnapshot(s){return M.clone({cards:s.cards,ratings:s.ratings,moves:s.settings.pendingMoves||{}})}
+export function restoreHistory(s,h){s.cards=M.clone(h.cards);s.ratings=M.clone(h.ratings);s.settings.pendingMoves=M.clone(h.moves)}
 export function pushHistory(h,before,after){
  if(JSON.stringify(before)===JSON.stringify(after))return;
  h.undo.push(before);if(h.undo.length>50)h.undo.shift();h.redo=[]

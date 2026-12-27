@@ -4,7 +4,7 @@ import {earn as earnPoints} from './points.mjs';
 import {timerTag,timerResult} from './timer.mjs';
 import {limitOf,limitTag,watchLimit,renew,rested} from './limit.mjs';
 import {applySilhouettes} from './silhouette.mjs';
-import {studyCard,choiceCountOf,photoMasks,cardById} from './model.mjs';
+import {clone as copyData,studyCard,choiceCountOf,photoMasks,cardById} from './model.mjs';
 import {grade,choiceOrder,id,answerIndices,answerText,answerNumbers,validAnswers,linkedEditPlan,applyLinkedEdits,optionNotesFor,resetDeck,sameAnswer} from './model.mjs';
 import {validateCard,readImage,readMedia} from './editor.mjs';
 import {photoSize} from './masks.mjs';
@@ -32,7 +32,7 @@ const current=ctx=>studyCard(ctx.state,storedCard(ctx)); // as it is studied: a 
 // A newer copy of the library arrived mid-study (app.mjs adoptState): when the card on screen is gone or was changed, the session's card is prepared and drawn again.
 export const studyCardKey=ctx=>JSON.stringify(current(ctx)||null);
 export function refreshStudyCard(ctx,before){const s=ctx.session;if(!s||studyCardKey(ctx)===before)return;const cid=s.ids[s.i];if(cid)delete s.attempts[cid];prepare(ctx);ctx.draw()}
-const copySession=s=>{const {busy,clock,prefOverride,photoOpen,jumpOpen,jumpEnter,jumpQuery,...rest}=s;return {...structuredClone(rest),visited:[...s.visited]}};
+const copySession=s=>{const {busy,clock,prefOverride,photoOpen,jumpOpen,jumpEnter,jumpQuery,...rest}=s;return {...copyData(rest),visited:[...s.visited]}};
 const selection=s=>Array.isArray(s.selectedIndices)?s.selectedIndices:Number.isInteger(s.selected)&&s.selected>=0?[s.selected]:[];
 function capture(s){if(s.ids[s.i])s.attempts[s.ids[s.i]]={submitted:s.submitted,answer:s.answer,blanks:[...(s.blanks||[])],selected:s.selected,selectedIndices:[...selection(s)],opened:[...s.opened],rating:s.rating,ratingTrigger:s.ratingTrigger||'',attemptId:s.attemptId,choices:structuredClone(s.choices)}}
 // 일괄 채점: MCQ answers are only recorded while studying; everything is graded together when the session reaches its end.
@@ -70,7 +70,7 @@ const keptMine=(c,s)=>'<p class="exam-mine"><span>내 답</span> '+(c.type==='cl
 // folder / favorites sessions have no deck of their own: their 선지 섞기 switch covers every deck with a multiple-choice card in the session (user 2026-12-12)
 const sessionMcqDecks=(st,s)=>{const byId=new Map(st.cards.map(c=>[c.id,c])),ids=new Set();for(const cid of s?.ids||[]){const c=byId.get(cid);if(c?.type==='mcq')ids.add(c.deckId)}return st.decks.filter(d=>ids.has(d.id))};
 const effectivePrefs=ctx=>prefs(ctx.state,deckFor(ctx)||ctx.state.decks.find(d=>d.id===current(ctx)?.deckId));
-function prepare(ctx){const s=ctx.session,c=current(ctx),old=c&&s.attempts[c.id];Object.assign(s,old?structuredClone(old):{submitted:false,answer:'',blanks:[],selected:-1,selectedIndices:[],opened:[],rating:'',ratingTrigger:'',attemptId:id(),choices:c?.type==='mcq'?choiceOrder(c,effectivePrefs(ctx).shuffleChoices):[]});s.ratingTrigger=old?.ratingTrigger||'';s.selectedIndices=old?(Array.isArray(old.selectedIndices)?[...old.selectedIndices]:Number.isInteger(old.selected)&&old.selected>=0?[old.selected]:[]):[];s.selected=s.selectedIndices[0]??-1;s.complete=s.i>=s.ids.length;
+function prepare(ctx){const s=ctx.session,c=current(ctx),old=c&&s.attempts[c.id];Object.assign(s,old?copyData(old):{submitted:false,answer:'',blanks:[],selected:-1,selectedIndices:[],opened:[],rating:'',ratingTrigger:'',attemptId:id(),choices:c?.type==='mcq'?choiceOrder(c,effectivePrefs(ctx).shuffleChoices):[]});s.ratingTrigger=old?.ratingTrigger||'';s.selectedIndices=old?(Array.isArray(old.selectedIndices)?[...old.selectedIndices]:Number.isInteger(old.selected)&&old.selected>=0?[old.selected]:[]):[];s.selected=s.selectedIndices[0]??-1;s.complete=s.i>=s.ids.length;
  if(c?.type==='mcq'&&(!Array.isArray(s.choices)||s.choices.length!==(c.options||[]).length||s.choices.some(o=>o.index>=(c.options||[]).length||o.label!==c.options[o.index]))){s.choices=choiceOrder(c,effectivePrefs(ctx).shuffleChoices);s.selectedIndices=[];s.selected=-1;if(!old?.ratingTrigger)s.submitted=false} // 풀이 방식 changed since this attempt: new choices
  if(!Array.isArray(s.blanks))s.blanks=[];
  if(old&&old.ratingTrigger!=='memorized'&&!(batchOf(ctx.state,c)&&!old.submitted)&&(old.submitted||old.opened?.length||old.selectedIndices?.length||Number.isInteger(old.selected)&&old.selected>=0)){Object.assign(s,{submitted:false,answer:'',blanks:[],selected:-1,selectedIndices:[],opened:[],rating:'',ratingTrigger:'',attemptId:id()})} // coming back to a card whose answer was seen but not rated with 다시 보기/암기 완료 shows the question again (user 2026-12-13); its earlier result stays in the record
@@ -1150,9 +1150,9 @@ export async function studyAction(ctx,d,b,e){
   // the strip's squares unfold sideways into the card list (and fold back into the strip on closing)
   if(cells.length&&motionOK()){jumpMoving=true;const done=()=>{jumpMoving=false};
    // not awaited: the app ignores taps while an action is still running, and the list must be usable at once
-   if(opening){done();s.jumpOpen=true;s.jumpEnter=false;ctx.draw();unfoldStrip(cells).catch(()=>{})}
-   else foldStrip(cells).catch(()=>{}).finally(()=>{done();if(ctx.session===s&&s.jumpOpen){s.jumpOpen=false;s.jumpQuery='';ctx.draw();document.querySelector('.study-jump-open')?.focus({preventScroll:true})}});return true}
-  else{s.jumpOpen=opening;s.jumpEnter=s.jumpOpen;if(!s.jumpOpen)s.jumpQuery='';ctx.draw();s.jumpEnter=false}
+   if(opening){done();s.jumpOpen=true;s.jumpEnter=false;showJump(ctx,s);unfoldStrip(cells).catch(()=>{})}
+   else foldStrip(cells).catch(()=>{}).finally(()=>{done();if(ctx.session===s&&s.jumpOpen){s.jumpOpen=false;s.jumpQuery='';showJump(ctx,s);document.querySelector('.study-jump-open')?.focus({preventScroll:true})}});return true}
+  else{s.jumpOpen=opening;s.jumpEnter=s.jumpOpen;if(!s.jumpOpen)s.jumpQuery='';showJump(ctx,s);s.jumpEnter=false}
   if(!s.jumpOpen)document.querySelector('.study-jump-open')?.focus({preventScroll:true});return true}
  cancelAuto();const previous=copySession(s);s.busy=true;busyWith=a;let rated=null,paint=true,painted=false,autoSlide=null;
  const paintNow=()=>{painted=true;if(ctx.session!==s||ctx.route!=='study')return;ctx.draw();if(choiceAnchor!=null){if(innerWidth<=850)showAllChoices();else holdChoice(d.index,choiceAnchor)}if(flipFrom&&!!s.submitted!==flipFrom.submitted&&current(ctx)?.id===flipFrom.id)playReveal(flipFrom,!!s.submitted);if(blanksFrom&&current(ctx)?.id===c.id){document.querySelector('.active-study>.study-stage>.question')?._fitText?.();playBlanks(blanksFrom);if(motionOK())carryPhotos(document.querySelector('.active-study>.study-stage>.question'),blanksFrom._shots,260,'cubic-bezier(.2,.8,.2,1)')} /* same frame as the draw (text sized first): waiting a frame painted the new layout bare once — the flicker */if(rated)scheduleAuto(ctx,rated,s.ratingTrigger);if(['study-next','study-skip','study-prev','study-delete','study-jump','study-strip'].includes(a))window.scrollTo(0,0)};
@@ -1353,16 +1353,21 @@ let jumpMoving=false;
 function stripCells(){return [...document.querySelectorAll('.active-study .card-strip .cs-cell')].map(el=>{const r=el.getBoundingClientRect(),cs=getComputedStyle(el);return{i:Number(el.dataset.index),r,bg:cs.backgroundColor,op:cs.opacity}})}
 // where each card's row sits in the list; rows scrolled out of view land on the list's top/bottom edge and fade there
 function listTargets(){const list=document.querySelector('.jump-list');if(!list)return null;const lr=list.getBoundingClientRect(),out=new Map();
- for(const b of list.querySelectorAll('.jump-item')){if(b.parentElement.hidden)continue;const r=b.getBoundingClientRect(),inside=r.bottom>lr.top+4&&r.top<lr.bottom-4;out.set(Number(b.dataset.index),inside?{r,inside,el:b}:{r:{left:r.left,width:r.width,top:r.top<lr.top?lr.top:lr.bottom-10,height:10},inside:false,el:b})}return out}
+ for(const b of list.querySelectorAll('.jump-item')){if(b.parentElement.hidden)continue;const r=b.parentElement.getBoundingClientRect(),inside=r.bottom>lr.top+4&&r.top<lr.bottom-4;out.set(Number(b.dataset.index),inside?{r,inside,el:b}:{r:{left:r.left,width:r.width,top:r.top<lr.top?lr.top:lr.bottom-10,height:10},inside:false,el:b})}return out}
 function stripGhost(c){const g=document.createElement('div');g.className='strip-ghost';g.setAttribute('aria-hidden','true');g.textContent=c.i+1;Object.assign(g.style,{left:c.r.left+'px',top:c.r.top+'px',width:c.r.width+'px',height:c.r.height+'px',background:c.bg});document.body.append(g);return g}
 const box=(r,extra={})=>({left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',...extra});
+// the list lies over the card, so opening and closing it leaves the card as it stands: drawing and measuring it again was most of the wait (2026-12-28 '렉')
+function showJump(ctx,s){const card=document.querySelector('#main>.active-study'),had=document.querySelector('.jump-layer');if(!card||!ctx.overStudy||!!had===!!s.jumpOpen)return ctx.draw();
+ if(had)had.remove();else{card.insertAdjacentHTML('afterend',jumpPanel(ctx,s));bindStudyPanel(ctx)}for(const b of card.querySelectorAll('.study-jump-open'))b.setAttribute('aria-expanded',String(!!s.jumpOpen));ctx.overStudy()}
+// the squares that fly: every one whose row is on screen, and of the others (they only fade at the list's edge) at most 30 — 160 boxes moving at once held each frame
+function flyers(cells,targets){const all=cells.filter(c=>targets.has(c.i)),out=all.filter(c=>!targets.get(c.i).inside),k=Math.ceil(out.length/30)||1,keep=new Set(out.filter((_,i)=>i%k===0));return all.filter(c=>targets.get(c.i).inside||keep.has(c))}
 async function unfoldStrip(cells){
  const layer=document.querySelector('.jump-layer'),panel=layer?.querySelector('.jump-panel'),targets=listTargets();if(!panel||!targets)return;
  const phone=innerWidth<=850,ease='cubic-bezier(.22,.8,.24,1)',from=phone?'translateY(48px)':'translateX(40px)';
  {const bd=layer.querySelector('.jump-backdrop');if(bd)bd.animate([{opacity:0},{opacity:getComputedStyle(bd).opacity}],{duration:260,easing:'ease-out'})}
  const pa=panel.animate([{transform:from,opacity:0},{transform:'none',opacity:1}],{duration:240,easing:ease});
  let k=0;const jobs=[pa.finished.catch(()=>{})];
- for(const c of cells.slice(0,160)){const t=targets.get(c.i);if(!t)continue;const g=stripGhost(c),delay=Math.min(k++*4,90);
+ for(const c of flyers(cells,targets)){const t=targets.get(c.i);const g=stripGhost(c),delay=Math.min(k++*4,90);
   const an=g.animate([box(c.r,{borderRadius:'4px',opacity:Number(c.op)||1,color:'rgba(255,255,255,1)'}),box(t.r,{borderRadius:'14px',opacity:t.inside?.55:0,color:'rgba(255,255,255,0)',offset:.82}),box(t.r,{borderRadius:'14px',opacity:0,color:'rgba(255,255,255,0)'})],{duration:380,delay,easing:ease,fill:'both'});
   an.onfinish=an.oncancel=()=>g.remove();jobs.push(an.finished.catch(()=>{}));
   if(t.inside)t.el.animate([{opacity:0,transform:'translateX(-10px)'},{opacity:1,transform:'none'}],{duration:180,delay:delay+60,easing:ease,fill:'backwards'})}
@@ -1371,12 +1376,14 @@ async function foldStrip(cells){
  const layer=document.querySelector('.jump-layer'),panel=layer?.querySelector('.jump-panel'),targets=listTargets();if(!panel||!targets)return;
  const phone=innerWidth<=850,ease='cubic-bezier(.4,0,.2,1)',to=phone?'translateY(48px)':'translateX(40px)';
  const jobs=[];let k=0;
- for(const c of cells.slice(0,160)){const t=targets.get(c.i);if(!t)continue;const g=stripGhost(c),delay=Math.min(k++*4,80);
+ for(const c of flyers(cells,targets)){const t=targets.get(c.i);const g=stripGhost(c),delay=Math.min(k++*4,80);
   const an=g.animate([box(t.r,{borderRadius:'14px',opacity:t.inside?.5:0,color:'rgba(255,255,255,0)'}),box(c.r,{borderRadius:'4px',opacity:1,color:'rgba(255,255,255,1)',offset:.85}),box(c.r,{borderRadius:'4px',opacity:0,color:'rgba(255,255,255,1)'})],{duration:320,delay,easing:'cubic-bezier(.22,.8,.24,1)',fill:'both'});
   an.onfinish=an.oncancel=()=>g.remove();jobs.push(an.finished.catch(()=>{}))}
  {const bd=layer.querySelector('.jump-backdrop');if(bd)bd.animate([{opacity:getComputedStyle(bd).opacity},{opacity:0}],{duration:240,easing:ease,fill:'forwards'})}
  await panel.animate([{transform:'none',opacity:1},{transform:to,opacity:0}],{duration:170,easing:ease,fill:'forwards'}).finished.catch(()=>{});
  layer.style.pointerEvents='none';return Promise.race([Promise.all(jobs),new Promise(r=>setTimeout(r,120))])}
+// what the list's search looks through, made when something is typed: 300 cards' 해설 used to be written into the page each time the list opened (2026-12-28 '렉')
+const jumpWords=c=>c?normalizeText([c.front,c.back,...(c.options||[]),c.note,c.labs,c.explanation,typeof c.source==='string'?c.source:c.source?.file].filter(Boolean).join(' ')):'';
 function jumpPanel(ctx,s){
  const shortType={basic:'주관',image:'사진',mcq:'객관',text:'주관',cloze:'빈칸',occlusion:'가림'},resumeAt=Number.isInteger(s.furthest)&&s.furthest<s.ids.length?s.furthest:s.i,exam=new Map(s.batchGraded?[]:examCards(ctx,s).map(x=>[x.cid,x.given])),byId=new Map(ctx.state.cards.map(c=>[c.id,c])); // an exam not graded yet: which questions have an answer
  if(!s.batchGraded&&!skipsDone(s))for(const cid of s.ids.slice(s.i+1))if(!exam.has(cid)&&!s.attempts[cid]?.submitted&&batchOf(ctx.state,byId.get(cid)))exam.set(cid,false); // 처음부터·랜덤: a question still ahead belongs to it even when it was checked before
@@ -1384,8 +1391,7 @@ function jumpPanel(ctx,s){
  const items=s.ids.map((id,i)=>{const c=cardById(ctx.state,id);if(!c)return '';
   const front=c.type==='cloze'?String(c.front||'').replace(/\{\{[^{}]+\}\}/g,'＿＿'):c.front,ref=(c.frontMedia||[])[0],url=ref?mediaUrl(ctx.state,ref):'',text=plainLine(front)||(url?'사진':typeNames[c.type]);
   const r=s.results[id],status=exam.has(id)?exam.get(id)?'given':'open':r==='known'?'known':r==='missed'?'missed':s.visited?.has?.(id)?'seen':'';
-  const search=normalizeText([c.front,c.back,...(c.options||[]),c.note,c.labs,c.explanation,typeof c.source==='string'?c.source:c.source?.file].filter(Boolean).join(' '));
-  return '<li><button type="button" class="jump-item'+(i===s.i?' current':'')+(i===resumeAt&&i!==s.i?' resume-here':'')+'" data-action="study-jump" data-index="'+i+'" data-search="'+esc(search)+'"'+(i===s.i?' aria-current="true"':'')+'><span class="jump-num">'+(i+1)+'</span>'+(url&&(photoMasks(c,0).length||i===s.i||!studyCard(ctx.state,c).silhouette)?cardThumb(ctx.state,c,0,'jump-thumb',{alt:''}):url?'<img class="jump-thumb sil-thumb" loading="lazy" src="'+esc(url)+'" alt="">':'<span class="jump-thumb jump-thumb-type">'+shortType[c.type]+'</span>')+(()=>{const title=plainLine(cardInfo(c)); /* card title first and larger (user 2026-12-16) */return title?'<span class="jump-text has-title"><span class="jump-front jump-title">'+esc(title)+'</span><span class="jump-meta">'+esc(typeNames[c.type]+' · '+text)+'</span></span>':'<span class="jump-text"><span class="jump-front">'+esc(text)+'</span><span class="jump-meta">'+esc(typeNames[c.type])+'</span></span>'})()+'<span class="jump-dot '+status+'" title="'+(status==='known'?'암기 완료':status==='missed'?'오답':status==='seen'?'봤음':status==='given'?'답한 문제':status==='open'?'안 푼 문제':'안 봄')+'"></span></button></li>'}).join('');
+  return '<li><button type="button" class="jump-item'+(i===s.i?' current':'')+(i===resumeAt&&i!==s.i?' resume-here':'')+'" data-action="study-jump" data-index="'+i+'"'+(i===s.i?' aria-current="true"':'')+'><span class="jump-num">'+(i+1)+'</span>'+(url&&(photoMasks(c,0).length||i===s.i||!studyCard(ctx.state,c).silhouette)?cardThumb(ctx.state,c,0,'jump-thumb',{alt:''}):url?'<img class="jump-thumb sil-thumb" loading="lazy" src="'+esc(url)+'" alt="">':'<span class="jump-thumb jump-thumb-type">'+shortType[c.type]+'</span>')+(()=>{const title=plainLine(cardInfo(c)); /* card title first and larger (user 2026-12-16) */return title?'<span class="jump-text has-title"><span class="jump-front jump-title">'+esc(title)+'</span><span class="jump-meta">'+esc(typeNames[c.type]+' · '+text)+'</span></span>':'<span class="jump-text"><span class="jump-front">'+esc(text)+'</span><span class="jump-meta">'+esc(typeNames[c.type])+'</span></span>'})()+'<span class="jump-dot '+status+'" title="'+(status==='known'?'암기 완료':status==='missed'?'오답':status==='seen'?'봤음':status==='given'?'답한 문제':status==='open'?'안 푼 문제':'안 봄')+'"></span></button></li>'}).join('');
  return '<div class="jump-layer'+(s.jumpEnter?' enter':'')+'"><div class="jump-backdrop" data-action="study-jump-close"></div><section class="jump-panel" role="dialog" aria-modal="true" aria-label="카드로 바로 이동"><div class="jump-head"><span class="jump-search-wrap">'+icon('search')+'<input id="jumpSearch" type="search" aria-label="카드 검색" placeholder="문제·정답·선지·카드 제목 검색" autocomplete="off" enterkeyhint="go" value="'+esc(s.jumpQuery||'')+'"></span><button type="button" class="jump-close" data-action="study-jump-close" aria-label="닫기"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>'+(resumeAt!==s.i?'<button type="button" class="jump-resume" data-action="study-jump" data-index="'+resumeAt+'" data-resume="1">↩ 학습하던 곳으로 <span>'+(resumeAt+1)+'번</span></button>':'')+'<p class="jump-count" aria-live="polite" data-exam="'+(exam.size?' · 답한 문제 '+given+' · 안 푼 문제 '+(exam.size-given):'')+'"></p><ol class="jump-list">'+items+'</ol><p class="jump-empty" hidden>찾는 카드가 없어요.</p></section></div>'
 }
 let deskMQ=null;function watchDesk(ctx){if(deskMQ)return;deskMQ=matchMedia('(max-width:850px)');deskMQ.addEventListener('change',()=>{if(ctx.route==='study'&&ctx.session)ctx.draw?.()})}
@@ -1594,7 +1600,7 @@ function warmNear(ctx){const s=ctx.session;if(!s||s.complete)return;const at=[ne
  const now=new Set();for(const j of at){const c=j>=0&&j<s.ids.length?cardById(ctx.state,s.ids[j]):null;for(const u of cardUrls(ctx.state,c)){now.add(u);if(warmed.has(u)){const v=warmed.get(u);warmed.delete(u);warmed.set(u,v);continue}const im=new Image();im.decoding='async';im.src=u;im.decode?.().catch(()=>{});warmed.set(u,im)}}coolOld(now)}
 // The neighbouring card rendered with the real study view on a copy of the session (nothing in the real session changes, except that an MCQ's
 // shuffled order is decided now and kept, so the card opens with the same choice order the stand-in showed).
-function neighbourCard(ctx,j){const s=ctx.session;if(!s||j<0||j>=s.ids.length)return null;let t;try{t=structuredClone(s)}catch{return null}
+function neighbourCard(ctx,j){const s=ctx.session;if(!s||j<0||j>=s.ids.length)return null;let t;try{t=copyData(s)}catch{return null}
  const saved=ctx.session;let html='',ghost=null;try{ctx.session=t;capture(t);t.i=j;t.jumping=true;prepare(ctx);t.jumpOpen=false;html=studyViewBase(ctx);ghost=fitGhost(ctx)}catch(err){console.warn(err);return null}finally{ctx.session=saved}
  const cid=s.ids[j];if(!s.attempts[cid]&&t.choices?.length)s.attempts[cid]={submitted:false,answer:'',selected:-1,selectedIndices:[],opened:[],rating:'',ratingTrigger:'',attemptId:t.attemptId,choices:[...t.choices]};
  const box=document.createElement('div');box.innerHTML=html;const qn=box.querySelector('.study-stage>.question');if(!qn)return null;for(const e of [qn,...qn.querySelectorAll('[id]')])e.removeAttribute('id');for(const im of qn.querySelectorAll('img')){im.loading='eager';im.decoding='sync'}qn._ghost=ghost;return qn} // an off-screen lazy photo never loaded, so the stand-in showed an empty gap where the real card had its photo (2026-12-13)
@@ -1648,8 +1654,8 @@ const w=wrap.getBoundingClientRect(),qr=q.getBoundingClientRect(),own=q.offsetPa
  q.addEventListener('touchend',end,{passive:true});q.addEventListener('touchcancel',end,{passive:true})}
 export function bindStudyPanel(ctx){
  const s=ctx.session,input=document.getElementById('jumpSearch');if(!s||!input)return;
- const list=document.querySelector('.jump-list'),count=document.querySelector('.jump-count'),empty=document.querySelector('.jump-empty'),items=[...list.querySelectorAll('.jump-item')];
- const apply=()=>{const terms=normalizeText(input.value).split(' ').filter(Boolean);let shown=0;for(const b of items){const ok=terms.every(t=>b.dataset.search.includes(t));b.parentElement.hidden=!ok;if(ok)shown++}count.textContent=terms.length?shown+'장 찾음 · 전체 '+items.length+'장':'전체 '+items.length+'장'+(count.dataset.exam||'');empty.hidden=shown>0;s.jumpQuery=input.value};
+ const list=document.querySelector('.jump-list'),count=document.querySelector('.jump-count'),empty=document.querySelector('.jump-empty'),items=[...list.querySelectorAll('.jump-item')],words=new Map(),wordsOf=b=>{let w=words.get(b);if(w===undefined)words.set(b,w=jumpWords(cardById(ctx.state,s.ids[b.dataset.index])));return w};
+ const apply=()=>{const terms=normalizeText(input.value).split(' ').filter(Boolean);let shown=0;for(const b of items){const ok=terms.every(t=>wordsOf(b).includes(t));b.parentElement.hidden=!ok;if(ok)shown++}count.textContent=terms.length?shown+'장 찾음 · 전체 '+items.length+'장':'전체 '+items.length+'장'+(count.dataset.exam||'');empty.hidden=shown>0;s.jumpQuery=input.value};
  input.addEventListener('input',apply);
  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();items.find(b=>!b.parentElement.hidden)?.click()}});
  apply();
