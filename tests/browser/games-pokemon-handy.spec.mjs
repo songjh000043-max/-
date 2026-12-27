@@ -1,5 +1,6 @@
 /** 자잘한 편의: 가이드 스위치(크기는 그대로, 자리만), 도로 타운맵, 기술 떠올리기, 성격 민트, 최근에 쓴 도구. */
 import { test, expect } from '@playwright/test';
+import { installServer } from './games-kit.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -65,12 +66,13 @@ test('기술 떠올리기: 하트비늘 한 개가 들고, 없거나 배틀 중�
 async function open(page, patch, points = 50) {
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(installServer);
   await page.evaluate(async ([over, balance]) => {
     window.__pkFastAnim = true;
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
     const { mount } = await import('/v2/games/pokemon/main.mjs');
     await mount(document.querySelector('.game-host'), {
-      store: { key: 'dc-game:pokemon:handy-test', set() {} }, points: { balance: () => balance, spend: () => true },
+      store: { key: 'dc-game:pokemon:handy-test', set() {} }, cloud: window.__pkServer('handy'), points: { balance: () => balance, spend: () => true },
     });
     const { createMon: make } = await import('/v2/games/pokemon/engine/pokemon.mjs');
     const debug = window.__pkDebug;
