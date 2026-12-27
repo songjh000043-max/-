@@ -435,6 +435,25 @@ test('학습장치: 중요한 도구에서 켜고 끄고, 저장에 남는다', 
   expect((await region(page)).expShareOff).toBe(false);
 });
 
+test('가방 검색은 찾은 줄만 새로 만든다: 도구를 다 가지고 있어도 글자마다 전부 다시 그리지 않는다', async ({ page }) => {
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+  const made = await page.evaluate(async () => {
+    const [{ renderBag }, { loadRegion }, { createEmptyRegionState }] = await Promise.all([
+      import('/v2/games/pokemon/ui/pt_bag.mjs'), import('/v2/games/pokemon/engine/region.mjs'), import('/v2/games/pokemon/engine/state.mjs')]);
+    const db = await loadRegion('sinnoh');
+    const rs = Object.assign(createEmptyRegionState('sinnoh'), { bag: Object.fromEntries(Object.keys(db.items).map((slug) => [slug, 3])) });
+    document.body.replaceChildren(renderBag(db, rs, { onUseItem() {}, onClose() {}, onTeachMove() {} }));
+    let n = 0;
+    const create = document.createElement;
+    document.createElement = function count(...a) { n += 1; return create.apply(this, a); };
+    const type = (text) => { n = 0; const box = document.querySelector('[data-pk-bag-search]'); box.value = text; box.dispatchEvent(new Event('input')); return [n, document.querySelectorAll('.pk-bagx-row').length]; };
+    return { all: document.querySelectorAll('.pk-bagx-row').length, few: type('이상한사탕') };
+  });
+  expect(made.all).toBeGreaterThan(300);
+  expect(made.few[1]).toBeGreaterThan(0);
+  expect(made.few[0]).toBeLessThan(60);
+});
+
 test('개발자 기술머신 전체 목록: 검색하고 가르칠 상대를 고른다', async ({ page }) => {
   await open(page);
   await page.evaluate(async () => {

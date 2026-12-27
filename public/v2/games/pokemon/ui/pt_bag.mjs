@@ -492,6 +492,12 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
     return item.pocket === activeTab;
   }
 
+  /** A row whose line is drawn when it is shown: a search goes through the whole bag for a few of them. */
+  const drawnLater = (row, draw) => {
+    let node = null;
+    return Object.defineProperty(row, 'node', { get: () => (node ??= draw()) });
+  };
+
   const machineRows = new Map();
   function machineRow(m) {
     if (!machineRows.has(m.slug)) {
@@ -534,23 +540,22 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
   const itemRows = () => Object.keys(regionState?.bag || {})
     .map((slug) => ({ slug, item: getItem(db, slug), count: bagCount(slug) }))
     .filter(({ item, count }) => item && count > 0 && matchesPocket(item))
-    .map(({ slug, item, count }) => ({
+    .map(({ slug, item, count }) => drawnLater({
       key: `item:${slug}`,
       slug,
       name: item.nameKo || slug,
       words: searchWords(item),
-      node: bagRow(`item:${slug}`, {
-        icon: itemImg(item, 30, { lazy: true }),
-        name: item.nameKo || slug,
-        tail: [slug === EXP_SHARE
-          ? el('span', { className: `pk-bagx-state ${expShareOn() ? 'is-on' : ''}`, text: expShareOn() ? '켜짐' : '꺼짐' })
-          : item.pocket === 'key' && count === 1 ? null
-            : el('span', { className: 'pk-bagx-count', text: `×${count}` })],
-      }),
       info: () => itemInfo(item),
-    }));
+    }, () => bagRow(`item:${slug}`, {
+      icon: itemImg(item, 30, { lazy: true }),
+      name: item.nameKo || slug,
+      tail: [slug === EXP_SHARE
+        ? el('span', { className: `pk-bagx-state ${expShareOn() ? 'is-on' : ''}`, text: expShareOn() ? '켜짐' : '꺼짐' })
+        : item.pocket === 'key' && count === 1 ? null
+          : el('span', { className: 'pk-bagx-count', text: `×${count}` })],
+    })));
 
-  const machineLine = (m) => ({ key: `tm:${m.slug}`, slug: `tm-${m.slug}`, name: m.nameKo || m.slug, words: searchWords(m), node: machineRow(m), info: () => machineInfo(m) });
+  const machineLine = (m) => drawnLater({ key: `tm:${m.slug}`, slug: `tm-${m.slug}`, name: m.nameKo || m.slug, words: searchWords(m), info: () => machineInfo(m) }, () => machineRow(m));
 
   const sortRows = (list) => inOrder(list, (row) => row.slug, (row) => row.name);
 
@@ -674,6 +679,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
     picker = null;
     renderPicker();
     renderDetail();
+    showChosen(); // the list had no room of its own behind the choice
     chosen()?.node.focus({ preventScroll: true });
     return true;
   }
