@@ -518,6 +518,7 @@ function consumeHeldItem(mon, battle) {
   if (mon.heldItem?.endsWith('-berry')) mon.ateBerry = true;
   mon.consumedTurn = battle.turn;
   mon.consumedItem = mon.heldItem;
+  mon.consumedLent = mon.itemLent;
   loseItem(mon);
 }
 
@@ -554,6 +555,7 @@ const safeguarded = (battle, sideName) => getSide(battle, sideName).screens?.saf
 function loseItem(mon) {
   if (mon.ability === 'unburden' && mon.heldItem) mon.unburden = true;
   mon.heldItem = null;
+  delete mon.itemLent;
 }
 
 // Cloud Nine suppresses effects, but the weather timer keeps running.
@@ -606,34 +608,65 @@ function checkHpBerry(battle, sideName, events) {
   eatHpBerry(battle, sideName, slug, events);
 }
 
-/** Player items that change hands in battle come back afterwards: remembers what the Pokémon came with. */
+/**
+ * Player items that change hands in battle come back afterwards: remembers what the Pokémon came with. From then on the item is
+ * `itemLent`, whoever holds it: at the end only its owner has it.
+ */
 function rememberItem(mon, sideName) {
-  if (sideName === 'player' && mon.battleOrigItem === undefined) mon.battleOrigItem = mon.heldItem ?? null;
+  if (sideName !== 'player' || mon.battleOrigItem !== undefined) return;
+  mon.battleOrigItem = mon.itemLent ? null : mon.heldItem ?? null;
+  if (mon.battleOrigItem) mon.itemLent = true;
 }
 
-/** A wild Pokémon got hold of `item`, which goes back to its owner after the battle: caught, it has its own again. */
-function borrowItem(battle, sideName, item) {
-  if (sideName !== 'enemy' || !item) return;
-  const mon = getActive(battle, 'enemy');
-  mon.borrowed ??= { own: mon.heldItem ?? null };
-  mon.borrowed.item = item;
+/** Puts `item` in the hands of `mon`; `lent` goes wherever the item goes. */
+function holdItem(mon, item, lent) {
+  mon.heldItem = item;
+  if (item && lent) mon.itemLent = true;
+  else delete mon.itemLent;
 }
 
-/** `item` goes from the opponent to `sideName`. Only what the player takes from a wild Pokémon is kept for good. */
-function takeItem(battle, sideName, item) {
+/** `item` goes from the opponent to `sideName`. Only what the player takes from a wild Pokémon is kept for good (`keepTaken`). */
+function takeItem(battle, sideName, item, lent) {
   const mon = getActive(battle, sideName);
-  if (sideName !== 'player' || (battle.kind !== 'wild' && battle.kind !== 'wildBoss')) {
-    rememberItem(mon, sideName);
-    borrowItem(battle, sideName, item);
-    mon.heldItem = item;
-  } else if (item && getActive(battle, 'enemy').borrowed?.item === item) {
-    rememberItem(mon, sideName); // stolen from our team and won back: in the hand until its owner has it again
-    mon.heldItem = item;
-  } else if (mon.battleOrigItem) {
-    if (item) (battle.loot ??= []).push(item); // its own item comes back: the new one goes to the bag
-  } else {
-    delete mon.battleOrigItem;
-    mon.heldItem = item;
+  if (!isWildBattle(battle)) rememberItem(mon, sideName);
+  holdItem(mon, item, lent);
+}
+
+const isWildBattle = (battle) => battle.kind === 'wild' || battle.kind === 'wildBoss';
+
+/** What a Pokémon of the player has once the battle is over. */
+export const itemAfterBattle = (mon) => (mon.battleOrigItem !== undefined ? mon.battleOrigItem : mon.itemLent ? null : mon.heldItem ?? null);
+
+/** The menu changed what `mon` holds in the middle of a battle (`own` = what the party shows now). The new item is its own from here on. */
+export function regiveItem(battle, mon, own) {
+  if (own === itemAfterBattle(mon)) return;
+  if (isWildBattle(battle) && mon.heldItem && !mon.itemLent && mon.battleOrigItem !== undefined) (battle.loot ??= []).push(mon.heldItem);
+  if (!isWildBattle(battle)) delete mon.consumedItem; // it may be the opponent's: Recycle would make it ours
+  delete mon.battleOrigItem;
+  holdItem(mon, own, false);
+}
+
+/** A battle saved before `itemLent`: works out who holds what is ours. */
+function readOldLoans(battle) {
+  const foe = getActive(battle, 'enemy');
+  const ours = new Set(battle.playerSide.team.map((m) => m.battleOrigItem).filter(Boolean));
+  if (foe?.borrowed) {
+    if (foe.heldItem === foe.borrowed.item) foe.itemLent = true;
+    delete foe.borrowed;
+  }
+  if (battle.loans) return;
+  battle.loans = true;
+  for (const m of battle.playerSide.team) if (m.battleOrigItem !== undefined && ours.has(m.heldItem)) m.itemLent = true;
+}
+
+/** The battle is over: what was taken from the wild one while the own item was away stays too, in a free hand or in the bag. */
+function keepTaken(battle, regionState) {
+  if (!isWildBattle(battle)) return;
+  for (const mon of battle.playerSide.team) {
+    if (!mon.heldItem || mon.itemLent || mon.battleOrigItem === undefined) continue;
+    const target = regionState.party?.find((m) => m?.uid === mon.uid);
+    if (target && !target.heldItem) target.heldItem = mon.heldItem;
+    else regionState.bag[mon.heldItem] = (regionState.bag[mon.heldItem] || 0) + 1;
   }
 }
 
@@ -916,7 +949,7 @@ function syncPlayerTeamToRegion(battle, regionState) {
     target.sleepTurns = bMon.sleepTurns ?? 0;
     target.toxCounter = bMon.toxCounter ?? 0;
     // Items knocked off / swapped in battle come back afterwards (Gen 5+); used berries stay used.
-    target.heldItem = bMon.battleOrigItem !== undefined ? bMon.battleOrigItem : (bMon.heldItem ?? null);
+    target.heldItem = itemAfterBattle(bMon);
     if (Array.isArray(own.moves)) {
       target.moves = own.moves.map((slot) => {
         const { slug, pp, maxPp, ppUps } = slot.mimicOriginal || slot;
@@ -2116,7 +2149,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events, callOpts = 
       return true;
     case 'recycle':
       if (attacker.heldItem || !attacker.consumedItem) return fail('되찾을 도구가 없다!');
-      attacker.heldItem = attacker.consumedItem;
+      holdItem(attacker, attacker.consumedItem, attacker.consumedLent);
       delete attacker.consumedItem;
       delete attacker.unburden;
       announce(`${A} 사용한 도구를 되찾았다!`);
@@ -2625,19 +2658,12 @@ function runSpecialStatusMove(db, battle, attSideName, move, events, callOpts = 
       if (vsFoe()) return true;
       if (multitype(attacker) || multitype(defender) || (defender.ability === 'sticky-hold' && attacker.ability !== 'mold-breaker')) return fail();
       if (!attacker.heldItem && !defender.heldItem) return fail();
-      // Player items come back after the battle: keep the original for the party save.
-      const t = attacker.heldItem ?? null;
-      const got = defender.heldItem ?? null;
-      if (battle.kind !== 'wild' && battle.kind !== 'wildBoss') rememberItem(attacker, attSideName);
-      if (attSideName === 'player') attacker.heldItem = null;
-      takeItem(battle, attSideName, got);
+      // A wild Pokémon keeps what the player gives away; whatever else leaves the player comes back after the battle.
+      if (!isWildBattle(battle)) rememberItem(attacker, attSideName);
       rememberItem(defender, defSideName);
-      // Given away again what goes back to our team anyway: caught, the wild one keeps nothing of it.
-      const lent = defender.borrowed;
-      if (attSideName === 'player' && t && got !== lent?.item && (attacker.battleOrigItem === t || lent?.item === t)) {
-        defender.borrowed = { own: got ? null : lent?.own ?? null, item: t };
-      }
-      defender.heldItem = t;
+      const [mine, theirs] = [attacker, defender].map((m) => [m.heldItem ?? null, m.itemLent]);
+      holdItem(attacker, ...theirs);
+      holdItem(defender, ...mine);
       pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 서로의 도구를 바꿔치기했다!` });
       return true;
     }
@@ -3559,8 +3585,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
       if (activeItem(defender) === 'sticky-barb' && !attacker.heldItem && attacker.hp > 0 && !isDevPlayer(battle, attSideName)) {
         rememberItem(defender, defSideName);
         rememberItem(attacker, attSideName);
-        borrowItem(battle, attSideName, 'sticky-barb');
-        attacker.heldItem = 'sticky-barb';
+        holdItem(attacker, 'sticky-barb', defender.itemLent);
         loseItem(defender);
         pushEvent(events, battle, { type: 'text', side: attSideName, text: `${monLabel(attacker, attSideName)}에게 끈적끈적바늘이 옮겨붙었다!` });
       }
@@ -3618,8 +3643,8 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
     && !multitype(attacker) && attacker.ability !== 'sticky-hold' && !isDevPlayer(battle, attSideName)) {
     const stolen = attacker.heldItem;
     rememberItem(attacker, attSideName);
+    takeItem(battle, defSideName, stolen, attacker.itemLent);
     loseItem(attacker);
-    takeItem(battle, defSideName, stolen);
     pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} ${monLabel(attacker, attSideName)}에게서 ${withJosa(db?.items?.[stolen]?.nameKo || stolen, '을', '를')} 슬쩍했다!` });
   }
   if (sheer) move = { ...move, secondaries: [] };
@@ -3799,7 +3824,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
         loseItem(defender);
         pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} ${monLabel(defender, defSideName)}의 ${withJosa(itemKo, '을', '를')} 탁 쳐서 떨궜다!` });
       } else if (!attacker.heldItem && attacker.hp > 0) {
-        takeItem(battle, attSideName, defender.heldItem);
+        takeItem(battle, attSideName, defender.heldItem, defender.itemLent);
         loseItem(defender);
         pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} ${monLabel(defender, defSideName)}에게서 ${withJosa(itemKo, '을', '를')} 빼앗았다!` });
       }
@@ -4523,9 +4548,8 @@ function runEndOfTurn(db, battle, events) {
     const other = getActive(battle, oppSideName(sn));
     if (mon?.ability !== 'pickup' || mon.hp <= 0 || mon.heldItem ||
         other?.consumedTurn !== battle.turn || !other.consumedItem) continue;
-    if (other.battleOrigItem === other.consumedItem) borrowItem(battle, sn, other.consumedItem);
-    if (other.borrowed?.item === other.consumedItem) rememberItem(mon, sn);
-    mon.heldItem = other.consumedItem;
+    if (!isWildBattle(battle)) rememberItem(mon, sn);
+    holdItem(mon, other.consumedItem, other.consumedLent);
     delete other.consumedItem;
     pushEvent(events, battle, { type: 'text', side: sn,
       text: `${withJosa(monLabel(mon, sn), '이', '가')} ${withJosa(db.items?.[mon.heldItem]?.nameKo || '도구', '을', '를')} 주웠다!` });
@@ -4538,7 +4562,7 @@ function runEndOfTurn(db, battle, events) {
     const mon = getActive(battle, sn);
     if (mon?.ability !== 'harvest' || mon.hp <= 0 || mon.heldItem || !mon.consumedItem?.endsWith('-berry')) continue;
     if (effectiveWeather(battle) !== 'sun' && Math.random() < 0.5) continue;
-    mon.heldItem = mon.consumedItem;
+    holdItem(mon, mon.consumedItem, mon.consumedLent);
     delete mon.consumedItem;
     pushEvent(events, battle, { type: 'text', side: sn, text: `${withJosa(monLabel(mon, sn), '은', '는')} ${withJosa(db.items?.[mon.heldItem]?.nameKo || '나무열매', '을', '를')} 수확했다!` });
     checkHpBerry(battle, sn, events);
@@ -5174,8 +5198,8 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
   if (caught) {
     const caughtMon = clone(target);
     restoreTemporaryChanges(caughtMon);
-    if (caughtMon.borrowed && caughtMon.heldItem === caughtMon.borrowed.item) caughtMon.heldItem = caughtMon.borrowed.own;
-    delete caughtMon.borrowed;
+    if (caughtMon.itemLent) loseItem(caughtMon); // back to its owner
+    delete caughtMon.consumedLent;
     delete caughtMon.magicRoom;
     delete caughtMon.consumedItem;
     delete caughtMon.consumedTurn;
@@ -5450,6 +5474,7 @@ function finalizeResult(db, battle, events, outcome, turnCost, regionState) {
     }
     syncPlayerTeamToRegion(battle, regionState);
     if (outcome) {
+      keepTaken(battle, regionState);
       for (const slug of battle.loot || []) regionState.bag[slug] = (regionState.bag[slug] || 0) + 1;
       delete battle.loot;
       if (!battle.devMode && !battle.noGain && db.items?.honey && (outcome === 'win' || outcome === 'caught')) {
@@ -5618,6 +5643,7 @@ export function createBattle(db, opts = {}) {
     prizeMoney: 0,
     participants: [playerTeam[pActiveIdx].uid],
     escapeAttempts: 0,
+    loans: true,
     expGains: [],
   };
   if (kind === 'trainer' && enemyTrainer) {
@@ -5705,6 +5731,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
   }
   normalizeSideState(battle.playerSide);
   normalizeSideState(battle.enemySide);
+  readOldLoans(battle);
   releaseChoiceLocks(battle); // a move can be forgotten between two turns
   battle.turnState = { ...freshTurnState(), ask: opts.askSwitch === true, hold: !battle.askSwitch && !battle.forcedSwitch };
 

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { canEscapeOrSwitch, computeDamage, createBattle, estimateMoveDamage, hiddenPowerType, resolveMoveType, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
+import { canEscapeOrSwitch, computeDamage, createBattle, estimateMoveDamage, hiddenPowerType, itemAfterBattle, regiveItem, resolveMoveType, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { chooseSmartPlayerAction } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
@@ -750,13 +750,13 @@ test('난동·역린·꽃잎댄스·소란피기는 무효이거나 빗나가면
   expect([hit.p.volatile.lockedMove, hit.p.volatile.confusion > 0]).toEqual([null, true]);
 });
 
-test('야생이 가져간 내 도구는 잡아도 하나뿐이고, 야생이 처음 지닌 도구는 그대로 온다', () => {
+test('야생이 가져간 내 도구는 잡아도 하나뿐이고, 야생이 처음 지닌 도구는 하나도 사라지지 않는다', () => {
   /** What everybody holds, and the bag, after the wild one was caught. */
   const after = (f) => {
     f.rs.bag['master-ball'] = 1;
     expect(f.act({ type: 'ball', itemSlug: 'master-ball' }).outcome).toBe('caught');
     const held = f.rs.party.map((m) => m.heldItem);
-    for (const m of f.rs.party) expect(m).not.toHaveProperty('borrowed');
+    for (const m of f.rs.party) for (const mark of ['borrowed', 'itemLent', 'consumedLent', 'battleOrigItem']) expect(m).not.toHaveProperty(mark);
     const bag = Object.entries(f.rs.bag).filter(([slug, n]) => n > 0 && !slug.endsWith('-ball')).flatMap(([slug, n]) => Array(n).fill(slug));
     return [...held, ...bag];
   };
@@ -772,7 +772,8 @@ test('야생이 가져간 내 도구는 잡아도 하나뿐이고, 야생이 처
   const calm = (f) => { f.d.moves = make('143', ['splash']).moves; };
   const cases = {
     'Thief': [start(['splash'], ['thief']), [0], ['leftovers', null]],
-    'Trick for its own item': [start(['splash'], ['trick'], { theirs: 'oran-berry' }), [0], ['leftovers', 'oran-berry']],
+    // What it swapped to us is ours for good, as everything taken from a wild one: with our own back in the hand it goes to the bag.
+    'Trick for its own item': [start(['splash'], ['trick'], { theirs: 'oran-berry' }), [0], ['leftovers', null, 'oran-berry']],
     'Trick with empty hands': [start(['splash'], ['trick']), [0], ['leftovers', null]],
     'Pickpocket': [start(['tackle'], ['splash'], { foeAbility: 'pickpocket' }), [0], ['leftovers', null]],
     'Sticky Barb': [start(['splash'], ['tackle'], { mine: 'sticky-barb' }), [0], ['sticky-barb', null]],
@@ -1076,4 +1077,99 @@ test('강한 트레이너는 멸망의노래로 쓰러지기 바로 전에 교�
   plain.e.volatile.perish = 1;
   plain.move();
   expect([plain.e.activeIdx, plain.d.hp]).toEqual([1, 0]);
+});
+
+test('배틀 중에 메뉴로 지닌 도구를 바꿔도 도구는 늘지도 사라지지도 않는다', () => {
+  const total = (f) => {
+    const all = {};
+    const add = (slug, n = 1) => { if (slug && n > 0 && !slug.endsWith('-ball')) all[slug] = (all[slug] || 0) + n; };
+    f.rs.party.forEach((m) => add(m.heldItem));
+    Object.entries(f.rs.bag).forEach(([slug, n]) => add(slug, n));
+    return all;
+  };
+  /** The party menu: the item in the hand goes to the bag, the new one comes out of it, and the battle is told. */
+  const menu = (f, idx, slug) => {
+    const mon = f.rs.party[idx];
+    if (mon.heldItem) f.rs.bag[mon.heldItem] = (f.rs.bag[mon.heldItem] || 0) + 1;
+    if (slug) f.rs.bag[slug] -= 1;
+    mon.heldItem = slug;
+    sync(f);
+  };
+  /** What `afterRosterChange` does with every one of the team. */
+  const sync = (f) => f.p.team.forEach((copy) => regiveItem(f.b, copy, f.rs.party.find((m) => m.uid === copy.uid).heldItem ?? null));
+  const start = (moves, foe, theirs = null, opts = {}) => {
+    const f = fight(moves, foe, { bench: true, ...opts });
+    for (const m of [f.a, f.d]) m.hp = m.maxHp = 999;
+    f.a.heldItem = f.rs.party[0].heldItem = 'charcoal';
+    f.p.team[1].heldItem = f.rs.party[1].heldItem = null;
+    f.d.heldItem = theirs;
+    f.rs.bag = { nugget: 1, 'master-ball': 1 };
+    return f;
+  };
+  const caught = (f) => { expect(f.act({ type: 'ball', itemSlug: 'master-ball' }).outcome).toBe('caught'); return total(f); };
+  const calm = (f) => { f.d.moves = make('143', ['splash']).moves; };
+
+  // Stolen, then another item in its place: the old one is in the bag already, the thief brings no second one.
+  const taken = start(['splash'], ['thief']);
+  taken.move();
+  expect([taken.d.heldItem, itemAfterBattle(taken.a), taken.rs.party[0].heldItem]).toEqual(['charcoal', 'charcoal', 'charcoal']);
+  calm(taken);
+  menu(taken, 0, 'nugget');
+  expect(taken.a.heldItem).toBe('nugget');
+  expect(caught(taken)).toEqual({ charcoal: 1, nugget: 1 });
+
+  // The new one is stolen, too.
+  const twice = start(['splash'], ['trick'], 'leftovers');
+  twice.move();
+  calm(twice);
+  menu(twice, 0, 'nugget');
+  twice.d.moves = make('143', ['trick']).moves;
+  twice.move();
+  expect(caught(twice)).toEqual({ charcoal: 1, nugget: 1, leftovers: 1 });
+
+  // Another one of ours holds what it won back; it is given an item of its own, and one that only gets a new name keeps what it has.
+  const back = start(['splash'], ['thief']);
+  back.p.team[1].moves = make('390', ['thief']).moves;
+  back.move();
+  calm(back);
+  back.act({ type: 'switch', partyIdx: 1 });
+  back.move();
+  sync(back);
+  expect(back.p.team[1].heldItem).toBe('charcoal');
+  menu(back, 1, 'nugget');
+  expect(caught(back)).toEqual({ charcoal: 1, nugget: 1 });
+
+  // A trainer's item never stays with us, whatever the menu does.
+  const theirs = start(['thief', 'splash'], ['splash'], 'leftovers', { trainer: true });
+  theirs.a.heldItem = theirs.rs.party[0].heldItem = null;
+  theirs.move(0);
+  expect(theirs.a.heldItem).toBe('leftovers');
+  sync(theirs);
+  expect(theirs.rs.party[0].heldItem).toBeNull();
+  menu(theirs, 0, 'nugget');
+  theirs.d.hp = 1;
+  theirs.move(0);
+  expect([theirs.b.outcome, total(theirs)]).toEqual(['win', { nugget: 1 }]);
+});
+
+test('도구의 주인을 적기 전에 저장한 배틀도 이어서 하면 도구가 하나씩 돌아온다', () => {
+  const f = fight(['splash'], ['splash']);
+  // Trick, as the game wrote it down until release 469.
+  Object.assign(f.a, { heldItem: 'oran-berry', battleOrigItem: 'leftovers' });
+  Object.assign(f.d, { heldItem: 'leftovers', borrowed: { own: null, item: 'leftovers' } });
+  delete f.b.loans;
+  f.rs.bag = { 'master-ball': 1 };
+  expect(f.act({ type: 'ball', itemSlug: 'master-ball' }).outcome).toBe('caught');
+  expect([f.rs.party.map((m) => m.heldItem), f.rs.bag['oran-berry'], f.rs.party[1].borrowed]).toEqual([['leftovers', null], 1, undefined]);
+});
+
+test('트레이너의 열매를 주워도 배틀이 끝나면 내 것이 되지 않는다', () => {
+  const f = fight(['tackle', 'splash'], ['splash'], { trainer: true });
+  f.a.ability = 'pickup';
+  Object.assign(f.d, { heldItem: 'sitrus-berry', hp: Math.floor(f.d.maxHp / 2) + 1 });
+  f.move(0);
+  expect(f.a.heldItem).toBe('sitrus-berry');
+  f.d.hp = 1;
+  f.move(0);
+  expect([f.b.outcome, f.rs.party[0].heldItem, f.rs.bag['sitrus-berry'] ?? 0]).toEqual(['win', null, 0]);
 });
