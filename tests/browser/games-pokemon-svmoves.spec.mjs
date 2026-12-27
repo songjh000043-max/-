@@ -714,6 +714,8 @@ test('신비의부적은 독압정도 막고, 대타출동 뒤의 포켓몬은 �
   f.p.volatile.substituteHp = 0;
   f.move(0);
   expect(f.p.stages.eva).toBe(-1);
+});
+
 test('날뛰던 기술은 마지막 턴이면 막혀도 혼란에 빠지고, 그 전에 빗나가면 혼란 없이 끝난다', () => {
   const second = (left, foe, setup = () => {}) => {
     const f = fight(['outrage', 'splash'], [foe]);
