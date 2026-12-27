@@ -59,8 +59,8 @@ test('랜덤 순서 keeps deck neighbours apart but stays a fair random order (2
  let a=0,b=0;const first=new Array(n).fill(0),slot=new Array(n).fill(0);
  for(let t=0;t<T;t++){const o=M.spreadShuffle(ids,pos);assert.deepEqual([...o].sort(),[...ids].sort());a+=near(o);b+=near(plain(ids));first[pos(o[0])]++;slot[o.indexOf('c17')]++}
  assert.ok(a/T<0.3&&b/T>3,'neighbours side by side: spread '+(a/T).toFixed(2)+' vs plain '+(b/T).toFixed(2));
- // every card can come first / the middle card can land anywhere, roughly evenly (expected 57 each)
- assert.ok(Math.min(...first)>20&&Math.max(...first)<110,'first: '+first);assert.ok(Math.min(...slot)>20&&Math.max(...slot)<110,'slot: '+slot);
+ // every card can come first / the middle card can land anywhere, roughly evenly (57 each; the first and last card of the deck 37, counted over 300,000 orders). Above 20 failed by chance once in 335 runs
+ assert.ok(Math.min(...first)>10&&Math.max(...first)<110,'first: '+first);assert.ok(Math.min(...slot)>20&&Math.max(...slot)<110,'slot: '+slot);
  assert.deepEqual(M.spreadShuffle(['x','y'],pos).sort(),['x','y']);
 });
 test('랜덤 순서 keeps cards of the same answer, photo page or topic apart (2026-12-27 "정답이 같거나 주제가 비슷한 것들은 근처에서 안 나오게")',()=>{
