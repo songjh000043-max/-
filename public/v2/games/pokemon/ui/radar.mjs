@@ -16,6 +16,7 @@ const STYLE_ID = 'pk-radar-style';
 const R = '.game-host[data-game="pokemon"]';
 const TILE = 16;
 const MID = (RADAR_SIZE - 1) / 2;
+const REACH = 24; // how far from its middle a press still means a patch
 const REST_MS = 1100;
 /** Platinum's own frames of a soft, a hard and a shining patch: `[picture on the sheet, ms]`. */
 const SHAKES = {
@@ -56,6 +57,7 @@ ${R} .pk-radar-field.is-night::after { content: ""; position: absolute; inset: 0
 ${R} .pk-radar-patch { position: absolute; left: calc(var(--s) * var(--x) * ${TILE}px); top: calc(var(--s) * var(--y) * ${TILE}px); z-index: 2; padding: 0; border: 0; border-radius: 0; background-color: transparent; background-image: url("${assetUrl('ui/radar/patches.png')}"); background-size: calc(var(--s) * ${TILE * 11}px) auto; background-position-y: 0; box-shadow: none; cursor: pointer; }
 ${R} .pk-radar-patch::before { content: ""; position: absolute; inset: -6px; }
 ${R} .pk-radar-patch:hover, ${R} .pk-radar-patch:focus-visible { outline: 2px solid #f8f8f8; outline-offset: 0; }
+@media (max-height: 600px) { ${R} .pk-radar-patch::before { inset: -8px; } }
 ${R} .pk-radar-hero { position: absolute; left: calc(var(--s) * (var(--x) * ${TILE}px - 8px)); top: calc(var(--s) * (var(--y) * ${TILE}px - 14px)); z-index: 3; width: calc(var(--s) * 32px); height: calc(var(--s) * 32px); background: url("${assetUrl('ui/radar/walk_male.png')}") calc(var(--s) * var(--f) * -32px) 0 / calc(var(--s) * 512px) auto; pointer-events: none; image-rendering: pixelated; }
 ${R} .pk-radar-hero.is-female { background-image: url("${assetUrl('ui/radar/walk_female.png')}"); }
 ${R} .pk-radar-feet { position: absolute; left: calc(var(--s) * 8px); top: calc(var(--s) * 14px); clip-path: inset(62% 0 0 0); }
@@ -74,11 +76,28 @@ ${R} .pk-stage:has(> .pk-radar-tag) > .pk-weather-pill:not(.pk-radar-tag) { top:
 @media (max-height: 600px) { ${R} .pk-radar { --s: 1.5; } }
 ${R} .pk-radar-again { position: relative; overflow: hidden; width: 100%; }
 ${R} .pk-radar-again i { position: absolute; left: 0; bottom: 0; width: 100%; height: 4px; background: #f8d030; transform: scaleX(0); transform-origin: 0 50%; }
-${R} .pk-radar-again.is-charging i { animation: pk-radar-charge ${RADAR_CHARGE_MS}ms linear forwards; }
-@keyframes pk-radar-charge { to { transform: scaleX(1); } }
 ${shakeCss()}
 @media (prefers-reduced-motion: reduce) { ${R} .pk-radar-patch { animation-duration: 6s; } }
 `;
+
+/** The one of `nodes` whose middle is nearest to a press, null when none is within `reach` pixels. */
+export function nearestTo(nodes, { clientX, clientY }, reach) {
+  let near = null;
+  let best = reach;
+  for (const node of nodes) {
+    const r = node.getBoundingClientRect();
+    const far = Math.hypot(r.left + r.width / 2 - clientX, r.top + r.height / 2 - clientY);
+    if (far <= best) [near, best] = [node, far];
+  }
+  return near;
+}
+
+/** Fills the bar of a battery that is full in `left` of `total` ms. An animation of its own goes on while the game is off the page, where one of the style would start anew. */
+export function fillBar(bar, total, left) {
+  const run = bar.animate?.([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: total, fill: 'forwards' }) || null;
+  if (run) run.currentTime = total - left;
+  return run;
+}
 
 export function createRadarFeature(ctx) {
   const { db } = ctx;
@@ -86,6 +105,7 @@ export function createRadarFeature(ctx) {
   let lost = null; // the chain the last battle ended, for the radar window
   let lostAway = null; // the same after a loss: told at the Pokémon Center
   let timer = null;
+  let filling = null; // the animation of the bar
 
   const nameKo = (key) => db.pokedex.species[key]?.nameKo || '포켓몬';
 
@@ -145,6 +165,15 @@ export function createRadarFeature(ctx) {
     const hero = el('div', { className: `pk-radar-hero ${getPlayerGender(rs) === 'female' ? 'is-female' : ''}`.trim(), 'aria-hidden': 'true' }, [el('div', { className: 'pk-radar-feet' })]);
     const field = el('div', { className: `pk-radar-field ${isNight() ? 'is-night' : ''}`.trim(), role: 'group', 'aria-label': `${spot.nameKo} 풀숲` });
     field.style.setProperty('--look', look);
+    // Patches side by side reach over each other: a press goes to the nearest one. Keys (`detail` 0) press the button they are on.
+    field.addEventListener('click', (ev) => {
+      if (!(ev.detail > 0) || box.classList.contains('is-off')) return;
+      const near = nearestTo(field.querySelectorAll('.pk-radar-patch'), ev, REACH);
+      if (near?.contains(ev.target)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      near?.click();
+    }, true);
     const at = (node, x, y) => { node.style.setProperty('--x', x); node.style.setProperty('--y', y); };
     const tiles = Array.from({ length: RADAR_SIZE }, (_, y) => {
       const row = el('div', { className: 'pk-radar-row', 'aria-hidden': 'true' }, Array.from({ length: RADAR_SIZE }, () => el('i', { className: 'pk-radar-tile' })));
@@ -180,12 +209,10 @@ export function createRadarFeature(ctx) {
       clearTimeout(timer);
       const left = Math.max(0, chargedAt - Date.now());
       again.disabled = left > 0;
-      again.classList.toggle('is-charging', left > 0);
+      filling?.cancel();
+      filling = left > 0 ? fillBar(again.lastChild, RADAR_CHARGE_MS, left) : null;
       again.firstChild.textContent = left > 0 ? '배터리 충전 중' : '다시 찾기';
-      if (left > 0) {
-        again.lastChild.style.animationDelay = `${left - RADAR_CHARGE_MS}ms`;
-        timer = setTimeout(() => { if (isOpen(again)) charge(); }, left + 20);
-      }
+      if (left > 0) timer = setTimeout(() => { if (isOpen(again)) charge(); }, left + 20);
     }
 
     function search() {

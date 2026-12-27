@@ -327,6 +327,29 @@ test.describe('퍼즐 창', () => {
     await expect(page.locator('.pk-puzzle-open')).toHaveCount(0);
   });
 
+  test('바위는 조금 빗나가게 눌러도 가장 가까운 것이 골라지고, 먼 바닥은 아무것도 고르지 않는다', async ({ page }) => {
+    await open(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await at(page, STAGE.tanoby_key);
+    await show(page);
+    const board = page.locator('.pk-dp-rocks');
+    await board.scrollIntoViewIfNeeded();
+    // A spot of the floor beside a boulder, and one that is far from all of them.
+    const spots = await board.evaluate((root) => {
+      const rocks = [...root.querySelectorAll('[data-pk-rock]')].map((n) => { const r = n.getBoundingClientRect(); return { no: n.dataset.pkRock, x: r.left + r.width / 2, y: r.top + r.height / 2, half: r.width / 2 }; });
+      const far = (p) => Math.min(...rocks.map((r) => Math.hypot(r.x - p.x, r.y - p.y)));
+      const floor = (p) => document.elementFromPoint(p.x, p.y)?.matches('.pk-dp-tile:not(.is-rock)');
+      const beside = rocks.flatMap((r) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ no: r.no, x: r.x + dx * (r.half + 3), y: r.y + dy * (r.half + 3) }))).find(floor);
+      const away = [...root.querySelectorAll('.pk-dp-tile:not(.is-rock)')].map((n) => { const r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }).find((p) => far(p) > 30 && floor(p));
+      return { beside, away };
+    });
+    const picked = page.locator('[data-pk-rock][aria-pressed="true"]');
+    await page.mouse.click(spots.away.x, spots.away.y);
+    await expect(picked).toHaveCount(0);
+    await page.mouse.click(spots.beside.x, spots.beside.y);
+    await expect(picked).toHaveAttribute('data-pk-rock', spots.beside.no);
+  });
+
   test('건너뛰기는 묻고 나서 3 P. 모자라면 단추가 꺼지고 이유를 말한다', async ({ page }) => {
     await open(page, { points: 4 });
     await at(page, STAGE.hideout_spin);
