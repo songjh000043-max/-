@@ -3805,9 +3805,9 @@ html,body{overscroll-behavior-y:none}
 .toolbar.timer-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 12px}
 .timer-toolbar .fav-sort button{min-height:30px;padding-block:4px}
 .timer-summary{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px 26px;margin:0 0 14px;padding:14px 18px}
-.timer-goal{display:flex;align-items:center;gap:8px;white-space:nowrap}
-.tg-label{display:inline-flex;align-items:center;gap:6px;margin-right:4px;font-size:13px;font-weight:700;color:var(--muted)}
-.tg-label svg{width:16px;height:16px}
+.timer-goal{display:flex;flex-wrap:wrap;align-items:center;gap:10px 8px;white-space:nowrap}
+.tg-mode{margin-right:6px}
+.tg-field.tg-until input{width:auto;min-width:132px;text-align:left;appearance:auto}
 .tg-field{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:14px;font-weight:600;color:var(--ink)}
 .tg-field input{width:62px;height:40px;min-height:40px;margin:0;padding:0 10px;text-align:right;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield}
 .tg-field input::-webkit-outer-spin-button,.tg-field input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
@@ -3844,6 +3844,7 @@ html,body{overscroll-behavior-y:none}
  .timer-summary{grid-template-columns:minmax(0,1fr);gap:12px;padding:13px}
  .timer-figures{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 0}
  .tf-cell:nth-child(odd){padding-left:0;border-left:0}
+ .tg-mode{margin-right:0}
  .tg-field input{height:44px;min-height:44px}
  /* phone: [n 이름 n/N] / [시간 · 진행 바 · ✓ 三] */
  .deckgrid.library-list.timer-list .decktile{grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-areas:"intro intro intro" "time progress side"!important}
@@ -3899,6 +3900,10 @@ html,body{overscroll-behavior-y:none}
 .study-timer.waiting .st-time{opacity:.55}
 .study-timer.is-paused{background:var(--surface);border-style:dashed}
 .study-timer.is-paused .st-time{opacity:.5}
+/* 목표 시각: until then goes on while the deck's time waits, so only the deck's part fades */
+.study-timer.is-clock:is(.waiting,.is-paused) .st-time{opacity:1}
+.study-timer.is-clock:is(.waiting,.is-paused) .st-deck{opacity:.5}
+.study-timer .st-time>.st-all:only-child{padding-left:2px;border-left:0}
 .study-timer.is-paused .st-pause svg{color:var(--ink)}
 .summary-acts>.timer-next{gap:6px}
 .summary-acts>.timer-next .tn-word{flex:none}

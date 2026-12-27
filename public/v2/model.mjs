@@ -674,6 +674,8 @@ export function mergePoints(a,b){if(!(a&&typeof a==='object')&&!(b&&typeof b==='
 // Like 학습 포인트 the base is not looked at, so merging twice or in any order gives the same thing and no second is lost or counted twice:
 //  · a time is one number per device, and only that device raises it → the larger one wins (ms of a row, log of a day)
 //  · a row's times belong to a round r (초기화 starts a new one): the later round wins whole, the same round goes device by device
+//  · 목표 시각 (2026-12-28): until:[at,t,{<deck id>:[r,ms]}], there only once it was used. at = the moment aimed at, 0 = back to 목표 시간, 1 = 목표 시각 chosen with no time in it yet;
+//    the last part is what each row had when it was set, so a deck's share counts from then on. Whichever was set last wins whole.
 //  · 담기/빼기 (on,t), ✓ (done,dt), 목표 시간 (goal) and the order of the rows: whichever was set last. log.e: 기록 지우기 starts a new book.
 export const TIMER_LOG_DAYS=400,TIMER_ITEM_MAX=300,TIMER_OFF_MAX=1000,TIMER_DAY_DECKS=400;
 const tInt=n=>{n=Math.floor(Number(n));return n>0?Math.min(n,8.64e15):0} /* 8.64e15: the last ms a Date can hold — a time can always be followed by a later one */,tObj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:null;
@@ -684,15 +686,17 @@ export const timerDay=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');ret
 // rows on the list past TIMER_ITEM_MAX, and — counted apart, so a full list never pushes them out (2026-12-23 review: cleared rows came back) — taken-off rows past TIMER_OFF_MAX.
 export function timerDoc(v,now=Date.now()){v=tObj(v);if(!v)return null;const out={v:1,goal:[0,0],order:[0,[]],items:{},log:{e:0,d:{}}};
  if(Array.isArray(v.goal))out.goal=[Math.min(tInt(v.goal[0]),86400000),tInt(v.goal[1])];
+ if(Array.isArray(v.until)&&tInt(v.until[1])){const was={};for(const [id,b] of Object.entries(tObj(v.until[2])||{}).sort((a,b)=>a[0]<b[0]?-1:1).slice(0,TIMER_ITEM_MAX))if(id&&Array.isArray(b)&&tInt(b[1]))was[id]=[tInt(b[0]),tInt(b[1])];out.until=[tInt(v.until[0]),tInt(v.until[1]),was]}
  if(Array.isArray(v.order)&&Array.isArray(v.order[1]))out.order=[tInt(v.order[0]),[...new Set(v.order[1].filter(x=>typeof x==='string'&&x))].slice(0,TIMER_ITEM_MAX)];
  const rows=[];for(const [id,x] of Object.entries(tObj(v.items)||{})){if(!id||!tObj(x))continue;rows.push([id,{on:!!x.on,t:tInt(x.t),done:!!x.done,dt:tInt(x.dt),r:tInt(x.r),ms:tSlots(x.ms)}])}
  rows.sort((a,b)=>b[1].t-a[1].t||(a[0]<b[0]?-1:1));for(const [id,x] of [...rows.filter(r=>r[1].on).slice(0,TIMER_ITEM_MAX),...rows.filter(r=>!r[1].on).slice(0,TIMER_OFF_MAX)])out.items[id]=x;
  const lg=tObj(v.log),first=timerDay(now-TIMER_LOG_DAYS*86400000),lastDay=timerDay(now+2*86400000);out.log.e=tInt(lg?.e);
  for(const [day,decks] of Object.entries(tObj(lg?.d)||{})){if(!/^\d{4}-\d\d-\d\d$/.test(day)||day<first||day>lastDay||!tObj(decks))continue;const o={};for(const id of Object.keys(decks).sort().slice(0,TIMER_DAY_DECKS)){const c=tSlots(decks[id]);if(id&&Object.keys(c).length)o[id]=c}if(Object.keys(o).length)out.log.d[day]=o}
- const empty=!out.goal[1]&&!out.order[0]&&!rows.length&&!out.log.e&&!Object.keys(out.log.d).length;return empty?null:out}
+ const empty=!out.goal[1]&&!out.until&&!out.order[0]&&!rows.length&&!out.log.e&&!Object.keys(out.log.d).length;return empty?null:out}
 const tLater=(a,b)=>a[0]!==b[0]?(a[0]>b[0]?a:b):JSON.stringify(a)>=JSON.stringify(b)?a:b; // [t,…] pairs: the later one, and the same one on every device when the times are equal
 export function mergeTimer(a,b,now=Date.now()){const A=timerDoc(a,now),B=timerDoc(b,now);if(!A||!B)return A||B;
  const g=tLater([A.goal[1],A.goal[0]],[B.goal[1],B.goal[0]]),out={v:1,goal:[g[1],g[0]],order:tLater(A.order,B.order),items:{},log:{e:Math.max(A.log.e,B.log.e),d:{}}};
+ if(A.until||B.until){const u=tLater(...[A.until,B.until].map(x=>x?[x[1],x[0],x[2]]:[0,0,{}]));out.until=[u[1],u[0],u[2]]}
  for(const id of new Set([...Object.keys(A.items),...Object.keys(B.items)])){const x=A.items[id],y=B.items[id];if(!x||!y){out.items[id]=x||y;continue}
   const on=tLater([x.t,x.on],[y.t,y.on]),dn=tLater([x.dt,x.done],[y.dt,y.done]);out.items[id]={on:on[1],t:on[0],done:dn[1],dt:dn[0],r:Math.max(x.r,y.r),ms:x.r===y.r?tMax(x.ms,y.ms):x.r>y.r?x.ms:y.ms}}
  for(const L of [A.log,B.log]){if(L.e!==out.log.e)continue;for(const [day,decks] of Object.entries(L.d)){const o=out.log.d[day]||(out.log.d[day]={});for(const [id,sl] of Object.entries(decks))o[id]=tMax(o[id]||{},sl)}}
