@@ -2173,7 +2173,7 @@ test('둘러보기 (? button): a practice library in memory — keys it does not
  const before=await saved();
  await expect(page.locator('#tour')).toHaveCount(0); // never starts by itself under automated tests
  await page.locator('#guide').click();await expect(page.locator('#tour .tour-glass')).toBeVisible();await expect(page.locator('#tour .tour-card h2')).toBeVisible();
- await expect(page.locator('#tour .tour-card h2')).toHaveText('Flash');await page.locator('#tour [data-tour="start"]').click(); // first what the app is, then the keys
+ await expect(page.locator('#tour .tour-card h2').locator('.flash-word')).toHaveAttribute('aria-label','Flash');await page.locator('#tour [data-tour="start"]').click(); // first what the app is, then the keys
  await expect(page.locator('#tour .tour-card.keys')).toBeVisible();await page.keyboard.press('Backspace');await expect(page.locator('#tour .tour-card.intro')).toBeVisible();await page.locator('#tour [data-tour="start"]').click();
  await expect(page.locator('#tour .tour-card.keys')).toBeVisible();await page.keyboard.press('KeyR');await expect(page.locator('#tour .tour-card.keys')).toBeVisible();await page.keyboard.press('KeyW'); // the key it asks for starts the tour, no other does
  await expect(page.locator('.active-study')).toBeVisible();await expect(page.locator('.study-deck-name')).toHaveText('포켓몬 첫걸음');
