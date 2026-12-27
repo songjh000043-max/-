@@ -974,6 +974,7 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .jump-count{margin:0 4px;font-size:12px;color:var(--muted)}
 .jump-list{list-style:none;margin:0;padding:0 2px 0 0;overflow:auto;overscroll-behavior:contain;flex:1;display:grid;gap:3px;align-content:start;scrollbar-width:thin}
 .jump-list li[hidden]{display:none}
+.jump-list>li{content-visibility:auto;contain-intrinsic-size:auto 58px;overflow-clip-margin:4px} /* 300 cards: only the rows in view are laid out (2026-12-28 '렉') */
 .jump-item{display:grid;grid-template-columns:2em 44px minmax(0,1fr) 9px;align-items:center;gap:9px;width:100%;min-height:58px!important;padding:6px 8px;text-align:left;border-radius:14px;border:1.5px solid transparent;background:transparent;box-shadow:none;color:var(--ink);font-weight:500}
 @media(hover:hover){.jump-item:hover{background:var(--sub)}}
 .jump-item.current{border-color:var(--sky);background:var(--sky-soft)}
