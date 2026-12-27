@@ -299,7 +299,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
       }, [
         el('span', { className: 'pk-dexx-no', text: numberOf(key) }),
         rowName(key),
-        isSeen ? makeImg(sp.sprites?.box || `pokemon/box/${key}.png`, '', { size: 32, pixel: true, cls: 'pk-dexx-icon' }) : null,
+        isSeen ? makeImg(sp.sprites?.box || `pokemon/box/${key}.png`, '', { size: 32, pixel: true, cls: 'pk-dexx-icon', lazy: true }) : null,
         isCaught ? el('span', { className: 'pk-ball-mark pk-px', title: '잡은 포켓몬', role: 'img', 'aria-label': '잡은 포켓몬' }) : null,
         on ? cursorEl : null,
       ]);

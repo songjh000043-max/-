@@ -72,6 +72,16 @@ const NOT_HERE = {
   black_belt_willie: '우리 태권왕 고수(black_belt_kosu)와 같은 사람', psychic_desiree: '우리 초능력자 하미(psychic_hami)와 같은 사람',
 };
 
+test('트레이너의 포켓몬은 배우는 공격 기술이 있으면 하나는 알고 있다', () => {
+  const attacks = (slug) => db.moves[slug].category !== 'status' && db.moves[slug].power > 0;
+  const team = (party) => createBattle(db, { kind: 'trainer', enemyTrainer: { id: 'x', nameKo: '누군가', party }, regionState: { party: [createMon(db, '387', 20)] } }).enemySide.team;
+  const [roserade, vileplume, abra] = team([{ key: '407', level: 54 }, { key: '45', level: 53 }, { key: '63', level: 10 }]);
+  for (const mon of [roserade, vileplume]) expect([mon.moves.length, mon.moves.filter((m) => attacks(m.slug)).length]).toEqual([4, 1]);
+  expect(abra.moves.some((m) => attacks(m.slug))).toBe(false);
+  // What the source game wrote down stays.
+  expect(team([{ key: '407', level: 54, moves: ['toxic', 'synthesis'] }])[0].moves.map((m) => m.slug)).toEqual(['toxic', 'synthesis']);
+});
+
 test('원작 전수 대조: 빠진 사람이 없고, 팀이 원작과 같다', () => {
   const here = {};
   const walk = (o) => {

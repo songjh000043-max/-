@@ -33,7 +33,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=484;
+export const RELEASE=485;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 // The home list's own tiles. 최근 학습 shows one of them a second time (data-recent, library-ui.mjs recentStudy): that row is left out of the order, the
@@ -556,6 +556,7 @@ const seatHooks={bootBox:()=>bootNode||main.querySelector('.boot-state'),seatAsk
  seatWait(){if(ctx.ready)seatBar('wait','연결을 기다리는 중','연결되면 여기서 이어서 해요')},
  seatDone(){seatAsk(null);const k=$('#seatBar')?.dataset.kind;if(k&&k!=='on')seatBar('')},
  // what was studied while out is gone; the page is what the other device left, at the place it left
+ takeNote:(k,s)=>takeBootNote(k,s),
  holding:()=>answersWaiting()||unsaved>0||mutating>0,
  async seatOn(s,opened){cancelAuto();for(let n=0;n<4;n++){await settleSaves().catch(()=>{});await writeQueue.catch(()=>{});if(!answersWaiting()&&!mutating)break} /* the last offline answer ends in memory too, before anything is kept again */
   forgetWaiting();const se=ctx.session,study=ctx.route==='study';ctx.out=null;opened?.();s=M.normalizeLibrary(s);if(ctx.sandbox){ctx.sandbox.state=s;seatBar('on','온라인','지금부터 푼 건 여기에 저장돼요');return}

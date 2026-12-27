@@ -3338,7 +3338,7 @@ test('문제당 시간 제한, 시험 모드: the next question comes by itself,
 // ── 두 기기 (2026-12-27): signed-in devices on a make-believe server (dev/harness/fake-cloud.mjs) ──
 const twoDevices=async(browser,o={})=>{const {fake,library}=await import('../../dev/harness/fake-cloud.mjs');const F=await fake({browser,rtt:30,...o});await F.put(()=>library({cards:80,decks:4,events:120,long:8,...o.lib}));
  F.bar=(d,k)=>d.p.waitForFunction(k=>(document.querySelector('#seatBar')?.dataset.kind||'')===k,k);F.pick=(d,w)=>d.p.click('#seatAsk[open] [data-seat='+w+']');F.card=d=>d.p.evaluate(()=>document.querySelector('.active-study .question').textContent.match(/문제 \d+/)[0]);
- F.leave=async d=>{await d.hide(true);await d.p.evaluate(()=>dispatchEvent(new PageTransitionEvent('pagehide')));await d.p.waitForTimeout(700);d.on=false};return F};
+ F.leave=async d=>{await d.hide(true);await d.p.evaluate(()=>dispatchEvent(new PageTransitionEvent('pagehide')));await expect.poll(()=>Object.keys(F.docs.get('users/u1/live/seat').gone||{}).length).toBeGreaterThan(0);await d.p.waitForTimeout(500);d.on=false};return F};
 test('한 번에 한 기기: both screens ask, the first answer counts; offline study is not kept, and when the online device leaves the other goes on at its place (2026-12-27)',async({browser})=>{
  const {start,answer}=await import('../../dev/harness/fake-cloud.mjs'),F=await twoDevices(browser);try{const pc=await F.dev('pc');await pc.open();await pc.synced();expect(await pc.p.locator('#seatAsk').count()).toBe(0);
   const ph=await F.dev('ph',{phone:true});await ph.open();await ph.p.waitForSelector('#seatAsk[open]');await F.pick(pc,'here');await F.bar(ph,'out');expect(await pc.p.locator('#seatAsk').count()+await ph.p.locator('#seatAsk').count()).toBe(0);

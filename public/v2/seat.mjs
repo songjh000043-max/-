@@ -39,10 +39,10 @@ export function makeSeat({store,me,was='',phone=false,hidden=()=>document.hidden
  const mine=()=>doc?.holder?.id===me.id;
  const ask=o=>{if((asked?.id||'')===(o?.id||''))return;asked=o?named(o):null;on.ask?.(asked)};
  const done=()=>{if(first){first(state);first=null}};
- async function change(fn){if(closed)return null;try{const d=await store.tx(x=>fn(clean(x)));if(d)take(d);return doc}catch(e){log('seat',e?.code||e?.message||e);if(state==='new'||state==='join')lost();return null}}
+ async function change(fn){if(closed)return null;try{const d=await store.tx(x=>fn(clean(x)));if(d)take(d);return doc}catch(e){log('seat',e?.code||e?.message||e);if(state==='new'||state==='join'||state==='ask'&&!mine())lost();else if(mine()&&asked)ask(null); /* no line: a question that cannot be answered must not shut the screen; it comes back with the document */return null}}
  // no answer from the server about the seat: work as before (everything is saved here and merged), and try again when the page is looked at next
  // (a device that is out stays out, and asks again by itself)
- function lost(){ask(null);off('knock');if(isOut){state='out';after('retry',W.HAND/3,()=>{if(state==='out'&&!hidden())arriveNow()});return}state='off';done()}
+ function lost(){ask(null);off('knock');if(isOut){state='out';after('retry',W.HAND/3,()=>{if(state==='out'&&!hidden())arriveNow()});return}state='off';after('retry',W.DEAD*.6,()=>{if(state==='off'&&!hidden()){state='join';arriveNow()}});done()}
  function sit(){const from=state;for(const k of ['knock','hand','dead','goneT','retry'])off(k);ask(null);if(state==='on')return;state='on';isOut=false;on.seat?.(from);done()}
  function out(){if(state==='out')return;const o=named(doc.holder);for(const k of ['knock','hand','retry'])off(k);ask(null);state='out';isOut=true;on.out?.(o);done()}
  const takeOver=(why,still=()=>true)=>change(d=>d.holder?.id===me.id||!still(d)?null:claim(d,me)).then(()=>{if(mine()){log('seat taken:',why);return}if(!closed&&doc&&still(doc)&&['taking','out','ask','join'].includes(state))after('retry',W.HAND/3,()=>{if(!mine()&&still(doc)&&!hidden())takeOver(why,still)})}); // the line was down: again in a moment
@@ -50,7 +50,7 @@ export function makeSeat({store,me,was='',phone=false,hidden=()=>document.hidden
   // someone lives as long as their number moves (counted by this device's own clock: two clocks may differ)
   for(const [k,v] of [[d.holder?.id,'h'+d.beat],...Object.entries(d.guests).map(([k,g])=>[k,'g'+g.at])])if(k&&heard[k]?.v!==v)heard[k]={v,t:now};
   if(mine())seated();else if(d.guests[me.id])guest(before);else if(state!=='new'&&state!=='join'&&state!=='off'){ // the seat was taken while this one looked gone
-   if(hidden())state='idle';else arriveNow()}}
+   on.idle?.(named(d.holder));isOut=true;state='idle';if(!hidden())arriveNow()}}
  function seated(){
   if(giving)return;if(doc.hand&&doc.hand!==me.id&&doc.guests[doc.hand]){giveUp(doc.guests[doc.hand],doc.hand);return}
   if(state!=='on')sit();const g=others(doc),q=g.find(x=>x.ask);
@@ -76,13 +76,13 @@ export function makeSeat({store,me,was='',phone=false,hidden=()=>document.hidden
   const from=state;if(from!=='out'&&from!=='on'&&from!=='taking')state='join';const told=await change(d=>arrive(d,me,was)||d);if(!told&&state==='out'&&!closed){lost();return}
   if(state==='join'&&doc&&doc.guests[me.id]?.ask&&!doc.guests[me.id].seen)waitKnock()}
  // the page goes out of sight. A phone may never run again after this moment, so it says so at once; on a computer another window for a while is nothing
- const away=ms=>{noted=true;return store.patch({['gone.'+me.id]:{wait:ms}},{last:true}).catch(()=>{})};
- return{get state(){return state},get doc(){return doc},ready,get asked(){return asked},
+ const away=(ms,n=0)=>{noted=true;return store.patch({['gone.'+me.id]:{wait:ms}},{last:true}).catch(()=>{if(n<4&&!closed&&noted&&hidden())setTimeout(()=>{if(!closed&&noted&&hidden())away(ms,n+1)},400<<n)})}; // a note that did not arrive leaves the other device waiting: sent again
+ return{get state(){return state},get isOut(){return isOut},get doc(){return doc},ready,get asked(){return asked},
   start(){stop=store.watch(d=>{if(!closed&&d&&state!=='new')take(d)});return arriveNow()},
   // both screens carry the same two buttons
   here(){if(state==='ask'&&!mine())return change(d=>d.guests[me.id]?.ask?give(d,me.id):null);if(mine()&&asked){const g=asked.id;ask(null);return change(d=>d.guests[g]?.ask&&!d.hand?settle(d,g):null)}},
   there(){if(state==='ask'&&!mine())return change(d=>d.hand?null:settle(d,me.id));if(mine()&&asked){const g=asked.id;return change(d=>d.guests[g]?.ask?give(d,g):null)}},
-  claim(){if(!isOut||mine()||state==='taking')return;return change(d=>d.guests[me.id]?holderGone(d)?claim(d,me):give(d,me.id):claim(d,me))}, // '이 기기에서 저장' on the device that is out
+  claim(){if(!isOut||mine()||state==='taking')return;return change(d=>holderGone(d)?claim(d,me):give(d.guests[me.id]?d:knock(d,me),me.id))}, // '이 기기에서 저장' on the device that is out
   hide(closing=false){if(closed||state==='off'||!doc)return;if(closing){away(W.CLOSE);return}if(phone)away(W.HIDE_PHONE);else after('hide',W.HIDE_PC,()=>{if(hidden())away(0)});if(mine()){const q=others(doc).find(x=>x.ask);if(q)seated()}},
   show(){off('hide');if(closed)return;if(state==='off'){state='join';arriveNow();return}if(state==='new'||state==='leaving'||state==='taking')return;
    if(noted||state==='idle'){noted=false;arriveNow()}else if(doc&&!mine()&&doc.guests[me.id])guest(doc)},
