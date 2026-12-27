@@ -148,6 +148,8 @@ test('열매를 따면 가방에 들어가고 흙이 비며, 가방이 가득하
   expect(B.plant(db, rs, [6, 7, 8, 9], 'bluk-berry', at(0))).toBe(2); // only two in the Bag
   expect(rs.bag['bluk-berry']).toBeUndefined();
   expect(B.plant(db, rs, [9], 'potion', at(0))).toBe(0);
+  rs.bag['red-apricorn'] = 1; // shares the pocket, but it is no berry
+  expect([B.plant(db, rs, [9], 'red-apricorn', at(0)), rs.bag['red-apricorn']]).toEqual([0, 1]);
   expect(B.plant(db, rs, [9], 'starf-berry', at(0))).toBe(0);
 });
 

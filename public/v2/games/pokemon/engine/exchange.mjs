@@ -87,13 +87,19 @@ function evoItemsOf(db) {
 export const goodsOf = (db, row) => (row.slug ? [row.slug] : row.any === 'evoItem' ? evoItemsOf(db)
   : Object.values(db.items).filter((item) => item[row.any]).map((item) => item.slug)).filter((slug) => db.items[slug]);
 
+/** A stamp farther ahead than this many days was written with a wrong clock, not left behind by one that was set back. */
+const CLOCK_BACK_DAYS = 7;
 /** The day the goods are of. A clock set back stays on the day something was bought last. */
-const shopDay = (rs, now) => Math.max(dayNumber(now), Number(rs?.pointShop?.day) || 0);
+const shopDay = (rs, now) => {
+  const today = dayNumber(now);
+  const last = Number(rs?.pointShop?.day) || 0;
+  return last <= today + CLOCK_BACK_DAYS ? Math.max(today, last) : today;
+};
 
 /** Today's goods: `[{ slug, cost, max, left, groupKo }]`, `left` = how many can still be had today. */
 export function goodsToday(db, rs, now = Date.now()) {
   const day = shopDay(rs, now);
-  const bought = rs?.pointShop?.day === day ? rs.pointShop.bought || {} : {};
+  const bought = rs?.pointShop?.day === day ? { ...rs.pointShop.bought } : {};
   return (rulesOf(db).groups || []).flatMap((group) => {
     const seed = `${regionOf(db).id}|${day}|${group.id}`;
     const rows = group.rows.filter((row) => (!row.champion || rs?.championCleared === true) && goodsOf(db, row).length);
@@ -115,7 +121,7 @@ export function takeGoods(db, rs, slug, qty = 1, now = Date.now()) {
   if (qty > row.left) return { ok: false, msg: row.left ? `오늘은 ${row.left}개까지 바꿀 수 있어요.` : '오늘은 다 바꿨어요. 내일 새 물건이 들어와요.' };
   if (qty > bagRoom(rs, slug)) return { ok: false, msg: '가방에 더 담을 수 없어요.' };
   const day = shopDay(rs, now);
-  const bought = rs.pointShop?.day === day ? { ...rs.pointShop.bought } : {};
+  const bought = rs?.pointShop?.day === day ? { ...rs.pointShop.bought } : {};
   bought[slug] = (Number(bought[slug]) || 0) + qty;
   rs.pointShop = { day, bought };
   rs.bag[slug] = Math.min(BAG_MAX, (Number(rs.bag[slug]) || 0) + qty);

@@ -119,12 +119,14 @@ test('떠돌이와의 배틀: 체력·상태가 남고 35%로 달아나며, 쓰�
   expect([rs.roamers[243].at, rs.roamers[243].hp, rs.roamers[244].at]).toEqual([37, 40, 42]);
   battle = meet();
   Object.assign(foeOf(battle), { hp: 30, status: 'slp' });
+  foeOf(battle).sleepTurns = 3;
   expect(settleRoamerTurn(rs, battle, { rng: () => 0 })).toBeNull();
+  expect(foeOf(meet())).toMatchObject({ status: 'slp', sleepTurns: 3 }); // still as fast asleep the next time
   Object.assign(foeOf(battle), { hp: 0 });
   foeOf(battle).moves[0].pp = 0;
   battle.outcome = 'win';
   settleRoamerTurn(rs, battle);
-  expect(rs.roamers[243]).toMatchObject({ hp: rs.roamers[243].maxHp, status: null, at: 37 });
+  expect(rs.roamers[243]).toMatchObject({ hp: rs.roamers[243].maxHp, status: null, sleepTurns: 0, at: 37 });
   expect(rs.roamers[243].moves.every((m) => m.pp === m.maxPp)).toBe(true);
   battle = meet();
   battle.outcome = 'caught';
