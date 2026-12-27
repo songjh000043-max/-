@@ -127,7 +127,7 @@ import { dayPart, setClockHour, skyOf } from './engine/clock.mjs';
 import { askSwitchLine, battleItemPlan, openingEvents } from './engine/battle.mjs';
 import { meetOptions } from './engine/trainers.mjs';
 import { nextMeeting } from './engine/adventure.mjs';
-import { runSpeedMode } from './engine/speed.mjs';
+import { payTurn, runSpeedMode } from './engine/speed.mjs';
 import { boostKo, boostLeft } from './engine/exchange.mjs';
 import { createStageUI } from './ui/stage.mjs';
 import { createExchangeFeature } from './ui/exchange.mjs';
@@ -3035,6 +3035,14 @@ export async function mount(host, api) {
     );
   }
 
+  /** The scene of a turn broke off. What a battle that is over brought is not lost with it: it is settled as if it had been seen. */
+  function sceneLost(err, res) {
+    if (!res.outcome) throw err;
+    console.error('pokemon battle scene error', err);
+    stageUI.cancelAnimations();
+    return false;
+  }
+
   async function handleBattleAction(uiAction) {
     if (busy || disposed || stale) return;
     const rs = getRegionState();
@@ -3117,15 +3125,13 @@ export async function mount(host, api) {
       if (res.outcome) settling = true;
 
       if (!invalid && res.turnCost > 0) {
-        const spent = api?.points?.spend?.(res.turnCost, '포켓몬 배틀 턴');
-        if (spent === false) {
+        // A battle that is over is settled whatever the wallet says: its prize and EXP are in the save already.
+        if (!payTurn(rs, api, res.turnCost, { over: Boolean(res.outcome) }) && !res.outcome) {
           lowPointsMsg = LOW_POINTS_MSG;
           busy = false;
           renderControlsForCurrent('battle');
           return;
         }
-        rs.playTurns = (rs.playTurns || 0) + res.turnCost;
-        rs.pointsSpent = (rs.pointsSpent || 0) + res.turnCost;
       }
       // Paid: the turn is kept before it plays, so a reload never takes the point and gives the turn back. One that ends
       // the battle is saved with its rewards below.
@@ -3133,7 +3139,7 @@ export async function mount(host, api) {
 
       const played = await stageUI.playBattleEvents(db, toViewBattle(battle), res.events || [], {
         onText: (t) => { lastBattleText = t; },
-      });
+      }).catch((err) => sceneLost(err, res));
 
       if (res.outcome && res.outcome !== 'ran') countBattles();
       if (feature && res.outcome && (res.outcome !== 'lose' || feature.ownsLoss)) {
@@ -3678,10 +3684,15 @@ export async function mount(host, api) {
           settling = Boolean(res.outcome); // also for a battle nobody watches: the run settles it after this
           if (battle !== watched || disposed || paused) return;
           if (!settling) saveBehind(); // the point is spent: what it bought is kept, whatever happens to this screen
-          updateHeader();
-          renderControlsForCurrent('battle');
-          const seen = await stageUI.playBattleEvents(db, toViewBattle(battle), res.events || [], { onText: (t) => { lastBattleText = t; } });
-          if (!seen) watched = null;
+          try {
+            updateHeader();
+            renderControlsForCurrent('battle');
+            const seen = await stageUI.playBattleEvents(db, toViewBattle(battle), res.events || [], { onText: (t) => { lastBattleText = t; } });
+            if (!seen) watched = null;
+          } catch (err) {
+            sceneLost(err, res);
+            watched = null;
+          }
         },
         onSpecialEnd: (battle, res) => {
           featureOf(battle)?.afterBattle?.(res.outcome, battle, res);
