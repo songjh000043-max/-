@@ -336,6 +336,84 @@ for (const width of [420, 390, 320]) {
   });
 }
 
+/** The name of each slot as it is drawn: its text, its lines and how far its letters run past the name window. */
+const nameLines = (cards) => cards.evaluateAll((list) => list.map((card) => {
+  const label = card.querySelector('.pk-ptc-name > strong');
+  const room = card.querySelector('.pk-ptc-name').getBoundingClientRect();
+  const lines = [];
+  let over = 0;
+  const walk = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    for (let i = 0; i < walk.currentNode.length; i += 1) {
+      const range = document.createRange();
+      range.setStart(walk.currentNode, i);
+      range.setEnd(walk.currentNode, i + 1);
+      const r = range.getBoundingClientRect();
+      if (!r.width) continue;
+      over = Math.max(over, r.right - room.right, room.left - r.left);
+      const line = lines.find((l) => Math.abs(l.y - r.top) < 4);
+      if (line) line.text += range.toString();
+      else lines.push({ y: r.top, text: range.toString() });
+    }
+  }
+  return { text: label.textContent, lines: lines.map((l) => l.text.trim()), over, clipped: getComputedStyle(label).overflowX === 'hidden' };
+}));
+
+for (const [width, height] of [[320, 640], [390, 844]]) {
+  test(`${width}px: \`이름(폼)\`은 괄호 앞에서만 꺾이고, 괄호가 든 별명도 이름 칸을 넘지 않는다`, async ({ page }) => {
+    const g = await open(page, { width, height });
+    const fill = (from) => page.evaluate(async (start) => {
+      const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+      const debug = window.__pkDebug;
+      const db = debug.getDb();
+      const forms = Object.values(db.pokedex.species).filter((sp) => sp.formKo).sort((a, b) => b.formKo.length - a.formKo.length);
+      const list = forms.slice(start, start + 5).map((sp) => Object.assign(createMon(db, sp.key, 50, { shiny: false }), { nickname: `${sp.nameKo}(${sp.formKo})` }));
+      list.push(Object.assign(createMon(db, '398', 50, { shiny: false }), { nickname: '가나다라마바사(아)' }));
+      const save = debug.getState();
+      save.regions.sinnoh.party = list;
+      await debug.setState(save);
+      return { names: list.map((m) => m.nickname), left: forms.length - start - 5 };
+    }, from);
+    /** Whole pieces: one line, or the name and then its form. */
+    const whole = (row) => {
+      const cut = row.text.indexOf('(');
+      expect([[row.text], [row.text.slice(0, cut), row.text.slice(cut)]], JSON.stringify(row)).toContainEqual(row.lines);
+    };
+    let left = 1;
+    for (let from = 0; left > 0; from += 5) {
+      const now = await fill(from);
+      left = now.left;
+      const { cards } = await openParty(page);
+      const rows = await nameLines(cards.filter({ has: page.locator('.pk-ptc-name') }));
+      expect(rows.map((r) => r.text)).toEqual(now.names);
+      for (const row of rows) expect(row.over, JSON.stringify(row)).toBeLessThanOrEqual(0.5);
+      rows.slice(0, -1).forEach(whole);
+      expect(await overflow(page, '.pk-modal')).toEqual([]);
+      if (!from) await g.shot(`forms-${width}`);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('[data-pk-modal="party"]')).toHaveCount(0);
+    }
+
+    // The board of the battle: a slot that keeps one line cuts it where it did, the others hold the whole name.
+    await fill(0);
+    await page.evaluate(() => { Math.random = () => 0.9; });
+    await page.locator('[data-pk-action="wild"]').click();
+    await page.locator('.pk-cmd-pad').getByRole('button', { name: /포켓몬/ }).click();
+    const slots = page.locator('[data-pk-battle-party="free"] .pk-ptc');
+    await expect(slots).toHaveCount(6);
+    for (const row of (await nameLines(slots)).slice(0, -1)) {
+      expect(row.lines, row.text).not.toContain(')');
+      if (row.clipped) expect(row.lines).toEqual([row.text]);
+      else {
+        whole(row);
+        expect(row.over, JSON.stringify(row)).toBeLessThanOrEqual(0.5);
+      }
+    }
+    await g.shot(`forms-battle-${width}`);
+    expect(g.errors).toEqual([]);
+  });
+}
+
 test('배틀 중인 포켓몬은 박스에도 전국 PC에도 맡길 수 없고 놓아줄 수도 없다. 순서는 바뀌고, 배틀이 끝나면 맡겨진다', () => {
   const mon = (uid) => ({ uid, key: '387', level: 10, hp: 10, moves: [] });
   const rs = normalizeRegionState({ started: true, championCleared: true, party: ['a', 'b', 'c', 'late'].map(mon) }, 'sinnoh');
