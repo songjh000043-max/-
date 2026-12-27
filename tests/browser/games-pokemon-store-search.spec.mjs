@@ -1,0 +1,190 @@
+/** The search of the department stores: every floor at once, bought on the spot, the same box in every region. */
+import { test, expect } from '@playwright/test';
+import { expectNoOverflow, gameData, openGame, openPlace, patchState, readState } from './games-kit.mjs';
+
+const items = gameData('items');
+const moves = gameData('moves');
+const TM_PRICE = 2000;
+/** `item` and `tm` are sold on another floor than `home`, the one that is open when the search begins. */
+const STORES = [
+  { region: 'sinnoh', home: '2F', homeItem: 'max-potion', item: 'protein', floor: '4F', english: 'protein', tm: 'earthquake', tmFloor: '3F' },
+  { region: 'johto', home: '2F', homeItem: 'potion', item: 'old-gateau', floor: '6F', english: 'old gateau', tm: 'giga-drain', tmFloor: '5F' },
+  { region: 'kanto', home: '5F', homeItem: 'x-attack', item: 'fire-stone', floor: '4F', english: 'FireStone', tm: 'dig', tmFloor: '2F' },
+];
+
+/** The store of the region on screen. `champion`: the whole story is behind the player; otherwise it goes up to the town of the store. */
+async function openStore(page, id, { champion = false, ...more } = {}) {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('favicon.ico')) errors.push(`${m.text()} ${m.location().url}`); });
+  await page.route(/\/data\/regions\.json$/, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(gameData('regions').map((r) => (r.id === id ? { ...r, playable: true } : r))) }));
+  const { stages } = gameData(`${id}_story`);
+  const town = gameData(`${id}_world`).towns.find((t) => t.facilities?.includes('dept_store'));
+  const stage = stages.find((s) => town.stageIds.includes(s.id) && s.type === 'town') || stages.find((s) => town.stageIds.includes(s.id));
+  const ids = stages.map((s) => s.id);
+  await openGame(page, { key: `dc-game:pokemon:store-${id}` });
+  await patchState(page, async (whole, [region, stageId, completedStages, over]) => {
+    const { createEmptyRegionState } = await import('/v2/games/pokemon/engine/state.mjs');
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    whole.currentRegion = region;
+    whole.regions[region] = {
+      ...createEmptyRegionState(region), started: true, playerName: '재효', starterKey: '1', starterSlug: 'bulbasaur', money: 50000, stageId, completedStages, badges: ['1', '2', '3'],
+      stageProgress: { dialogueIdx: 999, afterDialogueIdx: 999, trainerIdx: 999, bossDone: true, rivalDone: true, wildBossDone: true },
+      party: [['3', 60], ['16', 20]].map(([key, level]) => createMon(window.__pkDebug.getDb(), key, level, { shiny: false })), ...over,
+    };
+  }, [id, stage.id, champion ? ids : ids.slice(0, ids.indexOf(stage.id) + 1), { championCleared: champion, nationalDex: champion, ...more }]);
+  await openPlace(page, 'dept_store');
+  const win = page.locator('[data-pk-modal="dept-store"]');
+  await expect(win).toBeVisible();
+  return {
+    errors, win, find: win.locator('[data-pk-store-search]'), on: win.locator('[data-pk-floor][aria-selected="true"]'), say: win.locator('[data-pk-fac-say]'),
+    floor: (f) => win.locator(`[data-pk-floor="${f}"]`), item: (slug) => win.locator(`[data-pk-fac-item="${slug}"]`), tm: (slug) => win.locator(`[data-pk-tm="${slug}"]`),
+    now: async () => (await readState(page)).regions[id],
+  };
+}
+const shot = async (page, name) => { if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/store-search-${name}.png` }); };
+
+for (const s of STORES) {
+  test(`${s.region}: 다른 층 물건과 기술머신을 찾아 그 자리에서 사고, 층으로 돌아간다`, async ({ page }) => {
+    // The TMs of the Johto store come in full after the League.
+    const { errors, win, find, on, say, floor, item, tm, now } = await openStore(page, s.region, { champion: s.region === 'johto' });
+    await expect(find).toBeVisible();
+    await expect(find).not.toBeFocused();
+    await floor(s.home).click();
+    await expect(item(s.homeItem)).toBeVisible();
+
+    // Typed letter by letter: the box stays the same one, the clerk says one thing.
+    await find.evaluate((n) => { window.__box = n; });
+    await find.pressSequentially(items[s.item].nameKo);
+    await expect(find).toBeFocused();
+    expect(await find.evaluate((n) => n === window.__box)).toBe(true);
+    await expect(say).toHaveText('찾으시는 물건을 모아 봤어요.');
+    await expect(on).toHaveCount(0);
+    await expect(item(s.item)).toHaveCount(1);
+    await expect(item(s.item).locator('.pk-shopx-floor')).toHaveText(s.floor);
+    await item(s.item).click();
+    await win.locator('[data-pk-qty="input"]').fill('2');
+    await win.locator(`[data-pk-fac-buy="${s.item}"]`).click();
+    const left = 50000 - items[s.item].buyPrice * 2;
+    await expect.poll(async () => { const rs = await now(); return [rs.money, rs.bag[s.item]]; }).toEqual([left, 2]);
+    await expect(item(s.item).locator('.pk-shopx-count')).toHaveText('×2');
+    await expect(find).toHaveValue(items[s.item].nameKo);
+
+    await find.fill(s.english);
+    await expect(item(s.item)).toHaveCount(1);
+
+    // TMs, by the name of the move and with the word itself.
+    for (const word of [moves[s.tm].nameKo, `기술머신${moves[s.tm].nameKo}`]) {
+      await find.fill(word);
+      await expect(tm(s.tm)).toHaveCount(1);
+    }
+    await expect(tm(s.tm).locator('.pk-shopx-floor')).toHaveText(s.tmFloor);
+    await tm(s.tm).click();
+    await win.locator(`[data-pk-buy-tm="${s.tm}"]`).click();
+    await expect.poll(async () => { const rs = await now(); return [rs.money, rs.bag[`tm-${s.tm}`]]; }).toEqual([left - TM_PRICE, 1]);
+
+    // Nothing of that name; no line comes twice.
+    await find.fill('없는도구');
+    await expect(win.locator('.pk-shopx-list')).toHaveText('그런 이름의 도구는 이 백화점에 없어요.');
+    await expect(win.locator('.pk-shopx-row')).toHaveCount(0);
+    await find.fill('기');
+    const names = await win.locator('.pk-shopx-row').evaluateAll((rows) => rows.map((n) => n.dataset.pkFacItem || `tm-${n.dataset.pkTm}`));
+    expect(names.length).toBeGreaterThan(1);
+    expect(new Set(names).size).toBe(names.length);
+
+    // An empty box: the floor that was open. Spaces alone are an empty box too.
+    for (const empty of ['', '  ']) {
+      await find.fill('기');
+      await expect(on).toHaveCount(0);
+      await find.fill(empty);
+      await expect(on).toHaveAttribute('data-pk-floor', s.home);
+      await expect(item(s.homeItem)).toBeVisible();
+      await expect(win.locator('.pk-shopx-floor')).toHaveCount(0);
+    }
+
+    // A floor tab, the one that was open too, ends the search.
+    for (const f of [s.home, s.floor]) {
+      await find.fill('기');
+      await expect(on).toHaveCount(0);
+      await floor(f).click();
+      await expect(find).toHaveValue('');
+      await expect(on).toHaveAttribute('data-pk-floor', f);
+      await expect(item(f === s.home ? s.homeItem : s.item)).toBeVisible();
+    }
+    expect(errors).toEqual([]);
+  });
+
+  for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
+    test(`${s.region} ${width}×${height}: 창 밖으로 넘치지 않고, 찾은 수가 달라도 창 높이가 그대로다`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const { errors, win, find, item } = await openStore(page, s.region, { champion: true });
+      const panel = win.locator('.pk-modal');
+      const box = () => panel.evaluate((n) => {
+        const r = n.getBoundingClientRect();
+        const body = n.querySelector('.pk-modal-body');
+        // The clerk's 80px picture stands in a narrower place on purpose: only its clear edges reach out.
+        const out = [...n.querySelectorAll('*:not(.pk-fx-npc > img)')].filter((c) => { const b = c.getBoundingClientRect(); return b.width && c.checkVisibility() && (b.right > r.right + 1 || b.left < r.left - 1); }).map((c) => c.className);
+        return { out, tall: r.height, inside: r.top >= -1 && r.bottom <= innerHeight + 1, wide: body.scrollWidth - body.clientWidth };
+      });
+      const field = await find.evaluate((n) => ({ h: n.offsetHeight, w: n.offsetWidth, room: n.closest('.pk-fac-content').clientWidth }));
+      expect(field.h).toBeGreaterThanOrEqual(40);
+      expect(field.w).toBeGreaterThanOrEqual(140);
+      // No row of its own: beside the floor tabs, on a phone beside the money.
+      const [at, beside] = [await find.boundingBox(), await win.locator(width > 520 ? '.pk-fac-floors' : '.pk-fac-money').boundingBox()];
+      expect(Math.abs(at.y + at.height / 2 - beside.y - beside.height / 2)).toBeLessThan(3);
+      expect(width > 520 ? at.x >= beside.x + beside.width : at.x + at.width <= beside.x).toBe(true);
+      const heights = [];
+      for (const word of ['기', moves[s.tm].nameKo, items[s.item].nameKo, '없는도구', items[s.item].nameKo]) {
+        await find.fill(word);
+        const seen = await box();
+        expect(seen, `${word} ${width}`).toMatchObject({ out: [], inside: true, wide: 0 });
+        heights.push(seen.tall);
+        if (word === '기') await shot(page, `${s.region}-${width}-many`);
+        if (word === '없는도구') await shot(page, `${s.region}-${width}-none`);
+      }
+      expect(Math.max(...heights.slice(2)) - Math.min(...heights.slice(2)), heights.join()).toBeLessThanOrEqual(1);
+
+      // Down in the window the box is still in sight.
+      await item(s.item).click();
+      await win.locator('.pk-modal-body').evaluate((n) => { n.scrollTop = n.scrollHeight; });
+      await expect(find).toBeInViewport({ ratio: 1 });
+      await expect(win.locator(`[data-pk-fac-buy="${s.item}"]`)).toBeInViewport({ ratio: 1 });
+      await shot(page, `${s.region}-${width}`);
+      await expectNoOverflow(page);
+      expect(errors).toEqual([]);
+    });
+  }
+}
+
+test('장막백화점: 챔피언이 되기 전에는 금색병뚜껑이 나오지 않는다', async ({ page }) => {
+  const { win, find, item } = await openStore(page, 'sinnoh');
+  await find.fill('금색병뚜껑');
+  await expect(win.locator('.pk-shopx-list')).toHaveText('그런 이름의 도구는 이 백화점에 없어요.');
+  await expect(item('gold-bottle-cap')).toHaveCount(0);
+});
+
+test('장막백화점: 챔피언이 되면 금색병뚜껑도 찾는다', async ({ page }) => {
+  const { find, item } = await openStore(page, 'sinnoh', { champion: true });
+  await find.fill('금색병뚜껑');
+  await expect(item('gold-bottle-cap').locator('.pk-shopx-floor')).toHaveText('4F');
+});
+
+test('장막백화점: 포핀을 찾으면 지하 1층 포핀 매장으로 간다', async ({ page }) => {
+  const { errors, win, find, on, floor } = await openStore(page, 'sinnoh');
+  await find.fill('포핀');
+  const way = win.locator('[data-pk-store-link="poffin"]');
+  await expect(way).toContainText('B1F');
+  await shot(page, 'poffin');
+  await way.click();
+  await expect(find).toHaveValue('');
+  await expect(on).toHaveAttribute('data-pk-floor', 'B1F');
+  await expect(win.locator('[data-pk-dept-part="poffin"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(win.locator('[data-pk-poffin]')).toHaveCount(10);
+  // Back from a search the counter that was open is open again; another floor starts at its first one.
+  await find.fill('볼');
+  await find.fill('');
+  await expect(win.locator('[data-pk-poffin]')).toHaveCount(10);
+  await floor('3F').click();
+  await expect(win.locator('[data-pk-dept-part="items"]')).toHaveAttribute('aria-selected', 'true');
+  expect(errors).toEqual([]);
+});

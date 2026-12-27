@@ -1,8 +1,10 @@
 // Shop and facility windows: the counter (person, talk window, wallet), square tabs, the bag-like shop list with
 // its detail window, and the party choice. Styles: pt_fac_style.mjs.
 
+import { MACHINE_MAX, machineCount, TM_PRICE } from '../engine/machines.mjs';
 import { el, formatMoney, getMoney, getParty, isEggMon, itemImg, lvText, makeImg, createNotice, qtyPicker } from './menu_kit.mjs';
-import { createPtModal, ptButton, ptFacts, ptMenu, ptSay } from './pt_kit.mjs';
+import { discIcon, searchWords, wordsMatch } from './pt_bag.mjs';
+import { createPtModal, ptButton, ptCategory, ptFacts, ptMenu, ptSay, ptType } from './pt_kit.mjs';
 import { partyCard } from './pt_party.mjs';
 
 /** `createPtModal` on the slate floor of the facilities. `cls` adds the screen's own class to the panel. */
@@ -58,7 +60,7 @@ export function facCounter({ sprite = '', name = '', line = '', coins = [] }) {
 
 /**
  * Square tabs, the pockets of the battle bag: `tabs` = [id, text, props?]. Returns `{ node, set(id) }`; `onPick(id)`
- * runs only when another tab is pressed.
+ * runs only when another tab is pressed. `set(null)` leaves none of them on, and then every one can be pressed.
  */
 export function ptTabs(label, tabs, active, onPick, { data = 'pkTab', cls = '' } = {}) {
   let current = active;
@@ -122,9 +124,10 @@ const aboutMax = () => (window.innerHeight < 700 ? 104 : 152);
  * has, `max()` how many can be traded now. Choosing a row shows its description, the amount picker and the one
  * button (`산다` / `판다`). `onTrade(row, qty, total, done)` trades; `done(ok)` puts the amount back to 1.
  * `price(n)` writes an amount (money by default, BP elsewhere), `short` is said when nothing can be traded (a text, or `(row)` → text), `single` trades one at a time without the picker.
+ * `room()`: the rows the description keeps room for, when more can come than are listed now. An entry with `floor` says on which floor it is sold.
  * Returns `{ node, listEl, detailEl, row(entry), set(rows), adopt(rows), sync() }`.
  */
-export function shopPane({ sell = false, enabled = true, empty = '', onTrade, label = '물건', price = formatMoney, single = false, verb = sell ? '판다' : '산다', short = '돈이 모자라요' }) {
+export function shopPane({ sell = false, enabled = true, empty = '', onTrade, label = '물건', price = formatMoney, single = false, verb = sell ? '판다' : '산다', short = '돈이 모자라요', room }) {
   const listEl = el('div', { className: 'pk-shopx-list pk-pt-scroll', role: 'listbox', 'aria-label': label });
   const detailEl = el('div', { className: 'pk-shopx-detail pk-pt-win' });
   let rows = [];
@@ -144,7 +147,7 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
       dataset: entry.data,
       onClick: () => select(entry),
       onFocus: () => select(entry),
-    }, [el('span', { className: 'pk-shopx-ico' }, [entry.icon(30)]), el('span', { className: 'pk-shopx-name', text: entry.name }), entry.priceEl, entry.countEl]);
+    }, [el('span', { className: 'pk-shopx-ico' }, [entry.icon(30)]), el('span', { className: 'pk-shopx-name', text: entry.name }), entry.floor ? el('span', { className: 'pk-shopx-floor', text: entry.floor }) : null, entry.priceEl, entry.countEl]);
     paintRow(entry);
     return entry.node;
   }
@@ -175,13 +178,14 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
   /** Keeps the room of the longest description, so the button stays where it is whichever row is chosen. */
   function fit() {
     const width = detailEl.querySelector('.pk-shopx-about')?.clientWidth;
-    if (!width || (fitted?.rows === rows && fitted.width === width)) return;
-    fitted = { rows, width };
-    const ruler = el('div', { className: 'pk-shopx-ruler', 'aria-hidden': 'true', style: { width: `${width}px` } }, rows.map((entry) => aboutOf(entry, el('span', { className: 'pk-shopx-meta' }, ptFacts(metaKo(entry))))));
+    const all = room?.() || rows;
+    if (!width || (fitted?.rows === all && fitted.width === width)) return;
+    fitted = { rows: all, width };
+    const ruler = el('div', { className: 'pk-shopx-ruler', 'aria-hidden': 'true', style: { width: `${width}px` } }, all.map((entry) => aboutOf(entry, el('span', { className: 'pk-shopx-meta' }, ptFacts(metaKo(entry))))));
     detailEl.append(ruler);
-    const room = Math.max(0, ...[...ruler.children].map((n) => n.offsetHeight));
+    const tallest = Math.max(0, ...[...ruler.children].map((n) => n.offsetHeight));
     ruler.remove();
-    detailEl.style.setProperty('--about', `${Math.min(room, aboutMax())}px`);
+    detailEl.style.setProperty('--about', `${Math.min(tallest, aboutMax())}px`);
   }
   if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(detailEl);
 
@@ -273,6 +277,7 @@ export function shopItemRow(rs, item, { unit, max, sell = false, tip = '', sec =
   const count = () => Number(rs?.bag?.[item.slug] || 0);
   return {
     key: item.slug,
+    words: searchWords(item),
     icon: (size) => itemImg(item, size),
     name: item.nameKo || item.slug,
     unit,
@@ -284,6 +289,112 @@ export function shopItemRow(rs, item, { unit, max, sell = false, tip = '', sec =
     data,
     btnData,
     gone: sell ? () => count() <= 0 : null,
+  };
+}
+
+/** Row of `shopPane` for a TM (`tm` = its move); `tip()` is the last line of the description. */
+export function shopMachineRow(db, rs, move, { tip } = {}) {
+  const count = () => machineCount(rs, move.slug);
+  const name = move.nameKo || move.slug;
+  return {
+    key: `tm-${move.slug}`, // a move and an item can have the same slug
+    tm: move.slug,
+    words: [...searchWords(move), `기술머신 ${name}`],
+    icon: () => discIcon(move.type),
+    name,
+    unit: TM_PRICE,
+    count,
+    max: () => Math.floor(Math.min(getMoney(rs) / TM_PRICE, MACHINE_MAX - count())),
+    badges: () => [ptType(db, move.type), ptCategory(move.category)],
+    meta: () => `위력 ${move.power || '-'} · 명중 ${move.accuracy ?? '-'} · PP ${move.pp ?? '-'}`,
+    text: String(move.descKo || '').split(' | ')[1] || '',
+    get tip() { return tip?.() || ''; },
+    data: { pkTm: move.slug },
+    btnData: { pkBuyTm: move.slug },
+  };
+}
+
+/**
+ * The search of a department store: one box below the floor tabs that looks through every floor. The first letter puts the found goods in
+ * the place of the floor (`paneEl`) and switches the floor tabs off (`tabs.set(null)`); an empty box brings the floor back (`onLeave()`).
+ * `goods()` = `[[floor, entries], …]`, what is sold to the player now; `onTrade` as in `shopPane`; `links` = `{ words, floor, icon, text, data, onPick }`,
+ * a line that leads to a counter whose goods are not in the list. Returns `{ node, clear() }`; call `clear()` when a floor tab is pressed.
+ */
+export function storeSearch({ goods, links = [], tabs, paneEl, say, onTrade, onLeave }) {
+  let all = []; // everything on sale, each thing once
+  let searching = false;
+  let width = 0;
+  let tall = 0;
+  const pane = shopPane({ label: '찾은 물건', empty: '그런 이름의 도구는 이 백화점에 없어요.', onTrade, room: () => all });
+  pane.node.classList.add('pk-fac-stock', 'pk-fx-found');
+  const input = el('input', {
+    type: 'search',
+    className: 'pk-input',
+    placeholder: '백화점에서 도구 찾기',
+    'aria-label': '백화점에서 도구 찾기',
+    dataset: { pkStoreSearch: '1' },
+    onInput: () => {
+      if (input.value.trim()) {
+        if (!searching) begin();
+        show();
+      } else if (searching) {
+        searching = false;
+        onLeave();
+      }
+    },
+  });
+
+  function begin() {
+    searching = true;
+    const seen = new Set();
+    all = goods().flatMap(([floor, entries]) => entries.map((entry) => Object.assign(entry, { floor })))
+      .filter((entry) => !seen.has(entry.key) && seen.add(entry.key));
+    tabs.set(null);
+    paneEl.replaceChildren(pane.node);
+    say('찾으시는 물건을 모아 봤어요.');
+    measure();
+    keepRoom();
+  }
+
+  /** The room of the window below the list, taken from any one thing: it stays when nothing is found. */
+  function measure() {
+    width = pane.node.offsetWidth;
+    tall = 0;
+    pane.detailEl.style.minHeight = '';
+    pane.set(all.slice(0, 1));
+  }
+
+  function show() {
+    pane.set(all.filter((entry) => wordsMatch(entry.words, input.value)));
+    const ways = links.filter((link) => wordsMatch(link.words, input.value)).map((link) => el('button', {
+      type: 'button', role: 'option', 'aria-selected': 'false', className: 'pk-shopx-row', dataset: link.data, onClick: link.onPick,
+    }, [el('span', { className: 'pk-shopx-ico' }, [link.icon()]), el('span', { className: 'pk-shopx-name', text: link.text }), el('span', { className: 'pk-shopx-floor', text: link.floor })]));
+    if (ways.length) {
+      pane.listEl.querySelector('.pk-empty')?.remove();
+      pane.listEl.append(...ways);
+    }
+    pane.listEl.scrollTop = 0;
+    keepRoom();
+  }
+
+  function keepRoom() {
+    if (pane.chosen()) tall = Math.max(tall, pane.detailEl.offsetHeight);
+    pane.detailEl.style.minHeight = tall ? `${tall}px` : '';
+  }
+
+  new ResizeObserver(() => {
+    if (!searching || !pane.node.offsetWidth || pane.node.offsetWidth === width) return;
+    measure();
+    keepRoom();
+    show();
+  }).observe(pane.node);
+
+  return {
+    node: el('div', { className: 'pk-fx-find' }, [input]),
+    clear() {
+      input.value = '';
+      searching = false;
+    },
   };
 }
 

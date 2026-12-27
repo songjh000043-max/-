@@ -15,7 +15,7 @@ import { configOf, professorKo, regionOf } from '../engine/region.mjs';
 import { collectDaycareEgg, DAYCARES, depositToDaycare, getDaycareStatus, withdrawFromDaycare } from '../engine/daycare.mjs';
 import { ROTOM_FORMS, changeRotomForm, claimGift, isRotom } from '../engine/gifts.mjs';
 import { costTag } from '../engine/points.mjs';
-import { MACHINE_MAX, TM_PRICE, buyMachine, machineBlock, machineCount } from '../engine/machines.mjs';
+import { TM_PRICE, buyMachine, machineBlock, machineCatalog } from '../engine/machines.mjs';
 import {
   el,
   makeImg,
@@ -45,11 +45,11 @@ import {
   facilityTownKo,
 } from './menu_kit.mjs';
 import { deptFloors, HERB_STOCK, TM_FLOOR, deptStock, flowerStock } from '../engine/item_sources.mjs';
-import { buildTmPocket, discIcon } from './pt_bag.mjs';
-import { facCounter, facModal, facPartyPicker, ptCoin, ptTabs, shopItemRow, shopPane } from './pt_fac.mjs';
-import { ptButton, ptCategory, ptGauge, ptGender, ptMessage, ptShiny, ptType } from './pt_kit.mjs';
-import { CASE_FROM_KO, poffinShop } from './poffin_kit.mjs';
-import { hasCase } from '../engine/poffin.mjs';
+import { buildTmPocket } from './pt_bag.mjs';
+import { facCounter, facModal, facPartyPicker, ptCoin, ptTabs, shopItemRow, shopMachineRow, shopPane, storeSearch } from './pt_fac.mjs';
+import { ptButton, ptGauge, ptGender, ptMessage, ptShiny, ptType } from './pt_kit.mjs';
+import { CASE_FROM_KO, ensurePoffinStyle, poffinIcon, poffinShop } from './poffin_kit.mjs';
+import { hasCase, poffinNameKo, STORE_POFFINS } from '../engine/poffin.mjs';
 import { partyCard } from './pt_party.mjs';
 
 // Every screen keeps being imported from here, whichever module draws it.
@@ -352,6 +352,7 @@ const FACILITY_NPC = {
 };
 
 let deptLastFloor = 0;
+const POFFIN_FLOOR = 'B1F';
 
 function todayKey() {
   const d = new Date();
@@ -386,29 +387,29 @@ export function facilityShell(rs, { name, title, subtitle = '', npc, line = '', 
 /** Party chooser for facilities: `check(mon)` → `{ ok, label }`. */
 export const facilityPartyPicker = facPartyPicker;
 
+/** The rows of a facility counter and what `산다` does with one (`onTrade` of `shopPane`). */
+const stockRows = (db, rs, slugs, priceOf) => slugs.map((slug) => {
+  const item = getItem(db, slug);
+  const price = Number(priceOf?.(slug) ?? item?.buyPrice ?? 0);
+  if (!item || !(price > 0)) return null;
+  return shopItemRow(rs, item, { unit: price, data: { pkFacItem: slug }, btnData: { pkFacBuy: slug } });
+}).filter(Boolean);
+const stockTrade = (db, rs, { onBought, notice, priceOf } = {}) => (entry, qty, total, done) => {
+  const res = buyFacilityItem(db, rs, entry.key, qty, priceOf ? entry.unit : null);
+  if (!res.ok) {
+    notice?.(res.reason, true);
+    done(false);
+    return;
+  }
+  notice?.(`${res.nameKo} ${res.qty}개를 샀어요.`);
+  done(true);
+  onBought?.(res);
+};
+
 /** Buy-only stock list for a facility counter (`buyFacilityItem`). Returns `{ listEl, paint() }`. */
-export function facilityStockList(db, rs, slugs, { onBought, notice, priceOf } = {}) {
-  const pane = shopPane({
-    label: '파는 물건',
-    empty: '지금은 파는 물건이 없어요.',
-    onTrade: (entry, qty, total, done) => {
-      const res = buyFacilityItem(db, rs, entry.key, qty, priceOf ? entry.unit : null);
-      if (!res.ok) {
-        notice?.(res.reason, true);
-        done(false);
-        return;
-      }
-      notice?.(`${res.nameKo} ${res.qty}개를 샀어요.`);
-      done(true);
-      onBought?.(res);
-    },
-  });
-  pane.set(slugs.map((slug) => {
-    const item = getItem(db, slug);
-    const price = Number(priceOf?.(slug) ?? item?.buyPrice ?? 0);
-    if (!item || !(price > 0)) return null;
-    return shopItemRow(rs, item, { unit: price, data: { pkFacItem: slug }, btnData: { pkFacBuy: slug } });
-  }).filter(Boolean));
+export function facilityStockList(db, rs, slugs, options = {}) {
+  const pane = shopPane({ label: '파는 물건', empty: '지금은 파는 물건이 없어요.', onTrade: stockTrade(db, rs, options) });
+  pane.set(stockRows(db, rs, slugs, options.priceOf));
   pane.node.classList.add('pk-fac-stock');
   return { listEl: pane.node, paint: pane.sync };
 }
@@ -637,82 +638,106 @@ export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}
     onChange?.();
     shell.syncMoney();
   };
+  let part = 'items'; // the counter of a floor that has two
   const paneEl = keepTallest(el('div', { className: 'pk-fac-floor' }));
   const tabs = ptTabs('층', floors.map(([f, label]) => [f, f, { 'aria-label': `${f} ${label}` }]), floors[floor][0], (f) => {
     floor = floors.findIndex(([id]) => id === f);
     deptLastFloor = floor;
+    part = 'items';
+    finder.clear();
     paint();
   }, { data: 'pkFloor', cls: 'pk-fac-floors' });
 
+  const buyTm = (entry, qty, total, done) => {
+    const result = buyMachine(db, rs, entry.tm, qty);
+    if (result.ok) bought();
+    shell.notice(result.ok ? `${entry.name} 기술머신 ${qty}개를 샀어요.` : result.reason, !result.ok);
+    done(result.ok);
+  };
+  const tmRow = (m) => shopMachineRow(db, rs, m, {
+    tip: () => {
+      const names = getParty(rs).filter((mon) => !machineBlock(db, rs, mon, m.slug)).map((mon) => monName(db, mon));
+      return names.length ? `배울 수 있는 포켓몬 · ${names.join(', ')}` : '지금 지닌 포켓몬 가운데 새로 배울 포켓몬이 없어요.';
+    },
+  });
+
   /** The TM counter: the searched list of the bag with the shop's detail window below it. */
   function machineShop() {
-    const pane = shopPane({
-      label: '기술머신',
-      empty: '',
-      onTrade: (entry, qty, total, done) => {
-        const result = buyMachine(db, rs, entry.key, qty);
-        if (result.ok) bought();
-        shell.notice(result.ok ? `${entry.name} 기술머신 ${qty}개를 샀어요.` : result.reason, !result.ok);
-        done(result.ok);
-      },
-    });
+    const pane = shopPane({ label: '기술머신', empty: '', onTrade: buyTm });
     const entries = new Map();
     const entryOf = (m) => {
-      if (!entries.has(m.slug)) {
-        const learners = () => getParty(rs).filter((mon) => !machineBlock(db, rs, mon, m.slug)).map((mon) => monName(db, mon));
-        entries.set(m.slug, {
-          key: m.slug,
-          icon: () => discIcon(m.type),
-          name: m.nameKo || m.slug,
-          unit: TM_PRICE,
-          count: () => machineCount(rs, m.slug),
-          max: () => Math.floor(Math.min(getMoney(rs) / TM_PRICE, MACHINE_MAX - machineCount(rs, m.slug))),
-          badges: () => [ptType(db, m.type), ptCategory(m.category)],
-          meta: () => `위력 ${m.power || '-'} · 명중 ${m.accuracy ?? '-'} · PP ${m.pp ?? '-'}`,
-          text: String(m.descKo || '').split(' | ')[1] || '',
-          get tip() {
-            const names = learners();
-            return names.length ? `배울 수 있는 포켓몬 · ${names.join(', ')}` : '지금 지닌 포켓몬 가운데 새로 배울 포켓몬이 없어요.';
-          },
-          data: { pkTm: m.slug },
-          btnData: { pkBuyTm: m.slug },
-        });
-      }
+      if (!entries.has(m.slug)) entries.set(m.slug, tmRow(m));
       return entries.get(m.slug);
     };
     const list = buildTmPocket(db, rs, { store: true, machineRow: (m) => pane.row(entryOf(m)), onList: (moves) => pane.adopt(moves.map(entryOf)) });
     return el('div', { className: 'pk-shopx' }, [list, pane.detailEl]);
   }
 
+  const stock = { notice: shell.notice, onBought: bought };
+  const buyItem = stockTrade(db, rs, stock);
+  const machineRows = () => [...machineCatalog(db)].map((slug) => tmRow(db.moves[slug])).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  const finder = storeSearch({
+    goods: () => floors.map(([f]) => [f, [...stockRows(db, rs, deptStock(db, f, rs)), ...(f === TM_FLOOR ? machineRows() : [])]]),
+    links: floors.some(([f]) => f === POFFIN_FLOOR) ? [{
+      words: ['포핀', ...STORE_POFFINS.map(poffinNameKo)],
+      floor: POFFIN_FLOOR,
+      icon: () => {
+        ensurePoffinStyle();
+        return poffinIcon(STORE_POFFINS[0], 30);
+      },
+      text: '포핀 매장으로 가기',
+      data: { pkStoreLink: 'poffin' },
+      onPick: () => {
+        floor = floors.findIndex(([f]) => f === POFFIN_FLOOR);
+        deptLastFloor = floor;
+        part = 'poffin';
+        finder.clear();
+        backToFloor();
+        tabs.node.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
+      },
+    }] : [],
+    tabs,
+    paneEl,
+    say: shell.say,
+    onTrade: (entry, ...rest) => (entry.tm ? buyTm : buyItem)(entry, ...rest),
+    onLeave: backToFloor,
+  });
+  function backToFloor() {
+    tabs.set(floors[floor][0]);
+    paint();
+  }
+
   function paint() {
     const [f, label] = floors[floor];
-    const { listEl } = facilityStockList(db, rs, deptStock(db, f, rs), { notice: shell.notice, onBought: bought });
+    const { listEl } = facilityStockList(db, rs, deptStock(db, f, rs), stock);
     paneEl.replaceChildren(listEl);
+    shell.say((floor === 0 && configOf(db).departmentStore?.lineKo) || `${f} ${label} 매장이에요.`);
     if (f === TM_FLOOR) {
       const note = el('p', { className: 'pk-fac-note pk-fx-note' });
       let machines;
       const show = (id) => {
+        part = id;
         if (id === 'tm' && !machines) machines = machineShop();
         note.textContent = id === 'tm' ? `기술머신은 한 개에 ${formatMoney(TM_PRICE)}이고, 한 번 가르치면 없어져요.`
           : '플레이트를 지니면 같은 타입 기술이 강해져요. 멀티타입 특성인 아르세우스는 타입도 바뀌어요.';
         paneEl.replaceChildren(sections.node, note, id === 'tm' ? machines : listEl);
       };
-      const sections = ptTabs('매장', [['items', '타입 강화 도구'], ['tm', '기술머신']], 'items', show, { data: 'pkDeptPart' });
-      show('items');
+      const sections = ptTabs('매장', [['items', '타입 강화 도구'], ['tm', '기술머신']], part, show, { data: 'pkDeptPart' });
+      show(part);
     }
-    if (f === 'B1F') {
+    if (f === POFFIN_FLOOR) {
       const show = (id) => {
+        part = id;
         const poffin = id === 'poffin';
         shell.say(!poffin ? `${f} ${label} 매장이에요.` : hasCase(rs) ? '산 포핀은 바로 포핀케이스에 담아 드려요.' : CASE_FROM_KO);
-        paneEl.replaceChildren(sections.node, poffin ? poffinShop(rs, { notice: shell.notice, onBought: bought }) : listEl);
+        paneEl.replaceChildren(sections.node, poffin ? poffinShop(rs, stock) : listEl);
       };
-      const sections = ptTabs('매장', [['items', '명물 · 민트'], ['poffin', '포핀']], 'items', show, { data: 'pkDeptPart' });
-      show('items');
+      const sections = ptTabs('매장', [['items', '명물 · 민트'], ['poffin', '포핀']], part, show, { data: 'pkDeptPart' });
+      show(part);
     }
-    shell.say((floor === 0 && configOf(db).departmentStore?.lineKo) || `${f} ${label} 매장이에요.`);
   }
   paint();
-  shell.content.replaceChildren(tabs.node, paneEl);
+  shell.content.replaceChildren(tabs.node, finder.node, paneEl);
   return shell.backdrop;
 }
 
