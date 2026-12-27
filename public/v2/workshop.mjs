@@ -92,15 +92,15 @@ export function commitWorkshop(s,d,verify=validateCard){
  if(workshopStale(s,d))throw Error('이 덱이 다른 곳에서 바뀌어 저장하지 않았어요. 덱을 다시 열어 최신 내용에서 고쳐 주세요.');
  if(!d.existing&&s.decks.some(x=>x.id===deck.id))throw Error('이미 저장된 덱이에요.');
  const moving=pendingMoves(w,s),moveIds=new Set(moving.map(c=>c.id));
- const original=new Set(s.cards.filter(c=>c.deckId===deck.id).map(c=>c.id)),nextIds=new Set(w.cards.map(c=>c.id));
- for(const c of w.cards){if(!original.has(c.id))verify(c);if(!moveIds.has(c.id)&&s.cards.some(x=>x.id===c.id&&x.deckId!==deck.id))throw Error('카드 ID 충돌');for(const ref of refs(c))if(w.media[ref])s.media[ref]=w.media[ref]}
+ const original=new Set(s.cards.filter(c=>c.deckId===deck.id).map(c=>c.id)),nextIds=new Set(w.cards.map(c=>c.id)),elsewhere=new Set(s.cards.filter(c=>c.deckId!==deck.id).map(c=>c.id));
+ for(const c of w.cards){if(!original.has(c.id))verify(c);if(!moveIds.has(c.id)&&elsewhere.has(c.id))throw Error('카드 ID 충돌');for(const ref of refs(c))if(w.media[ref])s.media[ref]=w.media[ref]}
  // Old invalid cards remain intact; edited/new cards were validated by the editor.
  const removed=[...original].filter(id=>!nextIds.has(id));if(removed.length)M.trashItems(s,removed.map(id=>({kind:'card',id})));
  deck.name=M.uniqueName(s,'deck',name,deck.folderId,deck.id);deck.description=String(deck.description||'');deck.studySettings=deckPrefs(w,deck);
  const di=s.decks.findIndex(x=>x.id===deck.id);if(di>=0){if('star' in s.decks[di])deck.star=s.decks[di].star;s.decks[di]=deck}else s.decks.push(deck);
  for(const sourceId of new Set(moving.map(c=>c.deckId))){const session=s.settings.sessions?.[sourceId];if(!session?.ids)continue;const ids=session.ids.filter(id=>!moveIds.has(id)),i=session.ids.slice(0,session.i).filter(id=>!moveIds.has(id)).length;if(!ids.length){delete s.settings.sessions[sourceId];continue}session.ids=ids;session.i=Math.min(i,ids.length);session.complete=session.i>=ids.length;session.visited=(session.visited||[]).filter(id=>!moveIds.has(id));for(const id of moveIds){if(session.attempts)delete session.attempts[id];if(session.results)delete session.results[id]} }
  s.cards=s.cards.filter(c=>!moveIds.has(c.id));
- const session=s.settings.sessions?.[deck.id];if(session?.attempts)for(const c of w.cards){const prior=s.cards.find(x=>x.id===c.id);if(prior&&JSON.stringify({...prior,star:0})!==JSON.stringify({...c,star:0}))delete session.attempts[c.id]}// New cards join the end of an unfinished session, so 이어서 학습 reaches them; ratings of existing cards stay.
+ const session=s.settings.sessions?.[deck.id];if(session?.attempts){const live=new Map(s.cards.map(c=>[c.id,c]));for(const c of w.cards){const prior=session.attempts[c.id]&&live.get(c.id);if(prior&&JSON.stringify({...prior,star:0})!==JSON.stringify({...c,star:0}))delete session.attempts[c.id]}}// New cards join the end of an unfinished session, so 이어서 학습 reaches them; ratings of existing cards stay.
  {const live=s.settings.sessions?.[deck.id];if(live&&!live.complete&&Array.isArray(live.ids)){const have=new Set(live.ids);for(const c of w.cards)if(!original.has(c.id)&&!have.has(c.id))live.ids.push(c.id)}}
  const first=s.cards.findIndex(x=>x.deckId===deck.id),cards=structuredClone(w.cards);s.cards=s.cards.filter(x=>x.deckId!==deck.id);s.cards.splice(first<0?s.cards.length:first,0,...cards);M.validate(s);return deck
 }

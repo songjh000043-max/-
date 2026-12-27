@@ -298,20 +298,20 @@ export function cardContentPatch(before,after){
 }
 // includeShared: the admin may also update shared-drive copies (everyone else's shared mirror is read-only).
 export function linkedEditPlan(s,changes,deckId,{includeShared=false}={}){
- const graph=linkedGraph(s,changes.map(x=>x.after)),entries=[],localIds=new Set(changes.map(x=>x.after?.id));
+ const graph=linkedGraph(s,changes.map(x=>x.after)),entries=[],localIds=new Set(changes.map(x=>x.after?.id)),at=new Map(s.cards.map((c,i)=>[c.id,i])); // each change looks up only the cards linked to it: a file changing 1,800 cards went through the whole library 1,800 times (2026-12-27)
  for(const {before,after} of changes){if(!before||!after)continue;const patch=cardContentPatch(before,after);if(!Object.keys(patch).length)continue;
-  const linked=graph(after.id),targets=s.cards.filter(c=>c.deckId!==deckId&&!localIds.has(c.id)&&linked.has(c.id)&&!c.sealed&&(includeShared||!isSharedDeck(s,c.deckId))).map(c=>({id:c.id,deckId:c.deckId,before:JSON.stringify(c)}));
+  const targets=[...graph(after.id)].filter(id=>at.has(id)).map(id=>at.get(id)).sort((a,b)=>a-b).map(i=>s.cards[i]).filter(c=>c.deckId!==deckId&&!localIds.has(c.id)&&!c.sealed&&(includeShared||!isSharedDeck(s,c.deckId))).map(c=>({id:c.id,deckId:c.deckId,before:JSON.stringify(c)}));
   if(targets.length)entries.push({sourceId:after.id,patch,targets})
  }
  return entries
 }
 export function applyLinkedEdits(s,plan,selected,verify=()=>{}){
- const wanted=new Set(selected),updates=new Map();
- for(const entry of plan)for(const target of entry.targets){if(!wanted.has(target.deckId))continue;const current=s.cards.find(c=>c.id===target.id);
+ const wanted=new Set(selected),updates=new Map(),at=new Map(s.cards.map((c,i)=>[c.id,i]));
+ for(const entry of plan)for(const target of entry.targets){if(!wanted.has(target.deckId))continue;const current=s.cards[at.get(target.id)];
   if(!current||JSON.stringify(current)!==target.before)throw Error('연결된 카드가 바뀌었어요. 다시 저장해 주세요.');
   const patch=updates.get(target.id)||{};for(const [k,v] of Object.entries(entry.patch)){if(Object.hasOwn(patch,k)&&JSON.stringify(patch[k])!==JSON.stringify(v))throw Error('연결된 카드가 서로 다르게 고쳐졌어요. 한 장씩 나눠 저장해 주세요.');patch[k]=v}updates.set(target.id,patch)
  }
- for(const [id,patch] of updates){const i=s.cards.findIndex(c=>c.id===id),c=clone(s.cards[i]);for(const [k,v] of Object.entries(patch)){if(v===null)delete c[k];else c[k]=clone(v)}verify(c);s.cards[i]=c;const attempt=s.settings.sessions?.[c.deckId]?.attempts;if(attempt)delete attempt[id]}
+ for(const [id,patch] of updates){const i=at.get(id),c=clone(s.cards[i]);for(const [k,v] of Object.entries(patch)){if(v===null)delete c[k];else c[k]=clone(v)}verify(c);s.cards[i]=c;const attempt=s.settings.sessions?.[c.deckId]?.attempts;if(attempt)delete attempt[id]}
  return [...updates.keys()]
 }
 
