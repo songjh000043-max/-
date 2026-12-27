@@ -3470,7 +3470,7 @@ html.tour-coach #main{padding-right:384px!important;transition:padding .3s ease}
 html[data-theme=dark] .search-filters select.filter-pill.is-set{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c1c1e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
 .search-filters label.filter-pill{display:inline-flex;align-items:center;gap:7px;padding:0 14px;cursor:pointer;user-select:none}.search-filters label.filter-pill input{width:14px;height:14px;margin:0;accent-color:currentColor}
 .search-filters label.filter-pill.is-set input{display:none}
-.result-list{padding:6px 16px}.result-list .resultrow{padding:8px 0;gap:10px}.resultrow:has(>input[data-select]){padding-left:12px}
+.result-list{padding:6px 16px}.result-list .resultrow{padding:8px 0;gap:10px}.result-list>.resultrow{content-visibility:auto;contain-intrinsic-size:auto 68px;overflow-clip-margin:6px} /* only the rows on screen are laid out (2026-12-28) */.resultrow:has(>input[data-select]){padding-left:12px}
 .resultrow .result-open{display:flex;align-items:center;gap:12px;padding:6px 8px;border-radius:10px}
 .resultrow .result-open:hover{background:var(--sub)}
 .result-thumb,.resultrow .result-open .result-icon{flex:none;width:52px;height:52px;border-radius:10px;background:var(--sub);display:grid;place-items:center;overflow:hidden}

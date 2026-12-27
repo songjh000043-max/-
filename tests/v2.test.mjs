@@ -1564,3 +1564,7 @@ test('문제당 시간 제한: 3–600 seconds or none, kept with the deck\'s ot
  const w=W.makeWorkshop(s,null,d.id);delete w.workspace.decks[0].studySettings.timeLimit;W.syncWorkshopPrefs(s,w);assert.equal(w.workspace.decks[0].studySettings.timeLimit,30); // not touched here: follows the deck
  delete w.workspace.decks[0].studySettings.timeLimit;W.touchWorkshopPref(w,'timeLimit');W.syncWorkshopPrefs(s,w);assert.equal('timeLimit' in w.workspace.decks[0].studySettings,false);
 });
+test('clone copies library data as structuredClone does, sharing nothing (2026-12-28 렉)',()=>{
+ const when=new Date(5),s={a:[1,'가',null,undefined,{b:[{c:true}]}],d:{},when,big:Array.from({length:50},(_,i)=>({i,o:['x']})),bytes:new Uint8Array([1,2]),['__proto__x']:1},n=M.clone(s);
+ assert.deepEqual(n,structuredClone(s));assert.notEqual(n.a[4].b[0],s.a[4].b[0]);assert.notEqual(n.when,when);assert.notEqual(n.big[3].o,s.big[3].o);n.a[4].b.push(1);assert.equal(s.a[4].b.length,1);
+});
