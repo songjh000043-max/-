@@ -1507,3 +1507,14 @@ test('style sheet: no :has() rule makes all buttons, icons or photos be worked o
   if(lead.some(x=>x.includes(':has('))&&/^(button|svg|img|span|div|p|a|input|small|h3|\*|\.icon|\.tag|\.ops|\.decktile|\.cardrow)(?![\w-])/.test(end))bad.push(one);
   for(const [,inner] of one.matchAll(/:(?:is|where)\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/g)){const m=cut(inner,',');if(m.length>1&&m.some(x=>x.includes(':has('))&&m.some(x=>/button|\.icon|svg/.test(x)))bad.push(one.slice(0,160))}}
  assert.deepEqual(bad,[])});
+
+test('문제당 시간 제한: 3–600 seconds or none, kept with the deck\'s other study settings, and taken off again in deck editing',async()=>{
+ const M=await import('../public/v2/model.mjs'),W=await import('../public/v2/workshop.mjs'),L=await import('../public/v2/limit.mjs');
+ for(const [v,n] of [[30,30],['45',45],[3,3],[600,600],[2,0],[601,0],[null,0],['x',0],[undefined,0]])assert.equal(M.timeLimitOf({timeLimit:v}),n);
+ assert.deepEqual([10,60,90,600].map(L.spanOf),['10초','1분','1분 30초','10분']);
+ const s=M.empty(),d=M.createDeck(s,'가',null);assert.equal('timeLimit' in W.deckPrefs(s,d),false); // a deck without one compares equal to how it was saved
+ d.studySettings={timeLimit:30};assert.equal(W.deckPrefs(s,d).timeLimit,30);
+ assert.equal(L.limitOf(s,{deckId:d.id}),30);assert.equal(L.limitOf(s,{deckId:null}),0);s.settings.sessionLimit=20;assert.equal(L.limitOf(s,{folderId:'f'}),20);
+ const w=W.makeWorkshop(s,null,d.id);delete w.workspace.decks[0].studySettings.timeLimit;W.syncWorkshopPrefs(s,w);assert.equal(w.workspace.decks[0].studySettings.timeLimit,30); // not touched here: follows the deck
+ delete w.workspace.decks[0].studySettings.timeLimit;W.touchWorkshopPref(w,'timeLimit');W.syncWorkshopPrefs(s,w);assert.equal('timeLimit' in w.workspace.decks[0].studySettings,false);
+});

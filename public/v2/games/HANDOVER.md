@@ -61,7 +61,7 @@
 - `public/v2/games/pokemon/`
   - `main.mjs`: 진입 모듈 `export async function mount(host, api)` → `{ pause, resume, unmount }`. JSON 싱글턴 캐시(`loadDB`), `toViewBattle` 어댑터, `reopenIfOpen` 비동기 모달 경쟁 방지 가드, `localhost`/`127.0.0.1` 전용 테스트 훅 `window.__pkDebug`(운영 호스트 비활성).
   - `engine/` (순수 ES 모듈 — `pokemon`/`battle`/`story`는 DOM 무의존, Node에서 직접 import 가능):
-    - **저장은 서버에만**(479, 사용자 확정 2026-12-27): 기기에는 아무것도 쓰지 않는다. 한 계정에 최신 저장 하나이고 백업은 없다.
+    - **저장은 서버에만**(482, 사용자 확정 2026-12-27): 기기에는 아무것도 쓰지 않는다. 한 계정에 최신 저장 하나이고 백업은 없다.
       - `ui/save_gate.mjs`가 서버의 저장을 다 받은 뒤에야 게임을 시작한다(받지 못하면 5초마다·연결될 때 다시). 3분 안에 다른 탭·기기가 저장했으면 어디서 할지 먼저 묻는다.
       - `state.mjs`의 `saveState`는 페이지 메모리에 온전한 사본을 두고(`heldSave`), `engine/cloud.mjs`의 `createServerSave`가 그 사본을 `api.cloud`로 보낸다: 바뀐 뒤 1.5초, 다음 저장까지 평소 10초·배틀 20초, 스테이지 끝·나갈 때는 바로. 실패하면 3초부터 60초 간격으로 다시 보낸다. 쓰기 한도를 학습 저장과 같이 쓰므로 이 간격을 줄이지 않는다.
       - 다른 창이 먼저 저장했으면(`conflict`) 이 창은 멈추고 하나를 고르게 한다(`askWhichSave`). 고르지 않은 쪽은 사라진다.

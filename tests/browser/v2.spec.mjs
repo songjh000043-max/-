@@ -1,5 +1,8 @@
 
 import {createHash} from 'node:crypto';
+import http from 'node:http';
+import {readFileSync,existsSync,statSync} from 'node:fs';
+import {gameLists} from '../../scripts/file-list.mjs';
 import {test,expect} from '@playwright/test';
 const url=process.env.PW_URL||'http://127.0.0.1:4173/v2/';
 // the rows of the home list itself: 최근 학습 above it shows the last studied deck or folder a second time (data-recent, 2026-12-23)
@@ -2019,6 +2022,16 @@ test('dragging my decks on 홈 reorders them even with 공유 드라이브 decks
  await page.mouse.move(h.x+h.width/2,h.y+h.height/2);await page.mouse.down();await page.mouse.move(z.x+z.width/2,z.y+2,{steps:15});await page.mouse.up();
  await expect(mine).toHaveText(['Order C','Order A','Order B']);await expect(page.locator('#toast')).not.toContainText('잘못된 순서');await navTo(page,'shared');await expect(page.locator('.shared-section .decktile h3')).toHaveText(['Shared S']);expect(errors).toEqual([]);
 });
+test('덱 끌기: letting go keeps the rows on the page (nothing is drawn again), the order is saved, and a drop outside the list puts them back (2026-12-27 렉)',async({page})=>{
+ await page.setViewportSize({width:1280,height:900});await open(page);await seedState(page,{decks:['A','B','C','D'].map(x=>plainDeck('d'+x,'순서 '+x)),cards:['A','B','C','D'].map(x=>plainCard('c'+x,'d'+x,'Q'+x))});
+ const mine=page.locator('.decktile:not([data-recent]) h3'),bars=page.locator('.decktile:not([data-recent]) .progress-track'),at=async i=>{const b=await bars.nth(i).boundingBox();return[b.x+b.width/2,b.y+b.height/2]};await expect(mine).toHaveText(['순서 A','순서 B','순서 C','순서 D']);
+ await page.evaluate(()=>{for(const t of document.querySelectorAll('.decktile'))t.dataset.kept='1'});const kept=page.locator('.decktile[data-kept]');
+ let [x,y]=await at(3),[X,Y]=await at(0);await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(X,Y-6,{steps:12});await expect(page.locator('.drag-ghost')).toHaveCount(1);await page.mouse.up();
+ await expect(mine).toHaveText(['순서 D','순서 A','순서 B','순서 C']);await expect(page.locator('.drag-ghost,.drag-placeholder')).toHaveCount(0);await page.waitForTimeout(500);await expect(kept).toHaveCount(4);
+ [x,y]=await at(0);[X,Y]=await at(2);await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(X,Y+6,{steps:12});await page.waitForTimeout(250);await page.mouse.move(X,880,{steps:4});await page.mouse.up();
+ await expect(mine).toHaveText(['순서 D','순서 A','순서 B','순서 C']);await expect(page.locator('.drag-ghost,.drag-placeholder')).toHaveCount(0);
+ await page.reload();await expect(mine).toHaveText(['순서 D','순서 A','순서 B','순서 C'],{timeout:15000});
+});
 test('검사 수치 folds and unfolds with a height glide, and the choice is remembered',async({page})=>{
  await open(page);const state={schema:2,folders:[],decks:[{id:'d1',name:'Labs',folderId:null,color:'none',description:''}],cards:[{id:'c1',deckId:'d1',type:'mcq',front:'Q labs',back:'',options:['a','b'],correctIndices:[0],labs:'Na 135 mEq/L\nK 4.1 mEq/L'}],ratings:{},events:[],trash:[],media:{},settings:{}};
  await page.locator('[data-nav="settings"]').click();await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();
@@ -3267,4 +3280,55 @@ test('학습 중 답은 작은 메모로 먼저, 자료 전체는 나갈 때 한
  await page.waitForTimeout(700);const b2=await full();await answer('r','문제 5');await answer('r','문제 6');expect(await full()).toBe(b2);await page.locator('.active-study [data-action="study-exit"]').first().click();
  await expect(page.locator('.decktile:not([data-recent]) .deck-total')).toContainText('5 / 8');await expect.poll(async()=>Object.keys((await saved()).st.ratings).length).toBeGreaterThanOrEqual(5);await page.waitForTimeout(700);
  expect(await full()).toBe(b2+1);d=await saved();expect(d.note).toBe(null);expect(d.st.events.map(e=>e.id+e.rating)).toEqual(['c1known','c2missed','c3known','c4known','c5known']);expect(new Set(d.st.events.map(e=>e.attemptId)).size).toBe(5);expect(d.st.settings.sessions.a.i).toBe(5);
+});
+test('게임 파일: a new release brings only the game files that changed; a page keeps to its own release, and a wrong or missing list does no harm (2026-12-27)',async({page})=>{
+ const v2=new URL('../../public/v2/',import.meta.url),asked=[],changed=new Map();let release=900,lists=null,noList=false;const G='games/pokemon/',code=G+'engine/safari.mjs',data=G+'data/sprite_metrics.json',art=G+'assets/ui/resort/pond.png',still=G+'engine/region.mjs';
+ const read=f=>f==='sw.js'?String(readFileSync(new URL(f,v2))).replace(/dc2-release-\d+-[\w-]+/,'dc2-release-'+release+'-t'):changed.get(f)??readFileSync(new URL(f,v2)),turn=(n,...files)=>{release=n;for(const [f,t] of files)changed.set(f,Buffer.from(t));lists=gameLists(v2,read);asked.length=0};turn(900);
+ const server=http.createServer((q,a)=>{const f=decodeURIComponent(new URL(q.url,'http://x').pathname).replace(/^\/v2\//,'');asked.push(f);const send=(b,t)=>{a.writeHead(200,{'content-type':t,'cache-control':'no-cache'});a.end(b)};
+  if(f==='')return send('<!doctype html><title>t</title><!-- app.mjs?v='+release+' -->','text/html');if(f==='games-code.json'&&!noList)return send(lists.code,'application/json');if(f==='games-art.json'&&!noList)return send(lists.art,'application/json');
+  if(/^games-(code|art)\.json$/.test(f)||!changed.has(f)&&!(existsSync(new URL(f,v2))&&statSync(new URL(f,v2)).isFile())){a.writeHead(404);return a.end()}send(read(f),/js$/.test(f)?'text/javascript':/json$/.test(f)?'application/json':/css$/.test(f)?'text/css':'image/png')});
+ await new Promise(ok=>server.listen(0,'127.0.0.1',ok));const at='http://flash.localhost:'+server.address().port+'/v2/'; // not a bare localhost: there the worker keeps nothing
+ const get=(...fs)=>page.evaluate(fs=>Promise.all(fs.map(f=>fetch('./'+f).then(x=>x.text()))),fs),games=()=>asked.filter(f=>f.startsWith(G)).sort(),kept=n=>expect.poll(()=>page.evaluate(async()=>(await(await caches.open('dckeep-games-1')).keys()).filter(r=>r.url.includes('/games/pokemon/')).length)).toBe(n);
+ const worker=n=>expect.poll(()=>page.evaluate(async()=>(await caches.keys()).filter(k=>k.startsWith('dc2-')).join()),{timeout:15000}).toBe('dc2-release-'+n+'-t'),update=()=>page.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.update()).then(()=>{}));
+ try{
+  await page.goto(at);await page.evaluate(()=>new Promise(ok=>{navigator.serviceWorker.addEventListener('controllerchange',ok,{once:true});navigator.serviceWorker.register('./sw.js')}));
+  asked.length=0;await get(code,data,art,still);expect(games()).toEqual([art,code,data,still].sort());await kept(4);await page.reload();asked.length=0;await get(code,data,art,still);expect(games()).toEqual([]);
+  // 901: one file is new. Asked for by the old worker's page load and again after the new worker took over: only that one, once
+  turn(901,[data,'{"n":901}']);await page.goto(at);expect((await get(code,data,art,still))[1]).toBe('{"n":901}');expect(games()).toEqual([data]);await update();await worker(901);await page.reload();asked.length=0;expect((await get(code,data,art,still))[1]).toBe('{"n":901}');expect(games()).toEqual([]);
+  expect(await page.evaluate(async f=>{const x=await fetch(f);return[x.headers.get('content-type'),typeof(await import(f)).then]},'./'+still)).toEqual(['text/javascript','undefined']);
+  // 902 goes out while a page of 901 is open: that page keeps its own files, also under the new worker; the next page has the new ones
+  turn(902,[code,'export const n=902'],[data,'{"n":902}']);expect((await get(data))[0]).toBe('{"n":901}');await update();await worker(902);const old=await get(code,data);expect(old[0]).not.toContain('902');expect(old[1]).toBe('{"n":901}');expect(games()).toEqual([]);
+  await page.reload();expect(await get(code,data)).toEqual(['export const n=902','{"n":902}']);expect(games()).toEqual([code,data].sort());
+  // the server is a release ahead of the list: what it sends is shown but not kept under the old name
+  turn(903,[art,'new']);await page.goto(at);changed.set(art,Buffer.from('newer'));expect((await get(art))[0]).toBe('newer');await page.waitForTimeout(300);changed.set(art,Buffer.from('new'));expect((await get(art))[0]).toBe('new');expect(games()).toEqual([art,art]);await page.waitForTimeout(300);await get(art);expect(games()).toEqual([art,art]);
+  // a file the game no longer has goes, the others stay
+  await page.evaluate(async()=>(await caches.open('dckeep-games-1')).put('/v2/games/pokemon/engine/gone.mjs',new Response('x')));const has=f=>page.evaluate(async f=>!!await(await caches.open('dckeep-games-1')).match('/v2/'+f),f);expect(await has(G+'engine/gone.mjs')).toBe(true);turn(904);await page.goto(at);await expect.poll(()=>has(G+'engine/gone.mjs')).toBe(false);for(const f of [code,data,art,still])expect(await has(f)).toBe(true);
+  // no list at all: every file as before
+  turn(905,[data,'{"n":905}']);noList=true;await page.goto(at);expect((await get(data))[0]).toBe('{"n":905}');
+ }finally{server.closeAllConnections?.();server.close()}
+});
+
+// 문제당 시간 제한 (2026-12-27 사용자): limit.mjs
+const limitLib=mode=>({decks:[plainDeck('L','제한 덱',{studySettings:{gradingMode:mode,random:false,shuffleChoices:false}})],cards:[{...plainCard('l1','L','첫 문제'),type:'mcq',back:'',options:['맞는 답','틀린 답'],correctIndex:0},plainCard('l2','L','둘째 문제'),plainCard('l3','L','셋째 문제')]});
+const limitRow=page=>page.locator('.decktile:not([data-recent])[data-item-id="L"]');
+const limitSet=async(page,n)=>{const row=limitRow(page),b=row.locator('.study-opts [data-action="limit-pick"]');await row.locator('.deck-total').click();await expect(row).toHaveClass(/study-open/);await b.click();const box=page.locator('.limit-pick');await box.locator('input').fill(String(n));await box.locator('.primary').click();await expect(box).toHaveCount(0);await expect(b).toHaveAttribute('data-tray',n+'초');
+ await row.locator('.study-what[data-mode="continue"]').click();await row.locator('.study-mode').first().click();await expect(page.locator('.limit-tag')).toBeVisible()};
+const limitPos=(page,n)=>expect(page.locator('.study-position')).toHaveText(n+' / 3');
+test('문제당 시간 제한, 학습 모드: the answer opens by itself and nothing is recorded; the card list holds the clock; a new limit gives the question its whole time',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));await open(page);await page.setViewportSize({width:1280,height:850});await seedState(page,limitLib('individual'));await limitSet(page,3);
+ // the list over the card: time stands still
+ await page.locator('.study-jump-open').click();await expect(page.locator('.jump-panel')).toBeVisible();await page.waitForTimeout(3600);await expect(page.locator('.choice.right')).toHaveCount(0);await page.locator('.jump-close').click();
+ await expect(page.locator('.choice.right')).toHaveCount(1,{timeout:6000});await expect(page.locator('.study-feedback')).toContainText('시간이 다 됐어요');await limitPos(page,1);
+ await page.locator('[data-action="study-rate"][data-rating="known"]').click();await limitPos(page,2);await expect(page.locator('.limit-tag')).not.toHaveClass(/is-still/);
+ // changed from the time itself
+ await page.locator('.limit-tag').click();await page.locator('.limit-pick [data-value="30"]').click();await expect(page.locator('.limit-tag b')).toHaveText(/0:(30|29)/);
+ await page.locator('.limit-tag').click();await page.locator('.limit-pick [data-value="0"]').click();await expect(page.locator('.limit-tag')).toHaveCount(0);expect(errors).toEqual([])
+});
+test('문제당 시간 제한, 시험 모드: the next question comes by itself, what was written stays and is shut, and the last one hands the exam in',async({page})=>{
+ await open(page);await page.setViewportSize({width:1280,height:850});await seedState(page,limitLib('batch'));await limitSet(page,3);
+ await page.locator('.choice').first().click();await limitPos(page,1);await expect(page.locator('.study-position')).toHaveText('2 / 3',{timeout:6000});
+ await page.locator('.study-top [data-action="study-prev"]').click();await limitPos(page,1);await expect(page.locator('.limit-tag b')).toHaveText('시간 끝');
+ await page.locator('.choice').nth(1).click();await expect(page.locator('#toast')).toContainText('답을 바꿀 수 없어요');await expect(page.locator('.choice').first()).toHaveClass(/chosen/);
+ await page.keyboard.press('Escape');await page.locator('.study-batch-next').click();await limitPos(page,2);await page.locator('#studyAnswer').fill('답');await expect(page.locator('.study-position')).toHaveText('3 / 3',{timeout:6000});
+ await expect(page.locator('.batch-review')).toBeVisible({timeout:7000});await expect(page.locator('#modal')).not.toBeVisible();await expect(page.locator('.batch-table tbody .bt-mark')).toHaveText(['O','O','미응답']);await expect(page.locator('.bi-late')).toHaveCount(1)
 });

@@ -2,3 +2,5 @@ node_modules/
 public/v2/vendor/
 playwright-report/
 test-results/
+public/v2/games-code.json
+public/v2/games-art.json
