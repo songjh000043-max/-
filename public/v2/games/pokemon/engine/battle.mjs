@@ -4,7 +4,7 @@
  */
 
 import { isVillainRole, regionOf } from './region.mjs';
-import { arceusLock, calcStats, getNatureInfo, statIvs, statNature, createMon, expPctAt, getTypeEffectiveness, grantExpToParty, healMon } from './pokemon.mjs';
+import { arceusLock, calcStats, getNatureInfo, statIvs, statNature, createMon, expPctAt, getTypeEffectiveness, grantExpToParty, healMon, expShareOn } from './pokemon.mjs';
 import { isDarkBattle, isNight, timedScene } from './clock.mjs';
 import { fixJosa, withJosa } from './josa.mjs';
 import { boostWild, settleBoost } from './exchange.mjs';
@@ -3904,8 +3904,9 @@ function findNextHealthyIndex(team, excludeIdx = -1) {
   return team.findIndex((m, idx) => idx !== excludeIdx && canBattle(m));
 }
 
-/** EV yield of a defeated species: its highest base stat(s), +1 / +2 / +3 by base-stat total (<450 / <530 / ≥530). */
+/** EV yield of a defeated species: what the data says (`evYield`), without it the highest base stat(s), +1 / +2 / +3 by base-stat total (<450 / <530 / ≥530). */
 export function getEvYield(species) {
+  if (species?.evYield) return { ...species.evYield };
   const base = species?.baseStats;
   if (!base) return {};
   const bst = STAT_KEYS.reduce((sum, k) => sum + (Number(base[k]) || 0), 0);
@@ -3954,9 +3955,10 @@ function awardEnemyFaintEvs(db, battle, defeatedEnemy, regionState, caughtUid) {
   if (!Object.keys(yieldMap).length) return;
   const participants = Array.isArray(battle.participants) && battle.participants.length ? new Set(battle.participants) : null;
   const firstLivingIdx = regionState.party.findIndex(canBattle);
+  const sharing = expShareOn(regionState);
   regionState.party.forEach((mon, i) => {
     if (!canBattle(mon) || mon.uid === caughtUid) return;
-    if (participants ? !participants.has(mon.uid) : i !== firstLivingIdx) return;
+    if (!sharing && (participants ? !participants.has(mon.uid) : i !== firstLivingIdx)) return;
     // Power items: +8 to their stat on top of the usual yield (252 / 510 caps in applyEvGain).
     const base = { ...yieldMap };
     const power = POWER_ITEMS.has(mon.heldItem) ? db.items?.[mon.heldItem]?.numbers : null;
