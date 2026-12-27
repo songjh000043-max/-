@@ -2742,6 +2742,20 @@ const timerLib={folders:[{id:'f1',name:'생리학',parentId:null,color:'none'}],
 const TIMER_KEY='dc-timer2:v2:guest';
 // this device's copy as saved now; ms(id) = the row's time
 const timerSaved=async page=>{const v=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||'null'),TIMER_KEY);return{...v,ms:id=>Object.values(v?.items[id]?.ms||{}).reduce((a,n)=>a+n,0)}};
+test('타이머 목표 시각: the time left goes down with nothing studied, on 일시정지 too, beside a deck that is not on the list, and after a reload',async({page})=>{
+ await open(page);await page.setViewportSize({width:1440,height:900});await seedState(page,{...timerLib,folders:[],decks:timerLib.decks.map(d=>({...d,folderId:null}))});await seedTimer(page,['t1','t2'],{goal:1800000});await navTo(page,'timer');
+ const mode=page.locator('.tg-mode'),cell=n=>page.locator('.tf-cell').nth(n),chip=page.locator('.study-timer');
+ await mode.getByRole('button',{name:'목표 시각'}).click();const time=page.locator('#timerUntil');await expect(time).toBeFocused();await expect(cell(3)).toContainText('–');await expect(page.locator('#timerGoalH')).toHaveCount(0);
+ const at=await page.evaluate(()=>{const d=new Date(Date.now()+90*60000),p=n=>String(n).padStart(2,'0');return p(d.getHours())+':'+p(d.getMinutes())});await time.fill(at);
+ const left=cell(3).locator('strong'),secs=async l=>(await l.textContent()).split(':').reduce((a,n)=>a*60+Number(n),0);await expect(left).toHaveText(/^1:(29|30):\d\d$/);await expect(cell(3)).toContainText('까지');await expect(cell(1)).toContainText('남은 덱 2개');
+ const a=await secs(left);await expect.poll(async()=>a-await secs(left)).toBeGreaterThanOrEqual(2);
+ await page.reload();await navTo(page,'timer');await expect(time).toHaveValue(at);await expect(left).toHaveText(/^1:(28|29|30):/);
+ await page.locator('.timer-acts [data-action="timer-pause"]').click();
+ await navTo(page,'home');await page.locator(DECK+'[data-item-id="t1"] [data-action="study-as"]').first().evaluate(e=>e.click());await expect(chip).toHaveClass(/is-clock/);await expect(chip).toHaveClass(/is-paused/);await expect(chip.locator('.st-deck')).toContainText('이 덱');
+ const all=chip.locator('.st-all b'),b=await secs(all);await expect.poll(async()=>b-await secs(all)).toBeGreaterThanOrEqual(2);
+ await navTo(page,'home');await page.locator(DECK+'[data-item-id="t3"] [data-action="study"]').first().evaluate(e=>e.click());await expect(chip.locator('.st-time > span')).toHaveCount(1);await expect(chip.locator('.st-all b')).toHaveText(/^1:\d\d:\d\d$/);await expect(chip.locator('.st-pause')).toHaveCount(0);
+ await navTo(page,'timer');await mode.getByRole('button',{name:'목표 시간'}).click();await expect(page.locator('#timerGoalM')).toHaveValue('30');
+});
 // the list as another visit left it: rows (with their times), the goal, the day's book
 const seedTimer=async(page,ids,{goal=0,ms={},log={}}={})=>{await page.evaluate(([k,ids,goal,ms,log])=>{const t=Date.now()-60000,p=n=>String(n).padStart(2,'0'),day=ago=>{const d=new Date();d.setDate(d.getDate()-ago);return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
   localStorage.setItem(k,JSON.stringify({v:1,goal:[goal,t],order:[t,ids],items:Object.fromEntries(ids.map(id=>[id,{on:true,t,done:false,dt:t,r:t,ms:ms[id]?{other:ms[id]}:{}}])),log:{e:0,d:Object.fromEntries(Object.entries(log).map(([ago,o])=>[day(Number(ago)),Object.fromEntries(Object.entries(o).map(([id,n])=>[id,{other:n}]))]))}}))},[TIMER_KEY,ids,goal,ms,log]);
