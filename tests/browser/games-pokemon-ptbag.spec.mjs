@@ -145,6 +145,42 @@ test('가방 검색: 어느 주머니에서든 가방 전체에서 찾고, 전�
   await expect(name).toHaveText('회복');
 });
 
+test('가방 그림은 보이는 줄만 받는다: 다 가진 가방을 열어도 몇십 개, 내리면 그 줄의 그림이 나온다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const total = await page.evaluate(async () => {
+    const debug = window.__pkDebug;
+    const save = debug.getState();
+    const withIcon = Object.values(debug.getDb().items).filter((it) => it?.icon && it.slug);
+    for (const it of withIcon) save.regions.sinnoh.bag[it.slug] = 5;
+    await debug.setState(save);
+    return withIcon.length;
+  });
+  const asked = new Set();
+  page.on('request', (req) => { if (/\/assets\/items\//.test(req.url())) asked.add(req.url()); });
+  await page.locator('[data-menu="bag"]').click();
+  const list = page.locator('[data-pk-modal="bag"] .pk-bagx-list');
+  /** The pictures of the rows in sight that are not there yet, and how many rows are in sight. */
+  const inSight = () => list.evaluate((box) => {
+    const frame = box.getBoundingClientRect();
+    const imgs = [...box.querySelectorAll('.pk-bagx-rowicon img')].filter((img) => {
+      const r = img.getBoundingClientRect();
+      return r.bottom > frame.top && r.top < frame.bottom;
+    });
+    return { rows: imgs.length > 5, missing: imgs.filter((img) => !img.complete || !img.naturalWidth).length };
+  });
+  await expect.poll(inSight).toEqual({ rows: true, missing: 0 });
+  await page.waitForLoadState('networkidle');
+  expect(total).toBeGreaterThan(250);
+  expect(asked.size, `${asked.size} / ${total}`).toBeLessThan(120);
+  await shot(page, 'bag-lazy-top');
+  for (const part of [0.5, 0.9]) {
+    await list.evaluate((box, at) => { box.scrollTop = box.scrollHeight * at; }, part);
+    await expect.poll(inSight).toEqual({ rows: true, missing: 0 });
+  }
+  await shot(page, 'bag-lazy-low');
+});
+
 test('가방에서 사용한다: 대상 고르기, 취소, Escape 단계 닫기, 최근 도구', async ({ page }) => {
   await open(page);
   await page.locator('[data-menu="bag"]').click();

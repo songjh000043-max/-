@@ -287,7 +287,7 @@ export function shopItemRow(rs, item, { unit, max, sell = false, tip = '', sec =
   return {
     key: item.slug,
     words: searchWords(item),
-    icon: (size) => itemImg(item, size),
+    icon: (size) => itemImg(item, size, { lazy: true }),
     name: item.nameKo || item.slug,
     unit,
     count,

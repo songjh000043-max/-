@@ -839,7 +839,7 @@ export function renderPCBox(
       say: `${held ? `${withJosa(held.nameKo, '을', '를')} 지니고 있어요.` : '지닌 물건이 없어요.'} ${entries.length ? '무엇을 건네줄까요?' : '가방에도 건네줄 도구가 없어요.'}`,
       rows: [
         held && ['가방에 넣는다', { dataset: { pkPcMenu: 'take' }, onClick: () => takeItem(loc) }],
-        ...entries.map(({ slug, cnt, item }) => [item.nameKo, { title: item.effectKo || '', dataset: { pkPcGive: slug }, onClick: () => giveItem(mon, slug) }, { icon: itemImg(item, 30), tail: `×${cnt}` }]),
+        ...entries.map(({ slug, cnt, item }) => [item.nameKo, { title: item.effectKo || '', dataset: { pkPcGive: slug }, onClick: () => giveItem(mon, slug) }, { icon: itemImg(item, 30, { lazy: true }), tail: `×${cnt}` }]),
         backRow(mon),
       ],
     };
@@ -926,7 +926,7 @@ export function renderPCBox(
             paintItems();
             paintMarks();
           },
-        }, [itemImg(item, 30), el('span', { className: 'pk-pcx-bagname' }, breakable(item.nameKo)), el('span', { className: 'pk-pcx-bagn', text: `×${cnt}` })]);
+        }, [itemImg(item, 30, { lazy: true }), el('span', { className: 'pk-pcx-bagname' }, breakable(item.nameKo)), el('span', { className: 'pk-pcx-bagn', text: `×${cnt}` })]);
       })
       : [el('div', { className: 'pk-pcx-bagempty', text: '가방에 건네줄 도구가 없어요.' })]);
     itemsEl.replaceChildren(

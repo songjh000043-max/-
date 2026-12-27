@@ -529,7 +529,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
       name: item.nameKo || slug,
       words: searchWords(item),
       node: bagRow(`item:${slug}`, {
-        icon: itemImg(item, 30),
+        icon: itemImg(item, 30, { lazy: true }),
         name: item.nameKo || slug,
         tail: [slug === EXP_SHARE
           ? el('span', { className: `pk-bagx-state ${expShareOn() ? 'is-on' : ''}`, text: expShareOn() ? '켜짐' : '꺼짐' })
@@ -902,7 +902,7 @@ export function buildBattleBag({ battle, items, tab, busy = false, recentSlug, o
           dataset: { pkBattleItem: item.slug },
           onClick: () => onUse(item.slug),
         }, [
-          itemImg(item, 24),
+          itemImg(item, 24, { lazy: true }),
           el('span', { className: 'pk-bag-info' }, [
             el('strong', { text: item.nameKo || item.slug }),
             el('span', { className: 'pk-bag-eff', text: brief(item) }),
