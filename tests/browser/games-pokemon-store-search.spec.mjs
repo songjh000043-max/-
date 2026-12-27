@@ -81,6 +81,51 @@ test('찾기 규칙: 한글을 치는 동안에도 결과가 비지 않고, 맞�
   expect(found('상처약', goods).length).toBeGreaterThan(1);
 });
 
+for (const s of STORES) {
+  test(`${s.region}: 찾는 중에 창 폭이 바뀌어도 고른 물건과 개수, 보던 자리가 그대로다`, async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 700 });
+    const { errors, win, find } = await openStore(page, s.region, { champion: true });
+    await find.fill('기');
+    const row = win.locator('.pk-shopx-row[data-pk-fac-item]').last();
+    await row.click();
+    const slug = await row.getAttribute('data-pk-fac-item');
+    await win.locator('[data-pk-qty="input"]').fill('2');
+    const list = win.locator('.pk-fx-found .pk-shopx-list');
+    const scroll = () => list.evaluate((n) => ({ top: n.scrollTop, most: n.scrollHeight - n.clientHeight }));
+    const paneWidth = () => win.locator('.pk-fx-found').evaluate((n) => n.offsetWidth);
+    let { top } = await scroll();
+    const wide = await paneWidth();
+    for (const width of [500, 1000]) {
+      await page.setViewportSize({ width, height: 700 });
+      if (width === 500) await expect.poll(paneWidth).toBeLessThan(wide);
+      else await expect.poll(paneWidth).toBe(wide);
+      await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+      await expect(win.locator(`.pk-shopx-row[data-pk-fac-item="${slug}"]`)).toHaveClass(/is-peek/);
+      await expect(win.locator(`[data-pk-fac-buy="${slug}"]`)).toBeVisible();
+      await expect(win.locator('[data-pk-qty="input"]')).toHaveValue('2');
+      const now = await scroll();
+      if (top > 0 && now.most > 0) expect(now.top).toBeGreaterThan(0);
+      top = now.top;
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test(`${s.region}: 999개를 가진 도구와 기술머신은 돈이 있어도 없어도 가방이 찼다고 알려 준다`, async ({ page }) => {
+    const { errors, win, find, item, tm } = await openStore(page, s.region, { champion: true, bag: { [s.item]: 999, [`tm-${s.tm}`]: 999 } });
+    const sum = win.locator('.pk-shopx-sum');
+    await find.fill(items[s.item].nameKo);
+    await item(s.item).click();
+    await expect(sum).toHaveText('더 이상 담을 수 없어요');
+    await expect(win.locator(`[data-pk-fac-buy="${s.item}"]`)).toBeDisabled();
+    await shot(page, `${s.region}-full`);
+    await find.fill(moves[s.tm].nameKo);
+    await tm(s.tm).click();
+    await expect(sum).toHaveText('더 이상 담을 수 없어요');
+    await expect(win.locator(`[data-pk-buy-tm="${s.tm}"]`)).toBeDisabled();
+    expect(errors).toEqual([]);
+  });
+}
+
 test('장막백화점: 글자를 치는 중에도 찾은 물건이 남고, 기술머신 칸도 같은 규칙으로 찾는다', async ({ page }) => {
   const { errors, win, find, floor, item, tm } = await openStore(page, 'sinnoh');
   for (const word of ['ㅅ', '상ㅊ', '상처야']) {

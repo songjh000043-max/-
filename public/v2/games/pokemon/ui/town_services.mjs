@@ -152,9 +152,9 @@ export function createTownServicesFeature(ctx) {
     done(res.ok);
   };
 
-  /** A shelf with its detail window. `max(slug)` = how many of a thing may be had, `buy(slug)` = a way of buying of its own. */
-  function shelf(shell, { single = false, buy, thanks, ...stock }) {
-    const pane = shopPane({ label: '파는 물건', empty: '지금은 파는 물건이 없어요.', single, onTrade: sellTo(shell, { buy, thanks }) });
+  /** A shelf with its detail window. `max(slug)` = how many of a thing may be had, `buy(slug)` = a way of buying of its own, `short` as in `shopPane`. */
+  function shelf(shell, { single = false, buy, thanks, short, ...stock }) {
+    const pane = shopPane({ label: '파는 물건', empty: '지금은 파는 물건이 없어요.', single, short, onTrade: sellTo(shell, { buy, thanks }) });
     pane.set(shelfRows(stock));
     pane.node.classList.add('pk-fac-stock');
     return pane.node;
@@ -238,6 +238,7 @@ export function createTownServicesFeature(ctx) {
         single: true,
         priceOf: (slug) => bargainPrice(db, under, slug),
         max: (slug) => (bargainBought(rs).includes(slug) ? 0 : 1),
+        short: ({ key }) => (bargainBought(rs).includes(key) ? '오늘은 이미 샀어요' : ''),
         buy: (slug) => buyBargain(db, under, rs, slug),
         thanks: under.bargain.thanks,
       }),

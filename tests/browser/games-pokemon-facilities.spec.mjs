@@ -188,6 +188,27 @@ test('꿀나무 21그루는 모두 실제 장소에 있고, 꿀은 사서 되팔
   expect(rs).toMatchObject({ money: 0, bag: { honey: 11 } });
 });
 
+test('상점과 시설: 한 도구는 999개까지, 넘치면 돈도 도구도 그대로다', () => {
+  for (const buy of [story.buyItem, story.buyFacilityItem]) {
+    const rs = start('ch07_pastoria_gym', { money: 1e6, bag: { 'poke-ball': 990 } });
+    expect(buy(db, rs, 'poke-ball', 10)).toEqual({ ok: false, reason: '더 이상 담을 수 없어요.' });
+    expect([rs.money, rs.bag['poke-ball']]).toEqual([1e6, 990]);
+    expect(buy(db, rs, 'poke-ball', 9).ok).toBe(true);
+    const { money } = rs;
+    expect(rs.bag['poke-ball']).toBe(999);
+    expect(buy(db, rs, 'poke-ball', 1)).toEqual({ ok: false, reason: '더 이상 담을 수 없어요.' });
+    expect([rs.money, rs.bag['poke-ball']]).toEqual([money, 999]);
+    // An old save with more than that keeps them. Full comes before poor.
+    Object.assign(rs, { money: 0, bag: { 'poke-ball': 1200 } });
+    expect(buy(db, rs, 'poke-ball', 1).reason).toBe('더 이상 담을 수 없어요.');
+    expect(rs.bag['poke-ball']).toBe(1200);
+    expect(buy(db, rs, 'potion', 1).reason).toContain('돈이 모자라요');
+  }
+  // The present of the Friendly Shop never stands in the way.
+  const rs = start('ch07_pastoria_gym', { money: 1e6, bag: { 'premier-ball': 999 } });
+  expect(story.buyItem(db, rs, 'poke-ball', 10)).toMatchObject({ ok: true, bonusItem: 'premier-ball', bonusQty: 1 });
+});
+
 test('꿀나무: 6시간 또는 12턴이면 흔들리고, 24시간이 지나면 떠난다', () => {
   const id = 'honey_209';
   const rs = start('ch06_route_209');

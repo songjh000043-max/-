@@ -2,7 +2,7 @@
 // its detail window, and the party choice. Styles: pt_fac_style.mjs.
 
 import { MACHINE_MAX, machineCount, TM_PRICE } from '../engine/machines.mjs';
-import { el, formatMoney, getMoney, getParty, isEggMon, itemImg, lvText, makeImg, createNotice, qtyPicker } from './menu_kit.mjs';
+import { el, formatMoney, getMoney, getParty, isEggMon, itemImg, lvText, makeImg, createNotice, QTY_MAX, qtyPicker } from './menu_kit.mjs';
 import { discIcon, findByWords, searchWords } from './pt_bag.mjs';
 import { createPtModal, ptButton, ptCategory, ptFacts, ptMenu, ptSay, ptType } from './pt_kit.mjs';
 import { partyCard } from './pt_party.mjs';
@@ -120,14 +120,14 @@ const aboutMax = () => (window.innerHeight < 700 ? 104 : 152);
 
 /**
  * The list of a shop and the window below it. A row is `{ key, icon(size), name, unit, count(), max(), meta?(),
- * text, tip, badges?, sec?, data, btnData, gone?() }`: `unit` is the price of one, `count()` how many the player
+ * text, tip, badges?, sec?, data, btnData, gone?(), full?() }`: `unit` is the price of one, `count()` how many the player
  * has, `max()` how many can be traded now. Choosing a row shows its description, the amount picker and the one
  * button (`산다` / `판다`). `onTrade(row, qty, total, done)` trades; `done(ok)` puts the amount back to 1.
- * `price(n)` writes an amount (money by default, BP elsewhere), `short` is said when nothing can be traded (a text, or `(row)` → text), `single` trades one at a time without the picker.
+ * `price(n)` writes an amount (money by default, BP elsewhere), `short` is said when nothing can be traded (a text, or `(row)` → text; without one the bag is full, `full()`, or the money is short), `single` trades one at a time without the picker.
  * `room()`: the rows the description keeps room for, when more can come than are listed now. An entry with `floor` says on which floor it is sold.
- * Returns `{ node, listEl, detailEl, row(entry), set(rows), adopt(rows), sync() }`.
+ * Returns `{ node, listEl, detailEl, row(entry), set(rows), adopt(rows), sync(), chosen(), qty(), pick(entry, qty) }`.
  */
-export function shopPane({ sell = false, enabled = true, empty = '', onTrade, label = '물건', price = formatMoney, single = false, verb = sell ? '판다' : '산다', short = '돈이 모자라요', room }) {
+export function shopPane({ sell = false, enabled = true, empty = '', onTrade, label = '물건', price = formatMoney, single = false, verb = sell ? '판다' : '산다', short = '', room }) {
   const listEl = el('div', { className: 'pk-shopx-list pk-pt-scroll', role: 'listbox', 'aria-label': label });
   const detailEl = el('div', { className: 'pk-shopx-detail pk-pt-win' });
   let rows = [];
@@ -212,7 +212,7 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
       max: entry.max,
       onChange: (n) => {
         const ok = entry.max() >= n;
-        const shortKo = typeof short === 'function' ? short(entry) : short;
+        const shortKo = (typeof short === 'function' ? short(entry) : short) || (entry.full?.() ? '더 이상 담을 수 없어요' : '돈이 모자라요');
         btn.disabled = !enabled || !ok;
         sum.classList.toggle('is-short', !ok);
         sum.textContent = !ok && !sell ? (n > 1 ? `${price(entry.unit * n)} · ${shortKo}` : shortKo) : single ? price(entry.unit) : `${sell ? '받는 돈' : '합계'} ${price(entry.unit * n)}`;
@@ -269,7 +269,16 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
     picker?.sync();
   }
 
-  return { node: el('div', { className: 'pk-shopx' }, [listEl, detailEl]), listEl, detailEl, row, set, adopt, sync, chosen: () => current };
+  /** Chooses `entry` again, with the amount it had, after the list was drawn anew. */
+  function pick(entry, qty) {
+    if (!rows.includes(entry)) return;
+    select(entry);
+    const box = picker.node.querySelector('[data-pk-qty="input"]');
+    box.value = String(qty);
+    box.dispatchEvent(new Event('input')); // the picker takes an amount as if it was typed
+  }
+
+  return { node: el('div', { className: 'pk-shopx' }, [listEl, detailEl]), listEl, detailEl, row, set, adopt, sync, chosen: () => current, qty: () => picker?.qty() || 1, pick };
 }
 
 /** Row of `shopPane` for a bag item. */
@@ -282,7 +291,8 @@ export function shopItemRow(rs, item, { unit, max, sell = false, tip = '', sec =
     name: item.nameKo || item.slug,
     unit,
     count,
-    max: max || (sell ? count : () => Math.floor(getMoney(rs) / unit)),
+    max: max || (sell ? count : () => Math.min(Math.floor(getMoney(rs) / unit), QTY_MAX - count())),
+    full: () => count() >= QTY_MAX,
     text: text ?? (item.effectKo || ''),
     tip,
     sec,
@@ -305,6 +315,7 @@ export function shopMachineRow(db, rs, move, { tip } = {}) {
     unit: TM_PRICE,
     count,
     max: () => Math.floor(Math.min(getMoney(rs) / TM_PRICE, MACHINE_MAX - count())),
+    full: () => count() >= MACHINE_MAX,
     badges: () => [ptType(db, move.type), ptCategory(move.category)],
     meta: () => `위력 ${move.power || '-'} · 명중 ${move.accuracy ?? '-'} · PP ${move.pp ?? '-'}`,
     text: String(move.descKo || '').split(' | ')[1] || '',
@@ -385,9 +396,12 @@ export function storeSearch({ goods, links = [], tabs, paneEl, say, onTrade, onL
 
   new ResizeObserver(() => {
     if (!searching || !pane.node.offsetWidth || pane.node.offsetWidth === width) return;
+    const [entry, qty, top] = [pane.chosen(), pane.qty(), pane.listEl.scrollTop];
     measure();
     keepRoom();
     show();
+    pane.pick(entry, qty);
+    pane.listEl.scrollTop = top;
   }).observe(pane.node);
 
   return {
