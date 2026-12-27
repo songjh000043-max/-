@@ -37,8 +37,12 @@ export function pendingMoves(work,live){
 }
 export function historySnapshot(s){return M.clone({cards:s.cards,ratings:s.ratings,moves:s.settings.pendingMoves||{}})}
 export function restoreHistory(s,h){s.cards=M.clone(h.cards);s.ratings=M.clone(h.ratings);s.settings.pendingMoves=M.clone(h.moves)}
+const same=(a,b)=>{if(a===b)return true;if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;const has=x=>Object.keys(x).filter(k=>x[k]!==undefined),ka=has(a);return ka.length===has(b).length&&ka.every(k=>same(a[k],b[k]))};
+// A step keeps the very card objects of the step before it where nothing changed: 50 steps of a 300-card deck used to be 15,000 cards of their own, all written to the disk again
+// at every change (2026-12-28 '렉'). The browser stores a shared object once. Nothing changes a card inside a step: going back works on a copy (restoreHistory).
 export function pushHistory(h,before,after){
- if(JSON.stringify(before)===JSON.stringify(after))return;
+ if(same(before,after))return;
+ const had=new Map((h.undo.at(-1)?.cards||[]).map(c=>[c.id,c]));before.cards=before.cards.map(c=>{const p=had.get(c.id);return p&&same(p,c)?p:c});
  h.undo.push(before);if(h.undo.length>50)h.undo.shift();h.redo=[]
 }
 export function initShelf(w){
