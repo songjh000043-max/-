@@ -1165,7 +1165,7 @@ export async function studyAction(ctx,d,b,e){
   if(a==='study-deck-continue'){if(s.deckId)await startDeckStudy(ctx,s.deckId,'continue');return true}
   if(a==='study-deck-missed'){if(s.deckId)await startDeckStudy(ctx,s.deckId,'missed');return true}
   if(a==='study-folder-continue'||a==='study-folder-missed'){if(s.folderId)await startFolderStudy(ctx,s.folderId,a==='study-folder-missed'?'missed':'continue');return true} // finished screen of a folder session
-  if(a==='study-reset-restart'){const deckId=s.deckId;if(!deckId)return true;s.busy=false;if(!await ctx.confirm('학습 기록 초기화하고 처음부터','이 덱의 학습 기록(암기 완료·다시 보기)을 지우고 첫 카드부터 다시 학습해요. 카드와 순서는 그대로예요.','초기화 후 시작'))return true;
+  if(a==='study-reset-restart'){const deckId=s.deckId;if(!deckId)return true;s.busy=false;if(!await ctx.confirm('학습 기록 초기화하고 처음부터','이 덱의 학습 기록(암기 완료·다시 보기)을 지우고 첫 카드부터 다시 학습해요. 카드와 순서, 오답 통계의 틀린 횟수는 그대로예요.','초기화 후 시작'))return true;
    const b=await ctx.mutate(st=>resetDeck(st,deckId),{render:false});await startDeckStudy(ctx,deckId,'continue');
    ctx.toast('학습 기록을 초기화하고 처음부터 시작해요.',()=>ctx.mutate(st=>{const ids=new Set(st.cards.filter(c=>c.deckId===deckId).map(c=>c.id));for(const [k,v] of Object.entries(b?.ratings||{}))if(ids.has(k)&&!st.ratings[k])st.ratings[k]=v;for(const e of b?.events||[])if(ids.has(e.id))st.events.push(e)}));return true}
   if(a==='study-retry'){await startStudy(ctx,ctx.state.cards.filter(x=>s.results[x.id]==='missed'),'missed',s.deckId,{folderId:s.folderId||null});return true}

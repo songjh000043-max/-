@@ -4205,3 +4205,15 @@ html[data-theme=dark] #seatBar{box-shadow:inset 0 0 0 1px #ffffff26}#seatBar[dat
 .library-list>:is(.decktile,.foldertile):not(.more-open,.study-open,.swiping,.tray-closing,.hold-press,.hold-lift,.drag-ghost){content-visibility:auto;contain-intrinsic-size:auto 64px;overflow-clip-margin:8px}
 /* Each such row is painted by itself, set to whole pixels: with a row 67.5px high (phones) the next row's plain white lay over the line between them (2026-12-28). The panel behind has the same colour, so a row at rest needs none of its own. */
 .library-list.library-list>:is(.decktile,.foldertile):where(:not(.more-open,.study-open,.swiping,.tray-closing,.hold-press,.hold-lift,.drag-ghost)):where(:not(:has(:checked))){background-color:transparent}
+/* 오답 통계 (misses.mjs): every card of a deck and how many times it was missed */
+.miss-window{display:grid;gap:12px;min-width:0}
+.miss-sum{margin:0;font-size:14px;color:var(--muted)}.miss-sum b{font-weight:800;color:var(--ink)}
+.miss-tools{display:flex;align-items:center;justify-content:space-between;gap:8px}.miss-tools .fav-sort{width:auto}.miss-tools .fav-sort button{padding-inline:16px}
+.miss-list{list-style:none;margin:0;padding:0;max-height:min(56dvh,600px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;border-block:1px solid var(--line)}
+.miss-window.out .miss-list{max-height:max(130px,calc(min(56dvh,600px) - 236px))}
+.miss-list>li+li{border-top:1px solid var(--line)}.miss-more{height:1px}
+.miss-row>summary{display:grid;grid-template-columns:2.2em 44px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:60px;padding:7px 6px;list-style:none;cursor:pointer}.miss-row>summary::-webkit-details-marker{display:none}
+@media(hover:hover){.miss-row>summary:hover{background:var(--sub)}}
+.miss-n{min-width:3ch;font-size:19px;font-weight:800;color:var(--bad);text-align:right;font-variant-numeric:tabular-nums}.miss-n i{margin-left:1px;font-style:normal;font-size:12px;font-weight:700;color:var(--muted)}.miss-n.none{font-weight:600;color:var(--muted)}
+.miss-body{display:grid;gap:8px;padding:2px 8px 14px;font-size:14px;line-height:1.55}.miss-body p{margin:0;white-space:pre-line;overflow-wrap:anywhere}.miss-row[open] .jump-front{display:block}.miss-row[open] .jump-meta{display:none}.miss-body .miss-photo{justify-self:center;max-width:100%;max-height:44dvh;border-radius:10px}.miss-answer b{margin-right:4px;font-size:12px;color:var(--muted)}.miss-exp{font-size:13px;color:var(--muted)}
+.miss-foot{display:flex;gap:8px}.miss-foot>.primary{flex:1;justify-content:center;min-height:46px}
