@@ -474,6 +474,9 @@ export const PT_PC_CSS = String.raw`
   .game-host[data-game="pokemon"] .pk-modal .pk-pcx-grid { --row: clamp(44px, calc((100dvh - 470px) / 5), 64px); height: auto; grid-template-rows: repeat(5, var(--row)); }
   /* The study pane is that much lower than the browser window. */
   .study-game-pane .game-host[data-game="pokemon"] .pk-modal .pk-pcx-grid { --row: clamp(43px, calc((100dvh - 565px) / 5), 64px); }
+  /* The strip of the bag stands under the box: the rows give way, so the keys below stay whole. */
+  .game-host[data-game="pokemon"] .pk-pcx-modal[data-pk-pc-tool-mode="items"] .pk-pcx-grid { --row: clamp(41px, calc((100dvh - 485px) / 5), 64px); }
+  .study-game-pane .game-host[data-game="pokemon"] .pk-pcx-modal[data-pk-pc-tool-mode="items"] .pk-pcx-grid { --row: clamp(42px, calc((100dvh - 580px) / 5), 64px); }
   .game-host[data-game="pokemon"] .pk-modal .pk-pcx-bar,
   .game-host[data-game="pokemon"] .pk-modal .pk-pcx-tools { gap: 4px; }
   .game-host[data-game="pokemon"] .pk-modal .pk-pcx-key { padding-inline: 6px; }
