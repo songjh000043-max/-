@@ -1624,6 +1624,26 @@ test('folder study: ▶ on the folder tile and at the top inside, all decks (sub
  await expect(page.locator('.summary-title')).toContainText('Folder F · 폴더 전체 학습');await expect(page.locator('.summary-view button.primary')).toHaveText('▶ 폴더 학습 계속 · 1장');await expect(page.locator('[data-action="study-folder-missed"]')).toContainText('2장');await page.locator('[data-action="study-folder-missed"]').click();await expect(page.locator('.cs-cell')).toHaveCount(2); // finished screen: 폴더 오답 복습
 });
 
+test('랜덤: cards of one answer or topic do not come close together — a deck, a run mixed the old way, 폴더 오답 and its 처음부터 (2026-12-27)',async({page})=>{page.setDefaultTimeout(8000);
+ await page.setViewportSize({width:1280,height:800});await open(page);
+ const cards=[...Array(48)].map((_,i)=>({id:'k'+i,deckId:i<24?'a':'b',type:'text',front:'문항 '+i,back:'정답 '+'가나다라마바사아자차카타'[i%12],star:i<4,source:'단원 '+Math.floor(i%24/6),frontMedia:[],backMedia:[]})),old=[...Array(24)].map((_,i)=>'k'+(i%2?12+(i-1)/2:i/2)); // old: every answer twice in a row
+ await seedState(page,{folders:[{id:'f',name:'섞기 폴더',parentId:null,color:'none'}],decks:[{...plainDeck('a','섞는 덱'),folderId:'f',studySettings:{random:true,gradingMode:'individual',shuffleChoices:false}},{...plainDeck('b','섞는 덱 둘'),folderId:'f'}],cards,ratings:Object.fromEntries(cards.slice(24).map(c=>[c.id,'missed'])),
+  settings:{sort:'manual',layout:'grid',theme:'system',sessionRandom:true,sessions:{a:{ids:old,i:0,furthest:0,results:{},visited:[],attempts:{},mode:'continue',deckId:'a',random:true,spread:1,complete:false}}}});
+ const near=(ids,w=3)=>{let k=0;for(let i=1;i<ids.length;i++)for(let d=1;d<=w&&d<=i;d++)if(Number(ids[i].slice(1))%12===Number(ids[i-d].slice(1))%12)k++;return k};
+ const seen=async n=>{const out=[];for(let k=0;k<n;k++){const q=page.locator('.active-study .prompt, .active-study .question').first();out.push('k'+(await q.textContent()).match(/문항 (\d+)/)[1]);if(k<n-1){const was='문항 '+out.at(-1).slice(1);await page.locator('[data-action="study-skip"]').first().click();await expect(q).not.toHaveText(was)}}return out};
+ expect(near(old)).toBeGreaterThan(10);
+ const row=page.locator('.foldertile:not([data-recent])').filter({hasText:'섞기 폴더'});
+ await row.locator('[data-action="study-folder"][data-mode="missed"]').click();await expect(page.locator('.active-study')).toBeVisible();
+ const run=await seen(24);expect(new Set(run).size).toBe(24);expect(run.every(x=>Number(x.slice(1))>=24)).toBe(true);expect(near(run)).toBeLessThan(2);
+ // the deck was left in the middle of a run mixed the old way: the card it stopped at stays, the rest is mixed anew
+ await page.locator('[data-action="study-exit"]').click();await row.locator('.folder-open').click();await go(page.locator('.decktile[data-item-id="a"] [data-action="study"][data-mode="continue"]'));
+ const ids=await seen(24);expect([...ids].sort()).toEqual([...old].sort());expect(ids[0]).toBe('k0');expect(near(ids)).toBeLessThan(2);
+ // ↺ 처음부터 학습 on the finished screen of a 랜덤 run mixes again and stays 랜덤; the card seen last does not come first
+ await page.locator('[data-action="study-exit"]').click();await navTo(page,'favorites');await page.locator('[data-action="star-study"][data-mode="shuffle"]').click();let last='';
+ const q=page.locator('.active-study .prompt, .active-study .question').first();for(let k=0;k<4;k++){await expect(q).toBeVisible();if(last)await expect(q).not.toHaveText(last);last=(await q.textContent()).trim();await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="missed"]').click()}
+ await page.locator('[data-action="study-restart"]').click();await expect(page.locator('.active-study')).toBeVisible();expect((await q.textContent()).trim()).not.toBe(last);expect(new Set(await seen(4))).toEqual(new Set(['k0','k1','k2','k3']));
+});
+
 test('favorites sort: 덱 이름순 · 최신순 · 카드 이름순, and 순서대로 학습하기 follows it',async({page})=>{
  await page.setViewportSize({width:1280,height:760});await open(page);
  const state={schema:2,folders:[],decks:[{id:'b',name:'B deck',folderId:null,color:'#57c84d',description:''},{id:'a',name:'A deck',folderId:null,color:'#57c84d',description:''}],
@@ -2123,7 +2143,7 @@ test('a revised file dropped anywhere on the home changes its own deck after the
  own[0].back='다름';await dropFiles(page,[{name:'사본 2.json',cards:own}]);await expect(page.locator('.fix-item')).toHaveCount(1);await page.locator('#modalDiscard').click();await expect.poll(async()=>(await deck())[0]).toBe(4);expect((await deck())[1]).toBe('Q1A1,Q2A2,Q3A3,Q4A4');
 });
 test('a revised file chosen in 새 덱 → AI로 만들기 goes to its deck too; with an unsaved edit the file joins that edit (2026-12-25)',async({page})=>{
- await open(page);await dropFiles(page,[{name:'Base.json',cards:[{front:'Q1',back:'A1'},{front:'Q2',back:'A2'}]}]);await expect(page.locator('.decktile').filter({hasText:'Base'})).toHaveCount(1);const cards=(await savedState(page)).cards,fix=[{id:cards[0].id,type:'basic',front:'Q1',back:'새 답'}];
+ await open(page);await dropFiles(page,[{name:'Base.json',cards:[{front:'Q1',back:'A1'},{front:'Q2',back:'A2'}]}]);await expect(page.locator('.decktile').filter({hasText:'Base'})).toHaveCount(1);await expect.poll(async()=>(await savedState(page))?.cards?.length).toBe(2); /* the row shows before it is saved */const cards=(await savedState(page)).cards,fix=[{id:cards[0].id,type:'basic',front:'Q1',back:'새 답'}];
  await page.locator('#newDeck').click();await page.locator('[data-action="deck-attach"]').click();await page.locator('#deckFile').setInputFiles({name:'fix.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fix))});
  await expect(page.locator('#modalTitle')).toHaveText('바뀌는 내용');await expect(page.locator('.fix-deck')).toContainText('Base');await page.locator('#modalOK').click();await expect.poll(async()=>(await savedState(page)).cards.map(c=>c.back).join()).toBe('새 답,A2');
  await page.locator('.decktile:not([data-recent]) [data-action="open-deck"]').first().click();await page.locator('#workName').fill('Base 2');await page.waitForTimeout(500);await page.reload();await page.locator('[data-nav="home"]').click();await expect(page.locator('.home-heading h1')).toBeVisible();await expect(page.locator('.decktile:not([data-recent])')).toHaveCount(1);

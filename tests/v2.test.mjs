@@ -62,6 +62,20 @@ test('랜덤 순서 keeps deck neighbours apart but stays a fair random order (2
  assert.ok(Math.min(...first)>20&&Math.max(...first)<110,'first: '+first);assert.ok(Math.min(...slot)>20&&Math.max(...slot)<110,'slot: '+slot);
  assert.deepEqual(M.spreadShuffle(['x','y'],pos).sort(),['x','y']);
 });
+test('랜덤 순서 keeps cards of the same answer, photo page or topic apart (2026-12-27 "정답이 같거나 주제가 비슷한 것들은 근처에서 안 나오게")',()=>{
+ const n=120,cards=Array.from({length:n},(_,i)=>({id:'c'+i,deckId:'d',type:i%2?'mcq':'image',options:['보기 가'+i,'구조물 '+i%30+' (Structure)','보기 나'+i],correctIndices:[1],back:'구조물 '+i%30,note:'자료.pdf '+(i%40+1)+'쪽 '+'ABC'[i%3],source:'단원 '+'가나다라마바'[Math.floor(i/20)],front:'',frontMedia:[]}));
+ const by=new Map(cards.map((c,i)=>[c.id,i])),card=x=>cards[by.get(x)],ids=cards.map(c=>c.id),order=o=>M.spreadShuffle(ids,x=>by.get(x),{card,...o}),ans=x=>by.get(x)%30,topic=x=>card(x).source,page=x=>by.get(x)%40;
+ const near=(o,f,w)=>{let k=0;for(let i=1;i<o.length;i++)for(let d=1;d<=w&&d<=i;d++)if(f(o[i])===f(o[i-d])){k++;break}return k},T=40,first=new Set();let a=0,s=0,p=0;
+ for(let t=0;t<T;t++){const o=order();assert.deepEqual([...o].sort(),[...ids].sort());first.add(o[0]);a+=near(o,ans,6);s+=near(o,topic,1);p+=near(o,page,4)}
+ assert.ok(a/T<1,'same answer within 6: '+a/T);assert.ok(s/T<2,'same topic next: '+s/T);assert.ok(p/T<1.5,'same page within 4: '+p/T);assert.ok(first.size>20,'any card can begin: '+first.size);
+ // the cards just shown count too: their answers do not come right back
+ for(let t=0;t<20;t++){const o=M.spreadShuffle(ids.slice(5),x=>by.get(x),{card,after:ids.slice(0,5)});assert.ok(!o.slice(0,3).some(x=>ans(x)<5&&ids.slice(3,5).some(y=>ans(y)===ans(x))));assert.equal(o.length,n-5)}
+ // O/X: with only a few answers the next one must not be given away by the last one
+ const ox=Array.from({length:60},(_,i)=>({id:'o'+i,deckId:'d',type:'mcq',front:'문장'+i,options:['O','X'],correctIndices:[i%2],frontMedia:[]})),at=new Map(ox.map((c,i)=>[c.id,i]));let same=0,all=0;
+ for(let t=0;t<60;t++){const o=M.spreadShuffle(ox,c=>at.get(c.id),{card:c=>c});for(let i=1;i<o.length;i++){all++;if(at.get(o[i].id)%2===at.get(o[i-1].id)%2)same++}}
+ assert.ok(same/all>.4&&same/all<.6,'O/X repeats '+(same/all).toFixed(2));
+ assert.deepEqual(M.mixTraits(null),[]);assert.ok(M.mixTraits({type:'cloze',front:'{{Dentate line}} 위',deckId:'d'}).some(([k])=>k==='a:dentateline'));
+});
 test('a library with ~600 photos still saves: the part cap is not 512 any more (2026-12-18: 472 photos = 513 parts hit it at 54MB of 64MB)',async()=>{
  const s=await M.migrateLegacy(old);for(let i=0;i<600;i++){const d='data:image/png;base64,'+Buffer.from('p'+i).toString('base64'),k=await M.hash(d);s.media[k]={data:d};s.cards[i%s.cards.length].frontMedia=[...(s.cards[i%s.cards.length].frontMedia||[]),k]}
  const e=await encode(s);assert.ok(Object.keys(e.parts).length>600);assert.ok(new TextEncoder().encode(JSON.stringify(e.manifest)).length<500000);assert.deepEqual(await decode(e.manifest,k=>e.parts[k]),s);
