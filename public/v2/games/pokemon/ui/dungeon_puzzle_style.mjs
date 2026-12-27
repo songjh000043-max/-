@@ -1,6 +1,6 @@
 // Styles of the puzzle window: the cans, the arrow floor, the warp panels, the braille and the boulders (see dungeon_puzzle.mjs).
 
-/** `--cell` of a board is always a whole number of pixels: 8 and 24 on a phone; 16 and 40 where the window has the room, the boulders 32 or 24 in a low one. */
+/** `--cell` of a board is always a whole number of pixels: 8 and 24 on a phone; where the window has the room, the arrow floor as many up to 16 as let all of it be seen, the boulders 40, 32 or 24 by the height. */
 export const PUZZLE_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-stage > .pk-puzzle-open { position: absolute; z-index: 6; top: 8px; right: 8px; min-height: 40px; padding: 4px 12px; border: 2px solid #292929; border-radius: 0; background: #d6e6ef; box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #94adbd; color: #283038; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .game-host[data-game="pokemon"] .pk-stage > .pk-puzzle-open:focus-visible { outline: 3px solid #f0a030; outline-offset: 2px; }
@@ -96,12 +96,16 @@ export const PUZZLE_CSS = String.raw`
   .game-host[data-game="pokemon"] .pk-dp-view { max-height: 170px; overflow: auto; }
 }
 @container pk-modal (min-width: 560px) {
-  .game-host[data-game="pokemon"] .pk-dp-floor { --cell: 16px; }
-  /* The room of the boulders is high: what is pressed stands beside it, on the screen together with it. */
-  .game-host[data-game="pokemon"] .pk-dp-rocks { --cell: 40px; grid-column: 1; grid-row: 1 / span 4; }
-  .game-host[data-game="pokemon"] .pk-dp-stage:has(> .pk-dp-rocks) { grid-template-columns: auto minmax(152px, 1fr); grid-template-rows: auto auto auto 1fr; align-items: start; }
-  .game-host[data-game="pokemon"] .pk-dp-stage > .pk-dp-rocks { max-width: none; }
-  .game-host[data-game="pokemon"] .pk-dp-stage:has(> .pk-dp-rocks) > :not(.pk-dp-rocks) { grid-column: 2; }
+  /* The boards to walk on are high: what is pressed stands beside them, on the screen together with them. */
+  .game-host[data-game="pokemon"] .pk-dp-stage > :is(.pk-dp-rocks, .pk-dp-view) { grid-column: 1; grid-row: 1 / span 4; max-width: none; }
+  .game-host[data-game="pokemon"] .pk-dp-stage:has(> :is(.pk-dp-rocks, .pk-dp-view)) { grid-template-columns: auto minmax(152px, 1fr); grid-template-rows: auto auto auto 1fr; align-items: start; }
+  .game-host[data-game="pokemon"] .pk-dp-stage:has(> :is(.pk-dp-rocks, .pk-dp-view)) > :not(.pk-dp-rocks, .pk-dp-view) { grid-column: 2; }
+  /* Every floor whole: 178px beside it are the buttons and the edges, 201px over and under it the title, the line said and the last row. */
+  .game-host[data-game="pokemon"] .pk-dp-stack:has(.pk-dp-view) { gap: 8px; }
+  @supports (width: round(down, 1px, 1px)) {
+    .game-host[data-game="pokemon"] .pk-dp-floor { --cell: clamp(8px, round(down, min((100cqw - 178px) / var(--cols), (88dvh - 201px) / var(--rows)), 1px), 16px); }
+  }
+  .game-host[data-game="pokemon"] .pk-dp-rocks { --cell: 40px; }
   @media (max-height: 789px) { .game-host[data-game="pokemon"] .pk-dp-rocks { --cell: 32px; } }
   @media (max-height: 679px) { .game-host[data-game="pokemon"] .pk-dp-rocks { --cell: 24px; } }
 }
