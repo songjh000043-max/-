@@ -33,7 +33,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=497;
+export const RELEASE=498;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 // The home list's own tiles. 최근 학습 shows one of them a second time (data-recent, library-ui.mjs recentStudy): that row is left out of the order, the
@@ -1235,7 +1235,8 @@ function bindStickyTools(){const bars=[...main.querySelectorAll('.sticky-tools')
  const mark=()=>{const h=parseFloat(document.documentElement.style.getPropertyValue('--header-h'))||0;for(const b of main.querySelectorAll('.sticky-tools'))b.classList.toggle('stuck',scrollY>0&&b.getBoundingClientRect().top<=h+(parseFloat(b.style.getPropertyValue('--stick-off'))||0)+.5)};mark();
  if(!stickyScroll){let due=false;stickyScroll=()=>{if(due)return;due=true;requestAnimationFrame(()=>{due=false;mark()})};addEventListener("scroll",stickyScroll,{passive:true})}} /* once a frame, however many scroll events it brings */
 function bindWorkshopSticky(){workshopSticky?.disconnect();workshopSticky=null;const ws=main.querySelector('.workshop'),head=ws?.querySelector('.workshop-head'),tools=ws?.querySelector('.unified-tools');if(!ws||!head||!tools)return;
- const set=()=>{ws.style.setProperty('--ws-head-h',head.getBoundingClientRect().height+'px');ws.style.setProperty('--ws-tools-h',tools.getBoundingClientRect().height+'px')};set();
+ // kept on the page itself, so a redraw finds them already there: every part of the page inherits them, and writing one made all of it be worked out again, twice at every draw (2026-12-28 '렉')
+ const set=()=>{const h=[['--ws-head-h',head.getBoundingClientRect().height+'px'],['--ws-tools-h',tools.getBoundingClientRect().height+'px']];for(const [k,v] of h)if(main.style.getPropertyValue(k)!==v)main.style.setProperty(k,v)};set();
  if('ResizeObserver' in window){workshopSticky=new ResizeObserver(set);workshopSticky.observe(head);workshopSticky.observe(tools)}}
 let creatingDirect=false;
 // 새 덱 opens a light menu under the button: 파일 첨부 / 직접 만들기 (user 2026-12-20). It lives in the DOM only — any redraw drops it.
