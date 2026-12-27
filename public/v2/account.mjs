@@ -12,7 +12,7 @@ import {makeReader} from './fast-read.mjs';
 import {makeSeat,deviceName} from './seat.mjs';
 import {deviceId} from './points.mjs';
 import {$,esc} from './library-ui.mjs';
-const HOSTS=new Set(['daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com']);
+const HOSTS=new Set(['f-flash.web.app','f-flash.firebaseapp.com','daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com']);
 const baseOnly=b=>({kind:b.kind,revision:b.revision,manifest:b.manifest||null});
 // A manual check can verify the server even when replacing the current UI would be unsafe.
 export const syncReadyStatus=record=>record.dirty?'기기 저장 완료 · 서버 저장 대기':'서버 저장 상태 확인 중';

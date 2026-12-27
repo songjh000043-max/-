@@ -1076,7 +1076,7 @@ test('타이머 쉰 시간: what lies between two stretches of study, with any g
  const T=await import('../public/v2/timer.mjs'),M=await import('../public/v2/model.mjs'),min=60000,c={t:0,date:new Date(2026,11,28,14,0,0).getTime()};let cur=null;
  const study=(id,n)=>{cur=id;T.beat();for(let i=0;i<n*60;i++){c.t+=1000;c.date+=1000;T.touch();T.beat()}cur=null;T.beat()},gone=n=>{c.t+=n*min;c.date+=n*min;T.beat()},rest=()=>T.rests().map(x=>[x.day,Math.round(x.ms/min)]);
  T.setAccount('t-rest');T.startClock(()=>cur,{now:()=>c.t,date:()=>c.date});try{
- study('z',1);gone(2);T.add(['a','b']);study('a',5);assert.deepEqual(rest(),[]);gone(7);assert.equal(Math.round(T.away()/min),7);assert.deepEqual(rest(),[]); // still away: told apart, not in the sum yet
+ study('z',1);gone(2);T.add(['a','b']);study('a',5);assert.deepEqual(rest(),[]);gone(7);assert.equal(Math.round(T.away()/min),7);assert.deepEqual(rest(),[['2026-12-28',7]]);assert.equal(Math.round(T.restToday()/min),7); // still away: in the sum from the start (2026-12-28 '쉰 시간이 안 뜨는 거 같은데')
  study('b',2);assert.deepEqual(rest(),[['2026-12-28',7]]);assert.equal(T.away(),0);
  T.setGoal(30*min);gone(3);study('a',1);assert.deepEqual(rest(),[['2026-12-28',10]]);T.setMode(true);T.setUntil(T.nextAt('18:00'));gone(3);study('a',1);assert.deepEqual(rest(),[['2026-12-28',13]]);
  study('z',10);study('a',1);assert.deepEqual(rest(),[['2026-12-28',13]]); // a deck off the list is studied, not a rest
