@@ -25,6 +25,7 @@ export const PUZZLE_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-dp-can.is-near > i { inset: 8px 11px 6px; }
 .game-host[data-game="pokemon"] .pk-dp-can.is-found { background: #9fe0a8; }
 .game-host[data-game="pokemon"] .pk-dp-can.is-found::after { content: "✓"; position: absolute; right: 2px; bottom: 0; color: #14521f; font-size: 16px; font-weight: 900; line-height: 1; }
+.game-host[data-game="pokemon"] :is(.pk-dp-can, .pk-dp-tile.is-rock):disabled { opacity: 1; } /* a solved board is there to be looked at */
 
 /* Boards to walk on */
 .game-host[data-game="pokemon"] .pk-dp-floor { --cell: 8px; display: block; width: calc(var(--cols) * var(--cell)); height: calc(var(--rows) * var(--cell)); image-rendering: pixelated; }

@@ -38,7 +38,9 @@ ${R} .pk-fr-card {
 }
 ${R} button.pk-fr-card { cursor: pointer; }
 ${R} button.pk-fr-card:hover:not(:disabled) { background: var(--sub); }
-${R} button.pk-fr-card:disabled { opacity: .55; cursor: not-allowed; }
+${R} button.pk-fr-card:disabled, ${R} .pk-fr-type:disabled { opacity: 1; background: #e4ecf0; color: #5f6b73; cursor: not-allowed; }
+${R} :is(button.pk-fr-card, .pk-fr-type):disabled :is(small, .pk-fr-small) { color: inherit; }
+${R} button.pk-fr-card:disabled > img { opacity: .5; }
 ${R} .pk-fr-card.is-on { border-color: #f05800; box-shadow: inset 0 0 0 2px #f05800; }
 ${R} .pk-fr-card img { image-rendering: pixelated; }
 ${R} .pk-fr-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -89,7 +91,6 @@ ${R} .pk-fr-type {
   border: 2px solid #314a62; border-radius: 0; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer;
 }
 ${R} .pk-fr-type.is-on { border-color: #f05800; box-shadow: inset 0 0 0 2px #f05800; }
-${R} .pk-fr-type:disabled { opacity: .45; cursor: not-allowed; }
 ${R} .pk-fr-type small { font-size: 12px; color: var(--muted); }
 ${R} .pk-fr-step { display: flex; align-items: center; justify-content: center; gap: 12px; }
 ${R} .pk-fr-step strong { min-width: 118px; text-align: center; font-variant-numeric: tabular-nums; }

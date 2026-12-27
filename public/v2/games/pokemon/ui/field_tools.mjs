@@ -36,7 +36,7 @@ ${G} .pk-fld-tree { display: grid; justify-items: center; align-content: center;
 ${G} .pk-fld-tree > i { width: 64px; height: 64px; background: ${TREE_ART} 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
 ${G} .pk-fld-tree small { color: #506070; font-size: 12px; font-weight: 600; }
 ${G} .pk-fld-tree.is-dull > i { filter: grayscale(1); opacity: .5; }
-${G} .pk-fld-tree:disabled { background: #e4ecf0; color: #506070; cursor: default; }
+${G} .pk-fld-tree:disabled { opacity: 1; background: #e4ecf0; color: #506070; cursor: default; }
 ${G} .pk-fld-tree:focus-visible { outline: 3px solid #f05800; outline-offset: -3px; }
 ${G} .pk-fld-tree.is-shaken > i { animation: pk-fld-shake 320ms steps(6); }
 @keyframes pk-fld-shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }

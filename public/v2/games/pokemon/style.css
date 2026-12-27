@@ -2742,7 +2742,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 /* What stands behind a plate, at once under the mouse */
 .game-host[data-game="pokemon"] .pk-tip { position: absolute; z-index: 13; box-sizing: border-box; max-width: min(300px, calc(100% - 8px)); padding: 4px 9px; border: 2px solid #292929; background: #fff; box-shadow: inset 0 0 0 1px #acbdc5; color: #283038; font-size: 13px; font-weight: 600; line-height: 1.4; word-break: keep-all; pointer-events: none; }
 .game-host[data-game="pokemon"] .pk-hub-menu .pk-ptp-cmd > small { color: #506070; font-size: 12px; text-align: right; }
-.game-host[data-game="pokemon"] .pk-hub-menu .pk-ptp-cmd[aria-disabled="true"] { color: #737b7b; }
+.game-host[data-game="pokemon"] .pk-hub-menu .pk-ptp-cmd[aria-disabled="true"] { color: #5f6b73; }
 /* On a phone five plates are three and two, the names a little smaller. */
 @container pk-ctrl (max-width: 479.98px) {
   .game-host[data-game="pokemon"] .pk-controls-slot .pk-hub-btn strong { font-size: 14px; }
