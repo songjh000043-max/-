@@ -1,9 +1,10 @@
 // Computes fast=true|false by comparing the LIVE deployed.json sha against HEAD (never github.event.before).
-// A [fast] push that touches protected files still goes fast when its exact tree already passed pre-site.yml (see preTested).
-// Supports dry testing with DRY_LIVE_SHA, DRY_TESTED_SHA, DRY_PRE_OK and DRY_HEAD (plus optional MSG / GITHUB_EVENT_NAME).
+// A [fast] push that touches protected files still goes fast when its exact tree already passed pre-site.yml or pre-game.yml (see preTested).
+// Supports dry testing with DRY_LIVE_SHA, DRY_TESTED_SHA, DRY_LIVE_VERIFIED, DRY_PRE_OK (true, false, site or game) and DRY_HEAD
+// (plus optional MSG / GITHUB_EVENT_NAME). Every DRY_* variable is ignored on GitHub Actions.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
-import { findNonSiteFiles, isSha } from './scope.mjs';
+import { STAMPED, effectiveTestedSha, findNonGameFiles, findNonSiteFiles, isSha, stripStamps } from './scope.mjs';
 
 const git = (...args) =>
   execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
@@ -24,14 +25,6 @@ const showFile = (rev, file) => {
     return null;
   }
 };
-
-const STAMPED = /^public\/v2\/(sw\.js|index\.html|style\.css|app\.mjs)$/;
-const stripStamps = (s) =>
-  s
-    .replace(/dc2-release-\d+-[\w-]+/g, 'R')
-    .replace(/(style\.css|app\.mjs)\?v=\d+/g, '$1')
-    .replace(/--dc-css-release:\d+/g, 'R')
-    .replace(/RELEASE=\d+;/g, 'R;');
 
 const changedFiles = (base, head) =>
   git('diff', '--name-only', '--no-renames', '-z', base, head)
@@ -73,15 +66,15 @@ const inCi = process.env.GITHUB_ACTIONS === 'true';
 const short = (sha) => String(sha || 'none').slice(0, 7);
 const withParents = (rev) => git('rev-list', '--parents', '-n', '1', rev).trim().split(/\s+/);
 
-// True only when pre-site.yml passed on exactly this commit, from a pre/ branch push, within the last 24 hours.
-const prePassed = async (preSha) => {
+// True only when workflowFile passed on exactly this commit, from a push to a branch it accepts, within the last 24 hours.
+const prePassed = async (preSha, workflowFile, branchOk, dryKind) => {
   const dry = inCi ? '' : process.env.DRY_PRE_OK;
-  if (dry) return dry === 'true';
+  if (dry) return dry === 'true' || dry === dryKind;
   const token = process.env.GH_TOKEN;
   const repo = process.env.GITHUB_REPOSITORY;
   if (!token || !repo) throw new Error('GH_TOKEN or GITHUB_REPOSITORY missing');
   const res = await fetch(
-    `https://api.github.com/repos/${repo}/actions/workflows/pre-site.yml/runs?head_sha=${preSha}&event=push&status=completed&per_page=10`,
+    `https://api.github.com/repos/${repo}/actions/workflows/${workflowFile}/runs?head_sha=${preSha}&event=push&status=completed&per_page=10`,
     {
       headers: {
         Accept: 'application/vnd.github+json',
@@ -91,7 +84,7 @@ const prePassed = async (preSha) => {
       signal: AbortSignal.timeout(20000),
     },
   );
-  if (!res.ok) throw new Error(`pre-site runs HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`${workflowFile} runs HTTP ${res.status}`);
   const data = await res.json();
   return (data?.workflow_runs || []).some((run) => {
     const age = Date.now() - Date.parse(run.updated_at);
@@ -100,14 +93,14 @@ const prePassed = async (preSha) => {
       run.conclusion === 'success' &&
       run.event === 'push' &&
       typeof run.head_branch === 'string' &&
-      run.head_branch.startsWith('pre/') &&
+      branchOk(run.head_branch) &&
       age >= -5 * 60 * 1000 &&
       age <= DAY
     );
   });
 };
 
-// Pre-tested reuse. Returns { preSha } when every condition holds, otherwise { why }.
+// Pre-tested reuse. Returns { preSha, kind } when every condition holds, otherwise { why }.
 const preTested = async (files, liveSha, testedSha, head) => {
   const never = files.filter((f) => NEVER_PRE_FAST.some((re) => re.test(f)));
   if (never.length) return { why: `never pre-fast: ${never.join(', ')}` };
@@ -123,13 +116,22 @@ const preTested = async (files, liveSha, testedSha, head) => {
   const drift = changedFiles(preSha, head);
   if (drift.length) return { why: `differs from pre-tested ${short(preSha)}: ${drift.slice(0, 5).join(', ')}` };
 
-  if (!isSha(testedSha)) return { why: 'no valid tested sha' };
-  if (!isAncestor(testedSha, head)) return { why: `tested sha ${short(testedSha)} is not an ancestor` };
-  const { outside } = findNonSiteFiles(testedSha, head);
-  if (outside.length) return { why: `not site-only since ${short(testedSha)}: ${outside.slice(0, 5).join(', ')}` };
+  const effTested = await effectiveTestedSha(liveSha, testedSha);
+  if (!isSha(effTested)) return { why: 'no valid tested sha' };
+  if (!isAncestor(effTested, head)) return { why: `tested sha ${short(effTested)} is not an ancestor` };
 
-  if (!(await prePassed(preSha))) return { why: `no recent pre-site pass for ${short(preSha)}` };
-  return { preSha };
+  // Each pre-test runs only its own side in full, so the whole untested difference must belong to that side.
+  const siteOut = findNonSiteFiles(effTested, head).outside;
+  const gameOut = findNonGameFiles(effTested, head).outside;
+  if (!siteOut.length && gameOut.length) {
+    const ok = await prePassed(preSha, 'pre-site.yml', (b) => b === 'pre/site' || b.startsWith('pre/site-'), 'site');
+    return ok ? { preSha, kind: 'pre-site' } : { why: `no recent pre-site pass for ${short(preSha)}` };
+  }
+  if (!gameOut.length && siteOut.length) {
+    const ok = await prePassed(preSha, 'pre-game.yml', (b) => b === 'pre/game' || b.startsWith('pre/pk-'), 'game');
+    return ok ? { preSha, kind: 'pre-game' } : { why: `no recent pre-game pass for ${short(preSha)}` };
+  }
+  return { why: `not purely site or game since ${short(effTested)}` };
 };
 
 const eventName = process.env.GITHUB_EVENT_NAME || 'push';
@@ -178,7 +180,7 @@ if (eventName !== 'push') {
       }
       if (pre.preSha) {
         fast = true;
-        reason = `pre-tested ${short(pre.preSha)}`;
+        reason = `pre-tested ${short(pre.preSha)} via ${pre.kind}`;
       } else {
         reason += `; pre-test not reusable (${pre.why})`;
       }
