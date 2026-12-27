@@ -65,6 +65,14 @@ service cloud.firestore {
     allow delete: if owner(uid);
    }
   }
+  // Which of the account's open devices saves (public/v2/seat.mjs, 2026-12-27): one small note, no study data in it.
+  match /users/{uid}/live/seat {
+   allow get: if owner(uid);
+   allow create, update: if owner(uid)
+     && request.resource.data.keys().hasOnly(['n','holder','beat','guests','hand','gone'])
+     && request.resource.data.n is int && request.resource.data.guests is map && request.resource.data.guests.size() <= 20
+     && request.resource.data.gone is map && request.resource.data.gone.size() <= 40;
+  }
   match /users/{uid}/v2/manifest {
    allow get: if owner(uid);
    allow create: if owner(uid) && manifestValid() && request.resource.data.revision == 1;

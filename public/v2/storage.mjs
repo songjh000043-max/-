@@ -63,15 +63,18 @@ export function refsOf(manifest){
 // The map is hash -> {payload, media key}; a piece found here is the same bytes, so it is not hashed a second time.
 const localCache=new WeakMap();
 export async function localParts(state){
- if(!state||typeof state!=='object')return null;if(localCache.has(state))return localCache.get(state);
+ if(!state||typeof state!=='object')return null;if(!localCache.has(state))localCache.set(state,partsOf(state));return localCache.get(state)} // asked for twice at the same moment (a merge): worked out once
+async function partsOf(state){
  const map=new Map();try{
   const add=async(value,mediaKey)=>{for(const payload of cut(JSON.stringify(value),!!mediaKey))map.set(await hash(payload),{payload,mediaKey})};
   for(const k of sections)if(state[k]!==undefined)await add(state[k],null);
   // Photos/videos are not hashed (145MB took seconds on a phone each time the app opened): a file's id IS the hash of its data,
   // so decode() takes a local file whose id is in the server list as it is (sameMedia checks the piece sizes).
  }catch(e){console.warn('local parts',e);return null}
- map.state=state;localCache.set(state,map);return map
+ map.state=state;return map
 }
+// the text of a whole library a second time: let go of once the download it was made for is over (2026-12-27: it stayed in a phone's memory as long as the page was open)
+export const dropLocalParts=state=>{if(state&&typeof state==='object')localCache.delete(state)};
 // The pieces a file would be cut into, by size only (base64 / links are plain ASCII: one byte a character).
 function sameMedia(v,refs){if(!isPlain(v)||!Array.isArray(refs)||!refs.length||!ASCII.test(v.data)||/["\\]/.test(v.data))return false;const L=v.data.length+11,limit=L>BIG_AT?BIG_PART:PART_LIMIT,n=Math.max(1,Math.ceil(L/limit));if(refs.length!==n)return false;for(let i=0;i<n;i++)if(refs[i]?.size!==(i<n-1?limit:L-limit*(n-1)))return false;return true}
 // A file already on this device whose pieces the server list names: remember them, so the next save does not cut and hash it again.
