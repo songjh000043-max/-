@@ -1950,7 +1950,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, part =
     return { ok: true, msg: `${mon.nickname}의 노력치가 모두 0으로 돌아갔다!` };
   }
 
-  // Vitamins (+10 EV)
+  // Vitamins (+10 EV, and a little friendlier)
   if (item.vitamin) {
     const stat = item.vitamin;
     if (!mon.evs) mon.evs = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
@@ -1961,6 +1961,9 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, part =
     }
     const add = Math.min(10, MAX_SINGLE_EV - currentStatEv, MAX_TOTAL_EV - totalEv);
     mon.evs[stat] = currentStatEv + add;
+    const closer = item.numbers?.friendship_delta;
+    const bond = mon.happiness ?? 70;
+    if (closer) gainFriendship(mon, closer[bond < 100 ? '0_99' : bond < 200 ? '100_199' : '200_255'] || 0);
     const species = getSpecies(db, mon.key);
     const oldMaxHp = mon.maxHp;
     const dummyRes = applyLevelUpStatsAndMoves(db, mon, mon.level, mon.level);
