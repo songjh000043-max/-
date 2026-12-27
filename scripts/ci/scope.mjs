@@ -3,8 +3,11 @@
 //   bridge -> only the 3 specs where site and game meet; the 7 full shards run after the deploy (game_after)
 // Compares the last fully tested release (LIVE deployed.json testedSha) against HEAD. Any doubt means full.
 // Supports dry testing with DRY_BASE, DRY_HEAD and DRY_FAST (plus optional GITHUB_EVENT_NAME).
+// check-fast.mjs imports isSha and findNonSiteFiles; nothing below the helpers runs on import.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const git = (...args) =>
   execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
@@ -44,6 +47,20 @@ const show = (rev, file) => {
   }
 };
 
+export const isSha = (s) => typeof s === 'string' && /^[0-9a-f]{40}$/.test(s);
+
+// Files changed between base and head, and those among them that are not purely the site's.
+export function findNonSiteFiles(base, head) {
+  const files = git('diff', '--name-only', '--no-renames', '-z', base, head).split('\0').filter(Boolean);
+  const outside = files.filter((f) => {
+    if (f !== SW && f !== INDEX) return !SITE.some((re) => re.test(f));
+    const before = show(base, f);
+    const after = show(head, f);
+    return before === null || after === null || plain(f, before) !== plain(f, after);
+  });
+  return { files, outside };
+}
+
 const decide = async () => {
   if ((process.env.DRY_FAST ?? process.env.FAST ?? 'false') === 'true') return ['full', 'fast push'];
   const eventName = process.env.GITHUB_EVENT_NAME || 'push';
@@ -58,20 +75,14 @@ const decide = async () => {
     if (!res.ok) return ['full', `deployed.json HTTP ${res.status}`];
     base = (await res.json())?.testedSha;
   }
-  if (typeof base !== 'string' || !/^[0-9a-f]{40}$/.test(base)) return ['full', 'no valid tested sha'];
+  if (!isSha(base)) return ['full', 'no valid tested sha'];
   try {
     git('merge-base', '--is-ancestor', base, head);
   } catch {
     return ['full', `tested sha ${base.slice(0, 7)} is not an ancestor of ${head}`];
   }
 
-  const files = git('diff', '--name-only', '--no-renames', '-z', base, head).split('\0').filter(Boolean);
-  const outside = files.filter((f) => {
-    if (f !== SW && f !== INDEX) return !SITE.some((re) => re.test(f));
-    const before = show(base, f);
-    const after = show(head, f);
-    return before === null || after === null || plain(f, before) !== plain(f, after);
-  });
+  const { files, outside } = findNonSiteFiles(base, head);
   if (outside.length) {
     const more = outside.length > 5 ? ` +${outside.length - 5} more` : '';
     return ['full', `not site-only since ${base.slice(0, 7)}: ${outside.slice(0, 5).join(', ')}${more}`];
@@ -79,17 +90,19 @@ const decide = async () => {
   return ['bridge', `site-only since ${base.slice(0, 7)} (${files.length} files)`];
 };
 
-let mode = 'full';
-let reason = '';
-try {
-  [mode, reason] = await decide();
-} catch (err) {
-  reason = `scope check failed: ${err?.message || err}`.split('\n')[0];
-}
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  let mode = 'full';
+  let reason = '';
+  try {
+    [mode, reason] = await decide();
+  } catch (err) {
+    reason = `scope check failed: ${err?.message || err}`.split('\n')[0];
+  }
 
-const total = mode === 'bridge' ? 3 : 7;
-const shards = JSON.stringify(Array.from({ length: total }, (_, i) => i + 1));
-console.log(`game=${mode} ${reason}`);
-if (process.env.GITHUB_OUTPUT) {
-  appendFileSync(process.env.GITHUB_OUTPUT, `mode=${mode}\nshards=${shards}\ntotal=${total}\n`);
+  const total = mode === 'bridge' ? 3 : 7;
+  const shards = JSON.stringify(Array.from({ length: total }, (_, i) => i + 1));
+  console.log(`game=${mode} ${reason}`);
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `mode=${mode}\nshards=${shards}\ntotal=${total}\n`);
+  }
 }

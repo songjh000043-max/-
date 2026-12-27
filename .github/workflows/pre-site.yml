@@ -1,0 +1,84 @@
+name: Pre-test site branch (no deploy)
+# Runs the pre-deploy suite on pre/** branches. A passing run lets check-fast.mjs send the same tree out at once
+# after it is merged into main. This workflow never deploys and must stay free of repository credentials.
+on:
+  push:
+    branches: ['pre/**']
+permissions:
+  contents: read
+concurrency:
+  group: pre-site-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Verify source and data model
+        run: |
+          find public -maxdepth 1 -name '*.js' -print0 | xargs -0 -n1 -P4 node --check
+          find public/v2 -name '*.mjs' -not -path '*/vendor/*' -print0 | xargs -0 -n1 -P4 node --check
+          npm test
+
+  browser_site:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Browser UI regression tests — site (shard ${{ matrix.shard }}/8)
+        run: |
+          ARGS="v2.spec.mjs --reporter=line --fully-parallel --workers=1 --retries=1 --shard=${{ matrix.shard }}/8"
+          if command -v google-chrome >/dev/null 2>&1; then
+            PW_CHANNEL=chrome npx playwright test $ARGS
+          else
+            npx playwright install chromium
+            npx playwright test $ARGS
+          fi
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: pre-failure-site-${{ matrix.shard }}
+          path: test-results/
+
+  browser_game_bridge:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Browser UI regression tests — game bridge (shard ${{ matrix.shard }}/3)
+        run: |
+          ARGS="games-pokemon.spec.mjs games-pokemon-input.spec.mjs games-pokemon-cloud.spec.mjs --reporter=line --fully-parallel --workers=1 --retries=1 --shard=${{ matrix.shard }}/3"
+          if command -v google-chrome >/dev/null 2>&1; then
+            PW_CHANNEL=chrome npx playwright test $ARGS
+          else
+            npx playwright install chromium
+            npx playwright test $ARGS
+          fi
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: pre-failure-bridge-${{ matrix.shard }}
+          path: test-results/
