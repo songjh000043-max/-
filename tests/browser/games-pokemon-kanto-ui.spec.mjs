@@ -316,6 +316,33 @@ for (const size of [{ width: 390, height: 664 }, { width: 360, height: 640 }]) {
   });
 }
 
+test('320×640: 잠긴 석실의 이름과 이유가 6px 넘게 떨어지고 창틀에 잘리지 않으며, 한 줄은 40px 그대로다', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const { errors, at } = await openKanto(page);
+  await at('kpg_tanoby_ruins');
+  await patchState(page, (whole) => { const rs = whole.regions.kanto; rs.completedStages = rs.completedStages.filter((id) => id !== 'kpg_tanoby_key'); });
+  await page.locator('[data-pk-hub-group="gates"]').click();
+  const locked = page.locator('.pk-hub-menu button[aria-disabled="true"]');
+  await expect(locked).toHaveCount(7);
+  // The letters themselves, not their boxes: a long name runs out of its box.
+  const rows = await locked.evaluateAll((all) => all.map((b) => {
+    const ink = (n) => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); };
+    const [row, name, why] = [b.getBoundingClientRect(), ink(b.querySelector('span')), ink(b.querySelector('small'))];
+    const win = b.parentElement.getBoundingClientRect();
+    const [top, bottom] = [win.top + b.parentElement.clientTop, win.top + b.parentElement.clientTop + b.parentElement.clientHeight];
+    return {
+      text: b.textContent, height: row.height, gap: why.left - name.right,
+      cut: [name, why].some((r) => r.left < row.left || r.right > row.right || r.top < top || r.bottom > bottom),
+    };
+  }));
+  for (const r of rows) {
+    expect(r.gap, r.text).toBeGreaterThanOrEqual(6);
+    expect(r, r.text).toMatchObject({ height: 40, cut: false });
+  }
+  await expectNoOverflow(page);
+  expect(errors).toEqual([]);
+});
+
 test('편의: 도로 타운맵의 회색 마을이 창의 잠긴 마을과 같고, 가이드 스위치와 최근 도구가 관동에서도 된다', async ({ page }) => {
   const { errors, at, now } = await openKanto(page);
   await at('kt03_route_3', { until: 'kt03_route_3', visitedFlyIds: ['PALLET_TOWN', 'VIRIDIAN_CITY', 'PEWTER_CITY'], bag: { potion: 3 } });
