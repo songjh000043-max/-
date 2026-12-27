@@ -6,6 +6,7 @@ import { battleItemKind, isBattleItem } from '../engine/battle.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { costTag, itemUseCost } from '../engine/points.mjs';
 import { settleOrbForm } from '../engine/gifts.mjs';
+import { machineFloor } from '../engine/item_sources.mjs';
 import { machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
 import { PP_UPS_MAX, trainableStats } from '../engine/pokemon.mjs';
 import { POKE_RADAR } from '../engine/radar.mjs';
@@ -95,6 +96,9 @@ export const discIcon = (type) => sheetIcon('tm_discs', Math.max(0, DISC_TYPES.i
 export const searchWords = (thing) => [thing.nameKo, thing.nameEn, thing.slug, ...(thing.aliasKo || [])];
 export const wordsMatch = (words, query) => itemMatches({ aliasKo: words.flatMap((word) => [word, String(word || '').replace(/-/g, '')]) }, query);
 
+/** `5F` as it is said: 5층, `B1F`: 지하 1층. */
+const floorKo = (id) => id.replace(/^(B?)(\d+)F$/, (_, below, n) => `${below ? '지하 ' : ''}${n}층`);
+
 const moveFacts = (m) => `위력 ${m.power || '-'} · 명중 ${m.accuracy ?? '-'} · PP ${m.pp ?? '-'}`;
 
 // ---------------------------------------------------------------------------
@@ -120,7 +124,7 @@ export function buildTmPocket(db, regionState, { devMode = false, tmState = {}, 
 
   if (!allMoves.length) {
     onList?.([]);
-    return el('div', { className: 'pk-empty', text: `가지고 있는 기술머신이 없어요. ${deptStoreKo(db)} 3층에서 살 수 있어요.` });
+    return el('div', { className: 'pk-empty', text: `가지고 있는 기술머신이 없어요. ${[deptStoreKo(db), floorKo(machineFloor(db))].filter(Boolean).join(' ')}에서 살 수 있어요.` });
   }
   const countEl = el('span', { className: 'pk-xs pk-muted' });
   const compatible = el('input', { type: 'checkbox', checked: tmState.compatible, onChange: e => {

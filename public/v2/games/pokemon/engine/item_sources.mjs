@@ -37,6 +37,8 @@ export const DEPT_FLOORS = Object.freeze([
   ['B1F', '명물 · 민트 · 포핀', ['lava-cookie', 'figy-berry', 'wiki-berry', 'mago-berry', 'aguav-berry', 'iapapa-berry']],
 ]);
 export const TM_FLOOR = '3F';
+/** The floor of the region's department store that sells TMs (`5F`), '' when none does. A store kept in the facilities file tells it by its `tms`. */
+export const machineFloor = (db) => (db.facilities ? db.facilities.departmentStore?.floors.find((f) => f.tms?.length)?.id || '' : TM_FLOOR);
 export const deptFloors = (db) => configOf(db).departmentStore?.floors || DEPT_FLOORS;
 const DEPT_EXTRA = {
   '3F': (item) => item.numbers?.arceus_type,

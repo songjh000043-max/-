@@ -156,6 +156,25 @@ for (const s of STORES) {
   }
 }
 
+for (const s of STORES) {
+  test(`${s.region}: 기술머신이 없는 가방은 그 지방 백화점의 기술머신 층을 알려 준다`, async ({ page }) => {
+    const { errors, win, floor, tm } = await openStore(page, s.region);
+    // Where the store really sells them.
+    await floor(s.tmFloor).click();
+    const part = win.locator('[data-pk-dept-part="tm"]');
+    if (await part.count()) await part.click();
+    await expect(tm(s.tm)).toHaveCount(s.region === 'johto' ? 0 : 1); // that one comes to the Johto store after the League
+    await expect(win.locator('[data-pk-tm]').first()).toBeVisible();
+    await win.locator('.pk-close-btn[data-pk-close]').click();
+    await page.locator('[data-menu="bag"]').click();
+    const bag = page.locator('[data-pk-modal="bag"]');
+    await bag.locator('[data-pk-bag-tab="tms"]').click();
+    await expect(bag.locator('.pk-bagx-list')).toContainText(`백화점 ${parseInt(s.tmFloor, 10)}층에서 살 수 있어요.`);
+    await shot(page, `${s.region}-bag-tms-empty`);
+    expect(errors).toEqual([]);
+  });
+}
+
 test('장막백화점: 챔피언이 되기 전에는 금색병뚜껑이 나오지 않는다', async ({ page }) => {
   const { win, find, item } = await openStore(page, 'sinnoh');
   await find.fill('금색병뚜껑');
