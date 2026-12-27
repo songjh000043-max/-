@@ -1735,6 +1735,7 @@ const DOUBLES_ONLY_MOVES = new Set([
 ]);
 /** Guards for a whole side: against moves that spread, and against moves that jump the queue. They count towards Protect's streak but never fail for it. */
 const SIDE_GUARDS = { 'wide-guard': 'wide', 'quick-guard': 'quick' };
+const DRAGS_OUT = new Set(['dragon-tail', 'circle-throw']);
 const guardStops = (db, battle, attSideName, move, guard) => (guard === 'wide'
   ? ['allAdjacent', 'allAdjacentFoes'].includes(move.target)
   : guard === 'quick' && movePriority(db, battle, attSideName, move.slug) > 0);
@@ -2007,7 +2008,7 @@ const passOn = (side) => {
     stages: { ...side.stages },
     volatile: Object.fromEntries(PASSED.filter((k) => side.volatile[k]).map((k) => [k, side.volatile[k]])),
     ...(mon.embargo > 0 ? { noItem: mon.embargo } : {}),
-    ...(mon.originalMoveAbility && !mon.ability ? { noAbility: true } : {}),
+    ...(mon.originalMoveAbility && !mon.ability && !mon.suppressedAbility ? { noAbility: true } : {}),
   };
 };
 
@@ -3080,7 +3081,15 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
     }
     return;
   }
+  const snatched = () => {
+    if (callOpts.reflected || !turnState(battle).snatch?.[defSideName] || !flags.includes('snatch')) return false;
+    delete turnState(battle).snatch[defSideName];
+    pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} ${withJosa(move.nameKo, '을', '를')} 가로챘다!` });
+    executeMove(db, battle, defSideName, move.slug, null, events, { called: true, reflected: true });
+    return true;
+  };
   if (SIDE_GUARDS[move.slug]) {
+    if (snatched()) return;
     attSide.volatile.guard = SIDE_GUARDS[move.slug];
     attSide.volatile.protectStreak = (attSide.volatile.protectStreak || 0) + 1;
     pushEvent(events, battle, { type: 'text', side: attSideName, text: `${withJosa(move.nameKo, '이', '가')} ${withJosa(sideKo(attSideName), '을', '를')} 지켜 준다!` });
@@ -3152,12 +3161,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
     return;
   }
 
-  if (!callOpts.reflected && turnState(battle).snatch?.[defSideName] && flags.includes('snatch')) {
-    delete turnState(battle).snatch[defSideName];
-    pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} ${withJosa(move.nameKo, '을', '를')} 가로챘다!` });
-    executeMove(db, battle, defSideName, move.slug, null, events, { called: true, reflected: true });
-    return;
-  }
+  if (snatched()) return;
 
   // Status category moves
   if (move.category === 'status') {
@@ -3710,6 +3714,10 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
     if (totalDamage > 0 && !hitSub) flungAt(db, battle, defSideName, flung, events);
   }
 
+  /** Pickpocket: whoever touches it loses its item to it, before a Life Orb or a Shell Bell does its part. */
+  const picks = () => typeHit && !sheer && defender.ability === 'pickpocket' && defender.hp > 0 && flags.includes('contact') && !defender.heldItem && attacker.heldItem
+    && !multitype(attacker) && attacker.ability !== 'sticky-hold' && !isDevPlayer(battle, attSideName);
+  const lifted = picks() && !DRAGS_OUT.has(move.slug) && !TAKES_ITEM.has(move.slug);
   if (totalDamage > 0) {
     // Drain (Dream Eater heals half too)
     const drain = move.drain || (move.slug === 'dream-eater' ? [1, 2] : null);
@@ -3733,7 +3741,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
       }
     }
     // Shell Bell
-    if (!sheer && activeItem(attacker) === 'shell-bell' && attacker.hp > 0 && !healBlocked(battle, attSideName)) {
+    if (!sheer && !lifted && activeItem(attacker) === 'shell-bell' && attacker.hp > 0 && !healBlocked(battle, attSideName)) {
       const heal = Math.max(1, Math.floor(totalDamage / 8));
       const actual = Math.min(attacker.maxHp - attacker.hp, heal);
       if (actual > 0) {
@@ -3762,7 +3770,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
       });
     }
     // Life Orb recoil
-    if (!sheer && activeItem(attacker) === 'life-orb' && attacker.hp > 0) {
+    if (!sheer && !lifted && activeItem(attacker) === 'life-orb' && attacker.hp > 0) {
       const loDmg = Math.max(1, Math.floor(attacker.maxHp / 10));
       dealDamageWithSurvival(battle, attSideName, loDmg, events, {
         ignoreSash: true,
@@ -3879,7 +3887,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
       defSide.stages = createEmptyStages();
       pushEvent(events, battle, { type: 'text', side: defSideName, text: `${monLabel(defender, defSideName)}의 능력 변화가 원래대로 돌아왔다!` });
     }
-    if (!hitSub && (move.slug === 'dragon-tail' || move.slug === 'circle-throw') && defender.hp > 0 && attacker.hp > 0
+    if (!hitSub && DRAGS_OUT.has(move.slug) && defender.hp > 0 && attacker.hp > 0
       && battle.kind !== 'wildBoss' && !defSide.volatile.ingrain && defender.ability !== 'suction-cups' && !isDevPlayer(battle, defSideName)) {
       dragOut(db, battle, defSideName, events);
     }
@@ -3892,15 +3900,14 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
   }
 
   if (TAKES_ITEM.has(move.slug) && defender.hp > 0) checkHpBerry(battle, defSideName, events);
-  // Color Change: the Pokémon takes the type of the move that hit it, once everything that move does is over.
-  if (typeHit && !sheer && defender.ability === 'color-change' && defender.hp > 0 && monTypes(db, battle, defSideName).join() !== typeHit) {
+  // Color Change: the Pokémon takes the type of the move that hit it, once everything that move does is over. Whoever was dragged out is gone.
+  const stays = () => getActive(battle, defSideName) === defender && !battle.outcome;
+  if (stays() && typeHit && !sheer && defender.ability === 'color-change' && defender.hp > 0 && monTypes(db, battle, defSideName).join() !== typeHit) {
     defSide.volatile.typeOverride = [typeHit];
     pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 변색으로 ${db.rules.typesKo[typeHit]}타입이 되었다!` });
   }
 
-  // Pickpocket: whoever touches it loses its item to it.
-  if (typeHit && !sheer && defender.ability === 'pickpocket' && defender.hp > 0 && flags.includes('contact') && !defender.heldItem && attacker.heldItem
-    && !multitype(attacker) && attacker.ability !== 'sticky-hold' && !isDevPlayer(battle, attSideName)) {
+  if (stays() && picks()) {
     const stolen = attacker.heldItem;
     rememberItem(attacker, attSideName);
     takeItem(battle, defSideName, stolen, attacker.itemLent);
@@ -4730,7 +4737,7 @@ function statusMoveUseless(db, battle, m) {
     case 'mean-look': case 'block': case 'spider-web': return pv.cantEscape || battle.kind !== 'wild';
     case 'curse': return monTypes(db, battle, 'enemy').includes('ghost') ? pv.curse || enemy.hp * 2 <= enemy.maxHp : eS.stages.atk >= 6;
     case 'haze': return positiveStages(pS.stages) === 0;
-    case 'roar': case 'whirlwind': return battle.kind === 'wildBoss' || (battle.kind !== 'wild' && !pS.team.some((x, i) => i !== pS.activeIdx && canBattle(x)));
+    case 'roar': case 'whirlwind': return battle.kind === 'wildBoss' || (battle.kind === 'wild' ? player.level > enemy.level : !pS.team.some((x, i) => i !== pS.activeIdx && canBattle(x)));
     case 'safeguard': return eS.screens.safeguard > 0;
     case 'heal-bell': case 'aromatherapy': return !eS.team.some((x) => x && x.hp > 0 && x.status);
     case 'substitute': return eS.volatile.substituteHp > 0 || enemy.hp * 4 <= enemy.maxHp;

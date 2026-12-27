@@ -807,6 +807,36 @@ test('변색은 기술의 추가 효과까지 끝난 뒤에 타입을 바꾼다'
   } finally { Math.random = dice; }
 });
 
+test('드래곤테일로 끌려 나온 포켓몬은 앞의 포켓몬이 받을 변색과 나쁜손버릇을 물려받지 않는다', () => {
+  for (const ability of ['color-change', 'pickpocket']) {
+    const f = fight(['dragon-tail'], ['splash'], { trainer: true, foes: [make('242', ['splash'])] });
+    Object.assign(f.d, { ability, hp: 900, maxHp: 900 });
+    f.a.heldItem = 'leftovers';
+    const { said } = f.move(0);
+    expect([f.e.activeIdx, f.e.volatile.typeOverride || null, f.e.team[1].heldItem, f.a.heldItem], ability).toEqual([1, null, null, 'leftovers']);
+    expect(said, ability).not.toMatch(/변색|슬쩍/);
+  }
+});
+
+test('나쁜손버릇은 생명의구슬이 깎기 전에 가져가고, 가로채기는 와이드가드도 가로챈다', () => {
+  const f = fight(['tackle'], ['splash']);
+  Object.assign(f.d, { ability: 'pickpocket', hp: 900, maxHp: 900 });
+  f.a.heldItem = 'life-orb';
+  f.move(0);
+  expect([f.a.hp, f.a.heldItem, f.d.heldItem]).toEqual([f.a.maxHp, null, 'life-orb']);
+  const g = fight(['snatch'], ['wide-guard']);
+  expect(g.move(0).said).toContain('와이드가드를 가로챘다!');
+});
+
+test('야생은 레벨이 높은 상대에게 듣지 않는 울부짖기를 고르지 않는다', () => {
+  const f = fight(['splash'], ['roar', 'tackle']);
+  Object.assign(f.a, { hp: 900, maxHp: 900 });
+  Object.assign(f.d, { level: 20, hp: 900, maxHp: 900 });
+  f.p.stages.atk = 2;
+  const said = Array.from({ length: 25 }, () => { f.p.volatile.enteredTurn = -9; return f.move(0).said; }).join();
+  expect(said).not.toContain('울부짖기');
+});
+
 test('배턴터치는 금제와 위액도 이어 준다', () => {
   const f = fight(['baton-pass'], ['splash'], { bench: true, trainer: true });
   const next = f.p.team[1];
@@ -817,6 +847,13 @@ test('배턴터치는 금제와 위액도 이어 준다', () => {
   expect([next.ability, next.embargo > 0, f.e.stages.atk, f.a.ability, f.a.embargo]).toEqual([null, true, 0, 'overgrow', undefined]);
   f.act({ type: 'switch', partyIdx: 0 });
   expect([next.ability, next.embargo]).toEqual(['intimidate', undefined]);
+  // An ability changed earlier and only held down by the gas is no Gastro Acid.
+  const g = fight(['baton-pass'], ['splash'], { bench: true, trainer: true });
+  g.p.team[1].ability = 'intimidate';
+  Object.assign(g.a, { ability: null, suppressedAbility: 'insomnia', originalMoveAbility: 'overgrow' });
+  g.move(0);
+  g.act({ type: 'switch', partyIdx: 1 });
+  expect(g.p.team[1].ability).toBe('intimidate');
 });
 
 test('묶은 상대가 물러나거나 쓰러지면 조이기와 도망 금지가 풀린다', () => {
