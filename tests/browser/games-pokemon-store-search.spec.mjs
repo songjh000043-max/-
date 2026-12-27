@@ -101,9 +101,9 @@ for (const s of STORES) {
     const paneWidth = () => win.locator('.pk-fx-found').evaluate((n) => n.offsetWidth);
     let { top } = await scroll();
     const wide = await paneWidth();
-    for (const width of [500, 1000]) {
+    for (const width of [500, 390, 1000]) {
       await page.setViewportSize({ width, height: 700 });
-      if (width === 500) await expect.poll(paneWidth).toBeLessThan(wide);
+      if (width < 1000) await expect.poll(paneWidth).toBeLessThan(width);
       else await expect.poll(paneWidth).toBe(wide);
       await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
       await expect(win.locator(`.pk-shopx-row[data-pk-fac-item="${slug}"]`)).toHaveClass(/is-peek/);
@@ -112,6 +112,12 @@ for (const s of STORES) {
       const now = await scroll();
       if (top > 0 && now.most > 0) expect(now.top).toBeGreaterThan(0);
       top = now.top;
+      // The chosen row is in the list as a whole, however low the list has become.
+      expect(await list.evaluate((n) => {
+        const [box, row] = [n.getBoundingClientRect(), n.querySelector('.is-peek').getBoundingClientRect()];
+        const edge = box.top + n.clientTop;
+        return row.top >= edge - 1 && row.bottom <= edge + n.clientHeight + 1;
+      }), `the chosen row at ${width}px`).toBe(true);
     }
     expect(errors).toEqual([]);
   });

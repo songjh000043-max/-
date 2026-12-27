@@ -1158,6 +1158,22 @@ export function createStageUI(host, callbacks = {}) {
     const parent = container?.isConnected ? container : viewportCard;
     if (alertEl.parentNode !== parent) parent.appendChild(alertEl);
     alertEl.classList.toggle('is-in-modal', parent !== viewportCard);
+    alertEl.classList.remove('is-on-head');
+    Object.assign(alertEl.style, { top: '', left: '', width: '', minHeight: '' });
+    if (parent !== viewportCard) coverHead(parent);
+  }
+  /** In a narrow window the alert lies on the whole title bar up to the close button: half a title beside it reads as a mistake. */
+  function coverHead(backdrop) {
+    const bar = [...backdrop.querySelectorAll('.pk-modal-head')].filter((n) => n.getClientRects().length).pop();
+    const head = bar?.getBoundingClientRect();
+    if (!head?.width || head.width > 600) return;
+    const [from, close] = [backdrop.getBoundingClientRect(), bar.querySelector('.pk-close-btn')?.getBoundingClientRect()];
+    const left = head.left + 8;
+    const right = (close?.width ? close.left : head.right) - 8;
+    alertEl.classList.add('is-on-head');
+    Object.assign(alertEl.style, {
+      top: `${head.top - from.top + 7}px`, left: `${(left + right) / 2 - from.left}px`, width: `${right - left}px`, minHeight: `${head.height - 14}px`,
+    });
   }
   function notify(text, { container = null, place = '' } = {}) {
     if (!text) return;

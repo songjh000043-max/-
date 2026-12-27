@@ -1,6 +1,6 @@
 /** 재효의 PC(Pt 화면): 미리보기 | 6×5 박스, 늘 보이는 지닌 포켓몬, 메뉴 창, 끌어 옮기기, 지닌 물건 정리, 벽지 없음, 좁은 창. */
 import { test, expect } from '@playwright/test';
-import { openJohto, patchState } from './games-kit.mjs';
+import { openJohto, patchState, setPane } from './games-kit.mjs';
 import {
   createEmptyRegionState, depositToPC, giveHeldItem, moveOrSwapSlot, normalizeRegionState, releasePokemon, swapHeldItems, takeHeldItem,
 } from '../../public/v2/games/pokemon/engine/state.mjs';
@@ -580,7 +580,7 @@ for (const [width, height] of [[420, 860], [390, 844], [360, 640], [320, 640]]) 
     await expect.poll(async () => (await region(page)).party[1].key).toBe('387');
     expect(await top()).toBe(0);
 
-    // The message about the drag lies over the mode buttons and lets taps through, however wide its text is.
+    // The message about the drag lies on the title bar and lets taps through, however wide its text is.
     const note = pc.locator('.pk-pcx-modal > .pk-notice');
     await note.evaluate((el) => { el.style.width = '100%'; });
     await expect(note).toHaveClass(/is-on/);
@@ -623,6 +623,33 @@ for (const [width, height] of [[420, 860], [390, 844], [360, 640], [320, 640]]) 
     await pc.locator('[data-pk-pc-mode="bank"]').tap();
     await noOverflow('bank');
     await context.close();
+  });
+}
+
+for (const width of [320, 390, 514]) {
+  test(`좁은 창 ${width}: 알림은 제목 칸만 통째로 덮고, 위쪽 탭과 ×는 가리지 않는다`, async ({ page }) => {
+    // 514px: the study pane beside a card, in a wide browser window.
+    const pane = width === 514;
+    await page.setViewportSize(pane ? { width: 1440, height: 900 } : { width, height: 844 });
+    await open(page);
+    if (pane) {
+      await page.keyboard.press('Escape');
+      await setPane(page, width);
+      await page.locator('[data-menu="pc"]').first().click();
+    }
+    const { pc, panel, tool, bag, box } = parts(page);
+    await tool('items').click();
+    await bag('charcoal').click();
+    await box(2).click();
+    const note = panel.locator('> .pk-notice');
+    await expect(note).toHaveClass(/is-on/);
+    await expect(note).toContainText('알에는 도구를 지니게 할 수 없어요.');
+    await expect.poll(() => note.evaluate((n) => n.getAnimations().length)).toBe(0);
+    await shot(page, `pc-notice-${width}`);
+    expect(await pc.evaluate((root) => {
+      const [at, title, close, body] = ['.pk-pcx-modal > .pk-notice', '.pk-modal-title', '.pk-close-btn', '.pk-modal-body'].map((s) => root.querySelector(s).getBoundingClientRect());
+      return { body: at.bottom <= body.top + 0.5, title: at.left <= title.left && at.right >= title.right && at.top <= title.top && at.bottom >= title.bottom, close: at.right <= close.left };
+    })).toEqual({ body: true, title: true, close: true });
   });
 }
 

@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { loadMapInfo, readJson } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { createEmptySave, disableDevMode, enableDevMode, keepDevBackup, normalizeRegionState, normalizeSave, refillDevBag, resetRegionSave } from '../../public/v2/games/pokemon/engine/state.mjs';
-import { TEST_REGION, expectNoOverflow, openGame, patchState, playUntil, readState, routeTestRegion } from './games-kit.mjs';
+import { TEST_REGION, expectNoOverflow, openGame, patchState, playUntil, readState, routeTestRegion, setPane } from './games-kit.mjs';
 
 const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const hubOf = (page) => page.locator('[data-pk-modal="region-hub"]');
@@ -248,6 +248,33 @@ test('지방 자료를 받지 못하면 하던 지방에 그대로 있고, 다�
   await go.click();
   await expect.poll(() => current(page)).toBe(TEST_REGION);
   expect(asked.filter((name) => name === 'testland_world')).toHaveLength(2);
+});
+
+test('좁은 창의 알림은 제목 칸을 통째로 덮고 ×는 비켜 가며, 창이 닫히면 무대의 제자리로 돌아온다', async ({ page }) => {
+  const { block } = await routeTestRegion(page);
+  await openGame(page);
+  await patchState(page, richSinnoh);
+  block.add('world');
+  const alert = page.locator('.pk-alert');
+  for (const [size, pane] of [[{ width: 390, height: 844 }, 0], [{ width: 320, height: 640 }, 0], [{ width: 1440, height: 900 }, 420]]) {
+    const at = pane ? `옆 창 ${pane}` : `${size.width}px`;
+    await page.setViewportSize(size);
+    if (pane) await setPane(page, pane);
+    await openHub(page);
+    await cardOf(page, '시험지방').getByRole('button', { name: '시험 모험 시작' }).click();
+    await expect(alert).toHaveText(/지방을 불러오지 못했어요/);
+    await expect(alert).toHaveClass(/is-on-head/);
+    await expect.poll(() => alert.evaluate((n) => n.getAnimations().length)).toBe(0);
+    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/regions-alert-${pane || size.width}.png` });
+    expect(await hubOf(page).evaluate((root) => {
+      const of = (s) => root.querySelector(s).getBoundingClientRect();
+      const [note, head, title, close, body] = ['.pk-alert', '.pk-modal-head', '.pk-modal-title', '.pk-close-btn', '.pk-modal-body'].map(of);
+      return { title: note.left <= title.left && note.right >= title.right && note.top <= title.top && note.bottom >= title.bottom, close: note.right <= close.left, body: note.bottom <= body.top + 0.5, inside: note.left >= head.left && note.top >= head.top };
+    }), at).toEqual({ title: true, close: true, body: true, inside: true });
+    await hubOf(page).locator('.pk-close-btn').click();
+    await expect(hubOf(page)).toHaveCount(0);
+    expect(await alert.evaluate((n) => [n.style.cssText, n.classList.contains('is-on-head'), n.classList.contains('is-in-modal')]), at).toEqual(['', false, false]);
+  }
 });
 
 test('지방 자료를 받는 동안에는 배틀이 시작되지 않고, 다 받으면 그 지방으로 들어간다', async ({ page }) => {
