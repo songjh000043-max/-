@@ -151,7 +151,7 @@ test('카드를 누르면 커맨드 메뉴: 조사가 맞고, 카드는 움직�
   expect(menuTop).toBeGreaterThanOrEqual(last.y + last.height);
   // The whole bottom row shows without scrolling, on a small laptop and on a tall screen
   const size = page.viewportSize();
-  for (const height of [720, 768, 800, 900, 1080]) {
+  for (const height of [600, 640, 720, 768, 800, 900, 1080]) {
     await page.setViewportSize({ width: 1280, height });
     const fit = await modal.evaluate((el) => {
       const cut = [...el.querySelectorAll('*')].filter((n) => n.scrollHeight > n.clientHeight + 1 && /auto|scroll|hidden/.test(getComputedStyle(n).overflowY) && n.querySelector('.pk-party-card'));
@@ -366,4 +366,41 @@ test('배틀 중인 포켓몬은 박스에도 전국 PC에도 맡길 수 없고 
   rs.activeBattle = null;
   expect(depositToCrossRegionBank(save, 'sinnoh', 'party', 0).ok).toBe(true);
   expect(uids()).toEqual([['c'], ['a'], ['late', 'boxed', 'b']]);
+});
+
+test('낮은 창(1180×600): 평소에도, 명령 창을 열어도, 긴 별명이어도 여섯 칸이 잘리지 않고 제자리다', async ({ page }) => {
+  const g = await open(page, { width: 1180, height: 600 });
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    save.regions.sinnoh.party[4].nickname = '로토무(프로스트로토무)';
+    await window.__pkDebug.setState(save);
+  });
+  const { modal, cards, say } = await openParty(page);
+  const look = () => modal.evaluate((el) => {
+    const list = [...el.querySelectorAll('.pk-party-card')].map((n) => n.getBoundingClientRect());
+    const body = el.querySelector('.pk-modal-body');
+    const desk = el.querySelector('.pk-ptp-desk').getBoundingClientRect();
+    return { cut: body.scrollHeight - body.clientHeight, under: desk.top - Math.max(...list.map((r) => r.bottom)), over: desk.bottom - innerHeight, spots: list.map((r) => [r.x, r.y, r.width, r.height].map(Math.round)) };
+  });
+  const fine = (now, at) => {
+    expect(now.cut, `${at}: slots cut`).toBeLessThanOrEqual(0);
+    expect(now.under, `${at}: the desk over the last slot`).toBeGreaterThanOrEqual(0);
+    expect(now.over, `${at}: the desk below the screen`).toBeLessThanOrEqual(0);
+  };
+  const before = await look();
+  fine(before, '평소');
+  await g.shot('low-1180x600');
+  for (const i of [1, 4]) {
+    await cards.nth(i).click();
+    await expect(say).toContainText('어떻게 할까요?');
+    const now = await look();
+    fine(now, `명령 창 ${i}`);
+    expect(now.spots).toEqual(before.spots);
+    const cmds = await modal.locator('.pk-ptp-menu button').evaluateAll((all) => all.map((n) => { const r = n.getBoundingClientRect(); return { h: r.height, x: Math.round(r.x), y: Math.round(r.y), cut: n.scrollWidth - n.clientWidth }; }));
+    expect(cmds.every((c) => c.h >= 40 && c.cut <= 0), JSON.stringify(cmds)).toBe(true);
+    expect([new Set(cmds.map((c) => c.x)).size, new Set(cmds.map((c) => c.y)).size]).toEqual([2, 2]);
+    expect(await overflow(page, '.pk-modal')).toEqual([]);
+    await g.shot(`low-menu-${i}-1180x600`);
+  }
+  expect(g.errors).toEqual([]);
 });

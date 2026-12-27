@@ -358,6 +358,36 @@ test.describe('퍼즐 창', () => {
     await expect(picked).toHaveCount(0);
   });
 
+  test('낮고 넓은 창(1180×600): 바위 방 옆에 방향 단추가 서서, 풀기 전에도 푼 뒤에도 모두 한 화면에 있다', async ({ page }) => {
+    await open(page);
+    await page.setViewportSize({ width: 1180, height: 600 });
+    // One push before the last boulder is home.
+    const { rs } = play('tanoby_key', [...ROCKS].slice(0, -1).map((c) => ({ dir: LETTER[c] })));
+    await at(page, STAGE.tanoby_key, { kantoPuzzle: rs.kantoPuzzle });
+    await show(page);
+    const board = page.locator('.pk-dp-rocks');
+    const whole = async (label) => {
+      expect(await board.evaluate((n) => {
+        const r = n.getBoundingClientRect();
+        const body = n.closest('.pk-modal-body').getBoundingClientRect();
+        const square = [...n.querySelectorAll('.pk-dp-tile')].every((t) => t.offsetWidth === t.offsetHeight && t.offsetWidth >= 24);
+        return { square, inside: r.top >= body.top - 0.5 && r.bottom <= body.bottom + 0.5 && r.left >= body.left - 0.5 && r.right <= body.right + 0.5, cut: n.scrollWidth - n.clientWidth };
+      }), label).toEqual({ square: true, inside: true, cut: 0 });
+    };
+    await whole('풀기 전');
+    const pad = page.locator('.pk-dp-pad > button');
+    await expect(pad).toHaveCount(4);
+    for (const node of [...await pad.all(), page.locator('.pk-dp-info'), page.locator('[data-pk-undo]'), page.locator('button[data-pk-puzzle="reset"]')]) await expect(node).toBeInViewport({ ratio: 1 });
+    const [room, up] = [await board.boundingBox(), await page.locator('[data-pk-dir="up"]').boundingBox()];
+    expect(up.x).toBeGreaterThanOrEqual(room.x + room.width);
+    expect(Math.min(up.width, up.height)).toBeGreaterThanOrEqual(48);
+    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/kanto-rocks-1180x600.png` });
+    await page.locator(`[data-pk-dir="${LETTER[ROCKS.at(-1)]}"]`).click();
+    await expect(page.locator('button[data-pk-puzzle="again"]')).toBeInViewport({ ratio: 1 });
+    await expect(pad).toHaveCount(0);
+    await whole('푼 뒤');
+  });
+
   test('바위의 숫자와 ✓는 밝은 쪽에서도 어두운 쪽에서도 읽힌다 (4.5:1 이상)', () => {
     const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
     const ink = PUZZLE_CSS.match(/\.pk-dp-tile > b \{[^}]*color: (#\w{6})/)[1];

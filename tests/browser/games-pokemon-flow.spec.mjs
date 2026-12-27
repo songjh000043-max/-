@@ -77,6 +77,13 @@ async function open(page, { size = { width: 1280, height: 800 }, battle = null, 
 
 const box = (page, sel) => page.locator(sel).first().evaluate((n) => { const b = n.getBoundingClientRect(); return [b.width, b.height].map(Math.round); });
 const live = (page) => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+/** The save as a reload would find it. */
+const onDisk = (page) => page.evaluate(async (key) => {
+  const db = await new Promise((ok, no) => { const r = indexedDB.open('dc-game-pokemon'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const save = await new Promise((ok, no) => { const r = db.transaction('saves').objectStore('saves').get(key); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  db.close();
+  return save.regions.sinnoh;
+}, 'dc-game:pokemon:flow-test');
 const seen = (page) => page.evaluate(() => [...new Set(window.__flow.flatMap((r) => [r.text, r.evt]).filter(Boolean))]);
 /** The lines whose first letters matter, in the order they came. */
 const order = (lines, wanted) => wanted.map((w) => lines.findIndex((l) => l.includes(w)));
@@ -538,7 +545,7 @@ test('진 배틀 뒤: 묻는 동안 새로고침하면 센터에서 다시 묻�
   await evolving(page).locator('[data-pk-evo="cancel"]').click();
   await expect(page.locator('.pk-modal-backdrop')).toHaveCount(0);
   await expect(dark(page)).toHaveCount(0); // the way to the Center was gone already
-  await expect.poll(async () => (await live(page)).pendingAsk?.length ?? 0).toBe(0);
+  await expect.poll(async () => (await onDisk(page)).pendingAsk?.length ?? 0).toBe(0); // the disk, not the screen: a reload reads only that
   await reload(); // and what was answered is not asked again
   await page.waitForTimeout(300);
   await expect(page.locator('.pk-modal-backdrop')).toHaveCount(0);

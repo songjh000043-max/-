@@ -134,6 +134,28 @@ export function unseenOnMap(info, visited, hereId = '') {
     .map(([x, y, w, ht]) => ({ left: pct(x, width), top: pct(y, height), width: pct(w, width), height: pct(ht, height) }));
 }
 
+const MARK_GAP = 19; // two 16px marks with their 1.5px rims, side by side
+
+/**
+ * How far a mark at `at` has to step aside, `[dx, dy]` in px: every one of `others` at least 19px away, off the box `head`
+ * (`{ left, top, right, bottom }` or null) and inside `size` (`[width, height]`). The nearest free place up to 28px away, the right side
+ * first; `[0, 0]` when nothing is in the way or no place is free.
+ */
+export function stepAside(at, others, head, size) {
+  const clear = (x, y) => others.every(([ox, oy]) => Math.hypot(ox - x, oy - y) >= MARK_GAP);
+  if (clear(...at)) return [0, 0];
+  const half = MARK_GAP / 2;
+  const offHead = (x, y) => !head || x + half <= head.left || x - half >= head.right || y + half <= head.top || y - half >= head.bottom;
+  for (let r = 2; r <= 28; r += 2) {
+    for (let i = 0; i < 16; i += 1) {
+      const [dx, dy] = [Math.cos, Math.sin].map((f) => Math.round(r * f((i * Math.PI) / 8) * 100) / 100);
+      const [x, y] = [at[0] + dx, at[1] + dy];
+      if (x >= 9 && y >= 9 && x <= size[0] - 9 && y <= size[1] - 9 && clear(x, y) && offHead(x, y)) return [dx, dy];
+    }
+  }
+  return [0, 0];
+}
+
 /** Small copy of a town marker. */
 function swatch(color) {
   const node = h('span', `pk-tmap-swatch is-${color}`);
@@ -561,6 +583,30 @@ export function createTownMapView({
     }
   }
 
+  let swarmWatch = null;
+  /** The marks keep their 16px while the map shrinks with the window: the `!` steps aside for a `?`, which is a place to press and stays. */
+  function spreadSwarm() {
+    const mark = zonesEl.querySelector('.pk-tmap-mark.is-swarm');
+    if (!mark) return;
+    if (!swarmWatch && typeof ResizeObserver === 'function') {
+      swarmWatch = new ResizeObserver(spreadSwarm);
+      swarmWatch.observe(frame);
+    }
+    mark.style.transform = '';
+    if (!frame.clientWidth) return; // not on the page yet
+    const map = frame.getBoundingClientRect();
+    const [left, top] = [map.left + frame.clientLeft, map.top + frame.clientTop];
+    const boxOf = (node) => {
+      const r = node.getBoundingClientRect();
+      return { left: r.left - left, top: r.top - top, right: r.right - left, bottom: r.bottom - top };
+    };
+    const centre = (node) => { const b = boxOf(node); return [(b.left + b.right) / 2, (b.top + b.bottom) / 2]; };
+    const rumours = [...zonesEl.querySelectorAll('.pk-tmap-mark:not(.is-swarm)')].map(centre);
+    const head = playerEl.hidden || standing?.id === swarm.mapId ? null : boxOf(playerEl);
+    const [dx, dy] = stepAside(centre(mark), rumours, head, [frame.clientWidth, frame.clientHeight]);
+    if (dx || dy) mark.style.transform = `translate(${dx}px, ${dy}px)`;
+  }
+
   function apply(info) {
     shown = info;
     layout(info.image);
@@ -584,6 +630,7 @@ export function createTownMapView({
       || null;
     selected = null;
     select(initial);
+    spreadSwarm();
   }
 
   const hereId = String(currentMapId || currentId || '');

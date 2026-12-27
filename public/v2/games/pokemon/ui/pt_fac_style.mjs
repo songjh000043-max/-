@@ -120,7 +120,17 @@ ${X} .pk-qty-btn:disabled { opacity: 1; color: #5f6b73; }
 
 /* ------------------------------- Shop -------------------------------- */
 ${X} .pk-shopx { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
-${X} .pk-shopx-list { border: 6px solid #4a627b; border-image: ${FRAME_ART} 6 / 6px stretch; border-radius: 0; background: #fff; display: block; min-width: 0; max-height: min(42dvh, 296px); padding: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #737b94 #deeeee; }
+/* The list gives way in a low window, so \`산다\` under it is in sight without scrolling. The rest is what stands around the list: 48px less below 700px (\`aboutMax()\`). */
+${X} { --shop-list: min(42dvh, 296px, max(132px, calc(88dvh - 402px))); }
+@media (max-height: 699px) { ${X} { --shop-list: min(42dvh, 296px, max(132px, calc(88dvh - 354px))); } }
+/* A floor with counters or a note of its own above the list: the list gives that room too. */
+@media (max-height: 699px) {
+  ${X} .pk-fac-content .pk-fx-note + .pk-shopx { --shop-less: 10px; }
+  ${X} .pk-fac-floor > .pk-pt-tabs ~ .pk-shopx { --shop-less: 25px; }
+  ${X} .pk-fac-floor > .pk-pt-tabs + .pk-fx-note + .pk-shopx { --shop-less: 44px; }
+}
+@media (max-width: 520px) and (max-height: 800px) { ${G} .pk-modal.pk-fx { max-height: calc(100dvh - 16px); } }
+${X} .pk-shopx-list { border: 6px solid #4a627b; border-image: ${FRAME_ART} 6 / 6px stretch; border-radius: 0; background: #fff; display: block; min-width: 0; max-height: calc(var(--shop-list) - var(--shop-less, 0px)); padding: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #737b94 #deeeee; }
 ${X} .pk-shopx-row {
   position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; margin: 0; padding: 2px 10px;
   border: 0; border-radius: 0; background: none; box-shadow: none; color: #283038; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
@@ -160,7 +170,7 @@ ${X} .pk-fac-content > .pk-fac-floors { flex: none; }
 ${X} .pk-fx-find { position: sticky; top: -8px; z-index: 2; flex: 1 1 180px; min-width: 0; margin: -4px 0; padding: 4px 0; background: #414152; }
 ${X} .pk-fx-find > .pk-input { width: 100%; }
 ${X} .pk-shopx-floor { flex: none; padding: 2px 5px; border: 1px solid #5a5a6b; background: #e4ecf0; color: #283038; font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
-${X} .pk-fx-found > .pk-shopx-list { height: min(42dvh, 296px); }
+${X} .pk-fx-found > .pk-shopx-list { height: var(--shop-list); }
 ${X} .pk-fx-found > .pk-shopx-detail:empty { display: grid; visibility: hidden; }
 
 /* Search and filters above a list of TMs */
@@ -232,8 +242,14 @@ ${X} .pk-fx-wide { width: 100%; }
   ${X} .pk-shopx-pay .pk-qty-group { display: flex; }
   ${X} .pk-shopx-pay .pk-qty-input { flex: 1 1 0; }
   ${X} .pk-shopx-go { justify-content: space-between; }
-  ${X} .pk-shopx-list { max-height: min(26dvh, 184px); }
-  ${X} .pk-fx-found > .pk-shopx-list { height: min(26dvh, 184px); }
+  ${X} .pk-shopx { --shop-list: min(26dvh, 184px, max(92px, calc(100dvh - 560px))); }
+  @media (max-height: 699px) { ${X} .pk-shopx { --shop-list: min(26dvh, 184px, max(92px, calc(100dvh - 512px))); } }
+  @media (max-height: 799px) { ${X} .pk-fac-floor > .pk-pt-tabs + .pk-fx-note + .pk-shopx { --shop-less: 28px; } }
+  @media (max-height: 699px) {
+    ${X} .pk-fac-content .pk-fx-note + .pk-shopx { --shop-less: 24px; }
+    ${X} .pk-fac-floor > .pk-pt-tabs ~ .pk-shopx, ${X} .pk-fac-floor > .pk-pt-tabs + .pk-fx-note + .pk-shopx { --shop-less: 36px; }
+    ${X} .pk-fac-floor > .pk-pt-tabs + .pk-fx-note { display: none; } /* no room for both the note and \`산다\` */
+  }
   ${X} .pk-fx-top:has(+ .pk-fac-content > .pk-fx-find) { margin-bottom: -6px; }
   ${X} .pk-fx-top:has(+ .pk-fac-content > .pk-fx-find) > .pk-fx-npc { margin-top: -8px; } /* up to the title bar, never over it */
   ${X} .pk-fx-top:has(+ .pk-fac-content > .pk-fx-find) > .pk-fx-wallet { position: relative; z-index: 3; align-items: center; height: 40px; }

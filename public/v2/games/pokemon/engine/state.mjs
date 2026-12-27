@@ -288,6 +288,7 @@ function normalizeMonMeta(mon) {
   if (typeof mon.look !== 'string' || !mon.look) delete mon.look;
   if (typeof mon.nickname === 'string') mon.nickname = mon.nickname.replace(FORM_NAME, '$1');
   if (typeof mon.mint !== 'string' || !mon.mint) delete mon.mint;
+  if (typeof mon.ball !== 'string' || !/^[a-z-]+-ball$/.test(mon.ball)) delete mon.ball; // the ball it was caught in; none = unknown, never filled in
   for (const key of ['sheen', 'beauty']) { // raised by Poffins (engine/poffin.mjs)
     const n = Math.max(0, Math.min(255, Math.floor(Number(mon[key])) || 0));
     if (n) mon[key] = n;

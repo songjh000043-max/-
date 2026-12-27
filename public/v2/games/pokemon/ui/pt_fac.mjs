@@ -2,7 +2,7 @@
 // its detail window, and the party choice. Styles: pt_fac_style.mjs.
 
 import { MACHINE_MAX, machineCount, TM_PRICE } from '../engine/machines.mjs';
-import { el, formatMoney, getMoney, getParty, isEggMon, itemImg, lvText, makeImg, createNotice, QTY_MAX, qtyPicker } from './menu_kit.mjs';
+import { el, formatMoney, getMoney, getParty, isEggMon, itemImg, lvText, makeImg, createNotice, QTY_MAX, qtyPicker, scrollChildIntoView } from './menu_kit.mjs';
 import { discIcon, findByWords, searchWords } from './pt_bag.mjs';
 import { createPtModal, ptButton, ptCategory, ptFacts, ptMenu, ptSay, ptType } from './pt_kit.mjs';
 import { partyCard } from './pt_party.mjs';
@@ -402,6 +402,7 @@ export function storeSearch({ goods, links = [], tabs, paneEl, say, onTrade, onL
     show();
     pane.pick(entry, qty);
     pane.listEl.scrollTop = top;
+    scrollChildIntoView(pane.listEl, entry?.node); // a phone has a lower list
   }).observe(pane.node);
 
   return {

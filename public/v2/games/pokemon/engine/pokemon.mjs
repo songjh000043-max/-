@@ -357,10 +357,11 @@ export function getLevelUpEvolutionCandidates(db, mon, context) {
   return out;
 }
 
-/** Grows closer by `n`, half as much again with a Soothe Bell. Returns how much it really was. */
+/** Grows closer by `n`: one more from a Luxury Ball, then half as much again with a Soothe Bell. Returns how much it really was. */
 export function gainFriendship(mon, n) {
   const before = Number(mon.happiness ?? 70);
-  mon.happiness = Math.max(before, Math.min(255, before + Math.trunc(mon.heldItem === 'soothe-bell' ? n * 1.5 : n)));
+  const more = n > 0 && mon.ball === 'luxury-ball' ? n + 1 : n;
+  mon.happiness = Math.max(before, Math.min(255, before + Math.trunc(more * (mon.heldItem === 'soothe-bell' ? 1.5 : 1))));
   return mon.happiness - before;
 }
 
@@ -374,7 +375,7 @@ export function applyLevelUpStatsAndMoves(db, mon, oldLevel, newLevel, context) 
   if (mon.hp > 0) {
     mon.hp = Math.min(mon.maxHp, mon.hp + hpDiff);
   }
-  if (newLevel > oldLevel) gainFriendship(mon, (newLevel - oldLevel) * 2);
+  for (let lv = oldLevel; lv < newLevel; lv += 1) gainFriendship(mon, 2); // level by level: the Luxury Ball counts each time
 
   const newMoves = [];
   const pendingMoves = [];
