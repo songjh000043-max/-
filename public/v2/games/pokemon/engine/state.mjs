@@ -81,13 +81,21 @@ async function openDatabase() {
   });
 }
 
-/** Runs one request in its own transaction and closes `db`. Resolves once the transaction is through, not when it was asked for. */
+/**
+ * Runs one request (and those that follow from it) in one transaction and closes `db`. Resolves once the transaction is through,
+ * not when it was asked for. `stop(why)` gives it up: nothing of it is written.
+ */
 async function runOnStore(db, mode, request) {
   try {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, mode);
-      const req = request(tx.objectStore(IDB_STORE));
-      const fail = () => reject(tx.error || req.error || new Error(`indexedDB ${mode} failed`));
+      let why = null;
+      const stop = (err) => {
+        why = err;
+        tx.abort();
+      };
+      const req = request(tx.objectStore(IDB_STORE), stop);
+      const fail = (ev) => reject(why || tx.error || ev?.target?.error || req.error || new Error(`indexedDB ${mode} failed`));
       tx.oncomplete = () => resolve(req.result);
       tx.onerror = fail;
       tx.onabort = fail;
@@ -111,6 +119,59 @@ async function idbPut(key, value) {
   if (db) await runOnStore(db, 'readwrite', (store) => store.put(snapshot, key));
   else memoryStore.set(key, snapshot);
   return true;
+}
+
+/* Several windows, one save: each writes the whole of it, so a window may only write over the save it has read or written itself.
+ * Every save carries the page that wrote it and that page's count. The page alone would not do: a window that read the first of
+ * several saves of another one would take the later ones for known. */
+
+/** This page. Two games one after the other on it are the same one: the last save of the first may arrive late. */
+const PAGE = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+let saveNo = 0;
+/** Store key → the mark of the save this page last read (`loadSave`). */
+const seen = new Map();
+/** Which save this is. Versions before the marks wrote only the time. */
+const markOf = (record) => (record?.savedBy ? `${record.savedBy}:${record.savedNo}` : record?.updatedAt ?? null);
+const isForeign = (record, known) => known !== undefined && record != null && record.savedBy !== PAGE && markOf(record) !== known;
+
+/** The save on the disk was written by another window since this one read it. The disk is left as it is. */
+export class StaleSaveError extends Error {
+  constructor() {
+    super('다른 창에서 모험을 이어 했어요.');
+    this.name = 'StaleSaveError';
+  }
+}
+
+/** `idbPut`, unless the save under `saveKey` is another window's: looked up and written in one transaction. */
+async function idbPutChecked(key, value, saveKey) {
+  const snapshot = cloneData(value);
+  const known = seen.get(saveKey);
+  const db = await openDatabase();
+  if (!db) {
+    memoryStore.set(key, snapshot);
+    return;
+  }
+  await runOnStore(db, 'readwrite', (store, stop) => {
+    const read = store.get(saveKey);
+    read.onsuccess = () => {
+      if (isForeign(read.result, known)) {
+        stop(new StaleSaveError());
+        return;
+      }
+      try {
+        store.put(snapshot, key);
+      } catch (err) {
+        stop(err);
+      }
+    };
+    return read;
+  });
+}
+
+/** Has another window saved since this one read the save? */
+export async function isSaveStale(api) {
+  const key = getStoreKey(api);
+  return isForeign(await idbGet(key), seen.get(key));
 }
 
 /**
@@ -555,6 +616,8 @@ export const normalizeSave = (raw) => mergeSave(raw);
 /** Small side records next to the save (`cloud` = sync state, `backup` = progress set aside by a choice). */
 export const readSaveNote = (api, name) => idbGet(`${getStoreKey(api)}:${name}`);
 export const writeSaveNote = (api, name, value) => idbPut(`${getStoreKey(api)}:${name}`, value);
+/** The `cloud` note speaks of the save on the disk, so a window whose save is not that one leaves it alone (`StaleSaveError`). */
+export const writeSyncNote = (api, value) => idbPutChecked(`${getStoreKey(api)}:cloud`, value, getStoreKey(api));
 
 /** The region the save on this device stands in, read ahead of `loadSave` so that its files can be fetched meanwhile. */
 export async function readSavedRegion(api) {
@@ -568,6 +631,7 @@ export async function readSavedRegion(api) {
  */
 export async function loadSave(api, story) {
   const raw = await idbGet(getStoreKey(api));
+  seen.set(getStoreKey(api), markOf(raw));
   const save = mergeSave(raw);
   for (const [id, old] of Object.entries(raw?.regions || {})) {
     const rules = migrationOf(id);
@@ -577,7 +641,7 @@ export async function loadSave(api, story) {
   return save;
 }
 
-/** Rejects when the save did not reach the disk; `state` itself stays usable. */
+/** Rejects when the save did not reach the disk (`StaleSaveError`: another window went on with it); `state` itself stays usable. */
 export async function saveState(api, state) {
   const key = getStoreKey(api);
   const normalized = mergeSave(state);
@@ -585,7 +649,9 @@ export async function saveState(api, state) {
   if (state && typeof state === 'object') {
     state.updatedAt = normalized.updatedAt;
   }
-  await idbPut(key, normalized);
+  // The mark is only on the disk: `mergeSave` drops it, so it never reaches the shared progress.
+  saveNo += 1;
+  await idbPutChecked(key, { ...normalized, savedBy: PAGE, savedNo: saveNo }, key);
   if (api?.store?.set && typeof api.store.set === 'function') {
     try {
       await Promise.resolve(api.store.set(buildSummary(normalized)));

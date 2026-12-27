@@ -10,6 +10,7 @@ import {
   devJumpToStage,
   disableDevMode,
   enableDevMode,
+  isSaveStale,
   loadSave,
   normalizeSave,
   readSavedRegion,
@@ -24,6 +25,7 @@ import {
   saveState,
   withdrawFromCrossRegionBank,
   writeSaveNote,
+  writeSyncNote,
 } from './engine/state.mjs';
 import {
   createMon,
@@ -158,6 +160,7 @@ import { itemNameKo } from './engine/item_sources.mjs';
 import { catchMon } from './engine/looks.mjs';
 import { getBadgeIcon, getItemIcon, loadSpriteMetrics } from './ui/assets.mjs';
 import { discIcon } from './ui/pt_bag.mjs';
+import { createPtModal, ptButton, ptSay } from './ui/pt_kit.mjs';
 import { keepScroll, renderControls } from './ui/battle_controls.mjs';
 import {
   ensureMenuStyles,
@@ -250,6 +253,8 @@ const SPEED_HOLD = Object.freeze({
 });
 const GOT_LINE_MAX = 44; // characters in two lines of the event box at 320px
 const LOW_POINTS_MSG = '학습 포인트가 모자라요. 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
+const STALE_MSG = '다른 창에서 모험을 이어 했어요. 그 모험을 불러올게요.';
+const STALE_LOAD_FAILED_MSG = '모험을 불러오지 못했어요. 잠시 뒤에 다시 눌러 주세요.';
 const SAVE_FAILED_MSG = '모험을 저장하지 못했어요. 기기의 저장 공간을 확인해 주세요.';
 const CLOUD_SAVE_MS = 3 * 60 * 1000;
 
@@ -458,16 +463,23 @@ export async function mount(host, api) {
   let viewReady = false;
   let openEarly = () => {};
 
+  let stale = false; // another window went on with this save: nothing of this one is saved, shared or paid for until it is read again
   let unsaved = false; // the last save did not reach the disk
   let cloudNote = null; // waits for it (`writeCloudNote`)
   let lastNote = null; // the newest one asked for
   /** Writes the save. Never rejects, so that no caller stops half way: a failure is told once, until a save gets through again. */
   function writeSave() {
+    if (stale) return Promise.resolve(null);
+    const mine = save;
     return saveState(api, save).then((saved) => {
       unsaved = false;
       if (cloudNote) writeCloudNote(cloudNote);
       return saved;
     }, (err) => {
+      if (err?.name === 'StaleSaveError') {
+        if (mine === save) foundStale(); // else it was read again meanwhile
+        return null;
+      }
       console.error('pokemon save error', err);
       if (!unsaved) toast(SAVE_FAILED_MSG);
       unsaved = true;
@@ -478,11 +490,87 @@ export async function mount(host, api) {
   async function writeCloudNote(meta) {
     lastNote = meta;
     cloudNote = unsaved ? meta : null;
-    if (!unsaved) await writeSaveNote(api, 'cloud', meta).catch((err) => {
+    const mine = save;
+    if (!unsaved && !stale) await writeSyncNote(api, meta).catch((err) => {
+      if (err?.name === 'StaleSaveError') {
+        if (mine === save) foundStale();
+        return;
+      }
       console.error('pokemon save error', err);
       if (lastNote === meta) cloudNote = meta; // an older one that fails late never replaces a newer one
     });
   }
+
+  /** The save on the disk is another window's by now. What this one has is a copy of what was before it. */
+  function foundStale() {
+    if (stale || disposed) return;
+    stale = true;
+    stopSpeedTimer();
+    askReload();
+  }
+  let staleModal = null; // stays until the save is read again: no other window takes its place (`openModal`, `closeModal`)
+  /** Tells it as soon as nothing plays any more. The only way on is the save of the other window. */
+  function askReload() {
+    if (!stale || staleModal || disposed) return;
+    if (!viewReady || busy || speedRunning || activeModal?.dataset?.pkModal === 'save-choice') {
+      setTimeout(askReload, 100);
+      return;
+    }
+    const button = ptButton('불러오기', { tone: 'main', dataset: { pkSaveReload: '1' }, onClick: async () => {
+      button.disabled = true;
+      if (!(await reloadSave())) toast(STALE_LOAD_FAILED_MSG);
+      button.disabled = false;
+    } });
+    const modal = createPtModal({
+      name: 'save-elsewhere', title: '이어 할 모험', size: 'pk-modal-sm', cls: 'pk-win', allowClose: false, bodyChildren: [ptSay(STALE_MSG)], footChildren: [button],
+    }).backdrop;
+    openModal(modal);
+    staleModal = modal;
+  }
+  /** Reads the save of the other window and goes on from there. False when it cannot be read: everything waits as it is. */
+  async function reloadSave() {
+    stale = true;
+    busy = true;
+    try {
+      const next = await loadSave(api, storyOf);
+      if (!isAdmin && (next.devMode === true || next.devBackup)) disableDevMode(next);
+      if (!canEnterRegion(regionById(regionIdOf(next)), isAdmin && next.devMode === true)) next.currentRegion = null;
+      await enterRegion(regionIdOf(next));
+      if (disposed) return true;
+      save = next;
+    } catch (err) {
+      console.error('pokemon save error', err);
+      return false;
+    } finally {
+      busy = false;
+    }
+    save.speedMode = Object.values(save.regions).some((r) => r?.speedMode === true);
+    if (save.speedMode !== true) pendingSpeedBudget = 0;
+    repairHatchlings(save, makeMon);
+    sharedCleared = clearedCount();
+    devHistory.length = 0;
+    unsaved = false;
+    cloudNote = null;
+    staleModal = null;
+    stale = false;
+    resetTransientView();
+    closeModal();
+    renderCurrentView({ instant: true });
+    if (!save.currentRegion) openRegionHubModal(false);
+    cloud.start();
+    return true;
+  }
+  /** Back in front of the player: progress of another window first, only then that of another device. */
+  async function catchUp() {
+    const elsewhere = !stale && await isSaveStale(api).catch(() => false);
+    if (disposed || paused || stale) return;
+    if (!elsewhere) cloud.refresh();
+    else if (canReload()) {
+      if (!(await reloadSave())) askReload();
+    }
+    // In the middle of something: the next save finds out, and asks.
+  }
+  const canReload = () => viewReady && !busy && !speedRunning && !settling && !paying && !advancing && (!modalOpen || activeModal?.dataset?.pkModal === 'region-hub');
 
   /** Progress shared between devices (`api.cloud`; without it nothing happens). */
   const cloud = createCloudSync({
@@ -496,7 +584,8 @@ export async function mount(host, api) {
       toast(SAVE_FAILED_MSG);
       throw err;
     }),
-    blocked: () => save.devMode === true || Boolean(save.devBackup),
+    blocked: () => stale || save.devMode === true || Boolean(save.devBackup),
+    fresh: async () => !stale && !(await isSaveStale(api).catch(() => false)),
     settled: () => !settling,
     idle: () => !viewReady || (!busy && !speedRunning && (!modalOpen || !save.currentRegion)),
     apply: async (next) => {
@@ -519,6 +608,7 @@ export async function mount(host, api) {
       sharedCleared = clearedCount();
       devHistory.length = 0;
       await writeSave();
+      if (stale) throw new Error('다른 창에서 모험을 이어 했어요.'); // the note must not call this save the shared one
       if (!viewReady || disposed) return;
       resetTransientView();
       closeModal();
@@ -635,7 +725,7 @@ export async function mount(host, api) {
   let paying = false;
   /** Tried, paid, done (`payThenDo`), one deed at a time: null = this tap came while another one is being paid. */
   async function payFor(deed) {
-    if (paying) return null;
+    if (paying || stale) return null;
     paying = true;
     try {
       return await payThenDo(getRegionState(), api, { ...deed, devMode: devOn() });
@@ -831,11 +921,12 @@ export async function mount(host, api) {
     .find((n) => n.matches('.pk-quick-btn[data-menu]') && host.contains(n))?.dataset.menu;
 
   function closeModal() {
-    if (!activeModal) return;
+    if (!activeModal || activeModal === staleModal) return;
     keepScroll(host, () => removeModal({ fade: true }));
   }
 
   function openModal(node) {
+    if (staleModal && !disposed) return;
     if (!node || disposed) {
       closeModal();
       return;
@@ -2876,7 +2967,7 @@ export async function mount(host, api) {
   }
 
   async function handleBattleAction(uiAction) {
-    if (busy || disposed) return;
+    if (busy || disposed || stale) return;
     const rs = getRegionState();
     const battle = rs.activeBattle;
     if (!battle || battle.outcome) return;
@@ -3454,7 +3545,7 @@ export async function mount(host, api) {
   }
 
   function scheduleSpeedRun(delay) {
-    if (speedTimer || disposed || paused || pendingSpeedBudget <= 0) return;
+    if (speedTimer || disposed || paused || stale || pendingSpeedBudget <= 0) return;
     speedTimer = setTimeout(() => {
       speedTimer = null;
       drainSpeedQueue();
@@ -3473,7 +3564,7 @@ export async function mount(host, api) {
   }
 
   async function drainSpeedQueue() {
-    if (disposed || paused || pendingSpeedBudget <= 0) return;
+    if (disposed || paused || stale || pendingSpeedBudget <= 0) return;
     if (save.speedMode !== true || !save.currentRegion) {
       pendingSpeedBudget = 0;
       return;
@@ -3806,7 +3897,7 @@ export async function mount(host, api) {
   })]);
   viewReady = true;
   const cloudTimer = setInterval(() => cloud.flush(), CLOUD_SAVE_MS);
-  const onVisibility = () => { if (document.hidden) cloud.flush(); else if (!paused) cloud.refresh(); };
+  const onVisibility = () => { if (document.hidden) cloud.flush(); else if (!paused) catchUp(); };
   document.addEventListener('visibilitychange', onVisibility);
 
   // Eggs promised in the story before gifts existed (old saves).
@@ -3832,8 +3923,9 @@ export async function mount(host, api) {
     },
     resume() {
       if (disposed) return;
-      if (paused) cloud.refresh();
+      const back = paused;
       paused = false;
+      if (back) catchUp();
       document.addEventListener('keydown', onKeyDown);
       const bal = api?.points?.balance?.() ?? 0;
       if (lowPointsMsg && bal >= 1) lowPointsMsg = '';
@@ -3853,6 +3945,7 @@ export async function mount(host, api) {
       host.removeEventListener('pointerdown', onPointerDown, true);
       host.removeEventListener('wheel', onMenuScroll);
       host.removeEventListener('touchmove', onMenuScroll);
+      staleModal = null;
       closeModal();
       stageUI.cancelPendingOverlays();
       stageUI.destroy();
