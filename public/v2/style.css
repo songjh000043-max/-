@@ -3697,6 +3697,10 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
 #bootAsk{position:fixed;z-index:41;top:calc(var(--header-h,60px) + 8px);left:50%;translate:-50% 0;width:min(440px,calc(100vw - 20px));display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.14);animation:dc-ask-in .22s ease-out}
 #bootAsk p{margin:0;flex:1;min-width:0;display:grid;gap:2px;font-size:12px;line-height:1.35}#bootAsk p b{font-size:13px}#bootAsk p span{color:var(--muted)}
 #bootAsk>div{display:flex;gap:6px;flex:none}#bootAsk button{min-height:34px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap}
+/* 이사 (moved.mjs, only at the old address) */
+.move-page .move-go{display:inline-grid;place-items:center;min-height:46px;padding:0 24px;border-radius:999px;background:var(--lime);color:var(--lime-ink);font-weight:800;text-decoration:none;margin-top:8px}.move-page .move-name{font-size:14px}
+#moveBar{display:flex;align-items:center;gap:12px;padding:9px max(14px,env(safe-area-inset-right,0px)) 9px max(14px,env(safe-area-inset-left,0px));background:var(--surface);border-bottom:1px solid var(--line)}#moveBar[hidden]{display:none}
+#moveBar p{margin:0;flex:1;min-width:0;display:grid;gap:2px;font-size:12.5px;line-height:1.4;word-break:keep-all}#moveBar b{font-size:14px}#moveBar span{color:var(--muted)}#moveBar button{flex:none;min-height:38px;padding:0 16px;border-radius:999px;font-weight:800;white-space:nowrap}
 @media(max-width:520px){#bootAsk{flex-wrap:wrap}#bootAsk>div{width:100%}#bootAsk button{flex:1}}
 @keyframes dc-ask-in{from{opacity:0;transform:translateY(-6px)}}
 @media(prefers-reduced-motion:reduce){#bootAsk{animation:none}}
