@@ -1,6 +1,6 @@
 /** Berry fields of the town or road on screen (engine/berries.mjs): every soil in one window, to pick, plant, water and fertilise. */
 import {
-  canHarvest, canMulch, canPlant, canWater, countSoils, fieldsAt, harvest, minutesToFruit, MULCHES, plant, ripeFields, ripenSoils,
+  canHarvest, canMulch, canPlant, canWater, countSoils, fieldsAt, harvest, minutesToFruit, MULCHES, plant, plantable, ripeFields, ripenSoils,
   soilState, spreadMulch, SPRAYDUCK, STAGE, visitFields, water,
 } from '../engine/berries.mjs';
 import { withJosa } from '../engine/josa.mjs';
@@ -166,7 +166,7 @@ export function createBerriesFeature(ctx) {
     const body = el('div', { className: 'pk-bry' });
     shell.content.append(body);
     const bag = (slug) => Number(rs.bag?.[slug]) || 0;
-    const berries = () => Object.values(db.items).filter((i) => i.pocket === 'berries' && bag(i.slug) > 0).sort((a, b) => a.id - b.id);
+    const berries = () => Object.values(db.items).filter((i) => plantable(i) && bag(i.slug) > 0).sort((a, b) => a.id - b.id);
     const mulches = () => MULCHES.filter((slug) => slug && bag(slug) > 0);
 
     function done(text) {

@@ -731,7 +731,7 @@ function infatuate(battle, sideName, events) {
 
 const weatherTurnsBy = (mon, key) => (activeItem(mon) === WEATHER_ROCKS[normalizeWeather(key)] ? 8 : 5);
 /** HP won back by draining, with Big Root. */
-const rooted = (mon, heal) => (activeItem(mon) === 'big-root' ? Math.floor(heal * 1.3) : heal);
+const rooted = (mon, heal) => (activeItem(mon) === 'big-root' ? Math.floor((heal * 5324 + 2047) / 4096) : heal);
 
 function checkStatusBerry(battle, sideName, events) {
   const mon = getActive(battle, sideName);
@@ -1025,6 +1025,8 @@ function naturalGift(db, mon) {
   return type ? { type, power } : null;
 }
 
+/** Their type is their own business: Normalize neither changes nor strengthens them. */
+const OWN_TYPE_MOVES = new Set(['struggle', 'hidden-power', 'natural-gift', 'judgment', 'weather-ball']);
 export function resolveMoveType(battle, move, db, sideName = 'player') {
   if (move?.slug === 'hidden-power') return hiddenPowerType(getActive(battle, sideName));
   if (move?.slug === 'natural-gift') return naturalGift(db, getActive(battle, sideName))?.type || move.type;
@@ -1032,7 +1034,7 @@ export function resolveMoveType(battle, move, db, sideName = 'player') {
     const held = activeItem(getActive(battle, sideName));
     return db?.items?.[held]?.numbers?.arceus_type || move.type;
   }
-  if (move?.slug !== 'struggle' && move?.slug !== 'weather-ball' && getActive(battle, sideName)?.ability === 'normalize') return 'normal';
+  if (!OWN_TYPE_MOVES.has(move?.slug) && getActive(battle, sideName)?.ability === 'normalize') return 'normal';
   if (move?.slug === 'weather-ball' && battle?.weather && WEATHER_BALL_TYPE[effectiveWeather(battle)]) return WEATHER_BALL_TYPE[effectiveWeather(battle)];
   return move?.type;
 }
@@ -1286,7 +1288,7 @@ export function computeDamage(db, battle, attSideName, move, opts = {}) {
   let defStat = battleStat(battle, defSide, defender, defKey);
 
   const defensiveAbility = attacker.ability === 'mold-breaker' ? null : defender.ability;
-  const atkStage = defensiveAbility === 'unaware' && atkSrc === attacker ? 0 : atkSrcSide.stages[atkKey] || 0;
+  const atkStage = defensiveAbility === 'unaware' ? 0 : atkSrcSide.stages[atkKey] || 0;
   const defStage = attacker.ability === 'unaware' || THROUGH_STAGES.has(move.slug) ? 0 : defSide.stages[defKey] || 0;
   atkStat = Math.floor(atkStat * stageMult(crit && atkStage < 0 ? 0 : atkStage, db.rules));
   defStat = Math.floor(defStat * stageMult(crit && defStage > 0 ? 0 : defStage, db.rules));
@@ -1309,16 +1311,17 @@ export function computeDamage(db, battle, attSideName, move, opts = {}) {
   const guard = ownItem(db, defender);
   if ((guard === 'deep-sea-scale' && defKey === 'spd') || (guard === 'metal-powder' && defKey === 'def' && isOwnDitto(defender))) defStat *= 2;
 
-  // Weather stat boosts (Gen 9: Snow boosts Ice Def, Sand boosts Rock SpD)
-  if (effectiveWeather(battle) === 'snow' && isPhysical && defTypes.includes('ice')) {
+  // Weather stat boosts (Gen 9: Snow boosts Ice Def, Sand boosts Rock SpD: the stat the move hits, so Psyshock minds the snow and not the sand)
+  if (effectiveWeather(battle) === 'snow' && defKey === 'def' && defTypes.includes('ice')) {
     defStat = Math.floor(defStat * 1.5);
   }
-  if (effectiveWeather(battle) === 'sand' && !isPhysical && defTypes.includes('rock')) {
+  if (effectiveWeather(battle) === 'sand' && defKey === 'spd' && defTypes.includes('rock')) {
     defStat = Math.floor(defStat * 1.5);
   }
 
   let effectivePower = power;
-  if ((attacker.ability === 'technician' && power <= 60) ||
+  // (A Solar Beam that the weather halves is not a weak move to a Technician.)
+  if ((attacker.ability === 'technician' && power <= 60 && !['solar-beam', 'solar-blade'].includes(move.slug)) ||
       (attacker.ability === 'sharpness' && move.flags?.includes('slicing'))) effectivePower = Math.floor(power * 1.5);
   if (attacker.ability === 'rivalry' && attacker.gender && defender.gender &&
       ![attacker.gender, defender.gender].includes('genderless')) {
@@ -1331,7 +1334,7 @@ export function computeDamage(db, battle, attSideName, move, opts = {}) {
   if (attacker.ability === 'toxic-boost' && ['psn', 'tox'].includes(attacker.status) && isPhysical) effectivePower = Math.floor(effectivePower * 1.5);
   if (attacker.ability === 'iron-fist' && move.flags?.includes('punch')) effectivePower = Math.floor(effectivePower * 1.2);
   if (attacker.ability === 'reckless' && (move.recoil || CRASH_MOVES.has(move.slug)) && move.slug !== 'struggle') effectivePower = Math.floor(effectivePower * 1.2);
-  if (attacker.ability === 'normalize' && moveType === 'normal' && move.slug !== 'struggle') effectivePower = Math.floor(effectivePower * 1.2);
+  if (attacker.ability === 'normalize' && moveType === 'normal' && !OWN_TYPE_MOVES.has(move.slug)) effectivePower = Math.floor(effectivePower * 1.2);
   if (moveType === 'fire' && battle.waterSportTurns > 0) effectivePower = Math.floor(effectivePower / 3);
   if (moveType === 'electric' && attSide.volatile.charged) effectivePower *= 2;
   if (moveType === 'electric' && battle.mudSportTurns > 0) effectivePower = Math.floor(effectivePower / 3);
@@ -1983,7 +1986,7 @@ function switchInMon(db, battle, sideName, idx, events, text, { ability = true, 
     outgoing.toxCounter = 0; // bad poison starts over
   }
   // What the one leaving held in place is free again. (Baton Pass hands on what binds the receiver, not this.)
-  Object.assign(getSide(battle, oppSideName(sideName)).volatile, { bound: 0, boundKo: null, cantEscape: false });
+  Object.assign(getSide(battle, oppSideName(sideName)).volatile, { bound: 0, boundKo: null, cantEscape: false, lockOn: 0 });
   if (outgoing?.hp > 0 && outgoing.ability === 'natural-cure') {
     outgoing.status = null;
     outgoing.sleepTurns = 0;
@@ -2010,7 +2013,8 @@ function dragOut(db, battle, sideName, events) {
   const side = getSide(battle, sideName);
   const mon = getActive(battle, sideName);
   if (battle.kind === 'wild' || battle.kind === 'wildBoss') {
-    if (battle.kind === 'wildBoss') return false;
+    // A wild Pokémon above the user's level stands its ground.
+    if (battle.kind === 'wildBoss' || mon.level > getActive(battle, oppSideName(sideName)).level) return false;
     battle.outcome = 'ran';
     pushEvent(events, battle, {
       type: 'ran',
@@ -2041,6 +2045,8 @@ const SCREEN_OFF_KO = {
  * Status-category moves with their own rule (Taunt, Encore, Disable, Yawn, Curse, hazards, Haze, Roar …).
  * Returns true when the move was fully handled here.
  */
+/** What a foe's Pressure does not reach. */
+const OWN_SIDE_TARGETS = new Set(['self', 'allySide', 'allyTeam', 'allies', 'adjacentAlly', 'adjacentAllyOrSelf']);
 const ROOM_EFFECTS = { trickRoomTurns: '트릭룸', wonderRoomTurns: '원더룸', gravityTurns: '중력', waterSportTurns: '물놀이', mudSportTurns: '흙놀이', magicRoomTurns: '매직룸' };
 const TERRAIN_NAMES = { electric: '일렉트릭필드', grassy: '그래스필드', misty: '미스트필드', psychic: '사이코필드' };
 
@@ -2613,6 +2619,10 @@ function runSpecialStatusMove(db, battle, attSideName, move, events, callOpts = 
       if (defSide.stages.atk <= -6) return fail();
       const atk = Math.floor((defender.stats?.atk || 10) * stageMult(defSide.stages.atk, db.rules));
       applyStatStage(battle, defSideName, 'atk', -1, events, true);
+      if (defender.ability === 'liquid-ooze') {
+        dealDamageWithSurvival(battle, attSideName, Math.max(1, atk), events, { ignoreSash: true, text: `${A} 해감액을 흡수했다!` });
+        return true;
+      }
       const actual = Math.min(attacker.maxHp - attacker.hp, rooted(attacker, atk));
       if (actual > 0) {
         attacker.hp += actual;
@@ -2699,8 +2709,8 @@ function pickCalledMove(db, battle, attSideName, move) {
   }
   if (move.slug === 'copycat') {
     const last = battle.lastMoveUsed;
-    if (!last || last === 'copycat' || !getMoveData(db, last)) return null;
-    return last;
+    const copied = last && getMoveData(db, last);
+    return copied && !(copied.flags || []).includes('failcopycat') ? last : null;
   }
   if (move.slug === 'sleep-talk') {
     const pool = (attacker.moves || [])
@@ -2811,10 +2821,10 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
       }
     }
 
-    // Freeze check (20% thaw per turn, or fire move user thaws)
+    // Freeze check (20% thaw per turn, or a move that thaws its user)
     if (attacker.status === 'frz') {
       const mvCheck = getMoveData(db, moveSlug);
-      if (Math.random() < 0.2 || mvCheck?.type === 'fire' || mvCheck?.flags?.includes('defrost')) {
+      if (Math.random() < 0.2 || mvCheck?.flags?.includes('defrost')) {
         attacker.status = null;
         pushEvent(events, battle, { type: 'status', side: attSideName, value: null, text: `${monLabel(attacker, attSideName)}의 얼음이 녹았다!` });
       } else {
@@ -2894,7 +2904,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
     attSide.volatile.charging === move.slug ||
     (move.slug === 'bide' && Boolean(attSide.volatile.bide)) ||
     (attSide.volatile.lockedMove === move.slug && attSide.volatile.lockedTurns > 0);
-  const ppCost = defender.ability === 'pressure' && move.target !== 'self' ? 2 : 1;
+  const ppCost = defender.ability === 'pressure' && (!OWN_SIDE_TARGETS.has(move.target) || flags.includes('mustpressure')) ? 2 : 1;
   if (moveSlot && moveSlug !== 'struggle' && !called && !continuing) {
     moveSlot.pp = Math.max(0, moveSlot.pp - ppCost);
     if (moveSlot.pp === 0 && edibleItem(battle, attSideName) === 'leppa-berry') {
@@ -3377,7 +3387,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
   if (FIRST_TURN_MOVES.has(move.slug) && (attSide.volatile.movedCount || 0) > 1) return fail();
   if (move.slug === 'sucker-punch' || move.slug === 'thunderclap') {
     const foeChoice = getMoveData(db, ts.choice?.[defSideName]);
-    if (ts.moved[defSideName] || !foeChoice || foeChoice.category === 'status') return fail();
+    if (ts.moved[defSideName] || !foeChoice || foeChoice.category === 'status' || defSide.volatile.recharge) return fail();
   }
   if (move.slug === 'upper-hand') {
     const foeChoice = ts.choice?.[defSideName];
@@ -3682,7 +3692,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
   if (totalDamage > 0) {
     // Drain (Dream Eater heals half too)
     const drain = move.drain || (move.slug === 'dream-eater' ? [1, 2] : null);
-    if (drain && attacker.hp > 0 && defender.ability === 'liquid-ooze' && move.slug !== 'dream-eater') {
+    if (drain && attacker.hp > 0 && defender.ability === 'liquid-ooze') {
       dealDamageWithSurvival(battle, attSideName, Math.max(1, Math.floor(totalDamage * drain[0] / drain[1])), events, {
         ignoreSash: true, text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} 해감액을 흡수했다!`,
       });
@@ -3818,7 +3828,8 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
       if ((move.slug === 'wake-up-slap' && defender.status === 'slp') || (move.slug === 'smelling-salts' && defender.status === 'par')) clearAilment(defender, defSideName, battle, events);
       if (move.slug === 'throat-chop' && !sheer && !isDevPlayer(battle, defSideName)) defSide.volatile.throatChop = 2;
       if (move.volatileStatus === 'partiallytrapped' && !(defSide.volatile.bound > 0) && !isDevPlayer(battle, defSideName)) {
-        defSide.volatile.bound = activeItem(attacker) === 'grip-claw' ? 7 : 4 + Math.floor(Math.random() * 2);
+        // The turn it lets go does no damage: 4 or 5 turns of it, 7 with a Grip Claw.
+        defSide.volatile.bound = activeItem(attacker) === 'grip-claw' ? 8 : 5 + Math.floor(Math.random() * 2);
         defSide.volatile.boundKo = move.nameKo;
         pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} ${move.nameKo}에 ${move.flags?.includes('contact') ? '붙잡혔다' : '갇혔다'}!` });
       }
@@ -4280,135 +4291,114 @@ function endTurn(db, battle, regionState, events) {
   else if (ask) pushEvent(events, battle, ask);
 }
 
+/**
+ * Effect after effect in the order of the games, each for the faster Pokémon first. Nothing goes on once a side has nobody left,
+ * except that the weather and the end of a Perish Song reach `both`.
+ */
 function runEndOfTurn(db, battle, events) {
   if (battle.outcome) return;
 
   clearTurnVolatiles(battle);
+  const [mine, theirs] = ['player', 'enemy'].map((sn) => calcEffectiveSpeed(battle, sn));
+  const order = (battle.trickRoomTurns > 0 ? mine > theirs : mine < theirs) ? ['enemy', 'player'] : ['player', 'enemy'];
+  const over = () => order.some((sn) => !getSide(battle, sn).team.some(canBattle));
+  const each = (step, { both = false } = {}) => {
+    const done = over();
+    for (const sideName of order) {
+      const mon = getActive(battle, sideName);
+      if (mon?.hp > 0 && !(both ? done : over())) step(mon, sideName, getSide(battle, sideName).volatile, withJosa(monLabel(mon, sideName), '은', '는'));
+    }
+  };
+  const part = (mon, n) => Math.max(1, Math.floor(mon.maxHp / n));
+  const hurt = (mon, sideName, n, text) => dealDamageWithSurvival(battle, sideName, part(mon, n), events, { ignoreSash: true, text });
+  const heal = (mon, sideName, amount, text) => {
+    const value = Math.min(mon.maxHp - mon.hp, amount);
+    if (value <= 0 || healBlocked(battle, sideName)) return;
+    mon.hp += value;
+    pushEvent(events, battle, { type: 'heal', side: sideName, value, hp: mon.hp, maxHp: mon.maxHp, text });
+  };
 
-  for (const sideName of ['player', 'enemy']) {
-    const mon = getActive(battle, sideName);
-    if (!mon || mon.hp <= 0) continue;
-    const v = getSide(battle, sideName).volatile;
-    const opp = getActive(battle, oppSideName(sideName));
-    const ab = mon.ability;
-    v.activeTurns = (v.activeTurns || 0) + 1;
-    if (ab === 'speed-boost' && v.enteredTurn !== battle.turn) applyStatStage(battle, sideName, 'spe', 1, events);
-    if (mon.status && ((ab === 'hydration' && effectiveWeather(battle) === 'rain') || (ab === 'shed-skin' && Math.random() < 1 / 3))) {
-      mon.status = null;
-      mon.sleepTurns = mon.toxCounter = 0;
-      pushEvent(events, battle, { type: 'status', side: sideName, value: null, hp: mon.hp, maxHp: mon.maxHp,
-        text: `${withJosa(monLabel(mon, sideName), '은', '는')} ${ab === 'hydration' ? '촉촉바디로' : '탈피로'} 상태 이상이 나았다!` });
-    }
-    if (!healBlocked(battle, sideName) && ((ab === 'ice-body' && isSnowy(effectiveWeather(battle))) || (['dry-skin', 'rain-dish'].includes(ab) && effectiveWeather(battle) === 'rain'))) {
-      const heal = Math.min(mon.maxHp - mon.hp, Math.max(1, Math.floor(mon.maxHp / (ab === 'dry-skin' ? 8 : 16))));
-      mon.hp += heal;
-      if (heal) pushEvent(events, battle, { type: 'heal', side: sideName, value: heal, hp: mon.hp, maxHp: mon.maxHp,
-        text: `${withJosa(monLabel(mon, sideName), '은', '는')} ${{ 'ice-body': '아이스바디로', 'rain-dish': '젖은접시로' }[ab] || '건조피부로'} 체력을 회복했다!` });
-    }
-    const chipText = [
-      effectiveWeather(battle) === 'sun' && ['solar-power', 'dry-skin'].includes(ab)
-        && `${ab === 'solar-power' ? '선파워로' : '건조피부로'} 피해를 입었다!`,
-      mon.status === 'slp' && opp?.hp > 0 && opp.ability === 'bad-dreams' && '나이트메어에 시달리고 있다!',
-    ].filter(Boolean);
-    for (const text of chipText) {
-      if (mon.hp <= 0) break;
-      dealDamageWithSurvival(battle, sideName, Math.max(1, Math.floor(mon.maxHp / 8)), events, {
-        ignoreSash: true, text: `${withJosa(monLabel(mon, sideName), '은', '는')} ${text}`,
-      });
-    }
-  }
-
-  // Weather chip & countdown (Gen 9: Snow does NOT chip damage!)
-  if (battle.weather) {
-    if (effectiveWeather(battle) === 'sand') {
-      for (const sideName of ['player', 'enemy']) {
-        const mon = getActive(battle, sideName);
-        if (!mon || mon.hp <= 0) continue;
-        const types = monTypes(db, battle, sideName);
-        if (['sand-veil', 'sand-rush', 'sand-force', 'overcoat'].includes(mon.ability) || types.includes('rock') || types.includes('ground') || types.includes('steel')) continue;
-        const chip = Math.max(1, Math.floor(mon.maxHp / 16));
-        dealDamageWithSurvival(battle, sideName, chip, events, {
-          ignoreSash: true,
-          text: `${withJosa(monLabel(mon, sideName), '은', '는')} 모래바람에 피해를 입었다!`,
-        });
-      }
-    } else if (effectiveWeather(battle) === 'hail') {
-      for (const sideName of ['player', 'enemy']) {
-        const mon = getActive(battle, sideName);
-        if (!mon || mon.hp <= 0 || ['ice-body', 'snow-cloak', 'overcoat', 'magic-guard'].includes(mon.ability) || monTypes(db, battle, sideName).includes('ice')) continue;
-        dealDamageWithSurvival(battle, sideName, Math.max(1, Math.floor(mon.maxHp / 16)), events, {
-          ignoreSash: true,
-          text: `${withJosa(monLabel(mon, sideName), '은', '는')} 싸라기눈에 피해를 입었다!`,
-        });
-      }
-    }
-    // The place's own weather (Route 228's sandstorm) never runs out.
-    if (battle.weather !== battle.baseWeather) battle.weatherTurns = Math.max(0, (battle.weatherTurns || 1) - 1);
-    if (battle.weather !== battle.baseWeather && battle.weatherTurns === 0) {
+  // 1. The weather: on the turn it ends it does nothing any more. (Gen 9: snow hurts nobody.) The place's own (Route 228's sandstorm) never runs out.
+  let blowing = Boolean(battle.weather);
+  if (battle.weather && battle.weather !== battle.baseWeather) {
+    battle.weatherTurns = Math.max(0, (battle.weatherTurns || 1) - 1);
+    if (battle.weatherTurns === 0) {
       const gone = WEATHER_OFF_KO[battle.weather] || '';
       battle.weather = null;
+      blowing = false;
       pushEvent(events, battle, { type: 'weather', value: null, text: gone });
       if (battle.baseWeather) startBaseWeather(battle, events, true);
     }
   }
+  if (blowing) {
+    each((mon, sideName, v, L) => {
+      const weather = effectiveWeather(battle);
+      const types = monTypes(db, battle, sideName);
+      // Underground or underwater, no storm reaches a Pokémon.
+      const sheltered = ['ground', 'water'].includes(v.semiInvuln);
+      if (weather === 'sand' && !sheltered && !['sand-veil', 'sand-rush', 'sand-force', 'overcoat'].includes(mon.ability)
+        && !['rock', 'ground', 'steel'].some((t) => types.includes(t))) hurt(mon, sideName, 16, `${L} 모래바람에 피해를 입었다!`);
+      if (weather === 'hail' && !sheltered && !['ice-body', 'snow-cloak', 'overcoat', 'magic-guard'].includes(mon.ability) && !types.includes('ice')) {
+        hurt(mon, sideName, 16, `${L} 싸라기눈에 피해를 입었다!`);
+      }
+      if (mon.ability === 'ice-body' && isSnowy(weather)) heal(mon, sideName, part(mon, 16), `${L} 아이스바디로 체력을 회복했다!`);
+      if (mon.ability === 'rain-dish' && weather === 'rain') heal(mon, sideName, part(mon, 16), `${L} 젖은접시로 체력을 회복했다!`);
+      if (mon.ability === 'dry-skin' && weather === 'rain') heal(mon, sideName, part(mon, 8), `${L} 건조피부로 체력을 회복했다!`);
+      if (weather === 'sun' && ['solar-power', 'dry-skin'].includes(mon.ability)) hurt(mon, sideName, 8, `${L} ${mon.ability === 'solar-power' ? '선파워로' : '건조피부로'} 피해를 입었다!`);
+    }, { both: true });
+  }
 
-  for (const sideName of ['player', 'enemy']) {
+  // 3, 4. What was foreseen, then what was wished for.
+  for (const sideName of order) {
     const side = getSide(battle, sideName);
     const mon = getActive(battle, sideName);
-    if (side.wish) {
-      side.wish.turns -= 1;
-      if (side.wish.turns <= 0) {
-        const w = side.wish;
-        side.wish = null;
-        if (mon.hp > 0 && mon.hp < mon.maxHp && !healBlocked(battle, sideName)) {
-          const actual = Math.min(mon.maxHp - mon.hp, w.amount);
-          mon.hp += actual;
-          pushEvent(events, battle, { type: 'heal', side: sideName, value: actual, hp: mon.hp, maxHp: mon.maxHp, text: `${w.from || '포켓몬'}의 희망사항이 이루어졌다! 체력을 회복했다!` });
+    const L = withJosa(monLabel(mon, sideName), '은', '는');
+    if (side.future && --side.future.turns <= 0) {
+      const { damage, type, ko = '미래예지' } = side.future;
+      side.future = null;
+      const eff = mon.hp > 0 && !over() ? moveEffectiveness(db, battle, sideName, type) : 0;
+      if (mon.hp > 0 && !over()) {
+        pushEvent(events, battle, { type: 'text', side: sideName, text: `${L} ${ko}의 공격을 받았다!` });
+        if (eff === 0 || (mon.ability === 'wonder-guard' && eff <= 1)) pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}에게는 효과가 없는 것 같다…` });
+        else {
+          dealDamageWithSurvival(battle, sideName, Math.max(1, Math.floor(damage * eff)), events, {
+            effectiveness: eff, crit: false, text: eff >= 2 ? '효과가 굉장했다!' : eff < 1 ? '효과가 별로인 듯하다…' : '', textAfter: true,
+          });
         }
       }
     }
   }
-
-  // Residual heal / damage per active mon
-  for (const sideName of ['player', 'enemy']) {
+  for (const sideName of order) {
     const side = getSide(battle, sideName);
     const mon = getActive(battle, sideName);
-    if (!mon || mon.hp <= 0) continue;
+    if (!side.wish || --side.wish.turns > 0) continue;
+    const { amount, from } = side.wish;
+    side.wish = null;
+    if (mon.hp > 0 && !over()) heal(mon, sideName, amount, `${from || '포켓몬'}의 희망사항이 이루어졌다! 체력을 회복했다!`);
+  }
 
-    const sludge = activeItem(mon) === 'black-sludge';
-    if (activeItem(mon) === 'sticky-barb' || (sludge && !monTypes(db, battle, sideName).includes('poison'))) {
-      dealDamageWithSurvival(battle, sideName, Math.max(1, Math.floor(mon.maxHp / 8)), events, {
-        ignoreSash: true, text: `${withJosa(monLabel(mon, sideName), '은', '는')} ${sludge ? '검은오물' : '끈적끈적바늘'} 때문에 피해를 입었다!`,
-      });
-      if (mon.hp <= 0) continue;
-    } else if ((sludge || activeItem(mon) === 'leftovers') && mon.hp < mon.maxHp && !healBlocked(battle, sideName)) {
-      const heal = Math.max(1, Math.floor(mon.maxHp / 16));
-      const actual = Math.min(mon.maxHp - mon.hp, heal);
-      mon.hp += actual;
-      pushEvent(events, battle, {
-        type: 'heal',
-        side: sideName,
-        value: actual,
-        hp: mon.hp,
-        maxHp: mon.maxHp,
-        text: `${withJosa(monLabel(mon, sideName), '은', '는')} ${sludge ? '검은오물로' : '먹다남은음식으로'} 체력을 회복했다!`,
-      });
+  // 5. Grassy Terrain, the abilities that cure, Leftovers and Black Sludge
+  each((mon, sideName, v, L) => {
+    if (battle.terrain === 'grassy' && isGrounded(db, battle, sideName)) heal(mon, sideName, part(mon, 16), `${L} 그래스필드에서 체력을 회복했다!`);
+    if (mon.status && ((mon.ability === 'hydration' && effectiveWeather(battle) === 'rain') || (mon.ability === 'shed-skin' && Math.random() < 1 / 3))) {
+      mon.status = null;
+      mon.sleepTurns = mon.toxCounter = 0;
+      pushEvent(events, battle, { type: 'status', side: sideName, value: null, hp: mon.hp, maxHp: mon.maxHp,
+        text: `${L} ${mon.ability === 'hydration' ? '촉촉바디로' : '탈피로'} 상태 이상이 나았다!` });
     }
-
-    if ((side.volatile.aquaRing || side.volatile.ingrain) && mon.hp < mon.maxHp && !healBlocked(battle, sideName)) {
-      const heal = rooted(mon, Math.max(1, Math.floor(mon.maxHp / 16)));
-      const actual = Math.min(mon.maxHp - mon.hp, heal);
-      mon.hp += actual;
-      pushEvent(events, battle, {
-        type: 'heal',
-        side: sideName,
-        value: actual,
-        hp: mon.hp,
-        maxHp: mon.maxHp,
-        text: `${withJosa(monLabel(mon, sideName), '은', '는')} 체력을 회복했다!`,
-      });
-    }
-
+    const item = activeItem(mon);
+    if (item === 'black-sludge' && !monTypes(db, battle, sideName).includes('poison')) hurt(mon, sideName, 8, `${L} 검은오물 때문에 피해를 입었다!`);
+    else if (item === 'black-sludge' || item === 'leftovers') heal(mon, sideName, part(mon, 16), `${L} ${item === 'leftovers' ? '먹다남은음식으로' : '검은오물로'} 체력을 회복했다!`);
+  });
+  // 6, 7. Aqua Ring and Ingrain
+  for (const source of ['aquaRing', 'ingrain']) {
+    each((mon, sideName, v, L) => {
+      if (v[source]) heal(mon, sideName, rooted(mon, part(mon, 16)), `${L} 체력을 회복했다!`);
+    });
+  }
+  // 8. Leech Seed
+  each((mon, sideName) => {
+    const side = getSide(battle, sideName);
     if (side.volatile.leechSeed && getActive(battle, oppSideName(sideName))?.hp > 0) { // nobody there to feed: nothing is drained
       const oppName = oppSideName(sideName);
       const opp = getActive(battle, oppName);
@@ -4430,124 +4420,78 @@ function runEndOfTurn(db, battle, events) {
         });
       }
     }
-
-    if (mon.hp > 0) {
-      if (mon.status === 'brn') {
-        const chip = Math.max(1, Math.floor(mon.maxHp / (mon.ability === 'heatproof' ? 32 : 16)));
-        dealDamageWithSurvival(battle, sideName, chip, events, {
-          ignoreSash: true,
-          text: `${withJosa(monLabel(mon, sideName), '은', '는')} 화상 피해를 입었다!`,
-        });
-      } else if (['psn', 'tox'].includes(mon.status) && mon.ability === 'poison-heal') {
-        const heal = side.volatile.healBlock > 0 ? 0 : Math.min(mon.maxHp - mon.hp, Math.max(1, Math.floor(mon.maxHp / 8)));
-        mon.hp += heal;
-        if (heal) pushEvent(events, battle, { type: 'heal', side: sideName, value: heal, hp: mon.hp, maxHp: mon.maxHp, text: `${withJosa(monLabel(mon, sideName), '은', '는')} 포이즌힐로 체력을 회복했다!` });
-      } else if (mon.status === 'psn') {
-        const chip = Math.max(1, Math.floor(mon.maxHp / 8));
-        dealDamageWithSurvival(battle, sideName, chip, events, {
-          ignoreSash: true,
-          text: `${withJosa(monLabel(mon, sideName), '은', '는')} 독 피해를 입었다!`,
-        });
-      } else if (mon.status === 'tox') {
-        mon.toxCounter = Math.min(15, (mon.toxCounter || 0) + 1);
-        const chip = Math.max(1, Math.floor((mon.maxHp * mon.toxCounter) / 16));
-        dealDamageWithSurvival(battle, sideName, chip, events, {
-          ignoreSash: true,
-          text: `${withJosa(monLabel(mon, sideName), '은', '는')} 맹독 피해를 입었다!`,
-        });
-      }
+  });
+  // 9, 10. Poison, then burns
+  each((mon, sideName, v, L) => {
+    if (mon.status !== 'psn' && mon.status !== 'tox') return;
+    if (mon.ability === 'poison-heal') heal(mon, sideName, part(mon, 8), `${L} 포이즌힐로 체력을 회복했다!`);
+    else if (mon.status === 'psn') hurt(mon, sideName, 8, `${L} 독 피해를 입었다!`);
+    else {
+      mon.toxCounter = Math.min(15, (mon.toxCounter || 0) + 1);
+      dealDamageWithSurvival(battle, sideName, part(mon, 16) * mon.toxCounter, events, { ignoreSash: true, text: `${L} 맹독 피해를 입었다!` });
     }
-  }
+  });
+  each((mon, sideName, v, L) => {
+    if (mon.status === 'brn') hurt(mon, sideName, mon.ability === 'heatproof' ? 32 : 16, `${L} 화상 피해를 입었다!`);
+  });
+  // 11, 12, 13. Nightmare, Curse, the binding moves
+  each((mon, sideName, v, L) => {
+    if (!v.nightmare) return;
+    if (mon.status !== 'slp') v.nightmare = false;
+    else hurt(mon, sideName, 4, `${L} 악몽에 시달리고 있다!`);
+  });
+  each((mon, sideName, v, L) => {
+    if (v.curse) hurt(mon, sideName, 4, `${L} 저주로 피해를 입었다!`);
+  });
+  each((mon, sideName, v, L) => {
+    if (!(v.bound > 0)) return;
+    v.bound -= 1;
+    if (v.bound > 0) hurt(mon, sideName, 8, `${L} ${v.boundKo || '조이기'}의 피해를 입었다!`);
+    else {
+      pushEvent(events, battle, { type: 'text', side: sideName, text: `${L} ${v.boundKo || '조이기'}에서 풀려났다!` });
+      v.boundKo = null;
+    }
+  });
 
-  // Binding moves, Curse, Wish, Yawn, Perish Song and the move-limiting counters
-  for (const sideName of ['player', 'enemy']) {
-    const side = getSide(battle, sideName);
-    const v = side.volatile;
+  // 15 to 24. What keeps a Pokémon from something, Yawn and Perish Song
+  for (const sideName of order) {
+    const v = getSide(battle, sideName).volatile;
     const mon = getActive(battle, sideName);
-    if (!mon) continue;
+    const says = (text) => { if (mon.hp > 0) pushEvent(events, battle, { type: 'text', side: sideName, text }); };
     const L = withJosa(monLabel(mon, sideName), '은', '는');
-    if (mon.hp > 0 && v.bound > 0) {
-      v.bound -= 1;
-      if (v.bound <= 0) {
-        pushEvent(events, battle, { type: 'text', side: sideName, text: `${L} ${v.boundKo || '조이기'}에서 풀려났다!` });
-        v.boundKo = null;
-      } else {
-        const chip = Math.max(1, Math.floor(mon.maxHp / 8));
-        dealDamageWithSurvival(battle, sideName, chip, events, { ignoreSash: true, text: `${L} ${v.boundKo || '조이기'}의 피해를 입었다!` });
-      }
+    if (v.taunt > 0 && --v.taunt === 0) says(`${monLabel(mon, sideName)}의 도발 효과가 풀렸다!`);
+    if (v.encore > 0 && --v.encore === 0) {
+      v.encoreMove = null;
+      says(`${monLabel(mon, sideName)}의 앙코르 상태가 풀렸다!`);
     }
-    if (mon.hp > 0 && v.curse) {
-      const chip = Math.max(1, Math.floor(mon.maxHp / 4));
-      dealDamageWithSurvival(battle, sideName, chip, events, { ignoreSash: true, text: `${L} 저주로 피해를 입었다!` });
-    }
-    if (mon.hp > 0 && v.nightmare) {
-      if (mon.status !== 'slp') v.nightmare = false;
-      else dealDamageWithSurvival(battle, sideName, Math.max(1, Math.floor(mon.maxHp / 4)), events, { ignoreSash: true, text: `${L} 악몽에 시달리고 있다!` });
-    }
-    if (mon.embargo > 0 && --mon.embargo === 0 && mon.hp > 0) pushEvent(events, battle, { type: 'text', side: sideName, text: `${L} 다시 도구를 쓸 수 있게 되었다!` });
-    if (side.future && --side.future.turns <= 0) {
-      const { damage, type, ko = '미래예지' } = side.future;
-      side.future = null;
-      const eff = mon.hp > 0 ? moveEffectiveness(db, battle, sideName, type) : 0;
-      if (mon.hp > 0) {
-        pushEvent(events, battle, { type: 'text', side: sideName, text: `${L} ${ko}의 공격을 받았다!` });
-        if (eff === 0 || (mon.ability === 'wonder-guard' && eff <= 1)) pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}에게는 효과가 없는 것 같다…` });
-        else {
-          dealDamageWithSurvival(battle, sideName, Math.max(1, Math.floor(damage * eff)), events, {
-            effectiveness: eff, crit: false, text: eff >= 2 ? '효과가 굉장했다!' : eff < 1 ? '효과가 별로인 듯하다…' : '', textAfter: true,
-          });
-        }
-      }
-    }
-    if (mon.hp > 0 && v.yawn > 0) {
-      v.yawn -= 1;
-      if (v.yawn === 0 && !mon.status) applyStatus(db, battle, sideName, 'slp', events);
-    }
-    if (mon.hp > 0 && v.perish > 0) {
-      v.perish -= 1;
-      pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 멸망 카운트가 ${withJosa(String(v.perish), '이', '가')} 되었다!` });
-      if (v.perish === 0) selfKnockOut(battle, sideName, events);
-    }
-    if (v.laserFocus > 0) v.laserFocus -= 1;
-    if (v.taunt > 0) {
-      v.taunt -= 1;
-      if (v.taunt === 0 && mon.hp > 0) pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 도발 효과가 풀렸다!` });
-    }
-    if (v.encore > 0) {
-      v.encore -= 1;
-      if (v.encore === 0) {
-        v.encoreMove = null;
-        if (mon.hp > 0) pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 앙코르 상태가 풀렸다!` });
-      }
-    }
-    if (v.disable > 0) {
-      v.disable -= 1;
-      if (v.disable === 0) {
-        v.disableMove = null;
-        if (mon.hp > 0) pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 사슬묶기가 풀렸다!` });
-      }
+    if (v.disable > 0 && --v.disable === 0) {
+      v.disableMove = null;
+      says(`${monLabel(mon, sideName)}의 사슬묶기가 풀렸다!`);
     }
     if (v.magnetRise > 0) v.magnetRise -= 1;
+    if (healBlocked(battle, sideName) && --v.healBlock === 0) says(`${L} 다시 회복할 수 있게 되었다!`);
+    if (mon.embargo > 0 && --mon.embargo === 0) says(`${L} 다시 도구를 쓸 수 있게 되었다!`);
     if (v.throatChop > 0) v.throatChop -= 1;
+    if (v.laserFocus > 0) v.laserFocus -= 1;
     if (v.lockOn > 0) v.lockOn -= 1;
-    v.roosted = false;
     v.turnsActive = (v.turnsActive || 0) + 1;
+    v.activeTurns = (v.activeTurns || 0) + 1;
   }
+  each((mon, sideName, v) => {
+    if (v.yawn > 0 && --v.yawn === 0 && !mon.status) applyStatus(db, battle, sideName, 'slp', events);
+  });
+  each((mon, sideName, v) => {
+    if (!(v.perish > 0)) return;
+    v.perish -= 1;
+    pushEvent(events, battle, { type: 'text', side: sideName, text: `${monLabel(mon, sideName)}의 멸망 카운트가 ${withJosa(String(v.perish), '이', '가')} 되었다!` });
+    if (v.perish === 0) selfKnockOut(battle, sideName, events);
+  }, { both: true });
 
-  if (battle.terrain === 'grassy') {
-    for (const sn of ['player', 'enemy']) {
-      const mon = getActive(battle, sn);
-      if (!mon || mon.hp <= 0 || mon.hp >= mon.maxHp || healBlocked(battle, sn) || !isGrounded(db, battle, sn)) continue;
-      const gain = Math.min(mon.maxHp - mon.hp, Math.max(1, Math.floor(mon.maxHp / 16)));
-      mon.hp += gain;
-      pushEvent(events, battle, { type: 'heal', side: sn, value: gain, hp: mon.hp, maxHp: mon.maxHp,
-        text: `${withJosa(monLabel(mon, sn), '은', '는')} 그래스필드에서 체력을 회복했다!` });
-    }
-  }
-  for (const sn of ['player', 'enemy']) {
-    const mon = getActive(battle, sn);
-    if (healBlocked(battle, sn) && --getSide(battle, sn).volatile.healBlock === 0 && mon?.hp > 0) {
-      pushEvent(events, battle, { type: 'text', side: sn, text: `${withJosa(monLabel(mon, sn), '은', '는')} 다시 회복할 수 있게 되었다!` });
+  // 26, 27. Walls and winds, the terrain, the rooms
+  for (const sideName of order) {
+    const s = getSide(battle, sideName).screens;
+    for (const k of Object.keys(SCREEN_OFF_KO)) {
+      if (s[k] > 0 && --s[k] === 0) pushEvent(events, battle, { type: 'text', side: sideName, text: SCREEN_OFF_KO[k](sideKo(sideName)) });
     }
   }
   if (battle.terrainTurns > 0 && --battle.terrainTurns === 0) setTerrain(battle, null, events);
@@ -4558,7 +4502,14 @@ function runEndOfTurn(db, battle, events) {
     }
   }
 
-  for (const sn of ['player', 'enemy']) {
+  // 28. What comes last: abilities, then the items that hurt or make ill
+  each((mon, sideName, v, L) => {
+    if (mon.ability === 'speed-boost' && v.enteredTurn !== battle.turn) applyStatStage(battle, sideName, 'spe', 1, events);
+    if (mon.status === 'slp' && getActive(battle, oppSideName(sideName))?.hp > 0 && getActive(battle, oppSideName(sideName)).ability === 'bad-dreams') {
+      hurt(mon, sideName, 8, `${L} 나이트메어에 시달리고 있다!`);
+    }
+  });
+  for (const sn of order) {
     const mon = getActive(battle, sn);
     const other = getActive(battle, oppSideName(sn));
     if (mon?.ability !== 'pickup' || mon.hp <= 0 || mon.heldItem ||
@@ -4573,7 +4524,7 @@ function runEndOfTurn(db, battle, events) {
   }
 
   // Harvest: the eaten berry grows back, always in the sun and else half of the time.
-  for (const sn of ['player', 'enemy']) {
+  for (const sn of order) {
     const mon = getActive(battle, sn);
     if (mon?.ability !== 'harvest' || mon.hp <= 0 || mon.heldItem || !mon.consumedItem?.endsWith('-berry')) continue;
     if (effectiveWeather(battle) !== 'sun' && Math.random() < 0.5) continue;
@@ -4585,7 +4536,7 @@ function runEndOfTurn(db, battle, events) {
   }
 
   // Moody: one stat rises sharply, another one falls.
-  for (const sn of ['player', 'enemy']) {
+  for (const sn of order) {
     const mon = getActive(battle, sn);
     if (mon?.ability !== 'moody' || mon.hp <= 0) continue;
     const { stages } = getSide(battle, sn);
@@ -4598,23 +4549,15 @@ function runEndOfTurn(db, battle, events) {
   }
 
   // Toxic / Flame Orb: the holder's own item sets the ailment at the end of the turn (usual immunities apply).
-  for (const sideName of ['player', 'enemy']) {
+  for (const sideName of order) {
     const mon = getActive(battle, sideName);
     const status = mon ? STATUS_ORBS[activeItem(mon)] : null;
     if (!status || mon.hp <= 0 || mon.status) continue;
     applyStatus(db, battle, sideName, status, events, db.items?.[mon.heldItem]?.nameKo);
   }
-
-  // Decrement screens
-  for (const sideName of ['player', 'enemy']) {
-    const s = getSide(battle, sideName).screens;
-    for (const k of ['reflect', 'lightScreen', 'auroraVeil', 'mist', 'tailwind', 'safeguard', 'luckyChant']) {
-      if (s[k] > 0) {
-        s[k] -= 1;
-        if (s[k] === 0) pushEvent(events, battle, { type: 'text', side: sideName, text: SCREEN_OFF_KO[k](sideKo(sideName)) });
-      }
-    }
-  }
+  each((mon, sideName, v, L) => {
+    if (activeItem(mon) === 'sticky-barb') hurt(mon, sideName, 8, `${L} 끈적끈적바늘 때문에 피해를 입었다!`);
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -5611,7 +5554,8 @@ export function createBattle(db, opts = {}) {
   const disguise = opts.disguise || null;
   const catchable = !disguise && (opts.catchable ?? !isTrainer);
 
-  const playerTeam = (regionState?.party || []).map((m) => clone(m));
+  // Bad poison counts from the start again in every battle.
+  const playerTeam = (regionState?.party || []).map((m) => (m?.toxCounter ? { ...clone(m), toxCounter: 0 } : clone(m)));
   if (playerTeam.length === 0) {
     throw new Error('배틀을 시작할 파티 포켓몬이 없습니다.');
   }

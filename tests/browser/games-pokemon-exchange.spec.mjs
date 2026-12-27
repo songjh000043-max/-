@@ -217,6 +217,11 @@ test('오늘의 물건: 하루 개수와 가방 999개를 지키고, 날이 바�
   expect(goodsToday(sinnoh, rs, NOON - 3 * DAY)).toEqual(goodsToday(sinnoh, rs, NOON));
   expect(takeGoods(sinnoh, rs, first.slug, 1, NOON - 3 * DAY).ok).toBe(false);
   expect(goodsToday(sinnoh, rs, NOON + DAY).every((r) => r.left === r.max)).toBe(true);
+  // A purchase made with a clock that ran months ahead does not close the shop until that day comes.
+  const ahead = { championCleared: true, bag: {} };
+  expect(takeGoods(sinnoh, ahead, goodsToday(sinnoh, ahead, NOON + 90 * DAY)[0].slug, 1, NOON + 90 * DAY).ok).toBe(true);
+  expect(goodsToday(sinnoh, ahead, NOON)).toEqual(goodsToday(sinnoh, { championCleared: true }, NOON));
+  expect(goodsToday(sinnoh, ahead, NOON + DAY)).toEqual(goodsToday(sinnoh, { championCleared: true }, NOON + DAY));
   const other = goodsToday(sinnoh, rs, NOON)[5];
   rs.bag[other.slug] = 999;
   expect(takeGoods(sinnoh, rs, other.slug, 1, NOON)).toMatchObject({ ok: false, msg: expect.stringContaining('가방') });

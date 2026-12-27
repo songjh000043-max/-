@@ -92,6 +92,13 @@ test('도장: 져도 돈이 줄지 않고 모두 회복하며, 여덟 명을 이
   expect(rs.rematch.wins[LEADERS[0]]).toBe(2);
 });
 
+test('도장: 다른 곳에 있을 때 여덟째 관장을 이겨도, 그곳에 남은 보상은 그대로 받는다', () => {
+  const rs = save({ stageId: 'jrt_dark_cave_east', stageProgress: { dialogueIdx: 0 }, stageProgressMemo: { jpg_dojo: { dialogueIdx: 999 } } });
+  LEADERS.forEach((id) => G.finishDojo(db, rs, { special: { trainerId: id } }, 'win', NOON));
+  expect(story.settleRuleStages(db, rs, db.world)).not.toBeNull();
+  expect([rs.completedStages.includes('jpg_dojo'), rs.stageId, rs.stageProgress.rewardClaimed === true]).toEqual([true, 'jrt_dark_cave_east', false]);
+});
+
 /* ------------------------------------------------------------------ left from the story */
 
 const DONE = { dialogueIdx: 999, afterDialogueIdx: 999, trainerIdx: 999, bossDone: true, rivalDone: true, wildBossDone: true };
