@@ -3025,7 +3025,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
   if (SIDE_GUARDS[move.slug]) {
     attSide.volatile.guard = SIDE_GUARDS[move.slug];
     attSide.volatile.protectStreak = (attSide.volatile.protectStreak || 0) + 1;
-    pushEvent(events, battle, { type: 'text', side: attSideName, text: `${withJosa(move.nameKo, '이', '가')} ${sideKo(attSideName)}을 지켜 준다!` });
+    pushEvent(events, battle, { type: 'text', side: attSideName, text: `${withJosa(move.nameKo, '이', '가')} ${withJosa(sideKo(attSideName), '을', '를')} 지켜 준다!` });
     return;
   }
   attSide.volatile.protectStreak = 0;
