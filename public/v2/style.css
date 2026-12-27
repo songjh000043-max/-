@@ -3274,23 +3274,21 @@ img.sil-thumb{filter:brightness(0)}html[data-theme=dark] img.sil-thumb{filter:br
 .text-table .tc-nw{white-space:nowrap;width:1%}
 .text-table td[rowspan],.text-table th[rowspan]{vertical-align:middle}
 /* explanation beside the question with a bar to resize it (user 2026-12-20, 객관식·주관식) — wide screens only.
-   --sxr = chosen share (dragged), --sxe = what is shown: 0 while the explanation is folded (F / the bar's chevron), animated */
+   --sxr = chosen share (dragged), --sxe = what is shown: 0 while the explanation is folded (F / the bar's chevron) */
 @property --sxe{syntax:'<number>';inherits:true;initial-value:.42}
-:root{--sxr:.42;--sxe:var(--sxr);transition:--sxe .38s cubic-bezier(.22,.75,.25,1)}
+:root{--sxr:.42;--sxe:var(--sxr)} /* never animated: it is on the page's root, so each step worked out every element again (study sideFold moves the pieces) */
 html.sx-folded{--sxe:0}
-html.sx-dragging{transition:none}
 .sx-split{display:none}
 @media(min-width:1100px) and (min-height:580px){
  .active-study>.study-stage>.question.has-side-answer{grid-template-columns:minmax(0,1fr) 18px minmax(0,calc((100% - 18px) * var(--sxe)));column-gap:0}
  .active-study>.study-stage>.question.has-side-answer>.sx-split{display:block;align-self:stretch}
- html.sx-folded .active-study>.study-stage>.question.has-side-answer>.answer{opacity:0;pointer-events:none;overflow:hidden}
- .active-study>.study-stage>.question.has-side-answer>.answer,.active-study .question.side-exp>.study-question-body>.sx-panel{transition:opacity .25s}
+ html.sx-folded .active-study>.study-stage>.question.has-side-answer>.answer{opacity:0;pointer-events:none;overflow:hidden;content-visibility:hidden} /* not laid out one letter per line in a column of no width */
  /* --sx-gut: folded, the bar gets its own strip at the card's edge instead of lying over the photo */
  .active-study .question.side-exp>.study-question-body{--sx-gut:calc((1 - var(--sxe) / var(--sxr)) * 24px);--sx-w:max(0px,calc(var(--sxe) * (100% + var(--sx-g,0px) - 18px) - var(--sx-g,0px)));position:relative;padding-right:calc(var(--sxe) * (100% - 18px) + 18px * var(--sxe) / var(--sxr) + var(--sx-gut))} /* --sx-w: the same column 객관식 gets from its grid (--sx-g = this box's own scrollbar gutter, study sxPre) */
  .active-study .question.side-exp>.study-question-body>.study-card-head{margin-right:calc((-100% * var(--sxe) + (18px - var(--sx-g,0px)) * var(--sxe) - 18px * var(--sxe) / var(--sxr) - var(--sx-gut)) / (1 - var(--sxe)))}
  .active-study .question.side-exp>.study-question-body>.sx-split{display:block;position:absolute;top:var(--sx-top,64px);bottom:0;right:var(--sx-w);width:18px;margin:0}
  .active-study .question.side-exp>.study-question-body>.sx-panel{position:absolute;top:var(--sx-top,64px);max-height:calc(100% - var(--sx-top,64px));right:0;width:var(--sx-w);margin:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:14px 16px;box-sizing:border-box;text-align:left}
- html.sx-folded .active-study .question.side-exp>.study-question-body>.sx-panel{opacity:0;pointer-events:none;padding:0;overflow:hidden}
+ html.sx-folded .active-study .question.side-exp>.study-question-body>.sx-panel{opacity:0;pointer-events:none;padding:0;overflow:hidden;content-visibility:hidden}
  .active-study .question.side-exp .sx-label{margin:0 0 6px;font-weight:700}
 }
 .sx-split{position:relative;cursor:col-resize;touch-action:none}
@@ -3628,9 +3626,6 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
  .active-study>.study-stage>.question.side-exp>.study-question-body>:is(.prompt,.sq-q){max-width:var(--sx-pw,none);margin-inline:auto}
  .active-study>.study-stage>.question.side-exp>.study-question-body>:is(.prompt,.sq-q,.img-answer-row){position:relative;left:calc(var(--sx-gut)/2)} /* centred on the card, not on what the bar's strip leaves: revealing while folded doesn't push the question sideways */
  .active-study>.study-stage>.question.side-exp>.study-question-body>.img-answer-row{width:100%;max-width:var(--sx-pw,none);margin-inline:auto;box-sizing:border-box} /* the answer too: folding never re-wraps it, so nothing above it moves (2026-12-23) */
- .active-study .sx-freeze{overflow:hidden!important}
- .active-study .sx-freeze>*{width:var(--sx-cw)!important;max-width:none!important;margin-left:min(0px,calc(100% - var(--sx-cw)))!important;flex:none;box-sizing:border-box}
- html.sx-folded .active-study .question.side-exp>.study-question-body>.sx-panel.sx-freeze{padding:14px 16px}
 }
 /* 학습 포인트·게임 모드 (2026-12-20) */
 .points-chip{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 0;padding:8px 12px;border-radius:12px;border:1px solid var(--line);font-size:12.5px;color:var(--muted)}
@@ -3667,7 +3662,7 @@ html[data-theme=dark] #tour .tour-hole{box-shadow:0 0 0 2px rgba(255,255,255,.7)
  /* the card column is narrow: the explanation goes under the question, as in a half-screen window */
  body.split-narrow .active-study>.study-stage>.study-fit.has-side-answer{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px;flex:1;min-height:0;overflow:auto}
  body.split-narrow .active-study>.study-stage>.study-fit.has-side-answer>:is(.study-question-body,.answer){flex:0 0 auto;min-width:0;max-height:none;overflow:visible;margin:0}
- html.sx-folded body.split-narrow .active-study>.study-stage>.question.has-side-answer>.answer{opacity:1;pointer-events:auto;overflow:visible}
+ html.sx-folded body.split-narrow .active-study>.study-stage>.question.has-side-answer>.answer{opacity:1;pointer-events:auto;overflow:visible;content-visibility:visible}
  body.split-narrow .active-study>.study-stage>.question.has-side-answer>.sx-split{display:none}
  body.split-narrow .study-middle .dock-hint{display:none}
  body.study-split .study-dock .study-nav{container:study-nav/inline-size}
@@ -3785,7 +3780,8 @@ html,body{overscroll-behavior-y:none}
 .fix-body del{color:var(--muted);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--bad) 70%,transparent)}
 .fix-body ins{text-decoration:none;color:var(--ink);background:color-mix(in srgb,var(--good) 17%,transparent);border-radius:3px;padding:0 2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .fix-list{list-style:none;margin:0;padding:0}
-.fix-item{padding:13px 2px;border-bottom:1px solid var(--line);transition:opacity .16s}.fix-item:last-child{border-bottom:0}
+.fix-item{padding:13px 2px;border-bottom:1px solid var(--line);content-visibility:auto;contain-intrinsic-size:auto 170px} /* a list of 1,800 cards: only those on screen are laid out and painted */
+.fix-item:last-child{border-bottom:0}
 .fix-item.off dl,.fix-item.off b,.fix-item.off .fix-lost{opacity:.4}
 .fix-title{display:flex;align-items:center;gap:9px;margin:0;min-width:0;cursor:pointer}.fix-title b{min-width:0;font-size:14.5px;font-weight:700}
 .fix-list input[type=checkbox],.fix-all input{flex:none;margin:0;width:18px;height:18px;accent-color:var(--ink)}

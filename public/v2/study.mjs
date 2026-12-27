@@ -969,10 +969,11 @@ function sideOut(o,D,ease){if(!o?.node)return;const g=inertGhost(o.node);g.class
 // The frame that first lays out the revealed card is the slow one (measured 33ms with a long question): the animations' clock started inside it, so the
 // first frame that moved was already ~27% along the fast-start curve — a visible '툭' (user 2026-12-20 '아직 끊기는 거 같은데'). Hold every animation
 // the reveal starts at its first keyframe until that frame is on screen, then start them together.
-function playReveal(f,revealed,ms){if(typeof document.getAnimations!=='function'||typeof requestAnimationFrame!=='function')return playRevealNow(f,revealed,ms);
- const before=new Set(document.getAnimations());playRevealNow(f,revealed,ms);const held=document.getAnimations().filter(a=>!before.has(a)&&a.playState!=='finished'),q=document.querySelector('.active-study>.study-stage>.question.flipping');if(q)Promise.allSettled(held.map(a=>a.finished)).then(()=>q.classList.remove('flipping'));if(!held.length)return;
+function playReveal(f,revealed,ms){const held=heldStart(()=>playRevealNow(f,revealed,ms)),q=document.querySelector('.active-study>.study-stage>.question.flipping');if(held&&q)Promise.allSettled(held.map(a=>a.finished)).then(()=>q.classList.remove('flipping'))}
+function heldStart(start){if(typeof document.getAnimations!=='function'||typeof requestAnimationFrame!=='function'){start();return null}
+ const before=new Set(document.getAnimations());start();const held=document.getAnimations().filter(a=>!before.has(a)&&a.playState!=='finished');if(!held.length)return held;
  for(const a of held){try{a.pause()}catch{}}let done=false;const go=()=>{if(done)return;done=true;const now=document.timeline?.currentTime;for(const a of held){try{if(a.playState==='paused'){if(now!=null)a.startTime=now-16;else a.play()}}catch{}}}; /* already one frame in: a plain play() shows the first keyframe for one or two frames more */
- requestAnimationFrame(()=>requestAnimationFrame(go));setTimeout(go,150)}
+ requestAnimationFrame(()=>requestAnimationFrame(go));setTimeout(go,150);return held}
 // 사진이 움직이는 곡선: a photo crosses a good part of the screen, and the reveal's usual curve took a sixth of that way in its very first frame — it looked like a jump. This one starts at once but gently.
 const PHOTO_CURVE=[.3,.45,.2,1],photoEase='cubic-bezier('+PHOTO_CURVE+')';
 // when (0–1 of its duration) the photo's curve has covered the share p of the way
@@ -1229,7 +1230,7 @@ export async function studyAction(ctx,d,b,e){
   else if(lazy){const cur=current(ctx);if(cur){s.visited.add(cur.id);pendingSeen.add(cur.id)}saveSoon(ctx)} // just moving between cards: the position is saved a moment later, once — so cards can be flipped through back to back
   // 정답 공개·선지 선택·빈칸: the save (a copy of the library) used to start ~35ms after the tap, on the first frames of the reveal — an 85–130ms pause on a phone
   // (2026-12-23). It waits like 암기 완료's does and is not awaited (busy would hold the next tap); leaving study or hiding the app still saves at once.
-  else if(!s.complete&&['study-reveal','study-choice','study-submit','cloze-one','cloze-all'].includes(a)){if(rated)persist(ctx,{rating:rated,draw:false,keep:true,hold:true,later:420}).catch(err=>ctx.fail?.(err));else{const cur=current(ctx);if(cur){s.visited.add(cur.id);pendingSeen.add(cur.id)}saveSoon(ctx)}}
+  else if(!s.complete&&['study-reveal','study-choice','study-submit','study-retry-card','cloze-one','cloze-all'].includes(a)){ /* 다시 풀기 too (2026-12-27 '다시 풀기 누를 때 렉'): it alone still wrote the whole library at the press, with every answer that was waiting, and set off a cloud save */if(rated)persist(ctx,{rating:rated,draw:false,keep:true,hold:true,later:420}).catch(err=>ctx.fail?.(err));else{const cur=current(ctx);if(cur){s.visited.add(cur.id);pendingSeen.add(cur.id)}saveSoon(ctx)}}
   else await persist(ctx,{rating:rated,draw:false});if(s.complete)s.clock=0;
  }catch(err){if(ctx.session===s){for(const k of ['batchGraded','batchReview','batchSeen'])if(!(k in previous))delete s[k]; /* the exam was not graded after all: left set, the next try skipped grading and showed 0% */Object.assign(s,previous,{visited:new Set(previous.visited),clock:Date.now()});ctx.draw()}throw err}finally{s.busy=false;for(const r of idleWaiters.splice(0))r();setTimeout(()=>flushKey(ctx),0)}
  if(ctx.session===s&&ctx.route==='study'&&paint){
@@ -1509,24 +1510,17 @@ if(typeof document!=='undefined'){
  document.addEventListener('pointerdown',e=>{const bar=e.target.closest?.('.active-study .sx-split');barPress=!!bar;if(!bar||e.button>0)return;const onFold=!!e.target.closest('.sx-fold'),x0=e.clientX;let moved=false;const q=bar.closest('.question'),box=bar.parentElement;if(!q||!box)return;e.preventDefault();
   const cs=getComputedStyle(box),r0=box.getBoundingClientRect(),left=r0.left+parseFloat(cs.borderLeftWidth||0)+(box===q?parseFloat(cs.paddingLeft):0),right=r0.right-parseFloat(cs.borderRightWidth||0)-(box===q?parseFloat(cs.paddingRight):0),w=right-left;
   let v=null,raf=0;bar.setPointerCapture?.(e.pointerId);bar.classList.add('dragging');document.documentElement.classList.add('sx-dragging');
-  const move=ev=>{if(!moved&&Math.abs(ev.clientX-x0)<4)return;moved=true;if(document.documentElement.classList.contains('sx-folded')){document.documentElement.classList.remove('sx-folded');try{localStorage.setItem('dc-side-fold','0')}catch{}}v=Math.max(.22,Math.min(.68,(right-ev.clientX)/w));if(!raf)raf=requestAnimationFrame(()=>{raf=0;document.documentElement.style.setProperty('--sxr',v.toFixed(4));sideTop();q._fitText?.free();q._fitText?.()})};
-  const up=()=>{bar.removeEventListener('pointermove',move);if(!moved&&onFold&&!bar._upDone){bar._upDone=1;setTimeout(()=>{bar._upDone=0},50);sideFold()}bar.classList.remove('dragging');document.documentElement.classList.remove('sx-dragging');if(v!=null){fitTables(q);try{localStorage.setItem(SX_KEY,v.toFixed(4))}catch{}}};
+  const move=ev=>{if(!moved&&Math.abs(ev.clientX-x0)<4)return;moved=true;if(document.documentElement.classList.contains('sx-folded')){document.documentElement.classList.remove('sx-folded');try{localStorage.setItem('dc-side-fold','0')}catch{}}v=Math.max(.22,Math.min(.68,(right-ev.clientX)/w));if(!raf)raf=requestAnimationFrame(()=>{raf=0;for(const k of ['--sxr','--sxe'])q.style.setProperty(k,v.toFixed(4)); /* on the card while it is dragged: on the page's root every element was worked out again each frame */sideTop();q._fitText?.free();q._fitText?.()})};
+  const up=()=>{bar.removeEventListener('pointermove',move);cancelAnimationFrame(raf);raf=0; /* a frame still waiting would put the share back on the card, and folding could no longer change it */if(!moved&&onFold&&!bar._upDone){bar._upDone=1;setTimeout(()=>{bar._upDone=0},50);sideFold()}bar.classList.remove('dragging');document.documentElement.classList.remove('sx-dragging');if(v!=null){document.documentElement.style.setProperty('--sxr',v.toFixed(4));for(const k of ['--sxr','--sxe'])q.style.removeProperty(k);fitTables(q);try{localStorage.setItem(SX_KEY,v.toFixed(4))}catch{}}};
   bar.addEventListener('pointermove',move);bar.addEventListener('pointerup',up,{once:true});bar.addEventListener('pointercancel',up,{once:true});bar.addEventListener('lostpointercapture',up,{once:true})},true);
 }
-// Folding / unfolding (F, the chevron): the explanation keeps its open-width layout and is wiped from its left edge as its column closes
-// (it used to re-wrap one letter per line), and the question keeps its lines (user 2026-12-20 '접힐 때도 이상', '발문 글자가 산만하게').
+// Folding / unfolding (F, the chevron). 2026-12-27 '해설 접었다 필 때 렉': the column's share was animated, so for 0.4s every frame worked the whole page's styles out again,
+// laid the card out and drew the photo at a new size. Now the card is laid out once, as it will end up, and only the pieces move there (transform, clip-path), like the reveal does.
 const SIDE_PARTS=':scope.has-side-answer>.answer,:scope.side-exp>.study-question-body>.sx-panel';
-const innerW=el=>{const cs=getComputedStyle(el);return el.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)};
 // The explanation is written at 17px; only one that would not fit its column goes back to the smaller size (2026-12-23).
 // A table a little wider than its column is set tighter instead of getting a scroll bar of its own (2026-12-25).
 const fitTables=root=>{for(const w of root?.querySelectorAll?.('.text-table-wrap')||[]){if(w.closest('.sx-warm'))continue;w.classList.remove('is-tight');if(!w.clientWidth||w.scrollWidth<=w.clientWidth+1)continue;w.classList.add('is-tight');if(w.scrollWidth>w.clientWidth+1)w.classList.remove('is-tight')/* far too wide: it scrolls either way, so it stays easy to read */}};
 const sizeSide=parts=>{for(const el of parts)fitTables(el)};
-function freezeSide(q,ms=480){if(!q)return;const h=document.documentElement,parts=[...q.querySelectorAll(SIDE_PARTS)],p=q.querySelector('.study-question-body>:is(.prompt,.sq-q)');if(!parts.length)return;let ws;
- if(h.classList.contains('sx-folded')){h.style.transition='none';parts.forEach(e=>e.style.transition='none');h.classList.remove('sx-folded');sizeSide(parts);ws=parts.map(innerW);h.classList.add('sx-folded');void getComputedStyle(h).getPropertyValue('--sxe');void q.offsetWidth;h.style.transition='';parts.forEach(e=>e.style.transition='')}
- else ws=parts.map(innerW);
- parts.forEach((el,i)=>{el.style.setProperty('--sx-cw',Math.max(0,Math.round(ws[i]))+'px');el.classList.add('sx-freeze')});
- if(p&&!p.closest('.photo-mcq-layout'))p.style.maxWidth=p.getBoundingClientRect().width+'px';
- clearTimeout(q._sxT);q._sxT=setTimeout(()=>{parts.forEach(el=>el.classList.remove('sx-freeze'));if(p)p.style.maxWidth=''},ms)}
 // What the answer will add to the card on screen, for the text fitter (app): it is put in only while the size is measured, never painted, so the question already
 // has the size it keeps when the answer comes (2026-12-23 — it shrank at that moment). 시험 모드 shows no answer here: nothing to make room for.
 export function fitGhost(ctx){const s=ctx.session,c=imgView(ctx,current(ctx));if(!s||!c||s.submitted||batchOf(ctx.state,c))return null;const t=viewType(c),tpl=(html,into)=>({key:html,put(q){const box=q.querySelector(into),d=document.createElement('template');if(!box)return null;d.innerHTML=html;const n=[...d.content.childNodes];box.append(...n);return()=>n.forEach(x=>x.remove())}});
@@ -1543,9 +1537,32 @@ export function fitGhost(ctx){const s=ctx.session,c=imgView(ctx,current(ctx));if
 // so revealing / folding / unfolding never re-wraps it. Called by the text fitter before it measures (app).
 export function sxPre(q){if(!q)return;const side=q.classList.contains('sx-pre')||q.classList.contains('side-exp')||q.classList.contains('has-side-answer')&&!q.classList.contains('photo-folded')&&!q.classList.contains('photo-kept');
  if(!side||splitNarrow()||typeof matchMedia!=='function'||!matchMedia('(min-width:1100px) and (min-height:580px)').matches){q.style.removeProperty('--sx-pw');return}
- const b=q.querySelector(':scope>.study-question-body');if(!b)return;const bs=getComputedStyle(b);if(bs.overflowY==='visible'&&q.style.getPropertyValue('--sx-pw'))return; /* mid-animation (.flipping): the gutter isn't there — keep the value */const cs=getComputedStyle(q),wc=q.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),g=Math.max(0,b.offsetWidth-b.clientWidth-(parseFloat(bs.borderLeftWidth)||0)-(parseFloat(bs.borderRightWidth)||0)),r=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sxr'))||.42;
+ const b=q.querySelector(':scope>.study-question-body');if(!b)return;const bs=getComputedStyle(b);if(bs.overflowY==='visible'&&q.style.getPropertyValue('--sx-pw'))return; /* mid-animation (.flipping): the gutter isn't there — keep the value */const cs=getComputedStyle(q),wc=q.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),g=Math.max(0,b.offsetWidth-b.clientWidth-(parseFloat(bs.borderLeftWidth)||0)-(parseFloat(bs.borderRightWidth)||0)),r=parseFloat(cs.getPropertyValue('--sxr'))||.42;
  const w=(wc-18)*(1-r)-g-(q.classList.contains('study-type-mcq')?3:0);q.style.setProperty('--sx-g',g+'px');q.style.setProperty('--sx-pw',Math.max(120,Math.floor(w))+'px')}
-function sideFold(){const h=document.documentElement,on=!h.classList.contains('sx-folded');freezeSide(document.querySelector('.active-study>.study-stage:not(.swipe-peek-stage)>.question'));h.classList.toggle('sx-folded',on);try{localStorage.setItem('dc-side-fold',on?'1':'0')}catch{}const q=document.querySelector('.active-study>.study-stage:not(.swipe-peek-stage)>.question');setTimeout(()=>{sideTop();q?._fitText?.()},400)}
+const boxOf=el=>{const r=el.getBoundingClientRect();return{x:r.left,y:r.top,w:r.width,h:r.height}};
+// the card's pieces that move as they are; photos and choices have their own way of moving
+function foldPieces(q){const out=[],own='.sx-panel,.sx-split,.answer,.choice[data-index],.zoom-frame,.stem-photo,.stem-one,img,.cover-over',walk=e=>{for(const x of e.children){if(x.matches(own))continue;if(x.matches('.study-card-head')||x.querySelector('.choice[data-index],.zoom-frame,.stem-photo,.stem-one'))walk(x);else out.push(x)}};const b=q.querySelector(':scope>.study-question-body');if(b)walk(b);return out}
+function sideFold(){const h=document.documentElement,q=document.querySelector('.active-study>.study-stage:not(.swipe-peek-stage)>.question'),on=!h.classList.contains('sx-folded'),panel=q?.querySelector(SIDE_PARTS),bar=q?.querySelector('.sx-split'),
+  turn=()=>{h.classList.toggle('sx-folded',on);try{localStorage.setItem('dc-side-fold',on?'1':'0')}catch{}if(!q)return;freeCard(q);sideTop();q._fitText?.();fitTables(q)};
+ if(!panel?.animate||!motionOK()||splitNarrow()){turn();return}
+ const body=q.querySelector(':scope>.study-question-body'),was={body:body&&boxOf(body),panel:boxOf(panel),pad:getComputedStyle(panel).padding,at:panel.scrollTop,bar:bar&&boxOf(bar),shots:shotsOf(q),pieces:foldPieces(q).map(e=>[e,boxOf(e)]),choices:[...q.querySelectorAll('.choice[data-index]')].map(e=>[e,{...boxOf(e),node:styledClone(e),...choiceBits(e)}])};
+ q._foldStop?.();
+ heldStart(()=>{turn();
+  const D=320,ease=q.classList.contains('study-type-image')?photoEase:'cubic-bezier(.22,.75,.25,1)',tall=scrollBoxes(q).filter(e=>e.scrollHeight>e.clientHeight+2),run=[],go=(el,k,o)=>{const a=el.animate(k,{duration:D,easing:ease,...o});run.push(a);return a};
+  const moves=was.pieces.map(([e,o])=>{const r=boxOf(e);if(!r.w||!o.w)return null;const mid=Math.abs(r.w-o.w)>1&&getComputedStyle(e).textAlign==='center',dx=o.x-r.x+(mid?(o.w-r.w)/2:0),dy=o.y-r.y;return Math.abs(dx)+Math.abs(dy)>=1?[e,dx,dy]:null}).filter(Boolean),bx=bar&&was.bar?was.bar.x-boxOf(bar).x:0;
+  for(const [e,dx,dy] of moves)go(e,[{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}]);
+  run.push(...carryPhotos(q,was.shots,D,ease));for(const [e,o] of was.choices)morphChoice(e,o,D,ease,{clamp:tall.length>0});
+  if(Math.abs(bx)>=1)go(bar,[{transform:'translateX('+bx+'px)'},{transform:'none'}]);
+  // opening: the choices start as wide as they were, so the question's column must not cut them off at its new, narrower edge
+  let back=()=>{};const room=!on&&q.classList.contains('has-side-answer')&&was.body?was.body.w-boxOf(body).w:0;if(room>1){const cs=getComputedStyle(body);pin(body,{'margin-right':parseFloat(cs.marginRight)-room+'px','padding-right':parseFloat(cs.paddingRight)+room+'px'});back=()=>{for(const k of ['margin-right','padding-right'])body.style.removeProperty(k)}}
+  const curtain=(a,b)=>{const r=' round '+rad(getComputedStyle(panel).borderRadius);return[{clipPath:'inset(0 0 0 '+a+r+')'},{clipPath:'inset(0 0 0 '+b+r+')'}]};
+  if(on&&was.panel.w){ // it leaves as it was, held where it stood, while the card under it already has its new layout
+   const o=was.panel,css={position:'fixed',left:o.x+'px',top:o.y+'px',right:'auto',bottom:'auto',width:o.w+'px',height:o.h+'px','max-height':'none','min-height':'0',margin:'0',padding:was.pad,'box-sizing':'border-box',overflow:'hidden',opacity:'1','z-index':'6','content-visibility':'visible'};pin(panel,css);panel.scrollTop=was.at;
+   const r=boxOf(panel);if(Math.abs(r.x-o.x)+Math.abs(r.y-o.y)>.5)pin(panel,{left:2*o.x-r.x+'px',top:2*o.y-r.y+'px'}); // (fixed to a box of the page, not to the window)
+   back=()=>{for(const k of Object.keys(css))panel.style.removeProperty(k)};go(panel,curtain('0px','100%'),{fill:'forwards'});for(const c of panel.children)go(c,[{opacity:1},{opacity:0}],{duration:Math.round(D*.6),easing:'ease-in',fill:'forwards'})}
+  else if(!on){go(panel,curtain('100%','0px'));for(const c of panel.children)go(c,[{opacity:0},{opacity:1}],{duration:Math.round(D*.45),easing:'ease-out'})}
+  if(run.length)stillCard(q,run,tall);
+  let live=true;const end=()=>{if(!live)return;live=false;if(q._foldStop===stop)q._foldStop=null;back();for(const a of run)try{a.cancel()}catch{}},stop=q._foldStop=end;Promise.allSettled(run.map(a=>a.finished)).then(end);setTimeout(end,1500)})}
 // 해설 글자 미리 그리기 (user 2026-12-21 '해설 켜진 상태 애니가 처음 열면 항상 버벅'): the first time a Korean explanation is drawn, every one of its
 // glyphs is rasterized in that one frame — a long stall right inside the answer animation (480ms measured with a table explanation, nothing the
 // second time). While the question is read, a copy of the explanation is drawn once inside the card at 1/255 opacity, so its glyphs are ready.
