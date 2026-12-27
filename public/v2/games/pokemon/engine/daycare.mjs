@@ -255,6 +255,9 @@ function randomNature(db, rng) {
 /** The parent the baby's species comes from: the mother, or the one beside a Ditto. */
 const parentOfKind = (parents) => (parents.some(isDitto) ? parents.find((p) => !isDitto(p)) : parents.find((p) => p.gender === 'f'));
 
+/** Whose ball the baby comes in: two of one species, either's (Gen 7 on); else the one that decides the species. */
+const ballParent = (parents, rng) => (parents.length === 2 && String(parents[0].key) === String(parents[1].key) ? parents[randInt(rng, 2)] : parentOfKind(parents));
+
 /** Chance that the baby gets the ability slot of that parent: hidden, or one of the usual two. */
 const HIDDEN_PASS = 0.6;
 const SLOT_PASS = 0.8;
@@ -309,7 +312,7 @@ function makeEgg(db, rs, eggSpeciesKey, rng) {
     : randomNature(db, rng);
   const abilitySlot = inheritedSlot(db, parents, rng);
   const steps = eggStepsFor(db, eggSpeciesKey);
-  const ball = parentOfKind(parents)?.ball;
+  const ball = ballParent(parents, rng)?.ball;
   return {
     uid: makeEggUid(),
     isEgg: true,
