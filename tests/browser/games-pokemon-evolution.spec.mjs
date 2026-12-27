@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createMon, getLevelUpEvolutionCandidates, getUsableEvoTargets } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { useFieldItem } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { settleExpGains } from '../../public/v2/games/pokemon/engine/speed.mjs';
+import { normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 
 const db = Object.fromEntries(['pokedex', 'moves', 'items', 'rules'].map((name) => [
   name, JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url))),
@@ -262,4 +263,67 @@ test('스피드 모드로 지나간 진화도 끝난 뒤 같은 장면을 보여
   await expect(scene).toContainText('수풀부기로 진화했다!');
   await expect(scene).toHaveCount(0); // nobody taps
   expect(await page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.party[0].key)).toBe('388');
+});
+
+test('저장된 물음은 제 모양인 것만 남는다: 없으면 자리도 없다', () => {
+  const asks = (pendingAsk) => normalizeRegionState({ started: true, pendingAsk }, 'sinnoh').pendingAsk;
+  const kept = [{ kind: 'move', uid: 'a', moveSlug: 'bite' }, { kind: 'evo', uid: 'a', toKey: '388', context: { stageId: 'ch01_route_202', hour: 21 } }, { kind: 'evo', uid: 'b' }];
+  expect(asks(kept)).toEqual(kept);
+  expect(asks([null, 7, { kind: 'evolved', uid: 'a' }, { kind: 'move', uid: 'a' }, { kind: 'evo' }, { ...kept[0], mon: {} }, { kind: 'evo', uid: 'c', toKey: 3, context: { stageId: 4, hour: 99, party: [] } }]))
+    .toEqual([kept[0], { kind: 'evo', uid: 'c', context: { stageId: null } }]);
+  for (const none of [undefined, null, {}, [], 'x', [{}]]) expect('pendingAsk' in normalizeRegionState({ started: true, pendingAsk: none }, 'sinnoh')).toBe(false);
+});
+
+/** The name of the window on screen, if any. */
+const windowOf = (page) => page.evaluate(() => document.querySelector('[data-pk-modal]')?.dataset.pkModal ?? null);
+const asksOf = async (page, key) => (await savedRegion(page, key)).pendingAsk?.map((ask) => [ask.kind, ask.moveSlug || '']) ?? [];
+const refuseMove = async (page) => {
+  await page.locator('[data-pk-modal="move-learn"]').getByRole('button', { name: '배우지 않기' }).click();
+  await page.locator('[data-pk-learn-skip="yes"]').click();
+};
+
+test('기술·진화 물음은 답하기 전에 새로고침해도 다시 묻고, 답한 뒤에는 다시 묻지 않는다', async ({ page }) => {
+  await bootAlone(page, 'evo-ask');
+  // Turtwig at 20 and a candy: 물기 at a full set of four, then Grotle (from 18 on).
+  await page.evaluate(async () => {
+    const { createMon } = await import('../engine/pokemon.mjs');
+    const debug = window.__pkDebug, save = debug.getState(), db = debug.getDb();
+    save.currentRegion = 'sinnoh';
+    Object.assign(save.regions.sinnoh, { started: true, stageId: 'ch04_eterna_forest', bag: { 'rare-candy': 1 },
+      party: [createMon(db, '387', 20, { moves: ['tackle', 'withdraw', 'leer', 'growl'] })] });
+    await debug.setState(save);
+    debug.openMenu('bag');
+  });
+  await page.locator('[data-pk-bag-peek="item:rare-candy"]').click();
+  await page.locator('[data-pk-bag-act="use"]').click();
+  await page.locator('.pk-target-card').first().click();
+  await expect.poll(() => windowOf(page)).toBe('move-learn');
+  await expect.poll(async () => (await asksOf(page, 'evo-ask')).map(([kind]) => kind)).toEqual(['move', 'evo']);
+  const move = 'bite';
+
+  await page.reload();
+  await bootAlone(page, 'evo-ask');
+  await expect.poll(() => windowOf(page)).toBe('move-learn');
+  expect((await asksOf(page, 'evo-ask'))[0]).toEqual(['move', move]);
+  await refuseMove(page);
+  await expect.poll(() => windowOf(page)).toBe('evolution');
+  await expect.poll(async () => (await asksOf(page, 'evo-ask')).map(([kind]) => kind)).toEqual(['evo']); // the refusal is kept
+
+  await page.reload();
+  await bootAlone(page, 'evo-ask');
+  await expect.poll(() => windowOf(page)).toBe('evolution');
+  await page.locator('[data-pk-evo="confirm"]').click();
+  await expect.poll(async () => (await savedRegion(page, 'evo-ask')).party[0].key).toBe('388');
+  for (let i = 0; i < 4 && await windowOf(page) === 'move-learn'; i += 1) {
+    await refuseMove(page);
+    await page.waitForTimeout(100);
+  }
+  await expect.poll(() => windowOf(page)).toBe(null);
+  expect(await asksOf(page, 'evo-ask')).toEqual([]);
+  expect((await savedRegion(page, 'evo-ask')).party[0].moves.map((m) => m.slug)).not.toContain(move);
+
+  await page.reload();
+  await bootAlone(page, 'evo-ask');
+  await page.waitForTimeout(300);
+  expect(await windowOf(page)).toBe(null);
 });

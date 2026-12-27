@@ -918,7 +918,7 @@ async function lastHit(page, key, { speed = false } = {}) {
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
     let left = 50;
     const { mount } = await import('/v2/games/pokemon/main.mjs');
-    await mount(document.querySelector('.game-host'), { store: { key: `dc-game:pokemon:${key}`, set() {} }, points: {
+    window.__game = await mount(document.querySelector('.game-host'), { store: { key: `dc-game:pokemon:${key}`, set() {} }, points: {
       balance: () => left, spend: (n) => (left >= n ? ((left -= n), true) : false), onChange: (f) => { window.__earn = (n) => { left += n; f(left); }; return () => {}; },
     } });
     const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
@@ -963,3 +963,36 @@ for (const speed of [false, true]) {
     expect((await kept()).money).toBeGreaterThan(3000);
   });
 }
+
+test('답을 기다리는 물음은 배틀 옆에서 묻지 않고, 저장해도 남아 있다가 배틀이 끝나면 묻는다', async ({ page }) => {
+  await lastHit(page, 'ask-wait');
+  // The save of someone who closed the game on a question and is in a battle now.
+  await page.evaluate(async () => {
+    await window.__game.unmount();
+    const db = await new Promise((ok) => { const r = indexedDB.open('dc-game-pokemon'); r.onsuccess = () => ok(r.result); });
+    const store = () => db.transaction('saves', 'readwrite').objectStore('saves');
+    const key = 'dc-game:pokemon:ask-wait';
+    const save = await new Promise((ok) => { const r = store().get(key); r.onsuccess = () => ok(r.result); });
+    const [mon] = save.regions.sinnoh.party;
+    for (const team of [save.regions.sinnoh.party, save.regions.sinnoh.activeBattle.playerSide.team]) team[0].moves = ['ember', 'leer', 'scratch', 'growl'].map((slug) => ({ slug, pp: 20, maxPp: 20 }));
+    save.regions.sinnoh.pendingAsk = [{ kind: 'move', uid: 'gone', moveSlug: 'taunt' }, { kind: 'move', uid: mon.uid, moveSlug: 'taunt' }];
+    await new Promise((ok) => { const r = store().put(save, key); r.onsuccess = ok; });
+    db.close();
+    document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    await mount(document.querySelector('.game-host'), { store: { key, set() {} }, points: { balance: () => 50, spend: () => true } });
+  });
+  const modal = page.locator('[data-pk-modal]');
+  await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
+  await page.waitForTimeout(200);
+  await expect(modal).toHaveCount(0);
+  await page.evaluate(() => window.__pkDebug.saveNow());
+  expect((await onDisk(page)).pendingAsk).toHaveLength(2);
+  await page.locator('.pk-cmd-fight').click();
+  await page.locator('.pk-move-btn').first().click();
+  await expect(modal).toContainText('도발', { timeout: 15000 });
+  await page.locator('[data-pk-modal="move-learn"]').getByRole('button', { name: '배우지 않기' }).click();
+  await page.locator('[data-pk-learn-skip="yes"]').click();
+  await expect(modal).toHaveCount(0);
+  await expect.poll(async () => (await onDisk(page)).pendingAsk ?? null).toBe(null);
+});

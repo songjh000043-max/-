@@ -458,6 +458,29 @@ export function createEmptySave() {
   };
 }
 
+const ASK_KINDS = ['move', 'evo'];
+/**
+ * `rs.pendingAsk`: the questions about new moves and evolutions nobody has answered yet, `[{ kind, uid, moveSlug?, toKey?, context? }]`.
+ * `context` is where and when the level was won (`{ stageId, hour }`); an evolution may depend on both. Null when there are none.
+ */
+export function normalizePendingAsk(raw) {
+  const list = (Array.isArray(raw) ? raw : []).filter((ask) => isPlain(ask) && ASK_KINDS.includes(ask.kind)
+    && typeof ask.uid === 'string' && ask.uid && (ask.kind !== 'move' || (typeof ask.moveSlug === 'string' && ask.moveSlug)));
+  const asks = list.map(({ kind, uid, moveSlug, toKey, context }) => {
+    if (kind === 'move') return { kind, uid, moveSlug };
+    const ask = { kind, uid };
+    if (typeof toKey === 'string' && toKey) ask.toKey = toKey;
+    if (isPlain(context)) {
+      ask.context = {
+        stageId: typeof context.stageId === 'string' ? context.stageId : null,
+        ...(Number.isInteger(context.hour) && inRange(context.hour, 24) ? { hour: context.hour } : {}),
+      };
+    }
+    return ask;
+  });
+  return asks.length ? asks : null;
+}
+
 /** Returns a complete, detached copy of a (possibly old) region save: 18 × 30 boxes, box names, markings… */
 export function normalizeRegionState(raw, regionId = firstRegionId()) {
   return mergeRegionState(regionId, raw);
@@ -520,6 +543,8 @@ function mergeRegionState(regionId, raw) {
   merged.dowsing = typeof raw.dowsing === 'string' && raw.dowsing ? raw.dowsing : null;
   migrationOf(regionId)?.migrate(merged, raw);
   if (merged.expShareOff !== true) delete merged.expShareOff;
+  merged.pendingAsk = normalizePendingAsk(raw.pendingAsk);
+  if (!merged.pendingAsk) delete merged.pendingAsk;
   // Saves from before `wildSteps` keep the wild battles they already won toward the next trainer.
   if (raw.stageProgress && typeof raw.stageProgress === 'object' && raw.stageProgress.wildSteps == null) {
     merged.stageProgress.wildSteps = Math.max(0, Math.floor(Number(raw.stageProgress.wildWins) || 0));
