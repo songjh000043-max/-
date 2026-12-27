@@ -138,7 +138,7 @@ function costOfMove(battle, side, active, move, fit) {
 export function chooseSmartPlayerAction(db, battle, regionState) {
   const side = battle.playerSide;
   const active = side.team[side.activeIdx];
-  const enemy = battle.enemySide.team[battle.enemySide.activeIdx];
+  const enemy = battle.enemySide.team[battle.nextFoe ?? battle.enemySide.activeIdx];
 
   if (battle.askSwitch) return { type: 'stay' }; // asked in a battle fought by hand
   // After U-turn & co. the one that went back is still fine: no weakling takes its place while a fit one waits.

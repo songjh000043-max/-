@@ -217,8 +217,9 @@ test('플레이어가 정할 일 앞에서는 포인트를 쓰지 않고 멈춘�
   expect(run.holdKo).toContain('이로치');
 });
 
-for (const [id, starter] of [['sinnoh', '390'], ['johto', '158'], ['kanto', '1']]) {
-  test(`처음부터 전당까지 카드 점수만으로 이어진다: ${id}`, async () => {
+// Johto twice: Cyndaquil pays far more than Totodile when the trainers get better at it.
+for (const [id, starter] of [['sinnoh', '390'], ['johto', '158'], ['johto', '155'], ['kanto', '1']]) {
+  test(`처음부터 전당까지 카드 점수만으로 이어진다: ${id} ${starter}`, async () => {
     test.setTimeout(60000);
     const db = regionDb(id);
     useRegion(db);

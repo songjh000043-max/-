@@ -4117,7 +4117,7 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
 
   for (const side of [battle.playerSide, battle.enemySide]) if (side.team[side.activeIdx]?.hp <= 0) side.fellTurn = battle.turn;
   // While the switch question is open the fainted opponent stays on the field; it was already counted.
-  if (eActive && eActive.hp <= 0 && !battle.askSwitch) {
+  if (eActive && eActive.hp <= 0 && !battle.askSwitch && battle.nextFoe == null) {
     pushEvent(events, battle, {
       type: 'faint',
       side: 'enemy',
@@ -4128,7 +4128,9 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
     awardEnemyFaintExp(db, battle, eActive, regionState, events);
 
     const nextE = findNextHealthyIndex(battle.enemySide.team, battle.enemySide.activeIdx);
-    if (nextE !== -1 && battle.turnState?.ask && canAskSwitch(battle)) {
+    if (nextE !== -1 && battle.turnState?.hold) {
+      battle.nextFoe = nextE;
+    } else if (nextE !== -1 && battle.turnState?.ask && canAskSwitch(battle)) {
       battle.askSwitch = { next: nextE };
     } else if (nextE !== -1) {
       sendNextEnemy(db, battle, nextE, events);
@@ -4220,6 +4222,20 @@ function endTurn(db, battle, regionState, events) {
   if (ask) battle.log.splice(battle.log.lastIndexOf(ask.text), 1);
   runEndOfTurn(db, battle, events);
   checkFaintsAndOutcome(db, battle, regionState, events);
+  turnState(battle).hold = false;
+  if (battle.nextFoe != null) {
+    const next = battle.nextFoe;
+    battle.nextFoe = null;
+    if (!battle.outcome) {
+      if (battle.turnState.ask && canAskSwitch(battle)) battle.askSwitch = { next };
+      else {
+        sendNextEnemy(db, battle, next, events);
+        battle.enemySide.volatile.enteredTurn = battle.turn;
+        battle.enemySide.volatile.turnsActive = 1; // as before for the AI: its first-turn moves are for the lead
+        checkFaintsAndOutcome(db, battle, regionState, events);
+      }
+    }
+  }
   if (battle.outcome) battle.forcedSwitch = false;
   else if (ask) pushEvent(events, battle, ask);
 }
@@ -5674,7 +5690,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
   normalizeSideState(battle.playerSide);
   normalizeSideState(battle.enemySide);
   releaseChoiceLocks(battle); // a move can be forgotten between two turns
-  battle.turnState = { ...freshTurnState(), ask: opts.askSwitch === true };
+  battle.turnState = { ...freshTurnState(), ask: opts.askSwitch === true, hold: !battle.askSwitch && !battle.forcedSwitch };
 
   // The trainer waits with the next Pokémon: `switch` or `stay` (turnCost = 0, nobody attacks)
   if (battle.askSwitch) {
@@ -5730,8 +5746,9 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
         runEnemyAction(db, battle, { ...pivot.foe, slot: getActive(battle, 'enemy').moves[pivot.foe.moveIdx] || null }, events);
         checkFaintsAndOutcome(db, battle, regionState, events);
       }
-      endTurn(db, battle, regionState, events);
     }
+    if (pivot && battle.nextFoe != null) battle.turnState.ask = false; // just picked: not asked twice
+    if (pivot) endTurn(db, battle, regionState, events);
     if (pivot && !battle.outcome) battle.turn += 1;
     return finalizeResult(db, battle, events, battle.outcome, 0, regionState);
   }
@@ -5785,12 +5802,14 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       ts.ask = false;
       chase(db, battle, 'player', events);
       if (checkFaintsAndOutcome(db, battle, regionState, events) || battle.forcedSwitch) {
+        endTurn(db, battle, regionState, events);
         if (!battle.outcome) battle.turn += 1;
         return finalizeResult(db, battle, events, battle.outcome, turnPrice(db), regionState);
       }
     }
     switchInMon(db, battle, 'player', idx, events, `${prevMon.nickname}, 돌아와! 가랏! ${nextMon.nickname}!`);
     if (checkFaintsAndOutcome(db, battle, regionState, events) || battle.forcedSwitch) {
+      endTurn(db, battle, regionState, events);
       if (!battle.outcome) battle.turn += 1;
       return finalizeResult(db, battle, events, battle.outcome, turnPrice(db), regionState);
     }

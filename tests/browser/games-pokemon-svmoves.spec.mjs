@@ -207,12 +207,16 @@ test('퀵턴: 때린 뒤 내보낼 포켓몬을 고르고, 남은 턴은 새 포
   expect(guarded.b.forcedSwitch).toBe(false);
 });
 
-test('퀵턴: 상대를 쓰러뜨리면 다음 상대가 나온 뒤에 고르고, 상대 트레이너도 교체한다', () => {
+test('퀵턴: 상대를 쓰러뜨리면 다음 상대가 나오기 전에 고르고, 상대 트레이너도 교체한다', () => {
   const f = fight(['flip-turn'], ['tackle'], { bench: true, trainer: true, foes: [make('390', ['tackle'])] });
   f.d.hp = 1;
   stepBattle(db, f.b, { type: 'move', moveIdx: 0 }, f.rs, { askSwitch: true });
-  expect([f.e.activeIdx, f.b.forcedSwitch, Boolean(f.b.askSwitch), f.b.pivot.foe]).toEqual([1, true, false, null]);
-  f.act({ type: 'switch', partyIdx: 1 });
+  // Gen 9: the next opponent comes out once the turn is over, so ours is picked while its place is still empty (it was there already before).
+  expect([f.e.activeIdx, f.b.forcedSwitch, Boolean(f.b.askSwitch), f.b.pivot.foe]).toEqual([0, true, false, null]);
+  f.b = Object.assign(f.b, JSON.parse(JSON.stringify({ nextFoe: f.b.nextFoe, pivot: f.b.pivot }))); // a save in between keeps who comes next
+  expect(chooseSmartPlayerAction(db, f.b, f.rs)).toEqual({ type: 'switch', partyIdx: 1 });
+  stepBattle(db, f.b, { type: 'switch', partyIdx: 1 }, f.rs, { askSwitch: true });
+  expect([f.e.activeIdx, f.b.forcedSwitch, f.b.askSwitch ?? null, f.b.turn]).toEqual([1, false, null, 2]); // just picked: not asked again
   expect(f.p.team[1].hp).toBe(f.p.team[1].maxHp);
   const g = fight(['splash'], ['flip-turn'], { trainer: true, foes: [make('390', ['tackle'])] });
   g.move();
@@ -996,4 +1000,41 @@ test('희망사항은 독 데미지보다 먼저 이루어진다', () => {
   const res = f.move();
   expect(res.said).toContain('희망사항이 이루어졌다');
   expect([res.outcome, f.a.hp > 5, f.p.wish]).toEqual([null, true, null]);
+});
+
+test('교체로 나온 포켓몬이 함정에 쓰러지거나 따라가때리기에 쓰러져도 턴 끝은 온다', () => {
+  const end = (foe, prepare) => {
+    const f = fight(['splash'], foe, { bench: true, trainer: true });
+    Object.assign(f.b, { weather: 'sand', weatherTurns: 5 });
+    f.e.screens.reflect = 5;
+    prepare(f);
+    const res = f.act({ type: 'switch', partyIdx: 1 });
+    expect(res.events.filter((e) => e.prompt)).toHaveLength(1);
+    expect(res.events.at(-1).prompt).toBe(true);
+    return [f.b.weatherTurns, f.e.screens.reflect, f.b.turn, f.b.forcedSwitch, lostBy(f.d) > 0, res.turnCost];
+  };
+  const stones = (f) => { f.p.hazards.stealthRock = true; f.p.team[1].hp = 1; f.rs.party.push(make('143', ['splash'])); f.p.team.push(make('143', ['splash'])); };
+  expect(end(['splash'], stones)).toEqual([4, 4, 2, true, true, 1]);
+  expect(end(['pursuit'], (f) => { f.a.hp = 1; })).toEqual([4, 4, 2, true, true, 1]);
+});
+
+test('새로 나온 상대는 지난 턴의 날씨와 미래예지를 맞지 않는다', () => {
+  for (const askSwitch of [false, true]) {
+    const next = make('133', ['splash']);
+    const f = fight(['tackle'], ['splash'], { bench: true, trainer: true, foes: [next] });
+    f.d.hp = 1;
+    Object.assign(f.b, { weather: 'sand', weatherTurns: 5 });
+    stepBattle(db, f.b, { type: 'move', moveIdx: 0 }, f.rs, { askSwitch });
+    expect(Boolean(f.b.askSwitch), String(askSwitch)).toBe(askSwitch);
+    if (askSwitch) stepBattle(db, f.b, { type: 'stay' }, f.rs, { askSwitch });
+    expect([f.e.activeIdx, lostBy(next), f.b.weatherTurns, f.b.turn, f.b.nextFoe ?? null], String(askSwitch)).toEqual([1, 0, 4, 2, null]);
+    // For the trainer's choice it is not the first turn of the battle's lead (at 0 it plays far more status moves).
+    if (!askSwitch) expect(f.e.volatile.turnsActive).toBe(1);
+  }
+  const seer = fight(['future-sight', 'splash', 'tackle'], ['splash'], { trainer: true, foes: [make('133', ['splash'])] });
+  seer.d.hp = seer.d.maxHp = 999;
+  seer.move(0); seer.move(1);
+  seer.d.hp = 1;
+  seer.move(2);
+  expect([seer.e.activeIdx, lostBy(seer.e.team[1])]).toEqual([1, 0]);
 });
