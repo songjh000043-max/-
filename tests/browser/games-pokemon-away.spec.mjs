@@ -359,3 +359,53 @@ test('지방 자료를 받는 동안 다녀왔는데 받지 못하면 단추가 
   expect(await page.evaluate(() => window.__pkDebug.getState().currentRegion)).toBe('sinnoh');
   expect(g.errors).toEqual([]);
 });
+
+test('자리를 비운 동안에는 낚시·포핀 냄비·룰렛이 화면을 그리지 않고, 돌아오면 이어진다', async ({ page }) => {
+  test.setTimeout(60000);
+  const g = await open(page, false);
+  await page.evaluate(() => {
+    const real = window.requestAnimationFrame;
+    window.frames = 0;
+    window.requestAnimationFrame = (fn) => { window.frames += 1; return real.call(window, fn); };
+  });
+  const frames = (ms) => page.evaluate(async (t) => { const from = window.frames; await new Promise((done) => { setTimeout(done, t); }); return window.frames - from; }, ms);
+  const rests = async () => {
+    expect(await frames(400)).toBeGreaterThan(3);
+    await g.leave();
+    await page.waitForTimeout(100); // the frame already asked for
+    expect(await frames(700)).toBe(0);
+    await g.back();
+    await expect.poll(() => frames(200)).toBeGreaterThan(2);
+  };
+  await g.show(champion());
+  await openPlace(page, 'wild_fish');
+  await expect(page.locator('.pk-fish-scene')).toHaveAttribute('data-ready', '1');
+  await rests();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pk-fish')).toHaveCount(0);
+
+  await g.show(champion({ stageId: 'ch05_hearthome_gym', bag: { 'poffin-case': 1, 'chesto-berry': 2 } }));
+  await openPlace(page, 'poffin_house');
+  await page.locator('[data-pk-pof="cook"]').click();
+  await expect(page.locator('[data-pk-pof="pot"]')).toBeFocused();
+  await rests();
+  await expect(page.locator('[data-pk-pof="pot"]')).toHaveCount(1);
+
+  await g.show(champion({ stageId: 'pg_fight_area', completedStages: [...champion().completedStages, 'pg_fight_area'], party: ['445', '395', '143'].map((k) => createMon(db, k, 60)) }));
+  await page.locator('[data-pk-facility="frontier"]').click();
+  await page.locator('[data-fr-facility="arcade"]').click();
+  for (const i of [0, 1, 2]) await page.locator(`[data-fr-pick="${i}"]`).click();
+  await page.locator('[data-fr-start]').click();
+  await expect(page.locator('[data-fr-cell]')).toHaveCount(16);
+  const lit = () => page.evaluate(() => [...window.gameHost.querySelectorAll('[data-fr-cell]')].findIndex((n) => n.classList.contains('is-on')));
+  const first = await lit();
+  await expect.poll(lit).not.toBe(first);
+  await g.leave();
+  await page.waitForTimeout(150);
+  const still = await lit();
+  await page.waitForTimeout(500);
+  expect(await lit()).toBe(still);
+  await g.back();
+  await expect.poll(lit).not.toBe(still);
+  expect(g.errors).toEqual([]);
+});

@@ -6,7 +6,7 @@ import {
 import { withJosa } from '../engine/josa.mjs';
 import { playerArt } from '../engine/region.mjs';
 import { el, facilityPartyPicker, facilityShell, itemImg, monName } from './menus.mjs';
-import { deptStoreKo, getPlayerGender, getPlayerName, isOpen } from './menu_kit.mjs';
+import { deptStoreKo, getPlayerGender, getPlayerName, isAway, isOpen, nextFrame } from './menu_kit.mjs';
 import { CASE_FROM_KO, choicePane, ensurePoffinStyle, poffinIcon, tastesKo } from './poffin_kit.mjs';
 import { ptButton } from './pt_kit.mjs';
 
@@ -184,6 +184,10 @@ export function createPoffinFeature(ctx) {
 
       function loop(now) {
         if (!isOpen(scene)) return;
+        if (isAway(scene)) { // the game is away: the pot waits
+          nextFrame(scene, (at) => { last = 0; if (stop) loop(at); });
+          return;
+        }
         raf = requestAnimationFrame(loop);
         const shown = scene.getClientRects().length > 0;
         left += last && shown ? Math.min(100, now - last) : 0;

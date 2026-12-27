@@ -1,5 +1,5 @@
 /** Battle Frontier screens: one hub modal (runs, records, BP exchange, move tutor). Rules live in engine/frontier.mjs. */
-import { isOpen } from './menu_kit.mjs';
+import { backInView, isOpen } from './menu_kit.mjs';
 import * as F from '../engine/frontier.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { loadFrontier, regionOf } from '../engine/region.mjs';
@@ -652,14 +652,14 @@ export function createFrontierFeature(ctx) {
     });
     let at = 0;
     const move = (to) => { nodes[at].classList.remove('is-on'); at = to; nodes[at].classList.add('is-on'); };
-    const turn = () => {
-      if (!open()) return;
+    const turn = async () => {
+      if (!open() || !(await backInView(nodes[at])) || stopped) return; // it stands still while the game is away
       move((at + 1) % 16);
       spin = setTimeout(turn, 95);
     };
     nodes[0].classList.add('is-on');
-    if (!still()) spin = setTimeout(turn, 95);
     let stopped = false;
+    if (!still()) spin = setTimeout(turn, 95);
     const stop = () => {
       if (stopped) return;
       stopped = true;
