@@ -1690,14 +1690,6 @@ export function getDevFlyLocation(mapInfo, id) {
     || mapInfo?.terrain?.find((entry) => entry.id === id);
 }
 
-export function canTravelTo(regionState, flyId, mapInfo) {
-  if (regionState?.devMode === true && mapInfo) return Boolean(getDevFlyLocation(mapInfo, flyId));
-  return (
-    hasHM(regionState, 'fly') &&
-    Boolean(Array.isArray(regionState?.visitedFlyIds) && regionState.visitedFlyIds.includes(flyId))
-  );
-}
-
 /** Why nobody leaves by air or rumour now: an outing with a clock and balls of its own is still on. '' = free to go. */
 const outingHoldKo = (db, rs) => (safariRunning(rs) ? `사파리 게임 중이에요. 먼저 ${safariPlace(db)}에서 퇴장해 주세요.`
   : contestRunning(rs) ? '곤충채집 대회 중이에요. 먼저 대회를 끝내거나 기권해 주세요.' : '');
@@ -2868,15 +2860,6 @@ export function startTrainerRematch(db, regionState, stageId, trainerIdx) {
 
 /** `'반바지꼬마 용태'`: job title + personal name (bosses: `'갤럭시단 간부 마스'`). */
 const trainerFullName = (t, fallback = '트레이너') => trainerLabel(t, fallback);
-
-/**
- * Display name of trainer `trainerIdx` of `stageId` from the current data (`'반바지꼬마 용태'`), so a save made
- * before the personal names still shows the new name. `fallback` is used when the trainer does not exist.
- */
-export function getTrainerDisplayName(db, stageId, trainerIdx, fallback = '트레이너') {
-  const t = getStage(db, stageId)?.trainers?.[trainerIdx];
-  return trainerFullName(t, fallback);
-}
 
 /**
  * Met trainers of `stageId` (`regionState.metTrainers` keeps indices only), named from the current

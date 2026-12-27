@@ -732,18 +732,6 @@ export function typePill(db, type) {
   });
 }
 
-export function statusPill(status) {
-  if (!status) return null;
-  const key = String(status).toLowerCase();
-  const meta = STATUS_META[key];
-  if (!meta) return null;
-  return el('span', {
-    className: 'pk-type-pill',
-    text: meta.label,
-    style: { backgroundColor: meta.color },
-  });
-}
-
 export function genderBadge(gender) {
   if (!gender) return null;
   const g = String(gender).toLowerCase();
@@ -1421,13 +1409,6 @@ export function createNotice(panel) {
 export const MARK_GLYPHS = ['●', '▲', '■', '♥\uFE0E', '★', '◆'];
 export const MARK_KO = ['동그라미', '세모', '네모', '하트', '별', '다이아'];
 
-/** Only the markings that are on (null when there are none). */
-export function markBadge(mon) {
-  const on = MARK_GLYPHS.filter((_, i) => mon?.markings?.[i] === true);
-  if (!on.length) return null;
-  return el('span', { className: 'pk-marks-on', 'aria-label': '마킹', text: on.join('') });
-}
-
 export function heldItemOf(db, mon) {
   const slug = mon?.heldItem || mon?.item || null;
   return slug ? getItem(db, slug) || { slug, nameKo: slug } : null;
@@ -1450,19 +1431,6 @@ export function holdableBagItems(db, regionState) {
 // ---------------------------------------------------------------------------
 
 export const STAT_FULL_KO = { hp: 'HP', atk: '공격', def: '방어', spa: '특수공격', spd: '특수방어', spe: '스피드' };
-const STAT_ICON_PATHS = {
-  hp: ['M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z'],
-  atk: ['M12 3v5', 'M12 16v5', 'M3 12h5', 'M16 12h5', 'M5.6 5.6l3.2 3.2', 'M15.2 15.2l3.2 3.2', 'M18.4 5.6l-3.2 3.2', 'M8.8 15.2l-3.2 3.2'],
-  def: ['M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3z'],
-  spa: ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z', 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z'],
-  spd: ['M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3z', 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z'],
-  spe: ['M4 6l6 6-6 6', 'M12 6l6 6-6 6'],
-};
-
-export function statIcon(key, size = 14) {
-  return svgEl(STAT_ICON_PATHS[key] || [], size, 'pk-stat-ico');
-}
-
 /** 'up' / 'down' / null for one stat under a nature. */
 export function natureMark(nature, key) {
   if (!nature || nature.boost === nature.drop) return null;

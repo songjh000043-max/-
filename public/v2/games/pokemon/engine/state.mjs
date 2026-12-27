@@ -694,23 +694,6 @@ export function depositToPC(regionState, partyIdx, boxIdx = 0) {
   return { ok: true, mon, boxIdx, slotIdx };
 }
 
-export function withdrawFromPC(regionState, boxIdx, slotIdx) {
-  if (!regionState || !Array.isArray(regionState.party)) {
-    return { ok: false, reason: '저장된 모험을 읽지 못했어요.' };
-  }
-  if (regionState.party.length >= MAX_PARTY_SIZE) {
-    return { ok: false, reason: '파티에는 여섯 마리까지 데리고 다닐 수 있어요.' };
-  }
-  const box = ensurePC(regionState)[boxIdx];
-  const mon = box?.[slotIdx];
-  if (!mon) {
-    return { ok: false, reason: '고른 자리에 포켓몬이 없어요.' };
-  }
-  box[slotIdx] = null;
-  regionState.party.push(mon);
-  return { ok: true, mon, partyIdx: regionState.party.length - 1 };
-}
-
 /* ------------------------------------------------------------------ */
 /* PC & party operations                                               */
 /*                                                                     */
@@ -853,15 +836,6 @@ export function toggleMonMarking(rs, loc, markIdx) {
   if (!inRange(markIdx, MON_MARKINGS.length)) return fail('마킹을 바꾸지 못했어요.');
   mon.markings = normalizeMarkings(mon.markings);
   mon.markings[markIdx] = !mon.markings[markIdx];
-  return { ok: true, mon, markings: [...mon.markings] };
-}
-
-/** Replaces all six markings at once. */
-export function setMonMarkings(rs, loc, markings) {
-  const mon = getMonAt(rs, loc);
-  if (!mon) return fail(NO_MON_REASON);
-  if (!Array.isArray(markings)) return fail('마킹을 바꾸지 못했어요.');
-  mon.markings = normalizeMarkings(markings);
   return { ok: true, mon, markings: [...mon.markings] };
 }
 
