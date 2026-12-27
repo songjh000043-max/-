@@ -680,10 +680,16 @@ export function startNewRegion(state, regionId) {
 
 const LAST_MON_REASON = '파티에 한 마리는 남겨 두어야 해요.';
 
-/** Why `mon` cannot be put away or let go: it is the one in the bug-catching contest, until the judging ('' = it can). */
+/**
+ * Why `mon` cannot be put away or let go ('' = it can): it is the one in the bug-catching contest, until the judging, or it is in the battle
+ * going on. That one fights as a copy, and what it wins is written back to the party only: from a box or the bank it would be lost.
+ */
 export function contestHoldKo(rs, mon) {
+  if (!mon) return '';
   const run = rs?.bugContest?.run && contestOf(rs).run;
-  return mon && run && !run.result && mon.uid === run.leadUid ? '곤충채집 대회에 참가 중인 포켓몬이에요.' : '';
+  if (run && !run.result && mon.uid === run.leadUid) return '곤충채집 대회에 참가 중인 포켓몬이에요.';
+  const battle = rs?.activeBattle;
+  return mon.uid && battle && !battle.outcome && battle.playerSide?.team?.some((m) => m?.uid === mon.uid) ? '배틀 중인 포켓몬이에요.' : '';
 }
 
 /** Why `leaves` cannot leave the party while `comes` join it ('' = they can). An egg does not count as the one that stays. */

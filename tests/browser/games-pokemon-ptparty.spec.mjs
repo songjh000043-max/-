@@ -1,5 +1,6 @@
 /** Pt 포켓몬 선택창: 2열 지그재그 6칸, 상태별 색, 커맨드 메뉴, 순서 바꾸기, 배틀 교체창. */
 import { test, expect } from '@playwright/test';
+import { depositToCrossRegionBank, depositToPC, moveOrSwapSlot, normalizeRegionState, releasePokemon, reorderParty } from '../../public/v2/games/pokemon/engine/state.mjs';
 
 const SHOTS = process.env.PK_SHOTS_DIR;
 
@@ -334,3 +335,35 @@ for (const width of [420, 390, 320]) {
     expect(g.errors).toEqual([]);
   });
 }
+
+test('배틀 중인 포켓몬은 박스에도 전국 PC에도 맡길 수 없고 놓아줄 수도 없다. 순서는 바뀌고, 배틀이 끝나면 맡겨진다', () => {
+  const mon = (uid) => ({ uid, key: '387', level: 10, hp: 10, moves: [] });
+  const rs = normalizeRegionState({ started: true, championCleared: true, party: ['a', 'b', 'c', 'late'].map(mon) }, 'sinnoh');
+  rs.boxes[0][0] = mon('boxed');
+  // `late` came to the party after the battle had begun (an egg that hatched, a gift): it is not in it.
+  rs.activeBattle = { kind: 'trainer', outcome: null, playerSide: { activeIdx: 0, team: ['a', 'b', 'c'].map(mon) } };
+  const save = { regions: { sinnoh: rs }, crossRegionBank: [] };
+  const uids = () => [rs.party, rs.boxes.flat().filter(Boolean), save.crossRegionBank].map((list) => list.map((m) => m.uid));
+  const party = (idx) => ({ area: 'party', idx }), box = (slotIdx) => ({ area: 'box', boxIdx: 0, slotIdx });
+  const before = uids();
+  for (const [name, res] of Object.entries({
+    bank: depositToCrossRegionBank(save, 'sinnoh', 'party', 0), benched: depositToCrossRegionBank(save, 'sinnoh', 'party', 1),
+    box: depositToPC(rs, 0), move: moveOrSwapSlot(rs, party(0), box(5)), swap: moveOrSwapSlot(rs, party(0), box(0)),
+    swapBack: moveOrSwapSlot(rs, box(0), party(0)), release: releasePokemon(rs, party(0)),
+  })) expect(res, name).toMatchObject({ ok: false, reason: '배틀 중인 포켓몬이에요.' });
+  expect(uids()).toEqual(before);
+
+  expect(reorderParty(rs, 0, 1).ok).toBe(true);
+  expect(moveOrSwapSlot(rs, party(1), party(0)).ok).toBe(true);
+  expect(depositToCrossRegionBank(save, 'sinnoh', 'party', 3).ok).toBe(true);
+  expect(depositToCrossRegionBank(save, 'sinnoh', 'box', 0, 0).ok).toBe(true);
+  // The contest speaks first.
+  rs.bugContest = { run: { leadUid: 'a', npcs: Array.from({ length: 5 }, (_, id) => ({ id, score: 1, species: '10' })), balls: 9, phase: 'battle' } };
+  expect(depositToPC(rs, 0).reason).toBe('곤충채집 대회에 참가 중인 포켓몬이에요.');
+  delete rs.bugContest;
+  rs.activeBattle.outcome = 'win';
+  expect(depositToPC(rs, 0).ok).toBe(true);
+  rs.activeBattle = null;
+  expect(depositToCrossRegionBank(save, 'sinnoh', 'party', 0).ok).toBe(true);
+  expect(uids()).toEqual([['c'], ['a'], ['late', 'boxed', 'b']]);
+});
