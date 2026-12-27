@@ -86,3 +86,14 @@ test('Firestore emulator: fast-read.mjs reads exactly what the SDK reads, only t
   assert.equal(await r.get('users/fast/v2/manifest/chunks/cards_99'),null);await assert.rejects(()=>reader('someone').get('users/fast/v2/manifest'),e=>e.code==='permission-denied');
  }finally{await env.cleanup()}
 });
+test('Firestore emulator: the note of which device saves is the owner\'s alone, small, and the hand-over works on the real rules (2026-12-27)',async()=>{
+ const env=await initializeTestEnvironment({projectId:'demo-daily-cards-seat',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ try{
+  const S=await import('../public/v2/seat.mjs'),a=env.authenticatedContext('alice').firestore(),b=env.authenticatedContext('bob').firestore(),anon=env.unauthenticatedContext().firestore(),at=db=>api.doc(db,'users','alice','live','seat');
+  const pc={id:'pc',name:'맥',dev:'d1'},ph={id:'ph',name:'아이폰',dev:'d2'};let d=S.arrive({},pc);await assertSucceeds(api.setDoc(at(a),d));
+  for(const next of [x=>S.arrive(x,ph),x=>S.give(x,'ph'),x=>S.handOver(x,pc)]){d=next(S.clean((await api.getDocFromServer(at(a))).data()));await assertSucceeds(api.setDoc(at(a),d))}
+  assert.equal(d.holder.id,'ph');await assertSucceeds(api.updateDoc(at(a),{'gone.ph':{wait:3000},beat:9}));assert.equal(S.holderGone(S.clean((await api.getDocFromServer(at(a))).data())),true);
+  for(const db of [b,anon]){await assertFails(api.getDocFromServer(at(db)));await assertFails(api.setDoc(at(db),d))}
+  await assertFails(api.setDoc(at(a),{...d,extra:1}));await assertFails(api.setDoc(at(a),{...d,guests:Object.fromEntries(Array.from({length:21},(_,i)=>['g'+i,ph]))}));await assertFails(api.setDoc(api.doc(a,'users','alice','live','other'),d))
+ }finally{await env.cleanup()}
+});

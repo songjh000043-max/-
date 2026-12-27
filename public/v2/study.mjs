@@ -102,11 +102,15 @@ function openHeld(ctx){let open;const gate=new Promise(r=>open=r),t0=performance
  h.p=gate.then(()=>{if(held===h)held=null;return ctx.mutate(state=>{const ix={};for(const f of h.list)f(state,false,ix)},{render:false,light:true})}).then(()=>{if(!held)ctx.noteHeld?.(null)});h.p.catch(()=>{});return h}
 const running=new Set();
 // A new session reads the saved record: run any save still waiting and let them all finish first.
+// answers not in the library yet (one tapped while the others were being written)
+export const answersWaiting=()=>!!held||running.size>0;
+// 오프라인에서 온라인으로 (seat.mjs): what waited to be written is let go of with the rest of the offline study
+export function forgetWaiting(){unsaved.length=0;pendingSeen.clear()}
 export async function settleSaves(){for(const f of [...laterWaits])f();await Promise.allSettled([...running])}
 function persist(...a){const p=persistNow(...a);running.add(p);p.then(()=>running.delete(p),()=>running.delete(p));return p}
 // 학습 포인트 (2026-12-20): 카드를 평가하면 1점, 시험 모드는 맞으면 2점·틀리면 1점 — 한 번의 학습에서 카드마다 한 번만. 튜토리얼 연습은 제외.
 const pointed=new WeakMap(),deckRun=new Map(); // deckRun: the deck's run under way — left and taken up again it is still the same run (2026-12-25)
-function award(ctx,s,cid,n){if(ctx.sandbox||!s||!cid)return;let g=pointed.get(s);if(!g)pointed.set(s,g=new Set());if(s.deckId)deckRun.set(s.deckId,g);if(g.has(cid))return;g.add(cid);g.pts=(g.pts||0)+n;earnPoints(n,'study')}
+function award(ctx,s,cid,n){if(ctx.sandbox||ctx.out||!s||!cid)return;let g=pointed.get(s);if(!g)pointed.set(s,g=new Set());if(s.deckId)deckRun.set(s.deckId,g);if(g.has(cid))return;g.add(cid);g.pts=(g.pts||0)+n;earnPoints(n,'study')}
 // 암기 완료/다시 보기 whose save failed after the card had already moved on (keep): written again with this session's next save — the screen said 암기 완료 while the record stayed 봤음 for good.
 const unsaved=[],rateSeq=new Map(); // rateSeq: saves can wait different times — an older answer never lands over a newer one on the same card
 // Answers and places on their way to the disk: a page opened right after 학습 is drawn with them already in (app draw). It used to be drawn a second time when the save was done, ~0.4s later —
@@ -126,7 +130,7 @@ async function persistNow(ctx,{rating=null,draw=true,later=0,keep=false,hold=fal
  };let now=Date.now();
  if(changed)coming.set(seq,change);try{
  // answers of a study going on gather; whatever has to be written now (leaving, hiding …) takes them along in the same write
- const plain=!ctx.sandbox&&!ctx.bootStudy&&!ctx.waitStudy;if(changed&&plain&&(hold||held)){const h=held||openHeld(ctx);h.list.push(change);if(deckId){if(h.place[deckId])h.place[deckId].at=null;h.place[deckId]=place}
+ const plain=!ctx.sandbox&&!ctx.bootStudy&&!ctx.waitStudy&&!ctx.out;if(changed&&plain&&(hold||held)){const h=held||openHeld(ctx);h.list.push(change);if(deckId){if(h.place[deckId])h.place[deckId].at=null;h.place[deckId]=place}
   if(hold){const was=k=>ctx.state.ratings[k]??null,put=(k,v)=>{h.ratings[k]=[h.ratings[k]?h.ratings[k][0]:was(k),v]},mark=u=>{put(u.id,u.rating);const e=h.events.get(u.aid);if(e)e.rating=u.rating;else if(!ctx.state.events.some(x=>x.attemptId===u.aid))h.events.set(u.aid,{id:u.id,rating:u.rating,time:u.time,attemptId:u.aid})};
    for(const u of again)mark(u);for(const k of seen)if(!was(k)&&!h.ratings[k])put(k,'seen');if(rating&&c)mark({id:c.id,rating,aid,time:now});else if(c&&!was(c.id)&&!h.ratings[c.id])put(c.id,'seen');
    if(deckId&&!ctx.state.decks.find(d=>d.id===deckId)?.lock)h.sessions[deckId]=[ctx.state.settings.sessions?.[deckId]?.savedAt??null,saved]; /* a locked deck's answers are never written open */
@@ -155,7 +159,7 @@ async function deckPhotos(ctx){const s=ctx.session,me=++deckJob,st=ctx.state;if(
  await Promise.all([photos.ready,new Promise(r=>setTimeout(r,700))]);const here=refs.filter(r=>photos.onDisk.has(r)&&!photos.has(r));
  for(let i=0;i<here.length&&me===deckJob&&ctx.session===s&&photos.room>.4;i+=16){await photos.load(here.slice(i,i+16),{strict:false});await new Promise(r=>setTimeout(r,30))}
  if(me===deckJob)await photos.download(refs,{go:()=>me===deckJob})}
-async function openStudy(ctx){const s=ctx.session;deckPhotos(ctx).catch(e=>console.warn('deck photos',e));if(ctx.resumeAt){const k=s?.ids?.indexOf(ctx.resumeAt)??-1;ctx.resumeAt=null;if(k>=0&&k!==s.i&&!s.complete){s.i=k;s.jumping=true;prepare(ctx);delete s.jumping}} /* after a reload: the card that was on screen (app backToStudy) */await warmFirst(ctx);if(ctx.session!==s)return;if(ctx.sandbox||ctx.bootStudy||ctx.waitStudy){await persist(ctx,{draw:false});ctx.go('study');return}ctx.go('study');persist(ctx,{draw:false,later:420,hold:true}).catch(err=>ctx.fail?.(err))}
+async function openStudy(ctx){const s=ctx.session;deckPhotos(ctx).catch(e=>console.warn('deck photos',e));if(ctx.resumeAt){const k=s?.ids?.indexOf(ctx.resumeAt)??-1;ctx.resumeAt=null;if(k>=0&&k!==s.i&&!s.complete){s.i=k;s.jumping=true;prepare(ctx);delete s.jumping}} /* after a reload: the card that was on screen (app backToStudy) */await warmFirst(ctx);if(ctx.session!==s)return;if(ctx.sandbox||ctx.bootStudy||ctx.waitStudy||ctx.out){await persist(ctx,{draw:false});ctx.go('study');return}ctx.go('study');persist(ctx,{draw:false,later:420,hold:true}).catch(err=>ctx.fail?.(err))}
 export async function pauseStudy(ctx,{later=0}={}){cancelAuto();const s=ctx.session;if(!s||ctx.route!=='study')return;tick(s);s.clock=0;if(s.busy)return;await persist(ctx,{draw:false,later})}
 // 랜덤 for a list of cards or ids: the deck position (deck neighbours stay apart) and the card itself (same answer · photo · topic stay apart) of each; `after` = ids just shown
 const mixed=(ctx,list,after=[])=>{const at=new Map(ctx.state.cards.map((c,k)=>[c.id,k])),k=x=>at.get(x&&typeof x==='object'?x.id:x);return spreadShuffle(list,k,{after,card:x=>ctx.state.cards[k(x)]})};

@@ -111,7 +111,7 @@ export function startClock(current,{now=null,date=null}={}){src=current;onDeck=n
 // ── study screen ──
 const deckOfCard=(ctx,s)=>ctx.state.cards.find(c=>c.id===s?.ids?.[s.i])?.deckId||null;
 // The deck whose time runs now: the card on the study screen belongs to it. Nothing while the run is finished, in the tutorial's practice library, or off the study screen.
-export function studying(ctx){const s=ctx.session;if(ctx.route!=='study'||!s||s.complete||ctx.sandbox)return null;return s.deckId||deckOfCard(ctx,s)}
+export function studying(ctx){const s=ctx.session;if(ctx.route!=='study'||!s||s.complete||ctx.sandbox||ctx.out)return null;return s.deckId||deckOfCard(ctx,s)}
 // what is left, counting down: 5:00 → 4:59 … 0:00, then past it +0:01 (the second is shown until it is used up, so a fresh 5분 reads 5:00)
 export const down=v=>v>0?clock(Math.ceil(v/1000)*1000):v<=-1000?'+'+clock(-v):'0:00';
 // With a 목표 시간 the study screen counts down (user 2026-12-23 '실시간으로 줄어드는 시간이 … 학습 하는 중간에도 보이도록'): 이 덱 = what is left of this deck's share
@@ -137,7 +137,7 @@ export function timerResult(ctx,deckId){const x=deckId?entry(deckId):null;if(!x)
  return{text:span(x.ms)+(p.avg?' / 한 덱당 '+span(p.avg):''),over:!!p.avg&&x.ms>p.avg,next:next?next.deck:null}}
 // a run that reached its end with no card of the deck left to study marks the deck ✓ (skipping to the end does not: the end screen still offers 이어서 학습); the ✓ on the row takes it back
 const ended=new WeakSet();
-export function noteEnd(ctx){const s=ctx.session;if(!s?.complete||!s.deckId||ctx.sandbox||ended.has(s)||!has(s.deckId)||counts(ctx.state,s.deckId).fresh)return false;ended.add(s);return setDone(s.deckId,true)}
+export function noteEnd(ctx){const s=ctx.session;if(!s?.complete||!s.deckId||ctx.sandbox||ctx.out||ended.has(s)||!has(s.deckId)||counts(ctx.state,s.deckId).fresh)return false;ended.add(s);return setDone(s.deckId,true)}
 
 // ── 타이머 page ──
 // rows of decks that still exist (a deck in the 휴지통 is left out, and comes back with its time if it is restored)
