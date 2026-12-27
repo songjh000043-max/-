@@ -223,7 +223,7 @@ ${plate(':is(.is-swap, .is-dragging)', 'swap')}
 }
 /* A low window: the four commands two by two, so all six slots stay whole with the menu open too */
 @media (max-height: 640px) { @container pk-modal (min-width: 480px) {
-  .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-desk { min-height: 92px; }
+  .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-desk { min-height: 96px; }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-desk > .pk-ptp-menu { grid-template-columns: repeat(2, auto); }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-desk > .pk-ptp-menu > .pk-ptp-cmd { margin: 0; }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptp-desk > .pk-ptp-menu > .pk-ptp-cmd:nth-child(-n+2) { margin-top: -6px; }

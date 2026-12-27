@@ -369,9 +369,8 @@ test('가이드 문장: 두 줄을 넘지 않고, 두 줄이면 마지막 줄에
   const seen = [];
   for (const [width, height] of [[320, 640], [360, 740], [1180, 600]]) {
     await page.setViewportSize({ width, height });
-    for (const stageId of ['ch02_route_203', 'ch04_galactic_eterna']) {
-      await open(page, { stageId });
-      await page.locator('[data-pk-switch="guide"]').click();
+    for (const stageId of ['ch04_galactic_eterna', 'ch01_route_202', 'ch06_route_209', 'ch11_snowpoint_gym']) { // a short sentence and three of the longest
+      await open(page, { stageId, guideOn: true });
       const goal = page.locator('.pk-journey-goal');
       await expect(goal).toBeVisible();
       const { lines, clipped } = await goal.evaluate((node) => {
