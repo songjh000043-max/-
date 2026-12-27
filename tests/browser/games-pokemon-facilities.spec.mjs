@@ -684,3 +684,38 @@ test('화면: 폰의 시설 창 — 사람이 잘리지 않고, 줄을 바꿔도
   }
   expect(errors).toEqual([]);
 });
+
+test('화면: 낮은 창의 백화점 — 어느 층에서도, 찾은 물건도 `산다`가 스크롤 없이 보인다', async ({ page }) => {
+  const { errors, visit, shot } = await boot(page);
+  const town = db.world.towns.find((t) => t.facilities.includes('dept_store'));
+  for (const [width, height] of [[1180, 600], [320, 640]]) {
+    await page.setViewportSize({ width, height });
+    await visit(db.story.stages.find((s) => town.stageIds.includes(s.id)).id, { money: 90000 });
+    await openPlace(page, 'dept_store');
+    const panel = page.locator('.pk-modal.pk-fx');
+    const buy = panel.locator('.pk-shopx-detail:visible :is([data-pk-fac-buy], [data-pk-buy-tm])');
+    const inSight = async (at) => {
+      await panel.locator('.pk-modal-body').evaluate((n) => { n.scrollTop = 0; });
+      await expect(buy, at).toBeInViewport({ ratio: 1 });
+      // The list still shows more than one thing at a time.
+      expect(await panel.locator('.pk-shopx-list:visible').evaluate((n) => n.clientHeight), at).toBeGreaterThanOrEqual(80);
+    };
+    let floors = 0;
+    for (const floor of await panel.locator('[data-pk-floor]').evaluateAll((all) => all.map((n) => n.dataset.pkFloor))) {
+      await panel.locator(`[data-pk-floor="${floor}"]`).click();
+      await expect(panel.locator(`[data-pk-floor="${floor}"]`)).toHaveAttribute('aria-selected', 'true');
+      const rows = panel.locator('.pk-shopx-row:visible');
+      if (!(await rows.count())) continue; // a counter without a list
+      await rows.first().click();
+      if (!(await buy.count())) continue;
+      await inSight(`${floor} ${width}×${height}`);
+      floors += 1;
+      if (floors === 1) await shot(`dept-low-${width}`);
+    }
+    expect(floors).toBeGreaterThan(2);
+    await panel.locator('[data-pk-store-search]').fill('기');
+    await panel.locator('.pk-shopx-row:visible').first().click();
+    await inSight(`찾기 ${width}×${height}`);
+  }
+  expect(errors).toEqual([]);
+});
