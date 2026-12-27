@@ -74,7 +74,7 @@
       - `api.cloud`가 없으면(로그인 안 함) 체험이다: 머리줄에 `저장 안 됨`이 늘 보이고 탭을 닫으면 사라진다(폰에서 로그인하러 페이지를 떠나도 옮길 수 있게 `sessionStorage`에만 둔다). 개발자 모드에서 한 일은 보내지 않는다.
       - 옛 기기 저장(`dc-game-pokemon`)은 `engine/device_save.mjs`가 읽어 서버로 옮긴 뒤 지운다. 새 코드는 여기에 쓰지 않는다.
       - 검사: `games-pokemon-cloud`. 저장을 다시 여는 검사는 `games-kit.mjs`의 `openGame`·`installServer`·`sentSave`(사이트째 여는 검사는 `withServer`)를 쓴다.
-    - `state.mjs`: `startNewRegion`, `depositToCrossRegionBank`, `withdrawFromCrossRegionBank`, PC 입출금, 도감 seen/caught.
+    - `state.mjs`: `createEmptyRegionState`, `depositToCrossRegionBank`, `withdrawFromCrossRegionBank`, PC 입출금, 도감 seen/caught.
     - 꼭 이겨야 하는 사람 = `trainers` + 조건 없는 `extraTrainers`(`trainers.mjs` `mustCount`). 새 곳으로 가는 문·남은 수·안내·스피드 모드가 모두 이것 하나만 센다(`holdsBack`). `hm`·`hours`·`days`·`seatOf`·`seeker` 조건이 있는 사람과 곁길(`side`)은 막지 않고, 나갈 문이 하나도 없으면 잠금을 푼다. 검사는 `games-pokemon-mustwin`.
     - 진화 장면은 하나(`renderEvolutionModal`): 이미 끝난 진화(도구·스피드 모드)는 배틀 뒤 큐에 `{ kind: 'evolved' }`로 넣고 `{ applied, autoMs }`로 연다. `a · b · c` 정보는 `ptFacts`, 닫는 괄호 뒤 조사는 `.pk-joint`가 붙들고, 글자 꺾임은 `games-pokemon-tidy`가 잡는다.
     - `pokemon.mjs`: 개체 생성, 능력치/성격/경험치 곡선, 타입 상성, 학습장치(`grantExpToParty`, `expShareOn`), 기술 습득·교체, 레벨·도구 진화.
@@ -244,7 +244,7 @@
 ## 7. 다음 AI를 위한 이어받기 우선순위 (백로그)
 
 1. **추가 지방 제작 (관동·성도·호연·하나·칼로스·알로라·가라르·팔데아)**:
-   - `regions.json`에서 해당 지방 `playable: true` 전환 → `<region>_story.json` 작성 → `startNewRegion`으로 지방별 독립 세이브(타 지방 이동 시 처음부터 육성, 해당 지방 챔피언 클리어 후 `crossRegionBank` 잠금 해제).
+   - `regions.json`에서 해당 지방 `playable: true` 전환 → `<region>_story.json` 작성 → `createEmptyRegionState`로 지방별 독립 세이브(타 지방 이동 시 처음부터 육성, 해당 지방 챔피언 클리어 후 `crossRegionBank` 잠금 해제).
    - 6~9세대·리전폼은 `.claude/ref/pokemon-gen9-pokedex/sprites_option_a_manifest.json`의 Showdown `gen5/` 도트 활용, 번들 용량 관리 유의.
 2. **신오지방 디테일 고도화(선택)**:
    - `pt_complete_guide.txt`에 정리된 관장·사천왕·챔피언·갤럭시단의 **실제 전용 기술배치(moves)** 반영(현재는 레벨업 기준 자동 편성).
