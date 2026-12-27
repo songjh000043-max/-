@@ -1353,7 +1353,7 @@ let jumpMoving=false;
 function stripCells(){return [...document.querySelectorAll('.active-study .card-strip .cs-cell')].map(el=>{const r=el.getBoundingClientRect(),cs=getComputedStyle(el);return{i:Number(el.dataset.index),r,bg:cs.backgroundColor,op:cs.opacity}})}
 // where each card's row sits in the list; rows scrolled out of view land on the list's top/bottom edge and fade there
 function listTargets(){const list=document.querySelector('.jump-list');if(!list)return null;const lr=list.getBoundingClientRect(),out=new Map();
- for(const b of list.querySelectorAll('.jump-item')){if(b.parentElement.hidden)continue;const r=b.getBoundingClientRect(),inside=r.bottom>lr.top+4&&r.top<lr.bottom-4;out.set(Number(b.dataset.index),inside?{r,inside,el:b}:{r:{left:r.left,width:r.width,top:r.top<lr.top?lr.top:lr.bottom-10,height:10},inside:false,el:b})}return out}
+ for(const b of list.querySelectorAll('.jump-item')){if(b.parentElement.hidden)continue;const r=b.parentElement.getBoundingClientRect() /* the row, which its button fills: asking inside a row off the screen would lay each one out (style.css .jump-list>li) */,inside=r.bottom>lr.top+4&&r.top<lr.bottom-4;out.set(Number(b.dataset.index),inside?{r,inside,el:b}:{r:{left:r.left,width:r.width,top:r.top<lr.top?lr.top:lr.bottom-10,height:10},inside:false,el:b})}return out}
 function stripGhost(c){const g=document.createElement('div');g.className='strip-ghost';g.setAttribute('aria-hidden','true');g.textContent=c.i+1;Object.assign(g.style,{left:c.r.left+'px',top:c.r.top+'px',width:c.r.width+'px',height:c.r.height+'px',background:c.bg});document.body.append(g);return g}
 const box=(r,extra={})=>({left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',...extra});
 // the list lies over the card, so opening and closing it leaves the card as it stands: drawing and measuring it again was most of the wait (2026-12-28 '렉')
@@ -1659,7 +1659,7 @@ export function bindStudyPanel(ctx){
  input.addEventListener('input',apply);
  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();items.find(b=>!b.parentElement.hidden)?.click()}});
  apply();
- const cur=list.querySelector('.jump-item.current');if(cur&&!input.value)cur.scrollIntoView({block:'center'});
+ const cur=list.querySelector('.jump-item.current');if(cur&&!input.value)cur.parentElement.scrollIntoView({block:'center'});
  if(s.jumpEnter!==false&&matchMedia('(hover:hover)').matches)input.focus({preventScroll:true});
 }
 // Keep the screen on while studying (2026-12-23: a phone went dark in the middle of a long 해설). Nothing is shown. The lock goes when the study
