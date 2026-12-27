@@ -166,7 +166,9 @@ let vaultT=0;const vaultSoon=()=>{clearTimeout(vaultT);vaultT=setTimeout(async()
 const vaultUI=makeVaultUI({ctx,ask:(...a)=>ask(...a),toast:(...a)=>toast(...a),draw:()=>draw(),mutate,settle:settleVault,landed:()=>landed(),closeDialog:()=>closeDialog(),persistDrafts:()=>persistDrafts(),sealOldCopies,sweep:keys=>sweepPhotos(keys),reload:()=>location.reload()});
 ctx.openDecks=ids=>vaultUI.openDecks(ids);
 // 타이머: its list, goal and times ride in the library (timer.stamp in mutate) — a change made on its page is saved at once, so the other devices get it with the next sync
-function syncTimer(){if(ctx.locked||inMemory())return;mutate(()=>{},{render:false,light:true}).catch(e=>console.warn('timer sync',e))}
+// timer.mjs has already put it on this device by itself; the copy inside the library (what the other devices get) waits for a still moment, so it is not written in the frame that shows the press (2026-12-28 '렉')
+let timerDue=false;function syncTimer(){if(ctx.locked||inMemory()||timerDue)return;timerDue=true;painted().then(()=>calm(3000,true)).then(()=>{timerDue=false;sendTimer()})}
+function sendTimer(){if(ctx.locked||inMemory())return;mutate(()=>{},{render:false,light:true}).catch(e=>console.warn('timer sync',e))}
 const timerAlive=()=>new Set([...ctx.state.decks.map(x=>x.id),...(ctx.state.trash||[]).flatMap(t=>(t.decks||[]).map(r=>r.item?.id))]); // a deck in the 휴지통 keeps its row: restored, it comes back with its time
 let stopCapture=null,cancelDrag=null,cancelShelf=null;
 let lastInteraction=performance.now(),pendingActions=0;const activePointers=new Set();
