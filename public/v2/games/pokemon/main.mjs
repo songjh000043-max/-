@@ -3772,7 +3772,7 @@ async function startGame(host, api, server) {
         devMode: devOn(),
         world: world(),
         maxTurns: Math.max(SPEED_MAX_TURNS, budget),
-        goesOn: () => !disposed && save.speedMode === true && rs === getRegionState(),
+        goesOn: () => !disposed && !stale && save.speedMode === true && rs === getRegionState(),
         onTurn: async (battle, res) => {
           settling = Boolean(res.outcome); // also for a battle nobody watches: the run settles it after this
           if (battle !== watched || disposed || paused) return;
