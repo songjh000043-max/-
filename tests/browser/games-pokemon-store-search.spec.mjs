@@ -302,6 +302,18 @@ test('장막백화점: 챔피언이 되면 금색병뚜껑도 찾는다', async 
   await expect(item('gold-bottle-cap').locator('.pk-shopx-floor')).toHaveText('4F');
 });
 
+test('찾은 물건의 층 표는 층 이름의 길이와 상관없이 폭이 같다', async ({ page }) => {
+  for (const [region, floors] of [['sinnoh', ['1F', '2F', 'B1F']], ['johto', ['2F', '옥상']]]) {
+    const { win, find } = await openStore(page, region, { champion: true });
+    await find.fill('기');
+    const tags = await win.locator('.pk-shopx-floor').evaluateAll((all) => all.map((n) => ({ floor: n.textContent, left: n.getBoundingClientRect().left, wide: n.offsetWidth, cut: n.scrollWidth > n.clientWidth })));
+    for (const floor of floors) expect(tags.map((t) => t.floor), region).toContain(floor);
+    expect(new Set(tags.map((t) => t.wide)).size, region).toBe(1);
+    expect(tags.some((t) => t.cut), region).toBe(false);
+    await shot(page, `tags-${region}`);
+  }
+});
+
 test('장막백화점: 포핀을 찾으면 지하 1층 포핀 매장으로 간다', async ({ page }) => {
   const { errors, win, find, on, floor } = await openStore(page, 'sinnoh');
   await find.fill('포핀');

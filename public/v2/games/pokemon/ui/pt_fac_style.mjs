@@ -126,7 +126,7 @@ ${X} { --shop-list: min(42dvh, 296px, max(132px, calc(88dvh - 402px))); }
 /* A floor with counters or a note of its own above the list: the list gives that room too. */
 @media (max-height: 699px) {
   ${X} .pk-fac-content .pk-fx-note + .pk-shopx { --shop-less: 10px; }
-  ${X} .pk-fac-floor > .pk-pt-tabs ~ .pk-shopx { --shop-less: 25px; }
+  ${X} .pk-fac-floor > .pk-pt-tabs ~ * { --shop-less: 25px; }
   ${X} .pk-fac-floor > .pk-pt-tabs + .pk-fx-note + .pk-shopx { --shop-less: 44px; }
 }
 @media (max-width: 520px) and (max-height: 800px) { ${G} .pk-modal.pk-fx { max-height: calc(100dvh - 16px); } }
@@ -169,14 +169,34 @@ ${X} .pk-fac-content:has(> .pk-fx-find) > :not(.pk-fac-floors, .pk-fx-find) { fl
 ${X} .pk-fac-content > .pk-fac-floors { flex: none; }
 ${X} .pk-fx-find { position: sticky; top: -8px; z-index: 2; flex: 1 1 180px; min-width: 0; margin: -4px 0; padding: 4px 0; background: #414152; }
 ${X} .pk-fx-find > .pk-input { width: 100%; }
-${X} .pk-shopx-floor { flex: none; padding: 2px 5px; border: 1px solid #5a5a6b; background: #e4ecf0; color: #283038; font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+${X} .pk-shopx-floor { flex: none; box-sizing: border-box; min-width: 34px; padding: 2px 4px; text-align: center; border: 1px solid #5a5a6b; background: #e4ecf0; color: #283038; font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
 ${X} .pk-fx-found > .pk-shopx-list { height: var(--shop-list); }
 ${X} .pk-fx-found > .pk-shopx-detail:empty { display: grid; visibility: hidden; }
 
 /* Search and filters above a list of TMs */
 ${X} .pk-tm-pocket { gap: 8px; }
 ${X} .pk-tm-tools { ${FRAME} gap: 4px; padding: 8px; }
-${X} .pk-tm-list { display: block; max-height: min(24dvh, 168px); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #737b94 #deeeee; }
+${X} .pk-tm-list { display: block; max-height: var(--tm-list, min(24dvh, 168px)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #737b94 #deeeee; }
+
+/* The counter of a store: search and filters in one line, on a phone in two, and a list that leaves \`산다\` in sight. What it says of the price stands in every row. */
+${X} .pk-shopx .pk-tm-tools .pk-dev-check, ${X} .pk-shopx :is(.pk-tm-list, .pk-tm-tools) { margin: 0; }
+@container pk-modal (min-width: 600px) {
+  ${X} .pk-shopx .pk-tm-tools { display: flex; align-items: center; gap: 8px; padding-block: 4px; }
+  ${X} .pk-shopx .pk-tm-tools > .pk-dev-filter { flex: 1 1 auto; }
+  ${X} .pk-shopx .pk-tm-tools > .pk-row-between { flex: none; flex-wrap: nowrap; }
+  ${X} .pk-shopx .pk-tm-list { --tm-list: min(24dvh, 168px, max(88px, calc(88dvh - 436px))); }
+  @media (max-height: 699px) { ${X} .pk-fx-note:has(+ .pk-shopx > .pk-tm-pocket) { display: none; } }
+}
+@container pk-modal (max-width: 520px) {
+  ${X} .pk-shopx .pk-tm-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; padding: 6px 6px 2px; }
+  ${X} .pk-shopx .pk-tm-tools > :is(.pk-dev-filter, .pk-row-between) { display: contents; }
+  ${X} .pk-shopx .pk-tm-tools .pk-input { flex: 0 0 76px; min-width: 0; padding: 4px; font-size: 13px; }
+  ${X} .pk-shopx .pk-tm-tools .pk-input:first-child { flex: 1 1 calc(100% - 168px); }
+  ${X} .pk-shopx .pk-tm-tools .pk-dev-check { flex: 1 1 auto; }
+  ${X} .pk-shopx .pk-tm-list { --tm-list: min(24dvh, 168px, max(92px, calc(88dvh - 575px))); }
+  @media (max-height: 800px) { ${X} .pk-shopx .pk-tm-list { --tm-list: min(24dvh, 168px, max(92px, calc(100dvh - 645px))); } }
+  @media (max-height: 879px) { ${X} .pk-fx-note:has(+ .pk-shopx > .pk-tm-pocket) { display: none; } }
+}
 
 /* --------------------- Choosing one of the party ---------------------- */
 ${X} .pk-fx-party { min-width: 0; }
@@ -253,6 +273,9 @@ ${X} .pk-fx-wide { width: 100%; }
   ${X} .pk-fx-top:has(+ .pk-fac-content > .pk-fx-find) { margin-bottom: -6px; }
   ${X} .pk-fx-top:has(+ .pk-fac-content > .pk-fx-find) > .pk-fx-npc { margin-top: -8px; } /* up to the title bar, never over it */
   ${X} .pk-fx-top:has(+ .pk-fac-content > .pk-fx-find) > .pk-fx-wallet { position: relative; z-index: 3; align-items: center; height: 40px; }
+  /* One row of floors, however many there are: as wide as the window. */
+  ${X} .pk-fac-floors, ${X} .pk-fac-content > .pk-fac-floors { flex: 0 0 100%; align-self: stretch; }
+  ${X} .pk-fac-floors > .pk-pt-tab { flex: 1 1 0; min-width: 0; padding: 0; }
   ${X} .pk-fac-content > .pk-fx-find { order: -1; flex: 0 0 calc(100% - 118px); margin: -48px 0 -4px; }
   ${X} .pk-fac-content > .pk-fx-find::before { content: ""; position: absolute; z-index: -1; inset: 0 -118px 0 0; background: inherit; }
   ${X} .pk-fx-moves { grid-template-columns: minmax(0, 1fr); }
@@ -271,8 +294,6 @@ ${X} .pk-fx-wide { width: 100%; }
 @container pk-modal (max-width: 340px) {
   ${X} .pk-fx-hint { right: 7px; bottom: 5px; left: 44px; font-size: 12px; line-height: 1.1; letter-spacing: -0.4px; }
   ${X} :is(.pk-pt-tab, .pk-tab) { padding: 0 8px; font-size: 13px; }
-  ${X} .pk-fac-floors, ${X} .pk-fac-content > .pk-fac-floors { flex: 0 0 100%; align-self: stretch; }
-  ${X} .pk-fac-floors > .pk-pt-tab { flex: 1 1 0; min-width: 0; padding: 0; }
   /* As wide as the slots of the party screen. */
   ${X} > .pk-modal-body .pk-fx-party { margin-inline: -8px; }
   ${X} .pk-shopx-row { gap: 6px; padding: 2px 6px; }
