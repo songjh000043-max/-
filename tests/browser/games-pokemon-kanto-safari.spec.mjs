@@ -158,6 +158,9 @@ test('볼 던지기: 두 번 돌려도, 새로고침한 뒤에도 결과가 같�
     const res = safari.stepSafariBattle(db, rs, battle, { type: 'ball' });
     expect([res.outcome, res.turnCost, rs.safari.balls, rs.party.length]).toEqual([outcome, 1, 29, outcome === 'caught' ? 3 : 2]);
     expect(tries[0].slice(0, 4)).toEqual([outcome, 1, 29, outcome === 'caught' ? 3 : 2]);
+    // The picture that flies is the Nest Ball's; the ball that is kept is the Safari Ball.
+    expect(new Set(res.events.filter((e) => e.ballSlug).map((e) => e.ballSlug))).toEqual(new Set(['nest-ball']));
+    expect(reload(rs).party.map((m) => m.ball)).toEqual(outcome === 'caught' ? [undefined, undefined, 'safari-ball'] : [undefined, undefined]);
   }
 });
 

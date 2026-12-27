@@ -402,7 +402,7 @@ export function stepSafariBattle(db, rs, battle, action, { rng: chance = Math.ra
     // The Nest Ball is the closest sprite to the green Safari Ball.
     say({ type: 'ball', side: 'enemy', ballSlug: 'nest-ball', shakes, caught, text: '사파리볼을 던졌다!' });
     if (caught) {
-      const caughtMon = JSON.parse(JSON.stringify(mon));
+      const caughtMon = { ...JSON.parse(JSON.stringify(mon)), ball: 'safari-ball' };
       const storedIn = storeCaughtMon(rs, caughtMon);
       catchMon(db, rs, caughtMon);
       rs.safari.caughtKeys.push(caughtMon.key);

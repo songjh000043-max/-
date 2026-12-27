@@ -149,7 +149,7 @@ test('배틀: 파티와 가방은 그대로 두고, 잡은 포켓몬은 따로 �
   afterContestBattle(rs);
   catchOne(rs);
   const first = contestOf(rs).run.caught;
-  expect(first.metLocation).toBe('자연공원');
+  expect([first.metLocation, first.ball]).toEqual(['자연공원', 'sport-ball']);
   expect([rs.party.length, rs.bag]).toEqual([2, { potion: 2, 'poke-ball': 3 }]);
   expect(rs.pokedexCaught).toContain(first.key);
   catchOne(rs);
@@ -158,6 +158,7 @@ test('배틀: 파티와 가방은 그대로 두고, 잡은 포켓몬은 따로 �
   // Closed and opened again: both are still there.
   const back = normalizeRegionState(JSON.parse(JSON.stringify(rs)), 'johto');
   expect([contestOf(back).run.caught.uid, contestOf(back).run.fresh.uid]).toEqual([first.uid, fresh.uid]);
+  expect([contestOf(back).run.caught.ball, contestOf(back).run.fresh.ball]).toEqual(['sport-ball', 'sport-ball']);
   chooseCaught(rs, false);
   expect(contestOf(rs).run.caught.uid).toBe(first.uid);
   catchOne(rs);
@@ -168,6 +169,7 @@ test('배틀: 파티와 가방은 그대로 두고, 잡은 포켓몬은 따로 �
   rs.party.reverse();
   settleContest(db, cfg, rs);
   expect([rs.party[0].uid, rs.party.at(-1).uid, rs.party.length]).toEqual([lead, second.uid, 3]);
+  expect(normalizeRegionState(JSON.parse(JSON.stringify(rs)), 'johto').party.map((m) => m.ball)).toEqual([undefined, undefined, 'sport-ball']);
 });
 
 test('참가 중인 포켓몬은 심사 전까지 PC·전국 PC·놓아주기로 떠나지 못하고, 다른 포켓몬은 그대로 된다', () => {

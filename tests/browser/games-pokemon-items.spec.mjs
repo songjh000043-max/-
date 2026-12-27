@@ -1,9 +1,12 @@
 /** 도구·상점·도감·학습장치: 개수 입력, 학습장치 경험치, 순백떡, 못 만난 종 찾기, 도구 도감, 상호교류광장. */
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
-import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
-import { createMon, evTotal, expShareOn, grantExpToParty } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import {
+  createEmptyRegionState, createEmptySave, depositToCrossRegionBank, depositToPC, normalizeRegionState, normalizeSave, withdrawFromCrossRegionBank,
+} from '../../public/v2/games/pokemon/engine/state.mjs';
+import { applyLevelUpStatsAndMoves, createMon, evTotal, expShareOn, gainFriendship, grantExpToParty } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
+import { collectDaycareEgg, tickDaycareProgress } from '../../public/v2/games/pokemon/engine/daycare.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { buyMachine, machineCatalog, teachMachine } from '../../public/v2/games/pokemon/engine/machines.mjs';
 import { allDexItems, deptStock, itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
@@ -106,6 +109,92 @@ test('영양제: 노력치와 함께 친밀도가 5·3·2 오르고, 못 쓰면 
   expect(give('protein', 70, full)).toEqual({ ok: false, up: 0, left: 1, evs: 252 });
   // An Egg takes none, like every other item for a Pokémon.
   for (const slug of vitamins) expect(give(slug, 70, { isEgg: true }), slug).toEqual({ ok: false, up: 0, left: 1, evs: 0 });
+});
+
+test('럭셔리볼: 친밀도가 오를 때마다 1이 더해지고, 평온의방울의 1.5배는 그다음이다', () => {
+  const up = (n, extra, from = 70) => gainFriendship(Object.assign(createMon(db, '399', 20), { happiness: from }, extra), n);
+  const bell = { heldItem: 'soothe-bell' };
+  const luxury = { ball: 'luxury-ball' };
+  for (const [n, ...want] of [[1, 1, 1, 2, 3], [2, 2, 3, 3, 4], [3, 3, 4, 4, 6], [5, 5, 7, 6, 9], [10, 10, 15, 11, 16]]) {
+    expect([up(n, {}), up(n, bell), up(n, luxury), up(n, { ...luxury, ...bell })], `+${n}`).toEqual(want);
+    expect(up(n, { ball: 'ultra-ball' })).toBe(n);
+  }
+  expect([up(5, luxury, 254), up(5, luxury, 255), up(0, luxury), up(0, { ...luxury, ...bell })]).toEqual([1, 0, 0, 0]);
+  // Three levels at once are three times closer, not once.
+  const levels = (extra) => {
+    const mon = Object.assign(createMon(db, '399', 20), { happiness: 70 }, extra);
+    applyLevelUpStatsAndMoves(db, mon, 20, 23);
+    return mon.happiness - 70;
+  };
+  expect([levels({}), levels(bell), levels(luxury), levels({ ...luxury, ...bell })]).toEqual([6, 9, 9, 12]);
+  // Through an item of the bag: a vitamin gives 5.
+  const rs = start({ party: [Object.assign(createMon(db, '399', 20), { happiness: 70 }, luxury)], bag: { protein: 1 } });
+  story.useFieldItem(db, rs, 'protein', 0);
+  expect(rs.party[0].happiness).toBe(76);
+});
+
+/** Throws `slug` at a wild Pokémon until it is caught. */
+function catchWith(slug, key = '403') {
+  const rs = start({ bag: { [slug]: 200 } });
+  for (let i = 0; i < 200; i += 1) {
+    const battle = createBattle(db, { wildMon: createMon(db, key, 3), regionState: rs });
+    const res = stepBattle(db, battle, { type: 'ball', itemSlug: slug }, rs);
+    if (res.outcome === 'caught') return { rs, mon: rs.party.at(-1) };
+    rs.party.forEach((m) => { m.hp = m.maxHp; });
+  }
+  throw new Error(`못 잡음: ${slug}`);
+}
+
+test('잡은 볼: 던진 볼이 포켓몬에 남고, 럭셔리볼이라고 잡자마자 더 친하지는 않다', () => {
+  const base = db.pokedex.species['403'].baseHappiness;
+  for (const [slug, happiness] of [['poke-ball', base], ['luxury-ball', base], ['master-ball', base], ['friend-ball', 150]]) {
+    const { rs, mon } = catchWith(slug);
+    expect([rs.party.length, mon.ball, mon.happiness], slug).toEqual([2, slug, happiness]);
+    expect('ball' in rs.party[0]).toBe(false); // the one that fought
+  }
+});
+
+test('잡은 볼의 저장: 모르면 칸을 만들지 않고, PC와 전국 PC를 오가도 남는다', () => {
+  const wrap = (rs) => Object.assign(createEmptySave(), { regions: { sinnoh: rs } });
+  const mons = ['399', '403', '396', '401'].map((key) => createMon(db, key, 10));
+  const [old, luxury, broken, number] = mons;
+  luxury.ball = 'luxury-ball';
+  broken.ball = '<b>';
+  number.ball = 7;
+  const again = (save) => normalizeSave(JSON.parse(JSON.stringify(save)));
+  const save = again(wrap(start({ party: mons })));
+  const { party } = save.regions.sinnoh;
+  expect(party.map((m) => m.uid)).toEqual(mons.map((m) => m.uid));
+  expect(party.map((m) => ('ball' in m ? m.ball : null))).toEqual([null, 'luxury-ball', null, null]);
+  // A save from before the field reads the same as ever: nothing new for the cloud to find.
+  expect('ball' in old).toBe(false);
+  expect(again(save).regions.sinnoh.party).toEqual(party);
+  // Box, bank, and back.
+  expect(depositToPC(save.regions.sinnoh, 1).ok).toBe(true);
+  expect(again(save).regions.sinnoh.boxes.flat().find(Boolean).ball).toBe('luxury-ball');
+  const bank = again(wrap(start({ party: [createMon(db, '399', 20), { ...luxury }], championCleared: true })));
+  expect(depositToCrossRegionBank(bank, 'sinnoh', 'party', 0, 1).ok).toBe(true);
+  const kept = again(bank);
+  expect(kept.crossRegionBank.map((m) => m.ball)).toEqual(['luxury-ball']);
+  expect(withdrawFromCrossRegionBank(kept, 'sinnoh', 0).ok).toBe(true);
+  expect(kept.regions.sinnoh.party.at(-1).ball).toBe('luxury-ball');
+});
+
+test('알의 볼: 종을 정하는 부모의 볼을 물려받고, 마스터볼은 물려주지 않는다', () => {
+  const hatch = (mother, father) => {
+    const parent = (key, gender, ball) => ({ mon: Object.assign(createMon(db, key, 20), { gender }, ball && { ball }), depositLevel: 20 });
+    const rs = start();
+    rs.daycare = { ...rs.daycare, slots: [parent('399', 'f', mother), parent('399', 'm', father)], egg: { speciesKey: '399' } };
+    const { egg } = collectDaycareEgg(db, rs);
+    egg.eggStepsLeft = 1;
+    tickDaycareProgress(db, rs, null, 1);
+    const child = rs.party.find((m) => m.uid === egg.uid);
+    expect(child.isEgg).toBeFalsy();
+    return ['ball' in egg ? egg.ball : null, 'ball' in child ? child.ball : null];
+  };
+  expect(hatch('luxury-ball', 'net-ball')).toEqual(['luxury-ball', 'luxury-ball']);
+  expect(hatch('master-ball', 'net-ball')).toEqual([null, null]);
+  expect(hatch(undefined, 'net-ball')).toEqual([null, null]);
 });
 
 test('기술머신 여러 개 사기와 비밀의힘 가르치기', () => {
