@@ -1003,6 +1003,25 @@ test('press-and-drag selects across home library tiles and the trash list',async
  await expect(page.locator('.decktile input[data-select]:checked')).toHaveCount(3);await expect(page.locator('.selectionbar strong')).toHaveText('3개 선택');
  await page.locator('[data-action="bulk-delete"]').click();await page.locator('#modalOK').click();await page.locator('[data-nav="trash"]').click();
 });
+test('선택: a pick changes only its row; sliding scrolls by itself both ways, takes folders and decks together and gives back what it passed too far (2026-12-27)',async({page})=>{
+ await page.setViewportSize({width:1280,height:720});await open(page);
+ const lib={schema:2,folders:[0,1].map(i=>({id:'f'+i,name:'묶음 '+i,parentId:null,color:'none'})),decks:Array.from({length:40},(_,i)=>({id:'k'+i,name:'덱 '+i,folderId:null,color:'none',description:''})),cards:[],ratings:{},events:[],trash:[],media:{},settings:{layout:'list'}};
+ await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(lib))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();await navTo(page,'home');
+ await expect(page.locator('.decktile')).toHaveCount(40);await page.locator('#main .select-toggle').click();const box=page.locator('#main input[data-select]'),count=page.locator('.selectionbar strong'),on=page.locator('#main input[data-select]:checked');await expect(box).toHaveCount(42);await page.waitForTimeout(400);
+ // the page is not drawn again: the rows are the same nodes, nothing changes size, and the colour glides
+ const same=await page.evaluate(async()=>{const row=document.querySelector('.foldertile'),w=row.getBoundingClientRect().width;row.querySelector('input').click();await new Promise(r=>requestAnimationFrame(r));const moving=row.getAnimations().map(a=>a.transitionProperty);let small=0;for(let i=0;i<12;i++){await new Promise(r=>requestAnimationFrame(r));if(Math.abs(row.getBoundingClientRect().width-w)>.2)small++}return{kept:row.isConnected,small,moving}});
+ expect(same.kept).toBe(true);expect(same.small).toBe(0);expect(same.moving).toContain('background-color');await expect(count).toHaveText('1개 선택');
+ await box.nth(0).click();await expect(count).toHaveText('0개 선택');await expect(page.locator('.selectionbar [data-action="bulk-delete"]')).toBeDisabled();
+ // down past the end of the screen, from a folder on into the decks
+ const mid=async i=>{const b=await box.nth(i).boundingBox();return[b.x+b.width/2,b.y+b.height/2]},[x,y]=await mid(1);await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,400,{steps:4});await page.mouse.move(x,712,{steps:4});
+ await expect.poll(()=>page.evaluate(()=>scrollY+innerHeight>=document.documentElement.scrollHeight-2),{timeout:8000}).toBe(true);await expect(count).toHaveText('41개 선택'); // counted while still sliding
+ // back up: the rows passed too far are given back, and it scrolls up although the title and the bar cover the top
+ await page.mouse.move(x,300,{steps:4});await page.mouse.move(x,90,{steps:4});await expect.poll(()=>page.evaluate(()=>scrollY),{timeout:8000}).toBeLessThan(3);await expect.poll(()=>on.count()).toBeLessThan(4);await page.mouse.up();
+ // letting go is not a press; a row pressed with the mouse slides as well
+ const n=await on.count();await page.waitForTimeout(450);await expect(on).toHaveCount(n);await page.locator('[data-action="select-all"]').click();await expect(count).toHaveText('42개 선택');await page.locator('[data-action="select-all"]').click();await expect(count).toHaveText('0개 선택');
+ const a=await page.locator('.decktile h3').nth(0).boundingBox(),b=await page.locator('.decktile h3').nth(2).boundingBox();await page.mouse.move(a.x+8,a.y+8);await page.mouse.down();await page.mouse.move(b.x+8,b.y+8,{steps:6});await page.mouse.up();await expect(count).toHaveText('3개 선택');expect(await page.evaluate(()=>getSelection().toString())).toBe('');
+ await page.locator('.selectionbar [data-action="select-mode"]').click();await expect(box).toHaveCount(0);await expect(page.locator('.tick-leaving,.edge-leaving,.bar-leaving')).toHaveCount(0);
+});
 test('drag from a checked card unchecks the cards passed over, also when starting on the row',async({page})=>{
  await page.setViewportSize({width:1280,height:900});await open(page);await make(page,'deck','Unselect drag');for(let i=1;i<=5;i++)await addBasic(page,'U'+i,'A');
  await page.locator('[data-action="select-mode"]').first().click();await page.waitForTimeout(400);await page.locator('[data-action="select-all"]').first().click();
@@ -1461,7 +1480,7 @@ test('a finished deck: an exam left in the middle is resumed where it was, start
 });
 test('phone selection bar takes the tool row\'s place: names under the icons, 전체 선택 and ✕ on the first line (2026-12-23)',async({page})=>{
  await page.setViewportSize({width:390,height:844});await open(page);await make(page,'deck','Phone sel');await addBasic(page,'Q','A');await finishDeck(page);await navTo(page,'home');
- await page.locator('#main .select-toggle').click();const bar=page.locator('.selectionbar');await expect(bar).toBeVisible();await expect(page.locator('.library-toolbar')).toBeHidden();
+ await page.locator('#main .select-toggle').click();const bar=page.locator('.selectionbar');await expect(bar).toBeVisible();await expect(page.locator('.sticky-tools>.library-toolbar')).toBeHidden();
  await expect.poll(()=>bar.evaluate(e=>{const b=e.getBoundingClientRect(),r=[...e.querySelectorAll('.sel-ib')].map(x=>x.getBoundingClientRect()),head=r.filter(x=>x.height<40),rest=r.filter(x=>x.height>=48);return head.length===2&&rest.length===9&&new Set(rest.map(x=>Math.round(x.y))).size===1&&r.every(x=>x.width>=36&&x.left>=b.left&&x.right<=b.right)})).toBe(true);
  await bar.locator('[data-action="select-all"]').click();await expect(bar.locator('strong')).toHaveText('1개 선택');await bar.locator('[data-action="select-mode"]').click();await expect(bar).toHaveCount(0);await expect(page.locator('.library-toolbar')).toBeVisible();
 });
