@@ -1,4 +1,4 @@
-/** 자잘한 편의: 가이드 접기, 도로 타운맵, 기술 떠올리기, 성격 민트, 최근에 쓴 도구. */
+/** 자잘한 편의: 가이드 스위치(크기는 그대로, 자리만), 도로 타운맵, 기술 떠올리기, 성격 민트, 최근에 쓴 도구. */
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
@@ -62,15 +62,15 @@ test('기술 떠올리기: 하트비늘 한 개가 들고, 없거나 배틀 중�
   expect(story.remindMove(db, rs, at, next.slug, 0).reason).toContain('배틀이 끝난 뒤');
 });
 
-async function open(page, patch) {
+async function open(page, patch, points = 50) {
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
-  await page.evaluate(async (over) => {
+  await page.evaluate(async ([over, balance]) => {
     window.__pkFastAnim = true;
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
     const { mount } = await import('/v2/games/pokemon/main.mjs');
     await mount(document.querySelector('.game-host'), {
-      store: { key: 'dc-game:pokemon:handy-test', set() {} }, points: { balance: () => 50, spend: () => true },
+      store: { key: 'dc-game:pokemon:handy-test', set() {} }, points: { balance: () => balance, spend: () => true },
     });
     const { createMon: make } = await import('/v2/games/pokemon/engine/pokemon.mjs');
     const debug = window.__pkDebug;
@@ -84,7 +84,31 @@ async function open(page, patch) {
       party: [make(debug.getDb(), '445', 60, { shiny: false, nature: 'modest' }), make(debug.getDb(), '398', 50, { shiny: false })], ...over,
     });
     await debug.setState(save);
-  }, patch);
+  }, [patch, points]);
+}
+/** Where everything of the game stands, and whether the page scrolls. */
+const layout = (page) => page.evaluate(async () => {
+  for (let i = 0; i < 4; i += 1) await new Promise((r) => requestAnimationFrame(r));
+  const box = (s) => {
+    const r = document.querySelector(s).getBoundingClientRect();
+    return Object.fromEntries(['x', 'y', 'width', 'height'].map((k) => [k, Math.round(r[k] * 100) / 100]));
+  };
+  const doc = document.documentElement;
+  return {
+    header: box('.pk-header'), menu: box('.pk-quick-menu'), guide: box('.pk-journey'), stage: box('.pk-stage'), controls: box('.pk-controls-slot'),
+    col: document.querySelector('.pk-root').style.getPropertyValue('--pk-col'),
+    classes: [...document.querySelector('.pk-root').classList].filter((c) => /^is-(low|pocket|roomy)/.test(c)),
+    gap: parseFloat(getComputedStyle(document.querySelector('.pk-root')).rowGap),
+    scrolls: [doc.scrollHeight - innerHeight > 1, doc.scrollWidth > innerWidth],
+  };
+});
+/** On against off: the same sizes, header and menu where they were, the picture and the buttons lower by the line and its gap. */
+function expectOnlyMoved(on, off, at) {
+  for (const k of ['header', 'menu', 'col', 'classes', 'scrolls']) expect(on[k], `${at}: ${k}`).toEqual(off[k]);
+  for (const k of ['stage', 'controls']) {
+    expect([on[k].x, on[k].width, on[k].height], `${at}: ${k}`).toEqual([off[k].x, off[k].width, off[k].height]);
+    expect(on[k].y - off[k].y, `${at}: ${k}`).toBeCloseTo(on.guide.height + on.gap, 0);
+  }
 }
 const region = (page) => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
 const shot = async (page, name) => {
@@ -134,27 +158,25 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     await expect(page.locator('.pk-town-player')).toBeVisible();
     await expect(page.locator('[data-pk-action="wild"]')).toBeEnabled();
     await shot(page, `road-map-${label}`);
-    // Guide: off until it is wanted; on and off with the same switch, right above the game.
-    const guide = page.locator('.pk-journey');
-    const arrow = page.locator('[data-pk-guide-toggle]');
-    const top = () => page.locator('.pk-stage').evaluate((n) => n.getBoundingClientRect().top);
-    const shut0 = await top();
-    await expect(guide.locator('.pk-journey-goal')).toBeHidden();
-    await arrow.click();
-    await expect(arrow).toHaveAttribute('aria-checked', 'true');
-    await expect(guide.locator('.pk-journey-goal')).toBeVisible();
-    const open0 = await top();
-    await arrow.click();
-    await expect(guide.locator('.pk-journey-goal')).toBeHidden();
-    await expect(arrow).toHaveAttribute('aria-checked', 'false');
-    expect(await top()).toBe(shut0);
-    // Only a small tab is left, and the game moves up into the room of the line.
-    await expect(arrow).toHaveText('가이드');
-    expect(await arrow.evaluate((n) => [n.offsetHeight <= 20, n.offsetWidth < 90])).toEqual([true, true]);
-    expect(open0 - await top()).toBeGreaterThan(13);
+    // Guide: off until it is wanted; its switch stands beside `스피드`. On, the line comes in between and no size changes.
+    const goal = page.locator('.pk-journey-goal');
+    const guideSwitch = page.locator('[data-pk-switch="guide"]');
+    await expect(goal).toBeHidden();
+    const off = await layout(page);
     await shot(page, `guide-off-${label}`);
-    await arrow.click();
-    await expect(guide.locator('.pk-journey-goal')).toBeVisible();
+    await page.locator('.pk-town-map').evaluate((n) => { n.dataset.same = '1'; }); // the picture is not drawn again
+    await guideSwitch.click();
+    await expect(guideSwitch).toBeChecked();
+    await expect(goal).toBeVisible();
+    expectOnlyMoved(await layout(page), off, label);
+    await expect(page.locator('.pk-town-map')).toHaveAttribute('data-same', '1');
+    await shot(page, `guide-on-${label}`);
+    await guideSwitch.click();
+    await expect(guideSwitch).not.toBeChecked();
+    await expect(goal).toBeHidden();
+    expect(await layout(page)).toEqual(off);
+    await guideSwitch.click();
+    await expect(goal).toBeVisible();
     // Bag: the last used item again, without looking for it.
     await page.locator('[data-menu="bag"]').click();
     const bag = page.locator('[data-pk-modal="bag"]');
@@ -237,38 +259,108 @@ test('장막 백화점 지하 1층에서 민트 21종을 모두 판다', async (
   await shot(page, 'dept-mint');
 });
 
-test('가이드 접기: 글이 위로 말려 올라가며 닫히고, 도중에 다시 눌러도 제자리로 펴진다', async ({ page }) => {
+test('가이드 움직임: 그림은 크기 그대로 미끄러지고, 안내 줄은 메뉴 위로 나오지 않으며, 도중에 다시 눌러도 제자리로 온다', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 640 });
   await open(page, { stageId: 'ch02_route_203' });
   const guide = page.locator('.pk-journey');
-  const arrow = page.locator('[data-pk-guide-toggle]');
-  await arrow.click();
-  await expect(guide).not.toHaveClass(/is-folding|is-off/);
-  await page.evaluate(() => { window.__pkFastAnim = false; });
-  const height = () => guide.evaluate((n) => n.offsetHeight);
-  const full = await height();
-  // Held still at the start and in the middle: the words are still there, and go up only, however few they are.
-  const mid = await page.evaluate(() => {
-    const line = document.querySelector('.pk-journey');
-    const words = document.querySelector('.pk-journey-goal');
-    words.textContent = '한 줄';
-    const before = words.getBoundingClientRect().top;
-    document.querySelector('[data-pk-guide-toggle]').click();
-    const [run] = line.getAnimations();
-    run.pause();
-    const upAt = (ms) => { run.currentTime = ms; return before - words.getBoundingClientRect().top; };
-    return { start: upAt(0), up: upAt(85), height: line.offsetHeight, shown: words.offsetHeight > 0 };
+  const guideSwitch = page.locator('[data-pk-switch="guide"]');
+  const off = await layout(page);
+  await guideSwitch.click();
+  const on = await layout(page);
+  await guideSwitch.click();
+  expect(await layout(page)).toEqual(off);
+  await page.evaluate(() => {
+    window.__pkFastAnim = false;
+    const q = (s) => document.querySelector(s);
+    const movers = () => ['.pk-journey', '.pk-view-row', '.pk-controls-area'].flatMap((s) => q(s).getAnimations());
+    const look = () => {
+      const [stage, card, slot, line] = ['.pk-stage', '.pk-viewport-card', '.pk-controls-slot', '.pk-journey'].map((s) => q(s).getBoundingClientRect());
+      const cut = parseFloat(getComputedStyle(q('.pk-journey')).clipPath.match(/inset\(([\d.]+)px/)?.[1] || 0);
+      return { y: stage.top, size: [stage.width, stage.height, slot.height].map((v) => Math.round(v * 10) / 10), line: line.top + cut, tall: line.height, gap: card.top - line.bottom,
+        under: slot.top - card.bottom, menu: Math.max(...[...document.querySelectorAll('.pk-quick-btn')].map((b) => b.getBoundingClientRect().bottom)) };
+    };
+    /** Presses the switch and holds everything still at these moments. */
+    window.__slide = (times) => {
+      const before = look();
+      q('[data-pk-switch="guide"]').click();
+      const runs = movers();
+      runs.forEach((run) => run.pause());
+      return { n: runs.length, before, seen: times.map((ms) => { runs.forEach((run) => { run.currentTime = ms; }); return look(); }) };
+    };
+    window.__go = () => movers().forEach((run) => run.play());
   });
-  expect(Math.abs(mid.start)).toBeLessThan(1);
-  expect(mid.shown).toBe(true);
-  expect(mid.height).toBeLessThan(full);
-  expect(mid.up).toBeGreaterThan(3);
-  await arrow.click(); // changed their mind
-  await expect(guide).not.toHaveClass(/is-folding|is-off/);
-  await expect.poll(height).toBe(full);
-  await expect(guide.locator('.pk-journey-goal')).toBeVisible();
-  await arrow.click();
-  await expect(guide).not.toHaveClass(/is-folding/);
-  await expect(guide).toHaveClass(/is-off/);
-  await expect(guide.locator('.pk-journey-goal')).toBeHidden();
+  const check = ({ n, before, seen }, at) => {
+    expect(n, at).toBe(3);
+    expect(Math.abs(seen[0].y - before.y), `${at}: it starts where it was seen`).toBeLessThan(1);
+    for (const now of seen) {
+      expect(now.size, at).toEqual(before.size);
+      expect(now.tall, at).toBeCloseTo(before.tall, 1);
+      expect(now.line, `${at}: never over the menu`).toBeGreaterThanOrEqual(now.menu);
+      expect(Math.abs(now.gap - on.gap), `${at}: on the edge of the picture`).toBeLessThan(1);
+      expect(Math.abs(now.under - before.under), `${at}: the buttons come along`).toBeLessThan(1);
+    }
+  };
+  const down = await page.evaluate(() => window.__slide([0, 30, 80, 150]));
+  check(down, '켜기');
+  expect(down.seen.at(-1).y).toBeGreaterThan(down.seen[1].y);
+  // Changed their mind half-way, and once more: from where it is seen, never a jump.
+  check(await page.evaluate(() => window.__slide([0, 20, 60])), '도중에 끄기');
+  check(await page.evaluate(() => window.__slide([0, 20, 60])), '도중에 다시 켜기');
+  await page.evaluate(() => window.__go());
+  const still = async (want) => {
+    await expect(guide).not.toHaveClass(/is-folding/);
+    expect(await layout(page)).toEqual(want);
+    expect(await page.evaluate(() => ['.pk-journey', '.pk-view-row', '.pk-controls-area'].map((s) => document.querySelector(s).getAttribute('style') || ''))).toEqual(['', '', '']);
+  };
+  await still(on);
+  check(await page.evaluate(() => window.__slide([0, 40, 100])), '끄기');
+  await page.evaluate(() => window.__go());
+  await still(off);
+  await expect(page.locator('.pk-journey-goal')).toBeHidden();
+});
+
+test('가이드를 켜도 꺼도 어느 창에서나 그림 크기와 머리줄이 같고, 스위치는 스피드 바로 옆에 있다', async ({ page }) => {
+  const guideSwitch = page.locator('[data-pk-switch="guide"]');
+  for (const stageId of ['ch02_route_203', 'ch04_galactic_eterna']) {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, { stageId });
+    for (const [width, height] of [[320, 640], [390, 664], [390, 844], [820, 600], [1280, 640], [1440, 790]]) {
+      const at = `${stageId} ${width}×${height}`;
+      await page.setViewportSize({ width, height });
+      const off = await layout(page);
+      const [speed, guide] = await page.evaluate(() => ['speed', 'guide'].map((id) => {
+        const r = document.querySelector(`[data-pk-switch="${id}"]`).closest('label').getBoundingClientRect();
+        return { top: r.top, left: r.left, right: r.right, height: r.height };
+      }));
+      expect([guide.top, guide.height], at).toEqual([speed.top, speed.height]);
+      expect(Math.abs(guide.left - speed.right), at).toBeLessThan(1);
+      expect(off.scrolls, at).toEqual([false, false]);
+      await guideSwitch.click();
+      const on = await layout(page);
+      expectOnlyMoved(on, off, at);
+      await shot(page, `guide-${stageId}-${width}x${height}`);
+      await guideSwitch.click();
+      expect(await layout(page), at).toEqual(off);
+    }
+  }
+});
+
+test('441~600px 칸: 배지·돈·이로치·포인트가 모두 있어도 머리줄은 한 줄이다', async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 900 });
+  await open(page, { stageId: 'ch02_route_203', shinyBoost: { left: 5 } }, 12345);
+  const edge = await page.evaluate(() => innerWidth - document.querySelector('.game-host').clientWidth);
+  for (const col of [444, 470, 500, 540, 580, 600]) {
+    await page.setViewportSize({ width: col + edge, height: 900 });
+    await layout(page);
+    const row = await page.evaluate(() => {
+      const header = document.querySelector('.pk-header');
+      const mid = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return r.width ? Math.round(r.top + r.height / 2) : null; };
+      const place = document.querySelector('.pk-location');
+      return { mids: ['.pk-location', '.pk-boost-pill', '.pk-badge-pill', '.pk-money-pill', '.pk-points-pill', '.pk-header-toggles'].map(mid), over: header.scrollWidth - header.clientWidth, cut: place.scrollWidth - place.clientWidth };
+    });
+    expect(row.mids, `${col}`).not.toContain(null);
+    expect(Math.max(...row.mids) - Math.min(...row.mids), `${col}: ${row.mids}`).toBeLessThanOrEqual(1);
+    expect([row.over, row.cut], `${col}`).toEqual([0, 0]);
+    await shot(page, `header-${col}`);
+  }
 });

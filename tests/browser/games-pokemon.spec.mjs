@@ -3313,7 +3313,7 @@ test('Pokémon gym visits, saved trainer wins, story log and guide settings', as
   await setup(first);
   await expect(gym).toBeEnabled();
   await expect(guide.locator('.pk-journey-goal')).toBeHidden(); // off until it is wanted
-  await page.locator('[data-pk-guide-toggle]').click();
+  await page.locator('[data-pk-switch="guide"]').click();
   await expect(guide).toContainText('체육관');
   await page.keyboard.press('ArrowRight');
   await expect(gym).toBeVisible();
@@ -3325,9 +3325,9 @@ test('Pokémon gym visits, saved trainer wins, story log and guide settings', as
   await expect(log).not.toContainText(/\d+장/);
   await snap(page, 'guide_log.png');
   await log.locator('[data-pk-close]').click();
-  await page.locator('[data-pk-guide-toggle]').click();
+  await page.locator('[data-pk-switch="guide"]').click();
   await expect(guide.locator('.pk-journey-goal')).toBeHidden();
-  await page.locator('[data-pk-guide-toggle]').click();
+  await page.locator('[data-pk-switch="guide"]').click();
   await expect(guide.locator('.pk-journey-goal')).toBeVisible();
   await gym.click();
   await skip.click();
