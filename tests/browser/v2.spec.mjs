@@ -3404,3 +3404,11 @@ test('받다가 새로고침: the download goes on where it was, the % never goe
  const {start,answer}=await import('../../dev/harness/fake-cloud.mjs'),F=await twoDevices(browser,{rtt:120,bps:5e5,lib:{cards:2400,events:8000,long:50}});try{const ph=await F.dev('ph',{phone:true});await ph.open();await ph.p.waitForFunction(()=>parseInt(document.querySelector('.boot-pct')?.textContent)>=60);const n=ph.bytes,was=await ph.p.evaluate(()=>parseInt(document.querySelector('.boot-pct').textContent));await ph.p.reload();await ph.p.waitForSelector('.decktile',{timeout:40000});
   const p=(await ph.trail()).map(x=>parseInt(x[1])).filter(x=>x>=0);expect(ph.bytes-n).toBeLessThan(n);expect(p[0]).toBeGreaterThanOrEqual(Math.min(was-8,80));expect(p.every((x,i)=>!i||x>=p[i-1])).toBe(true);await ph.synced();
   await start(ph.p,'덱 0');await answer(ph.p);await answer(ph.p);const at=await F.card(ph);await ph.p.reload();await ph.p.waitForSelector('.active-study');expect(await F.card(ph)).toBe(at);await ph.synced();await ph.p.waitForTimeout(400);expect(await F.card(ph)).toBe(at);expect((await ph.rec()).n).toBeGreaterThanOrEqual(8002)}finally{await F.close()}});
+
+test('phone 홈: a deck row at rest has no colour of its own, so the line above it is never covered; a picked row keeps its colour (2026-12-28)',async({browser})=>{
+ const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true,isMobile:true});await open(page);
+ for(const name of ['가','나','다']){await make(page,'deck',name);await startEditor(page);await page.locator('#frontEditor').fill('문제');await page.locator('#backEditor').fill('답');await save(page);await finishDeck(page)}
+ await page.locator('[data-action="layout"][data-value="list"]').click();const bg=()=>page.locator('.deckgrid.library-list>.decktile').evaluateAll(a=>a.map(t=>getComputedStyle(t).backgroundColor));
+ await expect.poll(async()=>(await bg()).every(c=>c==='rgba(0, 0, 0, 0)')).toBe(true);
+ await page.locator('#main [data-action="select-mode"]').click();await page.locator('.deckgrid.library-list>.decktile input[data-select]').first().click();await expect.poll(async()=>(await bg()).filter(c=>c!=='rgba(0, 0, 0, 0)').length).toBe(1);await page.close();
+});
