@@ -99,6 +99,7 @@ import {
   stepBackStory,
   travelThroughGate,
   useFieldItem,
+  quickHeal,
   useFieldItems,
   usePokemonCenter,
   travelToLead,
@@ -1407,6 +1408,7 @@ async function startGame(host, api, server) {
       bagTab,
       bag: rs.bag,
       recentItem: rs.recentBattleItem,
+      lastBall: rs.lastBall,
       battleItem,
       onSay: (text) => sayInBattle(text || battlePromptText(rs.activeBattle)),
       party: viewBattle?.playerParty || rs.party,
@@ -3171,6 +3173,8 @@ async function startGame(host, api, server) {
       if (feature) rs.activeBattle = res.outcome ? null : battle;
       const invalid = Boolean(res.events?.[0]?.invalid);
       if (!invalid && uiAction.type === 'item') rs.recentBattleItem = engineAction.itemSlug;
+      // The one-tap ball of the commands. The Master Ball is never thrown by a single tap.
+      if (!invalid && uiAction.type === 'item' && engineAction.type === 'ball' && engineAction.itemSlug !== 'master-ball') rs.lastBall = engineAction.itemSlug;
       const fled = feature ? null : settleRoamerTurn(rs, battle, { invalid });
       if (fled) {
         res.events.push(fled);
@@ -3610,6 +3614,11 @@ async function startGame(host, api, server) {
             return res;
           },
           onChange: () => afterRosterChange(rs, rs.party[0]?.uid),
+          onQuickHeal: (idxs) => {
+            const res = quickHeal(db, rs, idxs);
+            if (res.ok) persist();
+            return res;
+          },
           payRename,
           payItem,
           devMode: devOn(),
