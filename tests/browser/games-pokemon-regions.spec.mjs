@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { loadMapInfo, readJson } from '../../public/v2/games/pokemon/engine/region.mjs';
-import { normalizeRegionState, normalizeSave } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { createEmptySave, disableDevMode, enableDevMode, keepDevBackup, normalizeRegionState, normalizeSave, refillDevBag, resetRegionSave } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { TEST_REGION, expectNoOverflow, openGame, patchState, playUntil, readState, routeTestRegion } from './games-kit.mjs';
 
 const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
@@ -333,11 +333,81 @@ test('준비 중인 지방: 일반 계정은 못 들어가고, 관리자는 개�
   expect(errors).toEqual([]);
 });
 
+test('개발자 모드로 다녀온 지방도 끄면 켜기 전 그대로다: 도구 999개도, 만든 포켓몬도 남지 않는다', async ({ page }) => {
+  const errors = watch(page);
+  await openGame(page, { isAdmin: true });
+  await patchState(page, richSinnoh);
+  // A Johto adventure of its own, and Sinnoh again.
+  await patchState(page, async (save) => {
+    const { normalizeRegionState } = await import('/v2/games/pokemon/engine/state.mjs');
+    save.regions.johto = normalizeRegionState({ started: true, money: 777, bag: { potion: 2 }, badges: ['zephyr'] }, 'johto');
+  });
+  const before = asLoaded(await readState(page));
+  const dev = page.locator('input[data-pk-switch="dev"]');
+  await dev.click();
+  await expect(dev).toBeChecked();
+  await openHub(page);
+  await cardOf(page, '성도지방').locator('.pk-hubx-go').click();
+  await expect.poll(() => current(page)).toBe('johto');
+  await expect.poll(async () => (await readState(page)).regions.johto.bag['master-ball']).toBe(999);
+  await dev.click();
+  await expect(dev).not.toBeChecked();
+  await expect.poll(async () => (await readState(page)).devMode === true).toBe(false);
+  const after = asLoaded(await readState(page));
+  delete after.johto.bagOrder; // written down when the bag is first shown; it names the real two items, no more
+  expect(after.johto).toEqual(before.johto);
+  expect(after.sinnoh).toEqual(before.sinnoh);
+  expect(errors).toEqual([]);
+});
+
 /* ------------------------------------------------------------------ */
 /* Shared code                                                         */
 /* ------------------------------------------------------------------ */
 
 const files = (dir) => readdirSync(new URL(dir, GAME), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(`${dir}${f.name}/`) : f.name.endsWith('.mjs') ? [`${dir}${f.name}`] : []));
+
+test('개발자 모드 중에 지방을 초기화해도 끄면 새 시작으로 돌아오고, 다른 지방은 켜기 전 그대로다', () => {
+  const db = { items: { potion: {}, 'master-ball': {} } };
+  const makeMon = (key) => ({ uid: `dev-${key}`, key, level: 100, hp: 1, moves: [] });
+  const played = () => normalizeSave({ ...createEmptySave(), currentRegion: 'sinnoh', regions: {
+    sinnoh: { started: true, money: 4321, bag: { potion: 3 }, badges: ['coal'] }, johto: { started: true, money: 777, bag: { potion: 2 } } } });
+  // What main.mjs does on a region's card: the copy, then the save that fills the bag.
+  const enter = (save, id) => {
+    save.currentRegion = id;
+    keepDevBackup(save, id);
+    refillDevBag(db, save.regions[id]);
+  };
+  const real = played().regions;
+  const fresh = normalizeSave(createEmptySave()).regions.sinnoh;
+
+  let save = played();
+  expect(keepDevBackup(save, 'johto')).toBe(false); // only while it is on
+  expect(save.devBackup).toBeUndefined();
+  enableDevMode(db, save, 'sinnoh', makeMon);
+  enter(save, 'johto');
+  save = normalizeSave(JSON.parse(JSON.stringify(save))); // closed and opened in between
+  enter(save, 'sinnoh'); // the copy of the first time stays
+  disableDevMode(save);
+  expect(save.regions).toEqual(real);
+
+  save = played();
+  enableDevMode(db, save, 'sinnoh', makeMon);
+  enter(save, 'johto');
+  resetRegionSave(save, 'sinnoh');
+  expect(save.devMode).toBe(true); // Johto still waits for its own back
+  refillDevBag(db, save.regions.sinnoh);
+  disableDevMode(save);
+  expect(save.devBackup).toBeUndefined();
+  expect(save.regions.sinnoh).toEqual(fresh);
+  expect(save.regions.johto).toEqual(real.johto);
+
+  // The only region of developer mode: beginning anew ends it, as before.
+  save = played();
+  enableDevMode(db, save, 'sinnoh', makeMon);
+  resetRegionSave(save, 'sinnoh');
+  expect([save.devMode, save.devBackup]).toEqual([false, undefined]);
+  expect(save.regions).toEqual({ sinnoh: fresh, johto: real.johto });
+});
 
 test('새 버전이 저장한 storyRev는 옛 버전이 열어도 내려가지 않는다', () => {
   // Lowered, the newer version would move the save a second time (L-145).

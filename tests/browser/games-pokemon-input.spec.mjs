@@ -908,3 +908,91 @@ test('턴 연출 중에 새로고침해도 낸 1P와 그 턴이 함께 남는다
   expect(after.pointsSpent).toBe((before.pointsSpent || 0) + 1);
   expect(await pointsNow()).toBe(points - 1);
 });
+
+/** The game alone on a page, one hit away from beating the first trainer of Route 202. `__earn(n)` = points from cards. */
+async function lastHit(page, key, { speed = false } = {}) {
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async ([key, speed]) => {
+    window.__pkFastAnim = true;
+    document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+    let left = 50;
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    window.__game = await mount(document.querySelector('.game-host'), { store: { key: `dc-game:pokemon:${key}`, set() {} }, points: {
+      balance: () => left, spend: (n) => (left >= n ? ((left -= n), true) : false), onChange: (f) => { window.__earn = (n) => { left += n; f(left); }; return () => {}; },
+    } });
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const { createBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
+    const debug = window.__pkDebug, save = debug.getState(), db = debug.getDb();
+    save.currentRegion = 'sinnoh';
+    save.speedMode = speed;
+    const rs = save.regions.sinnoh, road = 'ch01_route_202';
+    const order = db.story.stages.map((s) => s.id);
+    Object.assign(rs, { started: true, stageId: road, completedStages: order.slice(0, order.indexOf(road)), money: 3000,
+      stageProgress: { dialogueIdx: 100, wildWins: 1, wildSteps: 1, trainerIdx: 0 }, party: [createMon(db, '390', 40, { moves: ['ember'] })] });
+    createBattle(db, { kind: 'trainer', regionState: rs, enemyTrainer: db.story.stages.find((s) => s.id === road).trainers[0], stageId: road });
+    rs.activeBattle.enemySide.team.length = 1;
+    rs.activeBattle.enemySide.team[0].hp = 1;
+    rs.activeBattle.playerSide.team[0].stats.spe = 999;
+    Math.random = () => 0.5;
+    await debug.setState(save);
+  }, [key, speed]);
+}
+
+for (const speed of [false, true]) {
+  test(`이긴 연출 중에는 상금만 먼저 저장되지 않는다: 끝난 뒤 상금과 진행이 함께 남는다 (${speed ? '스피드 모드' : '직접 배틀'})`, async ({ page }) => {
+    await lastHit(page, `settle-${speed}`, { speed });
+    const kept = async () => { const rs = await onDisk(page); return { money: rs.money, trainerIdx: rs.stageProgress.trainerIdx, battle: Boolean(rs.activeBattle) }; };
+    const before = { money: 3000, trainerIdx: 0, battle: true };
+    await expect.poll(kept).toEqual(before);
+    await fast(page, false);
+    if (speed) await page.evaluate(() => window.__earn(1));
+    else {
+      await page.locator('.pk-cmd-fight').click();
+      await page.locator('.pk-move-btn').first().click();
+    }
+    await expect.poll(async () => (await region(page)).money, { intervals: [30] }).toBeGreaterThan(3000);
+    // The scene still plays. The switch of the header saves, and so does anything else pressed now.
+    expect((await region(page)).stageProgress.trainerIdx).toBe(0);
+    await page.locator('input[data-pk-switch="speed"]').evaluate((n) => n.click());
+    await page.evaluate(() => window.__pkDebug.saveNow());
+    expect(await kept()).toEqual(before);
+    await fast(page, true);
+    await expect.poll(async () => (await kept()).trainerIdx, { timeout: 20000 }).toBe(1);
+    expect((await kept()).money).toBe((await region(page)).money);
+    expect((await kept()).money).toBeGreaterThan(3000);
+  });
+}
+
+test('답을 기다리는 물음은 배틀 옆에서 묻지 않고, 저장해도 남아 있다가 배틀이 끝나면 묻는다', async ({ page }) => {
+  await lastHit(page, 'ask-wait');
+  // The save of someone who closed the game on a question and is in a battle now.
+  await page.evaluate(async () => {
+    await window.__game.unmount();
+    const db = await new Promise((ok) => { const r = indexedDB.open('dc-game-pokemon'); r.onsuccess = () => ok(r.result); });
+    const store = () => db.transaction('saves', 'readwrite').objectStore('saves');
+    const key = 'dc-game:pokemon:ask-wait';
+    const save = await new Promise((ok) => { const r = store().get(key); r.onsuccess = () => ok(r.result); });
+    const [mon] = save.regions.sinnoh.party;
+    for (const team of [save.regions.sinnoh.party, save.regions.sinnoh.activeBattle.playerSide.team]) team[0].moves = ['ember', 'leer', 'scratch', 'growl'].map((slug) => ({ slug, pp: 20, maxPp: 20 }));
+    save.regions.sinnoh.pendingAsk = [{ kind: 'move', uid: 'gone', moveSlug: 'taunt' }, { kind: 'move', uid: mon.uid, moveSlug: 'taunt' }];
+    await new Promise((ok) => { const r = store().put(save, key); r.onsuccess = ok; });
+    db.close();
+    document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    await mount(document.querySelector('.game-host'), { store: { key, set() {} }, points: { balance: () => 50, spend: () => true } });
+  });
+  const modal = page.locator('[data-pk-modal]');
+  await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
+  await page.waitForTimeout(200);
+  await expect(modal).toHaveCount(0);
+  await page.evaluate(() => window.__pkDebug.saveNow());
+  expect((await onDisk(page)).pendingAsk).toHaveLength(2);
+  await page.locator('.pk-cmd-fight').click();
+  await page.locator('.pk-move-btn').first().click();
+  await expect(modal).toContainText('도발', { timeout: 15000 });
+  await page.locator('[data-pk-modal="move-learn"]').getByRole('button', { name: '배우지 않기' }).click();
+  await page.locator('[data-pk-learn-skip="yes"]').click();
+  await expect(modal).toHaveCount(0);
+  await expect.poll(async () => (await onDisk(page)).pendingAsk ?? null).toBe(null);
+});

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { createCloudSync } from '../../public/v2/games/pokemon/engine/cloud.mjs';
-import { createEmptySave, loadSave, normalizeSave, readSaveNote, readSavedRegion, saveState, writeSaveNote } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { createEmptySave, loadSave, normalizeRegionState, normalizeSave, readSaveNote, readSavedRegion, resetAllGameSave, saveState, writeSaveNote } from '../../public/v2/games/pokemon/engine/state.mjs';
 
 function server() {
   const s = { doc: null, saves: 0, online: true };
@@ -23,7 +23,7 @@ function device(api, pick = () => { throw new Error('묻지 않아야 함'); }) 
     d.save = normalizeSave(d.save);
     d.sync = createCloudSync({
       cloud: api, getSave: () => d.save, normalize: normalizeSave, readMeta: async () => d.meta, writeMeta: async (m) => { d.meta = { ...m }; },
-      blocked: () => d.dev, idle: () => true, apply: async (next) => { d.save = next; }, now: () => d.time,
+      blocked: () => d.dev, settled: () => !d.settling, fresh: async () => !d.behind, idle: () => true, apply: async (next, swapped) => { d.save = next; if (d.applying) { swapped?.(); await d.applying(); } }, prepare: async () => d.preparing?.(), now: () => d.time,
       choose: async () => { d.asked += 1; return pick(); }, backup: async (which, save) => { d.backups.push([which, save.regions.sinnoh.money]); },
     });
     return d.sync.start();
@@ -115,6 +115,104 @@ test('개발자 모드·더 새 버전의 기록은 건드리지 않고, 공유 
   expect(await guest.sync.flush()).toBe('off');
 });
 
+test('모든 모험을 처음으로 되돌린 뒤에도 새 진행이 올라간다', async () => {
+  const { s, api } = server();
+  const a = device(api);
+  // The same rule as main.mjs: developer mode, or a copy kept by it, holds the shared progress back.
+  Object.defineProperty(a, 'dev', { get: () => a.save.devMode === true || Boolean(a.save.devBackup) });
+  await a.reopen();
+  a.play(100);
+  expect(await a.sync.flush()).toBe('saved');
+  resetAllGameSave(a.save);
+  a.sync.changed();
+  expect(await a.sync.flush()).toBe('idle'); // nothing begun yet: the shared progress is not emptied
+  a.play(777);
+  expect(await a.sync.flush()).toBe('saved');
+  expect(s.saves).toBe(2);
+  expect(JSON.parse(s.doc.data).save.regions.sinnoh.money).toBe(777);
+});
+
+test('배틀이 끝나고 정산되기 전에는 올리지 않고, 정산되면 올린다', async () => {
+  const { s, api } = server();
+  const a = device(api);
+  await a.reopen();
+  a.play(100);
+  await a.sync.flush();
+  a.settling = true;
+  a.play(180); // the prize is in, the trainer still waits on the road
+  expect(await a.sync.flush()).toBe('idle');
+  expect(JSON.parse(s.doc.data).save.regions.sinnoh.money).toBe(100);
+  a.settling = false;
+  expect(await a.sync.flush()).toBe('saved');
+  expect(JSON.parse(s.doc.data).save.regions.sinnoh.money).toBe(180);
+});
+
+test('다른 창보다 뒤처진 창은 올리지도 받지도 않고, 다시 읽고 시작하면 이어진다', async () => {
+  const { s, api } = server();
+  const a = device(api);
+  await a.reopen();
+  a.play(100);
+  await a.sync.flush();
+  a.play(120);
+  a.behind = true;
+  a.time += 1e6;
+  expect(await a.sync.flush()).toBe('idle');
+  expect(await a.sync.refresh()).toBe('idle');
+  expect([s.saves, a.money(), a.meta]).toEqual([1, 120, { rev: 'r1', dirty: true }]);
+  // Read again, while a look at the server for the old save is still under way: its answer is not taken for the new one.
+  a.behind = false;
+  s.doc = { ...s.doc, rev: 'other' };
+  let answer;
+  const { load } = api;
+  api.load = async () => { const doc = await load(); await new Promise((ok) => { answer = ok; }); return doc; };
+  const old = a.sync.refresh();
+  a.time += 1e6;
+  await expect.poll(() => typeof answer).toBe('function');
+  api.load = load;
+  a.save = normalizeSave({ ...a.save, regions: { sinnoh: { ...a.save.regions.sinnoh, money: 500 } } });
+  a.meta = { rev: 'other', dirty: true };
+  const again = a.sync.start();
+  answer();
+  expect(await old).toBe('idle');
+  expect(await again).toBe('saved');
+  expect([a.asked, JSON.parse(s.doc.data).save.regions.sinnoh.money]).toEqual([0, 500]);
+});
+
+test('받은 진행을 저장하는 동안 한 일도 새 진행이고, 받을 준비를 하는 동안 한 일은 묻는다', async () => {
+  const { s, api } = server();
+  const a = device(api, () => 'local'), b = device(api);
+  await a.reopen(); a.play(100); await a.sync.flush(); await b.reopen();
+  // The same region: money earned while the shared progress is being written on this device.
+  b.applying = async () => { b.play(150); };
+  a.play(120); await a.sync.flush();
+  b.time += 1e6;
+  expect(await b.sync.refresh()).toBe('loaded');
+  expect([b.money(), b.meta.dirty]).toEqual([150, true]);
+  expect(await b.sync.flush()).toBe('saved');
+  expect(JSON.parse(s.doc.data).save.regions.sinnoh.money).toBe(150);
+  // Nothing done meanwhile: nothing to send.
+  b.applying = async () => {};
+  a.time += 1e6;
+  expect(await a.sync.refresh()).toBe('loaded');
+  a.play(200); await a.sync.flush();
+  b.time += 1e6;
+  expect(await b.sync.refresh()).toBe('loaded');
+  expect(b.meta.dirty).toBe(false);
+  expect(await b.sync.flush()).toBe('idle');
+  // Another region's files are read before anything is decided, so what is done meanwhile is seen.
+  b.play(300); await b.sync.flush();
+  a.preparing = async () => { a.play(222); };
+  a.time += 1e6;
+  expect(await a.sync.refresh()).toBe('saved');
+  expect([a.asked, a.backups, a.money()]).toEqual([1, [['remote', 300]], 222]);
+});
+
+test('대회 배틀이 끝난 채 정산 없이 남은 저장은 풀숲 조사로 이어진다', () => {
+  const run = { leadUid: 'm1', npcs: Array.from({ length: 5 }, (_, id) => ({ id, score: 1, species: '10' })), balls: 9, phase: 'battle' };
+  const phase = (activeBattle) => normalizeRegionState({ started: true, activeBattle, bugContest: { run } }, 'johto').bugContest.run.phase;
+  expect([phase(null), phase({ kind: 'wild' })]).toEqual(['walk', 'battle']);
+});
+
 test('화면: 다른 기기의 진행으로 열리고, 따로 진행했으면 고르는 창이 뜬다', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -187,9 +285,13 @@ test('화면: 다른 기기의 진행으로 열리고, 따로 진행했으면 �
   expect(errors).toEqual([]);
 });
 
-/** A small `indexedDB` over a Map. `fail` = the step that goes wrong: open | throw | get | put (request error) | commit (abort at the end). */
+/**
+ * A small `indexedDB` over a Map: transactions run one after the other, and each is through once, when none of its requests is left.
+ * `fail` = the step that goes wrong: open | throw | get | put (request error) | commit (abort at the end).
+ */
 function fakeIndexedDB(disk = new Map()) {
   const idb = { disk, fail: '', opened: 0, closed: 0 };
+  let last = Promise.resolve();
   idb.open = () => {
     if (idb.fail === 'throw') throw new Error('SecurityError');
     idb.opened += 1;
@@ -203,42 +305,152 @@ function fakeIndexedDB(disk = new Map()) {
   };
   function transaction() {
     const tx = { error: null };
+    const writes = new Map();
+    const turn = last;
+    let waiting = 0;
+    let over = false;
+    let through;
+    last = new Promise((resolve) => { through = resolve; });
+    const end = (error, aborted = Boolean(error)) => {
+      if (over) return;
+      over = true;
+      tx.error = error;
+      if (!aborted) for (const [key, value] of writes) disk.set(key, value);
+      queueMicrotask(() => { (aborted ? tx.onabort : tx.oncomplete)?.(); through(); });
+    };
     const run = (step, work) => {
+      if (over) throw new Error('TransactionInactiveError');
       const r = { error: null };
-      queueMicrotask(() => {
+      waiting += 1;
+      turn.then(() => {
+        if (over) return;
         if (idb.fail === step) {
           r.error = new Error(step);
           r.onerror?.();
-          tx.onerror?.();
-          tx.error = r.error;
-          tx.onabort?.();
+          tx.onerror?.({ target: r });
+          end(r.error);
           return;
         }
         r.result = work();
         r.onsuccess?.();
-        queueMicrotask(() => {
-          if (step === 'put' && idb.fail === 'commit') { tx.error = new Error('QuotaExceededError'); tx.onabort?.(); return; }
-          r.commit?.();
-          tx.oncomplete?.();
-        });
+        waiting -= 1;
+        if (!waiting) end(writes.size && idb.fail === 'commit' ? new Error('QuotaExceededError') : null);
       });
       return r;
     };
+    tx.abort = () => end(null, true);
     tx.objectStore = () => ({
-      get: (key) => run('get', () => structuredClone(disk.get(key))),
-      put: (value, key) => { const r = run('put', () => key); r.commit = () => disk.set(key, structuredClone(value)); return r; },
+      get: (key) => run('get', () => structuredClone(writes.get(key) ?? disk.get(key))),
+      put: (value, key) => { const copy = structuredClone(value); return run('put', () => { writes.set(key, copy); return key; }); },
     });
     return tx;
   }
   return idb;
 }
 
-test('저장소를 열거나 읽지 못하면 새 게임으로 여기지 않고, 쓰지 못하면 성공이라고 하지 않는다', async () => {
-  const api = { store: { key: 'cloud-disk', sets: 0, set() { this.sets += 1; } } };
+/** Runs `body(idb)` with a fake `indexedDB` in place of whatever is there. */
+async function withFakeDisk(body) {
   const had = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
   const idb = fakeIndexedDB();
   Object.defineProperty(globalThis, 'indexedDB', { value: idb, configurable: true, writable: true });
   try {
+    await body(idb);
+  } finally {
+    if (had) Object.defineProperty(globalThis, 'indexedDB', had);
+    else delete globalThis.indexedDB;
+  }
+}
+
+/** A window of the browser: the modules of the game once more, for its own. */
+const tab = (name) => import(`../../public/v2/games/pokemon/engine/state.mjs?${name}`);
+
+test('여러 창: 다른 창이 저장한 모험은 옛 창이 덮지 못하고, 다시 읽은 뒤에는 저장된다', async () => {
+  await withFakeDisk(async (idb) => {
+    const api = { store: { key: 'tabs' } };
+    const [A, B] = await Promise.all([tab('A'), tab('B')]);
+    const money = () => idb.disk.get('tabs').regions.sinnoh.money;
+    const earn = (page, save, value) => { save.regions.sinnoh.money = value; return page.saveState(api, save); };
+    const a = await A.loadSave(api);
+    await earn(A, a, 100);
+    // B reads A's save; A goes on. That B has seen a save of A before must not let it write over the later ones.
+    let b = await B.loadSave(api);
+    expect(await B.isSaveStale(api)).toBe(false);
+    await earn(A, a, 200);
+    await A.writeSyncNote(api, { rev: 5, dirty: false });
+    expect(await B.isSaveStale(api)).toBe(true);
+    await expect(earn(B, b, 1)).rejects.toMatchObject({ name: 'StaleSaveError' });
+    await expect(B.writeSyncNote(api, { rev: 1, dirty: false })).rejects.toMatchObject({ name: 'StaleSaveError' });
+    expect(money()).toBe(200);
+    expect(await B.readSaveNote(api, 'cloud')).toEqual({ rev: 5, dirty: false });
+    // Two saves of one window under way at once are no conflict.
+    await Promise.all([earn(A, a, 300), earn(A, a, 400)]);
+    expect(money()).toBe(400);
+    // The game closed and opened again on the same page, while a save of the first one is still under way.
+    const late = earn(A, a, 500);
+    await A.loadSave(api);
+    await late;
+    expect(money()).toBe(500);
+    // Read again, B goes on, and now A is behind.
+    b = await B.loadSave(api);
+    expect(b.regions.sinnoh.money).toBe(500);
+    await earn(B, b, 600);
+    await expect(earn(A, a, 2)).rejects.toMatchObject({ name: 'StaleSaveError' });
+    expect(money()).toBe(600);
+    // A window of a version without marks, and a save that is gone.
+    const { savedBy, savedNo, ...old } = idb.disk.get('tabs');
+    expect([typeof savedBy, typeof savedNo]).toEqual(['string', 'number']);
+    idb.disk.set('tabs', { ...old, updatedAt: old.updatedAt + 1 });
+    await expect(earn(B, b, 3)).rejects.toMatchObject({ name: 'StaleSaveError' });
+    idb.disk.delete('tabs');
+    await earn(B, b, 700);
+    expect(money()).toBe(700);
+    // The marks stay on the disk of this device.
+    expect(Object.keys(await B.loadSave(api))).not.toContain('savedBy');
+  });
+});
+
+test('여러 창: 세 창이 아무렇게나 읽고 저장해도 저장된 진행은 하나도 사라지지 않는다 (120판)', async () => {
+  const pages = await Promise.all(['A', 'B', 'C'].map(tab));
+  let seed = 7;
+  const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
+  let lost = 0, kept = 0, refused = 0;
+  for (let game = 0; game < 120; game += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    await withFakeDisk(async (idb) => {
+      const api = { store: { key: `race-${game}` } };
+      const saves = await Promise.all(pages.map((page) => page.loadSave(api)));
+      const written = [];
+      const step = async (i, id) => {
+        if (rnd(4) === 0) { saves[i] = await pages[i].loadSave(api); return; }
+        const save = saves[i];
+        save.regions.sinnoh.badges.push(id);
+        try {
+          await pages[i].saveState(api, save);
+          written.push(id);
+        } catch (err) {
+          expect(err.name).toBe('StaleSaveError');
+          refused += 1;
+          saves[i] = await pages[i].loadSave(api);
+        }
+      };
+      // Now and then two or three windows at the same moment.
+      for (let n = 0; n < 14; n += 1) {
+        const first = rnd(3);
+        await Promise.all(Array.from({ length: 1 + rnd(3) }, (_, k) => step((first + k) % 3, `${n}-${k}`)));
+      }
+      const { badges } = idb.disk.get(api.store.key).regions.sinnoh;
+      kept += written.length;
+      if (written.some((id) => !badges.includes(id))) lost += 1;
+    });
+  }
+  expect(lost).toBe(0);
+  expect(kept).toBeGreaterThan(500);
+  expect(refused).toBeGreaterThan(100); // the windows really were in each other's way
+});
+
+test('저장소를 열거나 읽지 못하면 새 게임으로 여기지 않고, 쓰지 못하면 성공이라고 하지 않는다', async () => {
+  const api = { store: { key: 'cloud-disk', sets: 0, set() { this.sets += 1; } } };
+  await withFakeDisk(async (idb) => {
     const save = await loadSave(api); // nothing stored yet: a new game
     expect(save.regions.sinnoh.money).toBe(3000);
     Object.assign(save, { currentRegion: 'sinnoh' });
@@ -272,10 +484,7 @@ test('저장소를 열거나 읽지 못하면 새 게임으로 여기지 않고,
     await writing;
     expect(onDisk()).toBe(1);
     expect(idb.closed).toBe(idb.opened - 5); // every database that did open was closed again
-  } finally {
-    if (had) Object.defineProperty(globalThis, 'indexedDB', had);
-    else delete globalThis.indexedDB;
-  }
+  });
   // Without `indexedDB` the game keeps its save in memory.
   const save = await loadSave(api);
   save.regions.sinnoh.money = 77;
@@ -443,5 +652,168 @@ test('화면: 백업을 쓰지 못하면 어느 쪽을 골라도 이 기기·디
   await modal.locator('[data-pk-save-pick="remote"]').click();
   await expect.poll(everywhere).toEqual({ here: 900, disk: 900, server: 900, rev: 'other' });
   expect(await page.evaluate(async () => { const b = await window.disk('backup'); return [b.which, b.save.regions.sinnoh.money]; })).toEqual(['local', 300]);
+  expect(errors).toEqual([]);
+});
+
+test('화면: 다른 창에서 이어 한 모험을 옛 창이 덮지 않고, 불러오기 하나로 그 모험을 이어 간다', async ({ context }) => {
+  const errors = [];
+  const openWindow = async () => {
+    const page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+    await page.addStyleTag({ url: '/v2/style.css' });
+    await page.evaluate(async () => {
+      window.__pkFastAnim = true;
+      document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+      const { mount } = await import('/v2/games/pokemon/main.mjs');
+      window.game = await mount(document.querySelector('.game-host'), { store: { key: 'dc-game:pokemon:windows', set() {} }, points: { balance: () => 50, spend: () => true } });
+    });
+    return page;
+  };
+  const earn = (page, money, badges) => page.evaluate(async ([money, badges]) => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug, save = debug.getState(), rs = save.regions.sinnoh;
+    save.currentRegion = 'sinnoh';
+    if (!rs.party.length) rs.party = [createMon(debug.getDb(), '399', 12)];
+    Object.assign(rs, { started: true, stageId: 'ch02_oreburgh_gym', money, badges });
+    await debug.setState(save);
+  }, [money, badges]);
+  const here = (page) => page.evaluate(() => { const rs = window.__pkDebug.getState().regions.sinnoh; return [rs.money, rs.badges]; });
+  const disk = (page) => page.evaluate(async () => {
+    const db = await new Promise((ok) => { const r = indexedDB.open('dc-game-pokemon'); r.onsuccess = () => ok(r.result); });
+    const save = await new Promise((ok) => { const r = db.transaction('saves').objectStore('saves').get('dc-game:pokemon:windows'); r.onsuccess = () => ok(r.result); });
+    db.close();
+    return [save.regions.sinnoh.money, save.regions.sinnoh.badges];
+  });
+
+  const one = await openWindow();
+  await earn(one, 1000, []);
+  const two = await openWindow();
+  expect(await here(two)).toEqual([1000, []]);
+  await earn(one, 5000, ['coal']);
+
+  // The switch of the header saves the whole game: in the older window it would have taken the badge back.
+  await two.locator('input[data-pk-switch="speed"]').evaluate((n) => n.click());
+  const modal = two.locator('[data-pk-modal="save-elsewhere"]');
+  await expect(modal).toContainText('다른 창에서 모험을 이어 했어요. 그 모험을 불러올게요.');
+  expect(await disk(two)).toEqual([5000, ['coal']]);
+  await two.keyboard.press('Escape');
+  await two.evaluate(() => window.__pkDebug.openMenu('bag'));
+  await expect(modal).toBeVisible();
+  await expect(two.locator('[data-pk-modal]')).toHaveCount(1);
+  if (process.env.PK_SHOTS_DIR) await two.screenshot({ path: `${process.env.PK_SHOTS_DIR}/save-elsewhere-390.png` });
+  await modal.getByRole('button', { name: '불러오기' }).click();
+  await expect(two.locator('[data-pk-modal]')).toHaveCount(0);
+  expect(await here(two)).toEqual([5000, ['coal']]);
+  await earn(two, 6000, ['coal']);
+  expect(await disk(one)).toEqual([6000, ['coal']]);
+
+  // Coming back to a window that has nothing going on: no question at all.
+  await one.evaluate(() => { window.game.pause(); window.game.resume(); });
+  await expect.poll(() => here(one)).toEqual([6000, ['coal']]);
+  await expect(one.locator('[data-pk-modal]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('화면: 다른 창보다 뒤처진 창의 스피드 모드는 포인트를 쓰지 않고, 불러온 뒤에 이어서 돈다', async ({ context }) => {
+  const errors = [];
+  const openWindow = async () => {
+    const page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+    await page.addStyleTag({ url: '/v2/style.css' });
+    await page.evaluate(async () => {
+      window.__pkFastAnim = true;
+      window.left = 0;
+      document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+      const { mount } = await import('/v2/games/pokemon/main.mjs');
+      window.game = await mount(document.querySelector('.game-host'), { store: { key: 'dc-game:pokemon:windows-speed', set() {} }, points: {
+        balance: () => window.left, spend: (n) => (window.left >= n ? ((window.left -= n), true) : false),
+        onChange: (f) => { window.earn = (n) => { window.left += n; f(window.left); }; return () => {}; },
+      } });
+    });
+    return page;
+  };
+  const play = (page, money) => page.evaluate(async (money) => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const debug = window.__pkDebug, save = debug.getState(), db = debug.getDb(), rs = save.regions.sinnoh;
+    const ids = db.story.stages.map((s) => s.id);
+    save.currentRegion = 'sinnoh';
+    save.speedMode = true;
+    if (!rs.party.length) rs.party = [createMon(db, '387', 40, { moves: ['tackle', 'razor-leaf'] })];
+    Object.assign(rs, { started: true, money, stageId: 'ch03_route_204', completedStages: ids.slice(0, ids.indexOf('ch03_route_204')), stageProgress: { dialogueIdx: 100, trainerIdx: 0 } });
+    await debug.setState(save);
+  }, money);
+  const left = (page) => page.evaluate(() => window.left);
+  const disk = (page) => page.evaluate(async () => {
+    const db = await new Promise((ok) => { const r = indexedDB.open('dc-game-pokemon'); r.onsuccess = () => ok(r.result); });
+    const save = await new Promise((ok) => { const r = db.transaction('saves').objectStore('saves').get('dc-game:pokemon:windows-speed'); r.onsuccess = () => ok(r.result); });
+    db.close();
+    return { money: save.regions.sinnoh.money, exp: save.regions.sinnoh.party[0].exp };
+  });
+
+  const one = await openWindow();
+  await play(one, 1000);
+  const two = await openWindow();
+  await play(one, 5000);
+  const before = await disk(one);
+
+  await two.evaluate(() => window.earn(20));
+  const modal = two.locator('[data-pk-modal="save-elsewhere"]');
+  await expect(modal).toBeVisible();
+  expect(await left(two)).toBe(20); // turns that could not be saved are not paid for
+  expect(await disk(two)).toEqual(before);
+
+  await modal.getByRole('button', { name: '불러오기' }).click();
+  await expect.poll(() => left(two)).toBeLessThan(20); // the points kept waiting go on in the adventure read just now
+  await expect.poll(async () => (await disk(two)).exp).toBeGreaterThan(before.exp);
+  expect((await disk(two)).money).toBeGreaterThan(1000); // of the 5000 of the other window, less a few supplies
+  await expect(modal).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('화면: 받은 진행이 지방을 고르기 전이면 지방 선택 창이 열린다', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async () => {
+    window.__pkFastAnim = true;
+    window.later = 0;
+    const now = Date.now;
+    Date.now = () => now() + window.later;
+    window.server = { doc: null };
+    let n = 0;
+    const cloud = {
+      load: async () => window.server.doc && { ...window.server.doc },
+      save: async (data, base) => {
+        if ((window.server.doc?.rev ?? null) !== base) return { ok: false, conflict: true };
+        n += 1;
+        window.server.doc = { rev: n, savedAt: Date.now(), data };
+        return { ok: true, rev: n };
+      },
+    };
+    document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    window.game = await mount(document.querySelector('.game-host'), { cloud, store: { key: 'dc-game:pokemon:cloud-nowhere', set() {} }, points: { balance: () => 50, spend: () => true } });
+    const debug = window.__pkDebug, save = debug.getState();
+    save.currentRegion = 'sinnoh';
+    Object.assign(save.regions.sinnoh, { started: true, stageId: 'ch02_oreburgh_gym', party: [createMon(debug.getDb(), '399', 14)] });
+    await debug.setState(save);
+    window.game.pause(); // shares it at once
+  });
+  await expect.poll(() => page.evaluate(() => Boolean(window.server.doc))).toBe(true);
+  await expect(page.locator('[data-pk-modal]')).toHaveCount(0);
+  await page.evaluate(() => {
+    const doc = JSON.parse(window.server.doc.data);
+    doc.save.currentRegion = null;
+    window.server.doc = { rev: 'other', savedAt: Date.now(), data: JSON.stringify(doc) };
+    window.later = 120000; // the shared progress is looked at once a minute
+    window.game.resume();
+  });
+  await expect(page.locator('[data-pk-modal="region-hub"]')).toBeVisible();
+  expect(await page.evaluate(() => window.__pkDebug.getState().currentRegion)).toBe(null);
   expect(errors).toEqual([]);
 });

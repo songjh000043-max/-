@@ -10,7 +10,10 @@ import {
   devJumpToStage,
   disableDevMode,
   enableDevMode,
+  isSaveStale,
+  keepDevBackup,
   loadSave,
+  normalizePendingAsk,
   normalizeSave,
   readSavedRegion,
   readSaveNote,
@@ -24,6 +27,7 @@ import {
   saveState,
   withdrawFromCrossRegionBank,
   writeSaveNote,
+  writeSyncNote,
 } from './engine/state.mjs';
 import {
   createMon,
@@ -158,6 +162,7 @@ import { itemNameKo } from './engine/item_sources.mjs';
 import { catchMon } from './engine/looks.mjs';
 import { getBadgeIcon, getItemIcon, loadSpriteMetrics } from './ui/assets.mjs';
 import { discIcon } from './ui/pt_bag.mjs';
+import { createPtModal, ptButton, ptSay } from './ui/pt_kit.mjs';
 import { keepScroll, renderControls } from './ui/battle_controls.mjs';
 import {
   ensureMenuStyles,
@@ -250,6 +255,8 @@ const SPEED_HOLD = Object.freeze({
 });
 const GOT_LINE_MAX = 44; // characters in two lines of the event box at 320px
 const LOW_POINTS_MSG = '학습 포인트가 모자라요. 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
+const STALE_MSG = '다른 창에서 모험을 이어 했어요. 그 모험을 불러올게요.';
+const STALE_LOAD_FAILED_MSG = '모험을 불러오지 못했어요. 잠시 뒤에 다시 눌러 주세요.';
 const SAVE_FAILED_MSG = '모험을 저장하지 못했어요. 기기의 저장 공간을 확인해 주세요.';
 const CLOUD_SAVE_MS = 3 * 60 * 1000;
 
@@ -309,6 +316,8 @@ export async function mount(host, api) {
   let busy = false;
   let loadingRegion = false; // the files of another region are being read (`busy` as well)
   let paused = false;
+  /** A battle is decided and its scene plays: the catch, the prize and the levels are in, the story is not. Nothing is saved or shared until both are. */
+  let settling = false;
   let speedRunning = false;
   let pendingSpeedBudget = 0;
   let speedTimer = null;
@@ -332,7 +341,10 @@ export async function mount(host, api) {
   let modalOpen = false;
   let skipCutOnce = false; // "건너뛰기" lands on the next scene without its caption cut
   let advancing = false; // a line advance is being saved: a second tap must not move on twice
+  /** What follows a battle or an item, one window after the other: `{ kind: 'move' | 'evo' | 'evolved', mon, … }`. `later` puts it in. */
   const pendingPostBattleQueue = [];
+  let asking = null; // the question on screen, out of that queue
+  const waitingAsks = []; // questions of the save (`rs.pendingAsk`): asked as soon as nothing else is going on
   // Story dialogue session state (not persisted)
   const healedKeys = new Set();
   let choiceReplyQueue = null; // { key, lines, idx, retry }
@@ -456,16 +468,23 @@ export async function mount(host, api) {
   let viewReady = false;
   let openEarly = () => {};
 
+  let stale = false; // another window went on with this save: nothing of this one is saved, shared or paid for until it is read again
   let unsaved = false; // the last save did not reach the disk
   let cloudNote = null; // waits for it (`writeCloudNote`)
   let lastNote = null; // the newest one asked for
   /** Writes the save. Never rejects, so that no caller stops half way: a failure is told once, until a save gets through again. */
   function writeSave() {
+    if (stale) return Promise.resolve(null);
+    const mine = save;
     return saveState(api, save).then((saved) => {
       unsaved = false;
       if (cloudNote) writeCloudNote(cloudNote);
       return saved;
     }, (err) => {
+      if (err?.name === 'StaleSaveError') {
+        if (mine === save) foundStale(); // else it was read again meanwhile
+        return null;
+      }
       console.error('pokemon save error', err);
       if (!unsaved) toast(SAVE_FAILED_MSG);
       unsaved = true;
@@ -476,11 +495,88 @@ export async function mount(host, api) {
   async function writeCloudNote(meta) {
     lastNote = meta;
     cloudNote = unsaved ? meta : null;
-    if (!unsaved) await writeSaveNote(api, 'cloud', meta).catch((err) => {
+    const mine = save;
+    if (!unsaved && !stale) await writeSyncNote(api, meta).catch((err) => {
+      if (err?.name === 'StaleSaveError') {
+        if (mine === save) foundStale();
+        return;
+      }
       console.error('pokemon save error', err);
       if (lastNote === meta) cloudNote = meta; // an older one that fails late never replaces a newer one
     });
   }
+
+  /** The save on the disk is another window's by now. What this one has is a copy of what was before it. */
+  function foundStale() {
+    if (stale || disposed) return;
+    stale = true;
+    stopSpeedTimer();
+    askReload();
+  }
+  let staleModal = null; // stays until the save is read again: no other window takes its place (`openModal`, `closeModal`)
+  /** Tells it as soon as nothing plays any more. The only way on is the save of the other window. */
+  function askReload() {
+    if (!stale || staleModal || disposed) return;
+    if (!viewReady || busy || speedRunning || activeModal?.dataset?.pkModal === 'save-choice') {
+      setTimeout(askReload, 100);
+      return;
+    }
+    const button = ptButton('불러오기', { tone: 'main', dataset: { pkSaveReload: '1' }, onClick: async () => {
+      button.disabled = true;
+      if (!(await reloadSave())) toast(STALE_LOAD_FAILED_MSG);
+      button.disabled = false;
+    } });
+    const modal = createPtModal({
+      name: 'save-elsewhere', title: '이어 할 모험', size: 'pk-modal-sm', cls: 'pk-win', allowClose: false, bodyChildren: [ptSay(STALE_MSG)], footChildren: [button],
+    }).backdrop;
+    openModal(modal);
+    staleModal = modal;
+  }
+  /** Reads the save of the other window and goes on from there. False when it cannot be read: everything waits as it is. */
+  async function reloadSave() {
+    stale = true;
+    busy = true;
+    try {
+      const next = await loadSave(api, storyOf);
+      if (!isAdmin && (next.devMode === true || next.devBackup)) disableDevMode(next);
+      if (!canEnterRegion(regionById(regionIdOf(next)), isAdmin && next.devMode === true)) next.currentRegion = null;
+      await enterRegion(regionIdOf(next));
+      if (disposed) return true;
+      save = next;
+    } catch (err) {
+      console.error('pokemon save error', err);
+      return false;
+    } finally {
+      busy = false;
+    }
+    save.speedMode = Object.values(save.regions).some((r) => r?.speedMode === true);
+    if (save.speedMode !== true) pendingSpeedBudget = 0;
+    repairHatchlings(save, makeMon);
+    sharedCleared = clearedCount();
+    devHistory.length = 0;
+    unsaved = false;
+    cloudNote = null;
+    staleModal = null;
+    stale = false;
+    resetTransientView();
+    restoreAsks();
+    closeModal();
+    renderCurrentView({ instant: true });
+    if (!save.currentRegion) openRegionHubModal(false);
+    cloud.start();
+    return true;
+  }
+  /** Back in front of the player: progress of another window first, only then that of another device. */
+  async function catchUp() {
+    const elsewhere = !stale && await isSaveStale(api).catch(() => false);
+    if (disposed || paused || stale) return;
+    if (!elsewhere) cloud.refresh();
+    else if (canReload()) {
+      if (!(await reloadSave())) askReload();
+    }
+    // In the middle of something: the next save finds out, and asks.
+  }
+  const canReload = () => viewReady && !busy && !speedRunning && !settling && !paying && !advancing && (!modalOpen || activeModal?.dataset?.pkModal === 'region-hub');
 
   /** Progress shared between devices (`api.cloud`; without it nothing happens). */
   const cloud = createCloudSync({
@@ -494,9 +590,12 @@ export async function mount(host, api) {
       toast(SAVE_FAILED_MSG);
       throw err;
     }),
-    blocked: () => save.devMode === true || Boolean(save.devBackup),
+    blocked: () => stale || save.devMode === true || Boolean(save.devBackup),
+    fresh: async () => !stale && !(await isSaveStale(api).catch(() => false)),
+    settled: () => !settling,
     idle: () => !viewReady || (!busy && !speedRunning && (!modalOpen || !save.currentRegion)),
-    apply: async (next) => {
+    prepare: (next) => loadRegion(regionIdOf(next)), // kept there, so `apply` waits for no file
+    apply: async (next, swapped) => {
       const speed = save.speedMode === true;
       if (!canEnterRegion(regionById(regionIdOf(next)), devOn())) next.currentRegion = null;
       if (regionIdOf(next) !== db.region.id) {
@@ -515,11 +614,15 @@ export async function mount(host, api) {
       mirrorSpeedFlag();
       sharedCleared = clearedCount();
       devHistory.length = 0;
+      restoreAsks(); // before anything else can be saved
+      swapped();
       await writeSave();
+      if (stale) throw new Error('다른 창에서 모험을 이어 했어요.'); // the note must not call this save the shared one
       if (!viewReady || disposed) return;
-      resetTransientView();
+      resetTransientView({ keepAsks: true });
       closeModal();
       renderCurrentView({ instant: true });
+      if (!save.currentRegion) openRegionHubModal(false);
       announce('다른 기기에서 하던 곳부터 이어서 해요!');
     },
     choose: ({ remote, savedAt }) => new Promise((resolve) => {
@@ -591,16 +694,66 @@ export async function mount(host, api) {
 
   /** Saves the game (`writeSave`: it never rejects). */
   function persist() {
+    if (settling) return Promise.resolve(null); // goes along with the save of the settled battle (`persistSettled`)
     // Dev mode: every item stays at 999 no matter what was just used, given or sold.
     if (devOn()) refillDevBag(db, getRegionState());
     else noteBagOrder(getRegionState());
     noteShinySeen(getRegionState());
+    noteAsks();
     mirrorSpeedFlag();
     const saved = writeSave();
     cloud.changed();
     const cleared = clearedCount();
     if (cleared > sharedCleared) saved.then(() => cloud.flush());
     sharedCleared = cleared;
+    return saved;
+  }
+
+  const later = (...tasks) => { for (const task of tasks) pendingPostBattleQueue.push({ ...task, region: regionIdOf(save) }); };
+  /** The questions still open go along with every save, so that closing the game never answers one. One place writes them: an answer only takes its own away. */
+  function noteAsks() {
+    if (!save.currentRegion) return;
+    const rs = getRegionState();
+    const here = regionIdOf(save);
+    const tasks = [asking, ...pendingPostBattleQueue, ...waitingAsks].filter((task) => task?.region === here);
+    // Every level won is looked at for an evolution once its new moves are settled; most of them have none to ask about.
+    const isAsked = ({ kind, mon, context }) => {
+      const live = kind === 'evo' && !tasks.some((t) => t.kind === 'move' && t.mon.uid === mon.uid) && rs.party.find((m) => m.uid === mon.uid);
+      return !live || getLevelUpEvolutionCandidates(db, live, context).length > 0;
+    };
+    const open = normalizePendingAsk(tasks.filter(isAsked)
+      .map(({ kind, mon, moveSlug, toKey, context }) => ({ kind, uid: mon.uid, moveSlug, toKey: toKey == null ? '' : String(toKey), context })));
+    if (open) rs.pendingAsk = open;
+    else delete rs.pendingAsk;
+  }
+  /** Another save or region is on screen now: its open questions take the place of the ones so far. */
+  function restoreAsks() {
+    asking = null;
+    pendingPostBattleQueue.length = 0;
+    waitingAsks.length = 0;
+    if (!save.currentRegion) return;
+    const rs = getRegionState();
+    for (const { uid, context, ...ask } of normalizePendingAsk(rs.pendingAsk) || []) {
+      waitingAsks.push({ ...ask, mon: { uid }, region: regionIdOf(save), ...(ask.kind === 'evo' ? { context: evolutionContext({ stageId: rs.stageId, ...context, party: rs.party }) } : {}) });
+    }
+  }
+  /** After each redraw: asks what was left open. Never beside a battle, whose copies of the party would not learn of the answer. */
+  function askWaiting() {
+    if (!waitingAsks.length) return;
+    setTimeout(() => {
+      const rs = getRegionState();
+      if (!waitingAsks.length || disposed || paused || stale || !viewReady || busy || speedRunning || advancing || paying || modalOpen || whiteoutMode
+        || !save.currentRegion || (rs.activeBattle && !rs.activeBattle.outcome)) return;
+      pendingPostBattleQueue.push(...waitingAsks.splice(0));
+      processPostBattleQueue(() => renderCurrentView({ instant: true }));
+    }, 0);
+  }
+
+  /** The battle and everything that follows from it are in the save. A game out of sight could not share it before, so it does now. */
+  async function persistSettled() {
+    settling = false;
+    const saved = await persist();
+    if (document.hidden || paused || disposed) cloud.flush();
     return saved;
   }
 
@@ -623,7 +776,7 @@ export async function mount(host, api) {
   let paying = false;
   /** Tried, paid, done (`payThenDo`), one deed at a time: null = this tap came while another one is being paid. */
   async function payFor(deed) {
-    if (paying) return null;
+    if (paying || stale) return null;
     paying = true;
     try {
       return await payThenDo(getRegionState(), api, { ...deed, devMode: devOn() });
@@ -726,8 +879,8 @@ export async function mount(host, api) {
     if (wasDevPanel) openMenu('dev');
   }
 
-  /** Drops per-session view state that belongs to the progress being replaced (dev ON/OFF, stage jump). */
-  function resetTransientView() {
+  /** Drops per-session view state that belongs to the progress being replaced (dev ON/OFF, stage jump). `keepAsks`: the save's own open questions stay. */
+  function resetTransientView({ keepAsks = false } = {}) {
     stageUI.cancelPendingOverlays();
     stageUI.cancelAnimations();
     whiteoutMode = false;
@@ -738,7 +891,9 @@ export async function mount(host, api) {
     battleSubView = 'root';
     choiceReplyQueue = null;
     healedKeys.clear();
+    asking = null;
     pendingPostBattleQueue.length = 0;
+    if (!keepAsks) waitingAsks.length = 0;
     busy = false;
   }
 
@@ -819,11 +974,12 @@ export async function mount(host, api) {
     .find((n) => n.matches('.pk-quick-btn[data-menu]') && host.contains(n))?.dataset.menu;
 
   function closeModal() {
-    if (!activeModal) return;
+    if (!activeModal || activeModal === staleModal) return;
     keepScroll(host, () => removeModal({ fade: true }));
   }
 
   function openModal(node) {
+    if (staleModal && !disposed) return;
     if (!node || disposed) {
       closeModal();
       return;
@@ -1062,20 +1218,25 @@ export async function mount(host, api) {
   }
 
   function processPostBattleQueue(onDone) {
+    asking = null;
     if (pendingPostBattleQueue.length === 0) {
+      if (getRegionState().pendingAsk && !waitingAsks.length) persist(); // the last ones had nothing left to ask: not kept for the next visit
       onDone();
       return;
     }
     const task = pendingPostBattleQueue.shift();
+    if (task.region !== regionIdOf(save)) return processPostBattleQueue(onDone);
     const current = getRegionState().party.find((m) => m.uid === task.mon.uid);
     if (!current) return processPostBattleQueue(onDone);
     if (task.kind === 'move') {
-      if (current.moves.some((m) => m.slug === task.moveSlug)) return processPostBattleQueue(onDone);
+      if (current.isEgg || !db.moves[task.moveSlug] || current.moves.some((m) => m.slug === task.moveSlug)) return processPostBattleQueue(onDone);
+      asking = task;
       openModal(
         renderMoveLearnModal(db, current, task.moveSlug, {
           onReplace: async (slotIdx) => {
             const rs = getRegionState();
             const liveMon = rs.party.find((m) => m.uid === task.mon.uid);
+            asking = null;
             if (liveMon) {
               learnOrReplaceMove(db, liveMon, task.moveSlug, slotIdx);
               await persist();
@@ -1084,6 +1245,8 @@ export async function mount(host, api) {
             processPostBattleQueue(onDone);
           },
           onSkip: () => {
+            asking = null;
+            persist(); // a question turned down does not come back
             closeModal();
             processPostBattleQueue(onDone);
           },
@@ -1106,11 +1269,15 @@ export async function mount(host, api) {
     if (task.kind === 'evo') {
       const candidates = getLevelUpEvolutionCandidates(db, current, task.context);
       if (!candidates.length) return processPostBattleQueue(onDone);
+      task.toKey = candidates.find((c) => String(c.toKey) === String(task.toKey))?.toKey;
+      asking = task;
       if (!task.toKey && candidates.length > 1) {
         openModal(renderEvolutionChoice(db, current, candidates, (toKey) => {
           pendingPostBattleQueue.unshift({ ...task, toKey });
           processPostBattleQueue(onDone);
         }, () => {
+          asking = null;
+          persist();
           closeModal();
           processPostBattleQueue(onDone);
         }));
@@ -1123,12 +1290,13 @@ export async function mount(host, api) {
             const rs = getRegionState();
             const liveMon = rs.party.find((m) => m.uid === task.mon.uid);
             let shed = null;
+            asking = null;
             if (liveMon) {
               const evo = evolveMon(db, liveMon, task.toKey, { regionState: rs });
               catchMon(db, rs, liveMon);
               shed = evo.shed;
               if (shed) catchMon(db, rs, shed);
-              pendingPostBattleQueue.unshift(...evo.pendingMoves.map((moveSlug) => ({ kind: 'move', mon: liveMon, moveSlug })));
+              pendingPostBattleQueue.unshift(...evo.pendingMoves.map((moveSlug) => ({ kind: 'move', mon: liveMon, moveSlug, region: task.region })));
               await persist();
             }
             closeModal();
@@ -1136,6 +1304,8 @@ export async function mount(host, api) {
             processPostBattleQueue(onDone);
           },
           onCancel: () => {
+            asking = null;
+            persist();
             closeModal();
             processPostBattleQueue(onDone);
           },
@@ -1277,6 +1447,7 @@ export async function mount(host, api) {
     stageUI.dropEventsElsewhere(placeKey());
     updateHeader();
     scheduleSpeedRun(SPEED_RETRY_MS); // points kept while a story was read
+    askWaiting();
 
     if (whiteoutMode) {
       stageUI.showSpeaker({ text: whiteoutLines[0] || '눈앞이 깜깜해졌다!', dark: true, advanceHint: true });
@@ -2581,13 +2752,13 @@ export async function mount(host, api) {
       const liveMon = rs.party.find((m) => m.uid === gain.uid);
       if (!liveMon) continue;
       for (const mv of gain.pendingMoves || []) {
-        pendingPostBattleQueue.push({ kind: 'move', mon: clone(liveMon), moveSlug: mv });
+        later({ kind: 'move', mon: clone(liveMon), moveSlug: mv });
       }
     }
     // Capture the battle location before advancing, but check moves after learning.
     const leveled = new Set(res.battle.expGains?.filter((g) => g.leveledUp).map((g) => g.uid));
     for (const mon of rs.party) {
-      if (leveled.has(mon.uid)) pendingPostBattleQueue.push({ kind: 'evo', mon, context: evolutionContext(rs) });
+      if (leveled.has(mon.uid)) later({ kind: 'evo', mon, context: evolutionContext(rs) });
     }
   }
 
@@ -2601,7 +2772,7 @@ export async function mount(host, api) {
     if (settled) showUnlockedToasts(settled);
     tickDaycare(rs, battle.turn || 1);
     tickFeatures(battle.turn || 1);
-    await persist();
+    await persistSettled();
     updateHeader();
     busy = false;
     processPostBattleQueue(() => {
@@ -2621,7 +2792,7 @@ export async function mount(host, api) {
     showRoadFinds(adv);
     tickDaycare(rs, turns);
     tickFeatures(turns);
-    await persist();
+    await persistSettled();
     updateHeader();
     busy = false;
     processPostBattleQueue(() => {
@@ -2766,6 +2937,7 @@ export async function mount(host, api) {
         save.currentRegion = null;
         await enterRegion(regionIdOf(save));
       }
+      restoreAsks();
     }
     await persist();
     toast(next
@@ -2864,7 +3036,7 @@ export async function mount(host, api) {
   }
 
   async function handleBattleAction(uiAction) {
-    if (busy || disposed) return;
+    if (busy || disposed || stale) return;
     const rs = getRegionState();
     const battle = rs.activeBattle;
     if (!battle || battle.outcome) return;
@@ -2942,6 +3114,7 @@ export async function mount(host, api) {
         sayInBattle(res.events[0].text);
         return;
       }
+      if (res.outcome) settling = true;
 
       if (!invalid && res.turnCost > 0) {
         const spent = api?.points?.spend?.(res.turnCost, '포켓몬 배틀 턴');
@@ -2979,7 +3152,7 @@ export async function mount(host, api) {
         battleSubView = 'root';
         tickDaycare(rs, battle.turn || 1);
         tickFeatures(battle.turn || 1);
-        await persist();
+        await persistSettled();
         busy = false;
         renderCurrentView();
         return;
@@ -2996,13 +3169,13 @@ export async function mount(host, api) {
         if (wo.goesOn) {
           // The first rival battle: the rival speaks and the story goes on.
           pushDevHistory('배틀');
-          await persist();
+          await persistSettled();
           busy = false;
           processPostBattleQueue(() => renderCurrentView());
           return;
         }
         rushedTo(wo, wo.paidKo);
-        await persist();
+        await persistSettled();
         busy = false;
         processPostBattleQueue(() => renderCurrentView());
         return;
@@ -3018,6 +3191,8 @@ export async function mount(host, api) {
       console.error('pokemon battle error', err);
       toast('배틀에서 문제가 생겼어요. 다시 해 봐요.');
       renderControlsForCurrent('battle');
+    } finally {
+      settling = false;
     }
   }
 
@@ -3113,8 +3288,10 @@ export async function mount(host, api) {
           stageUI.cancelPendingOverlays();
           save.currentRegion = regionId;
           if (!save.regions[regionId]) save.regions[regionId] = createEmptyRegionState(regionId);
+          if (devOn()) keepDevBackup(save, regionId);
           whiteoutMode = false;
           devHistory.length = 0;
+          restoreAsks(); // those of the region left behind stay in its save
           closeModal();
           await persist();
           renderCurrentView();
@@ -3127,6 +3304,7 @@ export async function mount(host, api) {
           resetTransientView();
           devHistory.length = 0;
           resetRegionSave(save, regionId);
+          restoreAsks(); // those of a region that was not the one reset
           await persist();
           toast(`${reg.nameKo || '지방'} 모험을 처음으로 되돌렸어요.`);
           renderCurrentView({ instant: true });
@@ -3311,7 +3489,7 @@ export async function mount(host, api) {
             // It takes the bag's place at once: a second tap finds nothing to press.
             if (res.ok && res.evolution) {
               rs.recentItem = slug;
-              pendingPostBattleQueue.push({ kind: 'evolved', mon: before, toKey: res.evolution.newKey },
+              later({ kind: 'evolved', mon: before, toKey: res.evolution.newKey },
                 ...res.pendingMoves.map((moveSlug) => ({ kind: 'move', mon: before, moveSlug })));
               const saved = persist();
               updateHeader();
@@ -3322,16 +3500,12 @@ export async function mount(host, api) {
             toast(res.msg);
             if (res.ok) {
               rs.recentItem = slug;
-              await persist();
-              updateHeader();
               if (res.pendingMoves?.length && rs.party[monIdx ?? 0]) {
-                for (const mv of res.pendingMoves) {
-                  pendingPostBattleQueue.push({ kind: 'move', mon: clone(rs.party[monIdx ?? 0]), moveSlug: mv });
-                }
+                for (const mv of res.pendingMoves) later({ kind: 'move', mon: clone(rs.party[monIdx ?? 0]), moveSlug: mv });
               }
-              if (Array.isArray(res.evolutions)) {
-                pendingPostBattleQueue.push({ kind: 'evo', mon: rs.party[monIdx ?? 0], context: evolutionContext(rs) });
-              }
+              if (Array.isArray(res.evolutions)) later({ kind: 'evo', mon: rs.party[monIdx ?? 0], context: evolutionContext(rs) });
+              await persist(); // with the questions the item brought
+              updateHeader();
               reopenIfOpen('bag', () => openMenu('bag', { recentOpen: recent && monIdx != null }));
               if (pendingPostBattleQueue.length > 0 && modalOpen && activeModal?.dataset?.pkModal === 'bag') {
                 closeModal();
@@ -3439,7 +3613,7 @@ export async function mount(host, api) {
   }
 
   function scheduleSpeedRun(delay) {
-    if (speedTimer || disposed || paused || pendingSpeedBudget <= 0) return;
+    if (speedTimer || disposed || paused || stale || pendingSpeedBudget <= 0) return;
     speedTimer = setTimeout(() => {
       speedTimer = null;
       drainSpeedQueue();
@@ -3458,7 +3632,7 @@ export async function mount(host, api) {
   }
 
   async function drainSpeedQueue() {
-    if (disposed || paused || pendingSpeedBudget <= 0) return;
+    if (disposed || paused || stale || pendingSpeedBudget <= 0) return;
     if (save.speedMode !== true || !save.currentRegion) {
       pendingSpeedBudget = 0;
       return;
@@ -3477,13 +3651,20 @@ export async function mount(host, api) {
       speedWaits(held);
       return;
     }
+    speedRunning = true; // nothing else starts while the disk is looked at
+    const elsewhere = await isSaveStale(api).catch(() => false);
+    if (elsewhere || disposed || paused || stale || save.speedMode !== true || busy || paying || advancing || modalOpen || rs !== getRegionState()) {
+      speedRunning = false;
+      if (elsewhere) foundStale(); // no point is spent on turns that cannot be kept
+      else scheduleSpeedRun(SPEED_RETRY_MS);
+      return;
+    }
     const budget = pendingSpeedBudget;
     pendingSpeedBudget = 0;
-    speedRunning = true;
     let result = null;
     try {
       pushDevHistory('스피드');
-      resetTransientView();
+      resetTransientView({ keepAsks: true });
       busy = true;
       landHere(db, rs);
       // The turns of the battle on screen are watched; whatever comes after it is only there when the run ends.
@@ -3494,8 +3675,9 @@ export async function mount(host, api) {
         world: world(),
         maxTurns: Math.max(SPEED_MAX_TURNS, budget),
         onTurn: async (battle, res) => {
+          settling = Boolean(res.outcome); // also for a battle nobody watches: the run settles it after this
           if (battle !== watched || disposed || paused) return;
-          saveBehind(); // the point is spent: what it bought is kept, whatever happens to this screen
+          if (!settling) saveBehind(); // the point is spent: what it bought is kept, whatever happens to this screen
           updateHeader();
           renderControlsForCurrent('battle');
           const seen = await stageUI.playBattleEvents(db, toViewBattle(battle), res.events || [], { onText: (t) => { lastBattleText = t; } });
@@ -3511,9 +3693,18 @@ export async function mount(host, api) {
       console.error('pokemon speed mode error', err);
       toast('스피드 모드에서 문제가 생겨 멈췄어요.');
     }
-    if (result) tellSpeedRun(result);
     try {
-      await persist();
+      for (const evo of result?.evolved || []) later({ kind: 'evolved', mon: evo.before, toKey: evo.toKey, autoMs: SPEED_EVO_MS });
+      for (const { uid, context } of result?.evolutionChoices || []) {
+        const mon = getRegionState().party.find(m => m.uid === uid);
+        if (mon) later({ kind: 'evo', mon, context });
+      }
+      if (result) tellSpeedRun(result);
+    } catch (err) {
+      console.error('pokemon speed news error', err); // the news is lost, the turns are not
+    }
+    try {
+      await persistSettled();
     } finally {
       speedRunning = false;
       busy = false;
@@ -3522,13 +3713,6 @@ export async function mount(host, api) {
     battleSubView = getRegionState().activeBattle?.forcedSwitch ? 'party' : 'root';
     lastBattleText = '';
     if (!paused) renderCurrentView({ instant: true });
-    for (const evo of result?.evolved || []) {
-      pendingPostBattleQueue.push({ kind: 'evolved', mon: evo.before, toKey: evo.toKey, autoMs: SPEED_EVO_MS });
-    }
-    for (const { uid, context } of result?.evolutionChoices || []) {
-      const mon = getRegionState().party.find(m => m.uid === uid);
-      if (mon) pendingPostBattleQueue.push({ kind: 'evo', mon, context });
-    }
     const goOn = () => {
       if (result?.hallOfFame) showHallOfFame(getRegionState());
       else scheduleSpeedRun(0);
@@ -3773,6 +3957,8 @@ export async function mount(host, api) {
         devHistory.length = 0;
         whiteoutMode = false;
         lowPointsMsg = '';
+        asking = null; // a save put in by a test starts without open questions
+        waitingAsks.length = 0;
         await persist();
         closeModal();
         renderCurrentView({ instant: true });
@@ -3790,8 +3976,10 @@ export async function mount(host, api) {
   })]);
   viewReady = true;
   const cloudTimer = setInterval(() => cloud.flush(), CLOUD_SAVE_MS);
-  const onVisibility = () => { if (document.hidden) cloud.flush(); else if (!paused) cloud.refresh(); };
+  const onVisibility = () => { if (document.hidden) cloud.flush(); else if (!paused) catchUp(); };
   document.addEventListener('visibilitychange', onVisibility);
+
+  restoreAsks(); // before the first save of this visit
 
   // Eggs promised in the story before gifts existed (old saves).
   if (save.currentRegion && !devOn()) {
@@ -3816,8 +4004,9 @@ export async function mount(host, api) {
     },
     resume() {
       if (disposed) return;
-      if (paused) cloud.refresh();
+      const back = paused;
       paused = false;
+      if (back) catchUp();
       document.addEventListener('keydown', onKeyDown);
       const bal = api?.points?.balance?.() ?? 0;
       if (lowPointsMsg && bal >= 1) lowPointsMsg = '';
@@ -3837,6 +4026,7 @@ export async function mount(host, api) {
       host.removeEventListener('pointerdown', onPointerDown, true);
       host.removeEventListener('wheel', onMenuScroll);
       host.removeEventListener('touchmove', onMenuScroll);
+      staleModal = null;
       closeModal();
       stageUI.cancelPendingOverlays();
       stageUI.destroy();

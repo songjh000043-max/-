@@ -698,13 +698,19 @@ test('407 알: 무사태평향로 없이도 마자가 나오고 니드런♀는 
     expect(egg(byName[from].key), from).toBe(byName[to].key);
   }
   expect([egg('360'), egg('236'), egg('31')]).toEqual([null, null, null]);
-  const lay = (roll) => {
-    const rs = { party: [], daycare: { slots: [{ mon: createMon(db, '29', 30) }, { mon: createMon(db, '32', 30) }], egg: null, stepCounter: 0 } };
+  const lay = (roll, a = '29', b = '32') => {
+    const rs = { party: [], daycare: { slots: [a, b].map((key) => ({ mon: createMon(db, key, 30, key === '19' ? { gender: 'f' } : {}) })), egg: null, stepCounter: 0 } };
     let first = true;
     tickDaycareProgress(db, rs, null, 4, { rng: () => { if (first) { first = false; return 0; } return roll; } });
     return rs.daycare.egg?.speciesKey;
   };
   expect([lay(0.1), lay(0.9)]).toEqual(['29', '32']);
+  // Beside a Ditto the males (and Nidoking, whose egg is his first form's) find either of the two as well.
+  for (const [father, pair] of [['32', ['29', '32']], ['34', ['29', '32']], ['313', ['313', '314']], ['314', ['313', '314']]]) {
+    expect([lay(0.1, father, '132'), lay(0.9, father, '132')], father).toEqual(pair);
+  }
+  // With a mother of another kind the egg is hers alone.
+  expect([lay(0.1, '19', '32'), lay(0.9, '19', '32')]).toEqual(['19', '19']);
 });
 
 test('스케치: 상대가 마지막으로 쓴 기술이 스케치 자리에 남고 배틀 뒤에도 그대로다', () => {

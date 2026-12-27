@@ -7,6 +7,7 @@ import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/b
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { buyMachine, machineCatalog, teachMachine } from '../../public/v2/games/pokemon/engine/machines.mjs';
 import { allDexItems, deptStock, itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
+import { itemEffectKo } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { amityBlock, amitySpots, walkAmity } from '../../public/v2/games/pokemon/engine/amity.mjs';
 
 /** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
@@ -547,7 +548,7 @@ test('화면: 가방의 모험 도구 설명을 읽고, 타운맵을 바로 연�
   await page.locator('[data-pk-bag-tab="key"]').click();
   for (const slug of tools) {
     await page.locator('[data-pk-modal="bag"]').getByRole('button', { name: new RegExp(`^${db.items[slug].nameKo}`) }).first().click();
-    await expect(page.locator('.pk-bagx-detail-text')).toHaveText(slug === 'vs-seeker' ? '이긴 트레이너 중에 다시 겨루고 싶어 하는 사람을 찾아요. 지금 3단계 · 챔피언을 이기면 4단계' : db.items[slug].effectKo);
+    await expect(page.locator('.pk-bagx-detail-text')).toHaveText(slug === 'vs-seeker' ? '이긴 트레이너 중에 다시 겨루고 싶어 하는 사람을 찾아요. 지금 3단계 · 챔피언을 이기면 4단계' : itemEffectKo(db, db.items[slug]));
     await expect(page.locator('[data-pk-bag-act="use"]')).toHaveCount(['town-map', 'vs-seeker'].includes(slug) ? 1 : 0);
   }
   const map = page.locator('[data-pk-modal="bag"]').getByRole('button', { name: /^타운맵/ });
