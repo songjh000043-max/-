@@ -197,7 +197,8 @@ function catchChance(db, battle, target, slug) {
   const status = ['slp', 'frz'].includes(target.status) ? 2.5 : target.status ? 1.5 : 1;
   const rate = speciesOf(db, target)?.captureRate ?? 45;
   const a = (1 - (2 * hpRatio(target)) / 3) * rate * bonus * status;
-  return Math.min(1, (a / 255) ** 0.75);
+  const low = target.level <= 13 ? (36 - 2 * target.level) / 10 : 1;
+  return Math.min(1, (a * low / 255) ** 0.75);
 }
 
 /** Strongest attack that cannot knock the target out even with a critical hit and the best roll, or -1. */

@@ -5108,7 +5108,8 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
     const captureRate = apricorn?.flat ? clamp(baseRate + apricorn.flat, 1, 255) : baseRate;
     const maxHp = Math.max(1, target.maxHp);
     const curHp = clamp(target.hp, 1, maxHp);
-    const a = (((3 * maxHp - 2 * curHp) * captureRate * ballBonus) / (3 * maxHp)) * statusBonus;
+    const lowLevel = target.level <= 13 ? (36 - 2 * target.level) / 10 : 1;
+    const a = (((3 * maxHp - 2 * curHp) * captureRate * ballBonus) / (3 * maxHp)) * statusBonus * lowLevel;
 
     if (a >= 255) {
       caught = true;
