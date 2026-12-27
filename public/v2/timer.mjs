@@ -216,8 +216,9 @@ export function pace(list,p){const d=load(),run=d.run?.[0]?d.run:null;let total=
  const at=p.at||0,f=!run?null:p.at!==undefined?(at?at<=wall()?1:at>run[0]?(wall()-run[0])/(at-run[0]):null:null):p.goal?p.goal>ms0?Math.min(1,(ms-ms0)/(p.goal-ms0)):1:null;
  const rest=total-done,got=done-d0,fin=list.filter(x=>x.done&&x.ms>=1000),finMs=fin.reduce((a,x)=>a+x.ms,0),finN=fin.reduce((a,x)=>a+(tally.get(x.id)?.done||0),0);
  let card=got>0&&ms>ms0?(ms-ms0)/got:finN?finMs/finN:0;if(!(got>0)&&card<1500)card=0; // nothing done since the start yet: what the finished decks took (a deck known from before the timer would say 0.2초)
- return{total,done,rest,got,on:!!run,aim:f===null?null:d0+(total-d0)*Math.max(0,f),card,deck:fin.length?finMs/fin.length:0,fin:fin.length,needCard:p.left>0&&rest?p.left/rest:0,needDeck:p.left>0?p.share||0:0,eta:card&&rest?wall()+rest*card:0}}
-const each=v=>v<10000?(Math.round(v/100)/10)+'초':span(Math.round(v/1000)*1000); // 6.4초 · 44초 · 1분 12초
+ const timed=list.filter(x=>x.ms>=1000),timedN=timed.reduce((a,x)=>a+(tally.get(x.id)?.done||0),0),all=timedN?timed.reduce((a,x)=>a+x.ms,0)/timedN:0; // what stands in the table: its own 총 학습 시간 ÷ its own 카드 수 (2026-12-28: 1시간 7분 · 530장 said 5.3초, the speed since 시작) — unless most of the cards were known before the timer
+ return{total,done,rest,got,on:!!run,avg:all>=1000?all:card,aim:f===null?null:d0+(total-d0)*Math.max(0,f),card,deck:fin.length?finMs/fin.length:0,fin:fin.length,needCard:p.left>0&&rest?p.left/rest:0,needDeck:p.left>0?p.share||0:0,eta:card&&rest?wall()+rest*card:0}}
+const each=v=>v<19950?(Math.round(v/100)/10)+'초':span(Math.round(v/1000)*1000); // 6.4초 · 44초 · 1분 12초
 // the big number of the page: what is left of the goal, or with no goal the time studied
 function face(p){if(p.at)return p.left>0?[atName(p.at)+'까지 남은 시간',down(p.left)]:['목표 시각이 지났어요','0:00','over'];if(p.at===0)return['목표 시각을 넣어 주세요','–:––','none'];
  return p.goal?p.left>0||!p.spent?['남은 시간',down(p.left)]:['목표 시간을 다 썼어요',down(Math.min(p.left,-1000)),'over']:['공부한 시간',clock(p.spent)]}
@@ -238,8 +239,8 @@ function paceHTML(p,q){if(!q.total)return '';const aim=aimOf(q),n=gap(q),late=n<
 // One table, the same five things in both rows (2026-12-28 사용자 '위랑 아래가 정보가 같아야지. 위가 학습한 카드 수면 아래는 남은 카드 수', '크게 써놓고 밑에 꿍시렁꿍시렁 … 그러지 말고 딱!'):
 // 지금까지 = done, and what it took · 앞으로 = left, and what one may take to meet the goal. The names stand once, on top; no words under the numbers. A phone turns it on its side (style.css).
 export function figures(p,q=pace([],p)){const none='<i class="tf-none">–</i>',num=v=>v?String(v).replace(/([\d.,]+)([^\d.,\s]+)/g,'$1<i>$2</i>').replace(' 안에','<i> 안에</i>'):none,row=(name,cells,c='')=>'<div class="tf-line'+c+'" role="row"><span role="rowheader">'+name+'</span>'+cells.map(v=>'<strong role="cell">'+num(v)+'</strong>').join('')+'</div>';
- return '<div class="tf-line tf-head" role="row"><span role="columnheader"></span>'+['덱','카드','시간','한 덱당','한 장당'].map(n=>'<span role="columnheader">'+n+'</span>').join('')+'</div>'
-  +row('지금까지',[p.done+'개',many(q.done)+'장',span(p.spent),q.deck&&span(q.deck),q.card&&each(q.card)])
+ return '<div class="tf-line tf-head" role="row"><span role="columnheader"></span>'+['덱 수','카드 수','총 학습 시간','덱당 평균 시간','카드당 평균 시간'].map(n=>'<span role="columnheader">'+n+'</span>').join('')+'</div>'
+  +row('지금까지',[p.done+'개',many(q.done)+'장',span(p.spent),q.deck&&span(q.deck),q.avg&&each(q.avg)])
   +row('앞으로',[p.open+'개',many(q.rest)+'장',p.left>0&&q.rest?span(p.left):'',q.needDeck&&q.rest?span(q.needDeck)+' 안에':'',q.needCard?each(q.needCard)+' 안에':''],' tf-next')}
 const goalHTML=g=>{const h=Math.floor(g/3600000),m=Math.round(g%3600000/60000),f=(id,v,max,unit)=>'<label class="tg-field"><input id="'+id+'" type="number" inputmode="numeric" min="0" max="'+max+'" step="1" placeholder="0" value="'+(v||'')+'" aria-label="목표 시간 — '+unit+'"><span>'+unit+'</span></label>';
  const clk=clockMode();return '<div class="timer-goal'+(clk?' is-clock':'')+'"><div class="fav-sort tg-mode" role="group" aria-label="목표 정하는 방법">'+[['time','목표 시간','학습한 시간만 재요'],['clock','목표 시각','학습하지 않아도 그 시각까지 남은 시간이 줄어요']].map(([k,t,tip])=>'<button type="button" data-action="timer-mode" data-value="'+k+'" aria-pressed="'+(clk===(k==='clock'))+'" title="'+tip+'">'+t+'</button>').join('')+'</div>'
