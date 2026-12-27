@@ -32,6 +32,7 @@ import {
   isTargetedItem,
   isUsableItem,
   getTargetHint,
+  itemMatches,
   createNotice,
   deptStoreKo,
   menuFastAnim,
@@ -88,6 +89,10 @@ function sheetIcon(sheet, index) {
 }
 const pocketIcon = (id) => sheetIcon('pockets', POCKETS.find(([pocket]) => pocket === id)[3]);
 export const discIcon = (type) => sheetIcon('tm_discs', Math.max(0, DISC_TYPES.indexOf(type)));
+
+/** What an item or a move (a TM) is looked up by, and whether one of those words holds `query`, spaces and hyphens or not. The bag and the department store share it. */
+export const searchWords = (thing) => [thing.nameKo, thing.nameEn, thing.slug, ...(thing.aliasKo || [])];
+export const wordsMatch = (words, query) => itemMatches({ aliasKo: words.flatMap((word) => [word, String(word || '').replace(/-/g, '')]) }, query);
 
 const moveFacts = (m) => `위력 ${m.power || '-'} · 명중 ${m.accuracy ?? '-'} · PP ${m.pp ?? '-'}`;
 
@@ -405,7 +410,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
     .filter(({ item, count }) => item && count > 0 && matchesPocket(item))
     .map(({ slug, item, count }) => ({
       key: `item:${slug}`,
-      words: [item.nameKo, item.nameEn, slug],
+      words: searchWords(item),
       node: bagRow(`item:${slug}`, {
         icon: itemImg(item, 30),
         name: item.nameKo || slug,
@@ -417,14 +422,12 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, devMo
       info: () => itemInfo(item),
     }));
 
-  const machineLine = (m) => ({ key: `tm:${m.slug}`, words: [m.nameKo, m.nameEn, m.slug], node: machineRow(m), info: () => machineInfo(m) });
+  const machineLine = (m) => ({ key: `tm:${m.slug}`, words: searchWords(m), node: machineRow(m), info: () => machineInfo(m) });
 
   /** Everything in the bag whose name holds the words, spaces or not: items, then the machines. */
   function foundRows() {
-    const plain = (text) => String(text || '').toLowerCase().replace(/[\s-]/g, '');
-    const word = plain(query);
     const machines = Object.values(db.moves).filter((m) => machineCount(regionState, m.slug) > 0).map(machineLine);
-    return [...itemRows(), ...machines, ...hmRows()].filter((row) => row.words.some((text) => plain(text).includes(word)));
+    return [...itemRows(), ...machines, ...hmRows()].filter((row) => wordsMatch(row.words, query));
   }
 
   function renderContent() {
