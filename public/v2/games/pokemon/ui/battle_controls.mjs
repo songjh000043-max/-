@@ -850,7 +850,7 @@ function renderBattleMoves(ctx) {
     }),
   );
 
-  return el('div', { class: 'pk-subctrl pk-pt' }, [header, grid]);
+  return el('div', { class: 'pk-subctrl pk-pt has-moves' }, [header, grid]);
 }
 
 function renderBattleBag(slot, ctx) {
