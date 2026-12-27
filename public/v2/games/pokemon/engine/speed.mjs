@@ -511,13 +511,14 @@ function readOn(db, rs, world) {
  * spent and the budget counts battle turns instead.
  * `onTurn(battle, res, before)`: awaited after each turn, before anything follows from it (the screen plays it).
  * `onSpecialEnd(battle, res)`: a battle with a `special` is over; what its feature makes of it.
- * `reason`: 'budget' | 'max_turns' | 'need_starter' | 'need_answer' | 'need_choice' | 'errand' | 'hall_of_fame' | 'side_place' | 'story_complete' | 'no_party' | 'legendary' | 'by_hand' | 'evolution' | 'stuck'
+ * `goesOn()`: asked before each step; false = the player left or switched it off, so nothing more is spent.
+ * `reason`: 'budget' | 'stopped' | 'max_turns' | 'need_starter' | 'need_answer' | 'need_choice' | 'errand' | 'hall_of_fame' | 'side_place' | 'story_complete' | 'no_party' | 'legendary' | 'by_hand' | 'evolution' | 'stuck'
  * A cleared place is left through its unlocked story gate (`world` option or `db.world`); repel expiry
  * prompts are ignored, and the Day Care / party eggs advance one tick per battle turn (`hatched`).
  * Totals: `wins` (catches included, they clear the encounter too), `caught`, `heals`, `losses`, `stagesCleared`,
  * `pointsSpent`, `bought`. `unlocks` = what the story handed over, in order.
  */
-export async function runSpeedMode(db, regionState, api, { budget = null, devMode = false, maxTurns = 200, world = null, onTurn = null, onSpecialEnd = null } = {}) {
+export async function runSpeedMode(db, regionState, api, { budget = null, devMode = false, maxTurns = 200, world = null, onTurn = null, onSpecialEnd = null, goesOn = null } = {}) {
   const rs = regionState;
   const dev = devMode === true;
   const balance = () => Math.max(0, Math.floor(Number(api?.points?.balance?.()) || 0));
@@ -582,6 +583,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
 
   // Free steps (lines, towns, gates) are finite; the cap only protects against broken data.
   for (let guard = Math.min(maxTurns, 2000) * 4 + 4000; guard > 0; guard -= 1) {
+    if (goesOn && !goesOn()) { out.reason = 'stopped'; break; }
     const battle = rs.activeBattle && !rs.activeBattle.outcome ? rs.activeBattle : null;
     if (battle) {
       out.holdKo = speedHoldReason(db, rs, battle);

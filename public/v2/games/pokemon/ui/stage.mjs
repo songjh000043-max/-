@@ -354,7 +354,7 @@ export function createStageUI(host, callbacks = {}) {
   const headerRight = el('div', { class: 'pk-header-right' }, [unsavedBtn, repelEl, boostEl, badgeEl, moneyEl, pointsBtn, headerToggles]);
   let headerDevMode = false;
 
-  const headerBar = el('div', { class: 'pk-header' }, [headerLeft, headerRight]);
+  const headerBar = el('div', { class: `pk-header${devCtl ? ' has-dev' : ''}` }, [headerLeft, headerRight]);
 
   // Quick Menu strip
   const quickButtons = new Map();

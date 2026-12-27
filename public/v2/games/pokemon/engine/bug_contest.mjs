@@ -6,6 +6,7 @@
  * `cfg` = `bugContest` of the region's facilities (engine/town_services.mjs). Pure ES module, no DOM.
  */
 import { createBattle, stepBattle, storeCaughtMon } from './battle.mjs';
+import { shinyRolls } from './charms.mjs';
 import { withJosa } from './josa.mjs';
 import { createMon, healParty } from './pokemon.mjs';
 import { regionOf } from './region.mjs';
@@ -161,7 +162,7 @@ export function searchContest(db, cfg, rs, { rng = Math.random } = {}) {
   const view = viewOf(cfg, rs, run);
   if (!canFight(view?.party[0]) || run.balls <= 0) return { ok: false, reason: '더는 대회를 이어 갈 수 없어요.' };
   const { key, level } = drawContestWild(tableOfRun(cfg, run), rng);
-  const mon = createMon(db, key, level, { originRegion: regionOf(db).id, metLocation: cfg.placeKo, metLevel: level });
+  const mon = createMon(db, key, level, { originRegion: regionOf(db).id, metLocation: cfg.placeKo, metLevel: level, shinyRolls: shinyRolls(rs) });
   const battle = createBattle(db, {
     kind: 'wild', regionState: view, wildMon: mon, catchable: true, canRun: true, stageId: null, ...cfg.scene,
     special: { kind: CONTEST_KIND }, devMode: rs.devMode === true,

@@ -61,7 +61,7 @@ export function ptMessage(text, props = {}) {
 export const ptMenu = (label, rows, { cls = '', say = '' } = {}) => el('div', { className: `pk-ptp-menu pk-pt-win ${cls}`.trim(), role: 'group', 'aria-label': label }, [
   say ? el('p', { className: 'pk-ptp-ask', text: say }) : null,
   ...rows.filter(Boolean).map(([text, props, { icon, tail } = {}]) => (icon || tail
-    ? el('button', { type: 'button', ...props, className: `pk-ptp-cmd has-parts ${props?.className || ''}`.trim() }, [icon || null, el('span', { text }), tail ? el('small', { text: tail }) : null])
+    ? el('button', { type: 'button', ...props, className: `pk-ptp-cmd has-parts ${props?.className || ''}`.trim() }, [icon || null, el('span', { className: 'pk-ptp-what', text }), tail ? el('small', { className: 'pk-ptp-tail', text: tail }) : null])
     : el('button', { type: 'button', ...props, className: `pk-ptp-cmd ${props?.className || ''}`.trim(), text }))),
 ]);
 

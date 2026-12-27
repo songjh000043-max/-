@@ -665,6 +665,160 @@ test('잠듦은 1~3턴을 온전히 자고, 맹독은 1/16부터 늘며 교체�
   expect(Math.round(((hp - f.a.hp) * 16) / f.a.maxHp)).toBe(1);
 });
 
+test('와이드가드는 여럿을 노리는 기술을, 패스트가드는 먼저 나오는 기술을 막는다', () => {
+  const quiet = (mine, foe) => {
+    const f = fight(mine, [foe], { foeKey: '143' });
+    const said = f.move(0).said;
+    return [f.a.hp === f.a.maxHp && Object.values(f.p.stages).every((v) => v === 0), said.includes('막아냈다')];
+  };
+  expect(quiet(['wide-guard'], 'heat-wave')).toEqual([true, true]);
+  expect(quiet(['wide-guard'], 'growl')).toEqual([true, true]);
+  expect(quiet(['quick-guard'], 'growl')).toEqual([false, false]);
+  expect(quiet(['quick-guard'], 'extreme-speed')).toEqual([true, true]);
+  expect(quiet(['wide-guard'], 'extreme-speed')).toEqual([false, false]);
+  // One turn only, never failing, but the next Protect is harder.
+  const f = fight(['wide-guard', 'splash'], ['growl']);
+  for (let i = 0; i < 4; i += 1) f.move(0);
+  expect([f.p.stages.atk, f.p.volatile.protectStreak]).toEqual([0, 4]);
+  f.move(1);
+  expect(f.p.stages.atk).toBe(-1);
+});
+
+test('집단구타는 때리는 포켓몬마다 자기 공격으로, 쓴 포켓몬은 상태 이상이어도 때린다', () => {
+  const f = fight(['beat-up'], ['splash'], { key: '129', bench: true });
+  const base = (mon) => 5 + Math.floor(db.pokedex.species[mon.key].baseStats.atk / 10);
+  expect(base(f.p.team[1])).toBeGreaterThan(base(f.a));
+  f.a.status = 'psn';
+  const hits = f.move(0).events.filter((e) => e.type === 'damage' && e.side === 'enemy');
+  expect(hits).toHaveLength(2);
+  const at = (member) => computeDamage(db, f.b, 'player', { ...db.moves['beat-up'], member: member.key }, { fixedRandom: 1 }).damage;
+  expect(at(f.a)).toBe(computeDamage(db, f.b, 'player', { ...db.moves['beat-up'], slug: 'bite', power: base(f.a) }, { fixedRandom: 1 }).damage);
+  expect(at(f.p.team[1])).toBeGreaterThan(at(f.a));
+});
+
+test('신비의부적은 독압정도 막고, 대타출동 뒤의 포켓몬은 안개제거에 회피율이 떨어지지 않는다', () => {
+  const enter = (safeguard) => {
+    const f = fight(['splash'], ['splash'], { bench: true, trainer: true });
+    f.p.team[1].ability = null;
+    f.p.hazards.toxicSpikes = 1;
+    f.p.screens.safeguard = safeguard;
+    f.act({ type: 'switch', partyIdx: 1 });
+    return f.p.team[1].status ?? null;
+  };
+  expect([enter(0), enter(5)]).toEqual(['psn', null]);
+  const f = fight(['splash'], ['defog']);
+  f.p.volatile.substituteHp = 40;
+  f.p.hazards.spikes = 2;
+  f.move(0);
+  expect([f.p.stages.eva, f.p.hazards.spikes]).toEqual([0, 0]);
+  f.p.volatile.substituteHp = 0;
+  f.move(0);
+  expect(f.p.stages.eva).toBe(-1);
+});
+
+test('날뛰던 기술은 마지막 턴이면 막혀도 혼란에 빠지고, 그 전에 빗나가면 혼란 없이 끝난다', () => {
+  const second = (left, foe, setup = () => {}) => {
+    const f = fight(['outrage', 'splash'], [foe]);
+    Object.assign(f.p.volatile, { lockedMove: 'outrage', lockedTurns: left });
+    f.d.stats.spe = 400;
+    setup(f);
+    f.move(0);
+    return [f.p.volatile.confusion > 0, f.p.volatile.lockedMove];
+  };
+  expect(second(1, 'splash')).toEqual([true, null]);
+  expect(second(1, 'protect')).toEqual([true, null]);
+  expect(second(2, 'protect')).toEqual([false, null]);
+  expect(second(2, 'splash')).toEqual([false, 'outrage']);
+  const fairy = (f) => { f.e.volatile.typeOverride = ['fairy']; };
+  expect([second(1, 'splash', fairy), second(2, 'splash', fairy)]).toEqual([[true, null], [false, null]]);
+  expect(second(1, 'splash', (f) => { f.a.ability = 'own-tempo'; })).toEqual([false, null]);
+});
+
+test('변환자재는 쓸 수 없는 때의 기술로는 타입이 바뀌지 않는다', () => {
+  const type = (slug, setup = () => {}) => {
+    const f = fight([slug], ['splash']);
+    f.a.ability = 'protean';
+    setup(f);
+    f.move(0);
+    return f.p.volatile.typeOverride?.[0] ?? null;
+  };
+  expect(['fling', 'sucker-punch', 'snore', 'natural-gift', 'last-resort'].map((slug) => type(slug))).toEqual([null, null, null, null, null]);
+  expect(type('fling', (f) => { f.a.heldItem = 'iron-ball'; })).toBe('dark');
+  expect(type('bite')).toBe('dark');
+});
+
+test('대타출동을 쓰면 조이기에서 풀려나고, 조이던 상대가 쓰러진 턴에는 피해가 없다', () => {
+  const f = fight(['substitute', 'splash'], ['splash']);
+  Object.assign(f.p.volatile, { bound: 4, boundKo: '바다회오리' });
+  f.move(0);
+  expect([f.p.volatile.bound, f.a.hp]).toEqual([0, f.a.maxHp - Math.floor(f.a.maxHp / 4)]);
+  const g = fight(['tackle'], ['splash'], { trainer: true, foes: [make('390', ['splash'])] });
+  Object.assign(g.p.volatile, { bound: 4, boundKo: '바다회오리' });
+  g.d.hp = 1;
+  g.move(0);
+  expect([g.d.hp, g.a.hp, g.p.volatile.bound]).toEqual([0, g.a.maxHp, 0]);
+});
+
+test('열매를 가져가는 기술은 상대가 열매를 먹기 전에 가져간다', () => {
+  const after = (slug) => {
+    const f = fight([slug], ['splash'], { trainer: true });
+    Object.assign(f.d, { heldItem: 'sitrus-berry', hp: Math.floor(f.d.maxHp / 2) + 2 });
+    const { said } = f.move(0);
+    return [f.d.hp < f.d.maxHp / 2, f.d.heldItem, said.includes('체력을 회복했다')];
+  };
+  for (const slug of ['knock-off', 'thief', 'covet', 'incinerate']) expect(after(slug), slug).toEqual([true, null, false]);
+  expect(after('tackle')[2]).toBe(true);
+  // One with something in its own hands takes nothing: the berry is eaten after all.
+  const f = fight(['thief'], ['splash'], { trainer: true });
+  f.a.heldItem = 'leftovers';
+  Object.assign(f.d, { heldItem: 'sitrus-berry', hp: Math.floor(f.d.maxHp / 2) + 2 });
+  f.move(0);
+  expect([f.d.heldItem, f.d.hp > f.d.maxHp / 2]).toEqual([null, true]);
+});
+
+test('막말내뱉기는 능력을 하나도 못 떨어뜨리면 물러나지 않는다', () => {
+  const go = (setup) => {
+    const f = fight(['parting-shot'], ['splash'], { bench: true, trainer: true });
+    setup(f);
+    f.move(0);
+    return Boolean(f.b.pivot || f.b.forcedSwitch);
+  };
+  expect([go(() => {}), go((f) => { f.d.ability = 'clear-body'; }), go((f) => { f.e.screens.mist = 3; })]).toEqual([true, false, false]);
+});
+
+test('분노는 맞혔을 때만 화가 쌓인다', () => {
+  const atk = (types) => {
+    const f = fight(['rage', 'splash'], ['tackle']);
+    if (types) f.e.volatile.typeOverride = types;
+    f.move(0);
+    return f.p.stages.atk;
+  };
+  expect([atk(null), atk(['ghost'])]).toEqual([1, 0]);
+});
+
+test('변색은 기술의 추가 효과까지 끝난 뒤에 타입을 바꾼다', () => {
+  const dice = Math.random;
+  try {
+    Math.random = () => 0.01;
+    const f = fight(['poison-sting'], ['splash']);
+    f.d.ability = 'color-change';
+    f.move(0);
+    expect([f.d.status, f.e.volatile.typeOverride]).toEqual(['psn', ['poison']]);
+  } finally { Math.random = dice; }
+});
+
+test('배턴터치는 금제와 위액도 이어 준다', () => {
+  const f = fight(['baton-pass'], ['splash'], { bench: true, trainer: true });
+  const next = f.p.team[1];
+  Object.assign(next, { ability: 'intimidate', heldItem: 'leftovers' });
+  Object.assign(f.a, { ability: null, originalMoveAbility: 'overgrow', embargo: 4 });
+  f.move(0);
+  f.act({ type: 'switch', partyIdx: 1 });
+  expect([next.ability, next.embargo > 0, f.e.stages.atk, f.a.ability, f.a.embargo]).toEqual([null, true, 0, 'overgrow', undefined]);
+  f.act({ type: 'switch', partyIdx: 0 });
+  expect([next.ability, next.embargo]).toEqual(['intimidate', undefined]);
+});
+
 test('묶은 상대가 물러나거나 쓰러지면 조이기와 도망 금지가 풀린다', () => {
   for (const hold of [{ bound: 5, boundKo: '김밥말이' }, { cantEscape: true }]) {
     const f = fight(['tackle'], ['splash'], { bench: true, trainer: true, foes: [make('143', ['splash'])] });

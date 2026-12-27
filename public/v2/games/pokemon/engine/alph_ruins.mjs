@@ -5,6 +5,7 @@
  * `cfg` = `alphRuins` of the region's facilities (engine/town_services.mjs). A board is 6×6: the picture belongs on the 4×4 in the middle, the
  * border is room to put pieces down. A piece may go to any empty cell, so no board can become unsolvable. Pure ES module, no DOM.
  */
+import { shinyRolls } from './charms.mjs';
 import { giveWildLook } from './looks.mjs';
 import { createMon } from './pokemon.mjs';
 import { hasHM, regionOf } from './region.mjs';
@@ -234,7 +235,7 @@ export function drawLetter(cfg, rs, { entrance = false, rng = Math.random } = {}
 export function meetUnown(db, cfg, rs, { entrance = false, rng = Math.random } = {}) {
   const look = drawLetter(cfg, rs, { entrance, rng });
   if (look == null) return null;
-  const mon = giveWildLook(createMon(db, cfg.unownKey, cfg.unownLv, { originRegion: regionOf(db).id, metLocation: cfg.placeKo, metLevel: cfg.unownLv }), { looks: [look] });
+  const mon = giveWildLook(createMon(db, cfg.unownKey, cfg.unownLv, { originRegion: regionOf(db).id, metLocation: cfg.placeKo, metLevel: cfg.unownLv, shinyRolls: shinyRolls(rs) }), { looks: [look] });
   return { kind: 'wild', wildMon: mon, catchable: true, spotKind: 'walk', stageId: null, ...cfg.scene, special: { kind: ALPH_KIND } };
 }
 
@@ -290,7 +291,7 @@ export function smashRock(db, cfg, rs, stage, rng = Math.random) {
     let roll = rng() * pool.reduce((n, e) => n + Number(e.rate), 0);
     const e = pool.find((x) => (roll -= Number(x.rate)) < 0) || pool.at(-1);
     const level = e.minLv + Math.floor(rng() * (e.maxLv - e.minLv + 1));
-    const mon = createMon(db, e.key, level, { originRegion: regionOf(db).id, metLocation: cfg.placeKo, metLevel: level });
+    const mon = createMon(db, e.key, level, { originRegion: regionOf(db).id, metLocation: cfg.placeKo, metLevel: level, shinyRolls: shinyRolls(rs) });
     return {
       ok: true,
       mon,

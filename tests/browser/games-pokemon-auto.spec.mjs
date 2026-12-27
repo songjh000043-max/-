@@ -101,6 +101,14 @@ test('반이 쓰러지면 1P로 포켓몬센터에 들르고, 그 1P가 없으�
   expect(rs.party.every((m) => m.hp === m.maxHp)).toBe(true);
 });
 
+test('나가거나 스위치를 끄면 거기서 멈추고, 남은 포인트는 쓰지 않는다', async () => {
+  const rs = at('ch02_route_203', { stageProgress: { dialogueIdx: 100, scenes: {} } }, 10);
+  const w = purse(50);
+  let on = true;
+  const run = await runSpeedMode(sinnoh, rs, w, { budget: 50, world: sinnoh.world, goesOn: () => on, onTurn: async () => { on = false; } });
+  expect([run.reason, run.pointsSpent, run.turns, w.left]).toEqual(['stopped', 1, 1, 49]);
+});
+
 test('두 번 연달아 지면 풀숲에서 단련한 뒤 다시 도전하고, 이기면 그친다', async () => {
   await withDice(11, async () => {
     const rs = at('ch06_veilstone_gym', {}, 12);

@@ -264,7 +264,7 @@ test('알의 볼: 종을 정하는 부모의 볼을 물려받고, 마스터볼�
   const hatch = (mother, father) => {
     const parent = (key, gender, ball) => ({ mon: Object.assign(createMon(db, key, 20), { gender }, ball && { ball }), depositLevel: 20 });
     const rs = start();
-    rs.daycare = { ...rs.daycare, slots: [parent('399', 'f', mother), parent('399', 'm', father)], egg: { speciesKey: '399' } };
+    rs.daycare = { ...rs.daycare, slots: [parent('399', 'f', mother), parent('400', 'm', father)], egg: { speciesKey: '399' } };
     const { egg } = collectDaycareEgg(db, rs);
     egg.eggStepsLeft = 1;
     tickDaycareProgress(db, rs, null, 1);
