@@ -6,7 +6,7 @@
  */
 
 import { ownOf, regionOf } from './region.mjs';
-import { battleItemBlock, canEscapeOrSwitch, computeDamage, createBattle, estimateMoveDamage, stepBattle, usableMoves } from './battle.mjs';
+import { battleItemBlock, busyWithMove, canEscapeOrSwitch, computeDamage, createBattle, estimateMoveDamage, stepBattle, usableMoves } from './battle.mjs';
 import { isDarkBattle } from './clock.mjs';
 import { tickDaycareProgress } from './daycare.mjs';
 import { catchMon } from './looks.mjs';
@@ -158,7 +158,7 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
 
   // 2. Switch out of a bad matchup when someone clearly better is available.
   const cur = matchup(db, active, enemy);
-  const trapped = !canEscapeOrSwitch(db, battle, 'player');
+  const trapped = busyWithMove(battle, 'player') || !canEscapeOrSwitch(db, battle, 'player');
   if (!trapped && (cur.incoming > 1 || cur.offense <= 0.5)) {
     let best = null;
     side.team.forEach((mon, idx) => {
@@ -222,7 +222,7 @@ function pickWeakeningMove(db, battle, active, target) {
  */
 export function chooseCatchAction(db, battle, regionState) {
   const party = regionState?.party || [];
-  if (battle.kind !== 'wild' || !battle.catchable || battle.forcedSwitch || party.length >= PARTY_CAPACITY) return null;
+  if (battle.kind !== 'wild' || !battle.catchable || battle.forcedSwitch || busyWithMove(battle, 'player') || party.length >= PARTY_CAPACITY) return null;
   const active = battle.playerSide.team[battle.playerSide.activeIdx];
   const target = battle.enemySide.team[battle.enemySide.activeIdx];
   const species = speciesOf(db, target);

@@ -1736,6 +1736,12 @@ function interruptMove(side) {
   v.bide = null;
 }
 
+/** Resting, charging or in a rampage: it cannot be called back (Encore only picks the move). */
+export function busyWithMove(battle, sideName) {
+  const forced = forcedMoveOf(battle, sideName);
+  return Boolean(forced && !forced.encore);
+}
+
 /** The move a side must use this turn (charge turn 2, Thrash lock, Bide, Encore), or null. */
 export function forcedMoveOf(battle, sideName, db = null) {
   const side = getSide(battle, sideName);
@@ -5207,6 +5213,7 @@ const curesStatus = (item, status) => Boolean(status && item.cures && (item.cure
 export function battleItemBlock(db, battle, itemSlug, partyIdx = null) {
   const item = db?.items?.[itemSlug];
   const kind = battleItemKind(item);
+  if (!battle.devMode && busyWithMove(battle, 'player')) return '지금 쓰던 기술을 멈출 수 없어요.';
   if (battle.special?.noBag) return '이 시설에서는 가방을 쓸 수 없어요.';
   if (!kind) return `${withJosa(item?.nameKo || '그 도구', '은', '는')} 배틀에서 쓸 수 없어요.`;
   if (kind === 'ball') return '';
@@ -5753,6 +5760,12 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
     return finalizeResult(db, battle, events, battle.outcome, 0, regionState);
   }
 
+  // Charging, in a rampage or resting: nothing but going on with it.
+  if (['switch', 'ball', 'item'].includes(action.type) && !battle.devMode && busyWithMove(battle, 'player')) {
+    pushEvent(events, battle, { type: 'text', invalid: true, text: `${withJosa(getActive(battle, 'player').nickname, '은', '는')} 지금 쓰던 기술을 멈출 수 없어요.` });
+    return finalizeResult(db, battle, events, null, 0, regionState);
+  }
+
   // Voluntary switch (a paid turn)
   if (action.type === 'switch') {
     const idx = action.partyIdx;
@@ -5791,6 +5804,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
 
   // Throw Poké Ball (a paid turn)
   if (action.type === 'ball') {
+    turnState(battle).moved.player = true;
     const ballRes = tryCatchBall(db, battle, action.itemSlug, regionState, events);
     if (ballRes.invalid) {
       pushEvent(events, battle, { type: 'text', invalid: true, text: ballRes.msg });
@@ -5814,6 +5828,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       return finalizeResult(db, battle, events, null, 0, regionState);
     }
     if (!itemRes.fled) {
+      turnState(battle).moved.player = true;
       const enemyChoice = chooseEnemyAction(db, battle);
       runEnemyAction(db, battle, enemyChoice, events);
       checkFaintsAndOutcome(db, battle, regionState, events);
