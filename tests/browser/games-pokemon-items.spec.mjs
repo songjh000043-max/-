@@ -103,6 +103,8 @@ test('영양제: 노력치와 함께 친밀도가 5·3·2 오르고, 못 쓰면 
   // Full EVs: refused, nothing spent and no closer.
   const full = { evs: { hp: 0, atk: 252, def: 0, spa: 0, spd: 0, spe: 0 } };
   expect(give('protein', 70, full)).toEqual({ ok: false, up: 0, left: 1, evs: 252 });
+  // An Egg takes none, like every other item for a Pokémon.
+  for (const slug of vitamins) expect(give(slug, 70, { isEgg: true }), slug).toEqual({ ok: false, up: 0, left: 1, evs: 0 });
 });
 
 test('기술머신 여러 개 사기와 비밀의힘 가르치기', () => {

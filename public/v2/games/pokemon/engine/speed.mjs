@@ -193,6 +193,7 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
 
   // 2. Switch out of a bad matchup when someone clearly better is available.
   const cur = matchup(db, active, enemy);
+  const canHurt = (mon, idx) => mon.moves.some((slot) => slot.pp > 0 && dealtBy(db, battle, idx, slot) > 0);
   const trapped = busyWithMove(battle, 'player') || !canEscapeOrSwitch(db, battle, 'player');
   if (!trapped && (cur.incoming > 1 || cur.offense <= 0.5)) {
     let best = null;
@@ -200,6 +201,7 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
       if (idx === side.activeIdx || !isFighter(mon) || hpRatio(mon) <= LOW_HP_RATIO || mon.level < active.level * 0.7) return;
       const m = matchup(db, mon, enemy);
       if (m.incoming > 1 || m.offense < 1 || m.score < Math.max(0.5, cur.score * 2)) return;
+      if (!canHurt(mon, idx)) return; // or the next step sends it straight back
       if (!best || m.score > best.score) best = { idx, score: m.score };
     });
     if (best) return { type: 'switch', partyIdx: best.idx };
@@ -209,7 +211,7 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
   // Nothing it can use hurts the foe: anybody who can comes in, also into a bad matchup.
   if (!trapped && !usable.some((slot) => dealtBy(db, battle, side.activeIdx, slot) > 0)) {
     const able = side.team.map((mon, idx) => (idx !== side.activeIdx && isFighter(mon) && mon.hp > 0
-      && mon.moves.some((slot) => slot.pp > 0 && dealtBy(db, battle, idx, slot) > 0) ? mon : null));
+      && canHurt(mon, idx) ? mon : null));
     const idx = pickForcedSwitch(db, able, side.activeIdx, enemy);
     if (idx >= 0) return { type: 'switch', partyIdx: idx };
   }

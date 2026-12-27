@@ -5265,11 +5265,14 @@ export const isTargetedBattleItem = (item) => ['revive', 'heal', 'pp'].includes(
 
 const curesStatus = (item, status) => Boolean(status && item.cures && (item.cures.includes('all') || item.cures.includes(status)));
 
+/** Why nothing else can be chosen while the active one is in the middle of a move. */
+const busyLine = (battle) => `${withJosa(getActive(battle, 'player').nickname, '은', '는')} 지금 쓰던 기술을 멈출 수 없어요.`;
+
 /** Why `itemSlug` cannot be used on party slot `partyIdx` right now ('' = it can). */
 export function battleItemBlock(db, battle, itemSlug, partyIdx = null) {
   const item = db?.items?.[itemSlug];
   const kind = battleItemKind(item);
-  if (!battle.devMode && busyWithMove(battle, 'player')) return '지금 쓰던 기술을 멈출 수 없어요.';
+  if (!battle.devMode && busyWithMove(battle, 'player')) return busyLine(battle);
   if (battle.special?.noBag) return '이 시설에서는 가방을 쓸 수 없어요.';
   if (!kind) return `${withJosa(item?.nameKo || '그 도구', '은', '는')} 배틀에서 쓸 수 없어요.`;
   if (kind === 'ball') return '';
@@ -5321,6 +5324,8 @@ export function battleItemPlan(db, battle, itemSlug) {
     const why = battleItemBlock(db, battle, itemSlug);
     return why ? { why } : { partyIdx: null };
   }
+  // The reason is the same for all of them: not that nobody needs it.
+  if (!battle.devMode && busyWithMove(battle, 'player')) return { why: busyLine(battle) };
   const kind = battleItemKind(item);
   const team = battle.playerSide.team;
   const takers = team.map((_, idx) => idx).filter((idx) => !battleItemBlock(db, battle, itemSlug, idx));
@@ -5690,6 +5695,8 @@ export function createBattle(db, opts = {}) {
   battle.introEvents = introEvents;
 
   if (regionState) {
+    // A Berry eaten the moment the battle opens is gone from the party too: the menu can be opened before the first turn.
+    syncPlayerTeamToRegion(battle, regionState);
     regionState.activeBattle = battle;
   }
 
@@ -5822,7 +5829,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
 
   // Charging, in a rampage or resting: nothing but going on with it.
   if (['switch', 'ball', 'item'].includes(action.type) && !battle.devMode && busyWithMove(battle, 'player')) {
-    pushEvent(events, battle, { type: 'text', invalid: true, text: `${withJosa(getActive(battle, 'player').nickname, '은', '는')} 지금 쓰던 기술을 멈출 수 없어요.` });
+    pushEvent(events, battle, { type: 'text', invalid: true, text: busyLine(battle) });
     return finalizeResult(db, battle, events, null, 0, regionState);
   }
 

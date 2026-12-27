@@ -244,6 +244,23 @@ test('때릴 수 없는 상대 앞에서는 때릴 수 있는 동료로 바꾸�
   expect(bound.pick()).toBe('growl');
 });
 
+test('때릴 수 없는 동료로는 바꾸지 않아, 두 포켓몬이 끝없이 번갈아 나오지 않는다', () => {
+  // By type Poltergeist and Horn Drill look fine against the Victreebel; it holds nothing and the Drill never counts: both do 0.
+  const f = choosing([['111', ['aqua-tail', 'double-slap']], ['30', ['poltergeist', 'horn-drill']]], '71', { moves: createMon(sinnoh, '71', 50, { moves: ['tackle'], ...EVEN }).moves });
+  expect(f.pick()).not.toMatch(/^switch/);
+  // The other one, already out, goes back once and the Rhyhorn stays and wins.
+  let switches = 0;
+  f.battle.playerSide.activeIdx = 1;
+  expect(f.pick()).toBe('switch 0');
+  for (let n = 0; n < 60 && !f.battle.outcome; n += 1) {
+    const action = chooseSmartPlayerAction(sinnoh, f.battle, f.rs);
+    if (action.type === 'switch' && !f.battle.forcedSwitch) switches += 1;
+    stepBattle(sinnoh, f.battle, action, f.rs);
+  }
+  expect(f.battle.outcome).toBeTruthy();
+  expect(switches).toBe(1);
+});
+
 test('기술에 묶인 턴에는 교체를 고르지 않아 멈추지 않는다', () => {
   // Outrage has locked it in, and now a Fairy stands there: nothing hurts, and nobody can come in either.
   const f = choosing([['149', ['outrage', 'growl']], ['398', ['wing-attack']]], '35');
@@ -320,9 +337,9 @@ for (const [id, starter] of [['sinnoh', '390'], ['johto', '158'], ['johto', '155
           spent += run.pointsSpent;
           still = run.pointsSpent ? 0 : still + 1;
           expect(still, `${run.reason} ${rs.stageId}`).toBeLessThan(12);
-          // Only a stop for a run that never ends (`still` finds one that is stuck). The dice decide the length: 30 seeds of Kanto took
-          // 13,316 to 53,076 before the held item of a story Pokémon was rolled and 13,143 to 46,687 after; seed 2 went from 18,439 to 23,307.
-          expect(spent, rs.stageId).toBeLessThan({ sinnoh: 20000, johto: 20000, kanto: 60000 }[id]);
+          // Only a stop for a run that never ends (`still` finds one that is stuck). The dice decide the length: 40 seeds of each took
+          // at most 5,966 (Sinnoh), 11,049 (Johto) and 21,821 (Kanto).
+          expect(spent, rs.stageId).toBeLessThan({ sinnoh: 20000, johto: 20000, kanto: 30000 }[id]);
           if (run.hallOfFame) break;
           const { lines, current } = now(rs, db);
           if (run.reason === 'need_answer') story.answerStoryAsk(db, rs, '');

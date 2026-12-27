@@ -1152,6 +1152,78 @@ test('배틀 중에 메뉴로 지닌 도구를 바꿔도 도구는 늘지도 사
   expect([theirs.b.outcome, total(theirs)]).toEqual(['win', { nugget: 1 }]);
 });
 
+test('배틀이 열리자마자 먹은 열매는 첫 턴 전에도 파티에 남아 있지 않다', () => {
+  const start = (heldItem, hp) => {
+    const mon = Object.assign(make('143', ['splash']), { ability: null, heldItem, hp });
+    const rs = { party: [mon], bag: {} };
+    return { rs, b: createBattle(db, { kind: 'wild', wildMon: make('133', ['splash']), regionState: rs }) };
+  };
+  const { rs, b } = start('sitrus-berry', 20);
+  const [mon] = b.playerSide.team;
+  expect([mon.heldItem, rs.party[0].heldItem]).toEqual([null, null]);
+  expect(mon.hp).toBeGreaterThan(20);
+  expect(rs.party[0].hp).toBe(mon.hp);
+  // Not hungry, or an item that is not eaten: it stays.
+  expect(start('sitrus-berry', 200).rs.party[0].heldItem).toBe('sitrus-berry');
+  expect(start('charcoal', 20).rs.party[0]).toMatchObject({ heldItem: 'charcoal', hp: 20 });
+});
+
+test('화면: 도둑맞은 뒤 파티 메뉴에서 다른 도구를 지니게 하고 잡아도, 도구는 하나씩이다', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.evaluate(async () => {
+    window.__pkFastAnim = true;
+    document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+    const root = '/v2/games/pokemon/';
+    const { mount } = await import(`${root}main.mjs`);
+    await mount(document.querySelector('.game-host'), { store: { key: 'dc-game:pokemon:menu-item-test', set() {} }, points: { balance: () => 5000, spend: () => true } });
+    const [{ createMon: create }, { createBattle: start }] = await Promise.all([import(`${root}engine/pokemon.mjs`), import(`${root}engine/battle.mjs`)]);
+    const debug = window.__pkDebug;
+    const data = debug.getDb();
+    const save = debug.getState();
+    const mon = (key, level, moves, more) => Object.assign(create(data, key, level, { shiny: false, moves }), { ability: null, heldItem: null }, more);
+    const rs = save.regions.sinnoh;
+    Object.assign(save, { currentRegion: 'sinnoh', speedMode: false });
+    Object.assign(rs, { started: true, starterKey: '390', starterSlug: 'chimchar', stageId: 'ch02_route_203', stageProgress: { dialogueIdx: 100, trainerIdx: 100, bossDone: true, rivalDone: true },
+      bag: { nugget: 1, 'master-ball': 1 }, party: [mon('143', 60, ['splash'], { heldItem: 'charcoal' }), mon('392', 60, ['tackle'])] });
+    rs.activeBattle = start(data, { kind: 'wild', stageId: rs.stageId, wildMon: mon('133', 20, ['thief']), regionState: rs });
+    await debug.setState(save);
+  });
+  const region = () => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
+  const shot = async (name) => { if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/${name}.png` }); };
+  const controls = page.locator('.pk-controls-slot');
+  await controls.locator('.pk-cmd-fight').click();
+  await controls.locator('button', { hasText: '튀어오르기' }).click();
+  await expect.poll(async () => (await region()).activeBattle.enemySide.team[0].heldItem).toBe('charcoal');
+  await expect(controls.locator('.pk-cmd-bag')).toBeEnabled();
+
+  await page.locator('[data-menu="party"]').click();
+  const party = page.locator('[data-pk-modal="party"]');
+  await party.locator('.pk-party-card').first().click();
+  await party.locator('[data-pk-party-cmd="item"]').click();
+  await page.locator('.pk-pkd-layer [data-pk-detail-give="nugget"]').click();
+  await page.locator('[data-pk-swap="yes"]').click();
+  await expect.poll(async () => (await region()).party[0].heldItem).toBe('nugget');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pk-pkd-layer')).toHaveCount(0);
+  await shot('menu-item-party');
+  const told = await region();
+  expect([told.activeBattle.playerSide.team[0].heldItem, told.bag.charcoal, told.bag.nugget ?? 0]).toEqual(['nugget', 1, 0]);
+  await party.locator('.pk-ptp-end').click();
+  await expect(party).toHaveCount(0);
+
+  await controls.locator('.pk-cmd-bag').click();
+  await controls.locator('[data-pk-battle-pocket="balls"]').click();
+  await controls.locator('[data-pk-battle-item="master-ball"]').click();
+  await expect.poll(async () => (await region()).party.length).toBe(3);
+  const after = await region();
+  expect(after.party.map((m) => m.heldItem)).toEqual(['nugget', null, null]);
+  expect([after.bag.charcoal, after.bag.nugget ?? 0]).toEqual([1, 0]);
+  expect(errors).toEqual([]);
+});
+
 test('도구의 주인을 적기 전에 저장한 배틀도 이어서 하면 도구가 하나씩 돌아온다', () => {
   const f = fight(['splash'], ['splash']);
   // Trick, as the game wrote it down until release 469.

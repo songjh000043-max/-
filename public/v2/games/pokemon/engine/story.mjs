@@ -1952,6 +1952,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, part =
 
   // Vitamins (+10 EV, and a little friendlier)
   if (item.vitamin) {
+    if (mon.isEgg) return { ok: false, msg: '알에게는 쓸 수 없어요.' };
     const stat = item.vitamin;
     if (!mon.evs) mon.evs = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
     const currentStatEv = mon.evs[stat] || 0;
