@@ -2339,10 +2339,10 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   .game-host[data-game="pokemon"] button.pk-close-btn { width: 44px; height: 44px; }
 }
 
-/* Narrow window: the notice drops below the window title instead of covering it. */
+/* Narrow window: the message lies on the title bar as a whole, never on what is under it. */
 
 @container pk-modal (max-width: 600px) {
-  .game-host[data-game="pokemon"] .pk-modal > .pk-notice { top: 68px; max-width: calc(100% - 24px); }
+  .game-host[data-game="pokemon"] .pk-modal > .pk-notice { top: 7px; left: 8px; right: 62px; display: flex; align-items: center; justify-content: center; width: auto; min-height: 50px; max-width: none; margin: 0; padding: 4px 12px; line-height: 1.35; }
 }
 
 /* ------------------------------------------------------------------ */
