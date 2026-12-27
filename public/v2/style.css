@@ -2402,7 +2402,8 @@ body:is([data-route=favorites],[data-route=drafts],[data-route=trash],[data-rout
 /* fitText measures every card with 검사 수치 open (at its full height, also mid-glide), so opening/closing it never changes the text size (2026-12-15; open since 2026-12-23) */
 .active-study .question.fit-measuring .lab-fold>.lab-panel{height:auto!important;margin:5px 0 4px!important;padding:.45em .75em!important}
 /* …and at the width it has beside the explanation, before the answer and with the explanation folded too: one size throughout */
-.active-study .question.fit-measuring[style*="--sx-pw"]>.study-question-body>:not(.study-card-head,.sx-split,.sx-panel){max-width:var(--sx-pw)}
+/* a class, not [style*=…]: with an end that fits any element, the attribute form made EVERY style change anywhere on the page work out all of it again (2026-12-28 '렉') */
+.active-study .question.fit-measuring.has-sx>.study-question-body>:not(.study-card-head,.sx-split,.sx-panel){max-width:var(--sx-pw)}
 /* the blank morph copies wrap like the sentence (keep-all) — otherwise a long answer wrapped mid-word during the motion and jumped at the end (2026-12-15) */
 .blank-morph-layer{word-break:keep-all}
 

@@ -1552,7 +1552,10 @@ test('style sheet: no :has() rule makes all buttons, icons or photos be worked o
  for(const [,list] of css.matchAll(/([^{};]+)\{/g))for(const one of cut(list,',')){if(!one.includes(':has('))continue;const parts=cut(one,' >+~'),end=parts.at(-1),lead=parts.slice(0,-1);
   if(lead.some(x=>x.includes(':has('))&&/^(button|svg|img|span|div|p|a|input|small|h3|\*|\.icon|\.tag|\.ops|\.decktile|\.cardrow)(?![\w-])/.test(end))bad.push(one);
   for(const [,inner] of one.matchAll(/:(?:is|where)\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/g)){const m=cut(inner,',');if(m.length>1&&m.some(x=>x.includes(':has('))&&m.some(x=>/button|\.icon|svg/.test(x)))bad.push(one.slice(0,160))}}
- assert.deepEqual(bad,[])});
+ assert.deepEqual(bad,[]);
+ // …and one that reads the style attribute must end in something named: ending in 'anything' (* or only :not(…)), it makes every style change on the page restyle all below it (1707 parts instead of 8, 2026-12-28)
+ const wide=[];for(const [,list] of css.matchAll(/([^{};]+)\{/g))for(const one of cut(list,',')){const parts=cut(one,' >+~');if(parts.slice(0,-1).some(x=>x.includes('[style'))&&!parts.at(-1).replace(/:not\((?:[^()]|\([^()]*\))*\)/g,'').replace(/::?[\w-]+/g,'').replace('*','').trim())wide.push(one)}
+ assert.deepEqual(wide,[])});
 
 test('문제당 시간 제한: 3–600 seconds or none, kept with the deck\'s other study settings, and taken off again in deck editing',async()=>{
  const M=await import('../public/v2/model.mjs'),W=await import('../public/v2/workshop.mjs'),L=await import('../public/v2/limit.mjs');

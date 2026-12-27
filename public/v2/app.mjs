@@ -1235,7 +1235,8 @@ function bindStickyTools(){const bars=[...main.querySelectorAll('.sticky-tools')
  const mark=()=>{const h=parseFloat(document.documentElement.style.getPropertyValue('--header-h'))||0;for(const b of main.querySelectorAll('.sticky-tools'))b.classList.toggle('stuck',scrollY>0&&b.getBoundingClientRect().top<=h+(parseFloat(b.style.getPropertyValue('--stick-off'))||0)+.5)};mark();
  if(!stickyScroll){let due=false;stickyScroll=()=>{if(due)return;due=true;requestAnimationFrame(()=>{due=false;mark()})};addEventListener("scroll",stickyScroll,{passive:true})}} /* once a frame, however many scroll events it brings */
 function bindWorkshopSticky(){workshopSticky?.disconnect();workshopSticky=null;const ws=main.querySelector('.workshop'),head=ws?.querySelector('.workshop-head'),tools=ws?.querySelector('.unified-tools');if(!ws||!head||!tools)return;
- const set=()=>{ws.style.setProperty('--ws-head-h',head.getBoundingClientRect().height+'px');ws.style.setProperty('--ws-tools-h',tools.getBoundingClientRect().height+'px')};set();
+ // kept on the page itself, so a redraw finds them already there: every part of the page inherits them, and writing one made all of it be worked out again, twice at every draw (2026-12-28 '렉')
+ const set=()=>{const h=[['--ws-head-h',head.getBoundingClientRect().height+'px'],['--ws-tools-h',tools.getBoundingClientRect().height+'px']];for(const [k,v] of h)if(main.style.getPropertyValue(k)!==v)main.style.setProperty(k,v)};set();
  if('ResizeObserver' in window){workshopSticky=new ResizeObserver(set);workshopSticky.observe(head);workshopSticky.observe(tools)}}
 let creatingDirect=false;
 // 새 덱 opens a light menu under the button: 파일 첨부 / 직접 만들기 (user 2026-12-20). It lives in the DOM only — any redraw drops it.
