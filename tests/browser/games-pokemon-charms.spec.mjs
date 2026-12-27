@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { dexSeen, shinyRolls } from '../../public/v2/games/pokemon/engine/charms.mjs';
 import { DAYCARE_EGG_INTERVAL, getDaycareCompatibility, tickDaycareProgress } from '../../public/v2/games/pokemon/engine/daycare.mjs';
+import { giftOffer } from '../../public/v2/games/pokemon/engine/gifts.mjs';
 import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
 import { takeHoneyMon } from '../../public/v2/games/pokemon/engine/honey.mjs';
 import { deptStock, itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
@@ -268,6 +269,25 @@ test('게임 디렉터: 신오도감을 다 만나면 둥근부적, 전국도감
   expect(showDex(db, late, director).items.map((i) => i.slug)).toEqual(['oval-charm', 'shiny-charm']);
   expect(itemSources(db, 'oval-charm')).toEqual(['213번도로 호텔그랜드레이크의 게임 디렉터에게 신오도감의 포켓몬을 만난 도감을 보여 주면 줘요']);
   expect(itemSources(db, 'shiny-charm').join()).toContain('환상의 포켓몬을 뺀');
+});
+
+test('도감 자료가 없는 지방의 빈 도감은 완성이 아니다', () => {
+  const bare = { ...db, region: { id: 'hoenn', nameKo: '호연지방', dexId: 'hoenn' }, pokedex: { ...db.pokedex, species: {}, dexes: {} } };
+  for (const which of ['region', 'national']) expect(dexSeen(bare, start(), which), which).toEqual({ seen: 0, total: 0, full: false });
+  expect(dexSeen(db, start({ pokedexSeen: SINNOH }), 'region').full).toBe(true);
+});
+
+test('공용 코드에 한 지방의 장소와 파일 이름이 박혀 있지 않다: 레드 뒤의 선물, 포켓슬론 자료', () => {
+  const code = (name) => readFileSync(new URL(name, ROOT), 'utf8');
+  expect(code('engine/gifts.mjs')).not.toMatch(/은빛산|레드를/);
+  expect(code('ui/pokeathlon.mjs')).not.toMatch(/johto_|성도/);
+  // The one who hands over a Pokémon for each win says what to do for the next; without words of its own nothing is said.
+  const gifts = json('johto_world').gifts.filter((g) => g.redWins === 'each');
+  expect(gifts.map((g) => g.waitKo)).toEqual(Array(3).fill('은빛산 정상의 레드를 한 번 더 이기면 또 한 마리를 받을 수 있어요.'));
+  const johto = { ...db, region: { id: 'johto', nameKo: '성도지방' } };
+  const rs = start({ completedStages: ['jpg_red'], giftsClaimed: [gifts[0].id] });
+  expect(giftOffer(johto, { gifts }, rs, 'oak_starter')).toMatchObject({ open: [], waitKo: gifts[1].waitKo });
+  expect(giftOffer(johto, { gifts: gifts.map(({ waitKo, ...g }) => g) }, rs, 'oak_starter')).toMatchObject({ open: [], waitKo: '' });
 });
 
 test('오박사가 도감을 바꿔 주며 호텔 이야기를 하고, 다 채우면 가이드가 그리로 보낸다', () => {

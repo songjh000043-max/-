@@ -36,7 +36,7 @@ export function giftOffer(db, world, rs, facility) {
   const got = all.filter((g) => isGiftClaimed(rs, g.id));
   const last = got.sort((a, b) => rs.giftsClaimed.indexOf(a.id) - rs.giftsClaimed.indexOf(b.id)).at(-1) || all[0];
   if (left[0]?.redWins === 'each' && (ownOf(db).redWins?.(rs) || 0) <= got.length) {
-    return { open: [], last, waitKo: '은빛산 정상의 레드를 한 번 더 이기면 또 한 마리를 받을 수 있어요.' };
+    return { open: [], last, waitKo: left[0].waitKo || '' };
   }
   if (left[0]?.egg && got.length) {
     return holdsEgg(rs, last) ? { open: [], last, waitKo: '지난번에 받은 알이 부화하면 다음 알을 받을 수 있어요.' } : { open: [left[0]], last, waitKo: '' };
