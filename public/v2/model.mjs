@@ -65,6 +65,15 @@ export function validate(s){
  // Historical orphan ratings/events from v1 are preserved, not silently dropped.
  return {folders:fids.size,decks:dids.size,cards:cids.size}
 }
+// A card by its id without walking the whole library (2026-12-27 렉): drawing one study card looked up every card of the deck that way — a deck of 800 among 5,000 took 42 of the 54ms
+// of each press. The places are remembered per list and checked on every use; a list changed since is walked once and remembered again.
+const places=new WeakMap();
+export function cardById(state,cid){const list=state.cards,hit=k=>k!==undefined&&list[k]?.id===cid?list[k]:null;let m=places.get(list);const c=m&&hit(m.get(cid));if(c)return c;if(m&&m.size===list.length&&!m.has(cid)&&m.last===list.at(-1)?.id)return undefined;
+ m=new Map(list.map((x,k)=>[x.id,k]));m.last=list.at(-1)?.id;places.set(list,m);return hit(m.get(cid))||undefined}
+// The cards of each deck, sorted out once for everything drawn in one go: 홈 went through all 5,000 cards several times for every deck tile. Forgotten as soon as that piece of work ends,
+// so a library changed in place is never answered from an old count.
+let sorted=null;
+export function cardsOf(s,deckId){if(!sorted||sorted.list!==s.cards||sorted.n!==s.cards.length){const by=new Map();for(const c of s.cards){const a=by.get(c.deckId);a?a.push(c):by.set(c.deckId,[c])}sorted={list:s.cards,n:s.cards.length,by};queueMicrotask(()=>{sorted=null})}return sorted.by.get(deckId)||[]}
 export function folderPath(s,folderId){const result=[],seen=new Set();while(folderId!=null){const f=s.folders.find(x=>x.id===folderId);if(!f||seen.has(f.id))break;seen.add(f.id);result.unshift(f);folderId=f.parentId}return result}
 export function descendants(s,root){const result=new Set([root]);let changed=true;while(changed){changed=false;for(const f of s.folders)if(result.has(f.parentId)&&!result.has(f.id)){result.add(f.id);changed=true}}return result}
 // Collect cards once, including all descendants of selected folders.
@@ -98,7 +107,7 @@ export function groupDecks(s,parent,ids,name,c=NO_COLOR){
  return folder
 }
 export function sortLibrary(s,parent,mode){if(!['name','latest'].includes(mode))return;for(const [kind,a,field] of [['folder',s.folders,'parentId'],['deck',s.decks,'folderId']]){for(const sh of [false,true]){const items=a.filter(x=>x[field]===parent&&!!x.shared===sh);if(!items.length)continue;items.sort(mode==='name'?(a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true}):(a,b)=>(b.createdAt||0)-(a.createdAt||0));reorder(s,kind,items.map(x=>x.id),parent)}}s.settings.sort='manual'}
-export function deckStarred(s,id){const a=s.cards.filter(c=>c.deckId===id);return a.length>0&&a.every(c=>c.star)}
+export function deckStarred(s,id){const a=cardsOf(s,id);return a.length>0&&a.every(c=>c.star)}
 export function setFavorite(s,kind,id,value){if(kind==='deck'){const d=s.decks.find(x=>x.id===id);if(!d)return;const a=s.cards.filter(c=>c.deckId===id);const v=value??!deckStarred(s,id);for(const c of a)c.star=v;d.star=false;return}const x=(kind==='folder'?s.folders:s.cards).find(x=>x.id===id);if(x)x.star=value??!x.star}
 // One-time (2026-12-11, user: '개별 채점이 기본으로 선택돼있어야'): every existing deck switches to 개별 once; a deck set to 일괄 afterwards keeps it.
 export function gradingIndividualPending(s){return !s.settings?.gradingIndividual}
