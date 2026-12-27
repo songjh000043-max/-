@@ -12,6 +12,7 @@ import { PP_UPS_MAX, trainableStats } from '../engine/pokemon.mjs';
 import { POKE_RADAR } from '../engine/radar.mjs';
 import { giveHeldItem, isHoldable } from '../engine/state.mjs';
 import { hmBadgeLockKo } from '../engine/region.mjs';
+import { itemUsesFor } from '../engine/story.mjs';
 import { seekerTextKo } from '../engine/trainers.mjs';
 import {
   CATEGORY_KO,
@@ -37,6 +38,7 @@ import {
   createNotice,
   deptStoreKo,
   menuFastAnim,
+  qtyPicker,
   STAT_FULL_KO,
   STAT_META,
 } from './menu_kit.mjs';
@@ -283,13 +285,13 @@ const bagLastRow = {};
 
 /**
  * @param {object} options
- *   onUseItem(slug, partyIdx|null, mon|null, { moveIdx, stat }?)  uses an item (`moveIdx`: the move for a PP Up, `stat`: the one for a Bottle Cap)
+ *   onUseItem(slug, partyIdx|null, mon|null, { moveIdx, stat, qty }?)  uses an item (`moveIdx`: the move for a PP Up, `stat`: the one for a Bottle Cap, `qty`: how many)
  *   onTeachMove(moveSlug, partyIdx)                         teaches a TM
  *   onChange()                                              saves after an item was given to a Pokémon (without it `건네준다` is hidden)
  *   onSort()                                                saves after the order of the list was changed
  *   recentOpen                                              opens the target choice of the last used item right away, while someone can still use it
  */
-export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSort, devMode = false, onTeachMove, initialTab, tmState, recentOpen = false } = {}) {
+export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSort, devMode = false, onTeachMove, initialTab, tmState, recentOpen = false, getPoints = () => Infinity } = {}) {
   const pocketIndex = (id) => POCKETS.findIndex(([pocket]) => pocket === id);
   let activeTab = [initialTab, bagLastTab].find((id) => pocketIndex(id) >= 0) || 'all';
   let rows = []; // { key, node, info() } of the open pocket
@@ -614,7 +616,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
     if (Number(item.sellPrice) > 0) meta.push(`팔 때 ${formatMoney(item.sellPrice)}`);
     const acts = [];
     if (typeof onUseItem === 'function' && canUse(item)) {
-      acts.push({ id: 'use', cost: useCost(slug), text: { 'town-map': '타운맵을 본다', 'poffin-case': '열어 본다', 'apricorn-box': '열어 본다' }[slug] || '사용한다', run: () => (isTargetedItem(db, item) ? openPicker({ kind: 'use', slug }) : onUseItem(slug, null, null)) });
+      acts.push({ id: 'use', cost: useCost(slug), text: { 'town-map': '타운맵을 본다', 'poffin-case': '열어 본다', 'apricorn-box': '열어 본다' }[slug] || '사용한다', run: () => (isTargetedItem(db, item) ? openPicker(useOf(slug)) : onUseItem(slug, null, null)) });
     }
     if (typeof onChange === 'function' && isHoldable(item)) {
       acts.push({ id: 'give', text: '건네준다', run: () => openPicker({ kind: 'give', slug }) });
@@ -646,8 +648,19 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
   function renderDetail() {
     if (picker) {
       const name = (picker.kind === 'teach' ? db.moves[picker.slug] : getItem(db, picker.slug))?.nameKo || picker.slug;
+      const most = mostAtOnce();
+      const each = most > 1 ? useCost(picker.slug) : 0;
       detailEl.replaceChildren(
-        ptSay(`${withJosa(name, '을', '를')} ${ASK[picker.kind]}`),
+        ptSay(`${withJosa(name, '을', '를')} ${ASK[picker.kind]}${each ? ` 1개에 ${each} P예요.` : ''}`),
+        ...(most > 1 ? [qtyPicker({
+          max: () => most,
+          label: '쓸 개수',
+          onChange: (qty) => {
+            if (qty === picker.qty) return;
+            picker.qty = qty;
+            paintTargets();
+          },
+        }).node] : []),
         ptRound('돌아가기', { dataset: { pkBagAct: 'cancel' }, onClick: closePicker }),
       );
       return;
@@ -666,6 +679,17 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
   }
 
   // --- Party choice -----------------------------------------------------------
+
+  const useOf = (slug) => ({ kind: 'use', slug, qty: 1 });
+
+  /** The most of the open choice's item that is of use to anyone here, in the bag and paid for: more than one brings the amount to the question. */
+  function mostAtOnce() {
+    if (picker.kind !== 'use') return 1;
+    const item = getItem(db, picker.slug);
+    const each = useCost(picker.slug);
+    return Math.min(bagCount(picker.slug), each ? Math.floor(getPoints() / each) : Infinity,
+      Math.max(1, ...getParty(regionState).filter((mon) => getTargetHint(db, mon, item, regionState).ok).map((mon) => itemUsesFor(item, mon))));
+  }
 
   function openPicker(next) {
     picker = next;
@@ -731,7 +755,9 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
       };
     }
     const item = getItem(db, slug);
-    const hint = getTargetHint(db, mon, item, regionState);
+    // Of the amount asked for, as many as this one can take.
+    const qty = Math.min(picker.qty, itemUsesFor(item, mon));
+    const hint = getTargetHint(db, mon, item, regionState, qty);
     // PP Up: which of its moves.
     if (item.ppUp) {
       return { ok: hint.ok, label: hint.label, run: (ev) => {
@@ -766,7 +792,9 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
       } };
     }
     // The HP numbers are already on the card.
-    return { ok: hint.ok, label: hint.label.startsWith('HP ') ? '' : hint.label, run: () => onUseItem(slug, idx, mon) };
+    // Fewer than asked for: how many, in the one line a phone has.
+    const label = hint.ok && qty < picker.qty ? `${hint.label.replace(/^노력치 /, '')} · ${qty}개` : hint.label;
+    return { ok: hint.ok, label: label.startsWith('HP ') ? '' : label, run: () => onUseItem(slug, idx, mon, { qty }) };
   }
 
   /** The board of the party screen; a card says in place of its HP numbers what the item does for it. */
@@ -779,7 +807,13 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
       pickerEl.replaceChildren();
       return;
     }
+    paintTargets();
+    pickerEl.scrollTop = 0;
+  }
+
+  function paintTargets() {
     const party = getParty(regionState);
+    const at = pickerEl.scrollTop;
     pickerEl.replaceChildren(party.length
       ? el('div', { className: 'pk-ptx' }, [el('div', { className: 'pk-ptx-grid', role: 'group', 'aria-label': '지닌 포켓몬' }, Array.from({ length: 6 }, (_, idx) => {
         const mon = party[idx];
@@ -798,7 +832,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
         return card;
       }))])
       : el('div', { className: 'pk-empty', text: '파티에 포켓몬이 없어요.' }));
-    pickerEl.scrollTop = 0;
+    pickerEl.scrollTop = at;
   }
 
   /** The last used item, one tap away in every pocket. */
@@ -818,7 +852,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
         dataset: { pkBagRecent: slug },
         onClick: () => {
           if (!targeted) onUseItem(slug, null, null);
-          else openPicker({ kind: 'use', slug });
+          else openPicker(useOf(slug));
         },
       }),
     );
@@ -859,7 +893,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
   renderRecent();
   const again = recentOpen && !recentEl.hidden ? getItem(db, regionState.recentItem) : null;
   if (again && isTargetedItem(db, again) && getParty(regionState).some((mon) => getTargetHint(db, mon, again, regionState).ok)) {
-    picker = { kind: 'use', slug: again.slug };
+    picker = useOf(again.slug);
     // The second press of a double tap would use up another one.
     pickerEl.style.pointerEvents = 'none';
     setTimeout(() => { pickerEl.style.pointerEvents = ''; }, 350);

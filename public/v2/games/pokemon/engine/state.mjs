@@ -637,6 +637,41 @@ export function withdrawFromCrossRegionBank(state, regionId, bankIdx) {
   return { ok: true, mon, destination, boxIdx: targetBoxIdx };
 }
 
+/** Several from the boxes (`locs`) into the bank. Whoever may not go stays: `{ ok, mons, left, reason }`. */
+export function depositManyToBank(state, regionId, locs) {
+  const mons = [];
+  let reason = '';
+  for (const { boxIdx, slotIdx } of locs) {
+    const res = depositToCrossRegionBank(state, regionId, 'box', boxIdx, slotIdx);
+    if (res.ok) mons.push(res.mon);
+    else reason ||= res.reason;
+  }
+  return { ok: mons.length > 0, mons, left: locs.length - mons.length, reason: reason || '옮길 포켓몬이 없어요.' };
+}
+
+/** Several out of the bank (`idxs`, their places in it) into one box, as many as it has room for: `{ ok, mons, left, reason }`. */
+export function withdrawManyFromBank(state, regionId, idxs, boxIdx) {
+  const region = state?.regions?.[regionId];
+  if (!region) return fail('없는 지방이에요.');
+  if (region.championCleared !== true) return fail('챔피언이 되면 다른 지방 포켓몬을 꺼낼 수 있어요.');
+  const box = inRange(boxIdx, PC_BOX_COUNT) ? ensurePC(region)[boxIdx] : null;
+  if (!box) return fail(BAD_BOX_REASON);
+  const bank = state.crossRegionBank || [];
+  const wanted = [...new Set(idxs)].sort((a, b) => a - b).map((i) => bank[i]).filter(Boolean);
+  const mons = [];
+  for (const mon of wanted) {
+    const slotIdx = box.findIndex((m) => !m);
+    if (slotIdx === -1) break;
+    box[slotIdx] = putAway(mon);
+    bank.splice(bank.indexOf(mon), 1);
+    markCaught(region, mon.key);
+    mons.push(mon);
+  }
+  if (!mons.length) return fail(wanted.length ? '고른 박스가 가득 찼어요.' : '옮길 포켓몬이 없어요.');
+  state.updatedAt = Date.now();
+  return { ok: true, mons, left: wanted.length - mons.length };
+}
+
 export function depositToPC(regionState, partyIdx, boxIdx = 0) {
   if (!regionState || !Array.isArray(regionState.party)) {
     return { ok: false, reason: '저장된 모험을 읽지 못했어요.' };

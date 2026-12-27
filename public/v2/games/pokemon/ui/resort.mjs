@@ -559,6 +559,7 @@ export function createResortFeature(ctx) {
       name: 'resort-pond',
       title: '연못 낚시',
       placeKo: RESORT_PLACE,
+      alwaysAsk: true, // it opens by itself after every battle here
       cls: 'pk-rs-pond',
       scene: pondScene,
       // Whoever has no 대단한낚싯대 borrows one here.

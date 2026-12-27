@@ -13,7 +13,7 @@ import {
 import { configOf, playerArt } from '../engine/region.mjs';
 import { travelToVisitedStage } from '../engine/story.mjs';
 import { withJosa } from '../engine/josa.mjs';
-import { createFishing, shoreScene } from './fishing.mjs';
+import { createFishing, fishLabel, shoreScene } from './fishing.mjs';
 import { assetUrl, createLockSvg } from './assets.mjs';
 import { createNotice, el, facilityShell, formatMoney, getSpecies, makeImg } from './menus.mjs';
 import { facilityTownKo, getPlayerGender } from './menu_kit.mjs';
@@ -332,9 +332,10 @@ export function createSafariFeature(ctx) {
   /** Surfing and fishing, as far as the player can; null = neither. */
   function waterButtons(rs, over, labelKo) {
     const all = safariSpots(rs);
+    const rods = all.filter((s) => s.item);
     const spots = [
       ...all.filter((s) => !s.item).map((s) => [s.id, s.nameKo, () => search(s.id)]),
-      ...(all.some((s) => s.item) ? [['fish', '낚시', fish]] : []),
+      ...(rods.length ? [['fish', fishLabel(ctx, rods), fish]] : []),
     ];
     return spots.length ? el('div', { className: 'pk-sfr-spots', role: 'group', 'aria-label': labelKo }, spots.map(([id, label, onClick]) => el('button', {
       type: 'button', className: 'pk-btn', disabled: over, dataset: { pkSafariSpot: id }, onClick,
@@ -738,6 +739,7 @@ function areaScreens({ ctx, enter, search, fish, goZone, askLeave, cmd, stepsTex
   /** The commands of an area in one row. */
   function commandRow(rs, over) {
     const spots = safariSpots(rs);
+    const rods = spots.filter((x) => x.item);
     const go = (id, label, onClick, lockKo = '') => el('button', {
       type: 'button', className: `pk-btn ${id === 'search' ? 'pk-cmd-fight' : ''}`.trim(), disabled: over && id !== 'leave',
       'aria-disabled': lockKo ? 'true' : null, 'aria-label': lockKo ? `${label} · ${lockKo}` : null, title: lockKo || null,
@@ -747,7 +749,7 @@ function areaScreens({ ctx, enter, search, fish, goZone, askLeave, cmd, stepsTex
     return el('div', { className: 'pk-sfa-cmds', role: 'group', 'aria-label': '사파리 게임' }, [
       go('search', '풀숲', () => search()),
       go('surf', '파도타기', () => search('surf'), spots.some((x) => x.id === 'surf') ? '' : '파도타기를 배우면 할 수 있어요'),
-      go('fish', '낚시', fish, spots.some((x) => x.item) ? '' : '낚싯대가 있으면 할 수 있어요'),
+      go('fish', fishLabel(ctx, rods), fish, rods.length ? '' : '낚싯대가 있으면 할 수 있어요'),
       go('leave', '퇴장', askLeave),
     ]);
   }

@@ -274,6 +274,28 @@ test('스프레이 스위치: 켜면 하나 쓰고, 끄면 남은 수를 두었�
   expect(g.errors).toEqual([]);
 });
 
+test('스프레이 고르기: 마지막에 쓴 종류가 맨 위에 온다', async ({ page }) => {
+  const g = await open(page, { width: 390, height: 844 });
+  await page.evaluate(() => window.__road('ch01_route_202', {}, { bag: { repel: 3, 'super-repel': 3, 'max-repel': 3 }, lastRepel: undefined }));
+  const spray = page.getByRole('switch', { name: '스프레이' });
+  const rows = () => page.locator('[data-pk-spray]').evaluateAll((list) => list.map((n) => n.dataset.pkSpray));
+  await spray.click();
+  await expect(page.locator('[data-pk-spray]')).toHaveCount(3);
+  expect(await rows()).toEqual(['repel', 'super-repel', 'max-repel']);
+  await page.locator('[data-pk-spray="super-repel"]').click();
+  await expect(spray).toHaveAttribute('aria-checked', 'true');
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    Object.assign(save.regions.sinnoh, { repelRemaining: 0, repelActiveType: null }); // used up on the road
+    await window.__pkDebug.setState(save);
+  });
+  await spray.click();
+  await expect(page.locator('[data-pk-spray]')).toHaveCount(3);
+  expect(await rows()).toEqual(['super-repel', 'repel', 'max-repel']);
+  await shot(page, 'spray-last');
+  expect(g.errors).toEqual([]);
+});
+
 test('개발자 모드: 스프레이 스위치가 야생 차단을 켜고 끈다', async ({ page }) => {
   const g = await open(page, { admin: true });
   const spray = page.getByRole('switch', { name: '스프레이' });

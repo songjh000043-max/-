@@ -2,7 +2,7 @@
 import { findWild, formatStoryText, getStage, getStageProgressSummary, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
 import { drawWild, rodSpots, searchSpots, swarmToday, wildBattleOpts, wildIntroKo, wildPool, wildSpots } from '../engine/wild.mjs';
 import { withJosa } from '../engine/josa.mjs';
-import { createFishing, shoreScene } from './fishing.mjs';
+import { createFishing, fishLabel, shoreScene } from './fishing.mjs';
 import { el, facilityShell, getSpecies, makeImg } from './menus.mjs';
 
 /** An outbreak in the water stands on the button that leads there (the `!` also shows on `야외 활동`). */
@@ -51,7 +51,7 @@ export function createWildFeature(ctx) {
 
   function fishButton(rs, place, sub = '') {
     const rods = rodSpots(db, place, rs);
-    return rods.length ? [{ id: 'wild_fish', label: withNews('낚시', rods), sub }] : [];
+    return rods.length ? [{ id: 'wild_fish', label: withNews(fishLabel(ctx, rods), rods), sub }] : [];
   }
   function surfButton(rs, place, sub) {
     const water = wildSpots(db, place, rs).filter((s) => s.kind === 'surf' && s.open);

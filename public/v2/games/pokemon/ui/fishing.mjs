@@ -207,17 +207,23 @@ function drawAngler(g, sheet, scene, { girl, frame, float, tight, sign, dots }) 
 /* The window                                                          */
 /* ------------------------------------------------------------------ */
 
+/** Name of a button that opens the window: with one rod it throws the line, so it tells the price. */
+export const fishLabel = (ctx, rods) => `낚시${rods.length === 1 ? costTag(ctx.priceOf('fish')) : ''}`;
+
 export function createFishing(ctx) {
   const { db } = ctx;
+  let current = null; // the window that is open
 
   /**
-   * `rods`: `[{ id, nameKo, item, noteKo? }]`, asked for first every time. Every cast costs points (`pointCosts.fish`).
+   * `rods`: `[{ id, nameKo, item, noteKo? }]`, asked for first; the only one is thrown at once, unless `alwaysAsk` (its button tells the
+   * price then: `fishLabel`). Every cast costs points (`pointCosts.fish`).
    * `land(rodId)` = after the press in time: starts the battle (the window is closed first).
    * Optional: `scene` (see `shoreScene`), `lineKo` over the question, `secure(rodId)` runs before the Pokémon is pulled out
    * and may return the line to say, `waiting` = something already hangs on the hook (one button, then `land(null)`),
    * `more` = a node under the buttons, `cls`.
    */
-  function open({ name = 'fishing', title = '낚시', placeKo = '', rods, scene = shoreScene(), lineKo = '', secure, land, waiting = '', more = null, cls = '' }) {
+  function open({ name = 'fishing', title = '낚시', placeKo = '', rods, scene = shoreScene(), lineKo = '', secure, land, waiting = '', more = null, cls = '', alwaysAsk = false }) {
+    if (current && isOpen(current)) return; // pressed twice: the line that is out is paid for
     ensureStyle();
     const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;
     const fast = Boolean(globalThis.__pkFastAnim);
@@ -415,14 +421,15 @@ export function createFishing(ctx) {
     }
 
     ctx.openModal(backdrop);
+    current = backdrop;
     ask();
+    if (rods.length === 1 && !waiting && !alwaysAsk) cast(rods[0]); // not paid for: the question is still there
     draw(performance.now());
     requestAnimationFrame(frame);
     loadSheet().then((img) => {
       sheet = img;
       node.dataset.ready = '1';
     }).catch(() => notice('낚시하는 그림을 불러오지 못했어요.', true));
-    return { notice };
   }
 
   return { open };

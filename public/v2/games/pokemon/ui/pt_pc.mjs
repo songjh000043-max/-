@@ -109,13 +109,14 @@ const pcMemory = { mode: 'region', boxIdx: 0, sort: '' };
 /**
  * 재효의 PC, laid out as in Platinum: the chosen Pokémon on the left, the open box on the right, and the party
  * always beside it (under it where there is no room). Every change is applied to `regionState` right here and `onChange()` then saves it.
- * `onDepositBank` / `onWithdrawBank` do the save themselves and resolve to `{ ok, reason }`.
+ * `onDepositBank` / `onWithdrawBank` and the two for several (`onDepositMany(locs)`, `onWithdrawMany(idxs, boxIdx)`) do the save themselves and
+ * resolve to `{ ok, reason }`.
  */
 export function renderPCBox(
   db,
   regionState,
   saveState,
-  { devMode = false, onChange, onDepositBank, onWithdrawBank, payRename, payItem, onClose } = {},
+  { devMode = false, onChange, onDepositBank, onWithdrawBank, onDepositMany, onWithdrawMany, payRename, payItem, onClose } = {},
 ) {
   const rs = regionState;
   getMonAt(rs, { area: 'box', boxIdx: 0, slotIdx: 0 }); // brings an old save to the 18 × 30 shape
@@ -331,6 +332,7 @@ export function renderPCBox(
     filterOpen = false;
     renaming = false;
     resetTool();
+    multiSelect.replaceChildren(); // the other list has other targets
     const loc = locate(selected);
     if (!loc || (loc.area === 'bank') !== (mode === 'bank')) selected = null;
     refresh();
@@ -345,7 +347,7 @@ export function renderPCBox(
 
   /** Pressing the active mode again goes back to 포켓몬 정리. */
   function setTool(next) {
-    if (mode === 'bank' && next !== 'move') return;
+    if (mode === 'bank' && next !== 'move' && !(next === 'multi' && bankUnlocked)) return;
     const to = tool === next ? 'move' : next;
     resetTool();
     tool = to;
@@ -522,7 +524,7 @@ export function renderPCBox(
     barEl.replaceChildren(
       el('div', { className: 'pk-pcx-tools' }, [
         key('boxes', '박스 목록', () => toggleSub('boxes'), { disabled: isBank, 'aria-pressed': String(subPanel === 'boxes') }),
-        key('multi', '다중 선택', () => setTool('multi'), { disabled: isBank, 'aria-pressed': String(tool === 'multi') }),
+        key('multi', '다중 선택', () => setTool('multi'), { disabled: isBank && tool !== 'multi' && !(bankUnlocked && getBank(saveState).length), 'aria-pressed': String(tool === 'multi') }),
         key('sort', '정렬', openSort, { disabled: isBank, 'aria-expanded': 'false', 'aria-haspopup': 'true' }),
         key('filter', on ? `검색 ${found?.total ?? 0}` : '검색', toggleSearch, { disabled: isBank, 'aria-pressed': String(filterOpen) }),
       ]),
@@ -752,7 +754,7 @@ export function renderPCBox(
       carry = !carry && mon.heldItem ? { slug: mon.heldItem, mon } : null;
       paintItems();
     } else if (tool === 'multi') {
-      if (loc.area === 'box') {
+      if (loc.area !== 'party') {
         if (picked.has(mon)) picked.delete(mon);
         else picked.add(mon);
         paintMulti();
@@ -953,10 +955,15 @@ export function renderPCBox(
       multiEl.replaceChildren();
       return;
     }
+    const isBank = mode === 'bank';
     const keep = multiSelect.value;
-    multiSelect.replaceChildren(...boxes().map((_, i) => el('option', { value: String(i), text: `${boxName(i)} (${usedIn(i)}/${PC_BOX_CAPACITY})` })));
-    multiSelect.value = keep || String((boxIdx + 1) % PC_BOX_COUNT);
-    const here = boxes()[boxIdx].filter(Boolean);
+    multiSelect.replaceChildren(
+      ...boxes().map((_, i) => el('option', { value: String(i), text: `${boxName(i)} (${usedIn(i)}/${PC_BOX_CAPACITY})` })),
+      ...(bankUnlocked && !isBank ? [el('option', { value: 'bank', text: `전국 PC (${getBank(saveState).length}마리)` })] : []),
+    );
+    // Out of the bank: the first box with room.
+    multiSelect.value = keep || String(isBank ? Math.max(0, boxes().findIndex((_, i) => usedIn(i) < PC_BOX_CAPACITY)) : (boxIdx + 1) % PC_BOX_COUNT);
+    const here = isBank ? getBank(saveState).slice(bankPage * 30, bankPage * 30 + 30) : boxes()[boxIdx].filter(Boolean);
     const allHere = here.length > 0 && here.every((m) => picked.has(m));
     const none = picked.size === 0;
     multiEl.replaceChildren(
@@ -978,14 +985,18 @@ export function renderPCBox(
         tone: 'main',
         disabled: none,
         dataset: { pkPc: 'multi-move' },
-        onClick: () => movePicked(Number(multiSelect.value)),
+        onClick: () => {
+          if (isBank) withdrawPicked(Number(multiSelect.value));
+          else if (multiSelect.value === 'bank') depositPicked();
+          else movePicked(Number(multiSelect.value));
+        },
       }),
-      ptButton('놓아주기', {
+      ...(isBank ? [] : [ptButton('놓아주기', {
         tone: 'warn',
         disabled: none,
         dataset: { pkPc: 'multi-release' },
         onClick: () => askRelease([...picked]),
-      }),
+      })]),
     );
   }
 
@@ -1058,6 +1069,35 @@ export function renderPCBox(
 
   let banking = false;
 
+  /** Done with these: they are not chosen any more. */
+  const unpick = (mons) => {
+    for (const mon of mons) picked.delete(mon);
+    if (mons.includes(selected)) selected = null;
+  };
+
+  /** The chosen ones into the bank. An egg stays, as it does one at a time. */
+  function depositPicked() {
+    const mons = [...picked].filter((m) => !isEggMon(m));
+    if (!mons.length) return refuse('알은 전국 PC에 맡길 수 없어요.');
+    const locs = mons.map(locate).filter((l) => l?.area === 'box').sort((a, b) => a.boxIdx - b.boxIdx || a.slotIdx - b.slotIdx);
+    const eggs = picked.size - mons.length;
+    bankAction(() => onDepositMany?.(locs), (res) => {
+      unpick(res.mons);
+      return `${res.mons.length}마리를 전국 PC에 맡겼어요.${res.left ? ` ${res.reason}` : ''}${eggs ? ' 알은 맡길 수 없어 그대로예요.' : ''}`;
+    });
+    return true;
+  }
+
+  function withdrawPicked(target) {
+    const bank = getBank(saveState);
+    bankAction(() => onWithdrawMany?.([...picked].map((m) => bank.indexOf(m)), target), (res) => {
+      unpick(res.mons);
+      return res.left
+        ? `${res.mons.length}마리를 데려왔어요. ${withJosa(boxName(target), '이', '가')} 가득 차 나머지는 그대로예요.`
+        : `${res.mons.length}마리를 ${withJosa(boxName(target), '으로', '로')} 데려왔어요.`;
+    });
+  }
+
   /** One at a time: until the save is written and the bank drawn again, its places still have the old numbers, and a second press would take the Pokémon next to it. */
   async function bankAction(run, okText, node) {
     if (banking) return;
@@ -1069,7 +1109,7 @@ export function renderPCBox(
         refuse(res?.reason || '지금은 할 수 없어요.', node);
         return;
       }
-      notice(okText);
+      notice(typeof okText === 'function' ? okText(res) : okText);
       refresh();
     } finally {
       banking = false;

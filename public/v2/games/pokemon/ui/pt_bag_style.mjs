@@ -231,6 +231,15 @@ export const PT_BAG_CSS = String.raw`
 }
 .game-host[data-game="pokemon"] .pk-bagx-detail:has(> .pk-ptp-end) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .game-host[data-game="pokemon"] .pk-bagx-detail > .pk-ptp-end { align-self: center; }
+/* How many at once: − [n] ＋ ＋10 최대, as in the shops */
+.game-host[data-game="pokemon"] .pk-bagx-detail:has(> .pk-qty-group) { grid-template-columns: minmax(0, 1fr) auto auto; }
+.game-host[data-game="pokemon"] .pk-bagx .pk-qty-group { border: 2px solid #5a5a6b; border-radius: 0; background: #fff; }
+.game-host[data-game="pokemon"] .pk-bagx .pk-qty-input { border-right: 2px solid #acbdc5; background: #fff; color: #283038; }
+.game-host[data-game="pokemon"] .pk-bagx .pk-qty-input:focus { outline: 3px solid #f05800; outline-offset: -3px; }
+.game-host[data-game="pokemon"] .pk-bagx .pk-qty-btn { border-right: 2px solid #acbdc5; background: #e4ecf0; color: #283038; font-size: 14px; font-weight: 700; }
+.game-host[data-game="pokemon"] .pk-bagx .pk-qty-btn:last-child { border-right: 0; }
+.game-host[data-game="pokemon"] .pk-bagx .pk-qty-btn:disabled { opacity: 1; color: #5f6b73; }
+@media (hover: hover) { .game-host[data-game="pokemon"] .pk-bagx .pk-qty-btn:hover:not(:disabled) { background: #fff; } }
 .game-host[data-game="pokemon"] .pk-bagx-about { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; height: 108px; padding: 0 4px; }
 .game-host[data-game="pokemon"] .pk-bagx-pad { display: grid; place-items: center; width: 68px; height: 68px; }
 .game-host[data-game="pokemon"] .pk-bagx-pad .pk-bagx-ico { transform: scale(2); }
@@ -263,6 +272,11 @@ export const PT_BAG_CSS = String.raw`
   .game-host[data-game="pokemon"] .pk-bagx-count { min-width: 34px; }
   .game-host[data-game="pokemon"] .pk-bagx :is(.pk-tm-tools, .pk-bagx-find) { position: static; }
   .game-host[data-game="pokemon"] .pk-bagx-detail { min-height: 0; }
+  .game-host[data-game="pokemon"] .pk-bagx-detail:has(> .pk-qty-group) { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .game-host[data-game="pokemon"] .pk-bagx-detail:has(> .pk-qty-group) > .pk-ptp-say { grid-column: 1 / -1; min-height: 48px; }
+  .game-host[data-game="pokemon"] .pk-bagx .pk-qty-group { display: flex; min-width: 0; }
+  .game-host[data-game="pokemon"] .pk-bagx .pk-qty-input { flex: 1 1 0; width: 0; }
+  .game-host[data-game="pokemon"] .pk-bagx-detail:has(> .pk-qty-group) > .pk-ptp-end { width: 92px; min-height: 44px; }
   .game-host[data-game="pokemon"] .pk-bagx-about { --px: 1; height: 118px; gap: 8px; }
   .game-host[data-game="pokemon"] .pk-bagx-pad { width: 60px; height: 60px; }
   .game-host[data-game="pokemon"] .pk-bagx-detail-body { max-height: 104px; }
