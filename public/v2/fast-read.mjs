@@ -13,7 +13,8 @@ export function makeReader({project,token,host='https://firestore.googleapis.com
  const root='projects/'+project+'/databases/(default)/documents/',url=host+'/v1/projects/'+project+'/databases/(default)/documents:batchGet';
  const queue=[],flying=new Set();let soon=0,busy=0,hiddenAt=0;
  // the same document asked for twice at the same moment is one read
- function get(path,mask=null){return new Promise((ok,no)=>{const m=mask?mask.join():'',same=queue.find(x=>x.path===path&&x.m===m);if(same){same.waiting.push([ok,no]);return}queue.push({path,m,mask,waiting:[[ok,no]]});if(!soon)soon=setTimeout(()=>{soon=0;pump()},0)})}
+ // size, tick: how big the document's text is (the list says) and who wants to know how much of it is here (0–1) while it is still coming
+ function get(path,mask=null,{size=0,tick=null}={}){return new Promise((ok,no)=>{const m=mask?mask.join():'',same=queue.find(x=>x.path===path&&x.m===m);if(same){same.waiting.push([ok,no]);if(tick)same.ticks.push(tick);return}queue.push({path,m,mask,size,ticks:tick?[tick]:[],waiting:[[ok,no]]});if(!soon)soon=setTimeout(()=>{soon=0;pump()},0)})}
  function pump(){while(busy<lanes&&queue.length){const m=queue[0].m,room=lanes-busy,n=Math.min(group,Math.max(1,Math.ceil(queue.length/room))),part=[];
    for(let i=0;i<queue.length&&part.length<n;)if(queue[i].m===m)part.push(queue.splice(i,1)[0]);else i++;
    busy++;send(part).then(got=>{for(const x of part)for(const [ok] of x.waiting)ok(got.get(x.path)??null)},e=>{for(const x of part)for(const [,no] of x.waiting)no(e)}).finally(()=>{busy--;pump()})}}
@@ -26,7 +27,7 @@ export function makeReader({project,token,host='https://firestore.googleapis.com
     alive();const t=await Promise.race([token(renew),gone]);if(!t)throw fail('not signed in','unauthenticated');
     const r=await Promise.race([request(url,{method:'POST',signal:job.c.signal,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({documents:part.map(x=>root+x.path),...(part[0].mask?{mask:{fieldPaths:part[0].mask}}:{})})}),gone]);alive();
     if(!r.ok)throw await said(r,gone);
-    let text='';if(r.body?.getReader){const rd=r.body.getReader(),d=new TextDecoder();for(;;){const {done,value:v}=await Promise.race([rd.read(),gone]);if(done)break;alive();text+=d.decode(v,{stream:true})}text+=d.decode()}else text=await Promise.race([r.text(),gone]);
+    let text='';if(r.body?.getReader){const rd=r.body.getReader(),d=new TextDecoder(),whole=part.reduce((n,x)=>n+x.size,0)*1.12;let here=0;for(;;){const {done,value:v}=await Promise.race([rd.read(),gone]);if(done)break;alive();here+=v.length;if(whole)for(const x of part)for(const f of x.ticks)f(Math.min(.98,here/whole)); /* the answer is a little longer than the pieces in it: quotes written as \" */text+=d.decode(v,{stream:true})}text+=d.decode()}else text=await Promise.race([r.text(),gone]);
     const got=new Map();for(const x of JSON.parse(text)){if(x.error)throw kind(x.error.code,x.error);if(x.found)got.set(x.found.name.slice(root.length),fields(x.found.fields));else if(x.missing)got.set(x.missing.slice(root.length),null)}
     if(part.some(x=>!got.has(x.path)))throw fail('short answer','unavailable');return got
    }catch(e){

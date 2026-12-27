@@ -1,6 +1,6 @@
 
 import {migrateLegacy,hash} from './model.mjs';
-import {encode,decode,fetchMedia,planWrites,reuseRefs,stageRefs,batchParts,revisionPrefix,refsOf,manifestDigest,localParts,seedMedia,packManifest,unpackManifest,indexParts,indexKeys,contentDigits} from './storage.mjs';
+import {encode,decode,fetchMedia,planWrites,reuseRefs,stageRefs,batchParts,revisionPrefix,refsOf,manifestDigest,localParts,dropLocalParts,seedMedia,packManifest,unpackManifest,indexParts,indexKeys,contentDigits} from './storage.mjs';
 // 2026-12-23 (471/450MB '용량 늘릴 방법'): the free project holds 1GiB and a snapshot kept a second copy of every photo, so half of it was spent
 // twice. Now a snapshot stores only its text; its photo list points at the live pieces. So a photo taken out of the library is not deleted by the
 // save any more: pruneHistory deletes a live piece once neither the live list nor a kept snapshot names it. Snapshots made before are pointed at
@@ -26,9 +26,9 @@ export function keepRevisions(versions,head,now=Date.now()){
  return keep
 }
 // photos (photos.mjs, 2026-12-25): with it, a read brings the text only and photos are fetched when a card needs them; without it everything comes at once.
-export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null}={}){
+export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null,parts:store=null}={}){
  const legacy=api.doc(fs,'users',uid,'private','study'),manifestRef=api.doc(fs,'users',uid,'v2','manifest'),part=k=>api.doc(fs,'users',uid,'v2','manifest','chunks',k);
- const get=ref=>api.getDocFromServer(ref);
+ const get=(ref,o)=>api.getDocFromServer(ref,o);
  // the live list without its photos (they are in mediaIndex when there are many): opening the site asks for this first, so a device that is up to date
  // receives a few KB. Without fast-read.mjs (api.getFields) the whole document is read as before.
  const TOP=['schema','revision',...['schema','sections','mediaIndex','totalBytes','cardsKey','snapRev','snapAt','savedAt'].map(k=>'manifest.'+k)];
@@ -37,7 +37,16 @@ export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null}={
  // the pieces of the photo list this device knows (from the last list it read or wrote): not downloaded again
  let known=null,held=null;const heldParts=()=>held??=indexParts(known).catch(()=>null);
  // a long photo list is stored in pieces (storage.mjs packManifest, 2026-12-22): live ones beside the data, a snapshot's beside its archive
- const fromLive=async k=>{const d=await get(part(k));return d.exists()?d.data():null},fromArchive=async k=>{const d=await get(historyPart(k));return d.exists()?d.data():null};
+ const fromLive=async(k,o)=>{const d=await get(part(k),o);return d.exists()?d.data():null},fromArchive=async(k,o)=>{const d=await get(historyPart(k),o);return d.exists()?d.data():null};
+ // How much of a download is here, counted in the size of its text (2026-12-27 '퍼센트 바도 정확하게'): pieces differ from 1KB to 300KB, so counting pieces made the bar jump.
+ function meter(onProgress){let all=0,got=0;const mid=new Map(),tell=()=>{if(onProgress&&all)onProgress({done:Math.min(all,got+[...mid.values()].reduce((a,b)=>a+b,0)),total:all})};
+  return{add(refs){for(const r of refs)all+=r.size;tell()},part:r=>x=>{mid.set(r.key,r.size*x);tell()},done(r){mid.delete(r.key);got+=r.size;tell()}}}
+ // A piece brought once stays on this device (parts, app.mjs) until the save it belongs to is stored whole: a page the phone threw away in the middle of the
+ // download goes on where it was instead of from 0% (2026-12-27 '로딩창이 100%를 찍었다가 다시 0으로'). Its name is the hash of its text, and decode checks it again.
+ async function bring(refs,from,m,keep){const parts=keep?store:null;const early=new Map(),list=[...new Map(refs.map(r=>[r.key,r])).values()];m.add(list);let kept=new Map();if(parts&&list.length)try{kept=await parts.many(list.map(r=>r.hash))}catch(e){console.warn('kept pieces',e?.message||e)}
+  for(const r of list){const text=kept.get(r.hash);if(typeof text==='string'){early.set(r.key,Promise.resolve({payload:text,hash:r.hash,size:r.size}));m.done(r);continue}
+   const p=from(r.key,{size:r.size,tick:m.part(r)}).then(d=>{m.done(r);if(parts&&d?.hash===r.hash&&typeof d.payload==='string')parts.put(r.hash,d.payload);return d});p.catch(()=>{});early.set(r.key,p)}
+  return{get:k=>early.get(k)??from(k),kept:kept.size}}
  const liveKey=async(i,h)=>'mediaindex_'+await contentDigits(i,h),archiveKey=rev=>async(i,h)=>'b_'+revisionPrefix(rev)+await contentDigits(i,h);
  const historyRef=rev=>api.doc(fs,'users',uid,'v2','manifest','history',String(rev)),historyPart=k=>api.doc(fs,'users',uid,'v2','manifest','historyChunks',k);
  const historyData=(rev,manifest,state,savedAt)=>({schema:2,revision:rev,manifest,savedAt,decks:state.decks.length,cards:state.cards.length});
@@ -62,8 +71,8 @@ export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null}={
   return null
  }
  // A merge needs the state both devices started from: that exact snapshot, or else the newest one before it (base.manifest.snapRev).
- async function readBase(base,{local,onProgress}={}){ // only compared card by card in a merge: its photos are never needed
-  for(const rev of [base?.revision,base?.manifest?.snapRev])if(Number.isSafeInteger(rev)&&rev<=base.revision)try{return await readHistory(rev,{local,onProgress,photosToo:false})}catch(e){if(!/찾을 수 없습니다/.test(e.message))throw e}
+ async function readBase(base,{local,onProgress,keep}={}){ // only compared card by card in a merge: its photos are never needed
+  for(const rev of [base?.revision,base?.manifest?.snapRev])if(Number.isSafeInteger(rev)&&rev<=base.revision)try{return await readHistory(rev,{local,onProgress,keep,photosToo:false})}catch(e){if(!/찾을 수 없습니다/.test(e.message))throw e}
   return null
  }
  async function listHistory({before=null,limit=41}={}){
@@ -74,21 +83,22 @@ export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null}={
   const result=await api.getDocsFromServer(api.query(collection,...constraints));
   return result.docs.map(d=>{const {revision,savedAt,decks,cards}=d.data();return{revision,savedAt,decks,cards}})
  }
- async function readHistory(revision,{local,onProgress,photosToo=true}={}){
+ async function readHistory(revision,{local,onProgress,keep=false,photosToo=true}={}){
   await snapJob; // this device's snapshot still on its way counts as written
   if(!Number.isSafeInteger(revision)||revision<1)throw Error('저장 버전 오류');
   const doc=await get(historyRef(revision));if(!doc.exists())throw Error('저장 이력을 찾을 수 없습니다.');
   const data=doc.data();if(data.revision!==revision)throw Error('저장 버전 오류');
   // photos: the live piece, or this snapshot's own copy (made before 2026-12-23). A key names its content in both places, and decode checks the hash.
-  const manifest=await unpackManifest(data.manifest,fromArchive,await heldParts()),photo=new Set(Object.values(manifest.media||{}).flat().map(r=>r.key));
-  const state=await decode(manifest,async k=>photo.has(k)?await fromLive(k)??await fromArchive(k):fromArchive(k),{local:await localParts(local),onProgress,
+  const mine=await localParts(local),list=await heldParts(),b=await bring([...Object.values(data.manifest.sections||{}).flat().filter(r=>!mine?.has(r.hash)),...(data.manifest.mediaIndex||[]).filter(r=>!list?.has(r.hash))],fromArchive,meter(onProgress),keep);
+  const manifest=await unpackManifest(data.manifest,b.get,list),photo=new Set(Object.values(manifest.media||{}).flat().map(r=>r.key));
+  const state=await decode(manifest,async k=>photo.has(k)?await fromLive(k)??await fromArchive(k):b.get(k),{local:mine,onProgress:photos?null:onProgress,
    lazy:photos&&(k=>!photosToo||photos.listed('mine',k))}); // a photo the live list no longer names is brought at once: this snapshot may be the last one that has it
   return{revision,state}
  }
  // since: what this device has ({kind,revision}) — the same on the server: {same:true}, nothing more is asked. onAhead: called once the server turns out to have a newer save.
- async function read({local,onProgress,since=null,onAhead=null}={}){
-  const minePart=localParts(local); // what this device already has: only the other pieces are downloaded
-  for(let attempt=0;attempt<3;attempt++){
+ // keep: the pieces stay on this device until parts.clear() — while the site opens and when the seat comes back; the one who asks clears them.
+ async function read({local,onProgress,since=null,onAhead=null,keep=false}={}){
+  let fromKept=0;for(let attempt=0;attempt<3;attempt++){
    let a=await top();
    if(!a.exists()){const old=await get(legacy),again=await get(manifestRef);if(again.exists())continue;return{kind:'legacy',revision:old.exists()?old.data().revision:0,state:old.exists()?await migrateLegacy(JSON.parse(old.data().payload)):null,original:old.exists()?old.data().payload:null,manifest:null}}
    if(since?.kind==='v2'&&since.revision===a.data().revision)return{kind:'v2',revision:since.revision,same:true};
@@ -96,11 +106,12 @@ export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null}={
    if(a.part){a=await get(manifestRef);if(!a.exists())continue} // a short photo list is inside the document
    const m=a.data();try{
     // the text and the photo list come together
-    const mine=await minePart,early=new Map(),live=k=>early.get(k)??fromLive(k);for(const r of Object.values(m.manifest.sections||{}).flat())if(!mine?.has(r.hash)){const p=fromLive(r.key);p.catch(()=>{});early.set(r.key,p)}
-    const manifest=await unpackManifest(m.manifest,fromLive,await heldParts()),state=await decode(manifest,live,{local:mine,onProgress,lazy:photos&&(()=>true)});
+    const mine=await localParts(local),list=await heldParts(); // what this device already has: only the other pieces are downloaded (worked out only once the server is known to be ahead)
+    const b=await bring([...Object.values(m.manifest.sections||{}).flat().filter(r=>!mine?.has(r.hash)),...(m.manifest.mediaIndex||[]).filter(r=>!list?.has(r.hash))],fromLive,meter(onProgress),keep);fromKept=b.kept;
+    const manifest=await unpackManifest(m.manifest,b.get,list),state=await decode(manifest,b.get,{local:mine,onProgress:photos?null:onProgress,lazy:photos&&(()=>true)});
     if(!api.getFields){const b=await get(manifestRef);if(!b.exists()||b.data().revision!==m.revision)continue} // every piece was checked against this list, so what was read is that save whole; a newer one is seen by the watch
-    know(manifest);return{kind:'v2',revision:m.revision,manifest,state}
-   }catch(e){const b=await headDoc();if(b.exists()&&b.data().revision!==m.revision)continue;throw e}
+    dropLocalParts(local);know(manifest);return{kind:'v2',revision:m.revision,manifest,state}
+   }catch(e){if(fromKept&&/MISSING|JSON|누락|오류|불일치/.test(e.message)){fromKept=0;await store.clear().catch(()=>{});continue} /* a kept piece that is not what it says: brought anew */const b=await headDoc();if(b.exists()&&b.data().revision!==m.revision)continue;throw e}
   }throw Error('SYNC_CONCURRENT_READ')
  }
 
