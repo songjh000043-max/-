@@ -895,3 +895,105 @@ test('우리 포켓몬이 쓰러진 턴에도 날씨·독·남은 턴이 끝까�
   const seeds = fall({}, (f) => { f.e.volatile.leechSeed = true; });
   expect(lostBy(seeds.f.d)).toBe(0);
 });
+
+test('되돌려 보낸 막말내뱉기는 교체 예약을 남기지 않는다', () => {
+  for (const how of ['magic-bounce', 'magic-coat']) {
+    const f = fight(how === 'magic-coat' ? ['magic-coat', 'tackle'] : ['splash', 'tackle'], ['parting-shot'], { bench: true });
+    if (how === 'magic-bounce') f.a.ability = how;
+    f.move(0);
+    expect([f.b.pivot ?? null, f.b.forcedSwitch, f.e.stages.atk], how).toEqual([null, false, -1]);
+    f.d.moves = make('143', ['splash']).moves;
+    f.move(1);
+    expect([f.b.forcedSwitch, f.p.activeIdx, f.b.turn], how).toEqual([false, 0, 3]);
+  }
+});
+
+test('버티기도 방어처럼 이어서 쓰면 실패하고, 연속 횟수를 방어와 함께 센다', () => {
+  for (const moves of [['endure', 'endure'], ['protect', 'endure'], ['endure', 'protect']]) {
+    const f = fight(moves, ['tackle']);
+    f.a.hp = 1;
+    expect(f.move(0).said, moves.join()).toContain(moves[0] === 'endure' ? '버티기 자세' : '방어 자세');
+    expect(f.a.hp, moves.join()).toBe(1);
+    expect(f.move(1).said, moves.join()).toContain('하지만 실패했다!'); // 1/3 against a roll of 0.5
+    expect(f.a.hp, moves.join()).toBe(0);
+  }
+});
+
+test('뿌리박기를 한 포켓몬은 교체할 수 없고, 포인트도 들지 않는다', () => {
+  const f = fight(['ingrain'], ['splash'], { bench: true });
+  f.move();
+  const { turn } = f.b;
+  const res = f.act({ type: 'switch', partyIdx: 1 });
+  expect([res.turnCost, f.p.activeIdx, f.b.turn]).toEqual([0, 0, turn]);
+  expect(res.said).toContain('붙잡혀 있어서 교체할 수 없다');
+});
+
+test('나올 때는 함정이 특성보다 먼저다: 함정에 쓰러지는 포켓몬은 위협하지 못한다', () => {
+  const drop = (hp) => {
+    const next = make('130', ['splash']);
+    next.ability = 'intimidate';
+    next.hp = Math.min(next.maxHp, hp);
+    const f = fight(['tackle'], ['splash'], { trainer: true, foes: [next, make('143', ['splash'])] });
+    f.e.hazards.stealthRock = true;
+    f.d.hp = 1;
+    f.move();
+    return [next.hp > 0, f.p.stages.atk];
+  };
+  expect([drop(1), drop(999)]).toEqual([[false, 0], [true, -1]]);
+});
+
+test('혼란으로 자신을 때리는 데미지는 공격·방어의 능력 변화를 따른다', () => {
+  const hit = (stages) => {
+    const f = fight(['tackle'], ['splash']);
+    f.a.hp = f.a.maxHp = 999;
+    f.p.volatile.confusion = 3;
+    Object.assign(f.p.stages, stages);
+    roll(0.1);
+    expect(f.move().said).toContain('자신을 공격했다');
+    roll(0.5);
+    return lostBy(f.a);
+  };
+  const plain = hit({});
+  expect(hit({ atk: 6 }) / plain).toBeGreaterThan(3);
+  expect(hit({ atk: -6 }) / plain).toBeLessThan(0.45);
+  expect(hit({ def: 6 }) / plain).toBeLessThan(0.45);
+});
+
+test('쾌청에서는 얼어붙지 않는다', () => {
+  const after = (weather) => {
+    const f = fight(['ice-beam']);
+    Object.assign(f.b, { weather, weatherTurns: 5 });
+    roll(0);
+    const { said } = f.move(); // the same roll thaws it again in its own turn
+    roll(0.5);
+    return /얼어붙었다/.test(said);
+  };
+  expect([after('sun'), after(null)]).toEqual([false, true]);
+});
+
+test('앙코르 받은 기술이 도발로 막히면 발버둥치고, 방어에 막힌 역린은 그 자리에서 풀린다', () => {
+  const f = fight(['growl', 'tackle']);
+  Object.assign(f.p.volatile, { encore: 3, encoreMove: 'growl', taunt: 3 });
+  expect(made(f.move(0))).toBe('struggle');
+  // The trainer's Pokémon, too.
+  const g = fight(['splash'], ['growl', 'tackle'], { trainer: true });
+  Object.assign(g.e.volatile, { encore: 3, encoreMove: 'growl', taunt: 3 });
+  expect(g.move(0).events.find((e) => e.type === 'move' && e.side === 'enemy').value).toBe('struggle');
+
+  const lock = fight(['outrage', 'splash'], ['splash'], { key: '149' });
+  lock.d.hp = lock.d.maxHp = 9999;
+  lock.move(0);
+  expect(lock.p.volatile.lockedMove?.slug || lock.p.volatile.lockedMove).toBeTruthy();
+  lock.d.moves = make('143', ['protect']).moves;
+  expect(lock.move(0).said).toContain('공격을 막아냈다');
+  expect(lock.p.volatile.lockedMove || null).toBeNull();
+});
+
+test('희망사항은 독 데미지보다 먼저 이루어진다', () => {
+  const f = fight(['splash']);
+  Object.assign(f.a, { hp: 5, status: 'tox', toxCounter: 3 });
+  f.p.wish = { turns: 1, amount: 60, from: '이브이' };
+  const res = f.move();
+  expect(res.said).toContain('희망사항이 이루어졌다');
+  expect([res.outcome, f.a.hp > 5, f.p.wish]).toEqual([null, true, null]);
+});

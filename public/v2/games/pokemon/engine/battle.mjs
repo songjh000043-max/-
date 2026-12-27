@@ -391,7 +391,7 @@ function applyStatus(db, battle, sideName, status, events, sourceText = null, op
   const mon = getActive(battle, sideName);
   if (!mon || mon.hp <= 0 || !status || fieldPrevents(db, battle, sideName, status)) return false;
   if (isDevPlayer(battle, sideName)) return false;
-  if (mon.ability === 'leaf-guard' && effectiveWeather(battle) === 'sun') return false;
+  if (effectiveWeather(battle) === 'sun' && (mon.ability === 'leaf-guard' || status === 'frz')) return false;
   if (isStatusImmune(db, mon, status, monTypes(db, battle, sideName))) return false;
   // Safeguard blocks ailments from the opposing side's moves (not from the Pokémon's own contact ability).
   if (opts.fromOpponent && safeguarded(battle, sideName)) {
@@ -1737,7 +1737,7 @@ function interruptMove(side) {
 }
 
 /** The move a side must use this turn (charge turn 2, Thrash lock, Bide, Encore), or null. */
-export function forcedMoveOf(battle, sideName) {
+export function forcedMoveOf(battle, sideName, db = null) {
   const side = getSide(battle, sideName);
   const v = side?.volatile || {};
   const mon = getActive(battle, sideName);
@@ -1748,7 +1748,7 @@ export function forcedMoveOf(battle, sideName) {
   if (v.bide) return { slug: 'bide' };
   if (v.encore > 0 && v.encoreMove) {
     const slot = (mon.moves || []).find((m) => m.slug === v.encoreMove);
-    if (slot && slot.pp > 0) return { slug: v.encoreMove, encore: true };
+    if (slot && slot.pp > 0) return { slug: db && moveBlockReason(db, battle, sideName, v.encoreMove) ? 'struggle' : v.encoreMove, encore: true };
   }
   return null;
 }
@@ -1822,7 +1822,7 @@ export function canEscapeOrSwitch(db, battle, sideName) {
   const foe = getActive(battle, oppSideName(sideName));
   if (foe?.hp > 0 && foe.ability === 'arena-trap' && isGrounded(db, battle, sideName)) return false;
   if (foe?.hp > 0 && foe.ability === 'shadow-tag' && mon.ability !== 'shadow-tag') return false;
-  return !(side.volatile.cantEscape || (side.volatile.bound || 0) > 0);
+  return !(side.volatile.cantEscape || side.volatile.ingrain || (side.volatile.bound || 0) > 0);
 }
 
 /** Stealth Rock / Spikes / Toxic Spikes / Sticky Web on the Pokémon that just came in. */
@@ -1955,10 +1955,10 @@ function switchInMon(db, battle, sideName, idx, events, text, { ability = true, 
   pushEvent(events, battle, { type: 'switch', side: sideName, value: idx, hp: mon.hp, maxHp: mon.maxHp, text });
   if (pass) pushEvent(events, battle, { type: 'text', side: sideName, text: '능력 변화가 그대로 이어졌다!' });
   syncNeutralizingGas(db, battle, events);
-  if (ability) applySwitchInAbility(db, battle, sideName, events);
-  syncForecast(db, battle, events);
   resolveHealingWish(side, sideName, mon, battle, events);
   applyEntryHazards(db, battle, sideName, events);
+  if (ability) applySwitchInAbility(db, battle, sideName, events);
+  syncForecast(db, battle, events);
 }
 
 /** Roar / Whirlwind / Dragon Tail: wild battles end, trainer sides get a random healthy bench Pokémon. */
@@ -2017,7 +2017,7 @@ function setTerrain(battle, terrain, events) {
     text: terrain ? `${withJosa(TERRAIN_NAMES[terrain], '이', '가')} 펼쳐졌다!` : '필드가 원래대로 돌아왔다!' });
 }
 
-function runSpecialStatusMove(db, battle, attSideName, move, events) {
+function runSpecialStatusMove(db, battle, attSideName, move, events, callOpts = {}) {
   const defSideName = oppSideName(attSideName);
   const attSide = getSide(battle, attSideName);
   const defSide = getSide(battle, defSideName);
@@ -2607,7 +2607,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events) {
       if (vsFoe()) return true;
       applyStatStage(battle, defSideName, 'atk', -1, events, true);
       applyStatStage(battle, defSideName, 'spa', -1, events, true);
-      goBack(db, battle, attSideName, events);
+      if (!callOpts.reflected) goBack(db, battle, attSideName, events);
       return true;
     }
     case 'baton-pass': {
@@ -2817,7 +2817,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
           pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 영문도 모르고 자신을 공격했다!` });
           const selfDmg = Math.max(
             1,
-            Math.floor(Math.floor((Math.floor((2 * attacker.level) / 5 + 2) * 40 * attacker.stats.atk) / Math.max(1, attacker.stats.def)) / 50) + 2
+            Math.floor(Math.floor((Math.floor((2 * attacker.level) / 5 + 2) * 40 * Math.floor(battleStat(battle, attSide, attacker, 'atk') * stageMult(attSide.stages.atk, db.rules))) / Math.max(1, Math.floor(battleStat(battle, attSide, attacker, 'def') * stageMult(attSide.stages.def, db.rules)))) / 50) + 2
           );
           dealDamageWithSurvival(battle, attSideName, selfDmg, events, { directCost: true, ignoreSash: true, text: '' });
           return;
@@ -2961,13 +2961,14 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
   }
 
   // Protect / Detect
-  if (PROTECT_VOLATILES.has(move.volatileStatus) && move.target === 'self') {
+  if ((PROTECT_VOLATILES.has(move.volatileStatus) || move.slug === 'endure') && move.target === 'self') {
     const chance = Math.pow(1 / 3, attSide.volatile.protectStreak || 0);
     if (Math.random() < chance) {
-      attSide.volatile.protect = true;
+      if (move.slug === 'endure') attSide.volatile.endure = true;
+      else attSide.volatile.protect = true;
       attSide.volatile.spikyShield = move.volatileStatus === 'spikyshield';
       attSide.volatile.protectStreak = (attSide.volatile.protectStreak || 0) + 1;
-      pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 방어 자세를 취했다!` });
+      pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} ${move.slug === 'endure' ? '버티기' : '방어'} 자세를 취했다!` });
     } else {
       attSide.volatile.protectStreak = 0;
       pushEvent(events, battle, { type: 'text', side: attSideName, text: '하지만 실패했다!' });
@@ -3010,6 +3011,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
     return;
   }
   if (targetsOpponent && defSide.volatile.protect && flags.includes('protect')) {
+    if (LOCK_MOVES.has(move.slug)) interruptMove(attSide);
     pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 공격을 막아냈다!` });
     if (defSide.volatile.spikyShield && flags.includes('contact')) {
       dealDamageWithSurvival(battle, attSideName, Math.max(1, Math.floor(attacker.maxHp / 8)), events, {
@@ -3051,7 +3053,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
     const aimedType = resolveMoveType(battle, move, db, attSideName);
     if (targetsOpponent && takesIn(defender.ability, aimedType, move) && !ignoresAbility(attacker)
       && checkDefensiveAbilityImmunity(db, battle, defSideName, { ...move, type: aimedType, category: 'special' }, events)) return;
-    if (runSpecialStatusMove(db, battle, attSideName, move, events)) return;
+    if (runSpecialStatusMove(db, battle, attSideName, move, events, callOpts)) return;
     // Weather moves
     if (move.weather) {
       if (normalizeWeather(move.weather) === battle.weather) {
@@ -3148,11 +3150,6 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
       }
       attSide.volatile.focusEnergy = true;
       pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 기합을 모았다!` });
-      return;
-    }
-    if (move.volatileStatus === 'endure') {
-      attSide.volatile.endure = true;
-      pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 버티기 자세를 취했다!` });
       return;
     }
     if (move.volatileStatus === 'aquaring') {
@@ -4291,6 +4288,23 @@ function runEndOfTurn(db, battle, events) {
     }
   }
 
+  for (const sideName of ['player', 'enemy']) {
+    const side = getSide(battle, sideName);
+    const mon = getActive(battle, sideName);
+    if (side.wish) {
+      side.wish.turns -= 1;
+      if (side.wish.turns <= 0) {
+        const w = side.wish;
+        side.wish = null;
+        if (mon.hp > 0 && mon.hp < mon.maxHp && !healBlocked(battle, sideName)) {
+          const actual = Math.min(mon.maxHp - mon.hp, w.amount);
+          mon.hp += actual;
+          pushEvent(events, battle, { type: 'heal', side: sideName, value: actual, hp: mon.hp, maxHp: mon.maxHp, text: `${w.from || '포켓몬'}의 희망사항이 이루어졌다! 체력을 회복했다!` });
+        }
+      }
+    }
+  }
+
   // Residual heal / damage per active mon
   for (const sideName of ['player', 'enemy']) {
     const side = getSide(battle, sideName);
@@ -4418,18 +4432,6 @@ function runEndOfTurn(db, battle, events) {
           dealDamageWithSurvival(battle, sideName, Math.max(1, Math.floor(damage * eff)), events, {
             effectiveness: eff, crit: false, text: eff >= 2 ? '효과가 굉장했다!' : eff < 1 ? '효과가 별로인 듯하다…' : '', textAfter: true,
           });
-        }
-      }
-    }
-    if (side.wish) {
-      side.wish.turns -= 1;
-      if (side.wish.turns <= 0) {
-        const w = side.wish;
-        side.wish = null;
-        if (mon.hp > 0 && mon.hp < mon.maxHp && !healBlocked(battle, sideName)) {
-          const actual = Math.min(mon.maxHp - mon.hp, w.amount);
-          mon.hp += actual;
-          pushEvent(events, battle, { type: 'heal', side: sideName, value: actual, hp: mon.hp, maxHp: mon.maxHp, text: `${w.from || '포켓몬'}의 희망사항이 이루어졌다! 체력을 회복했다!` });
         }
       }
     }
@@ -4807,7 +4809,7 @@ function chooseEnemyMove(db, battle) {
   const enemySide = battle.enemySide;
   if (!enemy || !player) return { moveIdx: -1, moveSlug: 'struggle', slot: null };
 
-  const forced = forcedMoveOf(battle, 'enemy');
+  const forced = forcedMoveOf(battle, 'enemy', db);
   if (forced) {
     const idx = enemy.moves.findIndex((s) => s.slug === forced.slug);
     return { moveIdx: idx, moveSlug: forced.slug, slot: idx >= 0 ? enemy.moves[idx] : null, forced: true };
@@ -5829,7 +5831,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
     }
     let pSlug = 'struggle';
     let pSlot = null;
-    const pForced = forcedMoveOf(battle, 'player');
+    const pForced = forcedMoveOf(battle, 'player', db);
 
     if (pForced) {
       // Charge turn 2, Thrash lock, Bide, recharge or Encore: the chosen button does not matter.
