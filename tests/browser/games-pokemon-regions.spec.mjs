@@ -243,6 +243,7 @@ test('지방 자료를 받지 못하면 하던 지방에 그대로 있고, 다�
   expect(after.regions).toEqual(before.regions);
   expect(await page.evaluate(() => window.__pkDebug.getDb().region.id)).toBe('sinnoh');
   await expect(hubOf(page)).toBeVisible();
+  await expect(go).not.toHaveAttribute('aria-busy');
   block.clear();
   await go.click();
   await expect.poll(() => current(page)).toBe(TEST_REGION);
@@ -276,6 +277,13 @@ test('지방 자료를 받는 동안에는 배틀이 시작되지 않고, 다 �
   await openHub(page);
   await cardOf(page, '시험지방').getByRole('button', { name: '시험 모험 시작' }).click();
   await expect.poll(() => waiting).toBe(1);
+  // The pressed button says so, and so does a second press; there is no battle to wait for.
+  const going = cardOf(page, '시험지방').locator('.pk-hubx-go');
+  await expect(going).toHaveText('불러오는 중…');
+  await expect(going).toHaveAttribute('aria-busy', 'true');
+  await going.click();
+  await expect(page.locator('.game-host')).toContainText('지방을 불러오고 있어요. 잠시만 기다려 주세요.');
+  await expect(going).toHaveText('불러오는 중…');
   await page.keyboard.press('Escape');
   await expect(hubOf(page)).toHaveCount(0);
   await wild.evaluate((b) => b.click()); // (it may be greyed out meanwhile)

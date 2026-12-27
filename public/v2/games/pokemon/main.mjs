@@ -307,6 +307,7 @@ export async function mount(host, api) {
 
   let disposed = false;
   let busy = false;
+  let loadingRegion = false; // the files of another region are being read (`busy` as well)
   let paused = false;
   let speedRunning = false;
   let pendingSpeedBudget = 0;
@@ -500,10 +501,12 @@ export async function mount(host, api) {
       if (!canEnterRegion(regionById(regionIdOf(next)), devOn())) next.currentRegion = null;
       if (regionIdOf(next) !== db.region.id) {
         busy = true; // nothing moves here while the other region's files are read; without them the game stays as it is
+        loadingRegion = true;
         try {
           await enterRegion(regionIdOf(next));
         } finally {
           busy = false;
+          loadingRegion = false;
         }
       }
       save = next;
@@ -3074,8 +3077,8 @@ export async function mount(host, api) {
   function openRegionHubModal(allowClose = true) {
     // A turn still playing belongs to the region on screen: its result is written there when it ends.
     const refuseBusy = () => {
-      if (!busy && !speedRunning) return false;
-      toast('지금은 바꿀 수 없어요. 배틀이 멈추면 다시 눌러 주세요.');
+      if (!busy && !speedRunning && !loadingRegion) return false;
+      toast(loadingRegion ? '지방을 불러오고 있어요. 잠시만 기다려 주세요.' : '지금은 바꿀 수 없어요. 배틀이 멈추면 다시 눌러 주세요.');
       return true;
     };
     openModal(
@@ -3090,6 +3093,7 @@ export async function mount(host, api) {
           }
           let entered = false;
           busy = true; // no battle starts while the other region's files are read
+          loadingRegion = true;
           try {
             await enterRegion(regionId);
             entered = true;
@@ -3098,6 +3102,7 @@ export async function mount(host, api) {
             toast('지방을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 골라 주세요.');
           } finally {
             busy = false;
+            loadingRegion = false;
           }
           if (disposed) return;
           if (!entered) {
