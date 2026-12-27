@@ -94,7 +94,7 @@ export function createBugContestFeature(ctx) {
       got ? facGot([itemImg(getItem(db, got), 40)], `${withJosa(itemNameKo(db, got), '을', '를')} 받았다!`) : null,
       el('p', { className: 'pk-fx-note', text: '이번 대회에서 만날 수 있는 포켓몬' }),
       el('div', { className: 'pk-bug-kinds' }, cfg.tables[table].map((r) => el('span', { dataset: { pkContestKind: r.key } }, [iconOf(r.key), nameOf(r.key), el('small', { text: `Lv.${r.minLv}~${r.maxLv}` })]))),
-      el('p', { className: 'pk-fx-note', text: why || `${others ? fill(lines.lead.join(' '), { lead: monName(db, lead) }) : `${withJosa(monName(db, lead), '이', '가')} 참가합니다.`} 콤페볼 ${cfg.balls}개를 받고, 풀숲을 한 번 조사할 때마다 ${cfg.searchCost} P를 써요. 가방은 쓸 수 없어요.` }),
+      el('p', { className: 'pk-fx-note', text: why || `${others ? fill(lines.lead.join(' '), { lead: monName(db, lead) }) : `${withJosa(monName(db, lead), '이', '가')} 참가합니다.`} 콤페볼 ${cfg.balls}개를 받고, 풀숲을 한 번 조사할 때마다 ${cfg.searchCost} P를 써요. 배틀 중에는 가방을 쓸 수 없어요.` }),
       el('div', { className: 'pk-fx-acts' }, [
         ptButton('참가한다', { tone: 'main', disabled: Boolean(why), dataset: { pkContest: 'join' }, onClick: join }),
       ]),
