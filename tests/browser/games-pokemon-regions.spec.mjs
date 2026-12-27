@@ -1,6 +1,7 @@
 /** Regions side by side, on a test region of two stages (tests/fixtures/pk-region): its files, its save, its way in, and no region named in shared code. */
 import { test, expect } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
+import { loadMapInfo, readJson } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { normalizeRegionState, normalizeSave } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { TEST_REGION, expectNoOverflow, openGame, patchState, playUntil, readState, routeTestRegion } from './games-kit.mjs';
 
@@ -146,6 +147,87 @@ for (const size of [{ width: 1200, height: 900 }, { width: 390, height: 844 }]) 
   });
 }
 
+/** Runs `body` with files that come when it says so, and a clock of its own for the looks every five seconds. */
+async function withSlowNet(body) {
+  const real = { fetch: globalThis.fetch, setInterval: globalThis.setInterval, clearInterval: globalThis.clearInterval };
+  const asked = [];
+  let look = null;
+  globalThis.setInterval = (fn, ms, ...rest) => (ms === 5000 ? ((look = fn), 'look') : real.setInterval(fn, ms, ...rest));
+  globalThis.clearInterval = (id) => { if (id === 'look') look = null; else real.clearInterval(id); };
+  globalThis.fetch = (url, { signal } = {}) => new Promise((answer, reject) => {
+    const file = { url: String(url) };
+    signal.addEventListener('abort', () => reject(signal.reason));
+    file.open = () => {
+      answer(new Response(new ReadableStream({
+        start(stream) {
+          file.send = (text) => stream.enqueue(new TextEncoder().encode(text));
+          file.end = () => stream.close();
+          signal.addEventListener('abort', () => stream.error(signal.reason));
+        },
+      })));
+    };
+    asked.push(file);
+  });
+  const settle = () => new Promise((done) => { setTimeout(done, 5); });
+  try {
+    await body({ asked, settle, looks: async (n) => { for (let i = 0; i < n; i += 1) { look?.(); await settle(); } }, watching: () => Boolean(look) });
+  } finally {
+    Object.assign(globalThis, real);
+  }
+}
+
+test('멈춘 요청: 30초 동안 아무것도 오지 않으면 끊기고, 다시 부르면 새로 받는다', async () => {
+  await withSlowNet(async ({ asked, settle, looks, watching }) => {
+    // No answer at all.
+    const first = loadMapInfo('sinnoh').then(() => 'read', () => 'given up');
+    await looks(5);
+    expect(await Promise.race([first, settle().then(() => 'waiting')])).toBe('waiting');
+    await looks(1);
+    expect(await first).toBe('given up');
+    expect(watching()).toBe(false);
+    // The next call asks again, and gets it.
+    const second = loadMapInfo('sinnoh');
+    expect(asked).toHaveLength(2);
+    asked[1].open();
+    await settle();
+    asked[1].send(JSON.stringify(JSON.parse(readFileSync(new URL('data/sinnoh_map_info.json', GAME)))));
+    asked[1].end();
+    expect((await second).places.length).toBeGreaterThan(0);
+    // Stuck in the middle of the file.
+    const half = readJson('half.json').then(() => 'read', () => 'given up');
+    asked[2].open();
+    await settle();
+    asked[2].send('{"a":');
+    await settle();
+    await looks(6);
+    expect(await half).toBe('given up');
+    expect(watching()).toBe(false);
+  });
+});
+
+test('느린 요청: 조금씩이라도 오면 끊지 않고, 뒤에서 기다리는 파일도 기다려 준다', async () => {
+  await withSlowNet(async ({ asked, settle, looks, watching }) => {
+    const slow = readJson('slow.json');
+    const behind = readJson('behind.json');
+    asked[0].open();
+    await settle();
+    const bytes = '{"name":"신오"}';
+    for (const char of bytes) {
+      await looks(5);
+      asked[0].send(char);
+      await settle();
+    }
+    asked[0].end();
+    expect(await slow).toEqual({ name: '신오' });
+    asked[1].open();
+    await settle();
+    asked[1].send('[1]');
+    asked[1].end();
+    expect(await behind).toEqual([1]);
+    expect(watching()).toBe(false);
+  });
+});
+
 test('지방 자료를 받지 못하면 하던 지방에 그대로 있고, 다시 고르면 들어간다', async ({ page }) => {
   const { asked, block } = await routeTestRegion(page);
   await openGame(page);
@@ -161,6 +243,7 @@ test('지방 자료를 받지 못하면 하던 지방에 그대로 있고, 다�
   expect(after.regions).toEqual(before.regions);
   expect(await page.evaluate(() => window.__pkDebug.getDb().region.id)).toBe('sinnoh');
   await expect(hubOf(page)).toBeVisible();
+  await expect(go).not.toHaveAttribute('aria-busy');
   block.clear();
   await go.click();
   await expect.poll(() => current(page)).toBe(TEST_REGION);
@@ -194,6 +277,13 @@ test('지방 자료를 받는 동안에는 배틀이 시작되지 않고, 다 �
   await openHub(page);
   await cardOf(page, '시험지방').getByRole('button', { name: '시험 모험 시작' }).click();
   await expect.poll(() => waiting).toBe(1);
+  // The pressed button says so, and so does a second press; there is no battle to wait for.
+  const going = cardOf(page, '시험지방').locator('.pk-hubx-go');
+  await expect(going).toHaveText('불러오는 중…');
+  await expect(going).toHaveAttribute('aria-busy', 'true');
+  await going.click();
+  await expect(page.locator('.game-host')).toContainText('지방을 불러오고 있어요. 잠시만 기다려 주세요.');
+  await expect(going).toHaveText('불러오는 중…');
   await page.keyboard.press('Escape');
   await expect(hubOf(page)).toHaveCount(0);
   await wild.evaluate((b) => b.click()); // (it may be greyed out meanwhile)

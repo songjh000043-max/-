@@ -109,9 +109,11 @@ ${G} .pk-ug-offer-row {
   width: 100%; min-height: 54px; padding: 8px 10px; border: 0; border-radius: 0; background: transparent; color: var(--ink); text-align: left;
   display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px;
 }
-${G} .pk-ug-offer-row:disabled { opacity: 0.5; cursor: default; }
+${G} .pk-ug-offer-row:disabled { opacity: 1; background: #e4ecf0; color: #5f6b73; cursor: default; }
 ${G} .pk-ug-offer-row > strong { flex: 1; min-width: 0; word-break: keep-all; }
 ${G} .pk-ug-offer-row > strong small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+${G} .pk-ug-offer-row:disabled > strong small { color: inherit; }
+${G} .pk-ug-offer-row:disabled > :is(img, .pk-ug-pic) { opacity: .5; }
 ${G} .pk-ug-price { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 ${G} .pk-ug-offer .pk-ug-box { border-radius: 0; border-top: 1px solid var(--line); }
 

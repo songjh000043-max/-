@@ -12,6 +12,7 @@ import { PUZZLE_CSS } from './dungeon_puzzle_style.mjs';
 import { el } from './menus.mjs';
 import { facAsk, facModal } from './pt_fac.mjs';
 import { ptButton, ptSay } from './pt_kit.mjs';
+import { nearestTo } from './radar.mjs';
 import { facilityData } from './town_services.mjs';
 
 const ID = 'dungeon_puzzle';
@@ -19,6 +20,7 @@ const DIR_KO = { up: '위', left: '왼쪽', down: '아래', right: '오른쪽' }
 const DIR_ICON = { up: '▲', left: '◀', down: '▼', right: '▶' };
 const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 const ROOMS_KO = ['문 앞', '1F', 'B1F', 'B2F', 'B3F', 'B4F'];
+const ROCK_REACH = 20; // a boulder is 24 pixels on a phone: a press this near to its middle still means it
 const PX = 16; // a tile of the arrow floor as it is drawn; the style shows it at 8 or 16
 
 function ensureStyle() {
@@ -234,7 +236,12 @@ export function createDungeonPuzzleFeature(ctx) {
       }));
       return [
         info(needKo || `들어맞은 바위 ${fitted}/${cfg.plates.length} · ${local.rock == null ? '바위를 고르거나 방향으로 걷는다' : `바위 ${local.rock + 1}번을 밀 방향을 고른다`}`),
-        el('div', { className: 'pk-dp-rocks', role: 'group', 'aria-label': '바위가 있는 방', style: `--cols:${cfg.rows[0].length}` }, tiles),
+        el('div', { className: 'pk-dp-rocks', role: 'group', 'aria-label': '바위가 있는 방', style: `--cols:${cfg.rows[0].length}`,
+          // Beside a boulder: the nearest one. On a boulder, or by a key, its own button does it.
+          onClick: (ev) => {
+            if (!(ev.detail > 0) || game.done || ev.target.closest('[data-pk-rock]')) return;
+            nearestTo(ev.currentTarget.querySelectorAll('[data-pk-rock]'), ev, ROCK_REACH)?.click();
+          } }, tiles),
         game.done ? null : pads(game, '밀기와 걷기'),
         game.done ? null : ptButton(`되돌리기 ${board.past.length}`, { disabled: !board.past.length, dataset: { pkUndo: '1', pkDp: 'undo' }, onClick: () => game.act({ undo: true }) }),
       ];

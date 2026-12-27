@@ -261,6 +261,30 @@ test('배틀서처: 신호를 보내는 중에 다녀오면 돌아온 뒤 대답
   expect(g.errors).toEqual([]);
 });
 
+for (const [name, place, bar, total, rs] of [
+  ['포켓트레', 'radar', '.pk-radar-again > i', 4000, champion],
+  ['배틀서처', 'vs-seeker', '.pk-seek-again > i', 8000, seekerRoad],
+]) {
+  test(`충전 막대(${name}): 다녀와도 흐른 시간만큼 차 있다`, async ({ page }) => {
+    const g = await open(page, true);
+    await g.show(rs());
+    await openPlace(page, place);
+    const filled = () => page.evaluate((s) => {
+      const node = window.gameHost.querySelector(s);
+      return { time: node.getAnimations()[0]?.currentTime ?? null, share: new DOMMatrix(getComputedStyle(node).transform).a };
+    }, bar);
+    await expect.poll(async () => (await filled()).time).toBeGreaterThan(0);
+    const before = await filled();
+    await g.leave();
+    await page.waitForTimeout(1500);
+    await g.back();
+    const after = await filled();
+    expect(after.time - before.time).toBeGreaterThanOrEqual(1450);
+    expect(Math.abs(after.share - after.time / total)).toBeLessThan(0.05);
+    expect(g.errors).toEqual([]);
+  });
+}
+
 /** Each way of leaving with a window that waits for the game to come back. */
 const WAITING = {
   낚시: async (page, g) => {

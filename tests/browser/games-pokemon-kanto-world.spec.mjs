@@ -1,4 +1,6 @@
 /** Kanto, Wave 2-A: the doors of 144 places, the guide that never falls silent, the ships of the Sevii Islands, the lines with names in them and the town map of four pages. */
+import { existsSync, readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import { test, expect } from '@playwright/test';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
@@ -176,6 +178,54 @@ test('타운맵 자료: 네 쪽의 틀이 같고 id가 겹치지 않으며, 144�
   const ids = map.pages.flatMap((p) => [...p.places, ...p.terrain].map((e) => e.id));
   expect(new Set(ids).size).toBe(ids.length);
   expect(db.story.stages.filter((s) => !ids.includes(world.stageToMapId[s.id])).map((s) => s.id)).toEqual([]);
+});
+
+const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
+/** The pixels of an RGBA picture, as `(x, y)` → `r,g,b,a`. */
+function pixelsOf(src) {
+  const file = readFileSync(new URL(`assets/${src}`, GAME));
+  const [width, height] = [file.readUInt32BE(16), file.readUInt32BE(20)];
+  expect([...file.subarray(24, 29)], src).toEqual([8, 6, 0, 0, 0]);
+  const parts = [];
+  for (let i = 8; i < file.length; i += 12 + file.readUInt32BE(i)) if (file.toString('latin1', i + 4, i + 8) === 'IDAT') parts.push(file.subarray(i + 8, i + 8 + file.readUInt32BE(i)));
+  const raw = inflateSync(Buffer.concat(parts));
+  const line = width * 4;
+  const out = Buffer.alloc(line * height);
+  for (let y = 0; y < height; y += 1) {
+    const filter = raw[y * (line + 1)];
+    for (let x = 0; x < line; x += 1) {
+      const a = x > 3 ? out[y * line + x - 4] : 0;
+      const b = y ? out[(y - 1) * line + x] : 0;
+      const c = x > 3 && y ? out[(y - 1) * line + x - 4] : 0;
+      const [pa, pb, pc] = [Math.abs(b - c), Math.abs(a - c), Math.abs(a + b - 2 * c)];
+      const paeth = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      out[y * line + x] = raw[y * (line + 1) + 1 + x] + [0, a, b, (a + b) >> 1, paeth][filter];
+    }
+  }
+  return { width, height, at: (x, y) => out.subarray((y * width + x) * 4, (y * width + x) * 4 + 4).join() };
+}
+
+test('타운맵 그림: 보이는 곳 바로 바깥 1px은 안쪽과 같은 색이라, 폭이 딱 떨어지지 않아도 줄이 비치지 않는다', () => {
+  let maps = 0;
+  for (const { id } of gameData('regions')) {
+    if (!existsSync(new URL(`data/${id}_map_info.json`, GAME))) continue;
+    const info = gameData(`${id}_map_info`);
+    for (const { image } of info.pages || [info]) {
+      const [left, top, w, h] = image.view;
+      const { width, height, at } = pixelsOf(image.src);
+      expect([width, height], image.src).toEqual([image.width, image.height]);
+      const into = (n, from, size) => Math.min(Math.max(n, from), from + size - 1);
+      const wrong = [];
+      for (let y = Math.max(0, top - 1); y <= Math.min(height - 1, top + h); y += 1) {
+        for (let x = Math.max(0, left - 1); x <= Math.min(width - 1, left + w); x += 1) {
+          if (at(x, y) !== at(into(x, left, w), into(y, top, h))) wrong.push([x, y]);
+        }
+      }
+      expect(wrong, image.src).toEqual([]);
+      maps += 1;
+    }
+  }
+  expect(maps).toBeGreaterThanOrEqual(6);
 });
 
 async function mountMap(page, region, opts, width = 390) {
