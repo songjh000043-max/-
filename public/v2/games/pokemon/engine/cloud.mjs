@@ -33,12 +33,13 @@ export const hasProgress = (save) => Object.values(save?.regions || {}).some((rs
 
 /**
  * `meta` = `{ rev, dirty }` kept on this device: the shared version it last matched, and whether it moved on since.
- * `apply(save)` puts the shared progress on this device; `choose({ remote, savedAt })` → `'local' | 'remote' | null`
+ * `prepare(save)` reads what the shared progress needs before anything is decided. `apply(save, swapped)` puts it on this device and calls
+ * `swapped()` the moment it is in place: what is done after that, while it is still being saved, is new progress; `choose({ remote, savedAt })` → `'local' | 'remote' | null`
  * (null = later) is only asked when both devices moved on separately; `backup(which, save)` keeps the other one.
  * `settled()` = false while the save is half way through a battle's end: it is not sent then.
  * `fresh()` → false when the save on this device went on without this window: it neither sends nor takes anything then.
  */
-export function createCloudSync({ cloud, getSave, normalize, readMeta, writeMeta, blocked, settled = () => true, fresh = async () => true, idle, apply, choose, backup, now = Date.now }) {
+export function createCloudSync({ cloud, getSave, normalize, readMeta, writeMeta, blocked, prepare = async () => {}, settled = () => true, fresh = async () => true, idle, apply, choose, backup, now = Date.now }) {
   const off = !cloud?.load || !cloud?.save;
   let meta = { rev: null, dirty: false };
   let baseline = '';
@@ -90,6 +91,7 @@ export function createCloudSync({ cloud, getSave, normalize, readMeta, writeMeta
       return 'newer';
     }
     const theirs = normalize(body.save);
+    await prepare(theirs);
     // Never swap the progress in the middle of a move.
     while (!leaving && mine === round && !idle()) await new Promise((resolve) => { setTimeout(resolve, 200); });
     if (leaving || mine !== round || blocked()) return 'idle';
@@ -110,8 +112,9 @@ export function createCloudSync({ cloud, getSave, normalize, readMeta, writeMeta
       await setMeta(remote.rev, true);
       return push();
     }
-    await apply(theirs);
-    await setMeta(remote.rev, false);
+    let mark = null;
+    await apply(theirs, () => { mark = text(getSave()); });
+    await setMeta(remote.rev, mark !== null && text(getSave()) !== mark);
     return 'loaded';
   }
 

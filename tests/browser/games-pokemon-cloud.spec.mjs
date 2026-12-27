@@ -23,7 +23,7 @@ function device(api, pick = () => { throw new Error('묻지 않아야 함'); }) 
     d.save = normalizeSave(d.save);
     d.sync = createCloudSync({
       cloud: api, getSave: () => d.save, normalize: normalizeSave, readMeta: async () => d.meta, writeMeta: async (m) => { d.meta = { ...m }; },
-      blocked: () => d.dev, settled: () => !d.settling, fresh: async () => !d.behind, idle: () => true, apply: async (next) => { d.save = next; }, now: () => d.time,
+      blocked: () => d.dev, settled: () => !d.settling, fresh: async () => !d.behind, idle: () => true, apply: async (next, swapped) => { d.save = next; if (d.applying) { swapped?.(); await d.applying(); } }, prepare: async () => d.preparing?.(), now: () => d.time,
       choose: async () => { d.asked += 1; return pick(); }, backup: async (which, save) => { d.backups.push([which, save.regions.sinnoh.money]); },
     });
     return d.sync.start();
@@ -176,6 +176,35 @@ test('다른 창보다 뒤처진 창은 올리지도 받지도 않고, 다시 �
   expect(await old).toBe('idle');
   expect(await again).toBe('saved');
   expect([a.asked, JSON.parse(s.doc.data).save.regions.sinnoh.money]).toEqual([0, 500]);
+});
+
+test('받은 진행을 저장하는 동안 한 일도 새 진행이고, 받을 준비를 하는 동안 한 일은 묻는다', async () => {
+  const { s, api } = server();
+  const a = device(api, () => 'local'), b = device(api);
+  await a.reopen(); a.play(100); await a.sync.flush(); await b.reopen();
+  // The same region: money earned while the shared progress is being written on this device.
+  b.applying = async () => { b.play(150); };
+  a.play(120); await a.sync.flush();
+  b.time += 1e6;
+  expect(await b.sync.refresh()).toBe('loaded');
+  expect([b.money(), b.meta.dirty]).toEqual([150, true]);
+  expect(await b.sync.flush()).toBe('saved');
+  expect(JSON.parse(s.doc.data).save.regions.sinnoh.money).toBe(150);
+  // Nothing done meanwhile: nothing to send.
+  b.applying = async () => {};
+  a.time += 1e6;
+  expect(await a.sync.refresh()).toBe('loaded');
+  a.play(200); await a.sync.flush();
+  b.time += 1e6;
+  expect(await b.sync.refresh()).toBe('loaded');
+  expect(b.meta.dirty).toBe(false);
+  expect(await b.sync.flush()).toBe('idle');
+  // Another region's files are read before anything is decided, so what is done meanwhile is seen.
+  b.play(300); await b.sync.flush();
+  a.preparing = async () => { a.play(222); };
+  a.time += 1e6;
+  expect(await a.sync.refresh()).toBe('saved');
+  expect([a.asked, a.backups, a.money()]).toEqual([1, [['remote', 300]], 222]);
 });
 
 test('대회 배틀이 끝난 채 정산 없이 남은 저장은 풀숲 조사로 이어진다', () => {

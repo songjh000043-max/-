@@ -588,7 +588,8 @@ export async function mount(host, api) {
     fresh: async () => !stale && !(await isSaveStale(api).catch(() => false)),
     settled: () => !settling,
     idle: () => !viewReady || (!busy && !speedRunning && (!modalOpen || !save.currentRegion)),
-    apply: async (next) => {
+    prepare: (next) => loadRegion(regionIdOf(next)), // kept there, so `apply` waits for no file
+    apply: async (next, swapped) => {
       const speed = save.speedMode === true;
       if (!canEnterRegion(regionById(regionIdOf(next)), devOn())) next.currentRegion = null;
       if (regionIdOf(next) !== db.region.id) {
@@ -607,6 +608,7 @@ export async function mount(host, api) {
       mirrorSpeedFlag();
       sharedCleared = clearedCount();
       devHistory.length = 0;
+      swapped();
       await writeSave();
       if (stale) throw new Error('다른 창에서 모험을 이어 했어요.'); // the note must not call this save the shared one
       if (!viewReady || disposed) return;
