@@ -43,6 +43,17 @@ test('친밀도, 현지 시각 경계, 장소, 알 제외 동료, 성별 및 도
   expect(getUsableEvoTargets(db, { key: '207' }, 'razor-fang', { hour: 17 })).toEqual([]);
 });
 
+test('친밀도 진화는 모두 160부터다: 피츄와 랑딸랑도 220을 기다리지 않는다', () => {
+  const rules = Object.values(db.pokedex.species).flatMap((sp) => sp.evolutions.filter((e) => e.happiness).map((e) => [sp.key, e.happiness]));
+  expect(rules).toHaveLength(14);
+  expect(rules.filter(([, n]) => n !== 160)).toEqual([]);
+  for (const [key, to, hour] of [['172', '25', 12], ['433', '358', 22]]) {
+    expect(targets({ key, level: 10, happiness: 160 }, { hour }), key).toEqual([to]);
+    expect(targets({ key, level: 10, happiness: 159 }, { hour }), key).toEqual([]);
+  }
+  expect(targets({ key: '433', level: 10, happiness: 160 }, { hour: 12 })).toEqual([]); // Chingling: at night only
+});
+
 test('사탕과 스피드 진화, 도구 소비 및 중복 경험치 처리', () => {
   const mon = createMon(db, '207', 100, { heldItem: 'razor-fang' });
   const rs = { party: [mon], hour: 12, bag: { 'rare-candy': 1 } };
