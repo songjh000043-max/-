@@ -329,8 +329,9 @@ test('포켓트레: 걷는 중에 다녀온 직후 `다시 찾기`를 눌러도 
   await expect.poll(() => g.has('[data-pk-radar="again"]:not(:disabled)')).toBe(true); // charged meanwhile
   const patches = async () => (await g.region()).radar.patches;
   const before = await patches();
-  await page.evaluate(() => { window.back(); document.querySelector('[data-pk-radar="again"]').click(); });
-  expect(await patches()).toEqual(before);
+  // Read in the same moment: a quarter of a second later the walk goes on, and its battle takes the patches away.
+  const after = await page.evaluate(() => { window.back(); document.querySelector('[data-pk-radar="again"]').click(); return window.__pkDebug.getState().regions.sinnoh.radar.patches; });
+  expect(after).toEqual(before);
   await g.battle('radar');
   expect(g.errors).toEqual([]);
 });

@@ -16,7 +16,7 @@ const STYLE_ID = 'pk-radar-style';
 const R = '.game-host[data-game="pokemon"]';
 const TILE = 16;
 const MID = (RADAR_SIZE - 1) / 2;
-const REACH = 24; // how far from its middle a press still means a patch
+const REACH = 32; // how far from its middle a press still means a patch: up to the corners of its 44 pixels
 const REST_MS = 1100;
 /** Platinum's own frames of a soft, a hard and a shining patch: `[picture on the sheet, ms]`. */
 const SHAKES = {
@@ -54,7 +54,7 @@ ${R} .pk-radar-grass { position: absolute; inset: 0; background: url("${assetUrl
 ${R} .pk-radar-row { position: absolute; left: 0; display: flex; }
 ${R} .pk-radar-tile, ${R} .pk-radar-patch, ${R} .pk-radar-feet { width: calc(var(--s) * ${TILE}px); height: calc(var(--s) * ${TILE}px); background: url("${assetUrl('ui/radar/grass.png')}") calc(var(--s) * var(--look) * ${-TILE}px) 0 / calc(var(--s) * ${TILE * 4}px) auto; image-rendering: pixelated; }
 ${R} .pk-radar-field.is-night::after { content: ""; position: absolute; inset: 0; z-index: 4; background: #5868b0; mix-blend-mode: multiply; pointer-events: none; }
-${R} .pk-radar-patch { position: absolute; left: calc(var(--s) * var(--x) * ${TILE}px); top: calc(var(--s) * var(--y) * ${TILE}px); z-index: 2; padding: 0; border: 0; border-radius: 0; background-color: transparent; background-image: url("${assetUrl('ui/radar/patches.png')}"); background-size: calc(var(--s) * ${TILE * 11}px) auto; background-position-y: 0; box-shadow: none; cursor: pointer; }
+${R} .pk-radar-patch { position: absolute; left: calc(var(--s) * var(--x) * ${TILE}px); top: calc(var(--s) * var(--y) * ${TILE}px); z-index: 2; min-height: 0; padding: 0; border: 0; border-radius: 0; background-color: transparent; background-image: url("${assetUrl('ui/radar/patches.png')}"); background-size: calc(var(--s) * ${TILE * 11}px) auto; background-position-y: 0; box-shadow: none; cursor: pointer; }
 ${R} .pk-radar-patch::before { content: ""; position: absolute; inset: -6px; }
 ${R} .pk-radar-patch:hover, ${R} .pk-radar-patch:focus-visible { outline: 2px solid #f8f8f8; outline-offset: 0; }
 @media (max-height: 600px) { ${R} .pk-radar-patch::before { inset: -8px; } }

@@ -237,10 +237,11 @@ export function createDungeonPuzzleFeature(ctx) {
       return [
         info(needKo || `들어맞은 바위 ${fitted}/${cfg.plates.length} · ${local.rock == null ? '바위를 고르거나 방향으로 걷는다' : `바위 ${local.rock + 1}번을 밀 방향을 고른다`}`),
         el('div', { className: 'pk-dp-rocks', role: 'group', 'aria-label': '바위가 있는 방', style: `--cols:${cfg.rows[0].length}`,
-          // Beside a boulder: the nearest one. On a boulder, or by a key, its own button does it.
+          // Beside a boulder: the nearest one, which stays chosen if it is. On a boulder, or by a key, its own button does it.
           onClick: (ev) => {
             if (!(ev.detail > 0) || game.done || ev.target.closest('[data-pk-rock]')) return;
-            nearestTo(ev.currentTarget.querySelectorAll('[data-pk-rock]'), ev, ROCK_REACH)?.click();
+            const near = nearestTo(ev.currentTarget.querySelectorAll('[data-pk-rock]'), ev, ROCK_REACH);
+            if (near && Number(near.dataset.pkRock) !== local.rock) near.click();
           } }, tiles),
         game.done ? null : pads(game, '밀기와 걷기'),
         game.done ? null : ptButton(`되돌리기 ${board.past.length}`, { disabled: !board.past.length, dataset: { pkUndo: '1', pkDp: 'undo' }, onClick: () => game.act({ undo: true }) }),

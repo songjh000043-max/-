@@ -1,5 +1,6 @@
 /** The search of the department stores: every floor at once, bought on the spot, the same box in every region. */
 import { test, expect } from '@playwright/test';
+import { machineFloor } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 import { findByWords, searchWords } from '../../public/v2/games/pokemon/ui/pt_bag.mjs';
 import { expectNoOverflow, gameData, openGame, openPlace, patchState, readState } from './games-kit.mjs';
 
@@ -46,6 +47,11 @@ async function openStore(page, id, { champion = false, ...more } = {}) {
 const shot = async (page, name) => { if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/store-search-${name}.png` }); };
 
 const found = (query, list = [...Object.values(items), ...Object.values(moves)]) => findByWords(list, query, searchWords);
+
+test('기술머신 층: 백화점이나 그 층 자료가 없는 지방에서도 멈추지 않는다', () => {
+  for (const facilities of [{}, { departmentStore: {} }, { departmentStore: { floors: [] } }, { departmentStore: { floors: [{ id: '1F' }] } }]) expect(machineFloor({ facilities })).toBe('');
+  expect(machineFloor({ facilities: { departmentStore: { floors: [{ id: '1F' }, { id: '4F', tms: ['dig'] }] } } })).toBe('4F');
+});
 
 test('찾기 규칙: 영어는 낱말 처음에서만 다음 낱말로 이어지고, 붙여 써도 띄어 써도 찾는다', () => {
   const slugs = (query) => found(query).map((thing) => thing.slug);

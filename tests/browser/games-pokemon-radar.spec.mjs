@@ -289,6 +289,24 @@ test('누른 자리에서 가장 가까운 풀숲 하나만 고르고, 멀면 �
   expect(nearestTo([], { clientX: 0, clientY: 0 }, 24)).toBeNull();
 });
 
+for (const [height, over] of [[844, 6], [600, 8]]) {
+  test(`화면(높이 ${height}): 풀숲을 누르는 칸은 네 모서리까지 듣는다`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height });
+    const patches = [[2, 4], [3, 4], [6, 2], [7, 7]].map(([x, y]) => ({ x, y, hard: false, go: true, shiny: false }));
+    await mountGame(page, save('ch03_route_204', { radar: { stageId: 'ch03_route_204', spot: 'main', key: '396', level: 6, count: 3, hard: false, patches } }));
+    await openPlace(page, 'radar');
+    const r = await page.locator('[data-pk-patch="2"]').boundingBox();
+    expect(r.height).toBe(r.width); // one tile, not as high as the buttons of the site
+    await page.evaluate(() => {
+      window.__pressed = [];
+      for (const node of document.querySelectorAll('.pk-radar-patch')) node.addEventListener('click', (ev) => { ev.stopImmediatePropagation(); window.__pressed.push(node.dataset.pkPatch); }, true);
+    });
+    const out = over - 1;
+    for (const x of [r.x - out, r.x + r.width + out]) for (const y of [r.y - out, r.y + r.height + out]) await page.mouse.click(x, y);
+    expect(await page.evaluate(() => window.__pressed)).toEqual(['2', '2', '2', '2']);
+  });
+}
+
 for (const [height, size] of [[844, 32], [600, 24]]) {
   test(`화면(높이 ${height}): 붙어 있는 풀숲의 가장자리를 눌러도 보이는 그 풀숲으로 들어간다`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height });

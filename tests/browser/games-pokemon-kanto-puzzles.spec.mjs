@@ -7,6 +7,7 @@ import {
 } from '../../public/v2/games/pokemon/engine/kanto_puzzle.mjs';
 import { payThenDo } from '../../public/v2/games/pokemon/engine/points.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { PUZZLE_CSS } from '../../public/v2/games/pokemon/ui/dungeon_puzzle_style.mjs';
 import { expectNoOverflow, gameData, openGame, patchState, readState } from './games-kit.mjs';
 
 const { puzzles } = gameData('kanto_facilities');
@@ -334,6 +335,8 @@ test.describe('퍼즐 창', () => {
     await show(page);
     const board = page.locator('.pk-dp-rocks');
     await board.scrollIntoViewIfNeeded();
+    // Each boulder is one tile, not as high as the buttons of the site.
+    expect(await board.locator('[data-pk-rock]').evaluateAll((all) => all.filter((n) => n.offsetWidth !== n.offsetHeight).length)).toBe(0);
     // A spot of the floor beside a boulder, and one that is far from all of them.
     const spots = await board.evaluate((root) => {
       const rocks = [...root.querySelectorAll('[data-pk-rock]')].map((n) => { const r = n.getBoundingClientRect(); return { no: n.dataset.pkRock, x: r.left + r.width / 2, y: r.top + r.height / 2, half: r.width / 2 }; });
@@ -348,6 +351,19 @@ test.describe('퍼즐 창', () => {
     await expect(picked).toHaveCount(0);
     await page.mouse.click(spots.beside.x, spots.beside.y);
     await expect(picked).toHaveAttribute('data-pk-rock', spots.beside.no);
+    // Beside the chosen one again: it stays chosen. On the boulder itself: it is let go.
+    await page.mouse.click(spots.beside.x, spots.beside.y);
+    await expect(picked).toHaveAttribute('data-pk-rock', spots.beside.no);
+    await picked.click();
+    await expect(picked).toHaveCount(0);
+  });
+
+  test('바위의 숫자와 ✓는 밝은 쪽에서도 어두운 쪽에서도 읽힌다 (4.5:1 이상)', () => {
+    const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const ink = PUZZLE_CSS.match(/\.pk-dp-tile > b \{[^}]*color: (#\w{6})/)[1];
+    const sides = [...PUZZLE_CSS.matchAll(/is-rock::before \{[^}]*linear-gradient\(135deg, (#\w{6}) 40%, (#\w{6}) 40%\)/g)].flatMap((m) => [m[1], m[2]]);
+    expect(sides).toHaveLength(4);
+    for (const side of sides) expect((light(side) + 0.05) / (light(ink) + 0.05), side).toBeGreaterThanOrEqual(4.5);
   });
 
   test('건너뛰기는 묻고 나서 3 P. 모자라면 단추가 꺼지고 이유를 말한다', async ({ page }) => {

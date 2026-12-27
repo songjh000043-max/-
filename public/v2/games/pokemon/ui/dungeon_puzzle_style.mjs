@@ -30,11 +30,11 @@ export const PUZZLE_CSS = String.raw`
 /* Boards to walk on */
 .game-host[data-game="pokemon"] .pk-dp-floor { --cell: 8px; display: block; width: calc(var(--cols) * var(--cell)); height: calc(var(--rows) * var(--cell)); image-rendering: pixelated; }
 .game-host[data-game="pokemon"] .pk-dp-rocks { --cell: 24px; display: grid; grid-template-columns: repeat(var(--cols), var(--cell)); grid-auto-rows: var(--cell); }
-.game-host[data-game="pokemon"] .pk-dp-tile { position: relative; box-sizing: border-box; width: var(--cell); height: var(--cell); padding: 0; border: 0; border-radius: 0; background: #d8c89c; box-shadow: inset 0 0 0 1px #c4b284; }
+.game-host[data-game="pokemon"] .pk-dp-tile { position: relative; box-sizing: border-box; width: var(--cell); height: var(--cell); min-height: 0; padding: 0; border: 0; border-radius: 0; background: #d8c89c; box-shadow: inset 0 0 0 1px #c4b284; }
 .game-host[data-game="pokemon"] .pk-dp-tile.is-wall { background: #6a5638; box-shadow: inset 0 3px 0 #86704a; }
 .game-host[data-game="pokemon"] .pk-dp-tile.is-plate { background: #a08850; box-shadow: inset 0 0 0 3px #6a5638; }
 .game-host[data-game="pokemon"] .pk-dp-tile.is-rock { cursor: pointer; }
-.game-host[data-game="pokemon"] .pk-dp-tile.is-rock::before { content: ""; position: absolute; inset: 2px; border: 2px solid #3c342c; border-radius: 45% 45% 38% 38%; background: linear-gradient(135deg, #c8c0b4 40%, #8a8276 40%); }
+.game-host[data-game="pokemon"] .pk-dp-tile.is-rock::before { content: ""; position: absolute; inset: 2px; border: 2px solid #3c342c; border-radius: 45% 45% 38% 38%; background: linear-gradient(135deg, #c8c0b4 40%, #928a7e 40%); }
 .game-host[data-game="pokemon"] .pk-dp-tile.is-plate.is-rock::before { background: linear-gradient(135deg, #b8e0b8 40%, #6aa070 40%); }
 .game-host[data-game="pokemon"] .pk-dp-tile > b { position: relative; z-index: 1; color: #241c14; font-size: 12px; font-weight: 900; line-height: 1; }
 .game-host[data-game="pokemon"] .pk-dp-tile.is-rock[aria-pressed="true"]::before { border-color: #d84000; box-shadow: 0 0 0 2px #ffd860; }
