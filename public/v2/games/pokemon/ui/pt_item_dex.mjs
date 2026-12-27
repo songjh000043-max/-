@@ -23,7 +23,7 @@ export function createItemDex(db, regionState, { card, fact, cursor }) {
   let query = '';
   if (!items.some((it) => it.slug === memory.slug)) memory.slug = items[0]?.slug;
 
-  const picture = (item) => (item.pocket === 'tms' || item.pocket === 'hms' ? discIcon(item.move?.type || 'normal') : itemImg(item, 32));
+  const picture = (item) => (item.pocket === 'tms' || item.pocket === 'hms' ? discIcon(item.move?.type || 'normal') : itemImg(item, 32, { lazy: true }));
   const owned = (item) => {
     if (item.pocket === 'tms') return machineCount(regionState, item.move.slug);
     return Number(regionState?.bag?.[item.slug] || 0);

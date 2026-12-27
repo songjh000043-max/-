@@ -626,9 +626,11 @@ const iconArrowRight = (size = 20) =>
 const iconBack = (size = 16) =>
   svgEl(['M15 18l-6-6 6-6'], size);
 
-export function makeImg(rel, alt, { size, cls = '', pixel = true, fallbackRel = null } = {}) {
+/** `lazy`: a row of a long list. Its picture is only fetched once the row is about to be seen. */
+export function makeImg(rel, alt, { size, cls = '', pixel = true, fallbackRel = null, lazy = false } = {}) {
   if (!rel) return el('span', { className: 'pk-muted pk-xs', text: '?' });
   const img = document.createElement('img');
+  if (lazy) img.loading = 'lazy'; // before `src`, which starts the download
   img.src = assetUrl(rel);
   img.alt = alt || '';
   img.decoding = 'async';
@@ -657,7 +659,7 @@ export function trainerImg(key, alt, size = 72) {
   return makeImg(path, alt, { size, pixel: true, fallbackRel: fallback });
 }
 
-export function itemImg(item, size = 32) {
+export function itemImg(item, size = 32, { lazy = false } = {}) {
   const icon = item?.icon || '';
   if (!icon) {
     return el('span', {
@@ -674,7 +676,7 @@ export function itemImg(item, size = 32) {
       },
     }, iconBagPlaceholder(Math.round(size * 0.6)));
   }
-  const img = makeImg(icon, item.nameKo || item.slug || '', { size, pixel: false, cls: 'pk-item-icon' });
+  const img = makeImg(icon, item.nameKo || item.slug || '', { size, pixel: false, cls: 'pk-item-icon', lazy });
   // The 30px originals stay hard-edged; the 160px ones are scaled down smoothly.
   img.addEventListener('load', () => img.classList.toggle('pk-px', img.naturalWidth <= 32));
   img.addEventListener('error', () => {

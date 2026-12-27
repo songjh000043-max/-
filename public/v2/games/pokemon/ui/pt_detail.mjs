@@ -366,7 +366,7 @@ export function renderPokemonDetail(db, regionState, mon, {
         title: item.effectKo || '',
         dataset: { pkDetailGive: slug },
         onClick: (ev) => give(slug, item, ev.currentTarget),
-      }, [itemImg(item, 24), el('span', { text: item.nameKo }), el('span', { text: `×${cnt}` })]))
+      }, [itemImg(item, 24, { lazy: true }), el('span', { text: item.nameKo }), el('span', { text: `×${cnt}` })]))
       : [el('p', { text: '가방에 건네줄 도구가 없어요.' })]) : null,
   ]));
 
