@@ -204,6 +204,7 @@ function lockIcon(className = 'pk-tmap-lock-ico') {
  * @param {string} [opts.currentStageId]
  * @param {(gate: string) => boolean} [opts.pageOpen] is the `gate` of a page of the map open? (`regionRule`) Pages the player has been to are open anyway.
  * @param {(mapId: string, flyThere: (() => void) | null) => void} [opts.onLead]
+ * @param {() => void} [opts.onInfo]   the map file is there (`db.mapInfo`) and is about to be drawn
  * @returns {HTMLElement}
  */
 export function createTownMapView({
@@ -221,6 +222,7 @@ export function createTownMapView({
   currentStageId = '',
   onLead,
   pageOpen = null,
+  onInfo = null,
 } = {}) {
   const visitedSet = visited instanceof Set ? visited : new Set(visited || []);
   const canAct = typeof onFly === 'function';
@@ -637,6 +639,7 @@ export function createTownMapView({
 
   /** The first page to open is where the player stands. Tabs only where there is a page to turn to. */
   function open(info) {
+    onInfo?.();
     whole = info;
     paintSea(frame, info);
     openTabs = openPages(info, { visited: visitedSet, hereId, isOpen: devMode ? () => true : pageOpen });

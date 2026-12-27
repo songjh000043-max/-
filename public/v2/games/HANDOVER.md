@@ -141,6 +141,8 @@
 - 기술 고유 효과(414): 9세대 규칙으로 채웠고 검사는 `games-pokemon-svmoves`. 고양이돈받기의 동전은 `battle.payDay`→이긴 뒤 `battle.coins`(결과 화면 돈에 더함), 잠재파워 타입은 `hiddenPowerType`(개체값). 효과를 더하면 `moves.json`의 `descKo`도 같이 고친다.
 - **배틀 규칙 대조**(494): 데미지·턴 끝·기술·특성·도구를 공개 계산기(`@smogon/calc`)와 시뮬레이터(`@pkmn/sim`)에 무작위로 맞대어 맞췄다(도구는 저장소 밖 `.claude/tools/pk/simdiff/`). 턴 끝(`runEndOfTurn`)은 **효과마다 빠른 쪽부터**(트릭룸이면 거꾸로): 날씨(끝나는 턴에는 아프지 않다) → 미래예지 → 희망사항 → 그래스필드·탈피·먹다남은음식 → 아쿠아링 → 뿌리박기 → 씨뿌리기 → 독 → 화상 → 악몽 → 저주 → 조이기 → 도발·앙코르 등 → 하품 → 멸망의노래 → 벽·필드·룸 → 가속 등 특성 → 구슬·바늘. 한쪽에 싸울 포켓몬이 없으면 거기서 멈춘다. 일부러 다른 것: `싸라기눈` 기술은 9세대의 눈을 부르고, 둘 다 마지막이 함께 쓰러지면 이긴 것으로 본다.
 - 게임이 화면에서 내려가 있으면(`isAway`) 낚시·포핀 냄비·룰렛이 쉰다(494, `nextFrame`·`backInView`). 새 `requestAnimationFrame` 되풀이는 `nextFrame(node, step)`으로 잇는다.
+- 게임 CSS의 `:has()`는 맨 끝이 클래스를 가진 요소로 끝나야 한다(495, `audit.py`+`stylecost.spec`). 아니면 옆 학습 화면이 조금만 바뀌어도 게임 전체의 모양을 다시 계산한다. 상태는 되도록 만들 때 클래스로 적는다(`has-dev`·`has-moves`·`has-board`).
+- 스피드 모드는 걸음마다 `goesOn()`을 묻는다(495): 나가거나 끄면 그 자리에서 멈추고 포인트를 더 쓰지 않는다. 답을 받지 못한 물음(`asking`)은 다른 창이 자리를 빼앗아도 `waitingAsks`로 돌아가 다시 묻는다.
 - Pt 기술 전부(415): `moves.json` 624개 = Pt 467개 전부 + 뒤 세대 157개. 다시 만들 때는 `.claude/tools/pk/r412/pt_moves.cjs`, 기술머신은 `tm_full.cjs`(원작 100개 + 우리 종들의 최신작 기술머신 = 297), 트레이너 팀 대조는 `teams_cmp.py`. 다른 기술을 부르는 기술은 `CALLING`, 도구를 막는 것은 `mon.embargo`·`battle.magicRoomTurns`(둘 다 `activeItem`이 본다). 검사 `games-pokemon-ptmoves`.
 - 트레이너의 도구(415): `trainer.healItems`는 원작 목록 그대로다. 배틀용 도구는 나온 첫 턴, 상태 회복약은 상태 이상일 때, 상처약은 HP가 적을 때 쓴다(`useEnemyItem`).
 - 무대 크기(414): 단추 묶음이 바뀌면 그 프레임에 `stageUI.fitNow()`로 맞춘다(`renderControlsForCurrent` 끝). 관찰자가 다음 프레임에 맞추면 한 번 넘쳤다가 줄어든다.

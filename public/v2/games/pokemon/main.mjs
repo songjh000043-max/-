@@ -109,6 +109,7 @@ import {
   isLegendSpecies,
   leadLock,
   settleRuleStages,
+  syncRivalName,
 } from './engine/story.mjs';
 import {
   assetOf, canEnterRegion, configOf, firstRegionId, hasFeature, loadMapInfo, loadRegion, loadShared, professorKo, regionById, regionIdOf, regionShortKo, textOf,
@@ -371,8 +372,9 @@ async function startGame(host, api, server) {
   if (devOn() && save.regions[db.region.id].currentFlyId) await loadMapOf(db).catch(() => {});
   const tmState = { normal: {}, dev: {} };
 
-  // The map's texts name the rival too: they are filled in with the rest of `db`.
-  loadMapOf(db).catch(() => {});
+  /** The map's texts name the rival too: they are filled in as soon as the file is there. */
+  const readMap = () => loadMapOf(db).then(() => syncRivalName(db, getRegionState())).catch(() => {});
+  readMap();
   /** The picture the place `mapId` lies on (`pages` of the map info), else the only one. */
   const mapImage = (mapId = '') => mapPageOf(db.mapInfo, mapId)?.image?.src || assetOf(db, 'map') || '';
 
@@ -648,6 +650,9 @@ async function startGame(host, api, server) {
   function goOn() {
     stale = false;
     staleModal = null;
+    // The choice took the place of what was being asked: that is asked again.
+    waitingAsks.unshift(...[asking, ...pendingPostBattleQueue.splice(0)].filter(Boolean));
+    asking = null;
     closeModal();
     showSaveStatus();
     renderCurrentView({ instant: true });
@@ -725,7 +730,7 @@ async function startGame(host, api, server) {
     for (const f of features) f.leave?.(); // what it put on the picture itself
     db = next;
     useRegion(db);
-    loadMapOf(db).catch(() => {});
+    readMap();
     createFeatures();
   }
   const featureOf = (battle) => (battle?.special ? features.find((f) => f.kind === battle.special.kind) : null) || null;
@@ -1272,6 +1277,7 @@ async function startGame(host, api, server) {
   }
 
   function processPostBattleQueue(onDone) {
+    if (asking) waitingAsks.unshift(asking); // never answered: another window took its place
     asking = null;
     if (pendingPostBattleQueue.length === 0) {
       if (getRegionState().pendingAsk && !waitingAsks.length) persist(); // the last ones had nothing left to ask: not kept for the next visit
@@ -1327,6 +1333,7 @@ async function startGame(host, api, server) {
       asking = task;
       if (!task.toKey && candidates.length > 1) {
         openModal(renderEvolutionChoice(db, current, candidates, (toKey) => {
+          asking = null;
           pendingPostBattleQueue.unshift({ ...task, toKey });
           processPostBattleQueue(onDone);
         }, () => {
@@ -2980,6 +2987,13 @@ async function startGame(host, api, server) {
       updateHeader();
       return;
     }
+    // The adventure is put aside as it is: never in the middle of a turn, whose prize would stay without the win.
+    const playing = () => next && (busy || speedRunning || settling);
+    const wait = () => {
+      toast('지금 하던 일이 끝난 뒤에 켤 수 있어요.');
+      updateHeader();
+    };
+    if (playing()) { wait(); return; }
     const rid = regionIdOf(save);
     // What is done from here on is not saved, so what was done before has to be.
     if (next && await sync.flush() === 'offline') {
@@ -2988,6 +3002,7 @@ async function startGame(host, api, server) {
       return;
     }
     if (disposed || Boolean(next) === devOn()) return;
+    if (playing()) { wait(); return; }
     resetTransientView();
     devHistory.length = 0;
     if (next) {
@@ -3757,6 +3772,7 @@ async function startGame(host, api, server) {
         devMode: devOn(),
         world: world(),
         maxTurns: Math.max(SPEED_MAX_TURNS, budget),
+        goesOn: () => !disposed && save.speedMode === true && rs === getRegionState(),
         onTurn: async (battle, res) => {
           settling = Boolean(res.outcome); // also for a battle nobody watches: the run settles it after this
           if (battle !== watched || disposed || paused) return;
