@@ -4228,7 +4228,7 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
     } else if (nextE !== -1) {
       sendNextEnemy(db, battle, nextE, events);
       if (battle.enemySide.team[nextE].hp <= 0) return checkFaintsAndOutcome(db, battle, regionState, events);
-    } else {
+    } else if (battle.playerSide.team.some(canBattle)) { // the last of both at once is a draw, and a draw is lost (as in Platinum), whoever fell first
       battle.outcome = 'win';
       battle.prizeMoney = computePrizeMoney(battle, regionState);
       if (regionState) {

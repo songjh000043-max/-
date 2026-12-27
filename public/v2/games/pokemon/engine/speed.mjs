@@ -140,6 +140,15 @@ function priceAlways(battle, active, move) {
   return move.flags?.includes('charge') && !sunny && active.heldItem !== 'power-herb' ? 0.5 : 1;
 }
 
+/** Whether `move` takes the last Pokémon that can fight down with it: the battle is lost then, also when the foe falls. */
+function endsUs(side, active, move, dealt) {
+  if (side.team.some((mon, idx) => idx !== side.activeIdx && isFighter(mon) && mon.hp > 0)) return false;
+  if (SELF_KO_MOVES.has(move.slug) || move.slug === 'final-gambit') return true;
+  if (active.ability === 'magic-guard') return false;
+  const recoil = move.recoil && active.ability !== 'rock-head' ? Math.max(1, Math.floor((dealt * move.recoil[0]) / move.recoil[1])) : 0;
+  return recoil + (active.heldItem === 'life-orb' ? Math.max(1, Math.floor(active.maxHp / 10)) : 0) >= active.hp;
+}
+
 /** Attacks that would only fail right now, whatever their power. */
 function failsNow(battle, active, enemy, move) {
   const v = battle.playerSide.volatile || {};
@@ -226,7 +235,8 @@ export function chooseSmartPlayerAction(db, battle, regionState) {
     const move = db.moves?.[slot.slug];
     const dealt = dealtBy(db, battle, side.activeIdx, slot);
     const score = dealt * (typeof move?.accuracy === 'number' ? move.accuracy / 100 : 1)
-      * priceAlways(battle, active, move || {}) * (dealt < enemy.hp ? costOfMove(battle, side, active, move, fit) : 1);
+      * priceAlways(battle, active, move || {}) * (dealt < enemy.hp ? costOfMove(battle, side, active, move, fit) : 1)
+      * (move && endsUs(side, active, move, Math.min(dealt, enemy.hp)) ? 0.01 : 1);
     if (score > 0 && (!attack || score > attack.score)) attack = { idx, score };
     if (db.moves?.[slot.slug]?.category === 'status' && (!status || slot.pp > status.pp)) status = { idx, pp: slot.pp };
   });
