@@ -296,6 +296,7 @@ export function createDungeonPuzzleFeature(ctx) {
       const key = panel.contains(document.activeElement) ? document.activeElement.dataset.pkDp : null;
       game.after = null;
       stage.replaceChildren(...DRAW[id](game).filter(Boolean));
+      stage.classList.toggle('has-board', Boolean(stage.querySelector(':scope > :is(.pk-dp-rocks, .pk-dp-view)')));
       acts.replaceChildren(...footer().filter(Boolean));
       game.after?.();
       if (key) (panel.querySelector(`[data-pk-dp="${key}"]:not(:disabled)`) || panel.querySelector('[data-pk-close]'))?.focus({ preventScroll: true });

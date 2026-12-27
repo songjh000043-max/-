@@ -111,13 +111,6 @@ export function expForLevel(growthRate, level, rules) {
   return lvl * lvl * lvl;
 }
 
-export function expToNextLevel(mon, species, rules) {
-  if (!mon || mon.level >= 100) return 0;
-  const growthRate = species?.growthRate || 'medium';
-  const nextExp = expForLevel(growthRate, mon.level + 1, rules);
-  return Math.max(0, nextExp - (mon.exp ?? 0));
-}
-
 /** Percent (0–100) of the way from `level` to the next level for a given total EXP. */
 export function expPctAt(growthRate, level, exp, rules) {
   const lv = clamp(Math.floor(level || 1), 1, 100);

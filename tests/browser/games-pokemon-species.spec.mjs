@@ -215,6 +215,19 @@ test('메타몽을 맡기면 무성별도 알을 낳고, 메타몽끼리와 알�
   expect(rs.daycare.egg?.speciesKey).toBe('81');
 });
 
+test('알의 볼: 같은 종끼리면 부모 둘 중 하나, 아니면 종을 정하는 쪽의 것이고, 마스터볼은 물려주지 않는다', () => {
+  const eggBall = (a, b, roll) => {
+    const mons = [[a, 'm'], [b, 'f']].map(([[key, ball], gender]) => ({ mon: { ...createMon(db, key, 30, { gender }), ball } }));
+    const rs = { party: [], daycare: { slots: mons, egg: null, stepCounter: 0 } };
+    let first = true;
+    tickDaycareProgress(db, rs, null, 4, { rng: () => { if (first) { first = false; return 0; } return roll; } });
+    return rs.daycare.egg.ball;
+  };
+  expect([0, 0.9].map((roll) => eggBall(['25', 'dusk-ball'], ['25', 'net-ball'], roll))).toEqual(['dusk-ball', 'net-ball']);
+  expect([0, 0.9].map((roll) => eggBall(['25', 'master-ball'], ['25', 'net-ball'], roll))).toEqual([undefined, 'net-ball']);
+  expect([0, 0.9].map((roll) => eggBall(['25', 'dusk-ball'], ['26', 'net-ball'], roll))).toEqual(['net-ball', 'net-ball']);
+});
+
 test('시작의방은 새 종을 세지 않아 이미 열린 저장이 그대로 열려 있다', () => {
   const later = new Set(db.pokedex.arceusExempt);
   expect(new Set(ADDED.map((n) => byName[n].key))).toEqual(later);

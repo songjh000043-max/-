@@ -165,7 +165,7 @@ ${X} .pk-shopx-go > .pk-pt-btn { min-width: 72px; }
 /* The search of a department store takes no row of its own: it stands right of the floor tabs, on a phone left of the money (the box is pulled up
    beside it). It stays in sight, and the list and the window below keep their size however much is found. */
 ${X} .pk-fac-content:has(> .pk-fx-find) { flex-flow: row wrap; align-items: center; }
-${X} .pk-fac-content:has(> .pk-fx-find) > :not(.pk-fac-floors, .pk-fx-find) { flex: 0 0 100%; }
+${X} .pk-fac-content > .pk-fx-find.pk-fx-find ~ * { flex: 0 0 100%; }
 ${X} .pk-fac-content > .pk-fac-floors { flex: none; }
 ${X} .pk-fx-find { position: sticky; top: -8px; z-index: 2; flex: 1 1 180px; min-width: 0; margin: -4px 0; padding: 4px 0; background: #414152; }
 ${X} .pk-fx-find > .pk-input { width: 100%; }

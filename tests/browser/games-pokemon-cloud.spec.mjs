@@ -563,6 +563,39 @@ test('화면: 두 창에서 하면 어디서 할지 고르고, 나머지 창은 
   expect(errors.flat()).toEqual([]);
 });
 
+test('화면: 새 기술을 묻는 중에 어느 모험으로 할지 고르게 되어도, 고른 뒤에 다시 묻는다', async ({ page }) => {
+  const errors = await site(page);
+  await login(page);
+  await play(page, 'ch02_oreburgh_gym', 14);
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    const [mon] = save.regions.sinnoh.party;
+    mon.moves = ['tackle', 'growl', 'bide', 'defense-curl'].map((slug) => ({ slug, pp: 10, maxPp: 10 }));
+    save.regions.sinnoh.pendingAsk = [{ kind: 'move', uid: mon.uid, moveSlug: 'taunt' }];
+    const { packSave } = await import('/v2/games/pokemon/engine/cloud.mjs');
+    window.other = await packSave(save, { id: 'phone', device: 'phone', tab: 'phone', no: 1, open: false });
+    await window.__pkDebug.sendNow();
+    await window.game.unmount();
+    window.game = null;
+    const cloud = window.__pkServer('dc-game:pokemon:v2:account:me');
+    await cloud.save(window.other, (await cloud.load()).rev);
+  });
+  await login(page);
+  const move = page.locator('[data-pk-modal="move-learn"]');
+  await expect(move).toContainText('도발');
+  // Another device saves while the question is open, and this window hears of it.
+  await page.evaluate(async () => {
+    const cloud = window.__pkServer('dc-game:pokemon:v2:account:me');
+    await cloud.save(window.other, (await cloud.load()).rev);
+    window.__pkDebug.saveNow();
+  });
+  const ask = page.locator('[data-pk-modal="save-choice"]');
+  await expect(ask).toBeVisible({ timeout: 20000 });
+  await choose(ask, 'here');
+  await expect(move).toContainText('도발');
+  expect(errors).toEqual([]);
+});
+
 test('화면: 기기에 있던 모험은 서버로 옮겨 간 뒤에만 기기에서 지워진다', async ({ page }) => {
   const errors = await site(page);
   const leave = (key, stage, level, note) => page.evaluate(async ([k, s, l, n]) => window.leave(k, await window.adventure(s, l), n), [key, stage, level, note]);

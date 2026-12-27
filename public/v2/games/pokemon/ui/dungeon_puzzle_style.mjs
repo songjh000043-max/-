@@ -98,8 +98,8 @@ export const PUZZLE_CSS = String.raw`
 @container pk-modal (min-width: 560px) {
   /* The boards to walk on are high: what is pressed stands beside them, on the screen together with them. */
   .game-host[data-game="pokemon"] .pk-dp-stage > :is(.pk-dp-rocks, .pk-dp-view) { grid-column: 1; grid-row: 1 / span 4; max-width: none; }
-  .game-host[data-game="pokemon"] .pk-dp-stage:has(> :is(.pk-dp-rocks, .pk-dp-view)) { grid-template-columns: auto minmax(152px, 1fr); grid-template-rows: auto auto auto 1fr; align-items: start; }
-  .game-host[data-game="pokemon"] .pk-dp-stage:has(> :is(.pk-dp-rocks, .pk-dp-view)) > :not(.pk-dp-rocks, .pk-dp-view) { grid-column: 2; }
+  .game-host[data-game="pokemon"] .pk-dp-stage.has-board { grid-template-columns: auto minmax(152px, 1fr); grid-template-rows: auto auto auto 1fr; align-items: start; }
+  .game-host[data-game="pokemon"] .pk-dp-stage.has-board > :not(.pk-dp-rocks, .pk-dp-view) { grid-column: 2; }
   /* Every floor whole: 178px beside it are the buttons and the edges, 201px over and under it the title, the line said and the last row. */
   .game-host[data-game="pokemon"] .pk-dp-stack:has(.pk-dp-view) { gap: 8px; }
   @supports (width: round(down, 1px, 1px)) {

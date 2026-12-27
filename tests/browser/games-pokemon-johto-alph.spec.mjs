@@ -63,6 +63,25 @@ function solveByHand(board) {
   }
 }
 
+/** `make` with every roll of `Math.random` at `value`. */
+function rolled(value, make) {
+  const real = Math.random;
+  Math.random = () => value;
+  try { return make(); } finally { Math.random = real; }
+}
+test('빛나는부적: 안농과 바위에서 나온 포켓몬도 세 배 잘 빛난다', () => {
+  const at = (bag) => { const rs = saveAt(RUINS); rs.bag = bag; rs.hms = db.rules.hms.map((h) => h.id); rs.alphRuins = { ...alphOf(rs), solved: cfg.rooms.map((r) => r.id) }; return rs; };
+  const stage = db.story.stages.find((s) => s.id === RUINS) || db.world.towns?.find((t) => t.id === RUINS);
+  const makes = {
+    unown: (rs) => meetUnown(db, cfg, rs, { rng: () => 0 }).wildMon,
+    rock: (rs) => smashRock(db, cfg, rs, stage, () => 0).mon,
+  };
+  for (const [kind, make] of Object.entries(makes)) {
+    const shiny = (bag, n) => rolled(n / 4096, () => make(at(bag))).shiny;
+    expect([shiny({}, 0.9), shiny({}, 1), shiny({ 'shiny-charm': 1 }, 2.9), shiny({ 'shiny-charm': 1 }, 3)], kind).toEqual([true, false, true, false]);
+  }
+});
+
 /* ------------------------------------------------------------------ tablet */
 
 test('석판: 16조각이 6×6판에 한 번씩, 넷은 제자리에 붙고, 어떤 판도 손으로 풀린다', () => {

@@ -117,6 +117,19 @@ const shot = async (page, name) => {
   if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/${name}.png` });
 };
 
+test('타운맵의 글에는 라이벌의 이름이 들어간다: 지도를 처음에 받지 못했어도', async ({ page }) => {
+  let refused = 0;
+  await page.route('**/sinnoh_map_info.json*', (route) => (refused < 2 ? (refused += 1, route.abort()) : route.continue()));
+  await open(page, { stageId: 'ch02_route_203' });
+  expect(refused).toBeGreaterThan(0);
+  await page.unroute('**/sinnoh_map_info.json*');
+  await page.evaluate(() => window.__pkDebug.openMenu('map'));
+  await expect(page.locator('[data-pk-modal="town-map"] .pk-tmap-info-in').first()).not.toContainText('펼치고');
+  const texts = await page.evaluate(() => JSON.stringify(window.__pkDebug.getDb().mapInfo));
+  expect(texts).toContain('의 집');
+  expect(texts).not.toContain('{rival}');
+});
+
 test('무대의 타운맵: 아직 안 가 본 마을은 회색이고, 가 보면 색이 돌아온다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, { stageId: 'ch02_route_203' });

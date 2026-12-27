@@ -324,7 +324,7 @@ export function createBugContestFeature(ctx) {
       ]);
     });
     const stuck = ctx.devOn() ? mon.moves.every((m) => !(m.pp > 0)) : !usableMoves(db, battle, 'player').length;
-    return el('div', { className: 'pk-subctrl pk-pt' }, [
+    return el('div', { className: `pk-subctrl pk-pt ${stuck ? '' : 'has-moves'}` }, [
       stuck ? ptButton('발버둥 · 쓸 수 있는 기술이 없어요', { tone: 'warn', disabled: busy, onClick: () => { moves = false; act({ type: 'move', moveIdx: 0 }); } }) : el('div', { className: 'pk-ctrl-grid-2 pk-moves-grid' }, list),
       ptButton('돌아간다', { disabled: busy, dataset: { pkContest: 'back' }, onClick: () => { moves = false; ctx.renderControls('battle'); } }),
     ]);
