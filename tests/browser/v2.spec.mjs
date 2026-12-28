@@ -2229,6 +2229,17 @@ test('튜토리얼 모의고사: copied from the practice 공유 드라이브, i
 });
 test('불러오는 동안 학습: the deck picked in 설정 is studied from this device while the newest save loads, then merged into it (2026-12-20)',async({page})=>{
  await page.setViewportSize({width:1280,height:800});await open(page);
+test('튜토리얼: light and dark can be changed at any step, going back keeps it, and it stays after the tour (2026-12-28)',async({page})=>{
+ await page.emulateMedia({colorScheme:'dark'});await open(page);const html=page.locator('html'),is=t=>expect(html).toHaveAttribute('data-theme',t),b=page.locator('.tour-theme:visible'),tip=page.locator('#tour .tour-tip h3');
+ await is('dark');await page.locator('#guide').click();await expect(page.locator('#tour .tour-card.intro')).toBeVisible();await is('dark'); // nothing chosen: the tour looks like the system
+ await b.click();await is('light');await page.keyboard.press('Enter');await expect(page.locator('#tour .tour-card.keys')).toBeVisible();await is('light'); // Enter still goes on
+ await b.click();await is('dark');await page.keyboard.press('KeyW');await expect(tip).toHaveText('첫 카드예요');await page.keyboard.press('KeyW');await expect(tip).toHaveText('정답이 나왔어요!');
+ await b.click();await is('light');await page.keyboard.press('Backspace');await expect(tip).toHaveText('첫 카드예요');await page.waitForTimeout(300);await is('light'); // ‹ 이전 puts the card back, not the colours
+ expect(await page.evaluate(()=>window.__dcTourGo('새 덱'))).toBe(true);await expect(tip).toHaveText('새 덱');await page.waitForTimeout(300);await page.locator('#newDeck').click();await expect(tip).toHaveText('AI로 만들기');await page.waitForTimeout(300);await page.locator('.deck-menu [data-action="deck-attach"]').click();
+ const inside=page.locator('#modal .tour-inline');await expect(inside.locator('h3')).toHaveText('① 형식을 복사해요');await inside.locator('.tour-theme').click();await is('dark');await inside.locator('.tour-theme').click();await is('light'); // in a window as well
+ await inside.locator('.tour-skip').click();await inside.locator('[data-tour="skip-yes"]').click();await expect(page.locator('#tour')).toHaveCount(0);await is('light');
+ await expect.poll(async()=>(await savedState(page))?.settings?.theme).toBe('light');await page.reload();await expect(page.locator('.home-heading h1')).toBeVisible();await is('light');
+});
  const deck=(id,name)=>({id,name,folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false}}),card=(id,deckId,q)=>({id,deckId,type:'text',front:q,back:'답 '+q,frontMedia:[],backMedia:[]});
  const local={schema:2,folders:[],decks:[deck('bd','기다림 덱'),deck('other','다른 덱')],cards:[card('b1','bd','하나'),card('b2','bd','둘'),card('b3','bd','셋'),card('o1','other','기타')],ratings:{},events:[],trash:[],media:{},settings:{layout:'list'}};
  await navTo(page,'settings');await expect(page.locator('#bootDeckPick')).toBeVisible();

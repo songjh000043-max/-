@@ -3391,6 +3391,13 @@ html[data-theme=dark] #tour .tour-glass{background:rgba(10,10,12,.5)}
 #tour .tour-more{list-style:none;margin:0 0 22px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:left}
 #tour .tour-more li{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--surface);display:grid;gap:2px}
 #tour .tour-more b{font-size:13.5px}#tour .tour-more span{font-size:12px;color:var(--muted);line-height:1.45;word-break:keep-all}
+/* light ↔ dark inside the tour: the sun or the moon it turns to */
+.tour-theme{flex:none;display:inline-grid;place-items:center;width:30px;height:30px;min-height:0;margin:-4px 0 -4px auto;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);box-shadow:none;cursor:pointer}
+.tour-theme:hover{background:var(--sub);color:var(--ink)}.tour-theme svg{width:17px;height:17px}
+html:not([data-theme=dark]) .tour-theme .to-light,html[data-theme=dark] .tour-theme .to-dark{display:none}
+#tour .tour-theme+.tour-skip,.tour-inline .tour-theme+.tour-skip{margin-left:0}
+#tour .pill .tour-theme{margin:0}
+#tour .tour-card{position:relative}#tour .tour-card>.tour-theme{position:absolute;top:14px;right:14px;width:38px;height:38px;margin:0}#tour .tour-card>.tour-theme svg{width:20px;height:20px}
 html.tour-on #toast{z-index:2999}
 @media (max-width:600px){#tour .tour-card{padding:24px 18px 18px;border-radius:22px}#tour .tour-more{grid-template-columns:1fr}#tour .tour-actions{flex-direction:column-reverse}#tour .tour-actions button{width:100%}#tour .tour-text{font-size:14px}}
 @media (prefers-reduced-motion:reduce){#tour *,#tour .tour-hole{animation:none!important;transition:none!important}}

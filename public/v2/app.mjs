@@ -1397,7 +1397,7 @@ ctx.openFolder=id=>openFolder(id);cancelDrag=bindDrag(new Proxy(ctx,{get(t,k){re
 // Taking in a newer copy without changing screens: fine while studying or right after a tap; not while something is being written or dragged.
 // 둘러보기 (? button, and once on a device's first open): a practice library in memory; see tutorial.mjs
 setGameHooks({toast:m=>toast(m),user:()=>{const u=ctx.sharedDrive;return{email:String(u?.email||''),isAdmin:!!u?.isAdmin}},cloud:game=>ctx.sandbox?null:ctx.gameCloud?.(game)||null});if(!['f-flash.web.app','f-flash.firebaseapp.com','daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com'].includes(location.hostname)){window.__dcSetGames=l=>{_setGames(l);nav();draw()};window.__dcSetGameCloud=c=>{_setGameCloud(c);if(ctx.route==='game'||ctx.gameSplit?.shown)draw()};window.__dcSetGameUser=u=>{_setGameUser(u);if(ctx.route==='game'||ctx.gameSplit?.shown)draw()}}loadGames().then(()=>{nav();if(ctx.route==='settings'||ctx.route==='study'&&gameMode())draw()});
-const tour=initTour(ctx,{route,draw,toast,hideToast,fail,guide,applyTheme,loadShared:()=>loadShared(),
+const tour=initTour(ctx,{route,draw,toast,hideToast,fail,guide,applyTheme,setTheme,loadShared:()=>loadShared(),
  async prepare(){if(ctx.locked||dialog.open)return false;if(ctx.route==='study')await pauseStudy(ctx);if(!await leaveWorkshop()||ctx.locked)return false;return true},
  async settle(){await settleSaves();await writeQueue.catch(()=>{})},
  startDeckStudy:(id,mode)=>startDeckStudy(ctx,id,mode),studyAction:d=>studyAction(ctx,d)});

@@ -172,6 +172,8 @@ let T=null,bypass=false,pressing=false;
 const allowOf=st=>{const a=typeof st?.allow==='function'?st.allow():st?.allow;return a||[]};
 // only: the one thing this step lets you click (a selector, or a test on the clicked element) — everything else is held back
 const onlyOk=(st,t)=>{const o=typeof st?.only==='function'&&st.only.length===0?st.only():st?.only;if(!o)return true;if(typeof o==='function')return !!o(t);return !!t.closest?.(o)};
+// light ↔ dark at any moment of the tour (2026-12-28 '튜토리얼 중간에도 다크라이트는 언제든지 바꿀 수 있게'): in every bubble and on every full page; what was chosen stays after the tour
+const THEME='<button type="button" class="tour-theme" data-tour="theme" aria-label="라이트 · 다크 바꾸기" title="라이트 · 다크 바꾸기"><svg class="to-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3A9 9 0 1 0 21 12C12 19 5 12 12 3Z"/></svg><svg class="to-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button>';
 function press(el){if(!el)return;bypass=true;try{el.click()}finally{bypass=false}} // the tour's own clicks pass the step filter
 export function initTour(ctx,api){
  let starting=false,autoTried=false;
@@ -183,7 +185,7 @@ export function initTour(ctx,api){
    ctx.sandbox={state:ctx.state,route:ctx.route,folderId:ctx.folderId,drive:ctx.drive,sharedDrive:ctx.sharedDrive,drafts:ctx.drafts,origStar:bindings(ctx.state.settings).star||'KeyD'};
    ctx.sharedDrive={isAdmin:false,practice:true};ctx.drafts=structuredClone(ctx.drafts??[]); // nothing in the tour can reach the real 공유 드라이브 or the real 임시 저장
    ctx.session=null;ctx.suspendedStudy=null;ctx.selectMode=false;ctx.selected?.clear?.();ctx.studyOpen=null;ctx.moreOpen=null;ctx.folderId=null;ctx.drive='mine';ctx.studyOptsOpen=false;
-   ctx.state=buildTourState(ctx.sandbox.state);document.documentElement.classList.add('tour-on');
+   ctx.state=buildTourState(ctx.sandbox.state);ctx.sandbox.theme=ctx.state.settings.theme;document.documentElement.classList.add('tour-on');
    T={i:-1,dir:1,list:steps(ctx,api),auto,timers:[],missing:0,cur:{},mem:{},saved:[]};buildDom();api.route('home');go(0)
   }finally{starting=false}
  };
@@ -200,7 +202,7 @@ export function initTour(ctx,api){
   ctx.folderId=sb.route==='home'&&(sb.folderId===null||ctx.state.folders.some(f=>f.id===sb.folderId))?sb.folderId:null;ctx.drive=sb.drive||'mine';
   // a brand-new library (no deck or card of its own yet): the 모의고사 copied in the tour is kept for real (user 2026-12-20 — not for accounts already in use)
   let kept=false;try{kept=await keepMock(practice)}catch(e){console.warn(e)}
-  api.applyTheme?.();api.route('home');api.loadShared?.();
+  {const t=practice?.settings?.theme;if(t&&t!==sb.theme&&t!==ctx.state.settings.theme)api.setTheme?.(t)?.catch?.(()=>{});else api.applyTheme?.()}api.route('home');api.loadShared?.();
   if(!silent||kept)api.toast?.(kept?'‘'+SHARED_NAME+'’를 내 드라이브에 넣어 두었어요. 튜토리얼은 ? 버튼으로 언제든 다시 할 수 있어요.':'튜토리얼은 오른쪽 위 ? 버튼으로 언제든 다시 할 수 있어요.')
  };
  async function keepMock(practice){
@@ -223,7 +225,7 @@ export function initTour(ctx,api){
   T.raf=requestAnimationFrame(place);T.poll=setInterval(check,140);T.mv={}
  }
  function onTourClick(e){const b=e.target.closest('[data-tour]');if(!b||!T)return;e.preventDefault();e.stopPropagation();const k=b.dataset.tour;
-   if(k==='next'||k==='start')advance();else if(k==='back')back();else if(k==='skip')askSkip();else if(k==='skip-yes'||k==='finish')end({done:true});else if(k==='close')end({silent:true}).then(()=>document.querySelector('#guide')?.focus({preventScroll:true}));else if(k==='skip-no')render();else if(k==='guide'){end({done:false,silent:true}).then(()=>{document.querySelector('#guide')?.focus({preventScroll:true});api.guide?.()})}else if(k==='practice-skip')go(T.list.findIndex(s=>s.id==='final'))}
+   if(k==='theme'){if(e.detail){b.blur();T.dom.querySelector('.tour-glass [data-tour="start"],.tour-glass [data-tour="finish"]')?.focus({preventScroll:true})} /* Enter and Space go on being the tour's */api.setTheme?.(document.documentElement.dataset.theme==='dark'?'light':'dark')?.catch?.(()=>{})}else if(k==='next'||k==='start')advance();else if(k==='back')back();else if(k==='skip')askSkip();else if(k==='skip-yes'||k==='finish')end({done:true});else if(k==='close')end({silent:true}).then(()=>document.querySelector('#guide')?.focus({preventScroll:true}));else if(k==='skip-no')render();else if(k==='guide'){end({done:false,silent:true}).then(()=>{document.querySelector('#guide')?.focus({preventScroll:true});api.guide?.()})}else if(k==='practice-skip')go(T.list.findIndex(s=>s.id==='final'))}
  // while a full-window step is up, the page behind it takes no keys and no Tab
  function hold(on){for(const x of T.held||[])x.inert=false;T.held=on?[...document.body.children].filter(x=>x!==T.dom&&!x.inert&&!x.matches('script,style,dialog,#toast,.float-tip')):[];for(const x of T.held)x.inert=true}
  function go(i){
@@ -250,7 +252,7 @@ export function initTour(ctx,api){
   if(j<0)return -1;const a=screenOf(cur),b=screenOf(T.list[j]);return a===b||b==='g-keys'&&a==='study'||b==='g-intro'&&a==='g-keys'?j:-1}
  // ‹ 이전 also puts the practice cards back as they were when that step began (an answer un-seen, a rating un-done, a switch back off)
  async function back(){const j=prevIndex();if(j<0||!T.ready)return;const sv=T.saved[j],me=T;T.ready=false;
-  if(sv){try{await api.settle()}catch{}if(T!==me)return;ctx.state=structuredClone(sv.state);ctx.session=sv.session?structuredClone(sv.session):null;ctx.studyOptsOpen=sv.opts;ctx.studyOpen=null;ctx.stepKey=null;ctx.moreOpen=null;ctx.selectMode=false;ctx.selected?.clear?.();
+  if(sv){try{await api.settle()}catch{}if(T!==me)return;const theme=ctx.state.settings.theme;ctx.state=structuredClone(sv.state);ctx.state.settings.theme=theme;ctx.session=sv.session?structuredClone(sv.session):null;ctx.studyOptsOpen=sv.opts;ctx.studyOpen=null;ctx.stepKey=null;ctx.moreOpen=null;ctx.selectMode=false;ctx.selected?.clear?.();
    document.querySelector('.deck-inline-input')?.blur();if(sv.route!==ctx.route||sv.drive!==ctx.drive){ctx.drive=sv.drive;api.route(sv.route)}else api.draw()}
   T.dir=-1;go(j)}
  function check(){
@@ -266,15 +268,15 @@ export function initTour(ctx,api){
  function render(){
   if(!T)return;const st=T.list[T.i],tip=T.dom.querySelector('.tour-tip'),glass=T.dom.querySelector('.tour-glass');
   T.dom.classList.toggle('free',!!st.free);T.dom.classList.toggle('as-tip',!!st.tip);
-  if(st.glass){hold(true);T.dom.classList.add('glassy');glass.hidden=false;tip.hidden=true;glass.innerHTML=glassHTML(st.glass);if(st.glass==='final'&&motion())confetti(glass);if(motion())glass.querySelector('.tour-card')?.animate([{opacity:0,transform:'translateY(10px) scale(.985)'},{opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'});requestAnimationFrame(()=>glass.querySelector('[data-tour="start"],[data-tour="finish"]')?.focus({preventScroll:true}));return}
+  if(st.glass){hold(true);T.dom.classList.add('glassy');glass.hidden=false;tip.hidden=true;glass.innerHTML=glassHTML(st.glass);glass.querySelector('.tour-card')?.insertAdjacentHTML('beforeend',THEME);if(st.glass==='final'&&motion())confetti(glass);if(motion())glass.querySelector('.tour-card')?.animate([{opacity:0,transform:'translateY(10px) scale(.985)'},{opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'});requestAnimationFrame(()=>glass.querySelector('[data-tour="start"],[data-tour="finish"]')?.focus({preventScroll:true}));return}
   T.dom.classList.remove('glassy');glass.hidden=true;glass.innerHTML='';tip.hidden=false;tip.classList.remove('done');
   clearDialogBox();T.dom.classList.toggle('in-dialog',!!st.inDialog);if(st.inDialog){dialogBox(st);return}
   T.dom.querySelector('.tour-mini').innerHTML=miniKb(allowOf(st));T.dom.querySelector('.tour-mini')._ak=allowOf(st).join();
   const act=counted(st),n=act.indexOf(st)+1,text=typeof st.text==='function'?st.text():st.text,title=typeof st.title==='function'?st.title():st.title;
   tip.classList.toggle('pill',!!st.tip);
-  if(st.tip){tip.innerHTML='<span class="tour-chap">'+esc(st.chap||'')+'</span><b class="pill-title">'+esc(title||'')+'</b><span class="pill-text">'+fill(ctx,String(text||''))+'</span><button type="button" class="tour-skip" data-tour="practice-skip">끝내기</button>';if(motion())tip.animate([{opacity:0,transform:tip.style.transform+' translateY(-8px)'},{opacity:1,transform:tip.style.transform}],{duration:300,easing:'ease-out'});return} // the practice: one slim line at the top, out of the card's way
+  if(st.tip){tip.innerHTML='<span class="tour-chap">'+esc(st.chap||'')+'</span><b class="pill-title">'+esc(title||'')+'</b><span class="pill-text">'+fill(ctx,String(text||''))+'</span>'+THEME+'<button type="button" class="tour-skip" data-tour="practice-skip">끝내기</button>';if(motion())tip.animate([{opacity:0,transform:tip.style.transform+' translateY(-8px)'},{opacity:1,transform:tip.style.transform}],{duration:300,easing:'ease-out'});return} // the practice: one slim line at the top, out of the card's way
   const was=!tip.hidden&&!!tip.querySelector('h3')&&!tip.classList.contains('pill'),h0=was?tip.offsetHeight:0;
-  tip.innerHTML='<div class="tour-head"><span class="tour-chap">'+esc(st.chap||'')+'</span><span class="tour-count">'+n+' / '+act.length+'</span><button type="button" class="tour-skip" data-tour="skip">튜토리얼 건너뛰기</button></div><h3>'+esc(title||'')+'</h3><p class="tour-text">'+fill(ctx,String(text||'').replace('{K}',esc(keyOf(ctx,'star'))))+'</p>'
+  tip.innerHTML='<div class="tour-head"><span class="tour-chap">'+esc(st.chap||'')+'</span><span class="tour-count">'+n+' / '+act.length+'</span>'+THEME+'<button type="button" class="tour-skip" data-tour="skip">튜토리얼 건너뛰기</button></div><h3>'+esc(title||'')+'</h3><p class="tour-text">'+fill(ctx,String(text||'').replace('{K}',esc(keyOf(ctx,'star'))))+'</p>'
    +footHTML(st)
    +'<div class="tour-progress" aria-hidden="true"><i style="width:'+Math.round(n/act.length*100)+'%"></i></div>';
   if(!motion())return;
@@ -291,7 +293,7 @@ export function initTour(ctx,api){
  // the callout sits right under the part it talks about (not pinned over the window), with an arrow up to it
  function dialogBox(st){const body=document.querySelector('#modalBody');if(!body)return;const act=counted(st),n=act.indexOf(st)+1,text=typeof st.text==='function'?st.text():st.text;
   const fs=st.focus?[...document.querySelectorAll(st.focus)]:[],f=fs[fs.length-1]||null,f0=fs[0]||null,box=document.createElement(f?.tagName==='LI'?'li':'div');box.className='tour-inline';box.setAttribute('role','note');
-  box.innerHTML='<div class="tour-head"><span class="tour-chap">'+esc(st.chap||'')+'</span><span class="tour-count">'+n+' / '+act.length+'</span><button type="button" class="tour-skip" data-tour="skip">튜토리얼 건너뛰기</button></div><h3>'+esc(st.title||'')+'</h3><p class="tour-text">'+fill(ctx,String(text||''))+'</p>'+footHTML(st);
+  box.innerHTML='<div class="tour-head"><span class="tour-chap">'+esc(st.chap||'')+'</span><span class="tour-count">'+n+' / '+act.length+'</span>'+THEME+'<button type="button" class="tour-skip" data-tour="skip">튜토리얼 건너뛰기</button></div><h3>'+esc(st.title||'')+'</h3><p class="tour-text">'+fill(ctx,String(text||''))+'</p>'+footHTML(st);
   box.addEventListener('click',onTourClick);if(f&&!f.closest('.modal-heading'))f.after(box);else{box.classList.add('top');body.prepend(box)}
   if(f){fs.forEach(x=>x.classList.add('tour-focus'));let sc=f.parentElement;while(sc&&sc!==document.body&&!(/(auto|scroll)/.test(getComputedStyle(sc).overflowY)&&sc.scrollHeight>sc.clientHeight))sc=sc.parentElement;if(sc===document.body)sc=null;const head=sc?.querySelector('.modal-heading')?.offsetHeight||0;
    requestAnimationFrame(()=>{if(!sc)return;const r=sc.getBoundingClientRect(),a=f0.getBoundingClientRect(),b=box.getBoundingClientRect(),room=r.height-head-24,top=a.top-r.top-head-14;
@@ -404,7 +406,7 @@ export function initTour(ctx,api){
  // clicks on study buttons that are not this step's lesson are held back the same way
  const logical=el=>{const a=el.dataset?.action;if(['study-submit','study-retry-card','cloze-all','study-reveal'].includes(a))return 'reveal';if(a==='cloze-one'||el.classList.contains('blank'))return 'blank';if(a==='study-rate')return el.dataset.rating==='known'?'known':'missed';if(a==='study-next'||a==='study-skip')return 'next';if(a==='study-prev')return 'previous';if(a==='star')return 'star';if(a==='study-choice')return 'choice';if(a==='bind-shortcut')return 'bind';if(a==='study-opts')return 'opts';if(a==='study-exit')return 'exit';if(a==='study-jump-open'||a==='study-jump-close'||a==='study-jump'||a==='study-strip')return 'jump';if(a==='direct-create'||a==='edit-deck'||a==='open-deck')return 'direct';if(a&&(a.startsWith('study-')||a.startsWith('cloze-')))return 'card';return null};
  document.addEventListener('click',e=>{
-  if(!T||bypass)return;const st=T.list[T.i];if(!st||st.glass||st.free||e.target.closest?.('#tour'))return;if(!T.ready){e.preventDefault();e.stopImmediatePropagation();return}const allow=allowOf(st);
+  if(!T||bypass)return;const st=T.list[T.i];if(!st||st.glass||st.free||e.target.closest?.('#tour,.tour-inline'))return;if(!T.ready){e.preventDefault();e.stopImmediatePropagation();return}const allow=allowOf(st);
   if(!onlyOk(st,e.target)&&!(e.target.closest?.('#modal')&&!st.inDialog)){e.preventDefault();e.stopImmediatePropagation();const el=e.target.closest?.('[data-action],.blank');if(st.inDialog)nudgeBox();else nudge(el?logical(el):e.target.closest?.('.question.flash-tap')?'reveal':null);return} // only the thing the step points at
   if(st.clicked&&e.target.closest?.(st.clicked))T.clicked=true;
   if(allow.includes('any'))return;
