@@ -452,6 +452,13 @@ test('choice photos: kept by media cleanup, aligned on quick edit, imported from
  assert.equal(d.studySettings.gradingMode,'individual');assert.equal(d.studySettings.shuffleChoices,false);
 });
 
+test('shared drive: an upload tells how much is up, lot by lot, and the list is published only after all of it (2026-12-28)',async()=>{
+ const {makeShared,adminHash}=await import('../public/v2/shared.mjs'),mine=M.empty(),f=M.createDeck(mine,'사진 덱');for(let i=0;i<4;i++){const img='data:image/png;base64,'+String.fromCharCode(65+i).repeat(1300000),k=await M.hash(img);mine.media[k]={data:img};mine.cards.push({id:'p'+i,deckId:f.id,type:'basic',front:'Q'+i,back:'A',frontMedia:[k],backMedia:[]})}
+ const {docs,api}=fake(),drive=makeShared(api,{},{email:'admin@example.com',emailVerified:true},{admin:adminHash('admin@example.com')}),base=await drive.read(),next=structuredClone(base.state);M.publishToShared(next,mine,[{kind:'deck',id:f.id}]);
+ const seen=[];await drive.write(next,base,{onProgress:p=>seen.push(p)});const up=seen.filter(p=>p.bytes);assert.equal(up[0].done,0);assert.ok(up.length>=4,'more than one lot');assert.ok(up.every((p,i)=>!i||p.done>up[i-1].done&&p.total===up[0].total));assert.equal(up.at(-1).done,up[0].total);assert.ok(seen.at(-1).finish);
+ const back=await drive.read();assert.equal(back.revision,1);assert.equal(Object.keys(back.state.media).length,4);assert.equal(back.state.cards.length,4);
+ // one lot that fails: nothing is published
+ const s2=structuredClone(back.state);s2.cards[0].front='바뀜';const run=api.runTransaction;let n=0;api.runTransaction=(...a)=>{n++;return Promise.reject(Error('끊김'))};await assert.rejects(()=>drive.write(s2,back),/끊김/);api.runTransaction=run;assert.equal((await drive.read()).revision,1);assert.ok(n>0)});
 test('shared drive: admin publishes, everyone mirrors read-only, personal study data survives refresh, copy is independent',async()=>{
  const {makeShared}=await import('../public/v2/shared.mjs');
  // admin's own library
