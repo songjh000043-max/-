@@ -642,7 +642,7 @@ export function renderDevPanel(db, regionState, {
           title: canSkipBattle ? '지금 배틀을 바로 이겨요' : '지금은 건너뛸 배틀이 없어요',
           onClick: () => onSkipBattle?.(),
         }),
-        ptButton('기술머신 ×999', { dataset: { pkDev: 'open-tms' }, onClick: () => onOpenTMs?.() }),
+        ptButton('기술머신 모두', { dataset: { pkDev: 'open-tms' }, onClick: () => onOpenTMs?.() }),
       ]),
     ]));
 

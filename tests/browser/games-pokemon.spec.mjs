@@ -1235,15 +1235,17 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await expect.poll(async () => (await region()).party.map(({ key }) => key)).toContain('445');
   await expect.poll(async () => (await region()).boxes.flat().filter(Boolean).map(({ key }) => key)).toContain('445');
 
-  await panel.getByRole('button', { name: '기술머신 ×999' }).click();
+  await panel.getByRole('button', { name: '기술머신 모두' }).click();
   await page.getByLabel('기술머신 검색').fill('splash');
   const tm = page.locator('[data-pk-tm="splash"]');
-  await expect(tm).toContainText('×999');
+  await expect(tm).toBeVisible();
   await tm.click();
   await page.locator('[data-pk-bag-act="teach"]').click();
   await page.locator('.pk-target-card').filter({ hasText: '한카리아스' }).click();
   await page.locator('[data-pk-modal="move-learn"] .is-pick').first().click();
-  await expect(tm).toContainText('×999');
+  // A machine is not used up, so its row shows no count and stays.
+  await expect(tm).toBeVisible();
+  await expect(tm).not.toContainText('×');
   expect((await region()).party.find(({ key }) => key === '445').moves.map(({ slug }) => slug)).toContain('splash');
   await close.click();
 
@@ -3131,6 +3133,7 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
   await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
   await page.locator('.pk-controls-slot button', { hasText: '가방' }).click();
   await page.locator('.pk-controls-slot button', { hasText: '마스터볼' }).click();
+  await page.locator('[data-pk-bag-use="master-ball"]').click();
   await expect.poll(async () => (await region()).pokedexCaught).toContain('480');
   await expect.poll(async () => (await region()).stageProgress.wildBossDone).toBe(true);
   await clearLines();
