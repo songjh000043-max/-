@@ -2294,13 +2294,14 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   /* With the developer switches the name of the place still gets the room of the longest one. */
   .game-host[data-game="pokemon"] .is-lower .pk-header.has-dev { column-gap: 4px; }
   .game-host[data-game="pokemon"] .is-lower .pk-header.has-dev .pk-points-pill { padding-inline: 6px; }
-  .game-host[data-game="pokemon"] .is-lower .pk-header .pk-unsaved-pill { width: 38px; padding: 0 3px; line-height: 12px; white-space: normal; }
+  .game-host[data-game="pokemon"] .is-lower .pk-header.has-dev .pk-unsaved-pill { width: 38px; padding: 0 3px; line-height: 12px; white-space: normal; }
   .game-host[data-game="pokemon"] .is-lower .pk-header.has-dev:has(.pk-unsaved-pill:not([hidden])) .pk-location { font-size: 12px; }
   .game-host[data-game="pokemon"] .is-lower .pk-dev-gear { padding: 0 4px; }
 }
 
 /* 320px with the red pill and a shiny charm or the developer switches: nothing is left for the name of the place (it is on the stage as well). */
 @container pk-root (max-width: 310px) {
+  .game-host[data-game="pokemon"] .is-lower .pk-header .pk-unsaved-pill { width: 38px; padding: 0 3px; line-height: 12px; white-space: normal; }
   .game-host[data-game="pokemon"] .is-lower .pk-header:is(.has-dev, :has(.pk-boost-pill:not([hidden]))):has(.pk-unsaved-pill:not([hidden])) .pk-header-left { display: none; }
 }
 
