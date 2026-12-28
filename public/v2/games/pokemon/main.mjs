@@ -412,7 +412,7 @@ async function startGame(host, api, server) {
   let asking = null; // the question on screen, out of that queue
   const waitingAsks = []; // questions of the save (`rs.pendingAsk`): asked as soon as nothing else is going on
   // Story dialogue session state (not persisted)
-  const healedKeys = new Set();
+  const healedKeys = new Set(); // lines that have healed since the last battle: drawn again they do not heal again
   let choiceReplyQueue = null; // { key, lines, idx, retry }
   // Dev mode "← 직전으로": progress snapshots taken right before each progress change (not persisted).
   const devHistory = [];
@@ -2293,6 +2293,7 @@ async function startGame(host, api, server) {
         ...opts,
         regionState: rs,
         devMode: devOn(),
+    healedKeys.clear(); // whoever walks along says the same words again after a later battle, and means them
       });
       if (opts.meet) battle.meet = opts.meet;
       saveBehind(); // before the scene plays: whoever was met is still there after a reload
