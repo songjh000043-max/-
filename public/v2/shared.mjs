@@ -3,7 +3,7 @@
 // only the admin account may write (enforced by firestore.rules, not just by this code).
 import * as M from './model.mjs';
 import {makeReports} from './reports.mjs';
-import {encode,decode,fetchMedia,planWrites,reuseRefs,stageRefs,batchParts,refsOf,localParts,packManifest,unpackManifest,indexKeys,contentDigits} from './storage.mjs';
+import {encode,decode,PACKS,fetchMedia,readPack,planWrites,reuseRefs,stageRefs,batchParts,refsOf,localParts,packManifest,unpackManifest,indexKeys,contentDigits} from './storage.mjs';
 
 // SHA-256 of 'cards:'+email in hex, at once (crypto.subtle only answers later, and the buttons of the 공유 드라이브 need to know now)
 export function adminHash(email){
@@ -17,11 +17,12 @@ export function adminHash(email){
   return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('')}
 
 const LOT=1.5*1024*1024;
-export function makeShared(api,fs,user,{photos=null,admin=M.SHARED_ADMIN}={}){
+export function makeShared(api,fs,user,{photos=null,admin=M.SHARED_ADMIN,bundle=PACKS}={}){
   const manifestRef=api.doc(fs,'shared','drive'),part=k=>api.doc(fs,'shared','drive','chunks',k);
   const fromDrive=async k=>{const d=await api.getDocFromServer(part(k));return d.exists()?d.data():null}; // a long photo list is stored in pieces (storage.mjs packManifest)
-  const renew=async()=>{const a=await api.getDocFromServer(manifestRef);return a.exists()?(await unpackManifest(a.data().manifest,fromDrive)).media:null},know=manifest=>{if(photos)photos.source('shared',manifest?.media,(k,refs)=>fetchMedia(k,refs,fromDrive),renew)};know(null); // photos come when a card needs them (photos.mjs)
+  const renew=async()=>{const a=await api.getDocFromServer(manifestRef);return a.exists()?(await unpackManifest(a.data().manifest,fromDrive)).media:null},know=manifest=>{if(photos)photos.source('shared',manifest?.media,(k,refs)=>fetchMedia(k,refs,fromDrive),renew,ref=>readPack(ref,fromDrive))};know(null); /* null: not read yet */ // photos come when a card needs them (photos.mjs)
   const isAdmin=!!user?.email&&adminHash(String(user.email).toLowerCase())===admin&&user.emailVerified!==false;
+  photos?.setAdmin?.(isAdmin);
   async function read({local}={}){
     const a=await api.getDocFromServer(manifestRef);
     if(!a.exists())return{revision:0,manifest:null,state:M.empty()};
@@ -38,7 +39,7 @@ export function makeShared(api,fs,user,{photos=null,admin=M.SHARED_ADMIN}={}){
   async function write(state,base,{onProgress=()=>{}}={}){
     if(!isAdmin)throw Error('공유 드라이브는 관리자만 수정할 수 있어요.');
     const shared={...M.empty(),folders:state.folders,decks:state.decks,cards:state.cards,media:state.media};
-    const rev=base.revision+1,encoded=await encode(shared,{base:base.manifest,load:photos&&(keys=>photos.load(keys,{keep:false})),onProgress});
+    const rev=base.revision+1,encoded=await encode(shared,{base:base.manifest,load:photos&&(keys=>photos.load(keys,{keep:false})),onProgress,bundle});
     const next=await stageRefs(base.manifest,reuseRefs(base.manifest,encoded),rev),delta=planWrites(base.manifest,next);
     const total=delta.changed.reduce((n,r)=>n+r.size,0);let sent=0;const told=n=>onProgress({bytes:true,done:sent+=n,total});told(0);await send(delta.changed,base,told);onProgress({finish:true});
     const list=await packManifest(next.manifest,async(i,h)=>'mediaindex_'+await contentDigits(i,h));let oldIndex=[];

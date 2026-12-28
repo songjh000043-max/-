@@ -1306,7 +1306,7 @@ function pruneBed(){
  const own=Object.getOwnPropertyDescriptor(globalThis,'localStorage');Object.defineProperty(globalThis,'localStorage',{value:undefined,configurable:true,writable:true}); // newer Node has one: no marks shared between tests, no timer
  const real=globalThis.fetch,lists=[];globalThis.fetch=async(url,o)=>{const {collectionId}=JSON.parse(o.body).structuredQuery.from[0],pre='users/u/v2/manifest/'+collectionId+'/';lists.push(collectionId);
   return{ok:true,json:async()=>[...docs.keys()].filter(x=>x.startsWith(pre)&&!x.slice(pre.length).includes('/')).map(x=>{const d=docs.get(x),f={};for(const k of ['revision','savedAt','size'])if(d[k]!=null)f[k]={integerValue:String(d[k])};if(d.hash)f.hash={stringValue:d.hash};return{document:{name:'projects/p/databases/(default)/documents/'+x,fields:f}}})}};
- const make=()=>makeRemote(api,{app:{options:{projectId:'p'}}},'u',{token:async()=>'t'}),under=n=>[...docs.keys()].filter(k=>k.startsWith('users/u/v2/manifest/'+n+'/'));
+ const make=()=>makeRemote(api,{app:{options:{projectId:'p'}}},'u',{token:async()=>'t',bundle:true}),under=n=>[...docs.keys()].filter(k=>k.startsWith('users/u/v2/manifest/'+n+'/'));
  return{docs,api,make,under,lists,done:()=>{globalThis.fetch=real;delete globalThis.localStorage;if(own)Object.defineProperty(globalThis,'localStorage',own)}}
 }
 const photo=async(s,n,card=0)=>{const d='data:image/png;base64,'+Buffer.from('photo '+n).toString('base64')+'A'.repeat(n%3?40:700000),k=await M.hash(d);s.media[k]={data:d};s.cards[card].frontMedia=[...(s.cards[card].frontMedia||[]),k];return k};
@@ -1342,6 +1342,133 @@ test('old snapshots with their own photo copies are pointed at the live pieces: 
   await remote.pruneHistory({force:true});for(const rev of Object.keys(was))assert.deepEqual((await remote.readHistory(Number(rev))).state,was[rev]);assert.deepEqual((await remote.read()).state,s);
  }finally{t.done()}
 });
+// ── 무료 한도 1-A (2026-12-28)
+const quotaBed=()=>{const t=pruneBed(),marks=new Map(),timers=globalThis.setTimeout,jobs=[],end=t.done;globalThis.setTimeout=(f,ms,...a)=>ms===8000?(jobs.push(f),0):timers(f,ms,...a);t.done=()=>{globalThis.setTimeout=timers;end()}; // the clean-up after a save waits 8 s: run by hand, never against the real network
+ const tidy=async()=>{for(const f of jobs.splice(0))await f();for(let i=0;i<40;i++)await new Promise(r=>timers(r,1))};globalThis.localStorage={getItem:k=>marks.get(k)??null,setItem:(k,v)=>marks.set(k,String(v)),removeItem:k=>marks.delete(k)};
+ // two accounts over one server, each with its own photos.mjs, and a drive the admin fills
+ const user=async(uid,{admin=false}={})=>{const {makePhotos}=await import('../public/v2/photos.mjs'),{makeShared,adminHash}=await import('../public/v2/shared.mjs'),photos=makePhotos(),reads=[],api={...t.api,getDocFromServer:async k=>{reads.push(k);return t.api.getDocFromServer(k)}};
+  const make=()=>makeRemote(api,{app:{options:{projectId:'p'}}},uid,{token:async()=>'t',photos,bundle:true}),remote=make(),drive=makeShared(api,{},{uid,email:admin?'boss@x.y':'u@x.y',emailVerified:true},{photos,admin:adminHash('boss@x.y'),bundle:true});return{photos,reads,remote,make,drive,chunks:()=>[...t.docs.keys()].filter(k=>k.startsWith('users/'+uid+'/v2/manifest/chunks/'))}};
+ return Object.assign(t,{marks,user,tidy})},CARD={type:'basic',back:'b',options:[],correctIndices:[],accepted:[],frontMedia:[],backMedia:[],star:false};
+const drivePhotos=async(t,n=3)=>{const boss=await t.user('boss',{admin:true}),s=M.empty(),d=M.createDeck(s,'공유 덱'),ids=[];for(let i=0;i<n;i++){const data='data:image/png;base64,'+Buffer.from('shared '+i).toString('base64')+'A'.repeat(4000),k=await M.hash(data);ids.push(k);s.media[k]={data};s.cards.push({...CARD,id:'s'+i,deckId:d.id,front:'q'+i,frontMedia:[k]})}
+ const base=await boss.drive.read(),next=structuredClone(base.state);M.publishToShared(next,s,[{kind:'deck',id:d.id}]);await boss.drive.write(next,base);return{boss,ids}};
+test('무료 한도: a photo only the 공유 드라이브 uses is kept once, there — no piece, no download, no byte in an account that mirrors it (2026-12-28)',async()=>{
+ const t=quotaBed();try{const {ids}=await drivePhotos(t),u=await t.user('u'),s=M.empty();M.createDeck(s,'내 덱');let base=await u.remote.read();M.applySharedMirror(s,(await u.drive.read()).state);u.reads.length=0;
+  base=await u.remote.write(s,base);for(const k of ids)assert.deepEqual(base.manifest.media[k],[]);assert.ok(!u.chunks().some(k=>/\/[mp]_/.test(k)));assert.ok(!u.reads.some(k=>k.includes('shared/drive')),'nothing brought from the drive');assert.equal(base.manifest.totalBytes,Object.values(base.manifest.sections).flat().reduce((n,r)=>n+r.size,0));
+  // another device, which has not looked at the drive yet: opens it, shows the photo from the drive, and its save brings and copies nothing either
+  const v=await t.user('u'),got=await v.remote.read();M.validate(got.state);assert.deepEqual(got.state.media[ids[0]],{cold:true});v.reads.length=0;got.state.cards.at(-1).star=true;base=await v.remote.write(got.state,got);assert.deepEqual(base.manifest.media[ids[0]],[]);assert.ok(!v.reads.some(k=>k.includes('/drive')));
+  assert.match((await v.photos.load([ids[0]])).get(ids[0]).data,/^data:image/);assert.equal(await (await import('../public/v2/storage.mjs')).manifestDigest(base.manifest),await (await import('../public/v2/storage.mjs')).manifestDigest((await v.remote.read()).manifest));
+  // the backup has every photo; an earlier save opens
+  const {backupFile,readBackup}=await import('../public/v2/storage.mjs'),back=await readBackup(await backupFile((await v.remote.read()).state,v.photos.load));assert.equal(Object.values(back.media).filter(m=>/^data:/.test(m.data)).length,ids.length);await v.remote.snapshots();M.validate((await v.remote.readHistory(1)).state);
+  // copied into my own deck: mine now, brought once and kept in my own store
+  const w=await v.remote.read();M.copySharedToMine(w.state,[{kind:'deck',id:w.state.decks.find(d=>d.shared).id}]);base=await v.remote.write(w.state,w);for(const k of ids)assert.equal(base.manifest.media[k].length,1);assert.equal(v.chunks().filter(k=>/\/[mp]_/.test(k)).length,1); // three small photos, one document
+  // the drive is emptied: the copy is whole
+  for(const k of [...t.docs.keys()])if(/^shared\/drive\/chunks\/b_/.test(k)&&/^\{"[a-f0-9]{64}":/.test(t.docs.get(k).payload))t.docs.delete(k);const x=await t.user('u');await x.remote.read();for(const k of ids)assert.match((await x.photos.load([k])).get(k).data,/^data:image/);
+ }finally{t.done()}});
+test('무료 한도: an old copy of a drive photo is let go and its pieces are cleaned up; 휴지통 and the admin keep theirs (2026-12-28)',async()=>{
+ const {sharedOnly}=await import('../public/v2/storage.mjs'),t=quotaBed();try{const {ids}=await drivePhotos(t),u=await t.user('u'),s=M.empty();M.createDeck(s,'내 덱');M.applySharedMirror(s,(await u.drive.read()).state);
+  // as the app before left it: a copy of each in the account
+  for(const k of ids)s.media[k]=(await u.photos.load([k])).get(k);const old=await encode(s),plain=(await import('../public/v2/remote.mjs')).makeRemote(t.api,{},'u',{bundle:true});let base=await plain.write(s,await plain.read());assert.equal(u.chunks().filter(k=>/\/[mp]_/.test(k)).length,1);assert.equal(Object.keys(old.manifest.media).length,3);
+  let r=await u.remote.read();const gone=M.trashItems(r.state,[{kind:'card',id:r.state.cards.find(c=>c.frontMedia[0]===ids[0]).id}]);assert.ok(gone);assert.deepEqual([...sharedOnly(r.state)].sort(),[ids[1],ids[2]].sort());base=await u.remote.write(r.state,r);assert.equal(base.manifest.media[ids[0]].length,1,'휴지통 needs it');assert.deepEqual([base.manifest.media[ids[1]],base.manifest.media[ids[2]]],[[],[]]);
+  for(const k of t.under('history'))t.docs.delete(k);t.marks.clear();await u.remote.pruneHistory({force:true});assert.equal(u.chunks().filter(k=>/\/[mp]_/.test(k)).length,1,'the document with the 휴지통 photo stays');assert.ok(t.docs.get(u.chunks().find(k=>/\/[mp]_/.test(k))).payload.includes(ids[0]));M.restore(r.state,gone.id);assert.match((await u.photos.load([ids[0]])).get(ids[0]).data,/^data:/);
+  // the admin's own account keeps a copy: a card they delete there takes the photo off the drive at once
+  const boss=await t.user('boss',{admin:true}),a=M.empty();M.createDeck(a,'x');M.applySharedMirror(a,(await boss.drive.read()).state);const b=await boss.remote.write(a,await boss.remote.read());for(const k of ids)assert.equal(b.manifest.media[k].length,1);
+ }finally{t.done()}});
+test('무료 한도: a photo taken off the drive before my copy of it was saved does not stop every later save; a line that is down does (2026-12-28)',async()=>{
+ const t=quotaBed(),log=console.warn;console.warn=()=>{};try{const {boss,ids}=await drivePhotos(t),u=await t.user('u'),s=M.empty();M.createDeck(s,'내 덱');M.applySharedMirror(s,(await u.drive.read()).state);let base=await u.remote.write(s,await u.remote.read());
+  M.copySharedToMine(s,[{kind:'deck',id:s.decks.find(d=>d.shared).id}]);const v=await t.user('u'),r=await v.remote.read(),get=v.reads,real=t.api.getDocFromServer;t.api.getDocFromServer=async k=>{if(k.startsWith('shared/drive'))throw Object.assign(Error('unavailable'),{code:'unavailable'});return real(k)};await assert.rejects(()=>v.remote.write(s,r));t.api.getDocFromServer=real;assert.ok(get);
+  const b=await boss.drive.read(),none=structuredClone(b.state);M.removeFromShared(none,'deck',none.decks[0].id);await boss.drive.write(none,b);const w=await t.user('u'),q=await w.remote.read();base=await w.remote.write(s,q);assert.equal(base.revision,2);for(const k of ids)assert.deepEqual(base.manifest.media[k],[]);assert.equal((await w.remote.read()).state.cards.length,s.cards.length);
+ }finally{console.warn=log;t.done()}});
+test('무료 한도: whatever the drive drops, a save, an earlier save opened again and a backup still go through — with many photos too (2026-12-28)',async()=>{
+ const t=quotaBed(),log=console.warn;console.warn=()=>{};try{const {boss,ids}=await drivePhotos(t,30),clear=async()=>{const b=await boss.drive.read(),none=structuredClone(b.state);M.removeFromShared(none,'deck',none.decks[0].id);await boss.drive.write(none,b)},{backupFile,readBackup,sharedOnly}=await import('../public/v2/storage.mjs');
+  // 1 the mirror saved, a copy of 30 photos made, the drive emptied before the copy is saved: saved, and it is said how many are gone
+  const u=await t.user('u'),s=M.empty();M.createDeck(s,'내 덱');M.applySharedMirror(s,(await u.drive.read()).state);let base=await u.remote.write(s,await u.remote.read());await u.remote.snapshots();
+  // 3 another account mirrors the drive without saving anything (mirror:true); then the drive drops the photos, the card is looked at, and an answer is saved
+  const v=await t.user('v'),w=M.empty();M.createDeck(w,'v 덱');let vb=await v.remote.write(w,await v.remote.read());M.applySharedMirror(w,(await v.drive.read()).state);
+  M.copySharedToMine(s,[{kind:'deck',id:s.decks.find(d=>d.shared).id}]);await clear();
+  await v.photos.load([ids[0]]).catch(()=>{});w.ratings[w.cards.at(-1).id]='known';vb=await v.remote.write(w,vb);assert.equal(vb.revision,2);assert.deepEqual(vb.manifest.media[ids[0]],[]);
+  const x=await t.user('u'),r=await x.remote.read();let told=0;x.photos.onLost=n=>{told=n};base=await x.remote.write(s,r);assert.equal(base.revision,2);assert.equal(told,30);assert.equal((await x.remote.read()).state.cards.length,s.cards.length);x.reads.length=0;s.cards[0].front='다음';base=await x.remote.write(s,base);assert.ok(!x.reads.some(k=>k.startsWith('shared/')),'not looked for again at every save');
+  assert.equal(Object.keys((await readBackup(await backupFile((await x.remote.read()).state,x.photos.loadMost))).media).length,30);
+  // 2 the newest save has nothing of the drive any more; the first one is opened again and saved
+  await x.remote.snapshots();const mine=structuredClone(s);mine.cards=mine.cards.filter(c=>c.id==='none');mine.decks=[mine.decks[0]];mine.media={};base=await x.remote.write(mine,base);assert.equal(Object.keys(base.manifest.media).length,0);const y=await t.user('u'),head=await y.remote.read(),past=await y.remote.readHistory(1);assert.equal(sharedOnly(past.state).size,30);base=await y.remote.write(past.state,head);assert.equal(base.revision,head.revision+1);
+  // two devices: the copy was made on one, the other's newer save does not name the photos any more — the merged library is saved
+const z=structuredClone(past.state);M.copySharedToMine(z,[{kind:'deck',id:z.decks.find(d=>d.shared).id}]);mine.cards.push({...CARD,id:'pc',deckId:mine.decks[0].id,front:'컴퓨터에서'});base=await y.remote.write(mine,base);const m2=await t.user('u'),h=await m2.remote.read(),both=M.normalizeLibrary(M.mergeStates(past.state,z,h.state));base=await m2.remote.write(both,h);assert.equal(base.revision,h.revision+1);assert.ok(both.cards.some(c=>c.id==='pc')&&both.cards.length>30);
+ }finally{console.warn=log;t.done()}});
+test('무료 한도: tidying is remembered with the save — a new address or browser does not go through the names again; with nothing to drop the archive is not listed (2026-12-28)',async()=>{
+ const t=quotaBed(),{tidy}=t;
+ try{let s=await M.migrateLegacy(old),remote=t.make(),base=await remote.read();const more=async()=>{s=structuredClone(s);s.cards.push({...structuredClone(s.cards[1]),id:'n'+Math.random()});base=await remote.write(s,base);await remote.snapshots()};
+  await more();await tidy();assert.deepEqual([...new Set(t.lists)].sort(),['chunks','history','historyChunks'],'the first time: all of it');assert.ok(base.manifest.prunedAt&&base.manifest.livePrunedAt);
+  t.lists.length=0;await more();await tidy();assert.deepEqual(t.lists,[]);assert.equal(base.manifest.photosOnce,1);assert.equal(t.docs.get('users/u/v2/manifest').manifest.prunedAt,base.manifest.prunedAt);
+  // a new address: nothing in this browser, the server's note is enough — also when it is asked for without a save
+  t.marks.clear();remote=t.make();base=await remote.read();await more();await tidy();assert.deepEqual(t.lists,[]);t.marks.clear();assert.equal(await remote.pruneHistory(),null);assert.deepEqual(t.lists,[]);
+  // three days later: the names of the saves only, as none is to be dropped; the pieces after two weeks
+  const now=Date.now;Date.now=()=>now()+73*3600e3;try{await more();await tidy();assert.deepEqual(t.lists,['history']);t.lists.length=0;Date.now=()=>now()+15*864e5;await more();await tidy();assert.ok(t.lists.includes('chunks'))}finally{Date.now=now}
+  assert.deepEqual((await t.make().read()).state,s);
+ }finally{t.done()}});
+test('무료 한도: making room is not asked for again at every save once the day is spent (2026-12-28)',async()=>{
+ const t=quotaBed(),log=console.warn;console.warn=()=>{};try{let s=await M.migrateLegacy(old);const mk=()=>makeRemote(t.api,{app:{options:{projectId:'p'}}},'u',{token:async()=>'t',roomAt:10});let remote=mk(),base=await remote.read();base=await remote.write(s,base);await remote.snapshots();let asked=0;globalThis.fetch=async()=>{asked++;return{ok:false,status:429,json:async()=>({})}};
+  s=structuredClone(s);s.cards[0].front='바뀜';await assert.rejects(()=>remote.write(s,base),e=>/Quota/i.test(e.message));assert.equal(asked,1);await remote.write(s,base).catch(()=>{});await mk().write(s,base).catch(()=>{});assert.equal(asked,1,'not again for an hour, in a reloaded page either');
+ }finally{console.warn=log;t.done()}});
+test('무료 한도: while it is spent nothing asks by itself; one timer or a press starts it again (2026-12-28)',async()=>{
+ const {quotaHold,quotaHit,quotaText,QUOTA_PAUSE}=await import('../public/v2/account.mjs');assert.equal(QUOTA_PAUSE,900000);assert.ok(quotaHit({code:'resource-exhausted'})&&quotaHit(Error('list chunks 429'))&&!quotaHit(Error('offline')));assert.match(quotaText(Error('Quota exceeded.')),/무료 사용량.*기기 자료 보존/);assert.match(quotaText(Error('storage bytes exceeded')),/저장 공간.*기기 자료 보존/);
+ let ends=0;const seen=[],h=quotaHold({pause:30,onEnd:()=>ends++,onChange:v=>seen.push(v)});assert.equal(h.on,false);h.start(Error('q'));h.start(Error('q2'));assert.equal(h.on,true);assert.equal(h.error.message,'q2');await new Promise(r=>setTimeout(r,60));assert.equal(ends,1);assert.equal(h.on,false);h.start(Error('x'));h.over();assert.equal(h.on,false);await new Promise(r=>setTimeout(r,50));assert.equal(ends,1);assert.equal(seen.at(-1),0);
+ // every way the page asks by itself goes past the hold
+ const src=readFileSync(new URL('../public/v2/account.mjs',import.meta.url),'utf8'),app=readFileSync(new URL('../public/v2/app.mjs',import.meta.url),'utf8');for(const [w,re] of Object.entries({schedule:/function schedule\(a\)\{if\([^)]*\(a\)\|\|a\.out\|\|quota\.on\)return/,run:/if\(manual\)quota\.over\(\);if\(quota\.on&&!once\)\{[^}]*return Promise\.resolve\(\)\}/,watch:/remote\.watch\(rev=>\{if\([^{]*quota\.on\)return/,resume:/const resumeSync=[^\n]*if\(quota\.on\)return/,leave:/const leaveSync=[^\n]*if\(quota\.on\)\{if\(hiddenAt-leftAt<120e3\)return/}))assert.ok(re.test(src),w);
+ assert.ok(/async function reportsSoon\(\)\{[^\n]*ctx\.quotaUntil/.test(app)&&/async function loadShared[^\n]*ctx\.quotaUntil/.test(app))});
+// ── 무료 한도 1-B: 사진 묶음 (2026-12-28)
+const small=i=>'data:image/webp;base64,'+Buffer.from('p'+i).toString('base64').replace(/=/g,'')+String.fromCharCode(65+i%26).repeat(40000+i*37),withPhotos=async(n,from=0,s=M.empty())=>{const d=s.decks[0]||M.createDeck(s,'덱'),ids=[];for(let i=from;i<from+n;i++){const data=small(i),k=await M.hash(data);ids.push(k);s.media[k]={data};s.cards.push({...CARD,id:'k'+i,deckId:d.id,front:'q'+i,frontMedia:[k]})}return{s,ids}};
+const S_=await import('../public/v2/storage.mjs'),packDocs=t=>t.under('chunks').filter(k=>/^\{"[a-f0-9]{64}":/.test(t.docs.get(k).payload));
+test('사진 묶음: twelve photos asked for at once are one read, all of them reach the device, only the wanted ones stay in memory (2026-12-28)',async()=>{
+ const t=quotaBed();try{const {s,ids}=await withPhotos(12),a=await t.user('u');let base=await a.remote.write(s,await a.remote.read());const refs=new Set(ids.map(k=>base.manifest.media[k][0].key));assert.equal(packDocs(t).length,1);assert.equal(refs.size,1);assert.match([...refs][0],/^p_[a-f0-9]{64}_0$/);assert.equal(base.manifest.media[ids[0]][0].pack,1);
+  assert.equal(base.manifest.totalBytes,S_.refsOf(base.manifest).reduce((n,r)=>n+r.size,0),'counted once');assert.ok(t.docs.get(packDocs(t)[0]).size<=650000);
+  const disk=new Map(),{makePhotos}=await import('../public/v2/photos.mjs'),b=await t.user('u');b.photos.attachDisk({read:async ks=>new Map(ks.filter(k=>disk.has(k)).map(k=>[k,disk.get(k)])),write:async(k,v)=>{disk.set(k,v)},remove:async()=>{}});assert.ok(makePhotos);const got=await b.remote.read();assert.deepEqual(got.state.media[ids[3]],{cold:true});b.reads.length=0;
+  const some=await b.photos.load(ids.slice(0,7));assert.equal(some.size,7);for(const k of ids.slice(0,7))assert.equal(await M.hash(some.get(k).data),k);assert.equal(b.reads.length,1);assert.equal(disk.size,12);assert.ok(b.photos.has(ids[0])&&!b.photos.has(ids[11]));await b.photos.load(ids);assert.equal(b.reads.length,1);
+  // no disk (it refuses, or a private window): neighbours asked for one after another are still one read
+  const c=await t.user('u');await c.remote.read();c.reads.length=0;for(const k of ids)assert.ok((await c.photos.load([k],{keep:false})).get(k).data);assert.equal(c.reads.length,1);
+  // a save that changes a word writes no photo again
+  got.state.cards[0].front='고침';b.reads.length=0;base=await b.remote.write(got.state,got);assert.equal(packDocs(t).length,1);assert.deepEqual(base.manifest.media[ids[5]].map(r=>r.key),[...refs]);assert.ok(!b.reads.some(k=>k.includes('/chunks/p_')));
+ }finally{t.done()}});
+test('사진 묶음: a device that does not write them yet reads them, keeps them and adds its own photos one by one (2026-12-28)',async()=>{
+ const t=quotaBed();try{const {s,ids}=await withPhotos(12),a=await t.user('u');await a.remote.write(s,await a.remote.read());const single=makeRemote(t.api,{},'u',{bundle:false});let base=await single.read();assert.equal(await M.hash(base.state.media[ids[7]].data),ids[7]);
+  const next=structuredClone(base.state);for(let i=40;i<44;i++){const data=small(i),k=await M.hash(data);next.media[k]={data};next.cards.push({...CARD,id:'z'+i,deckId:next.decks[0].id,front:'z',frontMedia:[k]});ids.push(k)}base=await single.write(next,base);
+  assert.equal(packDocs(t).length,1);assert.equal(ids.slice(12).filter(k=>base.manifest.media[k][0].key==='m_'+k+'_0').length,4);const whole=(await t.make().read()).state;for(const k of ids)assert.equal(await M.hash(whole.media[k].data),k);
+ }finally{t.done()}
+});
+test('사진 묶음: old single photos stay as they are beside the new ones; read, digest, snapshot, backup and copy go through both (2026-12-28)',async()=>{
+ const t=quotaBed();try{const {s,ids}=await withPhotos(3),plain=await S_.encode(s),docs='users/u/v2/manifest';t.docs.set(docs,{schema:2,revision:1,manifest:plain.manifest});for(const [k,p] of Object.entries(plain.parts))t.docs.set(docs+'/chunks/'+k,{payload:p.payload,hash:p.hash,size:p.size}); // as every account is now
+  const a=await t.user('u'),r=await a.remote.read(),big='data:audio/mpeg;base64,'+'Q'.repeat(1200000),bk=await M.hash(big);await withPhotos(20,3,r.state);r.state.media[bk]={data:big};r.state.cards[0].backMedia=[bk];const base=await a.remote.write(r.state,r);await a.remote.snapshots();
+  for(const k of ids)assert.equal(base.manifest.media[k][0].key,'m_'+k+'_0');assert.equal(base.manifest.media[bk].length,2);assert.ok(packDocs(t).length>=2&&packDocs(t).length<=3);for(const k of packDocs(t))assert.ok(t.docs.get(k).size<=650000&&new TextEncoder().encode(t.docs.get(k).payload).length===t.docs.get(k).size);
+  const whole=await makeRemote(t.api,{},'u').read();assert.equal(Object.keys(whole.state.media).length,24);for(const [k,v] of Object.entries(whole.state.media))assert.equal(await M.hash(v.data),k);assert.equal(await S_.manifestDigest(whole.manifest),await S_.manifestDigest(base.manifest));
+  const b=await t.user('u'),cold=await b.remote.read(),back=await S_.readBackup(await S_.backupFile(cold.state,b.photos.load));assert.deepEqual(Object.keys(back.media).sort(),Object.keys(whole.state.media).sort());assert.ok(Object.values(back.media).every(v=>typeof v.data==='string'));const h=await makeRemote(t.api,{},'u').readHistory(2);assert.equal(Object.keys(h.state.media).length,24);
+  // this device has the photos in memory already: none is downloaded again
+  const reads=[],api={...t.api,getDocFromServer:async k=>{reads.push(k);return t.api.getDocFromServer(k)}},again=await makeRemote(api,{},'u').read({local:whole.state});assert.equal(Object.values(again.state.media).filter(v=>v.data).length,24);assert.ok(!reads.some(k=>/chunks\/[mp]_|chunks\/b_/.test(k)&&packDocs(t).includes(k)));
+  // a wrong or broken document is never taken for a photo
+  const k=packDocs(t)[0],d=t.docs.get(k);t.docs.set(k,{...d,payload:d.payload.replace('AAAA','AAAB').replace('DDDD','DDDE')});await assert.rejects(()=>makeRemote(t.api,{},'u').read(),/MISSING|불일치/);t.docs.set(k,d);assert.throws(()=>S_.refsOf({...base.manifest,media:{...base.manifest.media,x:[{...base.manifest.media[Object.keys(base.manifest.media).find(q=>base.manifest.media[q][0].pack)][0],size:1}]}}),/검증 실패/);
+ }finally{t.done()}});
+test('사진 묶음: a document stays while one photo in it is still used, live or in a kept save, and goes with the last (2026-12-28)',async()=>{
+ const t=quotaBed();try{const {s,ids}=await withPhotos(12),r=t.make();let cur=s,base=await r.write(cur,await r.read());await r.snapshots();const take=async n=>{cur=structuredClone(cur);const gone=new Set(ids.slice(0,n));cur.cards=cur.cards.filter(c=>!gone.has(c.frontMedia[0]));for(const k of gone)delete cur.media[k];base=await r.write(cur,base);await r.snapshots()},forget=()=>{for(const k of t.under('history'))if(!k.endsWith('/'+base.revision))t.docs.delete(k)};
+  await take(11);assert.equal(packDocs(t).length,1);forget();await r.pruneHistory({force:true});assert.equal(packDocs(t).length,1);assert.equal(await M.hash((await r.read()).state.media[ids[11]].data),ids[11]);
+  cur=structuredClone(cur);cur.cards.push({...CARD,id:'text',deckId:cur.decks[0].id,front:'글'});await take(12);await r.pruneHistory({force:true});assert.equal(packDocs(t).length,1,'an earlier save still shows it');assert.equal(Object.keys((await r.readHistory(base.revision-1)).state.media).length,1);
+  forget();await r.pruneHistory({force:true});assert.equal(packDocs(t).length,0);assert.deepEqual((await r.read()).state,cur);
+ }finally{t.done()}});
+test('사진 묶음: a photo with a line break in its text, or one that is not what it says, never costs its neighbours (2026-12-28)',async()=>{
+ const t=quotaBed();try{const {s,ids}=await withPhotos(10),a=await t.user('u'),wrapped='data:image/png;base64,'+'QUJD'.repeat(500)+'\n'+'QUJD'.repeat(500),wk=await M.hash(wrapped),bad='f'.repeat(64);s.media[wk]={data:wrapped};s.cards[0].backMedia=[wk];s.media[bad]={data:small(99)};s.cards[1].backMedia=[bad];await a.remote.write(s,await a.remote.read());
+  const b=await t.user('u');await b.remote.read();for(const k of [...ids,wk])assert.equal(await M.hash((await b.photos.load([k])).get(k).data),k);await assert.rejects(()=>b.photos.load([bad]));
+  // one text inside the document goes wrong: only that photo
+  const k=packDocs(t)[0],d=t.docs.get(k),o=JSON.parse(d.payload),x=Object.keys(o)[2];o[x].data=o[x].data.replace('base64,','base64,AA');const payload=JSON.stringify(o),h=await M.hash(payload);t.docs.set(k,{payload,hash:h,size:payload.length});const doc=t.docs.get('users/u/v2/manifest');for(const r of Object.values(doc.manifest.media))if(r[0]?.pack){r[0].hash=h;doc.manifest.totalBytes+=0;r[0].size=payload.length}doc.manifest.totalBytes=0;const all=new Map([...Object.values(doc.manifest.sections).flat(),...Object.values(doc.manifest.media).flat()].map(r=>[r.key,r]));doc.manifest.totalBytes=[...all.values()].reduce((n,r)=>n+r.size,0);
+  const c=await t.user('u');await c.remote.read();const got=await c.photos.load([...ids],{strict:false});assert.equal(got.size,ids.length-(ids.includes(x)?1:0));
+ }finally{t.done()}});
+test('사진 묶음: a locked deck leaves no readable photo behind — not beside another deck, not after cards were moved, and none comes back onto a device (2026-12-28)',async()=>{
+ const t=quotaBed();try{const {s}=await withPhotos(6),y=M.createDeck(s,'나');await (async()=>{for(let i=20;i<26;i++){const data=small(i),k=await M.hash(data);s.media[k]={data};s.cards.push({...CARD,id:'y'+i,deckId:y.id,front:'y',frontMedia:[k]})}})();const x=s.decks[0],r=t.make();let base=await r.write(s,await r.read());assert.equal(packDocs(t).length,2,'one document a deck');
+  // two cards of the first deck go to the second; then the first is locked: its photos are other (encrypted) ones now
+  let cur=structuredClone(s);for(const c of cur.cards.filter(c=>c.deckId===x.id).slice(0,2))c.deckId=y.id;base=await r.write(cur,base);const secret=cur.cards.filter(c=>c.deckId===x.id).map(c=>c.frontMedia[0]);cur=structuredClone(cur);cur.decks[0].lock={v:1};for(const c of cur.cards.filter(c=>c.deckId===x.id)){const data='data:application/x-dc-locked;base64,'+Buffer.from('enc'+c.id).toString('base64').repeat(50).replace(/=/g,''),k=await M.hash(data);delete cur.media[c.frontMedia[0]];cur.media[k]={data};c.frontMedia=[k]}
+  const u=await t.user('u'),h=await u.remote.read();const cold=structuredClone(cur);for(const k of Object.keys(cold.media))if(h.state.media[k])cold.media[k]={cold:true};cold.cards.push({...CARD,id:'later',deckId:y.id,front:'다음 날'});base=await u.remote.write(cold,h);await u.remote.snapshots();for(const k of t.under('history'))if(!k.endsWith('/'+base.revision))t.docs.delete(k);await t.make().pruneHistory({force:true}); // ten days on
+  const texts=[...t.docs.values()].map(d=>String(d.payload||''));for(const k of secret)assert.ok(!texts.some(p=>p.startsWith('{"')&&p.includes('"'+k+'":{"data"')),'readable photo of the locked deck is gone');const whole=await makeRemote(t.api,{},'u').read();assert.equal(Object.keys(whole.state.media).length,Object.keys(cur.media).length);for(const c of whole.state.cards)for(const k of c.frontMedia)assert.equal(await M.hash(whole.state.media[k].data),k);
+ }finally{t.done()}});
+test('사진 묶음: a big import goes up in parts and is whole; the drive packs too; the server rules let the new names in and no others (2026-12-28)',async()=>{
+ const t=quotaBed();try{const {s,ids}=await withPhotos(300),a=await t.user('boss',{admin:true});const base=await a.remote.write(s,await a.remote.read());assert.equal(new Set(ids.map(k=>base.manifest.media[k][0].key)).size,packDocs({...t,under:n=>[...t.docs.keys()].filter(k=>k.startsWith('users/boss/v2/manifest/'+n+'/'))}).length);assert.ok(Object.values(base.manifest.media).every(r=>r.length===1));const whole=await makeRemote(t.api,{},'boss').read();for(const k of ids)assert.equal(whole.state.media[k].data,s.media[k].data);
+  const d=await a.drive.read(),next=structuredClone(d.state);M.publishToShared(next,s,[{kind:'deck',id:s.decks[0].id}]);await a.drive.write(next,d);const n=[...t.docs.keys()].filter(k=>k.startsWith('shared/drive/chunks/')).length;assert.ok(n<40,'300 photos in '+n+' documents');const u=await t.user('u'),seen=await u.drive.read();u.reads.length=0;assert.equal((await u.photos.load(ids.slice(0,8))).size,8);assert.ok(u.reads.length<=2);assert.equal(Object.keys(seen.state.media).length,300);
+  const rules=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8'),re=[...rules.matchAll(/chunk\.matches\('(\(\[a-z\][^']*)'\)/g)].map(m=>new RegExp('^(?:'+m[1]+')$'));assert.equal(re.length,2);const h='a'.repeat(64);for(const x of re){for(const ok of ['cards_0','m_'+h+'_3','p_'+h+'_0','b_123'])assert.ok(x.test(ok),ok);for(const no of ['p_'+h,'p_'+h.slice(1)+'_0','p_'+h.toUpperCase()+'_0','q_'+h+'_0','../x','p_'+h+'_0/x'])assert.ok(!x.test(no),no)}
+ }finally{t.done()}});
 test('clean-up while another device saves: a photo put back meanwhile is not deleted (2026-12-23)',async()=>{
  const t=pruneBed();try{const a=t.make();let s=await M.migrateLegacy(old),base=await a.read();const k=await photo(s,1);base=await a.write(s,base);await a.snapshots();
   const without=structuredClone(s);without.cards[0].frontMedia=without.cards[0].frontMedia.filter(x=>x!==k);delete without.media[k];base=await a.write(without,base);await a.snapshots();
@@ -1401,7 +1528,7 @@ test('게임 진행 공유: one save per account and game, only over the version
 // a device: its own store (records with cold photos + 'm:' entries), its own photos.mjs, the same server
 async function device(api,{disk=new Map()}={}){const {makePhotos}=await import('../public/v2/photos.mjs'),photos=makePhotos({budget:5e6});let reads=0;
  photos.attachDisk({read:async ks=>new Map(ks.filter(k=>disk.has(k)).map(k=>[k,disk.get(k)])),write:async(k,v)=>{disk.set(k,v)}});
- const counted={...api,getDocFromServer:async k=>{if(/chunks\/(m_|b_)/.test(k))reads++;return api.getDocFromServer(k)}},remote=makeRemote(counted,null,'u',{photos});
+ const counted={...api,getDocFromServer:async k=>{if(/chunks\/([mp]_|b_)/.test(k))reads++;return api.getDocFromServer(k)}},remote=makeRemote(counted,null,'u',{photos,bundle:true});
  // what a reload does to a library: its new photos are on the device, the library itself holds only that they exist
  const keep=s=>{for(const [k,v] of Object.entries(s.media))if(typeof v.data==='string')disk.set(k,v);return{...structuredClone({...s,media:{}}),media:Object.fromEntries(Object.keys(s.media).map(k=>[k,{cold:true}]))}};
  return{photos,remote,disk,keep,get reads(){return reads}}}
@@ -1410,10 +1537,10 @@ test('photos on demand: the text comes first, a photo when it is asked for, then
  const {api}=fake(),A=await device(api),s=await M.migrateLegacy(old),k1=await M.attachMedia(s,shot('x')),k2=await M.attachMedia(s,shot('y'));s.cards[0].frontMedia=[k1];s.cards[1].frontMedia=[k2];
  await A.remote.write(s,await A.remote.read());
  const B=await device(api),got=await B.remote.read();assert.deepEqual(got.state.media[k1],{cold:true});assert.equal(got.state.cards.length,s.cards.length);assert.equal(B.reads,0);
- assert.equal((await B.photos.load([k1])).get(k1).data,shot('x'));assert.ok(B.reads>0);assert.ok(B.disk.has(k1)&&!B.disk.has(k2));
+ assert.equal((await B.photos.load([k1])).get(k1).data,shot('x'));assert.ok(B.reads>0);assert.ok(B.disk.has(k1)&&B.disk.has(k2));assert.equal(B.photos.get(k2),undefined); // one document held both: both are on the device now, only the wanted one in memory
  const n=B.reads;await B.photos.load([k1]);B.photos.forget();assert.equal(B.reads,n);
  // no list knows it and it is not here: said, never an empty photo
- await assert.rejects(()=>B.photos.load([k2]),e=>e.missing?.length===1&&/사진 1장/.test(e.message));assert.equal((await B.photos.load([k1,k2],{strict:false})).size,1)
+ const none=await M.hash(shot('nowhere'));await assert.rejects(()=>B.photos.load([none]),e=>e.missing?.length===1&&/사진 1장/.test(e.message));assert.equal((await B.photos.load([k1,none],{strict:false})).size,1)
 });
 test('photos on demand: a save with photos that are not in memory writes none of them and drops none (2026-12-25)',async()=>{
  const {api,docs}=fake(),A=await device(api),s=await M.migrateLegacy(old),k1=await M.attachMedia(s,shot('x'));s.cards[0].frontMedia=[k1];await A.remote.write(s,await A.remote.read());
@@ -1423,13 +1550,16 @@ test('photos on demand: a save with photos that are not in memory writes none of
  const full=await makeRemote(api,null,'u').read();assert.equal(full.state.media[k1].data,shot('x'));assert.equal(full.state.media[k2].data,shot('new'));assert.equal(full.state.cards[0].front,'고친 문제');
  assert.equal(base.manifest.totalBytes,full.manifest.totalBytes)
 });
-test('photos on demand: a photo added offline is uploaded after the page was opened again; one found nowhere stops the save (2026-12-25)',async()=>{
+test('photos on demand: a photo added offline is uploaded after the page was opened again; one found nowhere is let go and said, one that could not be looked for stops the save (2026-12-25, 2026-12-28)',async()=>{
  const {api}=fake(),A=await device(api),s=await M.migrateLegacy(old),base=await A.remote.write(s,await A.remote.read());
  const n=structuredClone(s),k=await M.attachMedia(n,shot('off'));n.cards[0].frontMedia=[k];const reloaded=A.keep(n);assert.deepEqual(reloaded.media[k],{cold:true});
  const A2=await device(api,{disk:A.disk});A2.remote.know(base.manifest);await A2.remote.write(reloaded,base);
  assert.equal((await makeRemote(api,null,'u').read()).state.media[k].data,shot('off'));
  const lost=A.keep(n);lost.media['0'.repeat(64)]={cold:true};lost.cards[1].frontMedia=['0'.repeat(64)];const C=await device(api),cur=await C.remote.read();
- await assert.rejects(()=>C.remote.write(lost,cur),/사진 1장/);assert.equal((await C.remote.read()).revision,cur.revision)
+ // the lists cannot be read again, or this device's store does not answer: it may still be somewhere — nothing is saved without it
+ const get=api.getDocFromServer,log=console.warn;console.warn=()=>{};try{let down=true;api.getDocFromServer=async q=>{if(down&&q.endsWith('/manifest'))throw Object.assign(Error('unavailable'),{code:'unavailable'});return get(q)};const D=await device(api);D.remote.know(cur.manifest);await assert.rejects(()=>D.photos.load(['0'.repeat(64)]));assert.equal(D.photos.isLost('0'.repeat(64)),false);down=false;
+  const E=await device(api);await E.remote.read();E.photos.attachDisk({read:async()=>{throw Error('no answer')},write:async()=>{}});await assert.rejects(()=>E.remote.write(lost,cur),/사진 1장/);assert.equal((await C.remote.read()).revision,cur.revision);
+  let told=0;C.photos.onLost=q=>{told=q};const done=await C.remote.write(lost,cur);assert.equal(told,1);assert.deepEqual(done.manifest.media['0'.repeat(64)],[]);assert.equal((await C.remote.read()).state.cards.length,lost.cards.length)}finally{console.warn=log;api.getDocFromServer=get}
 });
 test('photos on demand: two devices merged keep every photo, also one the server list no longer names (2026-12-25)',async()=>{
  const {api}=fake(),A=await device(api),s=await M.migrateLegacy(old),k1=await M.attachMedia(s,shot('x'));s.cards[0].frontMedia=[k1];await A.remote.write(s,await A.remote.read());

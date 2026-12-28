@@ -1,8 +1,15 @@
 
 import {makeShared} from './shared.mjs';
 // Firestore free plan daily quota (resets at midnight US Pacific = 17:00 KST, 16:00 in US summer time). Saves stay on this device.
-export const quotaHit=e=>/quota|resource-exhausted/i.test(String(e?.code)+' '+String(e?.message));
+export const quotaHit=e=>/quota|resource.exhausted|\b429\b/i.test(String(e?.code)+' '+String(e?.message));
+export const QUOTA_PAUSE=15*60e3;
 export const QUOTA_STATUS='오늘 무료 사용량을 다 써서 클라우드 저장이 멈췄어요 · 오후 5시쯤 자동으로 다시 저장돼요 · 기기 자료 보존';
+// the server's own words tell the day's use from a full store (1GiB): only the second does not mend itself at five
+export const quotaText=e=>/storage|bytes|disk|1 ?gib/i.test(String(e?.message))?'무료 저장 공간이 꽉 찬 것 같아요 · 쓰지 않는 사진과 휴지통을 비워 주세요 · 기기 자료 보존':QUOTA_STATUS;
+// While the free use is spent nothing asks the server by itself (2026-12-28: every tab that was looked at, every two minutes, every answer … asked again and was refused).
+// hold: {until, start(e), over()}; one timer ends it, or the person who presses a button.
+export function quotaHold({pause=QUOTA_PAUSE,onEnd=()=>{},onChange=()=>{},now=()=>Date.now()}={}){let until=0,t=0,error=null;const set=v=>{until=v;onChange(v)};
+ return{get on(){return now()<until},get until(){return until},get error(){return error},start(e){error=e;set(now()+pause);clearTimeout(t);t=setTimeout(()=>{t=0;set(0);error=null;onEnd()},pause);t?.unref?.()},over(){clearTimeout(t);t=0;error=null;if(until)set(0)}}}
 import * as M from './model.mjs';
 import {makeRemote} from './remote.mjs';
 import {makeGameCloud} from './game-cloud.mjs';
@@ -95,15 +102,18 @@ export async function initAccount(ctx,hooks){
  const transient=e=>e?.code==='unavailable'||/offline|network|failed to fetch|unavailable|deadline/i.test(String(e?.message||e));
  let retryN=0,retryTimer=0;
  // Quota used up: say so plainly and try again every 15 minutes (the device copy is kept and marked unsaved meanwhile).
- function quotaWait(a){status(QUOTA_STATUS);clearTimeout(retryTimer);retryTimer=setTimeout(()=>{if(isActive(a)&&a.record?.dirty)schedule(a)},15*60e3)}
+ const quota=quotaHold({onChange:v=>{ctx.quotaUntil=v},onEnd:()=>run(active)});
+ function quotaWait(a,e){a.failed=e;clearTimeout(retryTimer);clearTimeout(timer);status(quotaText(e));if(!quota.on)ctx.noteFault?.(e);quota.start(e)}
  function retrySoon(a){clearTimeout(retryTimer);retryN++;const wait=[3000,8000,20000,45000][Math.min(retryN-1,3)];status('연결 다시 잇는 중 · 기기에 안전하게 저장됨 · '+Math.round(wait/1000)+'초 뒤 자동 재시도');
   retryTimer=setTimeout(async()=>{if(!isActive(a))return;if(retryN>=2){try{await api.disableNetwork(fs);await api.enableNetwork(fs)}catch(e){console.warn(e)}}run(a)},wait)}
- function schedule(a){if(!isActive(a)||a.out)return;if(a.conflict){queueConflictPrompt(a);return}clearTimeout(timer);timer=setTimeout(()=>run(a),4000)}
+ function schedule(a){if(!isActive(a)||a.out||quota.on)return;if(a.conflict){queueConflictPrompt(a);return}clearTimeout(timer);timer=setTimeout(()=>run(a),4000)}
  function controller(a){
-  return{persistLocal:(next,expected)=>enqueue(a,async()=>{if(!isActive(a)||ctx.locked||ctx.state!==expected)throw Error('자료가 변경되었습니다. 다시 시도하세요.');const r={...a.record,state:next,dirty:true,version:a.record.version+1};await saveRecord(a,r);a.record=r}),changed:()=>{if(isActive(a)){status(a.conflict?'동기화 충돌 · 기기 저장 유지':'기기 저장 완료 · 서버 저장 대기');schedule(a)}},run:()=>run(a),takeSeat:()=>a.seat?.claim()}
+  return{persistLocal:(next,expected,{mirror=false}={})=>enqueue(a,async()=>{if(!isActive(a)||ctx.locked||ctx.state!==expected)throw Error('자료가 변경되었습니다. 다시 시도하세요.');const r=mirror?{...a.record,state:next}:{...a.record,state:next,dirty:true,version:a.record.version+1}; /* mirror: only the 공유 드라이브's copy was renewed — every device makes its own, so it goes up with the next real change */await saveRecord(a,r);a.record=r}),changed:()=>{if(isActive(a)){status(a.conflict?'동기화 충돌 · 기기 저장 유지':quota.on?quotaText(quota.error):'기기 저장 완료 · 서버 저장 대기');schedule(a)}},run:()=>run(a),takeSeat:()=>a.seat?.claim()}
  }
- function run(a,{manual=false}={}){
+ // once: tried for real although the free use was spent a moment ago — before this device is left (goOut, leaveSync), what is not saved yet matters more than one refused request
+ function run(a,{manual=false,once=false}={}){
   if(!a||!isActive(a)||a.manual||!a.record||a.out&&!a.closing)return Promise.resolve(); // out: another device saves (seat.mjs)
+  if(manual)quota.over();if(quota.on&&!once){a.failed=quota.error;status(quotaText(quota.error));return Promise.resolve()}
   if(a.conflict){queueConflictPrompt(a);return Promise.resolve()}
   if(a.running)return manual?a.running.then(()=>run(a,{manual:true})):a.running;
   if(!navigator.onLine){status('오프라인 · 이 기기 자료 보존');return Promise.resolve()}
@@ -158,13 +168,13 @@ export async function initAccount(ctx,hooks){
     if(merged){await enqueue(a,async()=>{if(!isActive(a))return;const latest=a.record;
       // studied/edited more while merging: keep that newer copy (its base is still the old save) — the next run merges it again
       if(latest.version!==v){status('기기 저장 완료 · 서버 저장 대기');schedule(a);return}
-      const next={state:merged,base:baseOnly(result),version:v+1,dirty:false};await saveRecord(a,next);a.record=next;retryN=0;clearTimeout(retryTimer);if(!a.out)hooks.adoptState?hooks.adoptState(merged):hooks.replaceRemote(merged);status('다른 기기 기록과 합쳐 저장 완료')});return}
-    await enqueue(a,async()=>{if(!isActive(a))return;const latest=a.record,next={...latest,base:baseOnly(result),dirty:latest.version!==uploadedVersion};delete next.pending;await saveRecord(a,next);a.record=next;retryN=0;clearTimeout(retryTimer);status(next.dirty?'기기 저장 완료 · 서버 저장 대기':SYNCED_STATUS);if(next.dirty)schedule(a)})
+      const next={state:merged,base:baseOnly(result),version:v+1,dirty:false};await saveRecord(a,next);a.record=next;retryN=0;quota.over();clearTimeout(retryTimer);if(!a.out)hooks.adoptState?hooks.adoptState(merged):hooks.replaceRemote(merged);status('다른 기기 기록과 합쳐 저장 완료')});return}
+    await enqueue(a,async()=>{if(!isActive(a))return;const latest=a.record,next={...latest,base:baseOnly(result),dirty:latest.version!==uploadedVersion};delete next.pending;await saveRecord(a,next);a.record=next;retryN=0;quota.over();clearTimeout(retryTimer);status(next.dirty?'기기 저장 완료 · 서버 저장 대기':SYNCED_STATUS);if(next.dirty)schedule(a)})
    }else{
     const canApply=()=>!ctx.canApplyRemote||ctx.canApplyRemote({manual});
     // A read-only head check is safe even before the UI becomes idle. Only applying a download requires idle state.
     status('서버 저장 상태 확인 중');
-    const head=await a.remote.head();if(!isActive(a))return;retryN=0;clearTimeout(retryTimer);
+    const head=await a.remote.head();if(!isActive(a))return;retryN=0;quota.over();clearTimeout(retryTimer);
     const decision=remoteCheckDecision(a.record,head,v,canApply());
     if(decision==='current'){status(SYNCED_STATUS);return}
     if(decision==='pending'){status('기기 저장 완료 · 서버 저장 대기');schedule(a);return}
@@ -174,7 +184,7 @@ export async function initAccount(ctx,hooks){
     step('서버 자료 불러오는 중',3);const remote=await a.remote.read({local:a.record?.state,onProgress:loading(a,'서버 자료 불러오는 중',3,99)});if(!remote.state)throw Error('서버 자료 없음');
     await enqueue(a,async()=>{if(!isActive(a))return;if(a.record.version!==v||a.record.dirty){status('기기 저장 완료 · 서버 저장 대기');schedule(a);return}const apply=canApply(),adopt=!apply&&ctx.canAdoptRemote?.();if(!apply&&!adopt){status('서버 변경사항 있음 · 작업을 마친 후 동기화');schedule(a);return}const needs=remote.state.settings.sort!=='manual'||remote.state.decks.some(d=>d.star);const next={state:M.normalizeLibrary(remote.state),base:baseOnly(remote),version:v+1,dirty:needs}; /* just read: nobody else holds it */await saveRecord(a,next);a.record=next;if(adopt&&hooks.adoptState)hooks.adoptState(next.state);else hooks.replaceRemote(next.state);status(next.dirty?syncReadyStatus(next):SYNCED_STATUS);if(next.dirty)schedule(a)})
    }
-  }catch(e){a.failed=e;if(!isActive(a))return;console.error(e);if(e.message==='SYNC_CONFLICT'){markConflict(a)}else if(transient(e))retrySoon(a);else if(quotaHit(e))quotaWait(a);else status('동기화 실패 · '+(e.message||e.code||'오류')+' · 기기 자료 보존') }
+  }catch(e){a.failed=e;if(!isActive(a))return;console.error(e);if(e.message==='SYNC_CONFLICT'){markConflict(a)}else if(transient(e))retrySoon(a);else if(quotaHit(e))quotaWait(a,e);else status('동기화 실패 · '+(e.message||e.code||'오류')+' · 기기 자료 보존') }
  }
  // ── 한 번에 한 기기 (사용자 2026-12-27, seat.mjs) ─────────────────────────────────────────────────────────────────────
  // on: this device saves, as always. out: another one does — what is studied here stays in memory only (ctx.out, app.mjs mutate) and is dropped when the seat comes back.
@@ -206,7 +216,7 @@ export async function initAccount(ctx,hooks){
  const settledHere=async a=>{await a.opened;for(let i=0;i<3000&&(a.manual||ctx.waitStudy)&&isActive(a);i++)await new Promise(r=>setTimeout(r,100))};
  // every answer given so far is in the library: looked at again after each wait, so none given during it is left behind
  const flushAll=async()=>{for(let n=0;n<6;n++){await hooks.flush();if(!hooks.holding?.())return}};
- async function saveAll(a){a.closing=true;clearTimeout(timer);try{for(let n=0;n<3&&isActive(a)&&a.record?.dirty&&navigator.onLine;n++){await run(a);if(a.record?.dirty)await new Promise(r=>setTimeout(r,300))}}finally{a.closing=false;clearTimeout(timer)}}
+ async function saveAll(a){a.closing=true;clearTimeout(timer);try{for(let n=0;n<3&&isActive(a)&&a.record?.dirty&&navigator.onLine&&!(n&&quota.on);n++){await run(a,{once:true});if(a.record?.dirty)await new Promise(r=>setTimeout(r,300))}}finally{a.closing=false;clearTimeout(timer)}}
  // what was studied up to this moment is saved; from here on nothing is
  const outText=o=>'오프라인 · 저장 안 됨 ('+(o?.name||'다른 기기')+'에 저장)';
  async function goOut(a,o){
@@ -224,7 +234,7 @@ export async function initAccount(ctx,hooks){
     if(a.record.dirty){a.failed=null;await saveAll(a);if(a.record.dirty&&!a.conflict&&(!navigator.onLine||!a.failed||transient(a.failed)))throw a.failed||Error('network')} // refused for another reason: open with what is here, the usual sync tells what is wrong
     if(!a.record.dirty&&a.record.base?.kind==='v2'){const from=a.record,r=await a.remote.read({local:from.state,since:from.base,keep:true});if(!isActive(a))return;if(!r.same){if(!r.state)throw Error('서버 자료 없음');const next={state:M.normalizeLibrary(r.state),base:baseOnly(r),version:from.version+1,dirty:false};await enqueue(a,async()=>{if(a.record!==from)throw Error('network');await saveRecord(a,next);a.record=next})}ctx.parts?.clear().catch(()=>{})}
     if(!isActive(a)||a.seat.state!=='on')return;await hooks.seatOn(a.record.state,()=>{a.out=null;markOut(false);controls(false)});if(a.seat.isOut){await goOut(a,a.other);return}status(syncReadyStatus(a.record));if(a.conflict)queueConflictPrompt(a);run(a);return
-   }catch(e){console.warn('seat on',e);if(!a.out)return;hooks.seatWait?.();status('연결되면 온라인으로 바뀌어요');await new Promise(r=>setTimeout(r,[1500,4000,10000][Math.min(n,2)]))}}
+   }catch(e){console.warn('seat on',e);if(!a.out)return;hooks.seatWait?.();if(quotaHit(e))quotaWait(a,e);else status('연결되면 온라인으로 바뀌어요');if(quotaHit(e))while(quota.on&&isActive(a)&&a.out)await new Promise(r=>setTimeout(r,3000));else await new Promise(r=>setTimeout(r,[1500,4000,10000][Math.min(n,2)]))}}
  }
  async function switchUser(user){
   // A repeated notification for the connected account must not relock or reset the UI.
@@ -232,7 +242,7 @@ export async function initAccount(ctx,hooks){
   // signed out without the button (a phone waking up can lose sight of the sign-in for a moment): look again before the library is put away
   if(!user&&active&&!leavingNow){const was=generation;await new Promise(r=>setTimeout(r,2500));if(was!==generation||auth.currentUser)return}
   leavingNow=false;opening=user?.uid||'';const g=++generation;clearTimeout(timer);hooks.lock(true);login.disabled=true;controls(true);status('계정 연결 중');bootTop.reset();bootBar(bootTop.at(bootFrom()));
-  const previous=active;if(previous){clearTimeout(previous.conflictTimer);try{previous.unwatch?.()}catch{}}dropSeat();ctx.out=null;hooks.seatDone?.();active=null;ctx.sharedDrive=null;ctx.gameCloud=null;
+  const previous=active;if(previous){clearTimeout(previous.conflictTimer);try{previous.unwatch?.()}catch{}}dropSeat();quota.over();ctx.out=null;hooks.seatDone?.();active=null;ctx.sharedDrive=null;ctx.gameCloud=null;
   try{
    await hooks.flush();if(previous)await previous.queue.catch(()=>{});if(g!==generation)return;ctx.sync=null;
    if(!user){await hooks.setAccount('v2:guest',await ctx.read('v2:guest')||M.empty());login.textContent='Google 로그인';status('게스트 · 기기 내 저장');return}
@@ -293,23 +303,23 @@ export async function initAccount(ctx,hooks){
    for(let tries=0;;tries++){
     try{record=await bootSync(record);if(a.seat&&!round){if(a.seat.state!=='on')bootNote('어느 기기에서 저장할지 확인하고 있어요.');await new Promise(ok=>{let n=0;const t=setInterval(()=>{if(!a.seat.asked&&a.seat.state!=='taking'&&++n>=10){clearInterval(t);ok()}},1000);a.seat.ready.then(()=>{clearInterval(t);ok()})}); /* a seat that never answers does not keep the site shut */if(g!==generation)return;if(a.handed){round=1;if(a.handedBy==='다른 창'&&!record.dirty)record=await ctx.read(key).then(x=>x?.state?x:record,()=>record);continue}}break} // the other device saved before it gave the seat up: that save too
     catch(e){if(g!==generation)return;console.warn('boot sync',e);
-     if(tries<(e?.code==='unavailable'?0:2)&&navigator.onLine&&!quotaHit(e)){step('다시 연결하는 중',2,{boot:'연결이 끊겨 다시 받아오고 있어요.'});await new Promise(r=>setTimeout(r,500));if(g!==generation)return;continue}
-     const c=await bootChoice(why(e),transient(e)||/^(offline|timeout|SYNC_CONCURRENT_READ)$/.test(e?.message||''),mayOpen(e));if(g!==generation)return;if(c==='retry'){tries=-1;continue}break}
+     if(quotaHit(e)){a.failed=e;ctx.noteFault?.(e);quota.start(e)}if(tries<(e?.code==='unavailable'?0:2)&&navigator.onLine&&!quotaHit(e)){step('다시 연결하는 중',2,{boot:'연결이 끊겨 다시 받아오고 있어요.'});await new Promise(r=>setTimeout(r,500));if(g!==generation)return;continue}
+     const c=await bootChoice(why(e),transient(e)||/^(offline|timeout|SYNC_CONCURRENT_READ)$/.test(e?.message||''),mayOpen(e));if(g!==generation)return;if(c==='retry'){quota.over();tries=-1;continue}break}
    }
    if(g!==generation)return;
    step('여는 중',98);if(record.state.settings.sort!=='manual'||record.state.decks.some(d=>d.star)||M.gradingIndividualPending(record.state)){record={...record,state:M.normalizeLibrary(copyLib(record.state)),dirty:true,version:record.version+1};await saveRecord(a,record)}
-   a.record=record;active=a;ctx.sync=controller(a);a.unwatch=remote.watch(rev=>{if(!isActive(a)||!rev||a.out)return;const b=a.record?.base;if(b?.kind==='v2'&&b.revision===rev)return;clearTimeout(a.watchT);a.watchT=setTimeout(()=>{if(isActive(a))run(a)},150)}); /* another device saved: take it in right away (2026-12-19) */ctx.sharedDrive=makeShared(api,fs,user,{photos});ctx.gameCloud=game=>makeGameCloud(api,fs,user.uid,game);step('여는 중',100);await new Promise(r=>setTimeout(r,40)); /* 100% is seen: it is the moment before the site opens, never earlier */if(g!==generation)return;try{sessionStorage.removeItem(BOOT_AT)}catch{}await hooks.setAccount(key,record.state,{drop:!!ctx.out});record=null; /* a.record has it: this one would keep the library as it was at the start in memory for good */opening='';
+   a.record=record;active=a;ctx.sync=controller(a);a.unwatch=remote.watch(rev=>{if(!isActive(a)||!rev||a.out||quota.on)return;const b=a.record?.base;if(b?.kind==='v2'&&b.revision===rev)return;clearTimeout(a.watchT);a.watchT=setTimeout(()=>{if(isActive(a))run(a)},150)}); /* another device saved: take it in right away (2026-12-19) */ctx.sharedDrive=makeShared(api,fs,user,{photos});ctx.gameCloud=game=>makeGameCloud(api,fs,user.uid,game);step('여는 중',100);await new Promise(r=>setTimeout(r,40)); /* 100% is seen: it is the moment before the site opens, never earlier */if(g!==generation)return;try{sessionStorage.removeItem(BOOT_AT)}catch{}await hooks.setAccount(key,record.state,{drop:!!ctx.out});record=null; /* a.record has it: this one would keep the library as it was at the start in memory for good */opening='';
    login.textContent='로그아웃';controls(false);status(syncReadyStatus(a.record));
    hooks.lock(false);a.open?.();await run(a);if(a.seat?.isOut&&isActive(a))await goOut(a,a.other);if(isActive(a))hooks.sharedReady?.()
   }catch(e){if(g!==generation)return;console.error(e);status('계정 연결 중단 · '+e.message);login.textContent=user?'로그아웃':'Google 로그인';active=null;opening='';dropSeat();ctx.sync=null;hooks.bootError('계정 자료를 불러오지 못했습니다. 기존 자료는 변경하지 않았습니다.');hooks.lock(!!user);return}
   finally{if(g===generation){login.disabled=false;if(!user)hooks.lock(false);else if(active)hooks.lock(false)}}
  }
  const REDIRECT='dc-signing-in';
- login.onclick=async()=>{try{if(auth.currentUser){const a=active;if(a?.record?.dirty){await run(a);if(a.record.dirty&&!await ctx.confirm('동기화되지 않은 자료','이 기기에 저장된 변경사항을 유지한 채 로그아웃할까요?','로그아웃'))return}leavingNow=true;await authAPI.signOut(auth)}else if(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.standalone){try{sessionStorage.setItem(REDIRECT,'1')}catch{}await authAPI.signInWithRedirect(auth,new authAPI.GoogleAuthProvider(),authAPI.browserPopupRedirectResolver)}else await authAPI.signInWithPopup(auth,new authAPI.GoogleAuthProvider(),authAPI.browserPopupRedirectResolver)}catch(e){status('로그인 실패 · '+(e.code||e.message))}};
+ login.onclick=async()=>{try{if(auth.currentUser){const a=active;if(a?.record?.dirty){await run(a,{manual:true});if(a.record.dirty&&!await ctx.confirm('동기화되지 않은 자료','이 기기에 저장된 변경사항을 유지한 채 로그아웃할까요?','로그아웃'))return}leavingNow=true;await authAPI.signOut(auth)}else if(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.standalone){try{sessionStorage.setItem(REDIRECT,'1')}catch{}await authAPI.signInWithRedirect(auth,new authAPI.GoogleAuthProvider(),authAPI.browserPopupRedirectResolver)}else await authAPI.signInWithPopup(auth,new authAPI.GoogleAuthProvider(),authAPI.browserPopupRedirectResolver)}catch(e){status('로그인 실패 · '+(e.code||e.message))}};
  // Manual directions are explicit; never infer a destructive direction from a click.
  const summary=s=>s?'덱 '+s.decks.length+'개 · 카드 '+s.cards.length+'장 · 평가 '+Object.values(s.ratings||{}).filter(x=>x==='known'||x==='missed').length+'장':'저장된 자료 없음';
  async function backupDownload(state,name){
-  let blob;try{ctx.toast?.('백업 파일을 만들고 있어요…');blob=await backupFile(state,photos.load)}catch(e){console.warn('backup',e);ctx.toast?.(e?.message||'백업 파일을 만들지 못했어요.');return}
+  let blob;try{ctx.toast?.('백업 파일을 만들고 있어요…');blob=await backupFile(state,photos.loadMost)}catch(e){console.warn('backup',e);ctx.toast?.(e?.message||'백업 파일을 만들지 못했어요.');return}
   const url=URL.createObjectURL(blob),link=document.createElement('a');
   link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
  }
@@ -357,7 +367,7 @@ export async function initAccount(ctx,hooks){
  }
  async function requestDirection(direction,{automatic=false}={}){
   const a=active;if(!a||a.manual||a.out||ctx.locked||!['pull','push'].includes(direction))return;
-  if(automatic&&(!a.conflict||a.prompted))return;
+  if(automatic&&(!a.conflict||a.prompted||quota.on))return;if(!automatic)quota.over();
   a.manual=true;clearTimeout(timer);clearTimeout(a.conflictTimer);a.conflictTimer=0;let locked=false;
   controls(true,direction);
   try{
@@ -409,7 +419,7 @@ export async function initAccount(ctx,hooks){
     const next={state:r.state,base:baseOnly(result),version:r.version,dirty:false};
     await saveRecord(a,next);if(!isActive(a))return;a.record=next;a.conflict=false;a.prompted=false;status(SYNCED_STATUS)
    }
-  }catch(e){if(isActive(a)){console.error(e);if(e.message==='SYNC_CONFLICT'){a.prompted=false;markConflict(a)}else{if(automatic)a.prompted=true;if(transient(e)){status('연결이 잠깐 끊겼어요 · 기기 자료는 그대로예요 · 잠시 후 다시 눌러 주세요');if(automatic)retrySoon(a)}else if(quotaHit(e))quotaWait(a);else status('동기화 실패 · '+(e.message||'오류')+' · 기존 자료 보존')}}}
+  }catch(e){if(isActive(a)){console.error(e);if(e.message==='SYNC_CONFLICT'){a.prompted=false;markConflict(a)}else{if(automatic)a.prompted=true;if(transient(e)){status('연결이 잠깐 끊겼어요 · 기기 자료는 그대로예요 · 잠시 후 다시 눌러 주세요');if(automatic)retrySoon(a)}else if(quotaHit(e))quotaWait(a,e);else status('동기화 실패 · '+(e.message||'오류')+' · 기존 자료 보존')}}}
   finally{a.manual=false;if(isActive(a)){if(locked){hooks.lock(false);login.disabled=false}controls(false);if(a.conflict)queueConflictPrompt(a);else if(a.record.dirty)schedule(a)}}
  }
  pushButton.onclick=()=>requestDirection('push');
@@ -421,8 +431,8 @@ export async function initAccount(ctx,hooks){
  authAPI.onAuthStateChanged(auth,user=>{if(!user&&!signingIn)signInTools();signingIn=false;return switchUser(user)},e=>{status('계정 연결 실패 · '+e.message);hooks.bootError('로그인 상태를 확인할 수 없습니다. 다시 연결하세요.')});window.addEventListener('online',()=>run(active));
  // Phones: save the moment the app goes to the background (it may never come back before the other device opens),
  // and check the server right away when it comes back — after a long sleep, restart Firestore's connection first (it wakes up 'offline').
- let hiddenAt=0;
- const leaveSync=()=>{hiddenAt=Date.now();clearTimeout(focusTimer);if(active?.record)setTimeout(()=>{if(active?.record?.dirty){clearTimeout(timer);run(active)}},350)};
- const resumeSync=()=>{clearTimeout(focusTimer);if(document.hidden)return;const away=hiddenAt?Date.now()-hiddenAt:0;hiddenAt=0;focusTimer=setTimeout(()=>{if(!active)return;if(away>30000)api.disableNetwork(fs).then(()=>api.enableNetwork(fs)).catch(e=>console.warn(e)); /* the live watch only: what is read and saved does not wait for it (fast-read.mjs) */run(active)},away?60:1800)};
+ let hiddenAt=0,leftAt=0;
+ const leaveSync=()=>{hiddenAt=Date.now();clearTimeout(focusTimer);if(quota.on){if(hiddenAt-leftAt<120e3)return;leftAt=hiddenAt}if(active?.record)setTimeout(()=>{if(active?.record?.dirty){clearTimeout(timer);run(active,{once:true})}},350)};
+ const resumeSync=()=>{clearTimeout(focusTimer);if(document.hidden)return;const away=hiddenAt?Date.now()-hiddenAt:0;hiddenAt=0;if(quota.on)return;focusTimer=setTimeout(()=>{if(!active)return;if(away>30000)api.disableNetwork(fs).then(()=>api.enableNetwork(fs)).catch(e=>console.warn(e)); /* the live watch only: what is read and saved does not wait for it (fast-read.mjs) */run(active)},away?60:1800)};
  window.addEventListener('focus',resumeSync);document.addEventListener('visibilitychange',()=>{if(document.hidden){leaveSync();seatNow?.hide()}else{resumeSync();seatNow?.show()}});window.addEventListener('pagehide',()=>{leaveSync();seatNow?.hide(true)});window.addEventListener('pageshow',e=>{resumeSync();if(e.persisted)seatNow?.show()});setInterval(()=>run(active),120000)
 }
