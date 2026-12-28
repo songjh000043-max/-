@@ -53,6 +53,13 @@ test('학습: 가림 칸은 답 전에 글자를 덮고 답 뒤에 걷힌다 (20
  await expect.poll(see).toEqual({names:[false,false,false],red:true,elsewhere:0,line:true});const w=await img.evaluate(i=>i.getBoundingClientRect().width/i.closest('.study-question-body').getBoundingClientRect().width);expect(w).toBeGreaterThan(.8);
  await dock(page,'study-reveal').tap();await still(page);await expect.poll(async()=>(await see()).names).toEqual([true,true,true])});
 
+test('사진 넣기: 사파리는 WebP를 만들지 못해도 사진이 작아지고, 비치는 사진은 비친 채로 남는다 (2026-12-28)',async({page})=>{
+ await boot(page,{decks:[deck('a','덱')],cards:[card('a1','a','가')]});
+ const r=await page.evaluate(async()=>{const {readImage}=await import('./editor.mjs'),mk=async clear=>{const c=document.createElement('canvas');c.width=1000;c.height=700;const g=c.getContext('2d');if(!clear){g.fillStyle='#fff';g.fillRect(0,0,1000,700)}let x=5;const R=()=>(x=(x*1103515245+12345)&0x7fffffff)/0x7fffffff;for(let i=0;i<2500;i++){g.fillStyle=`rgb(${R()*255},${R()*255},${R()*255})`;g.fillRect(R()*600,R()*700,20,20)}const b=await new Promise(ok=>c.toBlob(ok,'image/png'));return new File([b],'a.png',{type:'image/png'})};
+  const look=async(f,d)=>{const i=new Image();i.src=d;await i.decode();const c=document.createElement('canvas');c.width=1000;c.height=700;const g=c.getContext('2d');g.drawImage(i,0,0);return{type:/^data:(.*?);/.exec(d)[1],small:d.length<f.size*4/3,w:i.naturalWidth,right:[...g.getImageData(900,350,1,1).data]}};
+  const a=await mk(false),b=await mk(true);return{size:a.size,shot:await look(a,await readImage(a)),clear:await look(b,await readImage(b))}});
+ expect(r.size).toBeGreaterThan(61440);expect(r.shot).toMatchObject({small:true,w:1000});expect(['image/webp','image/jpeg']).toContain(r.shot.type);expect(Math.min(...r.shot.right)).toBeGreaterThan(245);expect(r.clear.w).toBe(1000);expect(r.clear.right[3]).toBe(0)});
+
 test('학습: 옆으로 밀면 다음 카드로 넘어간다',async({page})=>{
  await boot(page,{decks:[deck('a','밀기 덱')],cards:[card('c1','a','첫째 카드'),card('c2','a','둘째 카드')]});await study(page,'밀기 덱');const q=page.locator(Q);await expect(q).toContainText('첫째 카드');
  await finger(q,line(-190,4,12),{fx:.75,fy:.4});await expect(q).toContainText('둘째 카드');await still(page);await finger(q,line(190,4,12),{fx:.25,fy:.4});await expect(q).toContainText('첫째 카드')});
