@@ -1433,7 +1433,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-bg {
 
 /* Unvisited: drain the marker's colour; visiting removes the veil and the red/blue returns. */
 
-.game-host[data-game="pokemon"] .pk-tmap-zone.is-locked .pk-tmap-piece { cursor: not-allowed; }
+.game-host[data-game="pokemon"] .pk-tmap-zone.is-locked .pk-tmap-piece { cursor: default; }
 .game-host[data-game="pokemon"] .pk-town-veil { position: absolute; pointer-events: none; }
 .game-host[data-game="pokemon"] .pk-town-veil,
 .game-host[data-game="pokemon"] .pk-tmap-zone.is-locked .pk-tmap-piece {
@@ -1560,7 +1560,9 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-bg {
 
 .game-host[data-game="pokemon"] .pk-modal { position: relative; }
 
-.game-host[data-game="pokemon"] [data-pk-drag] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.game-host[data-game="pokemon"] [data-pk-drag] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+/* What can be pressed shows the pointing hand, the ones that can be dragged as well. A rule of its own comes after this one. */
+.game-host[data-game="pokemon"] :where(button, select, summary, a[href], [role="button"], [role="tab"], [role="option"], [role="switch"], input[type="checkbox"], input[type="radio"], input[type="range"]):where(:not(:disabled)) { cursor: pointer; }
 
 .game-host[data-game="pokemon"] button[data-pk-drag],
 .game-host[data-game="pokemon"] [data-pk-grip] { touch-action: none; }
@@ -2633,7 +2635,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 
 /* Event line ("…을 손에 넣었다!"): the same window over the talk window until it is tapped */
 
-.game-host[data-game="pokemon"] .pk-evt-line { position: absolute; left: 0; right: 0; bottom: 0; z-index: 15; display: grid; align-content: center; padding: 12px 48px 12px 28px; }
+.game-host[data-game="pokemon"] .pk-evt-line { position: absolute; left: 0; right: 0; bottom: 0; z-index: 15; display: grid; align-content: center; padding: 12px 48px 12px 28px; cursor: pointer; }
 .game-host[data-game="pokemon"] .pk-evt-line[hidden] { display: none; }
 .game-host[data-game="pokemon"] .pk-evt-line.is-passive { pointer-events: none; }
 .game-host[data-game="pokemon"] .pk-evt-text { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; text-wrap: pretty; }

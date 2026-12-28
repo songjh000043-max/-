@@ -446,9 +446,12 @@ test('진화 축하는 진화 창에서만 하고, 다음 트레이너를 만나
   test.setTimeout(60000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await mountGame(page);
+  // The steps to the next trainer are rolled when this one is beaten: none, so that no wild Pokémon comes in between.
+  await page.evaluate(() => { window.roll = Math.random; Math.random = () => 0; });
   await winBattle(page, { key: '396', level: 13, moves: ['tackle'] });
   const evo = page.locator('[data-pk-modal="evolution"]');
   await expect(evo).toContainText('축하합니다! 찌르꼬는 찌르버드로 진화했다!', { timeout: 20000 });
+  await page.evaluate(() => { Math.random = window.roll; });
   if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, 'evo-done.png') });
   // From here at real speed: an event line would wait for a tap.
   await page.evaluate(() => {
@@ -475,9 +478,9 @@ test('진화 축하는 진화 창에서만 하고, 다음 트레이너를 만나
   }
   const next = await page.evaluate((road) => {
     const p = rs().stageProgress;
-    return { name: db.story.stages.find((s) => s.id === road).trainers[p.trainerIdx]?.nameKo, idx: p.trainerIdx };
+    return { name: db.story.stages.find((s) => s.id === road).trainers[p.trainerIdx]?.nameKo, idx: p.trainerIdx, wild: p.wildNeed };
   }, ROAD);
-  expect(next.idx).toBe(1);
+  expect(next).toMatchObject({ idx: 1, wild: 0 });
   // Lines of the road itself (a found item) may come first: nobody stands there meanwhile.
   const line = page.locator('.pk-evt-line');
   for (let i = 0; i < 5 && await line.isVisible(); i++) {
@@ -593,4 +596,50 @@ test('한 줄 대사는 치는 동안에도, 다 친 뒤에도 같은 자리에 
   expect(seen.text).toContain('탐험해 보세요');
   const start = seen.text.slice(0, 2);
   expect(seen.tops.filter(([key]) => key.startsWith(start)).length, JSON.stringify(seen)).toBe(1);
+});
+
+/** Every place that answers a press shows the pointing hand, and nothing else does. `listens` = the elements a click was asked of. */
+const handScan = (scope) => {
+  const top = document.querySelector(scope);
+  const found = new Set();
+  const press = 'button, select, summary, a[href], label, [role="button"], [role="tab"], [role="option"], [role="switch"], input[type="checkbox"], input[type="radio"], input[type="range"]';
+  const tag = (n) => `${n.tagName.toLowerCase()}.${String(n.className?.baseVal ?? n.className).split(' ').slice(0, 3).join('.')}`;
+  // The sheet behind a window, and the whole stage, take a tap anywhere: they are no buttons.
+  const loose = '.game-host, .pk-root, .pk-modal-backdrop, .pk-modal, .pk-stage, .pk-viewport-card, .pk-dialogue:not(.is-story), .pk-controls-slot';
+  const answers = (n) => (n.matches(press) || window.listens.has(n)) && !n.matches(loose);
+  const off = (n) => Boolean(n.closest(':disabled, [aria-disabled="true"], [inert]')) || getComputedStyle(n).pointerEvents === 'none';
+  for (const n of top.querySelectorAll('*')) {
+    if (!n.getClientRects().length || getComputedStyle(n).visibility === 'hidden') continue;
+    const { cursor } = getComputedStyle(n);
+    if (answers(n) && !off(n) && !n.matches('input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, label') && !/pointer|grab/.test(cursor)) found.add(`no hand: ${tag(n)}`);
+    if (cursor === 'pointer') {
+      let up = n;
+      while (up && !answers(up)) up = up.parentElement;
+      if (!up) found.add(`a hand for nothing: ${tag(n)}`);
+      else if (up.matches(':disabled')) found.add(`a hand on what is off: ${tag(n)}`);
+    }
+  }
+  return [...found];
+};
+test('컴퓨터에서 누를 수 있는 곳은 모두 손가락 커서이고, 누를 수 없는 곳은 아니다', async ({ page }) => {
+  test.setTimeout(150000);
+  await page.addInitScript(() => {
+    window.listens = new WeakSet();
+    const add = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function listen(type, ...rest) {
+      if (type === 'click' && this instanceof Element) window.listens.add(this);
+      return add.call(this, type, ...rest);
+    };
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mountGame(page);
+  const found = {};
+  for (const [name, openIt] of [...WINDOWS, ...FACILITY_WINDOWS, ...SCREENS]) {
+    await page.evaluate(() => modal(null));
+    await openIt(page);
+    const scope = SCREENS.some(([id]) => id === name) ? '.pk-root' : `[data-pk-modal="${name.split(':')[0]}"]`;
+    await expect(page.locator(scope).first(), name).toBeVisible();
+    for (const problem of await page.evaluate(handScan, scope)) (found[problem] ||= []).push(name);
+  }
+  expect(found).toEqual({});
 });
