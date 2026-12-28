@@ -1,0 +1,57 @@
+name: iOS simulator (daily)
+# Real iOS Safari in the simulator, once a day and by hand after a big change (Actions → this workflow → Run workflow).
+# It never holds back a deploy. When it fails it writes an issue, so the owner gets a mail; when it passes again it closes that issue.
+on:
+  schedule:
+    - cron: '20 19 * * *' # 04:20 in Seoul
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: ios-simulator
+  cancel-in-progress: true
+jobs:
+  simulator:
+    runs-on: macos-26-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Start the iPhone
+        run: |
+          xcrun simctl list devices available | grep "iPhone 17 (" | tail -1
+          ID=$(xcrun simctl list devices available | grep "iPhone 17 (" | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$ID"
+          xcrun simctl bootstatus "$ID" -b
+          sudo safaridriver --enable
+          echo "SIM_ID=$ID" >> "$GITHUB_ENV"
+          # Safari's first start on a new simulator is slow: let it happen before the checks ask for it
+          xcrun simctl launch "$ID" com.apple.mobilesafari
+      - name: Safari on the iPhone
+        run: node tests/webkit/simulator.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: simulator-failure
+          path: test-results/
+          retention-days: 14
+      - name: Tell the owner
+        if: always() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OK: ${{ job.status == 'success' }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          T='아이폰 시뮬레이터 검사 실패'
+          N=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$T in:title" --json number -q '.[0].number // empty')
+          if [ "$OK" = true ]; then
+            [ -z "$N" ] || gh issue close "$N" --repo "$GITHUB_REPOSITORY" --comment "다시 통과했어요. $RUN"
+          elif [ -n "$N" ]; then
+            gh issue comment "$N" --repo "$GITHUB_REPOSITORY" --body "오늘도 실패했어요. $RUN"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$T" --assignee "$GITHUB_REPOSITORY_OWNER" --body "하루 한 번 도는 검사예요. 배포는 막지 않았어요. 기록과 화면: $RUN"
+          fi
