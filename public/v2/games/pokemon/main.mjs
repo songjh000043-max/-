@@ -1944,7 +1944,10 @@ async function startGame(host, api, server) {
     const cleared = summary.phase === 'complete';
     const partner = getWalkingPartner(stage, rs);
     let text;
-    if (!summary.road) {
+    if (wildBlocked(rs) && wildPool(stage).length && !summary.must.left && !trainers.more(rs)) {
+      // Nobody at all would come: say why before `모험하기` is pressed in vain.
+      text = devOn() ? '야생 포켓몬 차단이 켜져 있어요! 만날 트레이너가 더 없어요.' : '스프레이가 켜져 있어요! 만날 트레이너가 더 없으니, 야생 포켓몬을 만나려면 스프레이를 꺼 주세요.';
+    } else if (!summary.road) {
       text = cleared ? stage.revisitNpc?.text || '' : '내리막길을 따라 달려 보세요. 사이클링 트레이너가 차례로 나타나요.';
     } else if (cleared && freshRoadClear(rs, summary)) {
       text = `${withJosa(stage.locationKo || stage.nameKo, '은', '는')} 다 지나왔어요. 포켓몬을 더 찾아보거나 다음 길로 가 봐요.`;

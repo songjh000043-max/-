@@ -171,4 +171,4 @@ export function createWildFeature(ctx) {
 
 /** Why no wild Pokémon came although the player looked for one. */
 export const noWildKo = (rs, devOn) => (devOn && rs.devNoWild ? '야생 포켓몬 차단을 켜 두어서 나타나지 않아요.'
-  : rs.repelRemaining > 0 ? '스프레이를 뿌려서 야생 포켓몬이 다가오지 않아요. 만나려면 스프레이를 꺼 주세요.' : '야생 포켓몬이 보이지 않아요.');
+  : rs.repelRemaining > 0 ? '스프레이가 켜져 있어서 야생 포켓몬이 나오지 않아요. 만나려면 스프레이를 꺼 주세요.' : '야생 포켓몬이 보이지 않아요.');

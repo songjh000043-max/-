@@ -260,7 +260,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) 
     await ui.show(save(ROAD, ROAD, { repelRemaining: 2, hms: ['surf'] }));
     await expect(ui.button('wild')).toContainText(/트레이너 \d+명 남음/);
     await openPlace(page, 'wild_surf');
-    await expect(page.locator('.pk-alert').filter({ hasText: '스프레이를 뿌려서' })).toBeVisible();
+    await expect(page.locator('.pk-alert').filter({ hasText: '스프레이가 켜져 있어서' })).toBeVisible();
     expect((await ui.region()).activeBattle).toBeFalsy();
     await ui.show(save(ROAD, ROAD));
     await expect(ui.button('wild')).toBeVisible();
