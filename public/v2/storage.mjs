@@ -36,7 +36,7 @@ const heldPart=r=>{const p={hash:r.hash,size:r.size};Object.defineProperty(p,'pa
 // Each photo's entry in the list names that one document ({key,hash,size,pack:1}); it is counted, written and deleted once, and stays while any photo in it is still named.
 // Photos already on the server stay as they are. One new small photo by itself goes up as before. A document holds photos of one deck only (or of the same few decks): a deck that is
 // locked or thrown away later takes its documents with it. Reading came a release before writing, so that pages left open can read them.
-export const PACKS=false;
+export const PACKS=true;
 const PACK_ONE=250000,PACK_ALL=650000,isPack=a=>Array.isArray(a)&&a.length===1&&a[0]?.pack===1,packable=v=>isPlain(v)&&v.data.length<=PACK_ONE&&/^[\x20\x21\x23-\x5b\x5d-\x7e]*$/.test(v.data); // nothing JSON would write in another way: a line break in a photo's text once made its whole document unreadable (found in review)
 const packText=list=>'{'+list.map(([k,v])=>'"'+k+'":{"data":"'+v.data+'"}').join(',')+'}';
 function packLists(list){const out=[];let at=[],n=2;for(const x of list){const len=x[1].data.length+80;if(at.length&&n+len>PACK_ALL){out.push(at);at=[];n=2}at.push(x);n+=len}if(at.length)out.push(at);return out}
@@ -55,7 +55,7 @@ export async function encode(s,{base=null,load=null,onProgress=null,mirror=null,
  // photos the list does not name yet, 24 at a time (a deck copied from the 공유 드라이브 can bring hundreds)
  // A document of the server's in which a photo is no longer used, in a library with a locked deck: that photo may be the readable form of one that is encrypted now. The others are
  // put in a document of their own, and the old one goes when no kept save names it.
- const stale=new Set();if(s.decks.some(d=>d.lock))for(const [k,a] of Object.entries(base?.media||{}))if(isPack(a)&&!Object.hasOwn(s.media,k))stale.add(a[0].key);
+ const stale=new Set();if(s.decks.some(d=>d.lock)||(s.trash||[]).some(e=>(e?.decks||[]).some(r=>r.item?.lock)))for(const [k,a] of Object.entries(base?.media||{}))if(isPack(a)&&!Object.hasOwn(s.media,k))stale.add(a[0].key);
  const knownOf=k=>{const a=base?.media?.[k];return isPack(a)&&stale.has(a[0].key)?undefined:a};
  const only=mirror?sharedOnly(s):new Set(),left=new Set([...only].filter(k=>s.media[k]&&!isLink(k)&&mirror(k,{cold:typeof s.media[k]?.data!=='string',known:knownOf(k)})));
  const lack=Object.keys(s.media).sort().filter(k=>!isLink(k)&&!left.has(k)&&typeof s.media[k]?.data!=='string'&&!knownOf(k)?.length);let held=new Map();const fresh=[]; // small photos the list does not name yet: put together below
