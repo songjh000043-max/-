@@ -15,7 +15,12 @@ const ROWS='.decktile,.foldertile,.resultrow,.cardrow,label,li,article';
 // a press on these is their own, not the row's
 const OWN='input,select,textarea,.tile-more,.row-actions,.trash-actions,.deck-inline-input,.resultrow>[data-action="star"],[data-recent]';
 
-function kindOf(el){if(!(el instanceof HTMLInputElement)||el.type!=='checkbox'||el.disabled||el.closest(OWN_LISTS))return -1;return KINDS.findIndex(([a])=>el.hasAttribute(a))}
+// 덱 고르기: a folded folder is a row among the decks (its box ticks what is inside); one that lies open is not, its decks are
+const PICK=KINDS.findIndex(([a])=>a==='data-pick-deck'),groupOf=b=>b.closest('.tp-folder')?.nextElementSibling,shutFolder=b=>b.hasAttribute('data-pick-folder')&&!!groupOf(b)?.hasAttribute('data-folded')&&!b.closest('.finding');
+// a folder passed too far gets back exactly the decks that were ticked in it
+function folderSetter(){const had=new Map();return(b,on)=>{const inside=[...groupOf(b).querySelectorAll('[data-pick-deck]:not(:disabled)')];if(!had.has(b))had.set(b,{was:b.checked,ticks:inside.map(x=>x.checked)});const h=had.get(b);
+ if(on===h.was){inside.forEach((x,i)=>{x.checked=h.ticks[i]});groupOf(b).dispatchEvent(new Event('change',{bubbles:true}))}else{b.checked=on;b.dispatchEvent(new Event('change',{bubbles:true}))}}}
+function kindOf(el){if(!(el instanceof HTMLInputElement)||el.type!=='checkbox'||el.disabled||el.closest(OWN_LISTS))return -1;if(el.hasAttribute('data-pick-folder'))return shutFolder(el)?PICK:-1;return KINDS.findIndex(([a])=>el.hasAttribute(a))}
 export function scrollerOf(el){for(let n=el?.parentElement;n&&n!==document.body;n=n.parentElement){if(n.scrollHeight>n.clientHeight+2&&/(auto|scroll)/.test(getComputedStyle(n).overflowY))return n}return null}
 
 // the part of the list that can be seen: under the title bar and whatever is stuck below it
@@ -48,11 +53,12 @@ export function bindDragSelect(root=document){
  let s=null,p=null,eatUntil=0;
  root.addEventListener('pointerdown',e=>{eatUntil=0;if(s||e.button!==0)return;let box=e.target,k=kindOf(box),row=false,head=null,on=null;
   const line=e.target.closest?.('.tp-folder'),tick=line&&!e.target.closest('.tp-fold')&&(e.pointerType==='mouse'||e.target.matches('input'))?line.querySelector('[data-pick-folder]:not(:disabled)'):null; // 덱 고르기: a folder's line begins the slide at the first deck below it
-  if(tick){box=[...root.querySelectorAll('input[data-pick-deck]:not(:disabled)')].find(b=>b.getClientRects().length&&line.compareDocumentPosition(b)&4)||null;k=box?kindOf(box):-1;if(k>=0){head=line;on=!tick.checked;row=e.target!==tick}}
+  if(tick&&shutFolder(tick)){box=tick;k=kindOf(tick);row=e.target!==tick}
+  else if(tick){box=[...root.querySelectorAll('input[data-pick-deck]:not(:disabled)')].find(b=>b.getClientRects().length&&line.compareDocumentPosition(b)&4)||null;k=box?kindOf(box):-1;if(k>=0){head=line;on=!tick.checked;row=e.target!==tick}}
   if(k<0&&!tick&&e.pointerType==='mouse'){const t=e.target.closest?.('.decktile,.foldertile,.resultrow,.tp-deck');box=t&&!e.target.closest(OWN)?t.querySelector('input[data-select],input[data-trash-check],input[data-pick-deck]'):null;k=box?kindOf(box):-1;row=k>=0}
   if(k<0)return;if(row)e.preventDefault(); // no text gets marked under the slide
-  const [attr,key]=KINDS[k],live=k<LIVE,boxes=[...root.querySelectorAll('input['+attr+']')].filter(b=>!b.disabled&&!b.closest(OWN_LISTS)&&b.getClientRects().length);
-  p={boxes,key,live};s=slide({rows:boxes.map(b=>b.closest(ROWS)||b.parentElement),at:boxes.indexOf(box),on:on??!box.checked,head,e,was:i=>boxes[i].checked,set:(i,on)=>{boxes[i].checked=on;if(live)boxes[i].dispatchEvent(new Event('change',{bubbles:true}))}})},true);
+  const [attr,key]=KINDS[k],live=k<LIVE,boxes=[...root.querySelectorAll('input['+attr+']'+(k===PICK?',input[data-pick-folder]':''))].filter(b=>(!b.hasAttribute('data-pick-folder')||shutFolder(b))&&!b.disabled&&!b.closest(OWN_LISTS)&&b.getClientRects().length);
+  const folder=folderSetter();p={boxes,key,live};s=slide({rows:boxes.map(b=>b.closest(ROWS)||b.parentElement),at:boxes.indexOf(box),on:on??!box.checked,head,e,was:i=>boxes[i].checked,set:(i,on)=>{if(boxes[i].hasAttribute('data-pick-folder'))return folder(boxes[i],on);boxes[i].checked=on;if(live)boxes[i].dispatchEvent(new Event('change',{bubbles:true}))}})},true);
  addEventListener('pointermove',e=>{if(s?.pointer===e.pointerId)s.move(e)},{passive:true});
  const end=e=>{if(s?.pointer!==e.pointerId)return;const done=s.end(),was=p;s=p=null;if(!done)return;eatUntil=performance.now()+350;if(was.live)return;
   // A handler may redraw its window, so each box is found again by its key.

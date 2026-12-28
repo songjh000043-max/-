@@ -165,9 +165,12 @@ export function duplicate(s,kind,itemId){
  return kind==='folder'?copyFolder(item,item.parentId,true):kind==='deck'?copyDeck(item,item.folderId,true):copyCard(item,item.deckId)
 }
 // Every deck inside a folder (sub-folders too): study records cleared, cards kept. Returns the backup for undo.
+// The missed answers stay written down: 오답 통계 counts them over every round of the deck (misses.mjs, 2026-12-28). What a card is now (ratings) never comes from them.
 export function folderDecks(s,folderId){const ids=descendants(s,folderId);return s.decks.filter(d=>ids.has(d.folderId))}
 export function resetFolder(s,folderId){const out={ratings:{},events:[]};for(const d of folderDecks(s,folderId)){const b=resetDeck(s,d.id);Object.assign(out.ratings,b.ratings);out.events.push(...b.events)}return out}
-export function resetDeck(s,deckId){if(s.settings.sessions)delete s.settings.sessions[deckId];const ids=new Set(s.cards.filter(c=>c.deckId===deckId).map(c=>c.id)),backup={ratings:Object.fromEntries(Object.entries(s.ratings).filter(([k])=>ids.has(k))),events:s.events.filter(e=>ids.has(e.id))};for(const k of ids)delete s.ratings[k];s.events=s.events.filter(e=>!ids.has(e.id));return backup}
+export function resetDeck(s,deckId){if(s.settings.sessions)delete s.settings.sessions[deckId];const ids=new Set(s.cards.filter(c=>c.deckId===deckId).map(c=>c.id)),backup={ratings:Object.fromEntries(Object.entries(s.ratings).filter(([k])=>ids.has(k))),events:s.events.filter(e=>ids.has(e.id)&&e.rating!=='missed')};for(const k of ids)delete s.ratings[k];s.events=s.events.filter(e=>!ids.has(e.id)||e.rating==='missed');return backup}
+// 오답 통계 → 횟수 지우기: → what was taken away, for 실행 취소. What each card is now stays.
+export function clearMisses(s,deckId){const ids=new Set(s.cards.filter(c=>c.deckId===deckId).map(c=>c.id)),gone=e=>ids.has(e.id)&&e.rating==='missed',out=s.events.filter(gone);s.events=s.events.filter(e=>!gone(e));return out}
 // Stored indices are zero-based; old cards still carry a single correctIndex.
 export function answerIndices(c){
  if(typeof c.correctNumbers==='string'){const input=c.correctNumbers.trim();if(!/^\d+(?:[\s,，]+\d+)*$/.test(input))return [];return input.split(/[\s,，]+/).map(x=>Number(x)-1)}

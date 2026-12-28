@@ -1,7 +1,7 @@
 
 import {bindTooltips} from './tooltips.mjs';
 import * as M from './model.mjs';
-import {flashWord,$,esc,icon,ib,attrs,star,paletteHTML,bindPalette,syncPalette,pickedColor,choosePalette,library,deckManager,searchView,favorites,favoriteCards,FAV_SORTS,trashView,typeNames,pathName,waitUrl,downloadJSON,downloadZip,downloadText,rememberFolder,resultsLeft,moreResults,resultCards,studyCount,selectionBar,trashBar,STUDY_WHATS} from './library-ui.mjs';
+import {flashWord,$,esc,icon,ib,attrs,star,paletteHTML,bindPalette,syncPalette,pickedColor,choosePalette,library,deckManager,searchView,favorites,favoriteCards,FAV_SORTS,trashView,typeNames,pathName,waitUrl,downloadJSON,downloadZip,downloadText,downloadCSV,rememberFolder,resultsLeft,moreResults,resultCards,studyCount,selectionBar,trashBar,STUDY_WHATS} from './library-ui.mjs';
 import {SHORTCUTS,bindings,keyLabel,validCode,assignShortcut,eventCode} from './shortcuts.mjs';
 import {makeWorkshop,commitWorkshop,copyCards,workshopView,prefs,workshopChanged,workshopLinkedPlan,workshopStale,newDeckDraft,writtenRows,syncWorkshopStars,syncWorkshopPrefs,touchWorkshopPref,aiSteps,AI_TIPS,commitState,workSelectionBar,workInfo,workMatches,workCount} from './workshop.mjs';
 import {bindDrag} from './drag.mjs';
@@ -22,6 +22,7 @@ import {fixCards,fixText,answerCards,answerJSON,reviewList,kindOf,fixGuideHTML,d
 import {studyView,startStudy,studyAction,studyChange,studyKey,startDeckStudy,settleSaves,answersWaiting,forgetWaiting,bindFlashTap,startFolderStudy,cancelAuto,pauseStudy,leaveExam,mountAv,examInput,bindStudyPanel,bindStudySwipe,bindDockDrag,bindCardHead,bindLimit,limitChanged,warmGlyphs,bindArrowHold,quickCardForm,cardForAI,copyText,sxPre,studyCardKey,refreshStudyCard,fitGhost,keepAwake,coming,withComing} from './study.mjs';
 import {applySilhouettes} from './silhouette.mjs';
 import {coverUrl,coverMark,markOf} from './masks.mjs';
+import {missWindow,missCSV} from './misses.mjs';
 import {initTour} from './tutorial.mjs';
 import * as points from './points.mjs';
 import * as timer from './timer.mjs';
@@ -686,11 +687,11 @@ async function removeSelection(list){
 function keepSessions(ids){const was=structuredClone(Object.entries(ctx.state.settings.sessions||{}).filter(([k])=>ids.has(k)));return s=>{for(const [k,v] of was)if(!s.settings.sessions?.[k]&&s.decks.some(d=>d.id===k))(s.settings.sessions??={})[k]=v}}
 async function resetFolder(id){const f=ctx.state.folders.find(x=>x.id===id);if(!f)return;const decks=M.folderDecks(ctx.state,id),checked=decks.reduce((n,d)=>n+ctx.state.cards.filter(c=>c.deckId===d.id&&['known','missed'].includes(ctx.state.ratings[c.id])).length,0);
  if(!decks.length)return toast('이 폴더에는 덱이 없어요.');
- if(!await confirm('폴더 전체 학습 초기화','‘'+f.name+'’ 안의 덱 '+decks.length+'개(하위 폴더 포함)의 학습 기록을 모두 지워요'+(checked?' (평가한 카드 '+checked+'장)':'')+'. 카드와 순서는 그대로예요.','모두 초기화'))return;await settleSaves(); // a study just left writes its place first, not over the cleared record
+ if(!await confirm('폴더 전체 학습 초기화','‘'+f.name+'’ 안의 덱 '+decks.length+'개(하위 폴더 포함)의 학습 기록을 모두 지워요'+(checked?' (평가한 카드 '+checked+'장)':'')+'. 카드와 순서, 오답 통계의 틀린 횟수는 그대로예요.','모두 초기화'))return;await settleSaves(); // a study just left writes its place first, not over the cleared record
  const ids=new Set(decks.map(d=>d.id)),kept=keepSessions(ids),b=await mutate(s=>M.resetFolder(s,id));toast('덱 '+decks.length+'개의 학습 기록을 초기화했어요.',()=>mutate(s=>{const cards=new Set(s.cards.filter(c=>ids.has(c.deckId)).map(c=>c.id));for(const [k,v] of Object.entries(b.ratings))if(cards.has(k)&&!s.ratings[k])s.ratings[k]=v;for(const e of b.events)if(cards.has(e.id))s.events.push(e);kept(s)}))
 }
 async function reset(id){
- if(!await confirm('학습 기록을 초기화할까요?','이 덱의 학습 기록만 지워요. 카드와 순서는 그대로예요.','초기화'))return;await settleSaves();
+ if(!await confirm('학습 기록을 초기화할까요?','이 덱의 학습 기록만 지워요. 카드와 순서, 오답 통계의 틀린 횟수는 그대로예요.','초기화'))return;await settleSaves();
  const kept=keepSessions(new Set([id])),b=await mutate(s=>M.resetDeck(s,id));toast('학습 기록을 초기화했어요.',()=>mutate(s=>{const ids=new Set(s.cards.filter(c=>c.deckId===id).map(c=>c.id));for(const [k,v] of Object.entries(b.ratings))if(ids.has(k)&&!s.ratings[k])s.ratings[k]=v;for(const e of b.events)if(ids.has(e.id))s.events.push(e);kept(s)}))
 }
 // Where the picked things are now is not offered; with more than one place left, one has to be picked first.
@@ -775,24 +776,25 @@ function guide(){const b=bindings(ctx.state.settings),kb=a=>esc(keyLabel(b[a])),
   L('게임 모드','설정에서 켜면 왼쪽 메뉴에 게임이 생겨요. 컴퓨터에선 <b>학습 화면 옆에 게임창</b>이 나란히 — 사이의 바를 끌어 크기 조절, 카드 위쪽 줄의 <b>게임</b> 버튼 하나로 접고 펴요(접으면 화면에서 완전히 사라져요). 게임은 하던 그대로 이어져요.'),
   L('학습 방식 고르기','덱 줄을 누르면 <b>▶ 이어서 학습 · ↺ 처음부터 학습 · 오답 복습</b>이 나와요. 하나를 누르면 그 칸만 남고 오른쪽으로 <b>원본 모드</b>(카드를 만든 그대로) · <b>객관식 모드</b>(선지 4·5·15개나 직접 입력. 주관식 카드는 같은 덱의 다른 정답으로 선지를 만들고, 이미 객관식인 카드도 그 개수에 맞춰요) · <b>주관식 모드</b>(객관식도 선지 없이 답을 떠올려요) · <b>실루엣 모드</b>(문제 사진을 그림자만 남기고 맞혀요, 흰 배경은 자동으로 지워요)가 나와요. 고르면 시작하고, 누른 칸을 다시 누르면 접혀요. 방식이 하나뿐인 덱은 바로 시작해요. 카드는 그대로예요. 학습 중에는 방식을 바꿀 수 없어요 — 위에 <b>주관식 모드</b> 같은 표시만 보이고, 바꾸려면 돌아가서 다시 골라요.'),
   L('三 학습 옵션','자동 이동·카드 랜덤 순서·선지 섞기·문제당 시간, 공유·수정·삭제. <b>랜덤</b>은 정답·사진·주제가 같은 카드끼리 멀리 떨어지게 섞어요.'),
+  L('오답 통계','덱 메뉴(三)의 <b>오답 통계</b>에서 문제마다 몇 번 틀렸는지 봐요. <b>카드순 · 오답순</b>으로 바꿔 보고, 줄을 누르면 사진·정답·해설이 펼쳐져요. <b>내보내기</b>는 엑셀 파일(모든 카드) · PDF 문제지 · JSON(틀린 카드만). <b>틀린 카드 학습</b>은 보이는 순서대로 풀어요. 학습 기록을 초기화해도 틀린 횟수는 남고, <b>횟수 지우기</b>로만 0번이 돼요.'),
   L('학습 모드 · 시험 모드','덱 줄을 누르면 오른쪽 끝에 있는 <b>시험 모드</b>로 켜고 꺼요(박스형 보기에선 덱의 아이콘 줄에 있고, 덱 편집의 <b>모드</b>와 같아요). <b>학습 모드</b>(개별 채점)는 문제마다 바로 정답과 해설을, <b>시험 모드</b>(일괄 채점)는 끝까지 풀고 마지막 문제의 <b>채점하기</b>로 한꺼번에 채점해 정오표를 보여 줘요. 정오표에서 <b>오답</b>·<b>미응답</b> 칸을 누르면 그 문제만 남고, 맞게 쓴 답이 오답이면 <b>맞은 걸로</b>를 누르세요.'),
   L('문제당 시간 제한','덱 줄을 누르면 오른쪽 끝에 있는 <b>시간 제한</b>에서 정해요 — 10초 · 20초 · 30초 · 1분이나 직접 입력(3~600초). 덱마다 기억하고, 학습 중에는 <b>三</b>이나 위쪽의 남은 시간을 눌러 바꿔요(덱 편집의 <b>학습 설정</b>에도 있어요). 시간이 다 되면 <b>학습 모드</b>는 정답을 보여 주고(기록은 직접 고를 때만 남아요), <b>시험 모드</b>는 쓴 답을 둔 채 다음 문제로 넘어가요. 시간이 끝난 시험 문제는 돌아가도 답을 바꿀 수 없어요. 다른 탭을 보거나 창 · 카드 목록 · 三을 열어 두면 멈춰요. 폴더 전체 · 즐겨찾기 학습은 덱과 따로, 학습 화면의 三에서 정해요.'),
   L('▶ 이어서 학습','아직 평가 안 한 카드부터, 카드 번호 그대로. 위치 버튼(3 / 20)을 누르면 카드 목록.'),
-  L('타이머','왼쪽 메뉴의 <b>타이머</b>에서 <b>덱 담기</b>로 오늘 볼 덱을 올려요(폴더 이름 앞의 ⌄로 폴더를 접을 수 있어요). 홈에서는 덱 메뉴(三)의 <b>타이머</b>로 바로 담고 빼요. 담은 덱의 줄은 홈의 덱 줄과 같아요 — 줄을 누르면 <b>이어서 학습 · 처음부터 학습 · 오답 복습</b>과 시험 모드·랜덤·초기화가 나오고, 三에는 편집·내보내기·<b>타이머에서 빼기</b>가 있어요. 줄을 끌어서 순서를 바꾸고(폰은 길게 눌렀다가), 위의 <b>이름순 · 최신순</b>으로 한 번에 정렬해요. <b>덱 담기</b> 창에서는 체크칸을 누른 채(마우스는 줄을 눌러도 돼요) 위아래로 끌면 지나간 덱이 쭉 골라져요. 담은 덱을 학습하는 동안 그 덱의 시간이 저절로 올라가고, 다른 화면으로 나가거나 5분 동안 아무것도 누르지 않으면 멈춰요. 위의 <b>시작</b>을 누르면 첫 덱이 바로 열리고 시간이 흐르기 시작해요(그다음부터는 <b>이어서 하기</b>). 그 아래 바는 담은 덱 전체의 진도예요 — 채워진 만큼이 <b>학습 완료한 카드</b>, 세로 눈금이 <b>지금 맞춰야 할 진도</b>라서 몇 장 밀렸는지 앞섰는지 바로 보여요(학습하는 동안에도 카드 위에 같은 바가 그대로 보여요). 바 밑의 표는 위아래가 같은 항목이에요 — <b>지금까지</b>는 끝낸 덱 · 학습한 카드 수와 총 학습 시간, 실제로 걸린 덱당 · 카드당 평균 시간이고, <b>앞으로</b>는 남은 덱 · 카드 수와 남은 학습 시간, 목표에 맞추려면 덱당 · 카드당 평균 몇 분 안에 봐야 하는지예요. <b>쉬는 시간</b>은 위가 오늘 쉰 시간, 아래가 이 속도로 목표 시각에 맞추면서 앞으로 더 쉴 수 있는 시간이에요(목표 시각을 넣었을 때). 큰 시간 옆에는 <b>이 속도로 끝나는 시각</b>이 있어요. 목표 시간을 넣었으면 학습 화면의 덱 이름 옆에 <b>이 덱에 남은 시간</b>과 <b>전체 남은 시간</b>이 1초씩 줄어들어요(다 쓰면 빨간 +시간, 목표가 없으면 이 덱을 본 시간). <b>일시정지</b>(학습 화면에서는 시간 앞의 ⏸)를 누르면 다시 누를 때까지 재지 않아요(새로고침해도 멈춘 채로 있어요). <b>목표 시간</b>은 학습한 시간만큼만 줄어요. <b>목표 시각</b>으로 바꾸면 ‘오후 6:00까지’처럼 시각을 정해요 — 학습하지 않는 동안에도, 일시정지하거나 창을 닫아도 남은 시간이 계속 줄고, 남은 덱마다 몇 분씩 볼 수 있는지 다시 나눠 줘요(이미 지난 시각을 넣으면 내일이에요). 끝까지 푼 덱엔 ✓가 붙고(눌러서 바꿀 수 있어요), 타이머에서 시작한 학습은 끝 화면에서 <b>다음 덱</b>으로 바로 넘어가요. <b>기록</b>에는 덱마다 걸린 시간이 덱별 · 날짜별로 남고(초기화하거나 덱을 빼도 남아요), 덱에서 나가 있던 시간은 타이머 첫 화면의 <b>쉬는 시간</b>에 바로 올라가고 기록에도 날마다 남아요 — 목표를 어떻게 정했든, 창을 닫아 두어도 계산돼요. 일시정지한 시간도 쉰 시간이고, 4시간 넘게 나가 있으면 자는 시간으로 보고 빼요. 로그인하면 담은 덱 · 목표 · 잰 시간 · 기록이 컴퓨터와 폰에서 이어져요.'),
+  L('타이머','왼쪽 메뉴의 <b>타이머</b>에서 <b>덱 담기</b>로 오늘 볼 덱을 올려요(폴더는 접힌 채로 나와요. 이름 앞의 ⌄나 <b>모두 펴기</b>로 열고, 폴더 체크칸을 누르면 안의 덱을 한꺼번에 골라요). 홈에서는 덱 메뉴(三)의 <b>타이머</b>로 바로 담고 빼요. 담은 덱의 줄은 홈의 덱 줄과 같아요 — 줄을 누르면 <b>이어서 학습 · 처음부터 학습 · 오답 복습</b>과 시험 모드·랜덤·초기화가 나오고, 三에는 편집·내보내기·<b>타이머에서 빼기</b>가 있어요. 줄을 끌어서 순서를 바꾸고(폰은 길게 눌렀다가), 위의 <b>이름순 · 최신순</b>으로 한 번에 정렬해요. <b>덱 담기</b> 창에서는 체크칸을 누른 채(마우스는 줄을 눌러도 돼요) 위아래로 끌면 지나간 덱이 쭉 골라져요. 담은 덱을 학습하는 동안 그 덱의 시간이 저절로 올라가고, 다른 화면으로 나가거나 5분 동안 아무것도 누르지 않으면 멈춰요. 위의 <b>시작</b>을 누르면 첫 덱이 바로 열리고 시간이 흐르기 시작해요(그다음부터는 <b>이어서 하기</b>). 그 아래 바는 담은 덱 전체의 진도예요 — 채워진 만큼이 <b>학습 완료한 카드</b>, 세로 눈금이 <b>지금 맞춰야 할 진도</b>라서 몇 장 밀렸는지 앞섰는지 바로 보여요(학습하는 동안에도 카드 위에 같은 바가 그대로 보여요). 바 밑의 표는 위아래가 같은 항목이에요 — <b>지금까지</b>는 끝낸 덱 · 학습한 카드 수와 총 학습 시간, 실제로 걸린 덱당 · 카드당 평균 시간이고, <b>앞으로</b>는 남은 덱 · 카드 수와 남은 학습 시간, 목표에 맞추려면 덱당 · 카드당 평균 몇 분 안에 봐야 하는지예요. <b>쉬는 시간</b>은 위가 오늘 쉰 시간, 아래가 이 속도로 목표 시각에 맞추면서 앞으로 더 쉴 수 있는 시간이에요(목표 시각을 넣었을 때). 큰 시간 옆에는 <b>이 속도로 끝나는 시각</b>이 있어요. 목표 시간을 넣었으면 학습 화면의 덱 이름 옆에 <b>이 덱에 남은 시간</b>과 <b>전체 남은 시간</b>이 1초씩 줄어들어요(다 쓰면 빨간 +시간, 목표가 없으면 이 덱을 본 시간). <b>일시정지</b>(학습 화면에서는 시간 앞의 ⏸)를 누르면 다시 누를 때까지 재지 않아요(새로고침해도 멈춘 채로 있어요). <b>목표 시간</b>은 학습한 시간만큼만 줄어요. <b>목표 시각</b>으로 바꾸면 ‘오후 6:00까지’처럼 시각을 정해요 — 학습하지 않는 동안에도, 일시정지하거나 창을 닫아도 남은 시간이 계속 줄고, 남은 덱마다 몇 분씩 볼 수 있는지 다시 나눠 줘요(이미 지난 시각을 넣으면 내일이에요). 끝까지 푼 덱엔 ✓가 붙고(눌러서 바꿀 수 있어요), 타이머에서 시작한 학습은 끝 화면에서 <b>다음 덱</b>으로 바로 넘어가요. <b>기록</b>에는 덱마다 걸린 시간이 덱별 · 날짜별로 남고(초기화하거나 덱을 빼도 남아요), 덱에서 나가 있던 시간은 타이머 첫 화면의 <b>쉬는 시간</b>에 바로 올라가고 기록에도 날마다 남아요 — 목표를 어떻게 정했든, 창을 닫아 두어도 계산돼요. 일시정지한 시간도 쉰 시간이고, 4시간 넘게 나가 있으면 자는 시간으로 보고 빼요. 로그인하면 담은 덱 · 목표 · 잰 시간 · 기록이 컴퓨터와 폰에서 이어져요.'),
   L('휴대폰','한 화면에 맞춰지고, 카드를 옆으로 밀어 넘겨요. 화면보다 넓은 표는 표를 밀면 옆으로 움직여요. 긴 해설은 접혀 있어요. 학습하는 동안엔 화면이 저절로 꺼지지 않아요(5분 동안 손대지 않으면 꺼져요). 학습하다가 새로고침되거나 튕겨도 다시 열리면 <b>보던 카드</b>로 돌아와요.'),
   L('뒤로 가기','브라우저나 휴대폰의 <b>뒤로 가기</b>를 누르면 사이트 안에서 한 단계씩 돌아가요: 열린 창 → 학습 → 폴더 → 홈. 홈에서 누르면 사이트를 나가요.'),...(touch?[KEYS]:[])]],
  ['organize','정리하기',[
-  L('덱 줄 누르기','아래로 <b>▶ 이어서 학습 · ↺ 처음부터 학습 · 오답 복습</b>, 오른쪽 끝에 <b>시험 모드 · 랜덤 · 초기화</b>. 시작 버튼을 누르면 그 옆으로 방식(원본 · 객관식 · 주관식 · 실루엣)이 나와요. 다 푼 덱은 장수 옆에 ✓가 붙고 <b>이어서 학습</b>이 꺼져요. 다시 풀다가 나왔으면 <b>▶ 이어서 학습 5/8</b>로 그 자리부터. 열린 줄에서 제목·설명을 누르면 그 자리에서 수정.'),
-  L('숨은 버튼','줄 끝 <b>三</b> 덱 메뉴(또는 줄을 왼쪽으로 밀기): 편집·복사·복제·AI로 고치기·타이머·색상·내보내기·잠그기·삭제. <b>☆</b> 즐겨찾기는 줄에 바로 있어요. 폴더 줄의 <b>三</b> 폴더 메뉴엔 이름·색상·복사·복제·내보내기·초기화·삭제.'),
+  L('덱 줄 누르기','아래로 <b>▶ 이어서 학습 · ↺ 처음부터 학습 · 오답 복습</b>, 오른쪽 끝에 <b>시험 모드 · 랜덤 · 초기화</b>. 시작 버튼을 누르면 그 옆으로 방식(원본 · 객관식 · 주관식 · 실루엣)이 나와요. 다 푼 덱은 장수 옆에 ✓가 붙고 <b>이어서 학습</b>이 꺼져요. 다시 풀다가 나왔으면 <b>▶ 이어서 학습 5/8</b>로 그 자리부터. '+(winWide<=850?'이름은 <b>三 → 편집</b>에서 고쳐요.':'열린 줄에서 제목·설명을 누르면 그 자리에서 수정.')),
+  L('숨은 버튼','줄 끝 <b>三</b> 덱 메뉴(또는 줄을 왼쪽으로 밀기): 편집·복사·복제·AI로 고치기·타이머·색상·오답 통계·내보내기·잠그기·삭제. '+(winWide<=850?'즐겨찾기도 여기 있고, 즐겨찾기한 줄에는 ★이 보여요.':'<b>☆</b> 즐겨찾기는 줄에 바로 있어요.')+' 폴더 줄의 <b>三</b> 폴더 메뉴엔 이름·색상·복사·복제·내보내기·초기화·삭제.'),
   L('꾹 누르기','색이 차오르면 선택 모드 — 여러 개를 골라 이동·묶기·합치기·내보내기·삭제. <b>이동</b>은 옮길 폴더나 덱을 고르는 창이 떠요. 검색·즐겨찾기·휴지통에서는 위의 <b>선택</b>으로 골라요. 체크칸을 누른 채 위아래로 끌면 지나간 줄이 쭉 골라지고, 화면 끝에 닿으면 저절로 스크롤돼요(되돌아오면 풀려요). 선택하지 않을 때 그냥 끌면 순서 바꾸기.'),
   L('잠금 덱','남에게 보이면 안 되는 덱만 골라 비밀번호로 암호화해요. 덱 메뉴(三)의 <b>잠그기</b>, 여러 덱은 <b>선택</b>해서 자물쇠, ZIP은 넣을 때 <b>잠금 덱으로 넣기</b>. 서버에는 암호문만 있어서 비밀번호 없이는 아무도 문제·정답·사진을 볼 수 없어요. 기기마다 비밀번호를 한 번 넣으면 계속 열려 있고, 설정이나 덱 메뉴의 <b>지금 잠그기</b>를 누르면 다시 물어봐요. 덱 이름과 학습 기록은 암호화하지 않아요. <b>비밀번호를 잊으면 되살릴 수 없어요.</b>'),
-  L('폴더','폴더째 <b>▶ 학습</b>·<b>오답 복습</b>(하위 폴더까지). 덱이나 폴더를 끌어 폴더나 위 경로에 놓으면 옮겨져요(<b>실행 취소</b>로 되돌려요).'),
+  L('폴더',(winWide<=850?'줄 아무 데나 누르면 열려요. <b>▶</b>는 폴더째 학습(하위 폴더까지), <b>오답 복습</b>은 <b>三</b> 안에 있어요.':'폴더째 <b>▶ 학습</b>·<b>오답 복습</b>(하위 폴더까지).')+' 덱이나 폴더를 끌어 폴더나 위 경로에 놓으면 옮겨져요(<b>실행 취소</b>로 되돌려요).'),
   L('검색','문제·정답·선지·해설·카드 제목까지. 띄어 쓴 낱말은 순서가 달라도 모두 든 것을 찾아요. 결과의 카드를 누르면 학습 화면의 그 카드로, <b>←</b>(돌아가기)를 누르면 보던 검색 결과로. 위의 <b>▶ 학습</b>은 결과의 카드만(선택했으면 고른 것만) 풀어요. 빈 검색칸에서 <b>'+(touch?'키보드의 검색':'Enter')+'</b>를 누르면 필터만으로 모아 볼 수 있어요 — 모든 덱의 오답처럼.'),
   L('홈','맨 위 <b>최근 학습</b>은 마지막에 풀던 덱이나 폴더가 아래 목록과 같은 줄로 나와요 — 눌러서 학습 버튼을 펼치고, 三에 덱 메뉴가 있어요. 다른 화면에 다녀와도 보던 폴더·스크롤 그대로. 홈을 한 번 더 누르면 맨 위로. <b>이름순·최신순</b>으로 정렬한 뒤엔 <b>실행 취소</b>로 원래 순서로.'),
   L('휴지통','삭제를 누르고 <b>휴지통으로</b>를 고르면 여기 모여요. 지운 카드·덱은 몇 번째였는지 보이고, 복구하면 원래 자리로. 여러 개는 위의 <b>선택</b>으로 골라 한꺼번에 복구하거나 영구 삭제해요.')]],
  ['share','내보내기 · 공유',[
   L('PDF 문제지','덱 메뉴 → 내보내기. 문제 옆에 정답·해설(인쇄 창에서 ‘PDF로 저장’). <b>정답 맨 뒤에</b>를 고르면 문제만 먼저 나오고 정답·해설은 끝에 모여요.'),
-  L('JSON · ZIP','사진까지 담겨 다시 가져올 수 있어요. 가림 칸이 있는 덱은 ZIP으로 나가요(칸은 만든 그대로 담기고, 학습할 때만 글자 길이가 드러나지 않게 같은 크기로 맞춰 보여요). 고쳐서 같은 덱에 올리면 그 카드들이 고쳐져요. 오답만 새 덱·JSON으로도.'),
+  L('JSON · ZIP','사진까지 담겨 다시 가져올 수 있어요. 가림 칸이 있는 덱은 ZIP으로 나가요(칸은 만든 그대로 담기고, 학습할 때만 글자 길이가 드러나지 않게 같은 크기로 맞춰 보여요). 고쳐서 같은 덱에 올리면 그 카드들이 고쳐져요. 오답만 새 덱·JSON으로도. 문제마다 틀린 횟수는 덱 메뉴의 <b>오답 통계</b>에서 엑셀 파일로.'),
   L('카드 한 장','학습 중 공유 버튼 → 사진으로 복사·저장, 문제·정답·해설 복사.'),
   L('공유 드라이브','왼쪽 메뉴. 공유된 덱은 그대로 학습하거나 <b>복사</b>해서 내 것으로.')]],
  ['sync','저장 · 동기화',[
@@ -810,6 +812,14 @@ function guide(){const b=bindings(ctx.state.settings),kb=a=>esc(keyLabel(b[a])),
 // 내보내기: PDF (문제 | 정답 문제지, browser print → PDF로 저장) or JSON (user 2026-12-12)
 // A deck's wrong answers (rating 'missed', whole deck, deck order) → a new deck (copy, via a workshop draft) or JSON on the clipboard (user 2026-12-17).
 const deckMissedIds=(st,deckId)=>st.cards.filter(c=>c.deckId===deckId&&st.ratings[c.id]==='missed').map(c=>c.id);
+// 오답 통계 (misses.mjs): the window, and what was chosen in it
+async function deckMisses(deckId){const st=ctx.state,dk=st.decks.find(x=>x.id===deckId);if(!dk)return;const own=M.cardsOf(st,deckId);if(!own.length){toast('이 덱에는 카드가 없어요.');return}await settleSaves();
+ const got=await missWindow({ask,dialog,state:ctx.state,deck:dk,zip:covered(ctx.state,own.map(c=>c.id))});if(!got)return;const miss=got.rows.filter(r=>r.n),cards=miss.map(r=>r.c),name=dk.name+' 오답';
+ if(got.act==='csv'){downloadCSV(missCSV(got.rows),dk.name+' 오답 통계');toast('오답 통계를 엑셀 파일로 내보냈어요.')}
+ else if(got.act==='pdf')await printDecks(await withPhotos(ctx.state,cards),[{name,description:dk.description,cards:miss.map(({c,n})=>({...c,note:[n+'번 틀림',String(c.note||'').trim()].filter(Boolean).join(' · ')}))}]);
+ else if(got.act==='file'){const ids=cards.map(c=>c.id);if(covered(ctx.state,ids))await exportPack(ctx.state,[{name,ids}],name);else{downloadJSON(M.exportFile([{name,cards:M.exportCards(await withPhotos(ctx.state,cards),ids)}]),name);toast('틀린 카드 '+ids.length+'장을 JSON으로 내보냈어요.')}}
+ else if(got.act==='study')await openStudy(()=>startStudy(ctx,cards,'missed',deckId,{preserveOrder:true}));
+ else if(got.act==='clear'&&await confirm('틀린 횟수를 지울까요?','‘'+dk.name+'’의 틀린 횟수를 모두 0번으로 만들어요. 카드와 지금의 학습 기록은 그대로예요.','횟수 지우기')){const gone=await mutate(s=>M.clearMisses(s,deckId));toast('틀린 횟수를 지웠어요.',()=>mutate(s=>{const ids=new Set(s.cards.map(c=>c.id));s.events.push(...gone.filter(e=>ids.has(e.id)))}))}}
 async function missedToDeck(deckId){if(ctx.work||ctx.locked)return;const st=ctx.state,dk=st.decks.find(x=>x.id===deckId),ids=dk?deckMissedIds(st,deckId):[];if(!ids.length){toast('오답이 없어요.');return}
  const parent=dk.shared?null:dk.folderId,draft=makeWorkshop(st,parent);stageTransfer(draft.workspace,st,ids,'copy');
  draft.name=M.uniqueName(st,'deck',dk.name+' 오답',parent,draft.deckId);draft.workspace.decks[0].name=draft.name;
@@ -850,7 +860,7 @@ async function starItem(k,id){if(k!=='deck'){if(k==='card'&&ctx.route==='study')
 // a full device cannot save the new session, but the cards can still be studied
 // A folder / 즐겨찾기 exam waiting behind 설정·휴지통·즐겨찾기·임시 저장 would be replaced without a word: ask about its answers first (2026-12-23). false = the user stays.
 // the decks an action works on: the row's own, or all that are picked (a folder stands for every deck in it, a card for its deck)
-const NEEDS_KEY=/^(open-deck|edit-item|edit-card|add-cards|add-card|deck-export|deck-ai-fix|ai-fix-selected|share-selected|home-combine-deck|favorite-deck|bulk-editor|draft-open)$/;
+const NEEDS_KEY=/^(open-deck|edit-item|edit-card|add-cards|add-card|deck-export|deck-misses|deck-ai-fix|ai-fix-selected|share-selected|home-combine-deck|favorite-deck|bulk-editor|draft-open)$/;
 function touchedDecks(d){const s=ctx.state,of=(k,id)=>k==='folder'?M.folderDecks(s,id).map(x=>x.id):k==='card'?[s.cards.find(c=>c.id===id)?.deckId]:[id];return[...new Set(d.id?of(d.kind||'deck',d.id):selected().flatMap(x=>of(x.kind,x.id)))].filter(Boolean)}
 async function openStudy(run){await landed();const was=ctx.session;if(was&&ctx.route!=='study'&&ctx.suspendedStudy===was){if(!await leaveExam(ctx))return false;ctx.suspendedStudy=null}try{await run()}catch(e){if(!noSpace(e)||!ctx.session||ctx.session===was)throw e;route('study');fail(e)}}
 async function onAction(d,b,e){
@@ -913,7 +923,7 @@ async function onAction(d,b,e){
 case'deck-exam':{let on=false;await mutate(s=>{const x=s.decks.find(v=>v.id===id);if(!x)return;on=prefs(s,x).gradingMode!=='batch';x.studySettings={...(x.studySettings||{}),gradingMode:on?'batch':'individual'}});toast(on?'시험 모드를 켰어요 · 끝까지 풀고 한꺼번에 채점해요.':'시험 모드를 껐어요 · 문제마다 바로 채점해요.');break}
 case'study':case'study-as':case'study-recent':if(d.action==='study'&&b?.hasAttribute?.('aria-expanded')){stepStudy(b,e?.isTrusted&&!e.detail);break}closeMcqPick();await startAs(id,d.as,Number(d.count)||0,d.mode||'continue');if(fromTimer&&ctx.route==='study')runTimer();break;
    case'study-mcq-pick':toggleMcqPick(b,e?.isTrusted&&!e.detail);break;
-   case'deck-ai-fix':await aiFix(id);break;case'ai-fix-selected':await aiFixPicked(selected());break;
+   case'deck-misses':await deckMisses(id);break;case'deck-ai-fix':await aiFix(id);break;case'ai-fix-selected':await aiFixPicked(selected());break;
    case'study-mcq-custom':{const box=b.closest('.mcq-pick'),inp=box?.querySelector('input'),n=Math.round(Number(inp?.value));if(!(n>=2&&n<=30)){ctx.toast('선지 개수는 2~30개로 정해 주세요.');inp?.focus();break}closeMcqPick();await startAs(d.id,'mcq',n,STUDY_WHATS.includes(d.mode)?d.mode:'continue');if(fromTimer&&ctx.route==='study')runTimer();break}
  case'search-study':{const cards=resultCards(ctx);searchBack={...leftSearch(),study:true};await openStudy(()=>startStudy(ctx,cards,'all'));break}
   // 타이머 (timer.mjs): 덱 담기 · 일시정지 · 초기화 · 줄의 ✓ 끝냄 / 빼기 (학습은 홈과 같은 줄의 버튼 그대로) · 덱 목록↔기록 · 학습 끝 화면의 다음 덱 · 학습 화면의 시간 표시
@@ -1035,7 +1045,7 @@ let lastDeckTap=null;
 // Keyboard: Enter/Space on a clickable non-button (role=button) works like a click.
 main.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('.trash-body[role=button][data-action]')){e.preventDefault();e.target.click()}});
 // One click (or tap) on a deck's title/description edits it in place.
-main.addEventListener('click',e=>{const el=e.target.closest('[data-deck-field]');if(!el||el.isContentEditable||ctx.selectMode||ctx.dragActive||e.detail>1||getSelection()?.toString()||el.closest('.library-list .decktile:not(.study-open)'))return;e.preventDefault();editDeckInline(el)}); // list rows: a closed row's title or description opens the study drawer; once open, a tap on either edits it (user 2026-12-19, description too 2026-12-20 '폰에서 버튼이 안 눌린다'); double click still edits
+main.addEventListener('click',e=>{const el=e.target.closest('[data-deck-field]');if(!el||el.isContentEditable||winWide<=850&&el.closest('.library-list')||/* a phone row is one big button; names are changed in 덱 편집 (2026-12-28) */ctx.selectMode||ctx.dragActive||e.detail>1||getSelection()?.toString()||el.closest('.library-list .decktile:not(.study-open)'))return;e.preventDefault();editDeckInline(el)}); // list rows: a closed row's title or description opens the study drawer; once open, a tap on either edits it (user 2026-12-19, description too 2026-12-20 '폰에서 버튼이 안 눌린다'); double click still edits
 // 선택 모드: a tap anywhere on a deck/folder tile toggles it (user 2026-12-19 '체크 박스가 아니라 덱을 눌러도') — the tray and 三 still work
 main.addEventListener('click',e=>{if(!ctx.selectMode||ctx.dragActive)return;const t=e.target.closest('.decktile,.foldertile,.resultrow'),cb=t?.querySelector('input[data-select],input[data-trash-check]');if(!cb||e.target===cb||e.target.closest('.tile-more,.row-actions,.trash-actions,.deck-inline-input,.resultrow>[data-action="star"]'))return;e.preventDefault();e.stopPropagation();cb.click()},true);
 // List rows (2026-12-19 사용자 '학습·오답 숨기고 덱을 누르면 밑으로 길어지면서 버튼 두 개'): a tap on a deck row opens a drawer under it with
@@ -1044,7 +1054,7 @@ main.addEventListener('click',e=>{if(!ctx.selectMode||ctx.dragActive)return;cons
 let editTile=null;main.addEventListener('pointerdown',e=>{const t=e.target.closest?.('.library-list .decktile');editTile=t&&t.querySelector('.deck-inline-input')&&!e.target.closest('.deck-inline-input')?t:null;for(const o of main.querySelectorAll('.deck-inline-input'))if(!o.contains(e.target))o.blur()},true); // the row's press handling stops the browser's own blur
 main.addEventListener('click',e=>{const t=e.target.closest('.library-list .decktile'),fromEdit=!!t&&editTile===t;editTile=null;if(fromEdit)getSelection()?.removeAllRanges();if(!t||ctx.selectMode&&!t.hasAttribute('data-recent')||ctx.dragActive||e.detail>1||e.defaultPrevented||!fromEdit&&getSelection()?.toString())return;
  if(e.target.closest('button,a,input,select,textarea,label,[contenteditable]:not([contenteditable=false]),.deck-inline-input,.row-actions'))return;
- if(t.classList.contains('study-open')&&!t.dataset.closing&&e.target.closest('.deck-title-group h3,.deck-total,.deck-description'))return; /* only the title text itself — the empty rest of the row still folds them */ // an open row's title area is for renaming: taps there keep the buttons out (user 2026-12-19)
+ if(winWide>850&&t.classList.contains('study-open')&&!t.dataset.closing&&e.target.closest('.deck-title-group h3,.deck-total,.deck-description'))return; /* only the title text itself — the empty rest of the row still folds them */ // an open row's title area is for renaming: taps there keep the buttons out (user 2026-12-19)
  if(t.classList.contains('more-open')){ctx.setRowOpen?.(t,false);return}
  toggleStudyRow(t)});
 function toggleStudyRow(t){const id=rowKey(t),open=ctx.studyOpen!==id;ctx.stepKey=null;if(open)for(const g of t.querySelectorAll('.study-go.is-stepped'))setStep(g,'',true); /* a drawer opens at the first step; one that is folding away keeps its look */for(const o of main.querySelectorAll('.library-list .decktile.study-open'))if(o!==t||!open)closeStudyDrawer(o);
@@ -1200,9 +1210,9 @@ let scrollRest=0;addEventListener('scroll',e=>{if(innerWidth<=850||e.target!==do
 // Phone 三: the row's icons open as a vertical menu right under the 三 button (2026-12-12 '세줄 이모티콘 밑에 세로로'). The menu holds copies of the row's own
 // buttons (same data-action / data-id), so every action works as before; it closes on a tap elsewhere or on scroll.
 function tileMenu(t){main.querySelector('.tile-pop')?.remove();if(!t)return;const more=t.querySelector('.tile-more');if(!more||!more.offsetParent)return;
- const items=t.classList.contains('unified-tools')?[...t.querySelectorAll(':scope>[data-action="ai-fix"],:scope>[data-action="copy-ai-format"],:scope>[data-action="select-mode"],:scope>[data-action="work-export"]')]:t.classList.contains('cardrow')?[...t.querySelectorAll('.ops button')]:t.classList.contains('decktile')?[...t.querySelectorAll('.tilehead>button')].filter(b=>!b.matches('.tile-more,.grip')):[...t.querySelectorAll(':scope>button')].filter(b=>!b.matches('.tile-more,.grip,.folder-open,.folder-study'));
+ const items=t.classList.contains('unified-tools')?[...t.querySelectorAll(':scope>[data-action="ai-fix"],:scope>[data-action="copy-ai-format"],:scope>[data-action="select-mode"],:scope>[data-action="work-export"]')]:t.classList.contains('cardrow')?[...t.querySelectorAll('.ops button')]:t.classList.contains('decktile')?[...t.querySelectorAll('.tilehead>button')].filter(b=>!b.matches('.tile-more,.grip')):[...t.querySelectorAll(':scope>button')].filter(b=>!b.matches('.tile-more,.grip,.folder-open,.folder-study,.folder-missed'));
  if(!items.length)return;const pop=document.createElement('div');pop.className='tile-pop';pop.setAttribute('role','menu');
- for(const b of items){const c=b.cloneNode(true);c.removeAttribute('id');c.classList.add('pop-item');c.setAttribute('role','menuitem');if(!b.textContent.trim()){const l=document.createElement('span');l.className='pop-label';l.textContent=(b.getAttribute('aria-label')||b.title||'').split(' — ')[0].split(' (')[0].trim();c.append(l)}pop.append(c)}
+ for(const b of items){const c=b.cloneNode(true);c.removeAttribute('id');c.classList.add('pop-item');c.setAttribute('role','menuitem');if(!b.textContent.trim()){const l=document.createElement('span');l.className='pop-label';l.textContent=b.dataset.tray||(b.getAttribute('aria-label')||b.title||'').split(' — ')[0].split(' (')[0].trim();c.append(l)}pop.append(c)}
  main.append(pop);const r=more.getBoundingClientRect(),h=pop.offsetHeight,below=r.bottom+6+h<=innerHeight-8;pop.style.top=(below?r.bottom+6:Math.max(8,r.top-6-h))+'px';pop.style.right=Math.max(8,innerWidth-r.right)+'px';pop.classList.toggle('up',!below)}
 function closeTileMenu(){const pop=main.querySelector('.tile-pop');if(!pop&&!ctx.moreOpen)return;pop?.remove();for(const o of main.querySelectorAll('.more-open')){o.classList.remove('more-open');o.querySelector('.tile-more')?.setAttribute('aria-expanded','false')}ctx.moreOpen=null}
 document.addEventListener('pointerdown',e=>{if(main.querySelector('.tile-pop')&&!e.target.closest?.('.tile-pop,.tile-more'))closeTileMenu()},true);
@@ -1387,7 +1397,7 @@ ctx.openFolder=id=>openFolder(id);cancelDrag=bindDrag(new Proxy(ctx,{get(t,k){re
 // Taking in a newer copy without changing screens: fine while studying or right after a tap; not while something is being written or dragged.
 // 둘러보기 (? button, and once on a device's first open): a practice library in memory; see tutorial.mjs
 setGameHooks({toast:m=>toast(m),user:()=>{const u=ctx.sharedDrive;return{email:String(u?.email||''),isAdmin:!!u?.isAdmin}},cloud:game=>ctx.sandbox?null:ctx.gameCloud?.(game)||null});if(!['f-flash.web.app','f-flash.firebaseapp.com','daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com'].includes(location.hostname)){window.__dcSetGames=l=>{_setGames(l);nav();draw()};window.__dcSetGameCloud=c=>{_setGameCloud(c);if(ctx.route==='game'||ctx.gameSplit?.shown)draw()};window.__dcSetGameUser=u=>{_setGameUser(u);if(ctx.route==='game'||ctx.gameSplit?.shown)draw()}}loadGames().then(()=>{nav();if(ctx.route==='settings'||ctx.route==='study'&&gameMode())draw()});
-const tour=initTour(ctx,{route,draw,toast,hideToast,fail,guide,applyTheme,loadShared:()=>loadShared(),
+const tour=initTour(ctx,{route,draw,toast,hideToast,fail,guide,applyTheme,setTheme,loadShared:()=>loadShared(),
  async prepare(){if(ctx.locked||dialog.open)return false;if(ctx.route==='study')await pauseStudy(ctx);if(!await leaveWorkshop()||ctx.locked)return false;return true},
  async settle(){await settleSaves();await writeQueue.catch(()=>{})},
  startDeckStudy:(id,mode)=>startDeckStudy(ctx,id,mode),studyAction:d=>studyAction(ctx,d)});
