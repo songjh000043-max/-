@@ -14,7 +14,7 @@ permissions:
   actions: read
   issues: write
 concurrency:
-  group: webkit-macos
+  group: webkit-macos-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   plan:
@@ -55,6 +55,8 @@ jobs:
       - run: npm install --no-audit --no-fund --prefer-offline
       - run: npx playwright install webkit
       - name: Safari engine on macOS, deep checks
+        # shorter than the job's limit: a hung test then counts as failed, not as cancelled
+        timeout-minutes: 10
         env:
           WK_WORKERS: '4'
         run: npx playwright test -c tests/webkit/playwright.config.mjs --project=deep
@@ -64,22 +66,37 @@ jobs:
           name: webkit-macos-failure
           path: test-results/
           retention-days: 7
+
+  # Its own job, so that it also hears of a failed plan, and a run cancelled by a newer push says nothing.
+  notify:
+    needs: [plan, deep]
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
       - name: Tell the owner
-        if: always() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-          OK: ${{ job.status == 'success' }}
-          STATUS: ${{ job.status }}
+          PLAN: ${{ needs.plan.result }}
+          DEEP: ${{ needs.deep.result }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          # a newer push took over: not a failure, and that push checks this code too
-          [ "$STATUS" != cancelled ] || exit 0
+          set -eo pipefail
           T='사파리(macOS) 정밀 검사 실패'
-          N=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$T in:title" --json number -q '.[0].number // empty')
-          if [ "$OK" = true ]; then
+          find_issue() {
+            gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,title | jq -r --arg t "$T" '[.[] | select(.title == $t) | .number] | first // empty'
+          }
+          if [ "$PLAN" = failure ] || [ "$DEEP" = failure ]; then
+            N=$(find_issue)
+            if [ -n "$N" ]; then
+              gh issue comment "$N" --repo "$GITHUB_REPOSITORY" --body "또 실패했어요. $RUN"
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$T" --assignee "$GITHUB_REPOSITORY_OWNER" --body "배포한 뒤에 도는 검사예요. 배포는 막지 않았어요. 기록과 화면: $RUN"
+            fi
+          elif [ "$DEEP" = success ] || { [ "$PLAN" = success ] && [ "$DEEP" = skipped ]; }; then
+            # skipped: nothing left to check since the last pass, for example after a revert
+            N=$(find_issue)
             [ -z "$N" ] || gh issue close "$N" --repo "$GITHUB_REPOSITORY" --comment "다시 통과했어요. $RUN"
-          elif [ -n "$N" ]; then
-            gh issue comment "$N" --repo "$GITHUB_REPOSITORY" --body "또 실패했어요. $RUN"
-          else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$T" --assignee "$GITHUB_REPOSITORY_OWNER" --body "배포한 뒤에 도는 검사예요. 배포는 막지 않았어요. 기록과 화면: $RUN"
           fi

@@ -53,8 +53,7 @@ const reasonBetween = (base, head, files) =>
     changedWords(git('diff', '--no-renames', '--unified=0', '--word-diff=porcelain', '--word-diff-regex=-?[A-Za-z_][A-Za-z0-9_-]*|[^[:space:]]', base, head, '--', f)),
   );
 
-// The commit of the last push to main that passed this workflow, other than headSha.
-// '' when runs exist but none of them passed (the checks must run), null when the workflow has never finished a run.
+// The commit of the last push to main that passed this workflow, other than headSha. '' when there is none, so the checks run.
 const lastMacPass = async (workflowFile, headSha) => {
   const token = process.env.GH_TOKEN;
   const repo = process.env.GITHUB_REPOSITORY;
@@ -72,23 +71,13 @@ const lastMacPass = async (workflowFile, headSha) => {
   );
   if (!res.ok) throw new Error(`${workflowFile} runs HTTP ${res.status}`);
   const runs = (await res.json())?.workflow_runs || [];
-  return runs.find((run) => run.conclusion === 'success' && isSha(run.head_sha) && run.head_sha !== headSha)?.head_sha || (runs.length ? '' : null);
+  return runs.find((run) => run.conclusion === 'success' && isSha(run.head_sha) && run.head_sha !== headSha)?.head_sha || '';
 };
 
 const decideMac = async (workflowFile) => {
   if ((process.env.GITHUB_EVENT_NAME || 'push') !== 'push') return { core: false, deep: true, why: 'not a push' };
   const head = (!inCi && process.env.DRY_HEAD) || 'HEAD';
-  let base = (!inCi && process.env.DRY_BASE_SHA) || '';
-  if (!base) {
-    base = await lastMacPass(workflowFile, git('rev-parse', head).trim());
-    if (base === null) {
-      try {
-        base = git('rev-parse', `${head}~1`).trim();
-      } catch {
-        // no parent: stays unknown, so the checks run
-      }
-    }
-  }
+  const base = (!inCi && process.env.DRY_BASE_SHA) || (await lastMacPass(workflowFile, git('rev-parse', head).trim()));
   if (!isSha(base) || !isAncestor(base, head)) return { core: false, deep: true, why: 'no valid prior macOS pass base' };
   const files = changedFiles(base, head);
   const why = reasonBetween(base, head, files);
@@ -124,7 +113,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   try {
     r = await decide();
   } catch (err) {
-    r = { core: true, deep: true, why: `check failed: ${err?.message || err}`.split('\n')[0] };
+    r = { core: !process.env.MAC_WORKFLOW, deep: true, why: `check failed: ${err?.message || err}`.split('\n')[0] };
   }
   console.log(`::notice::Safari checks: core=${r.core} deep=${r.deep} (${r.why})`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `core=${r.core}\ndeep=${r.deep}\n`);

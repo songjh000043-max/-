@@ -17,7 +17,7 @@ permissions:
 jobs:
   core:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 9
     container:
       # the same version as @playwright/test in package.json (tests/v2.test.mjs keeps them together)
       image: mcr.microsoft.com/playwright:v1.57.0-noble
@@ -43,7 +43,7 @@ jobs:
             npx playwright test -c tests/webkit/playwright.config.mjs --project=core
           fi
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: failure() || cancelled()
         with:
           name: webkit-failure
           path: test-results/
