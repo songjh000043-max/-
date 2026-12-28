@@ -169,12 +169,13 @@ test('트레이너타워: 단추로 시작한 배틀이 새로고침해도 이�
   expect(errors).toEqual([]);
 });
 
-test('무대 지도: 길과 동굴도 마을처럼 그곳이 그려진 장 위에 서 있고, 다시 열어도 같다', async ({ page }) => {
+test('무대 지도: 마을은 그곳이 그려진 장 위에 서 있고, 다시 열어도 같다', async ({ page }) => {
   const { errors, at, reopen } = await openKanto(page);
   const pages = gameData('kanto_map_info').pages;
   const art = page.locator('.pk-town-art');
   const seen = new Set();
-  // Every place with a map of its own on the stage: the roads of all four pages among them.
+  let last = '';
+  // Every place with a map of its own on the stage (a road has its picture instead).
   for (const [stage, mapId] of Object.entries(db.world.stageToMapId)) {
     const own = pages.find((p) => [...p.places, ...p.terrain].some((e) => e.id === mapId || e.flyId === mapId));
     if (!own || own.id === 'kanto') continue;
@@ -183,11 +184,12 @@ test('무대 지도: 길과 동굴도 마을처럼 그곳이 그려진 장 위�
     if (!await art.isVisible()) continue; // somebody to talk to there
     await expect(art, stage).toHaveAttribute('src', new RegExp(`${own.image.src}$`));
     seen.add(own.id);
+    if (own.id === 'sevii_67') last = stage;
   }
   expect([...seen].sort()).toEqual(['sevii_123', 'sevii_45', 'sevii_67']);
-  await at('kt03_route_4_east');
+  await at('kt04_cerulean_city');
   await expect(art).toHaveAttribute('src', /kanto_fly_map\.png$/);
-  await at('kpg_tanoby_ruins');
+  await at(last);
   await reopen();
   await expect(art).toHaveAttribute('src', /sevii_67_fly_map\.png$/);
   expect(errors).toEqual([]);
@@ -343,9 +345,9 @@ test('320×640: 잠긴 석실의 이름과 이유가 6px 넘게 떨어지고 창
   expect(errors).toEqual([]);
 });
 
-test('편의: 도로 타운맵의 회색 마을이 창의 잠긴 마을과 같고, 가이드 스위치와 최근 도구가 관동에서도 된다', async ({ page }) => {
+test('편의: 무대 타운맵의 회색 마을이 창의 잠긴 마을과 같고, 가이드 스위치와 최근 도구가 관동에서도 된다', async ({ page }) => {
   const { errors, at, now } = await openKanto(page);
-  await at('kt03_route_3', { until: 'kt03_route_3', visitedFlyIds: ['PALLET_TOWN', 'VIRIDIAN_CITY', 'PEWTER_CITY'], bag: { potion: 3 } });
+  await at('kt02_pewter_city', { until: 'kt03_route_3', visitedFlyIds: ['PALLET_TOWN', 'VIRIDIAN_CITY', 'PEWTER_CITY'], bag: { potion: 3 } });
   await expect(page.locator('.pk-town-map .pk-town-veil').first()).toHaveCSS('backdrop-filter', /grayscale/);
   const count = async () => page.locator('.pk-town-map .pk-town-veil').count();
   const before = await count();

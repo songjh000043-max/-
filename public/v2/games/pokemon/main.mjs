@@ -126,6 +126,7 @@ import { searchSpots, swarmToday, wildBattleOpts, wildIntroKo, wildPool } from '
 import { POKE_RADAR } from './engine/radar.mjs';
 import { countFinds, dowsingAt } from './engine/finds.mjs';
 import { createBridgeScene } from './ui/bridge_scene.mjs';
+import { createRoadScene } from './ui/road_scene.mjs';
 import { claimGracidea, claimStageGifts, endSkyForme, giftOffer } from './engine/gifts.mjs';
 import { dayPart, setClockHour, skyOf } from './engine/clock.mjs';
 import { askSwitchLine, battleItemPlan, openingEvents } from './engine/battle.mjs';
@@ -1858,9 +1859,19 @@ async function startGame(host, api, server) {
   /** Fly ids reached so far, for the map on the stage: the other towns stand grey on it, as on the town map. Null = every place is open. */
   const placesSeen = () => (devOn() ? null : new Set(getRegionState().visitedFlyIds || []));
 
-  /** A road, cave or lake with nobody to talk to: the region map with the player on it, like a town. */
+  /** The recipe of the picture of a place by its name: the stage's own, or that of a road of the same name (a place looks the same whatever happens there). */
+  function pictureOf(nameKo) {
+    const here = getStage(db, getRegionState().stageId);
+    const drawn = (stage) => stage?.locationKo === nameKo && stage.scenery?.picture;
+    return drawn(here) || drawn(db.story.stages.find(drawn)) || '';
+  }
+  const roadScene = createRoadScene();
+
+  /** A road, cave or lake with nobody to talk to: its picture, or the region map with the player on it, like a town. */
   function showPlace(nameKo, mapId, message) {
-    stageUI.showTownScene({
+    const picture = pictureOf(nameKo);
+    if (picture) stageUI.showTownScene({ nameKo, mapId: mapId || '', message, view: roadScene(picture, skyOf(), nameKo) });
+    else stageUI.showTownScene({
       nameKo,
       mapImage: mapImage(mapId),
       mapId: mapId || '',

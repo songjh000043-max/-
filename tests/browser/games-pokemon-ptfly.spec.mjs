@@ -93,10 +93,11 @@ test('공중날기 4단계: 컷인, 이륙, 완전 암전에서 장면 교체, �
   expect(errors).toEqual([]);
 });
 
-test('공중날기는 주인공이 서 있던 자리에서 뜨고 도착한 곳에 내린다', async ({ page }) => {
+test('공중날기는 도로 한가운데에서 뜨고, 도착한 마을의 지도 위 제자리에 내린다', async ({ page }) => {
   await open(page, { size: { width: 390, height: 844 } });
   const centre = (sel) => page.locator(sel).evaluate((n) => { const b = n.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
-  const from = await centre('.pk-stage .pk-town-player');
+  // On a road the player stands in the picture, a little below its middle.
+  const from = await page.locator('.pk-stage').evaluate((n) => { const b = n.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height * 0.55]; });
   await flyTo(page, 'OREBURGH_CITY');
   const spot = () => page.locator('.pk-fly-air').evaluate((n) => {
     const b = n.getBoundingClientRect();

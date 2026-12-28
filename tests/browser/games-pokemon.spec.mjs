@@ -1174,7 +1174,7 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await page.locator('[data-pk-gate="ch01_route_202"]').click();
   await expect.poll(async () => (await region()).stageId).toBe('ch01_route_202');
   await page.locator('.pk-dev-row [data-pk-dev="back"]').click();
-  await expect(page.locator('[data-pk-town-map-id="ROUTE_202"]')).toBeVisible();
+  await expect(page.locator('.pk-town-name')).toHaveText('202번도로');
   await page.locator('.pk-dev-row [data-pk-dev="back"]').click();
   await expect(page.locator('.pk-header')).toContainText('선단시티');
   await openMap();
