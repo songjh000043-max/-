@@ -1,9 +1,9 @@
 name: Pre-test site branch (no deploy)
-# Runs the pre-deploy suite on pre/** branches. A passing run lets check-fast.mjs send the same tree out at once
+# Runs the pre-deploy suite on pre/site and pre/site-* branches. A passing run lets check-fast.mjs send the same tree out at once
 # after it is merged into main. This workflow never deploys and must stay free of repository credentials.
 on:
   push:
-    branches: ['pre/**']
+    branches: ['pre/site', 'pre/site-*']
 permissions:
   contents: read
 concurrency:
