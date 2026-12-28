@@ -34,7 +34,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=513;
+export const RELEASE=514;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 // The home list's own tiles. 최근 학습 shows one of them a second time (data-recent, library-ui.mjs recentStudy): that row is left out of the order, the
@@ -1077,7 +1077,7 @@ main.addEventListener('keydown',e=>{if(!['Enter','F2'].includes(e.key)||e.isComp
  if(el&&!el.isContentEditable){e.preventDefault();editDeckInline(el)}});
 // A double press runs these once: the same button is not taken again while it works, nor within 0.45s of the press.
 const ONCE=new Set(['duplicate','bulk-copy','clip-paste','share-copy','delete','bulk-delete','restore','trash-restore-selected','purge','trash-purge-selected','empty-trash','reset','reset-folder','home-group-folder','home-combine-deck','favorite-deck','missed-to-deck']),onceBusy=new Set();
-main.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled||ctx.locked)return;const d=b.dataset,once=ONCE.has(d.action)&&!['editor','bulk','pdf','study'].includes(ctx.route)&&d.row===undefined?[d.action,d.kind,d.id].join(':'):'',at=performance.now();if(once){if(onceBusy.has(once))return;onceBusy.add(once)}pendingActions++;Promise.resolve(onAction(d,b,e)).catch(fail).finally(()=>{pendingActions--;touchUI();if(once)setTimeout(()=>onceBusy.delete(once),Math.max(0,at+450-performance.now()))})});
+main.addEventListener('click',e=>{const b=e.target.closest('[data-action]')||(winWide<=850&&!ctx.selectMode&&!ctx.dragActive&&e.target.matches('.foldertile')?e.target.querySelector(':scope>.folder-open'):null) /* phone: the whole row is the folder's button, also when the browser says only 'the row' */;if(!b||b.disabled||ctx.locked)return;const d=b.dataset,once=ONCE.has(d.action)&&!['editor','bulk','pdf','study'].includes(ctx.route)&&d.row===undefined?[d.action,d.kind,d.id].join(':'):'',at=performance.now();if(once){if(onceBusy.has(once))return;onceBusy.add(once)}pendingActions++;Promise.resolve(onAction(d,b,e)).catch(fail).finally(()=>{pendingActions--;touchUI();if(once)setTimeout(()=>onceBusy.delete(once),Math.max(0,at+450-performance.now()))})});
 main.addEventListener('change',async e=>{try{const x=e.target;const w=active();if(ctx.route==='editor'&&await editorChange(w,x,e))return;if(ctx.route==='pdf'&&await pdfChange(w,x,e))return;if(ctx.route==='deck'&&ctx.work&&w.inlineBulk&&w.bulk&&x.dataset.row!==undefined){bulkInput(w,x);await w.persistDrafts();return}if(ctx.route==='deck'&&ctx.work&&(shelfChange(w,x)||await workChange(w,x)))return;if(ctx.route==='study'&&await studyChange(ctx,x,e))return;
  if(x.dataset.draftCheck!==undefined){x.checked?ctx.draftSelected.add(x.dataset.draftCheck):ctx.draftSelected.delete(x.dataset.draftCheck);pickChanged();return}
  if(x.dataset.trashCheck!==undefined){x.checked?ctx.trashSelected.add(x.dataset.trashCheck):ctx.trashSelected.delete(x.dataset.trashCheck);pickChanged();return}
