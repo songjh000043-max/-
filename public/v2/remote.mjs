@@ -135,7 +135,14 @@ export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null,pa
  // Photos the list does not hold yet. One that is on this device nowhere, and on no list that was read again just now (photos.mjs isLost), is let go and said (onLost): the 공유 드라이브
  // dropped it before this account had its own copy, or a backup came without it. Refusing the save would not bring it back and would keep every card and answer from being saved. Its
  // place in the list stays ([]), so it is looked for again later. A line that is down, or a device that does not answer, still stops the save.
- const bringPhotos=(state,tell)=>async keys=>{const {got,lost}=await photos.loadMost(keys,{keep:false});if(!lost.length)return got;const only=sharedOnly(state);for(const k of lost)got.set(k,{gone:true});tell(lost.filter(k=>!only.has(k)).length);return got};
+ const bringPhotos=(state,tell)=>async keys=>{const {got,lost}=await photos.loadMost(keys,{keep:false});if(!lost.length)return got;const only=sharedOnly(state),own=lost.filter(k=>!only.has(k)),saved=own.length?await inSaves(own):new Map();for(const k of lost)got.set(k,saved.get(k)||{gone:true});tell(own.filter(k=>!saved.has(k)).length);return got};
+ // An earlier save may still show a photo the live list has dropped (another device deleted the card, this one changed it): its pieces are there as long as that save is kept. Looked for only when a photo
+ // seems lost; a save that cannot be read stops this one, as a line that is down does.
+ async function inSaves(keys){await snapJob;const out=new Map(),left=new Set(keys),from=async k=>await fromLive(k)??await fromArchive(k);
+  const all=await api.getDocsFromServer(api.query(api.collection(fs,'users',uid,'v2','manifest','history'),api.orderBy('revision','desc'),api.limit(41)));
+  for(const d of all.docs){if(!left.size)break;const {media}=await unpackManifest(d.data().manifest,fromArchive);for(const k of [...left]){const refs=media?.[k];if(!refs?.length)continue;
+   try{const v=refs[0].pack===1?(await readPack(refs[0],from))[k]:await fetchMedia(k,refs,from);if(typeof v?.data==='string'){out.set(k,v);left.delete(k)}}catch(e){if(!/MISSING/.test(e?.message||''))throw e}}}
+  return out}
  async function write(state,base,{onProgress=()=>{},onPrepared=async()=>{}}={}){
   if(base.kind==='v2')seedMedia(state,base.manifest); // files the server already has are not cut and hashed again (seconds on a phone)
   let gone=0;const before=base.kind==='v2'?base.manifest:null,encoded=await encode(state,{base:before,load:photos&&bringPhotos(state,n=>{gone+=n}),onProgress,mirror:photos?.mirrored||null,bundle}),digest=await manifestDigest(encoded.manifest),rev=base.kind==='legacy'?1:base.revision+1;

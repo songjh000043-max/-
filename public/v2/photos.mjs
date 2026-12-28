@@ -37,7 +37,7 @@ export function makePhotos({budget=PHONE?45e6:120e6,lanes=12}={}){
   for(const s of all()){await again(s);if(s.media[k]?.length)try{return await bring(s,k,s.media[k])}catch(e){last=e}}
   if(all().length&&all().every(s=>s.renew&&s.sure)&&(!last||/MISSING/.test(last.message||'')))lost.set(k,Date.now());throw last||Error('PHOTO_UNKNOWN')}
  const one=k=>{if(!flying.has(k)){const p=fromServer(k).finally(()=>flying.delete(k));flying.set(k,p)}return flying.get(k)};
- async function save(k,v){if(!disk||onDisk.has(k))return;try{await disk.write(k,v);onDisk.add(k)}catch(e){console.warn('photo not kept on this device',e?.name||e)}}
+ async function save(k,v){if(!disk||onDisk.has(k))return;try{await disk.write(k,v);onDisk.add(k);lost.delete(k)}catch(e){console.warn('photo not kept on this device',e?.name||e)}}
  // every photo in keys → Map(key → {data}); those that cannot be had are in the error (strict) or simply left out
  async function load(keys,{keep=true,strict=true,onProgress=null,go=()=>true,open=keep}={}){const out=new Map(),rest=[];
   for(const k of new Set(keys)){const v=touch(k);v&&(open||!v.locked)?out.set(k,v):rest.push(k)}const all=out.size+rest.length,take=async(k,v)=>{if(open&&isLocked(v)){if(!opener)throw Error('PHOTO_LOCKED');v={data:await opener(v.data),locked:true}}out.set(k,v);failed.delete(k);lost.delete(k);if(keep)put(k,v);if(waiting.has(k))tell(k,v);onProgress?.({done:out.size,total:all})};
@@ -46,9 +46,9 @@ export function makePhotos({budget=PHONE?45e6:120e6,lanes=12}={}){
   if(strict&&out.size<all){const n=all-out.size,e=Error(typeof navigator!=='undefined'&&navigator.onLine===false?'사진 '+n+'장을 아직 받지 않았어요. 인터넷에 연결한 뒤 다시 해 주세요.':/quota|resource-exhausted/i.test(String(err?.code)+err?.message)?'오늘 무료 사용량을 다 써서 사진 '+n+'장을 받지 못했어요. 오후 5시쯤부터 다시 돼요.':'사진 '+n+'장을 받지 못했어요. 잠시 뒤 다시 해 주세요.');e.cause=err;e.code=err?.code||(err?.message==='offline'?'unavailable':undefined); /* a dropped line is tried again by the sync itself (account.mjs) */e.missing=[...new Set(keys)].filter(k=>!out.has(k));throw e}
   return out}
  // the same, but a photo that is on no list any more is only told (lost), not a reason to have nothing: → {got, lost}
- async function loadMost(keys,o={}){const gone=new Set(keys.filter(isLost)),rest=()=>keys.filter(k=>!gone.has(k));for(;;)try{return{got:await load(rest(),o),lost:[...gone]}}catch(e){const more=(e.missing||[]).filter(k=>isLost(k)&&!gone.has(k));if(!more.length||more.length<e.missing.length)throw e;more.forEach(k=>gone.add(k))}}
+ async function loadMost(keys,o={}){const old=keys.filter(isLost);if(old.length){let here=null;try{here=disk?await disk.read(old):new Map()}catch{}for(const k of old)if(!here||typeof here.get(k)?.data==='string'||cache.has(k))lost.delete(k)} /* judged a while ago: it may have come onto this device since (a 묶음) */const gone=new Set(keys.filter(isLost)),rest=()=>keys.filter(k=>!gone.has(k));for(;;)try{return{got:await load(rest(),o),lost:[...gone]}}catch(e){const more=(e.missing||[]).filter(k=>isLost(k)&&!gone.has(k));if(!more.length||more.length<e.missing.length)throw e;more.forEach(k=>gone.add(k))}}
  // a 묶음 (pack.mjs) puts its photos here before its cards: a fault (no room) is told, not swallowed. → true: this device did not have it
- async function keep(k,v){await disk?.ready;if(onDisk.has(k))return false;if(!disk){put(k,v);return true}await disk.write(k,v);onDisk.add(k);return true}
+ async function keep(k,v){await disk?.ready;lost.delete(k);if(onDisk.has(k))return false;if(!disk){put(k,v);return true}await disk.write(k,v);onDisk.add(k);return true}
  async function drop(keys){for(const k of keys){cache.has(k)&&(used-=size(cache.get(k)),cache.delete(k))}if(disk?.remove)await disk.remove(keys);for(const k of keys)onDisk.delete(k)}
  // onto this device only (a deck that was opened): nothing is held in memory
  async function download(keys,{go=()=>true,onProgress=null}={}){await disk?.ready;const need=[...new Set(keys)].filter(k=>!onDisk.has(k));let at=0,got=0,row=0;

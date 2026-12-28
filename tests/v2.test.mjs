@@ -51,7 +51,7 @@ test('search, duplicate normalization, automatic cloze emphasis and numbers',asy
 test('segmented storage round trips data, rejects corrupt chunks and avoids unchanged writes',async()=>{
  const s=await M.migrateLegacy(old);s.cards[0].front+='🦴한글'.repeat(90000);const e=await encode(s);assert.ok(e.manifest.totalBytes>850000);assert.deepEqual(await decode(e.manifest,k=>e.parts[k]),s);const keys=Object.keys(e.parts);await assert.rejects(()=>decode(e.manifest,k=>k===keys[0]?null:e.parts[k]));assert.equal(planWrites(e.manifest,e).changed.length,0);s.settings.theme='dark';const e2=await encode(s);assert.equal(planWrites(e.manifest,e2).changed.length,1)
 });
-function fake(){let docs=new Map();const snap=k=>({exists:()=>docs.has(k),data:()=>structuredClone(docs.get(k))});return{docs,api:{doc:(_, ...a)=>a.join('/'),getDocFromServer:async k=>snap(k),runTransaction:async(_,f)=>{const writes=[];const v=await f({get:async k=>snap(k),set:(k,d)=>writes.push(()=>docs.set(k,structuredClone(d))),delete:k=>writes.push(()=>docs.delete(k))});writes.forEach(x=>x());return v}}}}
+function fake(){let docs=new Map();const snap=k=>({exists:()=>docs.has(k),data:()=>structuredClone(docs.get(k))});return{docs,api:{doc:(_, ...a)=>a.join('/'),collection:(_, ...a)=>a.join('/'),orderBy:k=>({order:k}),limit:n=>({limit:n}),query:(at,...c)=>({at,...Object.assign({},...c)}),getDocsFromServer:async q=>({docs:[...docs].filter(([k])=>k.startsWith(q.at+'/')&&!k.slice(q.at.length+1).includes('/')).map(([,d])=>({data:()=>structuredClone(d)})).sort((a,b)=>q.order?b.data()[q.order]-a.data()[q.order]:0).slice(0,q.limit||1e9)}),getDocFromServer:async k=>snap(k),runTransaction:async(_,f)=>{const writes=[];const v=await f({get:async k=>snap(k),set:(k,d)=>writes.push(()=>docs.set(k,structuredClone(d))),delete:k=>writes.push(()=>docs.delete(k))});writes.forEach(x=>x());return v}}}}
 test('랜덤 순서 keeps deck neighbours apart but stays a fair random order (2026-12-18 "골고루 안 섞이는 느낌")',async()=>{
  const n=35,ids=Array.from({length:n},(_,i)=>'c'+i),pos=x=>Number(x.slice(1)),T=2000;
  const plain=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -1417,6 +1417,24 @@ test('무료 한도: while it is spent nothing asks by itself; one timer or a pr
 // ── 무료 한도 1-B: 사진 묶음 (2026-12-28)
 const small=i=>'data:image/webp;base64,'+Buffer.from('p'+i).toString('base64').replace(/=/g,'')+String.fromCharCode(65+i%26).repeat(40000+i*37),withPhotos=async(n,from=0,s=M.empty())=>{const d=s.decks[0]||M.createDeck(s,'덱'),ids=[];for(let i=from;i<from+n;i++){const data=small(i),k=await M.hash(data);ids.push(k);s.media[k]={data};s.cards.push({...CARD,id:'k'+i,deckId:d.id,front:'q'+i,frontMedia:[k]})}return{s,ids}};
 const S_=await import('../public/v2/storage.mjs'),packDocs=t=>t.under('chunks').filter(k=>/^\{"[a-f0-9]{64}":/.test(t.docs.get(k).payload));
+test('무료 한도: a photo the live list dropped but an earlier save still shows is found there, never called lost; an old verdict does not outlive the photo coming back (2026-12-28)',async()=>{
+ const t=quotaBed(),log=console.warn;console.warn=()=>{};try{await drivePhotos(t);const {s,ids}=await withPhotos(4),pc=await t.user('u'),base0=await pc.remote.write(s,await pc.remote.read());await pc.remote.snapshots();
+  const phone=await t.user('u'),start=(await phone.remote.read()).state,mine=structuredClone(start);mine.cards.find(c=>c.frontMedia[0]===ids[0]).front='폰에서 고침';
+  const s2=structuredClone(s);M.trashItems(s2,[{kind:'card',id:s2.cards.find(c=>c.frontMedia[0]===ids[0]).id}]);M.purge(s2,s2.trash.map(e=>e.id));await pc.remote.write(s2,base0);await pc.remote.snapshots();
+  // the phone merges and is opened again before it could send: nothing it holds names the old pieces
+  const now=await phone.remote.read(),merged=M.normalizeLibrary(M.mergeStates(start,mine,now.state)),fresh=await t.user('u');let told=0;fresh.photos.onLost=n=>{told+=n};fresh.remote.know(now.manifest);await fresh.drive.read();
+  const real=t.api.getDocsFromServer;t.api.getDocsFromServer=async()=>{throw Object.assign(Error('Quota exceeded.'),{code:'resource-exhausted'})};const other=await t.user('u');other.remote.know(now.manifest);await other.drive.read();await assert.rejects(()=>other.remote.write(structuredClone(merged),now),/Quota/);t.api.getDocsFromServer=real;
+  const saved=await fresh.remote.write(merged,now);assert.ok(saved.manifest.media[ids[0]].length);assert.equal(told,0);assert.equal(await M.hash((await t.make().read()).state.media[ids[0]].data),ids[0]);
+  // judged lost, then put on the device by a 묶음
+  const disk=new Map(),dev=await t.user('u');dev.photos.attachDisk({read:async ks=>new Map(ks.filter(k=>disk.has(k)).map(k=>[k,disk.get(k)])),write:async(k,v)=>{disk.set(k,v)}});const v={data:small(77)},k=await M.hash(v.data);let b=await dev.remote.read();await dev.drive.read();
+  await dev.photos.loadMost([k]);assert.ok(dev.photos.isLost(k));await dev.photos.keep(k,v);const st=b.state;st.media[k]={cold:true};st.cards[0].backMedia=[k];dev.photos.onLost=n=>{told+=n};b=await dev.remote.write(st,b);assert.ok(b.manifest.media[k].length);assert.equal(told,0);
+  disk.set('z',v);const k2=await M.hash(small(78));await dev.photos.loadMost([k2]);disk.set(k2,{data:small(78)});assert.equal((await dev.photos.loadMost([k2])).lost.length,0,'the device is asked before an old verdict is believed');
+ }finally{console.warn=log;t.done()}
+});
+test('a deck locked on one device while the other saved: the merged library names no readable photo of it; what a draft holds stays (2026-12-28)',async()=>{
+ const s=await M.migrateLegacy(old),k=await M.hash(small(1)),k2=await M.hash(small(2)),d='d'.repeat(64);s.media={[k]:{cold:true},[d]:{cold:true}};s.cards[0].frontMedia=[k];const mine=structuredClone(s);delete mine.media[k];mine.media[k2]={data:small(2)};mine.cards[0].frontMedia=[k2];
+ const server=structuredClone(s);server.cards[1].front='다른 기기';const out=M.mergeStates(s,mine,server);assert.deepEqual(Object.keys(out.media).sort(),[k2,d].sort());assert.equal(out.cards[1].front,'다른 기기');
+});
 test('사진 묶음: twelve photos asked for at once are one read, all of them reach the device, only the wanted ones stay in memory (2026-12-28)',async()=>{
  const t=quotaBed();try{const {s,ids}=await withPhotos(12),a=await t.user('u');let base=await a.remote.write(s,await a.remote.read());const refs=new Set(ids.map(k=>base.manifest.media[k][0].key));assert.equal(packDocs(t).length,1);assert.equal(refs.size,1);assert.match([...refs][0],/^p_[a-f0-9]{64}_0$/);assert.equal(base.manifest.media[ids[0]][0].pack,1);
   assert.equal(base.manifest.totalBytes,S_.refsOf(base.manifest).reduce((n,r)=>n+r.size,0),'counted once');assert.ok(t.docs.get(packDocs(t)[0]).size<=650000);
