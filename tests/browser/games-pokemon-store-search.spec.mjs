@@ -1,6 +1,6 @@
 /** The search of the department stores: every floor at once, bought on the spot, the same box in every region. */
 import { test, expect } from '@playwright/test';
-import { machineFloor } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
+import { deptStock, machineFloor } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 import { findByWords, searchWords } from '../../public/v2/games/pokemon/ui/pt_bag.mjs';
 import { expectNoOverflow, gameData, openGame, openPlace, patchState, readState } from './games-kit.mjs';
 
@@ -47,6 +47,16 @@ async function openStore(page, id, { champion = false, ...more } = {}) {
 const shot = async (page, name) => { if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/store-search-${name}.png` }); };
 
 const found = (query, list = [...Object.values(items), ...Object.values(moves)]) => findByWords(list, query, searchWords);
+
+test('백화점: 세 지방 모두 살 수 있는 볼을 다 판다', () => {
+  const balls = Object.values(items).filter((i) => i.pocket === 'balls' && i.buyPrice > 0 && i.slug !== 'premier-ball').map((i) => i.slug); // that one is a present
+  expect(balls).toHaveLength(12);
+  expect(deptStock({ items, world: gameData('sinnoh_world') }, '1F')).toEqual(expect.arrayContaining(balls));
+  for (const { id: region } of gameData('regions').filter((r) => r.playable && r.files?.includes('facilities'))) {
+    const { floors } = gameData(`${region}_facilities`).departmentStore;
+    expect(floors.flatMap((f) => f.items || []), region).toEqual(expect.arrayContaining(balls));
+  }
+});
 
 test('기술머신 층: 백화점이나 그 층 자료가 없는 지방에서도 멈추지 않는다', () => {
   for (const facilities of [{}, { departmentStore: {} }, { departmentStore: { floors: [] } }, { departmentStore: { floors: [{ id: '1F' }] } }]) expect(machineFloor({ facilities })).toBe('');

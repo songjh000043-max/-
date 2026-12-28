@@ -29,7 +29,7 @@ export const HERB_STOCK = Object.freeze(['energy-powder', 'energy-root', 'heal-p
 
 /** Department store: `[floor, label, slugs]`, unless the region has its own (`config.departmentStore.floors`); `deptStock` adds the goods that are chosen by kind. */
 export const DEPT_FLOORS = Object.freeze([
-  ['1F', '기본', ['poke-ball', 'great-ball', 'ultra-ball', 'potion', 'super-potion', 'hyper-potion', 'full-heal', 'revive', 'escape-rope', 'repel', 'super-repel', 'max-repel', 'poke-doll']],
+  ['1F', '기본', ['poke-ball', 'great-ball', 'ultra-ball', 'heal-ball', 'net-ball', 'nest-ball', 'dive-ball', 'dusk-ball', 'quick-ball', 'repeat-ball', 'timer-ball', 'luxury-ball', 'potion', 'super-potion', 'hyper-potion', 'full-heal', 'revive', 'escape-rope', 'repel', 'super-repel', 'max-repel', 'poke-doll']],
   ['2F', '배틀 · 회복', ['x-attack', 'x-defense', 'x-sp-atk', 'x-sp-def', 'x-speed', 'x-accuracy', 'dire-hit', 'guard-spec', 'max-potion', 'full-restore', 'max-revive', 'ether', 'max-ether', 'elixir']],
   ['3F', '기술머신 · 타입 강화', ['silk-scarf', 'charcoal', 'mystic-water', 'miracle-seed', 'magnet', 'never-melt-ice', 'black-belt', 'poison-barb', 'soft-sand', 'sharp-beak', 'spell-tag', 'dragon-fang', 'black-glasses']],
   ['4F', '영양제 · 진화 도구', ['hp-up', 'protein', 'iron', 'calcium', 'zinc', 'carbos', 'fresh-start-mochi', 'ability-capsule', 'bottle-cap', 'gold-bottle-cap']],
