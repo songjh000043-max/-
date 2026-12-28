@@ -154,7 +154,7 @@ test('상트앙느호: 트레이너를 모두 이겨야 선장에게 가고, 떠
     expect(to(now, 'kt05_ss_anne_captain')?.unlocked).not.toBe(true);
   }
   // Nobody is left behind: the ship only sails after its captain, and he only after the last of them.
-  const gone = save({ stageId: 'kt05_vermilion_city', completedStages: [...before('kt05_ss_anne_captain'), 'kt05_ss_anne_captain'], hms: ['cut'], bag: { 'dowsing-machine': 1 }, badges: ['boulder', 'cascade'], dowsing: 'vermilion' });
+  const gone = save({ stageId: 'kt05_vermilion_city', completedStages: [...before('kt05_ss_anne_captain'), 'kt05_ss_anne_captain'], hms: ['cut'], bag: { 'dowsing-machine': 1 }, badges: ['boulder', 'cascade'] });
   expect(to(gone, ship)).toBeUndefined();
   expect(mustCount(db, gone, story.getStage(db, ship)).left).toBe(0);
   const lost = [...world.routeItems[ship].field, ...world.routeItems[ship].hidden];

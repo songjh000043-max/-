@@ -327,7 +327,7 @@ export function createEmptyRegionState(regionId = firstRegionId()) {
     leagueRun: null,
     // Who answered the Vs. Seeker here (engine/trainers.mjs)
     seeker: null,
-    // The place where the Dowsing Machine is switched on (engine/finds.mjs)
+    // The place where the Dowsing Machine was used, until the player leaves it (engine/finds.mjs)
     dowsing: null,
   };
 }

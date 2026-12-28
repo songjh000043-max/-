@@ -542,8 +542,8 @@ function findsEntry(ctx) {
   const hiddenDone = Math.min(hiddenTotal, n(c.hiddenDone));
   const done = fieldDone === fieldTotal && hiddenDone === hiddenTotal;
   return {
-    id: 'finds', label: '도구 찾기', note: `${fieldDone + hiddenDone}/${fieldTotal + hiddenTotal}${ctx.dowsing ? ' · 탐지 중' : ''}`,
-    tip: `떨어진 도구 ${fieldDone}/${fieldTotal} · 숨은 도구 ${hiddenDone}/${hiddenTotal}${ctx.dowsing ? ' · 다우징머신이 켜져 있어요' : ''}`,
+    id: 'finds', label: '도구 찾기', note: `${fieldDone + hiddenDone}/${fieldTotal + hiddenTotal}`,
+    tip: `떨어진 도구 ${fieldDone}/${fieldTotal} · 숨은 도구 ${hiddenDone}/${hiddenTotal}`,
     cls: `pk-road-collect${done ? ' is-done' : ''}`,
     data: { pkFacility: 'finds', pkCollect: `${fieldDone}/${fieldTotal}-${hiddenDone}/${hiddenTotal}` },
     onClick: () => openFacility(ctx, 'finds'),

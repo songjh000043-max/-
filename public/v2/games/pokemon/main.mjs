@@ -1969,7 +1969,6 @@ async function startGame(host, api, server) {
     renderControlsForCurrent(mode, {
       gates,
       collectibles: countFinds(world(), rs, stage.id, db),
-      dowsing: dowsingAt(world(), rs, stage.id),
       town: getTownForStage(world(), stage.id),
       routeCleared: cleared,
       onTravelGate: handleTravelGate,

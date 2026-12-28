@@ -238,7 +238,7 @@ function buildIndex(db) {
     for (const [slug, t] of Object.entries(TREASURES)) if (!t.sphere) add(slug, '지하통로 채굴');
     for (const slug of new Set(TRADE_ROWS.flatMap((row) => row.map(slugOf)))) add(slug, '지하통로 교역상 · 구슬과 교환');
   }
-  for (const slug of BONUS_HIDDEN_ITEMS) add(slug, '숨은 도구를 다 찾은 도로에서 다우징머신을 켜고 야생 포켓몬을 이기면 가끔 나와요');
+  for (const slug of BONUS_HIDDEN_ITEMS) add(slug, '숨은 도구를 다 찾은 도로에서 야생 포켓몬을 이기면 다우징머신이 가끔 찾아내요');
 
   for (const stage of db.story?.stages || []) {
     for (const f of everyForm(stage)) for (const r of f.rewardItems || []) add(r.slug, stageLine(f, false) + many(r.qty) + (f.rewardItems !== stage.rewardItems ? ' · 앞의 선택에 따라 달라요' : ''));

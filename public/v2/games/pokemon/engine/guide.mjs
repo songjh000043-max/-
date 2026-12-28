@@ -286,7 +286,7 @@ function rumourAim(db, rs, storyId = null) {
   if (open) {
     const here = db.story.stages.find((s) => s.id === rs.stageId);
     // Already where the rumour points: what it tells of lies hidden on this road. Where a door leads there, only that is left.
-    if (open.stageId === here.id) return `${placeKo(here)}에서 야생 포켓몬을 이기거나 다우징머신을 켜고 숨은 도구를 찾으세요`;
+    if (open.stageId === here.id) return `${placeKo(here)}에서 야생 포켓몬을 이기거나 다우징머신으로 숨은 도구를 찾으세요`;
     const door = getStageGates(db, db.world, rs, here.id).find((g) => g.to === open.stageId && g.unlocked);
     if (door) return goAndDo(route({ gate: door, goal: door.kind === 'ferry' ? here : db.story.stages.find((s) => s.id === door.to), steps: 1 }, placeKo(here)), '');
     const [, where, when] = open.titleKo.match(/^(.*?)(?: \((.+)\))?$/);
