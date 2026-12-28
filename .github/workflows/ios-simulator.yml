@@ -14,7 +14,7 @@ concurrency:
 jobs:
   simulator:
     runs-on: macos-26-intel
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,8 +25,13 @@ jobs:
         run: |
           xcrun simctl list devices available | grep "iPhone 17 (" | tail -1
           ID=$(xcrun simctl list devices available | grep "iPhone 17 (" | tail -1 | grep -oE '[0-9A-F-]{36}')
-          xcrun simctl boot "$ID"
-          xcrun simctl bootstatus "$ID" -b
+          # a start now and then never ends (2026-12-28): eight minutes, then once more from a clean phone
+          for try in 1 2; do
+            xcrun simctl boot "$ID" || true
+            perl -e 'alarm 480; exec @ARGV' xcrun simctl bootstatus "$ID" -b && break
+            [ $try = 1 ] || exit 1
+            xcrun simctl shutdown "$ID" || true; xcrun simctl erase "$ID"
+          done
           sudo safaridriver --enable
           echo "SIM_ID=$ID" >> "$GITHUB_ENV"
           # Safari's first start on a new simulator is slow: let it happen before the checks ask for it
