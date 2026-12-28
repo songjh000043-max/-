@@ -4283,3 +4283,11 @@ html[data-theme=dark] #seatBar{box-shadow:inset 0 0 0 1px #ffffff26}#seatBar[dat
 #uploadCard .up-close{pointer-events:auto;justify-self:end}#uploadCard.is-done .boot-bar>i::after,#uploadCard.is-failed .boot-bar>i::after{display:none}#uploadCard.is-failed .boot-bar>i{background:var(--missed)}
 @media(max-width:850px){body[data-route=study] #uploadCard{bottom:auto;top:calc(var(--header-h,60px) + 8px)}}
 @media(prefers-reduced-motion:reduce){#uploadCard .boot-bar>i::after{animation:none;opacity:0}}
+/* 오류 신고 (reports.mjs, 2026-12-28) */
+#reportChip{display:flex;align-items:center;gap:9px;width:100%;margin-top:4px;padding:6px 14px;min-height:36px;border:0;background:transparent;color:var(--muted);font-size:13px;text-align:left}#reportChip svg{width:17px;height:17px;flex:none}
+@media(max-width:850px){#reportChip{min-height:44px}}@media(min-width:851px) and (max-height:760px){#reportChip{display:none}} /* a short window: the menu must not make the page scroll; 설정 has it too */
+.report-form{display:grid;gap:12px}.report-form textarea{width:100%;box-sizing:border-box;min-height:120px;resize:vertical;font-size:16px;line-height:1.5}.report-form p{margin:0}.report-form code,.report code{display:block;margin-top:6px;font-size:12px;white-space:normal;overflow-wrap:anywhere}
+.report-shot:empty{display:none}.report-shot{display:flex;align-items:flex-end;gap:10px}.report-shot img{max-width:60%;max-height:180px;border:1px solid var(--line);border-radius:12px}.report-form .report-send{margin-left:auto}.report-bad{color:var(--missed)}
+.report-pick,.report-list>.report>button,.report-tools>button{display:inline-flex;align-items:center;gap:7px}.report-pick svg,.report>button svg,.report-tools svg{width:17px;height:17px;flex:none}
+.report-tools{margin:12px 0;gap:10px;flex-wrap:wrap}.report-tabs{display:flex;gap:6px}.report-tabs .active{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.report{display:grid;gap:10px;justify-items:start}.report p{margin:0}.report-text{font-size:16px;line-height:1.55;overflow-wrap:anywhere}.report-pic{max-width:100%;max-height:70vh;border:1px solid var(--line);border-radius:12px}.report-acts{gap:8px;flex-wrap:wrap}

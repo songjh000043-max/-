@@ -36,6 +36,32 @@ service cloud.firestore {
     allow delete: if sharedAdmin();
    }
   }
+  // 오류 신고 (public/v2/reports.mjs, 2026-12-28): anyone signed in may send one, ten a day (the name says who, which day and which of the ten); only the admin reads, settles or deletes them.
+  function ownReport(id) {
+   return request.auth != null
+     && id.matches(request.auth.uid + '_' + string(int(request.time.toMillis() / 86400000)) + '_[0-9]')
+     && request.resource.data.uid == request.auth.uid;
+  }
+  match /reports/{report} {
+   allow get, list: if sharedAdmin();
+   allow create: if ownReport(report)
+     && request.resource.data.keys().hasOnly(['uid','text','at','app','where','device','errors','shot','status'])
+     && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
+     && request.resource.data.at == request.time && request.resource.data.status == 'new'
+     && request.resource.data.app is int && request.resource.data.shot is bool
+     && request.resource.data.where is string && request.resource.data.where.size() <= 80
+     && request.resource.data.device is string && request.resource.data.device.size() <= 200
+     && request.resource.data.errors is string && request.resource.data.errors.size() <= 4000;
+   allow update: if sharedAdmin()
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status in ['new','done'];
+   allow delete: if sharedAdmin();
+  }
+  match /reportShots/{report} {
+   allow get: if sharedAdmin();
+   allow create: if ownReport(report) && request.resource.data.keys().hasOnly(['uid','data'])
+     && request.resource.data.data is string && request.resource.data.data.size() <= 700000;
+   allow delete: if sharedAdmin();
+  }
   match /users/{uid}/private/{document} {
    allow read: if owner(uid) && document == 'study';
    // Once a v2 manifest is committed, legacy clients must not overwrite the archived source.
