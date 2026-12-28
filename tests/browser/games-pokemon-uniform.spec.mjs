@@ -175,7 +175,7 @@ const SCREENS = [
   ['battle-egg', async (page) => { // what an egg says, on the lowest card there is
     await page.evaluate((road) => show(road, { battle: 'wild', rs: { party: [mk('445', 62), mk('133', 1, { isEgg: true, eggStepsMax: 100, eggStepsLeft: 40 }), mk('133', 1, { isEgg: true, eggStepsMax: 100, eggStepsLeft: 90 })] } }), ROAD);
     const back = page.locator('.pk-ctrl-battle .pk-pt-back');
-    if (await back.count()) await back.click();
+    while (await back.count()) await back.click(); // out of the question, then out of the bag
     await page.locator('.pk-cmd-mon').click();
     await expect(page.locator('.pk-ptb .is-egg')).toHaveCount(2);
   }],
