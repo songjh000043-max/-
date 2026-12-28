@@ -608,8 +608,8 @@ const handScan = (scope) => {
   const found = new Set();
   const press = 'button, select, summary, a[href], label, [role="button"], [role="tab"], [role="option"], [role="switch"], input[type="checkbox"], input[type="radio"], input[type="range"]';
   const tag = (n) => `${n.tagName.toLowerCase()}.${String(n.className?.baseVal ?? n.className).split(' ').slice(0, 3).join('.')}`;
-  // The sheet behind a window, and the whole stage, take a tap anywhere: they are no buttons.
-  const loose = '.game-host, .pk-root, .pk-modal-backdrop, .pk-modal, .pk-stage, .pk-viewport-card, .pk-dialogue:not(.is-story), .pk-controls-slot';
+  // The sheet behind a window, and the whole stage, take a tap anywhere: they are no buttons. The picture of a road opens nothing (the map of a town does).
+  const loose = '.pk-town-layer:not(.is-clickable), .game-host, .pk-root, .pk-modal-backdrop, .pk-modal, .pk-stage, .pk-viewport-card, .pk-dialogue:not(.is-story), .pk-controls-slot';
   const answers = (n) => (n.matches(press) || window.listens.has(n)) && !n.matches(loose);
   const off = (n) => Boolean(n.closest(':disabled, [aria-disabled="true"], [inert]')) || getComputedStyle(n).pointerEvents === 'none';
   for (const n of top.querySelectorAll('*')) {
