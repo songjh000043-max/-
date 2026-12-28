@@ -37,7 +37,7 @@ export function bindDrag(ctx,main,nav){
  // Library rows/tiles drag by themselves (2026-12-19, no ⋮⋮ handle). Mouse: move = drag (in a list, a leftward move opens the row's tray).
  // Touch: a quick sideways swipe opens/closes the tray, a vertical move scrolls; hold still for a moment and the tile lifts — then
  // move to drag it, or let go to start selecting with it picked.
- const LIFT=480,FREE='button:not(.folder-open),a,input,select,textarea,label,[contenteditable="true"],[contenteditable="plaintext-only"],.row-actions,.deck-desc-pop';
+ const LIFT=480,LIFT_TOUCH=560,FREE='button:not(.folder-open),a,input,select,textarea,label,[contenteditable="true"],[contenteditable="plaintext-only"],.row-actions,.deck-desc-pop';
  let eatUntil=0;document.addEventListener('click',e=>{if(performance.now()<eatUntil){eatUntil=0;e.preventDefault();e.stopPropagation()}},true);document.addEventListener('pointerdown',()=>{eatUntil=0},true); // only the click of the same press is eaten
  const rowKey=t=>t.dataset.rowKey||t.dataset.itemId; // 최근 학습's row has its own key: the list's row with the same id is another row
  const rowOf=t=>t?.closest?.('.library-list .decktile[data-item-id],.library-list .foldertile[data-item-id]');
@@ -71,13 +71,14 @@ export function bindDrag(ctx,main,nav){
    if(!fixed&&(touch||!tm)){tile.classList.add('hold-press');const mine=p;p.lift=setTimeout(()=>{if(p!==mine||p.started||p.swipe)return;
     // a mouse held still until the fill completes selects right away (2026-12-19 사용자 '꾹 누르면 차오르다가 선택'); a finger lifts the row so it can still be dragged, and selects when let go
     if(!touch){giveUp();eatUntil=performance.now()+60000;navigator.vibrate?.(12);getSelection()?.removeAllRanges();ctx.holdSelect?.(tile);return}
-    p.lifted=true;tile.classList.add('hold-lift');navigator.vibrate?.(12);getSelection()?.removeAllRanges();if(touch)try{main.setPointerCapture(p.pointer)}catch{}},LIFT)}
+    p.lifted=true;tile.classList.add('hold-lift');navigator.vibrate?.(12);getSelection()?.removeAllRanges();if(touch)try{main.setPointerCapture(p.pointer)}catch{}},touch?LIFT_TOUCH:LIFT)}
    return} // no pointer capture yet: a plain click must still reach the button under it
   if(ctx.selectMode||!['home','deck'].includes(ctx.route))return;let source=h.closest('[data-item-kind]');if(!source)return;e.preventDefault();let r=source.getBoundingClientRect();p={kind:h.dataset.dragKind,id:h.dataset.dragId,source,parent:source.parentElement,pointer:e.pointerId,state:ctx.state,folderId:ctx.folderId,deckId:ctx.deckId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,started:false};p.order=nodes().map(n=>n.dataset.itemId);try{main.setPointerCapture(e.pointerId)}catch{abort()}});
  main.addEventListener('pointermove',e=>{if(!p||p.pointer!==e.pointerId)return;p.x=e.clientX;p.y=e.clientY;
   if(p.whole&&!p.started){const dx=p.x-p.sx,dy=p.y-p.sy;
    if(p.swipe){e.preventDefault();swipeMove(dx);return}
    if(Math.hypot(dx,dy)<(p.touch?9:5))return;
+   if(p.touch&&p.list&&!p.lifted&&Math.abs(dx)>Math.abs(dy)*1.15&&Math.abs(dx)<18)return; // a finger is wide and rolls a little while it presses: only a clear pull sideways is the menu's (2026-12-28)
    if(p.list&&!p.lifted&&Math.abs(dx)>Math.abs(dy)*1.15&&(dx<0||p.source.classList.contains('more-open'))){startSwipe();e.preventDefault();swipeMove(dx);return}
    if(p.fixed||p.touch&&!p.lifted){giveUp();return} // a scroll (or a row that does not move)
    clearTimeout(p.lift);p.source.classList.remove('hold-press','hold-lift');if(p.list)setRowOpen(p.source,false);try{main.setPointerCapture(p.pointer)}catch{}start()}

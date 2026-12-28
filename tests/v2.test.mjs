@@ -1607,3 +1607,10 @@ test('clone copies library data as structuredClone does, sharing nothing (2026-1
  const when=new Date(5),s={a:[1,'가',null,undefined,{b:[{c:true}]}],d:{},when,big:Array.from({length:50},(_,i)=>({i,o:['x']})),bytes:new Uint8Array([1,2]),['__proto__x']:1},n=M.clone(s);
  assert.deepEqual(n,structuredClone(s));assert.notEqual(n.a[4].b[0],s.a[4].b[0]);assert.notEqual(n.when,when);assert.notEqual(n.big[3].o,s.big[3].o);n.a[4].b.push(1);assert.equal(s.a[4].b.length,1);
 });
+
+test('misses.mjs: counts per card, order, CSV; resetDeck keeps the missed answers and gives back only what it took',async()=>{const {missRows,missSort,missCSV,answerLine}=await import('../public/v2/misses.mjs');
+ const ev=(id,rating,time)=>({id,rating,time,attemptId:id+time}),s={cards:[{id:'a',deckId:'d',type:'text',front:'가, "나"\n다',back:'-1'},{id:'b',deckId:'d',type:'mcq',front:'Q',options:['x','y','z'],correctIndices:[0,2]},{id:'c',deckId:'d',type:'cloze',front:'{{심장}}은 {{왼쪽}}'}],decks:[{id:'d'}],settings:{sessions:{}},ratings:{a:'missed',b:'known'},events:[ev('b','missed',5),ev('b','missed',9),ev('a','missed',3),ev('a','known',4),ev('zz','missed',1)]};
+ const rows=missRows(s,'d');assert.deepEqual(rows.map(r=>[r.no,r.n,r.last]),[[1,1,3],[2,2,9],[3,0,0]]);assert.deepEqual(missSort(rows,'most').map(r=>r.no),[2,1,3]);assert.deepEqual(missSort(rows,'deck').map(r=>r.no),[1,2,3]);
+ assert.equal(answerLine(s.cards[1]),'x, z');assert.equal(answerLine(s.cards[2]),'심장, 왼쪽');const csv=missCSV(rows).split('\r\n');assert.ok(csv[1].includes('"가, ""나"" 다"')&&csv[1].includes("'-1"),csv[1]);assert.ok(csv[3].includes('＿＿은 ＿＿'));
+ const back=M.resetDeck(s,'d');assert.deepEqual(back.events.map(e=>e.rating),['known']);assert.deepEqual(back.ratings,{a:'missed',b:'known'});assert.deepEqual(s.ratings,{});assert.deepEqual(missRows(s,'d').map(r=>r.n),[1,2,0]);
+ const gone=M.clearMisses(s,'d');assert.equal(gone.length,3);assert.deepEqual(s.events.map(e=>e.id),['zz'])});
