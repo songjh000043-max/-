@@ -456,11 +456,11 @@ export function renderDaycareModal(db, regionState, { devMode = false, mode = 'b
           tone: picking === slotIdx ? '' : 'main',
           disabled: devMode,
           dataset: { pkDc: 'deposit' },
-          onClick: tapOnce(() => {
+          onClick: () => {
             picking = picking === slotIdx ? -1 : slotIdx;
             shell.say(picking >= 0 ? '어느 포켓몬을 맡기겠느냐?' : HELLO);
             paint();
-          }),
+          },
         }),
       ]);
     }
@@ -531,7 +531,7 @@ export function renderDaycareModal(db, regionState, { devMode = false, mode = 'b
       const lastOne = able.length === 1 ? able[0] : null;
       parts.push(facilityPartyPicker(db, rs, {
         check: (mon) => ({ ok: !isEggMon(mon) && mon !== lastOne, label: isEggMon(mon) || mon === lastOne ? '못 맡겨요' : '맡긴다' }),
-        onPick: (idx) => {
+        onPick: tapOnce((idx) => {
           const res = depositToDaycare(db, rs, idx, { devMode, ...house });
           if (!res.ok) changed(res.reason, true);
           else {
@@ -539,7 +539,7 @@ export function renderDaycareModal(db, regionState, { devMode = false, mode = 'b
             shell.say(`${withJosa(monName(db, res.mon), '을', '를')} 잘 맡아 두마. 가끔 보러 오너라!`);
             changed();
           }
-        },
+        }),
       }));
       parts.push(el('p', { className: 'pk-fx-note', text: '배틀할 수 있는 포켓몬이 한 마리는 남아 있어야 해요.' }));
     }
@@ -819,7 +819,7 @@ export function renderGiftModal(db, regionState, offer, { onChange, onClose } = 
     shell.content.replaceChildren(...open.flatMap((g) => [show(g), ptButton(`${withJosa(nameOf(g), '을', '를')} 고른다`, {
       cls: 'pk-fx-wide',
       dataset: { pkGiftPick: g.id },
-      onClick: tapOnce(() => { shell.say(g.offerKo); offerOne(g); }),
+      onClick: () => { shell.say(g.offerKo); offerOne(g); },
     })]));
   };
   const offerOne = (g) => shell.content.replaceChildren(...[
@@ -900,7 +900,7 @@ export function renderRotomRoomModal(db, regionState, { onChange, onClose } = {}
         el('h3', { className: 'pk-fx-title', text: '잊을 기술' }),
         el('div', { className: 'pk-fx-moves pk-fac-moves' }, normalizeMoves(db, mon).map((m, idx) => moveLine(db, m.slug, '잊고 배운다', {
           dataset: { pkRotomForget: idx },
-          onClick: () => change(waiting, idx),
+          onClick: tapOnce(() => change(waiting, idx)),
         }))),
         el('div', { className: 'pk-fx-acts' }, [ptButton('그만두다', { onClick: () => { waiting = null; shell.say(idle()); paint(); } })]),
       );

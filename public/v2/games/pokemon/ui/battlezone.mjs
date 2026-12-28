@@ -127,7 +127,7 @@ export function createBattlezoneFeature(ctx) {
           el('span', { className: 'pk-fx-note', text: `${wants} 중 한 마리를 특별한 잉어킹과 한 번만 바꿔 줘요.` }),
           facilityPartyPicker(db, rs, {
             check: (m, idx) => checkMeisterTrade(rs, idx),
-            onPick: tapOnce((idx) => { pick = idx; paint(); }),
+            onPick: (idx) => { pick = idx; paint(); },
           }),
         );
       }

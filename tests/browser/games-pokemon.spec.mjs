@@ -1782,6 +1782,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
       await expect(current.locator('[data-pk-dc="withdraw"]')).toHaveCount(1);
       await expect(current.locator('[data-pk-dc="compat"]')).toContainText('한 마리');
       await current.locator('[data-pk-dc="deposit"]').click();
+      await page.waitForTimeout(450); // later than a double tap, which hands over only one
       await current.locator('[data-pk-fac-pick="1"]').click();
       await expect(current.locator('[data-pk-dc="withdraw"]')).toHaveCount(2);
       await expect(current.locator('[data-pk-dc="compat"]')).toHaveAttribute('data-pk-dc-level', '2');

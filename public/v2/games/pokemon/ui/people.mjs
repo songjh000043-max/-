@@ -207,7 +207,7 @@ export function createPeopleFeature(ctx) {
             const want = tradeWantKo(db, p, [o]);
             return pair(o.want ? monBox({ key: o.want, level: 1 }, want, '보낼 포켓몬') : el('div', {}, [itemImg(getItem(db, 'poke-ball'), 40), el('strong', { text: want }), el('small', { text: '보낼 포켓몬' })]),
               monBox({ key: o.give.key, level: 1 }, getSpecies(db, o.give.key).nameKo, '받을 포켓몬'));
-          }), facilityPartyPicker(db, rs, { check: (m, idx) => checkTrade(db, rs, p, idx), onPick: tapOnce(paint) }));
+          }), facilityPartyPicker(db, rs, { check: (m, idx) => checkTrade(db, rs, p, idx), onPick: paint }));
           return;
         }
         const { give } = tradeFor(p, mon);
