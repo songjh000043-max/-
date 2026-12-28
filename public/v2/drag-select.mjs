@@ -4,13 +4,14 @@
 const KINDS=[
  ['data-select',b=>'input[data-select="'+CSS.escape(b.dataset.select)+'"][data-id="'+CSS.escape(b.dataset.id)+'"]'],
  ['data-trash-check',b=>'input[data-trash-check="'+CSS.escape(b.dataset.trashCheck)+'"]'],
+ ['data-td-check',b=>'input[data-td-check="'+CSS.escape(b.dataset.tdCheck)+'"][data-entry="'+CSS.escape(b.dataset.entry)+'"][data-id="'+CSS.escape(b.dataset.id||'')+'"]'], // inside an opened 휴지통 entry
  ['data-pick-deck',b=>'input[data-pick-deck="'+CSS.escape(b.dataset.pickDeck)+'"]'],
  ['data-draft-check',b=>'input[data-draft-check="'+CSS.escape(b.dataset.draftCheck)+'"]'],
  ['data-pdf-check',b=>'input[data-pdf-check="'+CSS.escape(b.dataset.pdfCheck)+'"]'],
  ['data-dup-id',b=>'input[data-dup-id="'+CSS.escape(b.dataset.dupId)+'"]'],
  ['data-linked-deck',b=>'input[data-linked-deck="'+CSS.escape(b.dataset.linkedDeck)+'"]']
 ];
-const OWN_LISTS='.work-target,.shelf-tree',LIVE=4; // the first LIVE kinds tell the app at once (it only repaints ticks and the bar); the others redraw their window, so they are told when the pointer is let go
+const OWN_LISTS='.work-target,.shelf-tree',LIVE=5; // the first LIVE kinds tell the app at once (it only repaints ticks and the bar); the others redraw their window, so they are told when the pointer is let go
 const ROWS='.decktile,.foldertile,.resultrow,.cardrow,label,li,article';
 // a press on these is their own, not the row's
 const OWN='input,select,textarea,.tile-more,.row-actions,.trash-actions,.deck-inline-input,.resultrow>[data-action="star"],[data-recent]';
