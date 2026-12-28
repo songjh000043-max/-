@@ -1984,6 +1984,7 @@ async function startGame(host, api, server) {
     wall: '기둥 사이로 바위벽이 보인다. 특별한 것은 없다.',
     grass: '풀숲이 바스락거린다. 포켓몬이 숨어 있을지도 모른다.',
   };
+  const STOOP_KO = '몸을 숙여 다리 그늘 안쪽을 들여다보니……';
   /** Hints of a hidden cave, one after another as the player walks here. */
   const SHADE_KO = ['', '어디선가 서늘한 바람이 불어온다……', '', '다리 그늘 쪽에서 낙엽이 굴러 나왔다.', '다리 위에서는 안 보이는 곳이 있을 것 같다……'];
   let bridgeScene = null;
@@ -2004,6 +2005,15 @@ async function startGame(host, api, server) {
   }
   let bridgeLineOnce = '';
 
+  /** Under the bridge into the cave: it comes to light every time the player goes in, not only when it is found. */
+  async function stoopUnder({ from, to }) {
+    const road = getStage(db, from);
+    if (!road?.scenery?.bridge || hiddenPlaceFrom(db, world(), from)?.id !== to) return;
+    stageUI.setPlaying(true);
+    showBridge(road, getRegionState(), '', STOOP_KO);
+    await bridgeScene.reveal(skyOf(), quickModalAnim() ? 0 : undefined);
+  }
+
   async function pokeBridge(part) {
     if (busy || disposed || modalOpen) return;
     if (stageUI.dismissOverlay()) return;
@@ -2020,7 +2030,7 @@ async function startGame(host, api, server) {
     }
     busy = true;
     stageUI.setPlaying(true);
-    showBridge(stage, rs, '', '몸을 숙여 다리 그늘 안쪽을 들여다보니……');
+    showBridge(stage, rs, '', STOOP_KO);
     try {
       await bridgeScene.reveal(skyOf(), quickModalAnim() ? 0 : undefined);
       findPlace(rs, cave.id);
@@ -2088,7 +2098,7 @@ async function startGame(host, api, server) {
     busy = true;
     try {
       await Promise.all([persist(), res.gate.kind === 'ferry' && playFerry(stageUI.stageEl,
-        Boolean(configOf(db).sailOut?.includes(res.to)), `${withJosa(getStage(db, res.to).locationKo, '으로', '로')} 가는 배`)]);
+        Boolean(configOf(db).sailOut?.includes(res.to)), `${withJosa(getStage(db, res.to).locationKo, '으로', '로')} 가는 배`), stoopUnder(res)]);
     } finally {
       busy = false;
     }

@@ -164,8 +164,28 @@ for (const [name, viewport] of [['pc', { width: 1200, height: 900 }], ['phone', 
       await window.__pkDebug.setState(s);
     }, { completedStages: [...rs.completedStages, GROUND], stageProgress: { dialogueIdx: 100, trainerIdx: 100, afterDialogueIdx: 100, rewardClaimed: true } });
     await expect(cave).toBeEnabled();
-    await page.getByRole('button', { name: '미혹의동굴로 들어가기' }).click();
-    await expect.poll(async () => (await region()).stageId).toBe(CAVE);
+    // It comes to light again each time the player goes in: by the picture and by the button of the way.
+    const seen = () => page.evaluate(() => { const n = window.looks; window.looks = 0; return n; });
+    await page.evaluate(() => {
+      window.looks = 0;
+      window.__pkFastAnim = false;
+      new MutationObserver((list) => { for (const m of list) if (m.target.matches?.('.pk-bridge.is-looking') && !(m.oldValue || '').includes('is-looking')) window.looks += 1; })
+        .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+    });
+    for (const way of [page.getByRole('button', { name: '미혹의동굴로 들어가기' }), cave]) {
+      await way.click();
+      await expect(line).toContainText('다리 그늘 안쪽을 들여다보니');
+      await expect(picture).toBeVisible();
+      await expect(picture).toBeHidden({ timeout: 6000 });
+      expect((await region()).stageId).toBe(CAVE);
+      expect(await seen()).toBe(1);
+      await page.evaluate(async (road) => {
+        const s = window.__pkDebug.getState();
+        Object.assign(s.regions.sinnoh, { stageId: road, stageProgress: { dialogueIdx: 100, trainerIdx: 100, afterDialogueIdx: 100, rewardClaimed: true } });
+        await window.__pkDebug.setState(s);
+      }, GROUND);
+      await expect(cave).toBeEnabled();
+    }
     expect(errors).toEqual([]);
   });
 }
