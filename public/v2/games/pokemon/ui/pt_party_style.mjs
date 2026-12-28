@@ -222,6 +222,8 @@ ${plate(':is(.is-swap, .is-dragging)', 'swap')}
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-name > strong { font-size: clamp(11px, calc((50cqw - 80px) / 0.9 / var(--len, 4)), 14px); }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptc .pk-pt-shiny { left: auto; right: 20px; top: auto; bottom: -1px; }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-egg { right: 6px; bottom: 5px; line-height: 13px; }
+  .game-host[data-game="pokemon"] .pk-ptp :is(.pk-ptc-lv, .pk-ptc > .pk-pt-hp-n) { font-size: 13px; } /* Lv.100 beside 266/266 */
+  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc > .pk-pt-hp-n { right: 9px; }
   .game-host[data-game="pokemon"] .pk-root .pk-ptb .is-egg .pk-ptc-name { left: 12px; top: 32px; }
 }
 /* Three to a row on a wide board: the art at 1.25×, so both rows fill the room of the four moves */

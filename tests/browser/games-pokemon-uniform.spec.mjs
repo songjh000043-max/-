@@ -109,6 +109,9 @@ const WINDOWS = [
     await expect(bag.locator('.pk-bagx-hint')).toHaveCount(5);
   }],
   ['party', menu('party')],
+  ['party:100', async (page) => {
+    await page.evaluate((road) => show(road, { rs: { party: ['445', '143', '242', '392', '130', '398'].map((k) => mk(k, 100)) } }).then(() => window.__pkDebug.openMenu('party')), ROAD);
+  }],
   ['pc-box', menu('pc')],
   ['starter-picker', built(() => modal(M.renderStarterPicker(db, { onPick() {}, onClose() {} })))],
   ['move-learn', built(() => modal(M.renderMoveLearnModal(db, rs().party[0], 'fire-blast', { onReplace() {}, onSkip() {} })))],
@@ -150,6 +153,14 @@ const SCREENS = [
     if (await back.count()) await back.click();
     await page.locator(`.pk-cmd-${sub}`).click();
   }]),
+  ['battle-berries', async (page) => { // the longest things an item can do
+    await screen(ROAD, { battle: 'wild', rs: { bag: { 'oran-berry': 2, 'full-restore': 3, 'max-revive': 1, 'lum-berry': 1 } } })(page);
+    const back = page.locator('.pk-ctrl-battle .pk-pt-back');
+    if (await back.count()) await back.click();
+    await page.locator('.pk-cmd-bag').click();
+    await page.locator('.pk-bag-tabs button', { hasText: '회복' }).click();
+    await expect(page.locator('.pk-bag-eff')).toHaveCount(4);
+  }],
   ['battle-trainer', screen(ROAD, { battle: 'trainer' })],
   ['dev-on', screen(ROAD, { dev: true })],
 ];
