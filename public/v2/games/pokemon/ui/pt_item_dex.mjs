@@ -101,7 +101,7 @@ export function createItemDex(db, regionState, { card, fact, cursor }) {
       fact('타입', [ptType(db, move.type)]),
       fact('분류', strong(CATEGORY_KO[move.category] || '-')),
       fact('위력 · 명중', strong(`${move.power || '-'} · ${move.accuracy ?? '-'}`)),
-      fact('가방', strong(`${owned(item)}개`)),
+      fact('가방', strong(owned(item) ? '가지고 있어요' : '아직 없어요')),
     ] : item.pocket === 'hms' ? [
       fact('분류', strong('비전기술')),
       fact('상태', strong(isHmUnlocked(regionState, getRules(db).hms.find((hm) => `hm-${hm.id}` === item.slug)) ? '쓸 수 있어요' : '아직 쓸 수 없어요')),

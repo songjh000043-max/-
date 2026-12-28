@@ -132,8 +132,8 @@ for (const s of STORES) {
     expect(errors).toEqual([]);
   });
 
-  test(`${s.region}: 999개를 가진 도구와 기술머신은 돈이 있어도 없어도 가방이 찼다고 알려 준다`, async ({ page }) => {
-    const { errors, win, find, item, tm } = await openStore(page, s.region, { champion: true, bag: { [s.item]: 999, [`tm-${s.tm}`]: 999 } });
+  test(`${s.region}: 999개를 가진 도구는 가방이 찼다고, 가진 기술머신은 이미 있다고 알려 준다`, async ({ page }) => {
+    const { errors, win, find, item, tm } = await openStore(page, s.region, { champion: true, bag: { [s.item]: 999, [`tm-${s.tm}`]: 1 } });
     const sum = win.locator('.pk-shopx-sum');
     await find.fill(items[s.item].nameKo);
     await item(s.item).click();
@@ -142,7 +142,7 @@ for (const s of STORES) {
     await shot(page, `${s.region}-full`);
     await find.fill(moves[s.tm].nameKo);
     await tm(s.tm).click();
-    await expect(sum).toHaveText('더 이상 담을 수 없어요');
+    await expect(sum).toHaveText('이미 가지고 있는 기술머신이에요');
     await expect(win.locator(`[data-pk-buy-tm="${s.tm}"]`)).toBeDisabled();
     expect(errors).toEqual([]);
   });

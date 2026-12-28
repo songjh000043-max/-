@@ -142,8 +142,8 @@ export function createTownServicesFeature(ctx) {
   /** What `산다` does. */
   const sellTo = (shell, { buy, thanks = '' } = {}) => (entry, qty, total, done) => {
     const rs = ctx.rs();
-    const res = entry.tm ? buyMachine(db, rs, entry.tm, qty) : buy ? buy(entry.key) : buyAt(db, rs, entry.key, qty, entry.unit);
-    shell.notice(res.ok ? `${withJosa(`${entry.name} ${qty}개`, '을', '를')} 샀어요.` : res.reason, !res.ok);
+    const res = entry.tm ? buyMachine(db, rs, entry.tm) : buy ? buy(entry.key) : buyAt(db, rs, entry.key, qty, entry.unit);
+    shell.notice(res.ok ? entry.tm ? `${entry.name} 기술머신을 샀어요. 몇 번이든 가르칠 수 있어요.` : `${withJosa(`${entry.name} ${qty}개`, '을', '를')} 샀어요.` : res.reason, !res.ok);
     if (res.ok) {
       saved();
       shell.syncMoney();
@@ -170,7 +170,7 @@ export function createTownServicesFeature(ctx) {
       const empty = !stock.items.length && !stock.tms.length;
       shell.say((empty && f.lineKo) || (floor ? `${f.id} ${f.labelKo} 매장이에요.` : f.lineKo));
       pane.replaceChildren(...[
-        stock.tms.length ? el('p', { className: 'pk-fx-note', text: `기술머신은 한 개에 ${formatMoney(TM_PRICE)}이고, 한 번 가르치면 없어져요.` }) : null,
+        stock.tms.length ? el('p', { className: 'pk-fx-note', text: `기술머신은 하나에 ${formatMoney(TM_PRICE)}이고, 한 번 사면 몇 번이든 가르칠 수 있어요.` }) : null,
         empty ? null : shelf(shell, stock),
       ].filter(Boolean));
     };

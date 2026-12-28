@@ -6,7 +6,7 @@
  *   round = `{ board, cards, flipped, memo, quit }`: cards = 25 digits (0 = Voltorb), flipped = one bit a card,
  *   memo = 25 hex digits (bits: 1 = Voltorb, 2 = ×1, 4 = ×2, 8 = ×3). What the round is worth and how it ended follow from these.
  */
-import { MACHINE_MAX } from './machines.mjs';
+import { buyLimit, fullKo } from './machines.mjs';
 
 export const COIN_CASE = 'coin-case';
 export const COIN_MAX = 50000;
@@ -224,7 +224,7 @@ function settle(rs) {
 export function claimKeepsake(rs) {
   const s = stateOf(rs);
   const have = Number(rs.bag?.[KEEPSAKE]) || 0;
-  if (s.tm64 !== 1 || have >= MACHINE_MAX) return false;
+  if (s.tm64 !== 1 || have >= 999) return false;
   rs.bag ??= {};
   rs.bag[KEEPSAKE] = have + 1;
   s.tm64 = 2;
@@ -265,7 +265,7 @@ export function quitRound(rs) {
 
 const heldOf = (rs, slug) => Number(rs?.bag?.[slug]) || 0;
 /** How many of a prize the coins and the Bag allow. */
-export const prizeMax = (rs, slug, price) => Math.max(0, Math.min(Math.floor(coinsOf(rs) / price), MACHINE_MAX - heldOf(rs, slug)));
+export const prizeMax = (rs, slug, price) => Math.max(0, Math.min(Math.floor(coinsOf(rs) / price), buyLimit(slug) - heldOf(rs, slug)));
 
 /** The exchange of this region: its own list (`db.facilities.gameCorner.prizes`, without the Pokémon and what comes later), or that of Platinum. */
 export function prizesOf(db) {
@@ -296,7 +296,7 @@ export function buyPrize(rs, slug, qty = 1, db = null) {
   if (!Number.isInteger(qty) || qty < 1) return { ok: false, reason: '바꿀 개수를 정해 주세요.' };
   if (!hasCoinCase(rs)) return { ok: false, reason: '코인케이스가 없어요.' };
   if (coinsOf(rs) < price * qty) return { ok: false, reason: '코인이 모자라요.' };
-  if (heldOf(rs, slug) + qty > MACHINE_MAX) return { ok: false, reason: '더 이상 담을 수 없어요.' };
+  if (heldOf(rs, slug) + qty > buyLimit(slug)) return { ok: false, reason: `${fullKo(slug)}.` };
   stateOf(rs).coins -= price * qty;
   rs.bag[slug] = heldOf(rs, slug) + qty;
   return { ok: true, qty, total: price * qty };

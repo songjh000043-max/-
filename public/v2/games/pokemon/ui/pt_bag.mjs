@@ -509,8 +509,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
         data: { pkTm: m.slug },
         tail: [
           ptType(db, m.type),
-          ptCategory(m.category),
-          el('span', { className: 'pk-bagx-count', text: devMode ? '×999' : `×${machineCount(regionState, m.slug)}` }),
+          ptCategory(m.category), // no amount: a TM is there for good
         ],
       }));
     }

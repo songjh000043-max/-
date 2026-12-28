@@ -434,7 +434,7 @@ export function createFrontierFeature(ctx) {
         unit: price, max: () => (frontier().bp >= price ? 1 : 0), data: { frItemRow: slug }, btnData: { frBuy: slug },
         ...(move ? { text: `기술머신 · ${getTypeKo(db, move.type)} · 위력 ${move.power || '-'} · 명중 ${move.accuracy ?? '-'} · PP ${move.pp ?? '-'}` } : {}),
       });
-      return move ? { ...row, icon: () => discIcon(move.type) } : row;
+      return move ? { ...row, icon: () => discIcon(move.type), once: true, full: () => row.count() > 0, max: () => (row.count() < 1 && frontier().bp >= price ? 1 : 0) } : row;
     }));
     return [pane.node];
   }

@@ -425,7 +425,7 @@ export function createGameCornerFeature(ctx) {
       label: '경품', price: coinKo, verb: '바꾼다', short: '코인이 모자라요',
       onTrade: (entry, qty, _total, done) => {
         const res = entry.mon ? takePrize(db, db.facilities, rs, entry.key) : buyPrize(rs, entry.key, qty, db);
-        const got = entry.mon ? `${withJosa(entry.name, '을', '를')} 받았어요!${res.storedIn === 'pc' ? ' 지닌 포켓몬이 가득 차서 PC로 보냈어요.' : ''}` : `${entry.name} ${qty}개를 받았어요.`;
+        const got = entry.mon ? `${withJosa(entry.name, '을', '를')} 받았어요!${res.storedIn === 'pc' ? ' 지닌 포켓몬이 가득 차서 PC로 보냈어요.' : ''}` : entry.once ? `${entry.name} 기술머신을 받았어요. 몇 번이든 가르칠 수 있어요.` : `${entry.name} ${qty}개를 받았어요.`;
         notice(res.ok ? got : res.reason, !res.ok);
         if (res.ok) {
           ctx.persist();
@@ -445,6 +445,8 @@ export function createGameCornerFeature(ctx) {
         name: move ? move.nameKo : item.nameKo,
         unit: price,
         count: () => Number(rs.bag?.[slug] || 0),
+        once: Boolean(move),
+        full: () => Boolean(move) && Number(rs.bag?.[slug]) > 0,
         max: () => prizeMax(rs, slug, price),
         badges: move ? () => [ptType(db, move.type), ptCategory(move.category)] : null,
         meta: move ? () => `위력 ${move.power || '-'} · 명중 ${move.accuracy ?? '-'} · PP ${move.pp ?? '-'}` : null,

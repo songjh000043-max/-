@@ -277,15 +277,15 @@ test('알의 볼: 종을 정하는 부모의 볼을 물려받고, 마스터볼�
   expect(hatch(undefined, 'net-ball')).toEqual([null, null]);
 });
 
-test('기술머신 여러 개 사기와 비밀의힘 가르치기', () => {
+test('기술머신은 하나만 사고, 비밀의힘을 가르칠 수 있다', () => {
   const mon = createMon(db, '133', 20);
   const rs = start({ party: [mon], money: 20000 });
   expect(machineCatalog(db).has('secret-power')).toBe(true);
-  expect(buyMachine(db, rs, 'dig', 3).ok).toBe(true);
-  expect(rs.bag['tm-dig']).toBe(3);
-  expect(rs.money).toBe(14000);
-  expect(buyMachine(db, rs, 'dig', 8).ok).toBe(false);
-  expect(rs.money).toBe(14000);
+  expect(buyMachine(db, rs, 'dig').ok).toBe(true);
+  expect(rs.bag['tm-dig']).toBe(1);
+  expect(rs.money).toBe(18000);
+  expect(buyMachine(db, rs, 'dig').ok).toBe(false);
+  expect(rs.money).toBe(18000);
   rs.bag['tm-secret-power'] = 1;
   mon.moves = mon.moves.slice(0, 1);
   expect(teachMachine(db, rs, mon, 'secret-power').ok).toBe(true);
@@ -587,7 +587,7 @@ test('화면: 상점의 개수 입력 — 사기·팔기·경계값', async ({ p
   expect(errors).toEqual([]);
 });
 
-test('화면: 장막백화점에서 순백떡과 기술머신을 여러 개 산다', async ({ page }) => {
+test('화면: 장막백화점에서 순백떡은 여러 개, 기술머신은 하나만 산다', async ({ page }) => {
   const { errors, visit, region, fits } = await boot(page);
   await visit(db.story.stages.find((s) => db.world.towns.find((t) => t.facilities.includes('dept_store')).stageIds.includes(s.id)).id, { money: 10000 });
   await openPlace(page, 'dept_store');
@@ -603,12 +603,14 @@ test('화면: 장막백화점에서 순백떡과 기술머신을 여러 개 산�
   await page.getByRole('tab', { name: '기술머신', exact: true }).click();
   await page.locator('[data-pk-tm="dig"]').click();
   const box = page.locator('.pk-shopx-detail:visible');
-  await qty(box, 'all').click();
-  await expect(qty(box, 'input')).toHaveValue('3');
+  await expect(qty(box, 'input')).toHaveCount(0);
   await fits('dept-tm', '[data-pk-buy-tm]');
   await page.locator('[data-pk-buy-tm="dig"]').click();
-  await expect.poll(async () => (await region()).bag['tm-dig']).toBe(3);
-  expect((await region()).money).toBe(1900);
+  await expect.poll(async () => (await region()).bag['tm-dig']).toBe(1);
+  expect((await region()).money).toBe(5900);
+  await expect(box.locator('.pk-shopx-sum')).toHaveText('이미 가지고 있는 기술머신이에요');
+  await expect(page.locator('[data-pk-buy-tm="dig"]')).toBeDisabled();
+  await expect(page.locator('[data-pk-tm="dig"] .pk-shopx-count')).toHaveText('있음');
   expect(errors).toEqual([]);
 });
 
