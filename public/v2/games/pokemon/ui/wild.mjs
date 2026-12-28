@@ -99,19 +99,23 @@ export function createWildFeature(ctx) {
     });
   }
 
-  function meetInTown(town, spotId) {
+  async function meetInTown(town, spotId) {
     if (!canFight()) return;
     const found = drawWild(db, town, ctx.rs(), { spotId });
-    if (found) meet(found);
+    if (!found) return;
+    if (spotId === 'surf') await ctx.crossWith('surf');
+    if (!ctx.isBusy()) meet(found);
   }
 
   /** Out on the water of a road: a spray keeps them away, and the roaming legends pass by. */
-  function surf(stage) {
+  async function surf(stage) {
     const rs = ctx.rs();
     if (!canFight()) return;
     const found = findWild(db, stage, rs, { spotId: 'surf' });
-    if (found) meet(found, stage.id);
-    else ctx.toast(noWildKo(rs, ctx.devOn()));
+    if (found) {
+      await ctx.crossWith('surf', stage.bg);
+      if (!ctx.isBusy()) meet(found, stage.id);
+    } else ctx.toast(noWildKo(rs, ctx.devOn()));
   }
 
   /** Sandgem Town: the assistant's little sister knows where the outbreak is. */
@@ -171,4 +175,4 @@ export function createWildFeature(ctx) {
 
 /** Why no wild Pokémon came although the player looked for one. */
 export const noWildKo = (rs, devOn) => (devOn && rs.devNoWild ? '야생 포켓몬 차단을 켜 두어서 나타나지 않아요.'
-  : rs.repelRemaining > 0 ? '스프레이를 뿌려서 야생 포켓몬이 다가오지 않아요. 만나려면 스프레이를 꺼 주세요.' : '야생 포켓몬이 보이지 않아요.');
+  : rs.repelRemaining > 0 ? '스프레이가 켜져 있어서 야생 포켓몬이 나오지 않아요. 만나려면 스프레이를 꺼 주세요.' : '야생 포켓몬이 보이지 않아요.');

@@ -31,7 +31,7 @@ const stand = (db, id, stageId, extra = {}) => Object.assign(createEmptyRegionSt
 
 test('규칙: 값은 한 번에 1 P이고, 센터도 1 P, 원래 있던 값은 그대로다', () => {
   for (const [name, db] of REGIONS) {
-    expect(db.rules.pointCosts, name).toMatchObject({ battleTurn: 1, pokemonCenter: 1, gate: 1, fly: 1, fish: 1, item: 1, field: 1, look: 1, dowsing: 3, rename: 3 });
+    expect(db.rules.pointCosts, name).toMatchObject({ battleTurn: 1, pokemonCenter: 1, gate: 1, fly: 1, fish: 1, item: 1, field: 1, look: 1, rename: 3 });
   }
   expect([costTag(1), costTag(0)]).toEqual([' · 1 P', '']);
   expect([canPay(purse(1), 1), canPay(purse(0), 1), canPay(purse(0), 0)]).toEqual([true, false, true]);

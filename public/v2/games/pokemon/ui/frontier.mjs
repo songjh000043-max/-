@@ -38,7 +38,7 @@ ${R} .pk-fr-card {
 }
 ${R} button.pk-fr-card { cursor: pointer; }
 ${R} button.pk-fr-card:hover:not(:disabled) { background: var(--sub); }
-${R} button.pk-fr-card:disabled, ${R} .pk-fr-type:disabled { opacity: 1; background: #e4ecf0; color: #5f6b73; cursor: not-allowed; }
+${R} button.pk-fr-card:disabled, ${R} .pk-fr-type:disabled { opacity: 1; background: #e4ecf0; color: #5f6b73; cursor: default; }
 ${R} :is(button.pk-fr-card, .pk-fr-type):disabled :is(small, .pk-fr-small) { color: inherit; }
 ${R} button.pk-fr-card:disabled > img { opacity: .5; }
 ${R} .pk-fr-card.is-on { border-color: #f05800; box-shadow: inset 0 0 0 2px #f05800; }

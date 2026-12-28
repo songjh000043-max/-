@@ -97,6 +97,8 @@ const onClear = Object.freeze({
 const assets = Object.freeze({
   headMale: 'ui/kanto/head_male.png',
   headFemale: 'ui/kanto/head_female.png',
+  rideMale: 'ui/kanto/ride_male.png',
+  rideFemale: 'ui/kanto/ride_female.png',
   frontMale: 'trainers/kanto/player_male_front.png',
   frontFemale: 'trainers/kanto/player_female_front.png',
   backMale: 'trainers/kanto/player_male_back.png',

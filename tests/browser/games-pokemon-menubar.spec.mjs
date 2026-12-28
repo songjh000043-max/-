@@ -313,6 +313,10 @@ test('스프레이가 켜져 있으면 다 이긴 길에서도 야생이 나오�
   const spray = page.getByRole('switch', { name: '스프레이' });
   const go = page.locator('[data-pk-action="wild"]');
   await expect(spray).toContainText('2명 동안');
+  // Nobody is left to meet: the place says so before the button is pressed.
+  await expect(go).toContainText('스프레이가 켜져 있어요');
+  await expect(page.locator('.pk-root')).toContainText('스프레이가 켜져 있어요! 만날 트레이너가 더 없으니');
+  await shot(page, 'spray-idle');
   for (let i = 0; i < 3; i += 1) {
     await go.click();
     await expect(page.locator('.pk-alert').filter({ hasText: '스프레이를 꺼 주세요' })).toBeVisible();
@@ -320,6 +324,8 @@ test('스프레이가 켜져 있으면 다 이긴 길에서도 야생이 나오�
   }
   await spray.click();
   await expect(spray).toContainText('2명 남겨 둠');
+  await expect(go).not.toContainText('스프레이');
+  await expect(page.locator('.pk-root')).not.toContainText('스프레이가 켜져 있어요');
   await go.click();
   await expect.poll(async () => (await g.region()).activeBattle?.kind).toBe('wild');
   expect(g.errors).toEqual([]);

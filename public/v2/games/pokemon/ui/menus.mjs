@@ -138,7 +138,7 @@ function buildShopPanel(db, regionState, stock, { onBuy, onSell } = {}) {
   /** The bag and the money change at once; `onBuy` / `onSell` finish after saving (the modal may be gone by then). */
   const trade = (fn) => (entry, qty, total, done) => {
     const end = (res) => {
-      done(Boolean(res?.ok));
+      done(Boolean(res?.ok), res?.bonusQty ? `${getItem(db, res.bonusItem)?.nameKo || '프레미어볼'} ${res.bonusQty}개는 서비스로 드리겠습니다!` : '');
       syncMoney();
     };
     const res = fn?.(entry.key, qty, total);
@@ -410,7 +410,7 @@ const stockTrade = (db, rs, { onBought, notice, priceOf } = {}) => (entry, qty, 
 
 /** Buy-only stock list for a facility counter (`buyFacilityItem`). Returns `{ listEl, paint() }`. */
 export function facilityStockList(db, rs, slugs, options = {}) {
-  const pane = shopPane({ label: '파는 물건', empty: '지금은 파는 물건이 없어요.', onTrade: stockTrade(db, rs, options) });
+  const pane = shopPane({ label: '파는 물건', empty: '지금은 파는 물건이 없어요.', onTrade: stockTrade(db, rs, options), voice: options.voice });
   pane.set(stockRows(db, rs, slugs, options.priceOf));
   pane.node.classList.add('pk-fac-stock');
   return { listEl: pane.node, paint: pane.sync };
@@ -561,6 +561,7 @@ export function renderHerbShopModal(db, regionState, { onChange, onClose } = {})
     onClose,
   });
   const { listEl } = facilityStockList(db, regionState, HERB_STOCK, {
+    voice: 'elder',
     notice: shell.notice,
     onBought: () => {
       onChange?.();

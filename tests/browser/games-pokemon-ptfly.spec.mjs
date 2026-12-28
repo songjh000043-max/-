@@ -151,7 +151,7 @@ test('공중날기 도중 화면을 누르면 바로 도착하고, 취소돼도 
   expect(cancelled).toEqual({ played: false, dark: 1, left: 0 });
 });
 
-test('나는 포켓몬: 공중날기를 아는 포켓몬, 비행 타입, 찌르호크 순서이고 알과 기절한 포켓몬은 빠진다', async ({ page }) => {
+test('나는 포켓몬: 공중날기를 아는 포켓몬이 없으면 비행 타입이 있어도 찌르호크이고, 알과 기절한 포켓몬은 빠진다', async ({ page }) => {
   await open(page);
   const names = await page.evaluate(async () => {
     const { pickFlyMon } = await import('/v2/games/pokemon/ui/pt_fly.mjs');
@@ -162,11 +162,12 @@ test('나는 포켓몬: 공중날기를 아는 포켓몬, 비행 타입, 찌르�
     return [
       [garchomp, mk('397'), mk('430', { moves: ['fly'], set: { nickname: '돈크' } })],
       [garchomp, mk('430', { moves: ['fly'], set: { hp: 0 } }), mk('397')],
-      [garchomp, mk('397', { set: { isEgg: true } })],
+      [mk('130'), garchomp],
+      [garchomp, mk('397', { moves: ['fly'], set: { isEgg: true } })],
       [],
     ].map((party) => pickFlyMon(db, { party }).nameKo);
   });
-  expect(names).toEqual(['돈크', '찌르버드', '찌르호크', '찌르호크']);
+  expect(names).toEqual(['돈크', '찌르호크', '찌르호크', '찌르호크', '찌르호크']);
 });
 
 test('배틀 기술 공중날기: 날아오르면 무대에서 사라지고 다음 턴에 내려와 공격한다', async ({ page }) => {

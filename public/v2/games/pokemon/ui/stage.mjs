@@ -16,7 +16,9 @@ import { playerArt, regionOf } from '../engine/region.mjs';
 import { keepScroll, nextPlate } from './battle_controls.mjs';
 import { paintSea, cropTownMap, getTownMap, loadTownMap, locateOnMap, unseenOnMap } from './town_map.mjs';
 import { playFly } from './pt_fly.mjs';
+import { playFieldMove } from './pt_move.mjs';
 import { shownGender } from './pt_kit.mjs';
+import { playShiny, SHINY_BURST_MS } from './shiny_show.mjs';
 
 const QUICK_MENUS = [
   { id: 'map', label: '타운맵' },
@@ -1326,15 +1328,15 @@ export function createStageUI(host, callbacks = {}) {
     }
   }
 
-  // --- 공중날기 -----------------------------------------------------------------
+  // --- 공중날기, 비전머신 기술 -----------------------------------------------------------------
   let flight = null;
   let flightSwapping = false; // the destination is being drawn: its own `cancelAnimations()` leaves the flight alone
 
   /**
-   * 공중날기: cut-in, take-off, black, landing. `onDark` draws the destination under the black (it always runs once).
+   * `play` = `playFly` or `playFieldMove`, over the stage. `onDark` draws the next place under the black (it always runs once).
    * Reduced motion shortens it to a 250ms fade. Resolves false when cancelled.
    */
-  async function playFlySequence({ mon, species, nameKo, destNameKo, playerGender, onDark } = {}) {
+  async function playSequence(play, { onDark, ...opts } = {}) {
     flight?.cancel();
     cancelPendingOverlays();
     if (globalThis.__pkFastAnim) {
@@ -1344,8 +1346,8 @@ export function createStageUI(host, callbacks = {}) {
     // Only the stage reacts (a tap ends the flight early); the menus and controls wait.
     const waiting = [...root.children].filter((node) => !node.contains(stageEl) && !node.inert);
     for (const node of waiting) node.inert = true;
-    const run = playFly(stageEl, {
-      mon, species, nameKo, destNameKo, playerGender, short: isFastAnim(),
+    const run = play(stageEl, {
+      ...opts, short: isFastAnim(),
       onDark: () => {
         flightSwapping = true;
         try {
@@ -2101,6 +2103,7 @@ export function createStageUI(host, callbacks = {}) {
       leaveTownScene();
       stageEl.classList.add('is-story');
       stageEl.classList.remove('is-battle');
+      clearField();
       stageEl.classList.toggle('is-dark', dark);
       dialogueBox.classList.add('is-story');
       enemyHud.card.hidden = true;
@@ -2269,6 +2272,7 @@ export function createStageUI(host, callbacks = {}) {
   }) {
     setRoadTrainers([], { visible: false });
     stageEl.classList.remove('is-story', 'is-battle', 'is-dark');
+    clearField();
     stageEl.classList.add('is-town');
     dialogueBox.classList.remove('is-story');
     advanceHintWanted = false;
@@ -2370,6 +2374,29 @@ export function createStageUI(host, callbacks = {}) {
     }
   }
 
+  /** Who stands on the field, by `uid`: a shiny one brings its stars each time it comes on, not while it stays. */
+  const onField = { player: '', enemy: '' };
+  const stopStars = { player: null, enemy: null };
+
+  /** `mon` now stands on `side` (null = nobody, a trainer, one that nobody can tell). True when its stars play. */
+  function noteOnField(side, mon) {
+    const uid = mon && normalizeHp(mon).hp > 0 ? String(mon.uid || mon.key) : '';
+    if (onField[side] === uid) return false;
+    onField[side] = uid;
+    stopStars[side]?.();
+    stopStars[side] = null;
+    if (!uid || mon.shiny !== true || isFastAnim()) return false;
+    // After the picture itself has come in.
+    const seen = textShown().then(() => new Promise((resolve) => { setTimeout(resolve, XF_IN_MS); }));
+    stopStars[side] = playShiny(side === 'enemy' ? enemyFoot : playerActor, seen);
+    return true;
+  }
+
+  function clearField() {
+    noteOnField('player', null);
+    noteOnField('enemy', null);
+  }
+
   /** Looks still to change in the lines being played: the picture waits for its `form` event. */
   const heldLooks = { player: null, enemy: null };
   const looksNow = (db, side, mon) => (heldLooks[side] ? battleLooks(db, mon, heldLooks[side].key, heldLooks[side].shiny) : battleLooks(db, mon));
@@ -2450,6 +2477,7 @@ export function createStageUI(host, callbacks = {}) {
       const eHp = normalizeHp(eMon).hp;
       enemySprite.classList.toggle('pk-faint', Boolean(eMon) && eHp <= 0 && !battle?.wildCaught);
     }
+    noteOnField('enemy', showTrainerIntro || battle?.wildCaught || battle?.disguise ? null : eMon);
     syncEnemyFoot();
 
     // Player sprite (mon or trainer back)
@@ -2473,6 +2501,7 @@ export function createStageUI(host, callbacks = {}) {
       }
       playerSprite.classList.remove('pk-faint');
     }
+    noteOnField('player', battle?.showPlayerTrainer ? null : pMon);
   }
 
   function updateBattleState(db, battle) {
@@ -2589,6 +2618,7 @@ export function createStageUI(host, callbacks = {}) {
     if (!(await wait(320, token))) return false;
 
     setBallFrame(url, 'open');
+    stopStars.enemy?.();
     enemySprite.classList.add('pk-caught-hide');
     if (!(await wait(140, token))) return false;
     setBallFrame(url, 'closed');
@@ -2825,6 +2855,7 @@ export function createStageUI(host, callbacks = {}) {
           heldLooks[targetSide] = next?.type === 'form' ? { key: next.from, shiny: next.fromShiny === true } : null;
           const { species: sp, shiny } = looksNow(db, targetSide, mon);
           setAway(targetSide, null);
+          let stars = false;
           // The previous sprite (trainer, fainted or recalled Pokémon) fades out, the new one fades in.
           if (targetSide === 'enemy') {
             stageTransition([enemyActor, enemyShadow], () => {
@@ -2833,6 +2864,7 @@ export function createStageUI(host, callbacks = {}) {
               lastEnemySpriteSrc = src;
               setImgIfChanged(enemySprite, src);
               syncEnemyFoot();
+              stars = noteOnField('enemy', mon);
             });
             renderHud(enemyHud, db, mon, 'enemy', resolveEnemyParty(battle), Boolean(resolveTrainer(battle)));
           } else {
@@ -2841,8 +2873,14 @@ export function createStageUI(host, callbacks = {}) {
               const src = sp ? getPokemonSprite(sp, 'back', shiny) : '';
               lastPlayerSpriteSrc = src;
               setImgIfChanged(playerSprite, src);
+              stars = noteOnField('player', mon);
             });
             renderHud(playerHud, db, mon, 'player', resolvePlayerParty(battle, mon), true);
+          }
+          if (stars) {
+            // The next line waits for the seven stars; a tap goes on at once.
+            if (!leadHoldMs) leadShownAt = performance.now();
+            leadHoldMs = Math.max(leadHoldMs, performance.now() - leadShownAt + XF_OUT_MS + XF_IN_MS * 2 + SHINY_BURST_MS);
           }
         }
         if (!(await wait(240, token))) return false;
@@ -2910,6 +2948,7 @@ export function createStageUI(host, callbacks = {}) {
   function destroy() {
     cancelAnimations();
     finishTransition();
+    clearField();
     clearEvents();
     hideAlert();
     clearTimeout(hubLineTimer);
@@ -2939,7 +2978,8 @@ export function createStageUI(host, callbacks = {}) {
     playBattleEvents,
     playSceneCut,
     playVsBanner,
-    playFlySequence,
+    playFlySequence: (opts) => playSequence(playFly, opts),
+    playMoveSequence: (opts) => playSequence(playFieldMove, opts),
     showVsCutIn: playVsBanner,
     cancelAnimations,
     cancelPendingOverlays,

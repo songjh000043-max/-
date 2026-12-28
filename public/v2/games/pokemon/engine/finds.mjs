@@ -12,8 +12,8 @@
  *   from             places that are over once the story has passed them: what was left there turns up here
  *
  * A road hands its lying items out after its trainers; anywhere the player looks around for what is in reach (`lookAround`).
- * Hidden ones need the Dowsing Machine: switched on (`rs.dowsing` = the place) it works until the player goes somewhere else,
- * for looking around and after wild wins alike.
+ * Whoever has the Dowsing Machine finds the hidden ones there as well, each for the same look. `rs.dowsing` = the place it was used in,
+ * until the player goes somewhere else.
  */
 import { addCoins, canAddCoins, COIN_CASE } from './game_corner.mjs';
 import { withJosa } from './josa.mjs';
@@ -28,19 +28,17 @@ const placeId = (world, stageId) => world?.stageToTownId?.[world.sceneOf?.[stage
 const placeNow = (world, rs) => (rs.currentFlyId
   ? world?.towns?.find((t) => t.mapId === rs.currentFlyId)?.id || rs.currentFlyId : placeId(world, rs.stageId));
 
-/** Is the machine on at this place (a stage or a town)? */
+/** Has the machine been used at this place (a stage or a town) since the player came? */
 export const dowsingAt = (world, rs, id) => Boolean(rs?.dowsing) && rs.dowsing === placeId(world, id);
-/** It switches itself off as soon as the player is somewhere else. */
+/** Forgotten as soon as the player is somewhere else. */
 export function dropDowsingElsewhere(world, rs) {
   if (rs.dowsing && rs.dowsing !== placeNow(world, rs)) rs.dowsing = null;
 }
 
-/** Bonus finds once every hidden item of a road is picked up (Mr. Goods style leftovers), with the machine on. */
+/** Bonus finds once every hidden item of a road is picked up (Mr. Goods style leftovers), for who has the machine. */
 export const BONUS_HIDDEN_ITEMS = Object.freeze(['oran-berry', 'heart-scale']);
 const BONUS_RATE = 0.1;
 const QUEST_ITEM_RATE = 0.5;
-/** Chance after a wild win to find a hidden item, by how many are still there. */
-const hiddenRate = (left) => Math.min(0.6, 0.25 + 0.05 * left);
 
 /** Lost by somebody who has it back already (an older save got the reward without it). */
 const isReturned = (rs, e) => Boolean(e.for && rs?.people?.done?.includes(e.for) && !rs.collectedHiddenItems?.includes(e.id));
@@ -124,18 +122,17 @@ function pickUpQuest(db, rs, quest) {
 }
 
 /**
- * After a road wild win: a hidden item the story needs, machine or not. With the machine on also maybe the next hidden one, and
- * once all in reach are found, rarely a bonus. Returns the grant or null.
+ * After a road wild win: a hidden item the story needs, machine or not. With the machine, rarely a bonus once all in reach are found
+ * (those are looked for: `lookAround`). Returns the grant or null.
  */
 export function rollHiddenFind(db, world, rs, stageId, rng = Math.random) {
   if (!rs) return null;
   ready(rs);
   const quest = questHere(world, rs, stageId);
   if (quest) return rng() < QUEST_ITEM_RATE ? pickUpQuest(db, rs, quest) : null;
-  if (!dowsingAt(world, rs, stageId)) return null;
-  const left = findsOf(world, rs, stageId).hidden.filter((e) => !rs.collectedHiddenItems.includes(e.id) && !outOfReach(rs, e));
-  if (left.length) return rng() < hiddenRate(left.length) ? pickUp(db, rs, left[0], true) : null;
-  if (rng() >= BONUS_RATE) return null;
+  if (!hasDowser(rs)) return null;
+  const left = findsOf(world, rs, stageId).hidden.some((e) => !rs.collectedHiddenItems.includes(e.id) && !outOfReach(rs, e));
+  if (left || rng() >= BONUS_RATE) return null;
   const slug = BONUS_HIDDEN_ITEMS[rng() < 0.5 ? 0 : 1];
   if (!db?.items?.[slug]) return null;
   rs.bag ??= {};
@@ -156,13 +153,14 @@ export function inReach(world, rs, id, beaten = Infinity) {
   };
 }
 
-/** Looking around: the next item in reach, lying ones first, hidden ones only with the machine on. The grant or null. */
+/** Looking around: the next item in reach, lying ones first, hidden ones only with the machine. The grant or null. */
 export function lookAround(db, world, rs, id, beaten = Infinity) {
   if (!rs) return null;
   ready(rs);
   const { lying: [lying], hidden: [secret] } = inReach(world, rs, id, beaten);
+  if (hasDowser(rs) && (lying || secret)) rs.dowsing = placeId(world, id);
   if (lying) return pickUp(db, rs, lying);
-  if (!secret || !dowsingAt(world, rs, id)) return null;
+  if (!secret || !hasDowser(rs)) return null;
   return secret === world.questItems?.[id] ? pickUpQuest(db, rs, secret) : pickUp(db, rs, secret, true);
 }
 

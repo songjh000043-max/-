@@ -2,6 +2,7 @@
 // its detail window, and the party choice. Styles: pt_fac_style.mjs.
 
 import { MACHINE_MAX, machineCount, TM_PRICE } from '../engine/machines.mjs';
+import { withJosa } from '../engine/story.mjs';
 import { el, formatMoney, getMoney, getParty, isEggMon, itemImg, lvText, makeImg, createNotice, QTY_MAX, qtyPicker, scrollChildIntoView, tapOnce } from './menu_kit.mjs';
 import { discIcon, findByWords, searchWords } from './pt_bag.mjs';
 import { createPtModal, ptButton, ptCategory, ptFacts, ptMenu, ptSay, ptType } from './pt_kit.mjs';
@@ -119,21 +120,52 @@ export function facPartyPicker(db, rs, { check, selected = -1, onPick, label = '
 const aboutMax = () => (window.innerHeight < 700 ? 104 : 152);
 
 /**
+ * What whoever stands behind the counter says while something is bought or sold: `pick` a row, `count` = another amount of it, `paid`.
+ * `money` = the sum in words, `single` = one at a time. `shop` = a clerk, `elder` = somebody older than the player.
+ */
+const COUNTER_SAYS = {
+  shop: {
+    pick: ({ name, money, single, sell, broke, full }) => `${withJosa(name, '이군요', '군요')}! 하나에 ${sell ? `${withJosa(money, '으로', '로')} 쳐 드리겠습니다` : `${money}입니다`}. ${
+      broke ? '돈이 부족하시군요!' : full ? '더는 가지고 다니실 수 없어요!' : sell ? '몇 개 파시겠습니까?' : single ? '드릴까요?' : '몇 개 드릴까요?'}`,
+    count: ({ name, n, money, sell }) => (sell ? `${name} ${n}개, 모두 ${withJosa(money, '으로', '로')} 쳐 드리겠습니다.` : `${name} ${n}개, 합계 ${money}입니다.`),
+    paid: ({ name, n, money, sell }) => (sell ? `${name} ${n}개, 여기 ${money} 드리겠습니다. 감사합니다!` : '네, 여기 있습니다. 대단히 감사합니다!'),
+  },
+  elder: {
+    pick: ({ name, money, broke, full }) => `${withJosa(name, '이구나', '구나')}! 하나에 ${money}이란다. ${broke ? '돈이 모자라는구나!' : full ? '더는 못 들고 가겠구나!' : '몇 개 줄까?'}`,
+    count: ({ name, n, money }) => `${name} ${n}개면 모두 ${money}이란다.`,
+    paid: () => '자, 여기 있다. 고맙구나!',
+  },
+};
+
+/**
  * The list of a shop and the window below it. A row is `{ key, icon(size), name, unit, count(), max(), meta?(),
  * text, tip, badges?, sec?, data, btnData, gone?(), full?() }`: `unit` is the price of one, `count()` how many the player
  * has, `max()` how many can be traded now. Choosing a row shows its description, the amount picker and the one
  * button (`산다` / `판다`). `onTrade(row, qty, total, done)` trades; `done(ok)` puts the amount back to 1.
  * `price(n)` writes an amount (money by default, BP elsewhere), `short` is said when nothing can be traded (a text, or `(row)` → text; without one the bag is full, `full()`, or the money is short), `single` trades one at a time without the picker.
  * `room()`: the rows the description keeps room for, when more can come than are listed now. An entry with `floor` says on which floor it is sold.
+ * `voice` = how the person at the counter of the window talks about it (`COUNTER_SAYS`; null = not at all). `done(ok, moreKo)` adds a sentence to the thanks.
  * Returns `{ node, listEl, detailEl, row(entry), set(rows), adopt(rows), sync(), chosen(), qty(), pick(entry, qty) }`.
  */
-export function shopPane({ sell = false, enabled = true, empty = '', onTrade, label = '물건', price = formatMoney, single = false, verb = sell ? '판다' : '산다', short = '', room }) {
+export function shopPane({ sell = false, enabled = true, empty = '', onTrade, label = '물건', price = formatMoney, single = false, verb = sell ? '판다' : '산다', short = '', room, voice = 'shop' }) {
   const listEl = el('div', { className: 'pk-shopx-list pk-pt-scroll', role: 'listbox', 'aria-label': label });
   const detailEl = el('div', { className: 'pk-shopx-detail pk-pt-win' });
   let rows = [];
   let current = null;
   let picker = null;
+  let quiet = false; // the amount goes back by itself: nothing to say about it
   let fitted = null; // what the room was measured for: the rows and the width
+
+  /** The sentence of the person at the counter, null where nobody stands there. */
+  const talkEl = () => (voice && listEl.closest('[data-pk-modal]')?.querySelector('[data-pk-fac-say] .pk-fac-line')) || null;
+  function talk(kind, entry, n = 1, moreKo = '') {
+    const line = talkEl();
+    if (!line) return;
+    const none = !sell && entry.max() < 1;
+    const full = none && Boolean(entry.full?.());
+    const text = COUNTER_SAYS[voice][kind]({ name: entry.name, n, money: price(entry.unit * n), single, sell, full, broke: none && !full && !short });
+    line.textContent = [text, moreKo].filter(Boolean).join(' ');
+  }
 
   function row(entry) {
     if (entry.node) return entry.node;
@@ -145,7 +177,7 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
       className: 'pk-shopx-row',
       'aria-selected': 'false',
       dataset: entry.data,
-      onClick: () => select(entry),
+      onClick: () => { select(entry); talk('pick', entry); },
       onFocus: () => select(entry),
     }, [el('span', { className: 'pk-shopx-ico' }, [entry.icon(30)]), el('span', { className: 'pk-shopx-name', text: entry.name }), entry.floor ? el('span', { className: 'pk-shopx-floor', text: entry.floor }) : null, entry.priceEl, entry.countEl]);
     paintRow(entry);
@@ -206,14 +238,26 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
       dataset: entry.btnData,
       onClick: tapOnce(() => {
         const qty = picker.qty();
-        if (entry.max() >= qty) onTrade(entry, qty, entry.unit * qty, (ok = true) => { if (ok && current === entry && picker?.qty() === qty) picker.reset(); sync(); });
+        if (entry.max() < qty) return;
+        const before = talkEl()?.textContent;
+        onTrade(entry, qty, entry.unit * qty, (ok = true, moreKo = '') => {
+          quiet = true;
+          if (ok && current === entry && picker?.qty() === qty) picker.reset();
+          sync();
+          quiet = false;
+          // A counter with thanks of its own has said them already.
+          if (ok && talkEl()?.textContent === before) talk('paid', entry, qty, moreKo);
+        });
       }),
     });
+    let said = 1;
     const mine = qtyPicker({
       label: `${entry.name} 개수`,
       allLabel: sell ? '전부' : '최대',
       max: entry.max,
       onChange: (n) => {
+        if (n !== said && !quiet) talk('count', entry, n);
+        said = n;
         const ok = entry.max() >= n;
         const shortKo = (typeof short === 'function' ? short(entry) : short) || (entry.full?.() ? '더 이상 담을 수 없어요' : '돈이 모자라요');
         btn.disabled = !enabled || !ok;

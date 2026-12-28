@@ -63,6 +63,9 @@ export const PT_FLY_CSS = String.raw`
   word-break: keep-all;
 }
 
+/* A field move (pt_move.mjs): its scene fills the stage. */
+.game-host[data-game="pokemon"] .pk-move-scene { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+
 /* --fly-x, --fly-y: centre of the player's head. The bird holds them from above. */
 .game-host[data-game="pokemon"] .pk-fly-air { position: absolute; inset: 0; }
 .game-host[data-game="pokemon"] .pk-fly-air > * { position: absolute; }

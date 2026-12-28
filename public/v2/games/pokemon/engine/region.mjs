@@ -89,11 +89,12 @@ export const ownOf = (db) => ownById(regionOf(db).id);
 /** A picture of the region (`config.assets`), a path below `assets/`. Null = the region has none. */
 export const assetOf = (db, key) => configOf(db).assets?.[key] ?? ownOf(db).assets?.[key] ?? null;
 
-/** The player drawn: `front`, `back`, `head` (on the map), `card`, and `partner` = the childhood friend, the one who was not picked. */
+/** The player drawn: `front`, `back`, `head` (on the map), `ride` (sitting on a Pokémon, looking right), `card`, and `partner` = the childhood friend, the one who was not picked. */
 const PLAYER_ART = Object.freeze({
   frontMale: 'trainers/player_male_front.png', frontFemale: 'trainers/player_female_front.png',
   backMale: 'trainers/player_male_back.png', backFemale: 'trainers/player_female_back.png',
   headMale: 'ui/map/head_male.png', headFemale: 'ui/map/head_female.png',
+  rideMale: 'ui/move/ride_male.png', rideFemale: 'ui/move/ride_female.png',
   cardMale: 'ui/trainer_card/lucas.png', cardFemale: 'ui/trainer_card/dawn.png',
   partnerMale: 'trainers/dawn_pt.png', partnerFemale: 'trainers/lucas_pt.png',
 });

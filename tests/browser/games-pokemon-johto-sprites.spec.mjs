@@ -33,6 +33,7 @@ const PICTURES = new Map([
   ...TRAINERS.map((k) => [`trainers/johto/${k}.png`, [80, 80]]),
   ...BADGES.map((size, i) => [`ui/johto/badge_${i + 1}.png`, size]),
   ...words('head_male head_female roam_raikou roam_entei').map((k) => [`ui/johto/${k}.png`, [16, 16]]),
+  ...words('ride_male ride_female').map((k) => [`ui/johto/${k}.png`, [32, 32]]),
   ['maps/johto_fly_map.png', [240, 160]],
   ...ITEMS.map((k) => [`items/${k}.png`, [32, 32]]),
   ...BALLS.map((k) => [`ui/ball_throws/${k}_ball.png`, [32, 185]]),
@@ -47,7 +48,7 @@ const info = json('johto_map_info');
 const metrics = json('sprite_metrics');
 
 test('새 그림 287장: 모두 있고, 끝까지 온전한 PNG이며 정한 크기다', () => {
-  expect(PICTURES.size).toBe(287);
+  expect(PICTURES.size).toBe(289);
   const wrong = [];
   for (const [rel, [w, h]] of PICTURES) {
     let raw;

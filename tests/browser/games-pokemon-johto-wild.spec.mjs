@@ -146,7 +146,7 @@ test('도로 도구 338개: 도구·기술머신·장소·비전기술이 실제
 });
 
 test('도로 도구를 줍는다: 떨어진 것 먼저, 숨은 것은 다우징머신으로', () => {
-  const rs = { stageId: 'jh03_union_cave', bag: { 'dowsing-machine': 1 }, hms: hmIds, completedStages: ['jh03_union_cave'], collectedItems: [], collectedHiddenItems: [], dowsing: 'jh03_union_cave' };
+  const rs = { stageId: 'jh03_union_cave', bag: { 'dowsing-machine': 1 }, hms: hmIds, completedStages: ['jh03_union_cave'], collectedItems: [], collectedHiddenItems: [] };
   const { fieldTotal, hiddenTotal } = countFinds(world, rs, 'jh03_union_cave', db);
   const got = [];
   for (let e; (e = lookAround(db, world, rs, 'jh03_union_cave')); ) got.push(e);
