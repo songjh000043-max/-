@@ -251,6 +251,7 @@ export function createHoneyFeature(ctx) {
     });
     const { listEl } = facilityStockList(db, rs, ['honey'], {
       priceOf: () => HONEY_PRICE,
+      voice: 'elder',
       notice: shell.notice,
       onBought: () => {
         ctx.persist();

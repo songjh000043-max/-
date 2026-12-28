@@ -1,4 +1,4 @@
-/** 떨어진 도구와 숨은 도구: 원작 지도의 자리·개수, 비전기술이 필요한 곳, 길에서 줍기, '도구 찾기' 창의 둘러보기와 다우징머신. */
+/** 떨어진 도구와 숨은 도구: 원작 지도의 자리·개수, 비전기술이 필요한 곳, 길에서 줍기, '도구 찾기' 창의 버튼 하나(다우징머신). */
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -58,7 +58,7 @@ test('원작의 자리: 있는 곳에, 있는 도구가, 저마다 다른 이름
   expect(itemSources(db, 'earth-plate').join()).toContain('무쇠게이트 지하 1층에 떨어져 있어요 · 바위깨기·파도타기·괴력이 있어야 닿아요');
 });
 
-test('길: 트레이너를 이길 때마다 줍고, 비전기술이 생기면 못 갔던 곳의 도구를, 야생을 이기면 숨은 도구를 찾는다', () => {
+test('길: 트레이너를 이길 때마다 줍고, 비전기술이 생기면 못 갔던 곳의 도구를 줍는다. 숨은 도구는 야생을 이겨서는 나오지 않는다', () => {
   const road = 'ch02_route_203';
   const s = db.story.stages.find((x) => x.id === road);
   const rs = save({ stageId: road, stageProgress: { dialogueIdx: 100, rivalDone: true, trainerIdx: 0, wildSteps: 9, wildNeed: 0 } });
@@ -81,17 +81,17 @@ test('길: 트레이너를 이길 때마다 줍고, 비전기술이 생기면 �
   expect(F.pickUpPassed(db, w, rs, cave, 5)[0].slug).toBe('tm-focus-punch');
   expect(rs.bag).toMatchObject({ 'tm-flash': 1, 'big-pearl': 1, 'tm-focus-punch': 1 });
 
-  // Not yet walked past: nothing. The more is hidden, the sooner some of it is found; at last the leftovers.
+  // Not yet walked past: nothing.
   expect(F.pickUpPassed(db, w, save(), 'ch01_route_202', 0)).toEqual([]);
-  const on = (id, extra = {}) => save({ bag: { [F.DOWSER]: 1 }, dowsing: id, ...extra });
-  const deep = on('ch13_mt_coronet_climb', { hms: db.rules.hms.map((h) => h.id) });
-  expect(F.rollHiddenFind(db, w, on('ch01_route_202'), 'ch01_route_202', () => 0.35)).toBeNull();
-  expect(F.rollHiddenFind(db, w, deep, 'ch13_mt_coronet_climb', () => 0.35)).toMatchObject({ hidden: true, bonus: false });
-  // Switched off, or on somewhere else: the wild Pokémon leave nothing behind.
-  for (const off of [save(), save({ bag: { [F.DOWSER]: 1 } }), on('ch01_route_201')]) expect(F.rollHiddenFind(db, w, off, 'ch01_route_202', () => 0)).toBeNull();
-  const one = on('ch01_route_202');
-  expect(F.rollHiddenFind(db, w, one, 'ch01_route_202', () => 0)).toMatchObject({ slug: 'stardust', labelKo: '202번도로' });
+  // Hidden ones are looked for: a wild win brings none of them, only the leftovers of a road where all are found, and only to the machine.
+  const one = save({ stageId: 'ch01_route_202', bag: { [F.DOWSER]: 1 } });
+  expect(F.rollHiddenFind(db, w, one, 'ch01_route_202', () => 0)).toBeNull();
+  expect(one.collectedHiddenItems).toEqual([]);
+  expect(F.lookAround(db, w, one, 'ch01_route_202', 0)).toMatchObject({ slug: 'stardust', labelKo: '202번도로', hidden: true, bonus: false });
   expect(F.rollHiddenFind(db, w, one, 'ch01_route_202', () => 0)).toMatchObject({ bonus: true });
+  expect(F.rollHiddenFind(db, w, one, 'ch01_route_202', () => 0.35)).toBeNull();
+  delete one.bag[F.DOWSER];
+  expect(F.rollHiddenFind(db, w, one, 'ch01_route_202', () => 0)).toBeNull();
 });
 
 test('마을: 둘러보면 하나씩 나오고, 다녀온 아지트에 남은 도구도 여기서 찾는다', () => {
@@ -106,9 +106,11 @@ test('마을: 둘러보면 하나씩 나오고, 다녀온 아지트에 남은 �
   expect(lying.length).toBeGreaterThan(0);
   expect(F.inReach(w, rs, 'eterna').lying).toEqual([]);
   expect(F.inReach(w, rs, 'eterna').hidden).toHaveLength(4 - lying.length);
-  Object.assign(rs, { stageId: 'ch04_eterna_gym', dowsing: 'eterna' });
+  expect(rs.dowsing).toBeNull();
+  rs.stageId = 'ch04_eterna_gym';
   rs.bag[F.DOWSER] = 1;
   expect([...lying, ...search()]).toEqual(['super-potion', 'draco-plate', 'super-potion', 'great-ball']);
+  expect(rs.dowsing).toBe('eterna');
   expect(F.countFinds(w, rs, 'eterna', db).missing).toMatchObject({ total: 2, open: 0 });
   rs.hms = ['cut'];
   expect(F.lookAround(db, w, rs, 'eterna').slug).toBe('tm-thief');
@@ -121,7 +123,7 @@ test('마을: 둘러보면 하나씩 나오고, 다녀온 아지트에 남은 �
   expect(F.countFinds(w, inside, 'eterna', db).missing.open).toBe(4);
 });
 
-test('다우징머신: 켠 곳에서만, 떠날 때까지 켜져 있다', () => {
+test('다우징머신: 쓴 곳을 떠날 때까지만 기억한다', () => {
   const rs = save({ bag: { [F.DOWSER]: 1 }, stageId: 'ch04_eterna_gym', dowsing: 'eterna' });
   expect(F.dowsingAt(w, rs, 'eterna')).toBe(true);
   expect(F.dowsingAt(w, rs, 'ch04_eterna_gym')).toBe(true); // the same town
@@ -188,54 +190,47 @@ const paid = (page) => page.evaluate(() => window.__paid.map(([n]) => n));
 const region = (page) => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
 const parts = (page) => {
   const win = page.locator('[data-pk-modal="finds"]');
-  return { win, look: win.locator('[data-pk-finds="look"]'), dowser: win.locator('[data-pk-finds="dowser"]'), rows: win.locator('.pk-road-item.is-got') };
+  return { win, look: win.locator('[data-pk-finds="look"]'), note: win.locator('.pk-fnd-note'), rows: win.locator('.pk-road-item.is-got') };
 };
 const ETERNA = { stageId: 'ch04_eterna_gym', cleared: true, hms: ['rock-smash', 'cut'], stageProgress: { dialogueIdx: 100, trainerIdx: 2, bossDone: true, afterDialogueIdx: 100 } };
 
 for (const [width, height] of [[1280, 800], [420, 800], [320, 640]]) {
-  test(`도구 찾기 창 ${width}px: 마을에서 둘러보고, 길에서는 찾은 것을 본다`, async ({ page }) => {
+  test(`도구 찾기 창 ${width}px: 버튼 하나로 떨어진 것도 숨은 것도 1 P에 하나씩 찾고, 길에서는 찾은 것을 본다`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    const { win, look, dowser, rows } = parts(page);
+    const { win, look, note, rows } = parts(page);
     const shot = (name) => (process.env.PK_SHOTS_DIR ? page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/finds-${name}-${width}.png` }) : null);
     const lying = w.routeItems.eterna.field.length; // Cut is known, so the one behind the tree too
     await open(page, { ...ETERNA, bag: { 'dowsing-machine': 1 } });
     await openPlace(page, 'finds');
     await expect(rows).toHaveCount(0);
-    await expect(look).toContainText('1 P');
-    await expect(dowser).toContainText('3 P');
-    await expect(dowser).toHaveAttribute('aria-checked', 'false');
+    await expect(look).toHaveText('다우징머신으로 찾는다1 P');
+    await expect(look.locator('img')).toHaveCount(1);
+    await expect(win.getByRole('switch')).toHaveCount(0);
+    await expect(note).toHaveCount(0);
     await shot('town');
     const tall = async () => (await win.locator('.pk-fnd').first().boundingBox()).height;
     const was = await tall();
     let n = 0;
     while (await look.isEnabled()) {
+      if (n === lying) {
+        await expect(win).toContainText('다우징머신이 또 반응한다!');
+        await shot('hidden');
+      }
       await look.click();
       n += 1;
       await expect(rows).toHaveCount(n);
       if (await look.isEnabled()) await expect(look).toBeFocused();
       expect(Math.abs(await tall() - was), `${was} → ${await tall()}`).toBeLessThanOrEqual(1);
     }
-    expect(n).toBe(lying);
-    // Nothing more to be seen: no point is taken, the machine is what is left.
+    // One point for each, and none once there is nothing more.
+    expect(n).toBeGreaterThan(lying);
     expect(await paid(page)).toEqual(Array(n).fill(1));
-    await expect(win).toContainText('다우징머신을 켜면');
-    await shot('off');
-    await dowser.click();
-    await expect(dowser).toHaveAttribute('aria-checked', 'true');
-    await expect(look).toBeEnabled();
-    expect((await region(page)).dowsing).toBe('eterna');
-    await shot('on');
-    while (await look.isEnabled()) {
-      await look.click();
-      n += 1;
-      await expect(rows).toHaveCount(n);
-    }
-    expect(await paid(page)).toEqual([...Array(lying).fill(1), 3, ...Array(n - lying).fill(1)]);
+    expect((await region(page)).collectedHiddenItems).toHaveLength(n - lying);
     await expect(win.locator('[data-pk-road-item="tm-thief"]')).toContainText('기술머신 「도둑질」');
     expect(await win.locator('img').evaluateAll((l) => l.filter((i) => i.complete && !i.naturalWidth).map((i) => i.src))).toEqual([]);
     await expect(win.locator('.pk-fnd-place small')).toHaveText('1개는 파도타기가 있으면 닿을 수 있어요');
     expect(await win.evaluate((x) => x.scrollWidth - x.clientWidth)).toBeLessThanOrEqual(0);
-    for (const b of [look, dowser]) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(40);
+    expect((await look.boundingBox()).height).toBeGreaterThanOrEqual(40);
     await shot('done');
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-pk-facility="finds"], [data-pk-hub-holds~="finds"]').first()).toBeVisible();
@@ -244,26 +239,22 @@ for (const [width, height] of [[1280, 800], [420, 800], [320, 640]]) {
     await expect(page.locator('.pk-road-collect')).toHaveText(/^도구 찾기\s*7\/\d+$/);
     await expect(page.locator('.pk-ctrl-road .pk-road-item')).toHaveCount(0); // three buttons fill the line
     expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])).toEqual([0, 0]);
-    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/finds-road-${width}.png` });
+    await shot('road');
     await page.locator('.pk-road-collect').click();
     await expect(win.locator('[data-pk-finds-place="214번도로"] .pk-road-item.is-got')).toHaveCount(7);
     await expect(look).toBeEnabled(); // what was passed by on the way still lies there
-    await expect(dowser).toBeDisabled();
-    await expect(dowser).toContainText('207번도로');
+    await expect(look).toHaveText('주위를 살펴본다1 P');
+    await expect(note).toContainText('207번도로');
     expect(await paid(page)).toEqual([]);
-    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/finds-list-${width}.png` });
+    await shot('list');
   });
 }
 
 test('포인트: 모자라면 아무 일도 없고, 두 번 눌러도 한 번만 내고, 개발자 모드는 무료다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const { win, look, dowser, rows } = parts(page);
+  const { win, look, rows } = parts(page);
   await open(page, { ...ETERNA, bag: { 'dowsing-machine': 1 } }, 1);
   await openPlace(page, 'finds');
-  await dowser.click();
-  await expect(win).toContainText('포인트');
-  await expect(dowser).toHaveAttribute('aria-checked', 'false');
-  expect((await region(page)).dowsing).toBeNull();
   await look.evaluate((b) => { b.click(); b.click(); b.click(); });
   await expect(rows).toHaveCount(1);
   await page.waitForTimeout(200);
@@ -277,8 +268,6 @@ test('포인트: 모자라면 아무 일도 없고, 두 번 눌러도 한 번만
   await open(page, { ...ETERNA, devMode: true }, 0, true);
   await openPlace(page, 'finds');
   await expect(look).toContainText('무료');
-  await dowser.click();
-  await expect(dowser).toHaveAttribute('aria-checked', 'true');
   await look.click();
   await expect(rows).toHaveCount(1);
   expect(await paid(page)).toEqual([]);
@@ -286,12 +275,11 @@ test('포인트: 모자라면 아무 일도 없고, 두 번 눌러도 한 번만
 
 test('다우징머신이 없으면 누구에게 받는지 말하고, 숨은 도구는 찾을 수 없다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const { win, look, dowser } = parts(page);
+  const { win, look, note } = parts(page);
   await open(page, { ...ETERNA, bag: {}, stageId: 'ch04_eterna_gym', hms: [] });
   await openPlace(page, 'finds');
-  await expect(dowser).toBeDisabled();
-  await expect(dowser).toContainText(/207번도로에서 .+에게 받으면 숨은 도구를 찾을 수 있어요/);
-  expect(await dowser.evaluate((b) => { const [box, note] = [b, b.querySelector('small')].map((x) => x.getBoundingClientRect()); return note.right < box.right && note.bottom < box.bottom; })).toBe(true);
+  await expect(look).toHaveText('주위를 살펴본다1 P');
+  await expect(note).toHaveText(/207번도로에서 .+에게 다우징머신을 받으면 숨은 도구도 찾을 수 있어요/);
   while (await look.isEnabled()) {
     const had = (await paid(page)).length;
     await look.click();
@@ -303,23 +291,20 @@ test('다우징머신이 없으면 누구에게 받는지 말하고, 숨은 도�
   await expect(win).toContainText('눈에 띄는 것은 없다');
 });
 
-test('길에서도 다우징머신을 켜고 둘러본다: 지나온 곳까지만', async ({ page }) => {
+test('길에서도 다우징머신으로 숨은 도구를 찾는다: 1 P에 하나', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  const { look, dowser, rows } = parts(page);
+  const { look, rows } = parts(page);
   await open(page, { stageId: 'ch07_route_214', cleared: true, hms: ['rock-smash', 'cut', 'surf'], bag: { 'dowsing-machine': 1 }, stageProgress: { dialogueIdx: 100, trainerIdx: 4, afterDialogueIdx: 100 },
     collectedItems: w.routeItems.ch07_route_214.field.map((e) => e.id) });
   await page.locator('.pk-road-collect').click();
   const had = await rows.count();
-  await expect(look).toBeDisabled();
-  await dowser.click();
-  await expect(look).toBeEnabled();
   await look.click();
   await expect(rows).toHaveCount(had + 1);
   if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/finds-roadon-1280.png` });
   const rs = await region(page);
   expect(rs.collectedHiddenItems).toHaveLength(1);
   expect(rs.dowsing).toBe('ch07_route_214');
-  expect(await paid(page)).toEqual([3, 1]);
+  expect(await paid(page)).toEqual([1]);
 });
 
 test('가진 포인트는 머리줄처럼 쉼표를 찍어 보여 준다', async ({ page }) => {

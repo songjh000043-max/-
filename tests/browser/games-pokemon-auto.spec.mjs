@@ -282,6 +282,22 @@ test('기술에 묶인 턴에는 교체를 고르지 않아 멈추지 않는다'
   expect(mon.hp).toBeGreaterThan(0);
 });
 
+test('야생 포켓몬을 잡지 않는다: 자리가 비고 볼이 있어도 싸워서 이기고, 볼은 쓰지도 사지도 않는다', async () => {
+  const balls = { 'poke-ball': 5, 'ultra-ball': 5, 'quick-ball': 5 };
+  for (const bag of [balls, {}]) {
+    for (const [key, level] of [['396', 3], ['143', 30]]) { // one that falls in one hit, one that takes a few
+      const rs = at('ch04_eterna_forest', { stageProgress: { dialogueIdx: 100, scenes: {} }, party: [createMon(sinnoh, '392', 40, EVEN)], bag: { ...bag }, money: 50000 });
+      rs.activeBattle = createBattle(sinnoh, { kind: 'wild', stageId: rs.stageId, wildMon: createMon(sinnoh, key, level, { moves: ['splash'], ...EVEN }), regionState: rs });
+      const seen = [];
+      const run = await runSpeedMode(sinnoh, rs, purse(30), { budget: 30, world: sinnoh.world, onTurn: async (battle, res) => { seen.push(...res.events.map((e) => e.type), res.outcome); } });
+      expect(run.wins, key).toBeGreaterThan(0);
+      expect([rs.party.length, seen.filter((t) => ['ball', 'catch', 'caught'].includes(t))]).toEqual([1, []]);
+      // The balls of the shops only: somebody on the way hands over a Net Ball.
+      for (const slug of ['poke-ball', 'great-ball', 'ultra-ball', 'quick-ball']) expect(rs.bag[slug] || 0, slug).toBe(bag[slug] || 0);
+    }
+  }
+});
+
 test('공격 기술의 PP가 바닥나면 발버둥치지 않고 포켓몬센터에 들른다', async () => {
   const visit = async (share) => {
     const rs = at('ch04_eterna_forest', { stageProgress: { dialogueIdx: 100, scenes: {} }, party: [createMon(sinnoh, '392', 60, { moves: ['flare-blitz', 'close-combat', 'growl'] })] });
@@ -571,11 +587,11 @@ test('스피드 모드의 한 턴은 옆에서 보이게 움직이고, 다음 �
   await earn(1);
   await expect(page.locator('.pk-dialogue-text')).toContainText(/의 |!/);
   await expect(page.locator('.pk-next-cover')).toBeVisible();
-  const from = Date.now();
   for (let i = 0; i < 6; i += 1) await earn(1);
-  await expect.poll(left).toBe(500);
+  // The turn on screen makes way for the next card. The last three (`SPEED_WATCH_MAX`) play in full: up to 15 seconds with switches, abilities and EXP.
+  await expect.poll(async () => await left() <= 503, { timeout: 5000 }).toBe(true);
+  await expect.poll(left, { timeout: 25000 }).toBe(500);
   await expect.poll(async () => (await region()).pointsSpent, { timeout: 4000 }).toBe((rs.pointsSpent || 0) + 7);
-  expect(Date.now() - from).toBeLessThan(5000);
   expect(errors).toEqual([]);
 });
 

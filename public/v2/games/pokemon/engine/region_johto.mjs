@@ -90,6 +90,8 @@ const rules = Object.freeze({ johtoLeadersCleared, johtoLeagueCleared, rematchAl
 const assets = Object.freeze({
   headMale: 'ui/johto/head_male.png',
   headFemale: 'ui/johto/head_female.png',
+  rideMale: 'ui/johto/ride_male.png',
+  rideFemale: 'ui/johto/ride_female.png',
   frontMale: 'trainers/johto/player_male_front.png',
   frontFemale: 'trainers/johto/player_female_front.png',
   backMale: 'trainers/johto/player_male_back.png',

@@ -18,10 +18,6 @@ export const PT_PC_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-pcx-modal [hidden] { display: none !important; }
 .game-host[data-game="pokemon"] .pk-pcx-modal button:disabled { opacity: 1; }
 .game-host[data-game="pokemon"] .pk-pcx-modal > .pk-modal-body { padding: 0; gap: 0; color: #283038; }
-/* No hand anywhere in the PC: the chosen place is told by its frame. */
-.game-host[data-game="pokemon"] [data-pk-modal="pc-box"],
-.game-host[data-game="pokemon"] [data-pk-modal="pc-box"] * { cursor: default !important; }
-.game-host[data-game="pokemon"] [data-pk-modal="pc-box"] input:is([type="text"], [type="search"]) { cursor: text !important; }
 
 /* Left: the chosen Pokémon | right: mode bar, box name, box and party, keys */
 .game-host[data-game="pokemon"] .pk-pcx {

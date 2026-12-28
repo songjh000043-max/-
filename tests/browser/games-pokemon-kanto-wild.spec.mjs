@@ -143,7 +143,7 @@ test('상트앙느호가 떠난 뒤 남은 도구는 갈색시티에서 줍는�
   expect(world.routeItems.vermilion.from).toEqual(['kt05_ss_anne']);
   const ship = [...world.routeItems.kt05_ss_anne.field, ...world.routeItems.kt05_ss_anne.hidden];
   expect(ship).toHaveLength(12);
-  const rs = { stageId: 'kt05_vermilion_city', bag: { 'dowsing-machine': 1 }, badges: 8, hms: hmIds, completedStages: ['kt05_vermilion_city'], collectedItems: [], collectedHiddenItems: [], dowsing: 'vermilion' };
+  const rs = { stageId: 'kt05_vermilion_city', bag: { 'dowsing-machine': 1 }, badges: 8, hms: hmIds, completedStages: ['kt05_vermilion_city'], collectedItems: [], collectedHiddenItems: [] };
   expect(countFinds(world, rs, 'vermilion', db).missing.total).toBe(1);
   rs.completedStages.push('kt05_ss_anne');
   expect(countFinds(world, rs, 'vermilion', db).missing.total).toBe(13);

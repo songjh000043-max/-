@@ -269,6 +269,55 @@ test('화면: 나중에 가겠다고 하면 한마디 듣고 같은 부탁을 �
   }
 });
 
+test('화면: 현이는 강철섬의 남은 트레이너를 이길 때마다, 같은 말을 되풀이할 때에도 정말로 회복해 준다', async ({ page }) => {
+  page.setDefaultTimeout(8000);
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+  await page.addStyleTag({ url: '/v2/style.css' });
+  const rs = at('ch09_iron_island', { stageProgress: { dialogueIdx: 99, trainerIdx: 6, wildSteps: 9 }, repelRemaining: 99, repelActiveType: 'max-repel' });
+  await page.evaluate(async (over) => {
+    window.__pkFastAnim = true;
+    document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
+    const { mount } = await import('/v2/games/pokemon/main.mjs');
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    await mount(document.querySelector('.game-host'), { isAdmin: false, toast() {}, points: { balance: () => 999, spend: () => true, onChange: () => () => {} } });
+    const save = window.__pkDebug.getState(), db = window.__pkDebug.getDb();
+    save.currentRegion = 'sinnoh';
+    over.party = [createMon(db, '445', 100, { moves: ['earthquake', 'dragon-claw'] }), createMon(db, '143', 60)];
+    save.regions.sinnoh = over;
+    await window.__pkDebug.setState(save);
+  }, rs);
+  const live = () => page.evaluate(() => { const r = window.__pkDebug.getState().regions.sinnoh; return { battle: Boolean(r.activeBattle), scene: r.stageProgress.afterScene || '', hurt: r.party[1].hp < r.party[1].stats.hp }; });
+  const said = [];
+  for (let n = 0; n < 5; n += 1) {
+    await page.evaluate(async () => {
+      const save = window.__pkDebug.getState();
+      save.regions.sinnoh.party[1].hp = 1;
+      await window.__pkDebug.setState(save);
+    });
+    await page.locator('[data-pk-action="wild"]').click();
+    await expect.poll(async () => (await live()).battle, { timeout: 15000 }).toBe(true);
+    for (let i = 0; i < 20 && (await live()).battle; i += 1) {
+      const fight = page.locator('.pk-ctrl-battle .pk-cmd-fight');
+      await expect.poll(async () => await fight.isEnabled().catch(() => false) || !(await live()).battle, { timeout: 15000 }).toBe(true);
+      if (!(await live()).battle) break;
+      await fight.click();
+      // The same button answers `그대로 싸운다` before the next Pokémon comes out.
+      if (await page.locator('.pk-move-btn').count()) await page.locator('.pk-move-btn').first().click();
+      await page.waitForTimeout(120);
+    }
+    const now = await live();
+    said.push(now.scene);
+    await expect.poll(async () => (await live()).hurt, { message: `${n + 1}번째 ${now.scene}` }).toBe(false);
+    await expect(page.locator('.pk-evt-line').filter({ hasText: '현이가 포켓몬들을 모두 회복시켜 주었다!' })).toBeVisible();
+    await expect.poll(async () => {
+      if (!(await live()).scene) return true;
+      await page.locator('.pk-dialogue').click();
+      return false;
+    }).toBe(true);
+  }
+  expect(new Set(said).size).toBe(2); // two things to say in turn, five times
+});
+
 test('화면: 모미의 회복과 선물은 그 자리에서만 말하고, 숲을 나서면 따라오지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);

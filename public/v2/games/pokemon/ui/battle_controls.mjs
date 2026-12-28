@@ -542,8 +542,8 @@ function findsEntry(ctx) {
   const hiddenDone = Math.min(hiddenTotal, n(c.hiddenDone));
   const done = fieldDone === fieldTotal && hiddenDone === hiddenTotal;
   return {
-    id: 'finds', label: '도구 찾기', note: `${fieldDone + hiddenDone}/${fieldTotal + hiddenTotal}${ctx.dowsing ? ' · 탐지 중' : ''}`,
-    tip: `떨어진 도구 ${fieldDone}/${fieldTotal} · 숨은 도구 ${hiddenDone}/${hiddenTotal}${ctx.dowsing ? ' · 다우징머신이 켜져 있어요' : ''}`,
+    id: 'finds', label: '도구 찾기', note: `${fieldDone + hiddenDone}/${fieldTotal + hiddenTotal}`,
+    tip: `떨어진 도구 ${fieldDone}/${fieldTotal} · 숨은 도구 ${hiddenDone}/${hiddenTotal}`,
     cls: `pk-road-collect${done ? ' is-done' : ''}`,
     data: { pkFacility: 'finds', pkCollect: `${fieldDone}/${fieldTotal}-${hiddenDone}/${hiddenTotal}` },
     onClick: () => openFacility(ctx, 'finds'),
@@ -595,6 +595,9 @@ function roadMainAction(ctx) {
   return { opens: 'wild', label: '모험하기', sub: '' };
 }
 
+/** Nobody comes at all: the spray (or the wild block of the dev tools) is on and no trainer is left. */
+const sprayOnKo = (ctx) => (ctx.devMode ? '야생 포켓몬 차단이 켜져 있어요' : '스프레이가 켜져 있어요');
+
 /** Whoever is left on a road that is over already, or those who are only there now and then. */
 const moreKo = ({ left, regular }) => (regular ? `트레이너 ${regular}명 남음` : `트레이너 ${left}명 더 있음`);
 
@@ -611,8 +614,8 @@ function adventureAction(ctx) {
   return {
     opens: ctx.nextAction?.opensBattle === 'trainer' ? 'trainer' : wildOff && left ? 'trainer' : 'wild',
     label: '모험하기',
-    note: ctx.searchNoteKo && !wildOff ? ctx.searchNoteKo : who,
-    tip: ctx.noWild ? '트레이너를 만나요' : wildOff ? '스프레이를 뿌려서 트레이너만 만나요'
+    note: ctx.searchNoteKo && !wildOff ? ctx.searchNoteKo : who || (wildOff ? sprayOnKo(ctx) : ''),
+    tip: ctx.noWild ? '트레이너를 만나요' : wildOff ? `${sprayOnKo(ctx)}. ${left ? '트레이너만 만나요' : '끄면 야생 포켓몬을 만나요'}`
       : [left ? '야생 포켓몬이나 트레이너를 만나요' : '야생 포켓몬을 만나요', ctx.dayKo ? `지금은 ${ctx.dayKo}` : ''].filter(Boolean).join(' · '),
   };
 }
@@ -647,7 +650,7 @@ function searchButton(ctx) {
   return hubButton({
     label: '모험하기',
     note: more ? moreKo(ctx.moreTrainers) : ctx.searchBlocked ? '' : ctx.searchNoteKo,
-    lockKo: closed ? (ctx.devMode ? '야생 포켓몬 차단을 켜 두었어요' : '스프레이를 뿌려서 야생 포켓몬이 나오지 않아요') : '',
+    lockKo: closed ? sprayOnKo(ctx) : '',
     tip: '승부는 나중에 해도 돼요',
     data: { pkAction: 'search' },
     onClick: () => ctx.onSearch?.(),

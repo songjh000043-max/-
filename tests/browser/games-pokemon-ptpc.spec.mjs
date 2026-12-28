@@ -148,8 +148,9 @@ test('6×5 박스, 버튼은 한 가지 모양, 벽지 0건, 신오 PC와 전국
   }));
   expect(new Set(buttons.map((b) => `${b.h} ${b.font}`))).toEqual(new Set(['40 14px']));
   expect(new Set(buttons.map((b) => b.look)).size).toBe(2);
-  // No hand art and no hand cursor; the chosen place has a frame.
-  expect(await pc.evaluate((root) => [root, ...root.querySelectorAll('*')].filter((n) => /pointer|grab/.test(getComputedStyle(n).cursor) || /hands/.test(getComputedStyle(n, '::after').backgroundImage)).length)).toBe(0);
+  // No drawn hand: the chosen place has a frame, and the mouse shows its own hand over whatever can be pressed.
+  expect(await pc.evaluate((root) => [root, ...root.querySelectorAll('*')].filter((n) => /hands/.test(getComputedStyle(n, '::after').backgroundImage)).length)).toBe(0);
+  expect(await pc.locator('button:enabled:visible').evaluateAll((all) => [...new Set(all.map((n) => getComputedStyle(n).cursor))])).toEqual(['pointer']);
   expect(await pc.locator('.pk-pcx-slot.is-selected').evaluate((n) => getComputedStyle(n, '::after').borderTopWidth)).toBe('3px');
 
   await expect(pc.getByText(/벽지|배경/)).toHaveCount(0);

@@ -61,7 +61,7 @@ ${G} .pk-ug-wall {
   aspect-ratio: ${WALL_COLS} / ${WALL_ROWS}; width: 100%; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
   -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; outline-offset: -3px;
 }
-${G} .pk-ug-cell { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+${G} .pk-ug-cell { position: relative; min-width: 0; min-height: 0; overflow: hidden; cursor: pointer; }
 ${G} .pk-ug-cell > .pk-ug-pic { position: absolute; inset: 0; }
 ${G} .pk-ug-cell.is-found > .pk-ug-pic { filter: brightness(1.12); }
 ${G} .pk-ug-cell.is-cursor::after { content: ''; position: absolute; inset: 0; border: 2px solid #fff; box-shadow: inset 0 0 0 1px #000; }

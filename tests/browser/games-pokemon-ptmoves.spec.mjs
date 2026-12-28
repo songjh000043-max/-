@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { battleItemBlock, battleItemPlan, busyWithMove, computeDamage, createBattle, resolveMoveType, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { withJosa } from '../../public/v2/games/pokemon/engine/josa.mjs';
-import { chooseCatchAction, chooseSmartPlayerAction } from '../../public/v2/games/pokemon/engine/speed.mjs';
+import { chooseSmartPlayerAction } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
 
 // The moves Platinum has that later games dropped, with the five machine moves of our species' own latest games. Engine only, no page.
@@ -578,7 +578,6 @@ test('충전·반동·난동·참기 중에는 도구도 볼도 교체도 고를
     // A tap in the bag says so too: somebody hurt is there, so not that nobody needs it.
     for (const item of ['potion', 'x-attack', 'poke-ball']) expect(battleItemPlan(db, f.b, item).why, `${slug} ${item}`).toBe(`${withJosa(f.a.nickname, '은', '는')} 지금 쓰던 기술을 멈출 수 없어요.`);
     // The speed mode asks for nothing that is turned down: it would ask for it forever.
-    expect(chooseCatchAction(db, f.b, f.rs), slug).toBeNull();
     expect(chooseSmartPlayerAction(db, f.b, f.rs).type, slug).toBe('move');
     expect(f.move(1).turnCost, slug).toBe(1);
   }

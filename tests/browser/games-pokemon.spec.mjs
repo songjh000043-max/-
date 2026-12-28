@@ -1926,15 +1926,15 @@ test('Pokémon Sinnoh: spray counts, trainer victory, collectibles and rematch',
     const debug = window.__pkDebug;
     const save = debug.getState();
     save.regions.sinnoh.seeker = { place: road, ready: [debug.getDb().story.stages.find((s) => s.id === road).trainers[0].id] };
-    save.regions.sinnoh.dowsing = road; // hidden items turn up only while the machine is on
+    save.regions.sinnoh.bag['dowsing-machine'] = 1;
     await debug.setState(save);
   }, road);
   await expect(askers).toBeVisible();
   await snap(page, '03_road_gates_met_trainers.png');
   await wild.click();
   await win();
-  await expect.poll(async () => (await region()).collectedHiddenItems.length).toBeGreaterThan(0);
   await flee();
+  expect((await region()).collectedHiddenItems).toEqual([]); // hidden items are looked for in `도구 찾기`, a wild win brings none
 
   const rematchLine = await page.evaluate((road) => window.__pkDebug.getDb().story.stages
     .find(stage => stage.id === road).trainers[0].rematchLineKo, road);

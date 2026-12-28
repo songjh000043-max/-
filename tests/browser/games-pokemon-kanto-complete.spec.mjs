@@ -335,7 +335,7 @@ test('포켓몬타워의 유령: 정체도 도감도 없고, 싸울 수 없고, 
 });
 
 test('게임코너의 숨은 코인: 코인케이스가 있어야 줍고, 가방이 아니라 케이스로 들어간다', () => {
-  const rs = save({ stageId: 'kt07_celadon_city', completedStages: upTo('kt07_celadon_city'), dowsing: 'celadon', bag: { 'dowsing-machine': 1 } });
+  const rs = save({ stageId: 'kt07_celadon_city', completedStages: upTo('kt07_celadon_city'), bag: { 'dowsing-machine': 1 } });
   const coins = () => inReach(world, rs, 'celadon').hidden.filter((e) => e.item === 'coins').length;
   const listed = countFinds(world, rs, 'celadon', db).items.filter((i) => i.nameKo === '코인');
   expect([coins(), listed.length, new Set(listed.map((i) => i.lockKo))]).toEqual([0, 12, new Set(['코인케이스가 있으면 주울 수 있어요'])]);

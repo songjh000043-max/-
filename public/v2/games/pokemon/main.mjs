@@ -112,7 +112,7 @@ import {
   syncRivalName,
 } from './engine/story.mjs';
 import {
-  assetOf, canEnterRegion, configOf, hasFeature, loadMapInfo, loadRegion, loadShared, professorKo, regionById, regionIdOf, regionShortKo, textOf,
+  assetOf, canEnterRegion, configOf, hasFeature, loadMapInfo, loadRegion, loadShared, playerArt, professorKo, regionById, regionIdOf, regionShortKo, textOf,
   useRegion,
   pageOf as mapPageOf,
 } from './engine/region.mjs';
@@ -137,6 +137,7 @@ import { createStageUI } from './ui/stage.mjs';
 import { closeSave, openSaveGate, openTrial } from './ui/save_gate.mjs';
 import { createExchangeFeature } from './ui/exchange.mjs';
 import { pickFlyMon } from './ui/pt_fly.mjs';
+import { pickMoveMon, SCENES as MOVE_SCENES } from './ui/pt_move.mjs';
 import { createSafariFeature } from './ui/safari.mjs';
 import { createDungeonPuzzleFeature } from './ui/dungeon_puzzle.mjs';
 import { createTrainerTowerFeature } from './ui/trainer_tower.mjs';
@@ -412,7 +413,7 @@ async function startGame(host, api, server) {
   let asking = null; // the question on screen, out of that queue
   const waitingAsks = []; // questions of the save (`rs.pendingAsk`): asked as soon as nothing else is going on
   // Story dialogue session state (not persisted)
-  const healedKeys = new Set();
+  const healedKeys = new Set(); // lines that have healed since the last battle: drawn again they do not heal again
   let choiceReplyQueue = null; // { key, lines, idx, retry }
   // Dev mode "← 직전으로": progress snapshots taken right before each progress change (not persisted).
   const devHistory = [];
@@ -1944,7 +1945,10 @@ async function startGame(host, api, server) {
     const cleared = summary.phase === 'complete';
     const partner = getWalkingPartner(stage, rs);
     let text;
-    if (!summary.road) {
+    if (wildBlocked(rs) && wildPool(stage).length && !summary.must.left && !trainers.more(rs)) {
+      // Nobody at all would come: say why before `모험하기` is pressed in vain.
+      text = devOn() ? '야생 포켓몬 차단이 켜져 있어요! 만날 트레이너가 더 없어요.' : '스프레이가 켜져 있어요! 만날 트레이너가 더 없으니, 야생 포켓몬을 만나려면 스프레이를 꺼 주세요.';
+    } else if (!summary.road) {
       text = cleared ? stage.revisitNpc?.text || '' : '내리막길을 따라 달려 보세요. 사이클링 트레이너가 차례로 나타나요.';
     } else if (cleared && freshRoadClear(rs, summary)) {
       text = `${withJosa(stage.locationKo || stage.nameKo, '은', '는')} 다 지나왔어요. 포켓몬을 더 찾아보거나 다음 길로 가 봐요.`;
@@ -1965,7 +1969,6 @@ async function startGame(host, api, server) {
     renderControlsForCurrent(mode, {
       gates,
       collectibles: countFinds(world(), rs, stage.id, db),
-      dowsing: dowsingAt(world(), rs, stage.id),
       town: getTownForStage(world(), stage.id),
       routeCleared: cleared,
       onTravelGate: handleTravelGate,
@@ -1981,6 +1984,7 @@ async function startGame(host, api, server) {
     wall: '기둥 사이로 바위벽이 보인다. 특별한 것은 없다.',
     grass: '풀숲이 바스락거린다. 포켓몬이 숨어 있을지도 모른다.',
   };
+  const STOOP_KO = '몸을 숙여 다리 그늘 안쪽을 들여다보니……';
   /** Hints of a hidden cave, one after another as the player walks here. */
   const SHADE_KO = ['', '어디선가 서늘한 바람이 불어온다……', '', '다리 그늘 쪽에서 낙엽이 굴러 나왔다.', '다리 위에서는 안 보이는 곳이 있을 것 같다……'];
   let bridgeScene = null;
@@ -2001,6 +2005,15 @@ async function startGame(host, api, server) {
   }
   let bridgeLineOnce = '';
 
+  /** Under the bridge into the cave: it comes to light every time the player goes in, not only when it is found. */
+  async function stoopUnder({ from, to }) {
+    const road = getStage(db, from);
+    if (!road?.scenery?.bridge || hiddenPlaceFrom(db, world(), from)?.id !== to) return;
+    stageUI.setPlaying(true);
+    showBridge(road, getRegionState(), '', STOOP_KO);
+    await bridgeScene.reveal(skyOf(), quickModalAnim() ? 0 : undefined);
+  }
+
   async function pokeBridge(part) {
     if (busy || disposed || modalOpen) return;
     if (stageUI.dismissOverlay()) return;
@@ -2017,7 +2030,7 @@ async function startGame(host, api, server) {
     }
     busy = true;
     stageUI.setPlaying(true);
-    showBridge(stage, rs, '', '몸을 숙여 다리 그늘 안쪽을 들여다보니……');
+    showBridge(stage, rs, '', STOOP_KO);
     try {
       await bridgeScene.reveal(skyOf(), quickModalAnim() ? 0 : undefined);
       findPlace(rs, cave.id);
@@ -2085,7 +2098,7 @@ async function startGame(host, api, server) {
     busy = true;
     try {
       await Promise.all([persist(), res.gate.kind === 'ferry' && playFerry(stageUI.stageEl,
-        Boolean(configOf(db).sailOut?.includes(res.to)), `${withJosa(getStage(db, res.to).locationKo, '으로', '로')} 가는 배`)]);
+        Boolean(configOf(db).sailOut?.includes(res.to)), `${withJosa(getStage(db, res.to).locationKo, '으로', '로')} 가는 배`), stoopUnder(res)]);
     } finally {
       busy = false;
     }
@@ -2095,9 +2108,30 @@ async function startGame(host, api, server) {
       showHallOfFame(rs);
       return;
     }
-    renderCurrentView();
+    const move = res.move && (res.move.first || MOVE_SCENES[res.move.hm]?.cross) ? res.move : null;
+    if (move) await showFieldMove(move.hm, { bg: getStage(db, res.from)?.bg, back: res.gate.direction === 'back', door: move.door, brief: !move.first, onDark: renderCurrentView });
+    else renderCurrentView();
+    if (disposed) return;
     showUnlockedToasts(res.unlocked); // after the scene change: the old picture fades out first
     if (res.hmPass) announce(res.hmPass.textKo);
+  }
+
+  /** A field move on the stage, by whoever knows it (`playFieldMove`). `onDark` draws what comes after it. */
+  async function showFieldMove(hm, { onDark, ...opts }) {
+    const rs = getRegionState();
+    busy = true;
+    try {
+      await stageUI.playMoveSequence({
+        ...pickMoveMon(db, rs, hm), hm, moveKo: (db.rules.hms || []).find((h) => h.id === hm)?.nameKo || '', ride: playerArt(db, rs.playerGender, 'ride'), ...opts,
+        onDark: () => {
+          busy = false;
+          onDark?.();
+          busy = true;
+        },
+      });
+    } finally {
+      busy = false;
+    }
   }
 
   /** Rematch from the met-trainer list: an index of the road's own trainers, or the id of one met by choice. */
@@ -2268,6 +2302,7 @@ async function startGame(host, api, server) {
     stageUI.setRoadTrainers([], { visible: false });
     // A notice of the road must not lie over the opponent's HP box.
     stageUI.hideNotice();
+    healedKeys.clear(); // whoever walks along says the same words again after a later battle, and means them
     const rs = getRegionState();
     busy = true;
     battleSubView = 'root';
@@ -3507,7 +3542,7 @@ async function startGame(host, api, server) {
               await stageUI.playFlySequence({
                 ...pickFlyMon(db, rs),
                 destNameKo: arrivedKo,
-                playerGender: rs.playerGender,
+                head: playerArt(db, rs.playerGender, 'head'),
                 onDark: () => {
                   busy = false;
                   renderCurrentView();
@@ -3917,6 +3952,8 @@ async function startGame(host, api, server) {
     renderControls: renderControlsForCurrent,
     stageUI,
     makeMon,
+    /** A field move without its cut-in, before what it leads to (`showFieldMove`). Speed mode goes straight there. */
+    crossWith: async (hm, bg) => { if (save.speedMode !== true) await showFieldMove(hm, { bg, brief: true }); },
     /** `opts` as createBattle (add `special: { kind }`), or `prebuilt` = a battle already created. */
     /** `{ trainer, place, trainerIdx? }` steps up: a word, then the battle. `again` = a rematch. */
     faceTrainer,

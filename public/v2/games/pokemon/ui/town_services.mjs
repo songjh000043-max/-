@@ -543,7 +543,7 @@ export function createTownServicesFeature(ctx) {
       const mon = rs.party[idx];
       shell.say(canFee() ? house.say.move : house.say.poor);
       const pane = shopPane({
-        label: '떠올릴 기술', single: true, verb: '떠올린다', short: `${withJosa(itemNameKo(db, fee.slug), '이', '가')} ${heldOf(rs, fee.slug) ? '모자라요' : '없어요'}`, price: () => `${feeKo(fee)}${costTag(costOf())}`,
+        label: '떠올릴 기술', single: true, voice: null, verb: '떠올린다', short: `${withJosa(itemNameKo(db, fee.slug), '이', '가')} ${heldOf(rs, fee.slug) ? '모자라요' : '없어요'}`, price: () => `${feeKo(fee)}${costTag(costOf())}`,
         onTrade: (entry, _qty, _total, done) => { done(true); teach(idx, entry.key); },
       });
       pane.set(getLearnablePastMoves(db, mon).map(({ slug, level }) => {
@@ -576,7 +576,7 @@ export function createTownServicesFeature(ctx) {
     function moves(idx) {
       shell.say(house.say.move);
       const pane = shopPane({
-        label: '잊을 기술', single: true, verb: '잊게 한다', price: () => '',
+        label: '잊을 기술', single: true, voice: null, verb: '잊게 한다', price: () => '',
         onTrade: (entry, _qty, _total, done) => { done(true); sure(idx, entry.key); },
       });
       pane.set(rs.party[idx].moves.map(({ slug }) => {

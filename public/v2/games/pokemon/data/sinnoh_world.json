@@ -11005,6 +11005,7 @@
   "legendsLockKo": "난천과 다시 겨뤄 이기면 열려요",
   "bankLockKo": "신오지방 챔피언이 되면 다른 지방의 포켓몬을 꺼낼 수 있어요.",
   "fallbackFlyKey": "398",
+  "fieldMons": {"cut": "400", "rock-smash": "400", "strength": "400", "surf": "400", "waterfall": "400", "rock-climb": "400", "defog": "398"},
   "intro": {
    "fields": [
     "gender",
