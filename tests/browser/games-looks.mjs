@@ -1,5 +1,5 @@
 // What a player sees broken at a glance: letters cut off or shortened to `…`, letters over the edge of their button or window,
-// letters over each other, a badge that hangs out of its button. For `page.evaluate(scanLooks, { wide })`; returns a list of findings.
+// letters over each other, a badge that hangs out of its button, a word broken in the middle. For `page.evaluate(scanLooks, { wide })`; returns a list of findings.
 // `wide` spreads every letter a little: the numbers of an iPhone are up to 6% wider than those of the computer that runs the tests.
 export function scanLooks({ wide = '.025em' } = {}) {
   const HOST = '.game-host';
@@ -34,6 +34,18 @@ export function scanLooks({ wide = '.025em' } = {}) {
       range.selectNodeContents(t);
       const rects = [...range.getClientRects()].filter((r) => r.width > 0.5 && r.height > 0.5);
       if (!rects.length) continue;
+      if (rects.length > 1) { // a word broken between its letters (`가|방`), a line that opens with the dot of a list
+        let last = null;
+        for (let i = 0; i < txt.length && i < 400; i += 1) {
+          range.setStart(t, i); range.setEnd(t, i + 1);
+          const r = range.getClientRects()[0]; if (!r?.width) continue;
+          if (last !== null && r.top > last + r.height / 2) {
+            if (/[가-힣A-Za-z0-9]/.test(txt[i]) && /[가-힣A-Za-z0-9]/.test(txt[i - 1] || ' ')) add('낱말 꺾임', p, `${txt.slice(Math.max(0, i - 8), i)}|${txt.slice(i, i + 8)}`);
+            if (txt[i] === '·') add('줄 첫머리 점', p, txt.slice(i, i + 12));
+          }
+          last = last === null ? r.top : Math.max(last, r.top);
+        }
+      }
       const s = st(p);
       canvas.font = s.font;
       const m = canvas.measureText(txt.trim());

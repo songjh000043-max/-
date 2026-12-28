@@ -84,7 +84,7 @@ export function renderStarterPicker(db, { onPick, onClose } = {}) {
       el('div', { className: 'pk-win-starters', role: 'group', 'aria-label': '파트너 포켓몬' }, [...plates.values()]),
       about,
     ],
-    footChildren: [ptRound('이 파트너와 모험 시작', { onClick: () => onPick?.({ starterKey: selected }) })],
+    footChildren: [ptButton('이 파트너와 모험 시작', { tone: 'main', onClick: () => onPick?.({ starterKey: selected }) })],
   }).backdrop;
 }
 
@@ -321,6 +321,7 @@ export function renderEvolutionModal(db, mon, toKey, { onConfirm, onCancel, appl
     stageEl.dataset.phase = 'done';
     stageEl.dataset.show = 'to';
     msgEl.textContent = `축하합니다! ${withJosa(displayName, '은', '는')} ${withJosa(toName, '으로', '로')} 진화했다!`;
+    actionBtn.className = 'pk-pt-btn is-main'; // going on is the teal plate in every window, going back the round button
     actionBtn.textContent = '확인';
     actionBtn.dataset.pkEvo = 'confirm';
     actionBtn.style.visibility = '';
@@ -398,7 +399,7 @@ export function renderHallOfFameModal(db, regionState, { onContinue, onOpenRegio
     ],
     footChildren: [
       typeof onOpenRegions === 'function' ? ptButton('지방 선택', { onClick: () => onOpenRegions() }) : null,
-      ptRound('모험 계속하기', { onClick: () => onContinue?.() }),
+      ptButton('모험 계속하기', { tone: 'main', onClick: () => onContinue?.() }),
     ],
   }).backdrop;
 }

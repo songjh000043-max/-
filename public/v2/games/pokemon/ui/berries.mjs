@@ -261,9 +261,13 @@ export function createBerriesFeature(ctx) {
       body.classList.toggle('is-tall', fields.reduce((n, f) => n + f.size, 0) > 8);
       const focus = body.contains(document.activeElement);
       const board = ripeBoard(db, rs);
+      // The name of a patch stands once: not when it is the place in the title, not again over the patch beside it.
+      const only = fields.every((f) => !f.lockKo && f.placeKo === here.nameKo);
+      const again = (f, i) => i > 0 && !f.lockKo && !fields[i - 1].lockKo && fields[i - 1].placeKo === f.placeKo;
+      const label = (f, i) => (only || (again(f, i) && f.size >= 3) ? null : el('p', { className: 'pk-fx-note', text: again(f, i) ? '\u00a0' : f.lockKo ? `${f.placeKo} · ${f.lockKo}` : f.placeKo }));
       body.replaceChildren(
-        el('div', { className: 'pk-bry-fields' }, fields.map((f) => el('div', { className: `pk-bry-field ${f.size < 3 ? 'is-half' : ''}`.trim(), dataset: { pkField: f.id } }, [
-          el('p', { className: 'pk-fx-note', text: f.lockKo ? `${f.placeKo} · ${f.lockKo}` : f.placeKo }),
+        el('div', { className: 'pk-bry-fields' }, fields.map((f, i) => el('div', { className: `pk-bry-field ${f.size < 3 ? 'is-half' : ''}`.trim(), dataset: { pkField: f.id } }, [
+          label(f, i),
           f.soils.length ? el('div', { className: 'pk-bry-row' }, f.soils.map(soilButton)) : null,
         ].filter(Boolean)))),
         el('div', { className: 'pk-bry-acts' }, [

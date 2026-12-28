@@ -42,6 +42,7 @@ ${R} .pk-bug-rows small { display: block; color: #5b6670; line-height: 1.35; wor
 ${R} .pk-bug-rows strong { font-variant-numeric: tabular-nums; }
 ${R} .pk-bug-kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 ${R} .pk-bug-kinds > span { display: grid; justify-items: center; padding: 4px 2px; border: 2px solid #acbdc5; background: #fff; color: #283038; font-size: 12px; text-align: center; word-break: keep-all; }
+${R} .pk-bug-kinds small { font-size: 12px; }
 ${R} .pk-bug-kinds img { width: 40px; height: 32px; object-fit: contain; image-rendering: pixelated; }
 @media (max-width: 420px) { ${R} .pk-bug-kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 `;

@@ -6,7 +6,7 @@ import { withJosa } from '../engine/josa.mjs';
 import { lookOf } from '../engine/looks.mjs';
 import { configOf, regionById, regionOf } from '../engine/region.mjs';
 import { EV_STAT_MAX, EV_TOTAL_MAX, isHoldable } from '../engine/state.mjs';
-import { getPokemonSprite, hasShinySprite, withLook } from './assets.mjs';
+import { getPokemonSprite, glueDots, hasShinySprite, withLook } from './assets.mjs';
 import { PT_FLY_CSS } from './pt_fly_style.mjs';
 import { PT_KIT_CSS } from './pt_kit_style.mjs';
 import { PT_PARTY_CSS } from './pt_party_style.mjs';
@@ -556,7 +556,7 @@ export function el(tag, props, children) {
     for (const [k, v] of Object.entries(props)) {
       if (v === undefined || v === null || v === false) continue;
       if (k === 'className' || k === 'class') node.className = String(v);
-      else if (k === 'text') node.textContent = String(v);
+      else if (k === 'text') node.textContent = glueDots(v);
       else if (k === 'dataset' && typeof v === 'object') {
         for (const [dk, dv] of Object.entries(v)) {
           if (dv !== undefined && dv !== null) node.dataset[dk] = String(dv);
@@ -576,7 +576,7 @@ export function el(tag, props, children) {
     if (c === undefined || c === null || c === false) return;
     if (Array.isArray(c)) c.forEach(append);
     else if (c instanceof Node) node.appendChild(c);
-    else node.appendChild(document.createTextNode(String(c)));
+    else node.appendChild(document.createTextNode(glueDots(c)));
   };
   append(children);
   return node;
@@ -775,7 +775,7 @@ export function hpBar(mon) {
 /** The red shiny star next to a shiny Pokémon's name (null when not shiny). */
 export function shinyStar(mon) {
   if (mon?.shiny !== true) return null;
-  return el('span', { className: 'pk-pt-shiny', role: 'img', title: '이로치', 'aria-label': '이로치', style: { backgroundImage: `url("${assetUrl('ui/summary/shiny_and_pokerus_cured_icon.png')}")` } });
+  return el('span', { className: 'pk-pt-shiny', role: 'img', title: '이로치', 'aria-label': '이로치' });
 }
 
 /** Eggs (`mon.isEgg`) carry only `speciesKey`: they are always drawn as the egg art, never the species. */
@@ -1193,7 +1193,7 @@ export function createModal({ name, title, subtitle, size = '', allowClose = tru
   const head = el('div', { className: 'pk-modal-head' }, [
     el('div', { className: 'pk-modal-title-wrap' }, [
       el('h2', { className: 'pk-modal-title', text: title }),
-      subtitle ? el('span', { className: 'pk-modal-sub', text: subtitle }) : null,
+      subtitle && subtitle !== title ? el('span', { className: 'pk-modal-sub', text: subtitle }) : null,
     ]),
     closeBtn,
   ]);

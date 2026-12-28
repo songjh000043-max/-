@@ -299,7 +299,7 @@ test.describe('퍼즐 창', () => {
     expect(first.plates).toEqual(rooms.filter((text) => text !== '8').map((text) => [text, true]));
     // The next room has several, side by side: each takes a press beyond its border, and none takes its neighbour's.
     await page.locator('.is-here > button').first().click();
-    await expect(page.locator('.pk-dp-info').first()).toHaveText(/^지금 \d번 방 · 지나온 길 8 → \d$/);
+    await expect(page.locator('.pk-dp-info').first()).toHaveText(/^지금 \d번 방\s· 지나온 길 8 → \d$/);
     const now = (await page.locator('.pk-dp-info').first().textContent()).match(/\d/)[0];
     const next = await read();
     expect(next.hit.length).toBeGreaterThan(1);

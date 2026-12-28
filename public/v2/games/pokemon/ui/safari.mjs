@@ -490,7 +490,7 @@ function blockPicture(id, size) {
 function ensureAreaStyles() {
   if (document.getElementById('pk-safari-area-style')) return;
   const root = '.game-host[data-game="pokemon"]';
-  const frame = 'border: 2px solid #314a62; background: #fff; box-shadow: inset 0 0 0 2px #acbdc5;';
+  const frame = 'border: 2px solid #314a62; border-radius: 0; background: #fff; box-shadow: inset 0 0 0 2px #acbdc5;';
   const style = document.createElement('style');
   style.id = 'pk-safari-area-style';
   style.textContent = `
