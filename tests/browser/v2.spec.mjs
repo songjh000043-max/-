@@ -770,7 +770,7 @@ test('list rows: icons wait in a tray — swipe left or press 三 to slide the r
  // a finger swipe to the right on the open tray (it covers the whole row on a phone) folds it back (2026-12-19)
  await ft.locator('.row-actions').evaluate(el=>{const r=el.getBoundingClientRect(),y=r.top+r.height/2,x=r.left+40;const fire=(type,cx)=>el.dispatchEvent(new PointerEvent(type,{pointerId:8,pointerType:'touch',isPrimary:true,clientX:cx,clientY:y,bubbles:true,cancelable:true,buttons:type==='pointerup'?0:1}));fire('pointerdown',x);for(let i=1;i<=6;i++)fire('pointermove',x+150*i/6);fire('pointerup',x+150)});await expect(ft).not.toHaveClass(/more-open/);
  await swipe(ft,-150);await expect(ft).toHaveClass(/more-open/);
- await expect(ft.locator('.row-actions [data-action="star"]')).toHaveCount(0);await page.keyboard.press('Escape');await expect(ft).not.toHaveClass(/more-open/);await ft.locator('.row-side [data-action="star"]').click();await expect(ft.locator('.row-side .star-on')).toHaveCount(1); // ☆ sits on the row itself (2026-12-19), under the open tray
+ await expect(ft.locator('.row-side [data-action="star"]')).toBeHidden();await ft.locator('.row-actions [data-action="star"]').click();await page.keyboard.press('Escape');await expect(ft).not.toHaveClass(/more-open/);await expect(ft.locator('.row-side .star-on')).toBeVisible(); // a phone's row is bare (2026-12-28): ☆ is in the menu, and ★ shows on a row that has it
  await swipe(ft,-150);await expect(ft).toHaveClass(/more-open/);
  await page.mouse.click(5,300);await expect(ft).not.toHaveClass(/more-open/); // a tap elsewhere closes it
  await page.setViewportSize({width:1280,height:800});await expect(page.locator('.tile-more').first()).toBeVisible();await expect(ft.locator('[data-action="delete"]')).toBeHidden();
@@ -784,6 +784,21 @@ test('list rows: icons wait in a tray — swipe left or press 三 to slide the r
  await expect(d1).toHaveClass(/study-open/);await d1.locator('.deck-intro').click({position:{x:(await d1.locator('.deck-intro').boundingBox()).width-8,y:8}});await expect(d1).not.toHaveClass(/study-open/); // a tap on the empty part of the title line folds them back
  // 선택 모드: an open ▶ 학습 drawer folds away; a tap on the row selects it — no need to hit the checkbox
  await d1.locator('h3').click();await expect(d1).toHaveClass(/study-open/);await page.locator('[data-action="select-mode"]').first().click();await expect(d1).not.toHaveClass(/study-open/);await expect(d1.locator('.study-drawer')).toBeHidden();await d1.locator('.compact-progress').click();await expect(d1.locator('input[data-select]')).toBeChecked();await d1.locator('.compact-progress').click();await expect(d1.locator('input[data-select]')).not.toBeChecked();
+});
+test('phone rows are for thick fingers: the whole row opens it, a finger that rolls sideways still counts, ▶ and 三 take their whole side, 오답 복습 is in the menu (2026-12-28)',async({browser})=>{
+ const c=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true}),page=await c.newPage();try{await open(page);
+ await seedState(page,{folders:[{id:'f',name:'해부학',parentId:null,color:'none'}],decks:[plainDeck('d','안쪽 덱',{folderId:'f'}),plainDeck('e','바깥 덱')],cards:[plainCard('c1','d','가'),plainCard('c2','d','나'),plainCard('c3','e','다')],ratings:{c1:'missed'}});await navTo(page,'home');
+ const F=page.locator('.foldertile'),D=page.locator('.deckgrid .decktile').first(),at=(l,fx,fy)=>l.evaluate((e,[fx,fy])=>{const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width*fx,r.top+r.height*fy);return h?.closest('[data-action]')?.dataset.action||(e.contains(h)?'row':'')},[fx,fy]);
+ for(const [x,y] of [[.02,.1],[.3,.3],[.3,.72],[.6,.95],[.72,.5]])expect(await at(F,x,y)).toBe('open-folder'); // the name, the bar and the air around them
+ for(const y of [.12,.5,.88]){expect(await at(F,.8,y)).toBe('study-folder');expect(await at(F,.94,y)).toBe('tile-more');expect(await at(D,.94,y)).toBe('tile-more');expect(await at(D,.5,y)).toBe('row')}
+ const b=await F.locator('.folder-study').boundingBox();expect(b.width).toBeGreaterThanOrEqual(40);expect(b.height).toBeGreaterThanOrEqual(40);await expect(F.getByRole('button',{name:/폴더 전체 학습/})).toBeVisible();await expect(F.locator('.folder-missed')).toBeHidden();
+ const cdp=await c.newCDPSession(page),roll=async(l,dx)=>{const r=await l.boundingBox(),x=r.x+r.width*.35,y=r.y+r.height*.3,t=(type,k)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x:x+dx*k,y:y+3*k,radiusX:14,radiusY:18}]});await t('touchStart',0);for(const k of [.3,.6,1]){await page.waitForTimeout(25);await t('touchMove',k)}await t('touchEnd',1)};
+ await roll(D,-13);await expect(D).toHaveClass(/study-open/);await expect(D).not.toHaveClass(/more-open/);await page.waitForTimeout(500);await D.locator('h3').tap();await expect(D).not.toHaveClass(/study-open/);await expect(D.locator('h3')).not.toHaveAttribute('contenteditable',/./); // the name folds it too: nothing is renamed by accident
+ await F.locator('.tile-more').tap();await expect(F.locator('.row-actions .is-missed')).toBeVisible();await expect(F.locator('.tile-more')).toBeVisible();await F.locator('.tile-more').tap();await expect(F).not.toHaveClass(/more-open/);await page.waitForTimeout(350);
+ await F.locator('.compact-progress').click({force:true});await expect(page.locator('.decktile').filter({hasText:'안쪽 덱'})).toHaveCount(1);await expect(F).toHaveCount(0);
+ // boxes: the tools wait behind 三, in a window with their names
+ await navTo(page,'home');await page.locator('[data-action="layout"][data-value="grid"]').tap();const box=page.locator('.deckgrid:not(.library-list) .decktile').first();await expect(box.locator('.tilehead>.icon:not(.grip)').first()).toBeHidden();await page.waitForTimeout(400);await box.locator('.tile-more').tap();await expect(page.locator('.tile-pop .pop-item')).toHaveCount(14);await expect(page.locator('.tile-pop')).toContainText('오답 통계');
+ }finally{await c.close()}
 });
 test('phone: the menu drawer keeps the 홈 scroll, and 즐겨찾기/임시 저장/설정 → 홈 lands on the same folder and spot',async({page})=>{
  await open(page);const decks=[],cards=[];for(let i=0;i<14;i++){decks.push({id:'d'+i,name:'D'+i,folderId:'big',color:'none',description:''});cards.push({id:'c'+i,deckId:'d'+i,type:'basic',front:'Q'+i,back:'A'+i})}
@@ -2214,6 +2229,17 @@ test('a message shown while a window is open appears above the window, not behin
  const t=page.locator('#toast');if(!await t.isVisible()){await page.locator('#modal [data-action="copy-ai-format"]').first().click()}
  await expect(t).toBeVisible();await page.waitForTimeout(400);const top=await t.evaluate(el=>{const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!hit&&el.contains(hit)||JSON.stringify({pop:el.matches(':popover-open'),attr:el.getAttribute('popover'),r:[r.x,r.y,r.width,r.height],hit:hit?.outerHTML?.slice(0,80)})});expect(top).toBe(true);
 });
+test('튜토리얼: light and dark can be changed at any step, going back keeps it, and it stays after the tour (2026-12-28)',async({page})=>{
+ await page.emulateMedia({colorScheme:'dark'});await open(page);const html=page.locator('html'),is=t=>expect(html).toHaveAttribute('data-theme',t),b=page.locator('.tour-theme:visible'),tip=page.locator('#tour .tour-tip h3');
+ await is('dark');await page.locator('#guide').click();await expect(page.locator('#tour .tour-card.intro')).toBeVisible();await is('dark'); // nothing chosen: the tour looks like the system
+ await b.click();await is('light');await page.keyboard.press('Enter');await expect(page.locator('#tour .tour-card.keys')).toBeVisible();await is('light'); // Enter still goes on
+ await b.click();await is('dark');await page.keyboard.press('KeyW');await expect(tip).toHaveText('첫 카드예요');await page.keyboard.press('KeyW');await expect(tip).toHaveText('정답이 나왔어요!');
+ await b.click();await is('light');await page.keyboard.press('Backspace');await expect(tip).toHaveText('첫 카드예요');await page.waitForTimeout(300);await is('light'); // ‹ 이전 puts the card back, not the colours
+ expect(await page.evaluate(()=>window.__dcTourGo('새 덱'))).toBe(true);await expect(tip).toHaveText('새 덱');await page.waitForTimeout(300);await page.locator('#newDeck').click();await expect(tip).toHaveText('AI로 만들기');await page.waitForTimeout(300);await page.locator('.deck-menu [data-action="deck-attach"]').click();
+ const inside=page.locator('#modal .tour-inline');await expect(inside.locator('h3')).toHaveText('① 형식을 복사해요');await inside.locator('.tour-theme').click();await is('dark');await inside.locator('.tour-theme').click();await is('light'); // in a window as well
+ await inside.locator('.tour-skip').click();await inside.locator('[data-tour="skip-yes"]').click();await expect(page.locator('#tour')).toHaveCount(0);await is('light');
+ await expect.poll(async()=>(await savedState(page))?.settings?.theme).toBe('light');await page.reload();await expect(page.locator('.home-heading h1')).toBeVisible();await is('light');
+});
 test('튜토리얼 모의고사: copied from the practice 공유 드라이브, it stays in a brand-new library (and only there)',async({page})=>{
  await open(page);
  const saved=()=>page.evaluate(()=>new Promise(ok=>{const r=indexedDB.open('dailycards',1);r.onsuccess=()=>{const g=r.result.transaction('data').objectStore('data').get('v2:guest');g.onsuccess=()=>{const s=g.result||{decks:[],cards:[]};ok({decks:s.decks.filter(d=>!d.shared).map(d=>d.name),cards:s.cards.length})}}}));
@@ -2229,17 +2255,6 @@ test('튜토리얼 모의고사: copied from the practice 공유 드라이브, i
 });
 test('불러오는 동안 학습: the deck picked in 설정 is studied from this device while the newest save loads, then merged into it (2026-12-20)',async({page})=>{
  await page.setViewportSize({width:1280,height:800});await open(page);
-test('튜토리얼: light and dark can be changed at any step, going back keeps it, and it stays after the tour (2026-12-28)',async({page})=>{
- await page.emulateMedia({colorScheme:'dark'});await open(page);const html=page.locator('html'),is=t=>expect(html).toHaveAttribute('data-theme',t),b=page.locator('.tour-theme:visible'),tip=page.locator('#tour .tour-tip h3');
- await is('dark');await page.locator('#guide').click();await expect(page.locator('#tour .tour-card.intro')).toBeVisible();await is('dark'); // nothing chosen: the tour looks like the system
- await b.click();await is('light');await page.keyboard.press('Enter');await expect(page.locator('#tour .tour-card.keys')).toBeVisible();await is('light'); // Enter still goes on
- await b.click();await is('dark');await page.keyboard.press('KeyW');await expect(tip).toHaveText('첫 카드예요');await page.keyboard.press('KeyW');await expect(tip).toHaveText('정답이 나왔어요!');
- await b.click();await is('light');await page.keyboard.press('Backspace');await expect(tip).toHaveText('첫 카드예요');await page.waitForTimeout(300);await is('light'); // ‹ 이전 puts the card back, not the colours
- expect(await page.evaluate(()=>window.__dcTourGo('새 덱'))).toBe(true);await expect(tip).toHaveText('새 덱');await page.waitForTimeout(300);await page.locator('#newDeck').click();await expect(tip).toHaveText('AI로 만들기');await page.waitForTimeout(300);await page.locator('.deck-menu [data-action="deck-attach"]').click();
- const inside=page.locator('#modal .tour-inline');await expect(inside.locator('h3')).toHaveText('① 형식을 복사해요');await inside.locator('.tour-theme').click();await is('dark');await inside.locator('.tour-theme').click();await is('light'); // in a window as well
- await inside.locator('.tour-skip').click();await inside.locator('[data-tour="skip-yes"]').click();await expect(page.locator('#tour')).toHaveCount(0);await is('light');
- await expect.poll(async()=>(await savedState(page))?.settings?.theme).toBe('light');await page.reload();await expect(page.locator('.home-heading h1')).toBeVisible();await is('light');
-});
  const deck=(id,name)=>({id,name,folderId:null,color:'none',description:'',studySettings:{gradingMode:'individual',random:false}}),card=(id,deckId,q)=>({id,deckId,type:'text',front:q,back:'답 '+q,frontMedia:[],backMedia:[]});
  const local={schema:2,folders:[],decks:[deck('bd','기다림 덱'),deck('other','다른 덱')],cards:[card('b1','bd','하나'),card('b2','bd','둘'),card('b3','bd','셋'),card('o1','other','기타')],ratings:{},events:[],trash:[],media:{},settings:{layout:'list'}};
  await navTo(page,'settings');await expect(page.locator('#bootDeckPick')).toBeVisible();
@@ -2905,6 +2920,7 @@ test('타이머 첫 화면: 오늘 쉰 시간 is there from the start and goes u
 });
 test('덱 담기: sliding down the boxes or the rows picks every deck passed, back up lets go of them, and a folder line starts it too (2026-12-28)',async({page})=>{
  await open(page);const more=['간','뇌','신장','위','폐'].map((n,i)=>plainDeck('m'+i,n));await seedState(page,{...timerLib,decks:[...timerLib.decks,...more],cards:[...timerLib.cards,...more.map(d=>plainCard('c-'+d.id,d.id,d.name))]});await navTo(page,'timer');await page.locator('[data-action="timer-pick"]').first().click();
+ await page.locator('[data-fold-all]').click(); // every folder is folded at first
  const row=i=>page.locator('.tp-deck').nth(i),mid=async l=>{const b=await l.boundingBox();return [b.x+b.width*.4,b.y+b.height/2]},picked=()=>page.locator('.tp-deck input').evaluateAll(l=>l.map(x=>x.checked?1:0).join('')),n=await page.locator('.tp-deck').count(),want=(a,b)=>Array.from({length:n},(_,i)=>i>=a&&i<=b?1:0).join('');
  await page.mouse.move(...await mid(row(1)));await page.mouse.down();await page.mouse.move(...await mid(row(4)),{steps:6});await expect.poll(picked).toBe(want(1,4));await expect(page.locator('.tp-count')).toHaveText('덱 4개를 담아요');
  await page.mouse.move(...await mid(row(2)),{steps:4});await expect.poll(picked).toBe(want(1,2));await page.mouse.up();expect(await picked()).toBe(want(1,2));
@@ -2912,6 +2928,17 @@ test('덱 담기: sliding down the boxes or the rows picks every deck passed, ba
  const head=page.locator('.tp-folder').first();await page.mouse.move(...await mid(head));await page.mouse.down();await page.mouse.move(...await mid(row(2)),{steps:6});await page.mouse.up();expect(await picked()).toBe(want(0,2));
  const box=row(3).locator('input'),b=await box.boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(...await mid(row(5)),{steps:5});await page.mouse.up();expect(await picked()).toBe(want(0,5));
  await page.locator('#modalOK').click();await expect(page.locator('.timer-row')).toHaveCount(6);
+});
+test('덱 담기: folded folders are rows of the slide as well, and one passed too far keeps the decks that were ticked in it (2026-12-28)',async({page})=>{
+ await open(page);const folder=(id,name)=>({id,name,parentId:null,color:'none'}),deck=(id,name,folderId=null)=>plainDeck(id,name,{folderId}),decks=[deck('a1','가1','A'),deck('a2','가2','A'),deck('b1','나1','B'),deck('b2','나2','B'),deck('c1','다1','C'),deck('z1','라1'),deck('z2','라2')];
+ await seedState(page,{folders:[folder('A','가'),folder('B','나'),folder('C','다')],decks,cards:decks.map(d=>plainCard('k-'+d.id,d.id,d.name))});await navTo(page,'timer');await page.locator('[data-action="timer-pick"]').first().click();
+ const mid=async l=>{const b=await l.boundingBox();return [b.x+b.width*.5,b.y+b.height/2]},f=i=>page.locator('.tp-folder').nth(i),z=n=>page.locator('.tp-deck').filter({hasText:n}),picked=()=>page.locator('.tp-deck input:checked').evaluateAll(l=>l.map(x=>x.dataset.pickDeck).join());
+ await expect(page.locator('.tp-deck:visible')).toHaveCount(2);await page.locator('[data-fold="B"]').click();await z('나2').click();await page.locator('[data-fold="B"]').click();expect(await picked()).toBe('b2');
+ await page.mouse.move(...await mid(f(0)));await page.mouse.down();await page.mouse.move(...await mid(z('라1')),{steps:8});await expect.poll(picked).toBe('a1,a2,b1,b2,c1,z1');
+ await page.mouse.move(...await mid(f(0)),{steps:8});await page.mouse.move((await mid(f(0)))[0]+20,(await mid(f(0)))[1]);await expect.poll(picked).toBe('a1,a2,b2');expect(await page.locator('[data-pick-folder="B"]').evaluate(e=>e.indeterminate)).toBe(true); // back up: 나 is as it was
+ await page.mouse.move(...await mid(f(2)),{steps:8});await page.mouse.up();expect(await picked()).toBe('a1,a2,b1,b2,c1');await expect(page.locator('.tp-count')).toHaveText('덱 5개를 담아요');
+ await f(2).locator('strong').click();expect(await picked()).toBe('a1,a2,b1,b2'); // a plain press is still one folder
+ await page.locator('#modalOK').click();await expect(page.locator('.timer-row')).toHaveCount(4);
 });
 test('타이머: rows are put in order by dragging, 홈 덱 메뉴 puts a deck on and takes it off, and the saved library brings the list back when this device has none',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await open(page);await page.setViewportSize({width:1440,height:900});await seedState(page,{...timerLib,decks:[...timerLib.decks,plainDeck('t4','약리')],cards:[...timerLib.cards,plainCard('d1','t4','마')]});
@@ -2931,7 +2958,6 @@ test('타이머: rows are put in order by dragging, 홈 덱 메뉴 puts a deck o
  expect(errors).toEqual([]);
 });
 test('타이머: the 덱 고르기 window opens with every folder folded each time, finds decks in folded ones, and chooses the one deck of 설정 as well',async({page})=>{
- await page.locator('[data-fold-all]').click(); // every folder is folded at first
  await open(page);const more=['간','뇌','신장','위','폐','혈액'].map((n,i)=>plainDeck('m'+i,n));await seedState(page,{folders:[...timerLib.folders,{id:'f2',name:'심화',parentId:'f1',color:'none'}],decks:[...timerLib.decks,plainDeck('t5','부정맥',{folderId:'f2'}),...more],cards:[...timerLib.cards,plainCard('e1','t5','바'),...more.map(d=>plainCard('c-'+d.id,d.id,d.name))]});
  await navTo(page,'timer');const body=page.locator('#modalBody'),ok=page.locator('#modalOK'),fold=id=>body.locator('[data-fold="'+id+'"]'),deck=id=>body.locator('[data-pick-deck="'+id+'"]'),row=name=>body.locator('.tp-deck').filter({has:page.getByText(name,{exact:true})}),all=body.locator('[data-fold-all]'),find=body.locator('#deckPickFind'),pickBtn=page.locator('[data-action="timer-pick"]').first();
  await pickBtn.click();await expect(all).toHaveText('모두 펴기');await expect(body.locator('.tp-group:not([data-folded])')).toHaveCount(0);await expect(row('심장')).toBeHidden();await all.click();await expect(row('심장')).toBeVisible();await expect(row('부정맥')).toBeVisible();await fold('f1').click();await expect(fold('f1')).toHaveAttribute('aria-expanded','false');await expect(row('심장')).toBeHidden();await expect(row('부정맥')).toBeHidden();await expect(row('미생물')).toBeVisible();
@@ -2940,17 +2966,6 @@ test('타이머: the 덱 고르기 window opens with every folder folded each ti
  await fold('f1').click();await expect(row('부정맥')).toBeVisible();await deck('t1').check();expect(await box.evaluate(e=>e.indeterminate)).toBe(true);
  await expect(all).toHaveText('모두 접기');await all.click();await expect(all).toHaveText('모두 펴기');await expect(body.locator('.tp-group:not([data-folded])')).toHaveCount(0);await expect(row('심장')).toBeHidden();
  await find.fill('부정');await expect(body.locator('.tp-deck:visible')).toHaveCount(1);await expect(row('부정맥')).toBeVisible();await deck('t5').check();await find.fill('');await expect(row('부정맥')).toBeHidden();await expect(body.locator('.tp-count')).toHaveText('덱 2개를 담아요');
-test('덱 담기: folded folders are rows of the slide as well, and one passed too far keeps the decks that were ticked in it (2026-12-28)',async({page})=>{
- await open(page);const folder=(id,name)=>({id,name,parentId:null,color:'none'}),deck=(id,name,folderId=null)=>plainDeck(id,name,{folderId}),decks=[deck('a1','가1','A'),deck('a2','가2','A'),deck('b1','나1','B'),deck('b2','나2','B'),deck('c1','다1','C'),deck('z1','라1'),deck('z2','라2')];
- await seedState(page,{folders:[folder('A','가'),folder('B','나'),folder('C','다')],decks,cards:decks.map(d=>plainCard('k-'+d.id,d.id,d.name))});await navTo(page,'timer');await page.locator('[data-action="timer-pick"]').first().click();
- const mid=async l=>{const b=await l.boundingBox();return [b.x+b.width*.5,b.y+b.height/2]},f=i=>page.locator('.tp-folder').nth(i),z=n=>page.locator('.tp-deck').filter({hasText:n}),picked=()=>page.locator('.tp-deck input:checked').evaluateAll(l=>l.map(x=>x.dataset.pickDeck).join());
- await expect(page.locator('.tp-deck:visible')).toHaveCount(2);await page.locator('[data-fold="B"]').click();await z('나2').click();await page.locator('[data-fold="B"]').click();expect(await picked()).toBe('b2');
- await page.mouse.move(...await mid(f(0)));await page.mouse.down();await page.mouse.move(...await mid(z('라1')),{steps:8});await expect.poll(picked).toBe('a1,a2,b1,b2,c1,z1');
- await page.mouse.move(...await mid(f(0)),{steps:8});await page.mouse.move((await mid(f(0)))[0]+20,(await mid(f(0)))[1]);await expect.poll(picked).toBe('a1,a2,b2');expect(await page.locator('[data-pick-folder="B"]').evaluate(e=>e.indeterminate)).toBe(true); // back up: 나 is as it was
- await page.mouse.move(...await mid(f(2)),{steps:8});await page.mouse.up();expect(await picked()).toBe('a1,a2,b1,b2,c1');await expect(page.locator('.tp-count')).toHaveText('덱 5개를 담아요');
- await f(2).locator('strong').click();expect(await picked()).toBe('a1,a2,b1,b2'); // a plain press is still one folder
- await page.locator('#modalOK').click();await expect(page.locator('.timer-row')).toHaveCount(4);
-});
  await ok.click();await expect(page.locator('.timer-row h3')).toHaveText(['부정맥','심장']);
  await page.reload();await expect(page.locator('#main h1')).toHaveText('홈');await navTo(page,'timer');await pickBtn.click();await fold('f1').click();await expect(row('호흡')).toBeVisible();await page.locator('.modal-close').click();await pickBtn.click();await expect(fold('f1')).toHaveAttribute('aria-expanded','false');await expect(row('호흡')).toBeHidden();await page.locator('.modal-close').click(); // opened once, folded again the next time
  // 설정: the same window, one deck (the 덱 담기 windows opened and closed before it leave nothing behind: 확인 can be pressed)

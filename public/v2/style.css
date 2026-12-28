@@ -4224,3 +4224,52 @@ html[data-theme=dark] #seatBar{box-shadow:inset 0 0 0 1px #ffffff26}#seatBar[dat
 .miss-n{min-width:3ch;font-size:19px;font-weight:800;color:var(--bad);text-align:right;font-variant-numeric:tabular-nums}.miss-n i{margin-left:1px;font-style:normal;font-size:12px;font-weight:700;color:var(--muted)}.miss-n.none{font-weight:600;color:var(--muted)}
 .miss-body{display:grid;gap:8px;padding:2px 8px 14px;font-size:14px;line-height:1.55}.miss-body p{margin:0;white-space:pre-line;overflow-wrap:anywhere}.miss-row[open] .jump-front{display:block}.miss-row[open] .jump-meta{display:none}.miss-body .miss-photo{justify-self:center;max-width:100%;max-height:44dvh;border-radius:10px}.miss-answer b{margin-right:4px;font-size:12px;color:var(--muted)}.miss-exp{font-size:13px;color:var(--muted)}
 .miss-foot{display:flex;gap:8px}.miss-foot>.primary{flex:1;justify-content:center;min-height:46px}
+/* phone rows are for thick fingers (2026-12-28 '폴더 클릭이 안 된다 … 우리의 손가락은 굉장히 뚱뚱하다 … 즐찾 버튼은 숨겨도 되고 학습 버튼에 화살표만'):
+   the whole row opens it; beside the name and the bar stand only ▶ (folders) and 三, each 46px wide over the full height of the row. The rest is in the 三 menu */
+.ph-only{display:none!important}
+@media(max-width:850px){
+ .library-list .ph-only{display:inline-flex!important}
+ .library-list .row-actions .is-missed:not(:disabled){color:var(--bad)}
+ .foldergrid.library-list .foldertile{position:relative;grid-template-columns:minmax(0,1fr) auto 44px;grid-template-areas:"intro buttons side" "progress buttons side";column-gap:0;row-gap:8px;padding:12px 4px calc(14px + var(--tray-room)) 14px!important}
+ .deckgrid.library-list:not(.timer-list) .decktile{position:relative;grid-template-columns:minmax(0,1fr) 44px!important;grid-template-areas:"intro side" "progress side"!important;column-gap:0;row-gap:8px!important;padding:12px 4px calc(14px + var(--tray-room)) calc(14px - var(--stripe,0px))}
+ .library-list .decktile .deck-intro,.library-list .foldertile>.folder-open{min-height:24px!important}
+ .library-list :is(.decktile .deck-title-group>h3,.foldertile .folder-open h3){font-size:16px!important}
+ .foldergrid.library-list .foldertile .folder-open{gap:9px}
+ .foldergrid.library-list .foldertile .folder-art,.foldergrid.library-list .foldertile .folder-open>svg{width:26px!important;height:26px!important}
+ .library-list .sum-decks{display:none}
+ .library-list :is(.decktile,.foldertile)>:is(.compact-progress,.no-cards){margin:0 8px 0 0!important}
+ .library-list :is(.decktile,.foldertile) .compact-progress.compact-progress{height:14px}
+ .deckgrid.library-list .decktile .deck-title-group>.deck-total{right:8px;line-height:24px;font-size:12px!important}
+ .foldergrid.library-list .foldertile>.folder-open::after{content:"";position:absolute;inset:0}
+ .foldergrid.library-list .foldertile>:is(.compact-progress,.no-cards){pointer-events:none}
+ .foldergrid.library-list .foldertile>:is(.folder-buttons,.row-side,.row-actions,input){position:relative;z-index:1}
+ .foldergrid.library-list .foldertile>.row-actions{position:absolute;z-index:2}
+ .library-list .row-side{align-self:stretch;gap:0}
+ .library-list .row-side>.tile-more{width:44px;height:100%;min-height:48px}
+ .library-list .row-side>.tile-more::before{inset:-12px -4px -14px 0}
+ .library-list .row-side>.icon[data-action="star"]{display:none}
+ .library-list .row-side{position:relative}.library-list .row-side>.icon[data-action="star"].star-on{display:inline-grid;position:absolute;top:-7px;right:15px;width:14px;height:14px;min-height:14px;pointer-events:none}.library-list .row-side>.star-on svg{width:13px;height:13px}.library-list .more-open>.row-side>.star-on{display:none!important}
+ .library-list .folder-buttons .folder-missed{display:none!important}
+ .foldergrid.library-list .foldertile .folder-buttons{align-self:stretch}
+ .foldergrid.library-list .foldertile .folder-buttons>.folder-study{width:40px;min-width:40px;height:40px;min-height:40px;padding:0;margin:0 4px!important;border-radius:50%;font-size:15px}
+ .foldergrid.library-list .foldertile .folder-buttons>.folder-study::before{inset:-16px -6px}
+ .library-list .folder-buttons :is(.fs-word,small){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .library-list :is(.decktile,.foldertile).more-open>.row-side{opacity:1;pointer-events:auto;grid-area:1/-2/2/-1}.library-list :is(.decktile,.foldertile):is(.more-open,.swiping)>.row-side{transform:none}.library-list .more-open>.row-side>.tile-more{height:30px;min-height:30px}
+ .library-list :is(.decktile,.foldertile):has(>.row-actions.ph-two){--tray-grow:86px}
+ .library-list .row-actions{left:-8px!important;right:0;padding-right:8px}
+ .library-list .row-actions.ph-3{grid-template-columns:repeat(3,minmax(0,1fr))}.library-list .row-actions.ph-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .library-list .row-actions.ph-5{grid-template-columns:repeat(5,minmax(0,1fr))!important}.library-list .row-actions.ph-6{grid-template-columns:repeat(6,minmax(0,1fr))!important}.library-list .row-actions.ph-7{grid-template-columns:repeat(7,minmax(0,1fr))!important}
+ .library-list .decktile .study-drawer>button,.library-list .decktile .study-go button{min-height:46px;height:46px}
+ /* boxes: the same — the tools behind 三, in a window with their names */
+ .foldergrid:not(.library-list) .foldertile{position:relative}
+ .foldergrid:not(.library-list) .foldertile>.folder-open::after{content:"";position:absolute;inset:0}
+ .foldergrid:not(.library-list) .foldertile>:not(.folder-open){position:relative;z-index:1}.foldergrid:not(.library-list) .foldertile>.tile-more{position:absolute!important;top:6px;right:10px}.foldergrid:not(.library-list) .foldertile>.folder-open{padding-right:44px}
+ .foldergrid:not(.library-list) .foldertile>.tile-more~.icon,.deckgrid:not(.library-list) .deck-intro>.tilehead:has(>.tile-more)>.icon:not(.grip){display:none!important}
+ .foldergrid:not(.library-list) .foldertile>.tile-more,.deckgrid:not(.library-list) .tilehead>.tile-more{display:inline-grid;place-items:center;flex:none;width:44px;height:44px;min-height:44px;margin:0 -6px 0 auto;padding:0;border:0;border-radius:12px;background:transparent;box-shadow:none;color:var(--muted)}
+ .foldergrid:not(.library-list) .foldertile>.tile-more svg,.deckgrid:not(.library-list) .tilehead>.tile-more svg{width:20px;height:20px}
+ .deckgrid:not(.library-list) .decktile{position:relative}.deckgrid:not(.library-list) .tilehead>.tile-more{position:absolute;top:2px;right:10px}.deckgrid:not(.library-list) .deck-intro:has(.tile-more){padding-right:40px;min-height:36px}
+ .tile-pop{max-height:calc(100dvh - 16px);overflow:auto}
+ .tile-pop:has(>:nth-child(8)){display:grid;grid-template-columns:repeat(2,minmax(148px,1fr))}
+ .foldergrid.library-list .foldertile>input[data-select]{position:absolute!important;top:14px;left:14px;margin:0}.foldergrid.library-list .foldertile>input[data-select]~.folder-open{padding-left:32px}
+ .deckgrid.library-list .decktile>.study-drawer{margin-right:10px}
+}
