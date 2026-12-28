@@ -34,6 +34,7 @@ const PICTURES = new Map([
   ...BADGES.map((size, i) => [`ui/kanto/badge_${i + 1}.png`, [size, size]]),
   ...words('card_male card_female').map((k) => [`ui/kanto/${k}.png`, [40, 55]]),
   ...words('head_male head_female fly_icon').map((k) => [`ui/kanto/${k}.png`, [16, 16]]),
+  ...words('ride_male ride_female').map((k) => [`ui/kanto/${k}.png`, [32, 32]]),
   ...words('dungeon_icon dungeon_icon_unvisited').map((k) => [`ui/kanto/${k}.png`, [8, 8]]),
   ...PAGES.map((k) => [`maps/${k}_fly_map.png`, [240, 160]]),
   ...[...SMALL_ITEMS, ...UNUSED_ITEMS].map((k) => [`items/${k}.png`, [24, 24]]),
@@ -66,7 +67,7 @@ function faultOf(raw, [w, h]) {
 }
 
 test('새 그림 88장: 모두 있고, 끝까지 온전한 PNG이며 정한 크기다', () => {
-  expect(PICTURES.size).toBe(88);
+  expect(PICTURES.size).toBe(90);
   const wrong = [];
   for (const [rel, size] of PICTURES) {
     const file = new URL(`assets/${rel}`, ROOT);
