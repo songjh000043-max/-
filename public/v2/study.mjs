@@ -5,6 +5,7 @@ import {timerTag,timerResult,timerPace} from './timer.mjs';
 import {limitOf,limitTag,watchLimit,renew,rested} from './limit.mjs';
 import {applySilhouettes} from './silhouette.mjs';
 import {clone as copyData,studyCard,choiceCountOf,photoMasks,cardById} from './model.mjs';
+import {linkedAnswer} from './pair.mjs';
 import {grade,choiceOrder,id,answerIndices,answerText,answerNumbers,validAnswers,linkedEditPlan,applyLinkedEdits,optionNotesFor,resetDeck,sameAnswer} from './model.mjs';
 import {validateCard,readImage,readMedia} from './editor.mjs';
 import {photoSize} from './masks.mjs';
@@ -656,7 +657,7 @@ async function quickEdit(ctx,s,c){
  const plan=linkedEditPlan(ctx.state,[{before:c,after:updated}],c.deckId,{includeShared:!!ctx.sharedDrive?.isAdmin}),targets=await ctx.chooseLinkedDecks(plan,c.deckId);if(targets===null||ctx.session!==s||ctx.route!=='study')return;
  const changed=['type','front','back','options','correctIndex','correctIndices','correctNumbers','accepted'].some(k=>JSON.stringify(c[k])!==JSON.stringify(updated[k]));
  if(changed){const attempt=s.attemptId;Object.assign(s,{submitted:false,answer:'',blanks:[],selected:-1,selectedIndices:[],opened:[],rating:'',ratingTrigger:'',attemptId:attempt,choices:updated.type==='mcq'?choiceOrder(updated,effectivePrefs(ctx).shuffleChoices):[]});capture(s)}
- await ctx.mutate(state=>{const i=state.cards.findIndex(x=>x.id===c.id);if(i<0||JSON.stringify(state.cards[i])!==JSON.stringify(c)||JSON.stringify(linkedEditPlan(state,[{before:c,after:updated}],c.deckId,{includeShared:!!ctx.sharedDrive?.isAdmin}))!==JSON.stringify(plan))throw Error('그사이 카드가 바뀌었어요. 다시 고쳐 주세요.');for(const [k,data] of Object.entries(fresh))putMedia(state,k,data);state.cards[i]={...updated,star:state.cards[i].star};const affected=applyLinkedEdits(state,plan,targets,validateCard);for(const id of affected)delete s.attempts[id];if(s.deckId){state.settings.sessions??={};state.settings.sessions[s.deckId]=copySession(s)}},{render:false});
+ await ctx.mutate(state=>{const i=state.cards.findIndex(x=>x.id===c.id);if(i<0||JSON.stringify(state.cards[i])!==JSON.stringify(c)||JSON.stringify(linkedEditPlan(state,[{before:c,after:updated}],c.deckId,{includeShared:!!ctx.sharedDrive?.isAdmin}))!==JSON.stringify(plan))throw Error('그사이 카드가 바뀌었어요. 다시 고쳐 주세요.');for(const [k,data] of Object.entries(fresh))putMedia(state,k,data);state.cards[i]={...updated,star:state.cards[i].star};const affected=applyLinkedEdits(state,plan,targets,validateCard);for(const id of affected)delete s.attempts[id];if(s.deckId){state.settings.sessions??={};state.settings.sessions[s.deckId]=copySession(s)}},{render:false,linked:linkedAnswer(plan,targets)});
  // the choices belong to the card as it is being studied (객관식으로 builds them for a 주관식 card): made from the stored card they came out empty
  if(changed&&ctx.session===s){const v=current(ctx);s.choices=v?.type==='mcq'?choiceOrder(v,effectivePrefs(ctx).shuffleChoices):[];capture(s)}
  ctx.toast('카드를 고쳤어요.')
@@ -1186,7 +1187,7 @@ export async function studyAction(ctx,d,b,e){
    await settleSaves().catch(()=>{});const pos=s.i,cid=c.id;let entry=null;
    // Copies of this card in other decks (or its original): ask, like edits do, whether to delete them too.
    const delPlan=linkedDeletePlan(ctx.state,[cid],c.deckId,[],{includeShared:!!ctx.sharedDrive?.isAdmin}),delDecks=delPlan.length?await ctx.chooseLinkedDecks(delPlan,c.deckId,deckFor(ctx)?.name,{mode:'delete'}):[];if(delDecks===null||ctx.session!==s||current(ctx)?.id!==cid)return true;
-   await ctx.mutate(state=>{entry=trashItems(state,[{kind:'card',id:cid},...linkedDeleteIds(state,delPlan,delDecks).map(id=>({kind:'card',id}))])},{render:false});
+   await ctx.mutate(state=>{entry=trashItems(state,[{kind:'card',id:cid},...linkedDeleteIds(state,delPlan,delDecks).map(id=>({kind:'card',id}))])},{render:false,linked:linkedAnswer([],[],delPlan,delDecks)});
    if(s.ids[s.i]===cid)capture(s);const exam=!!batchOf(ctx.state,c)&&!s.batchGraded,had={result:s.results[cid],attempt:s.attempts[cid]};
    s.ids.splice(pos,1);delete s.results[cid];delete s.attempts[cid];s.visited.delete(cid);if(exam&&s.ids.length&&s.i>=s.ids.length)s.i=s.ids.length-1; /* deleting the last question is not handing the exam in */prepare(ctx);
    ctx.toast('카드를 휴지통으로 옮겼어요.',async()=>{
