@@ -4210,9 +4210,9 @@ html[data-theme=dark] #seatBar{box-shadow:inset 0 0 0 1px #ffffff26}#seatBar[dat
 .seat-pick button{display:grid;gap:3px;justify-items:center;padding:16px 8px;border-radius:16px;min-height:72px}
 .seat-pick b{font-size:17px}.seat-pick span{font-size:13px;color:var(--muted)}.seat-pick button.chosen{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}#seatAsk h2:focus{outline:none}.seat-pick button:disabled:not(.chosen){opacity:.45}
 /* 목록 줄: only the rows on the screen are worked out in the frame of the press, the others when they come near (app.mjs giveRowHeights keeps every row its own height). Box layout has subgrid rows, which cannot be cut off like this. */
-.library-list>:is(.decktile,.foldertile):not(.more-open,.study-open,.swiping,.tray-closing,.hold-press,.hold-lift,.drag-ghost){content-visibility:auto;contain-intrinsic-size:auto 64px;overflow-clip-margin:8px}
+.library-list>:is(.decktile,.foldertile):not(.more-open,.study-open,.swiping,.tray-closing,.row-held,.hold-press,.hold-lift,.drag-ghost){content-visibility:auto;contain-intrinsic-size:auto 64px;overflow-clip-margin:8px}
 /* Each such row is painted by itself, set to whole pixels: with a row 67.5px high (phones) the next row's plain white lay over the line between them (2026-12-28). The panel behind has the same colour, so a row at rest needs none of its own. */
-.library-list.library-list>:is(.decktile,.foldertile):where(:not(.more-open,.study-open,.swiping,.tray-closing,.hold-press,.hold-lift,.drag-ghost)):where(:not(:has(:checked))){background-color:transparent}
+.library-list.library-list>:is(.decktile,.foldertile):where(:not(.more-open,.study-open,.swiping,.tray-closing,.row-held,.hold-press,.hold-lift,.drag-ghost)):where(:not(:has(:checked))){background-color:transparent}
 /* 오답 통계 (misses.mjs): every card of a deck and how many times it was missed */
 .miss-window{display:grid;gap:12px;min-width:0}
 .miss-sum{margin:0;font-size:14px;color:var(--muted)}.miss-sum b{font-weight:800;color:var(--ink)}

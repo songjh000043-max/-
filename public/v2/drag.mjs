@@ -38,6 +38,9 @@ export function bindDrag(ctx,main,nav){
  // Touch: a quick sideways swipe opens/closes the tray, a vertical move scrolls; hold still for a moment and the tile lifts — then
  // move to drag it, or let go to start selecting with it picked.
  const LIFT=480,LIFT_TOUCH=560,FREE='button:not(.folder-open),a,input,select,textarea,label,[contenteditable="true"],[contenteditable="plaintext-only"],.row-actions,.deck-desc-pop';
+ // The row under the finger stays worked out as a whole until another one is pressed (style.css 목록 줄, content-visibility): Safari finds nothing inside a row in the moment it goes back to
+ // being skippable, so the click of the very press that opened it fell on the bare row and a folder did not open (2026-12-28, found by the Safari checks; user '모바일에서 폴더클릭이 안된다').
+ let held=null;main.addEventListener('pointerdown',e=>{const t=e.target.closest?.('.library-list>:is(.decktile,.foldertile)')||null;if(t===held)return;held?.classList.remove('row-held');held=t;t?.classList.add('row-held')},true);
  let eatUntil=0;document.addEventListener('click',e=>{if(performance.now()<eatUntil){eatUntil=0;e.preventDefault();e.stopPropagation()}},true);document.addEventListener('pointerdown',()=>{eatUntil=0},true); // only the click of the same press is eaten
  const rowKey=t=>t.dataset.rowKey||t.dataset.itemId; // 최근 학습's row has its own key: the list's row with the same id is another row
  const rowOf=t=>t?.closest?.('.library-list .decktile[data-item-id],.library-list .foldertile[data-item-id]');
