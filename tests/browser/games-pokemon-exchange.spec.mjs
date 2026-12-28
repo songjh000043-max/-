@@ -1,9 +1,9 @@
-/** 포인트 교환소: 오늘의 포켓몬(30 P), 이로치 부스트(100 P), 오늘의 물건. 머리줄의 포인트를 누르면 열린다. */
+/** 포인트 상점: 오늘의 도구, 오늘의 포켓몬(30 P), 이로치 부스트(100 P), 새로고침(10 P). 메뉴 줄의 마지막 단추. */
 import { test, expect } from '@playwright/test';
 import { isDeepStrictEqual } from 'node:util';
 import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { dayNumber, setClockHour } from '../../public/v2/games/pokemon/engine/clock.mjs';
-import { boostLeft, goodsEver, goodsToday, monsToday, startBoost, takeGoods, takeMon } from '../../public/v2/games/pokemon/engine/exchange.mjs';
+import { boostLeft, canRefresh, goodsEver, goodsToday, monsToday, refreshShelf, startBoost, takeGoods, takeMon } from '../../public/v2/games/pokemon/engine/exchange.mjs';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 import { payThenDo } from '../../public/v2/games/pokemon/engine/points.mjs';
 import { createMon, isHiddenAbility } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -146,7 +146,7 @@ test('오늘의 포켓몬: 1년 내내 여섯 마리, 자정까지 같고, 모�
   expect(bad).toEqual([]);
 });
 
-test('오늘의 포켓몬: 누구를 불러도 3V 확정에 숨겨진 특성, 레벨과 풍경은 사는 곳 것', () => {
+test('오늘의 포켓몬: 누구를 불러도 개체값 셋이 최대에 숨겨진 특성, 레벨과 풍경은 사는 곳 것', () => {
   for (const db of REGIONS) {
     const counts = {};
     const rs = stand(db, db.region.startStageId, { bag: { ...RODS } });
@@ -162,7 +162,7 @@ test('오늘의 포켓몬: 누구를 불러도 3V 확정에 숨겨진 특성, �
   }
 });
 
-test('오늘의 포켓몬: 하루에 세 번까지, 오늘의 물건과 함께 세고, 날이 바뀌면 새로, 시계를 돌려도 그대로다', () => {
+test('오늘의 포켓몬: 하루에 세 번까지, 오늘의 도구와 함께 세고, 날이 바뀌면 새로, 시계를 돌려도 그대로다', () => {
   const rs = stand(sinnoh, 'ch01_route_202');
   const [first] = monsToday(sinnoh, rs, sinnoh.world, NOON);
   const [goods] = goodsToday(sinnoh, rs, NOON);
@@ -187,9 +187,61 @@ test('오늘의 포켓몬: 도로·마을·야생이 없는 길 어디서나 부
   expect(why('ch01_route_202', { completedStages: ['ch01_rowan_intro'], stageProgress: { dialogueIdx: 0, trainerIdx: 0 } })).toContain('이야기');
 });
 
-/* ------------------------------------------------------------------ 오늘의 물건 */
+/* ------------------------------------------------------------------ 새로고침 */
 
-test('오늘의 물건: 1년 내내 여섯 개, 겹치지 않고, 묶음·값·개수가 정한 대로다', () => {
+test('새로고침: 모두 한 바퀴 돌 때까지 겹치지 않는 새 여섯이 오고, 다른 진열은 그대로이며, 날이 바뀌면 처음으로', () => {
+  for (const db of REGIONS) {
+    const rs = stand(db, db.region.startStageId, { bag: { ...RODS } });
+    const mons = (now = NOON) => monsToday(db, rs, db.world, now);
+    const goods = (now = NOON) => goodsToday(db, rs, now);
+    const [firstMons, firstGoods] = [mons(), goods()];
+    takeMon(db, rs, firstMons[0].key, db.world, NOON);
+    takeGoods(db, rs, firstGoods[0].slug, 1, NOON);
+    const folk = wildFolk(db, [...db.story.stages, ...db.world.towns], rs).length;
+    const seen = new Set(firstMons.map((r) => r.key));
+    for (let n = 1; n < Math.floor(folk / 6); n += 1) {
+      expect(refreshShelf(db, rs, 'mons', db.world, NOON).ok).toBe(true);
+      expect(mons().every((r) => r.left === 3 && !seen.has(r.key)), `${db.region.id} ${n}`).toBe(true);
+      for (const r of mons()) seen.add(r.key);
+    }
+    // The other shelf keeps what is on it and what was taken from it.
+    expect(goods()[0]).toEqual({ ...firstGoods[0], left: firstGoods[0].max - 1 });
+    const kept = mons();
+    expect(refreshShelf(db, rs, 'goods', db.world, NOON).ok).toBe(true);
+    expect(goods().map((r) => r.groupKo)).toEqual(firstGoods.map((r) => r.groupKo));
+    expect(goods().every((r) => r.left === r.max)).toBe(true);
+    for (const i of [2, 3, 4, 5]) expect(goods()[i].slug, `${db.region.id} ${i}`).not.toBe(firstGoods[i].slug);
+    expect(mons()).toEqual(kept);
+    // What is bought now counts on this shelf, also after a reload.
+    takeGoods(db, rs, goods()[2].slug, 1, NOON);
+    const back = normalizeRegionState(JSON.parse(JSON.stringify(rs)), db.region.id);
+    expect(goodsToday(db, back, NOON)[2].left).toBe(0);
+    // The next day is the one everybody has, whatever was paid for the day before.
+    expect(mons(NOON + DAY)).toEqual(monsToday(db, { ...rs, pointShop: undefined }, db.world, NOON + DAY));
+    expect(goods(NOON + DAY)).toEqual(goodsToday(db, { ...rs, pointShop: undefined }, NOON + DAY));
+  }
+});
+
+test('새로고침: 처음 길처럼 바뀔 것이 없으면 받지 않고, 다 부른 뒤에는 다시 채운다', async () => {
+  const first = sinnoh.story.stages.find((s) => s.type === 'route' && wildPool(s).length);
+  const rs = stand(sinnoh, first.id, { completedStages: [], visitedFlyIds: [], championCleared: false, hms: [], bag: {} });
+  expect(monsToday(sinnoh, rs, sinnoh.world, NOON).length).toBeLessThanOrEqual(6);
+  expect(canRefresh(sinnoh, rs, 'mons', sinnoh.world, NOON)).toBe(false);
+  const paidFor = [];
+  const deed = { cost: sinnoh.rules.pointCosts.refresh, reasonKo: '포켓몬 상점 새로고침', whatKo: '새로고침하려면', run: (r) => refreshShelf(sinnoh, r, 'mons', sinnoh.world, NOON) };
+  const api = { points: { spend: async (n) => { paidFor.push(n); return true; } } };
+  expect((await payThenDo(rs, api, deed)).ok).toBe(false);
+  expect([paidFor, rs.pointShop]).toEqual([[], undefined]);
+  const [{ key }] = monsToday(sinnoh, rs, sinnoh.world, NOON);
+  takeMon(sinnoh, rs, key, sinnoh.world, NOON);
+  expect((await payThenDo(rs, api, deed)).ok).toBe(true);
+  expect(paidFor).toEqual([10]);
+  expect(monsToday(sinnoh, rs, sinnoh.world, NOON).find((r) => r.key === key).left).toBe(3);
+});
+
+/* ------------------------------------------------------------------ 오늘의 도구 */
+
+test('오늘의 도구: 1년 내내 여섯 개, 겹치지 않고, 묶음·값·개수가 정한 대로다', () => {
   const bad = []; // one look at all of them: a thousand days, six things each
   for (const db of REGIONS) {
     const useful = new Set(dexOrderOf(db).flatMap((k) => species[k]?.evolutions || []).flatMap((e) => [e.item, e.heldItem]));
@@ -221,7 +273,7 @@ test('오늘의 물건: 1년 내내 여섯 개, 겹치지 않고, 묶음·값·�
   expect(new Set(REGIONS.map(week)).size).toBe(REGIONS.length);
 });
 
-test('오늘의 물건: 하루 개수와 가방 999개를 지키고, 날이 바뀌면 새로, 시계를 돌려도 다시 살 수 없다', () => {
+test('오늘의 도구: 하루 개수와 가방 999개를 지키고, 날이 바뀌면 새로, 시계를 돌려도 다시 살 수 없다', () => {
   const rs = { bag: {}, championCleared: true };
   const [first] = goodsToday(sinnoh, rs, NOON);
   expect(takeGoods(sinnoh, rs, first.slug, first.max + 1, NOON).ok).toBe(false);
@@ -246,12 +298,12 @@ test('오늘의 물건: 하루 개수와 가방 999개를 지키고, 날이 바�
   expect(normalizeRegionState(JSON.parse(JSON.stringify({ ...createEmptyRegionState('sinnoh'), pointShop: rs.pointShop })), 'sinnoh').pointShop).toEqual(rs.pointShop);
 });
 
-test('도구 도감: 나오는 물건마다 포인트 교환소가 구하는 곳의 마지막 줄에 있다', () => {
+test('도구 도감: 나오는 도구마다 포인트 상점이 구하는 곳의 마지막 줄에 있다', () => {
   for (const db of REGIONS) {
-    expect(db.rules.pointCosts).toMatchObject({ lure: 30, shinyBoost: 100 });
+    expect(db.rules.pointCosts).toMatchObject({ lure: 30, shinyBoost: 100, refresh: 10 });
     const ever = goodsEver(db);
     expect(new Set(ever.map(([s]) => s)).size).toBe(ever.length);
-    for (const [slug, cost, champion] of ever) expect(itemSources(db, slug).at(-1), slug).toBe(`포인트 교환소에 가끔 나와요 · ${champion ? '챔피언이 된 뒤부터 · ' : ''}${cost} P`);
+    for (const [slug, cost, champion] of ever) expect(itemSources(db, slug).at(-1), slug).toBe(`포인트 상점에 가끔 나와요 · ${champion ? '챔피언이 된 뒤부터 · ' : ''}${cost} P`);
   }
 });
 
@@ -305,12 +357,13 @@ const region = (page) => page.evaluate(() => { const s = window.__pkDebug.getSta
 const paid = (page) => page.evaluate(() => window.__paid);
 const tapTwice = (locator) => locator.evaluate((n) => { n.click(); n.click(); });
 const pill = (page) => page.locator('.pk-points-pill');
+const openShop = (page) => page.locator('.pk-quick-btn[data-menu="points"]').click();
 const win = (page) => page.locator('[data-pk-modal="exchange"]');
 const asked = (page) => page.locator('[data-pk-modal="exchange-ask"]');
 const tab = (page, id) => win(page).locator(`[data-pk-exchange-tab="${id}"]`);
 const say = (page) => win(page).locator('.pk-notice');
 
-test('화면: 포인트를 누르면 세 탭이 열리고, 본 탭을 기억하며, 카드 학습은 창 안의 단추로 간다', async ({ page }) => {
+test('화면: 메뉴 줄의 포인트 상점을 누르면 세 탭이 열리고, 본 탭을 기억하며, 카드 학습은 창 안의 단추로 간다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, stand(sinnoh, ROAD, { ...player, pokedexSeen: [] }), 1234);
   await page.evaluate(() => {
@@ -318,19 +371,25 @@ test('화면: 포인트를 누르면 세 탭이 열리고, 본 탭을 기억하�
     home.dataset.nav = 'home';
     document.body.append(home);
   });
-  await pill(page).click();
-  await expect(win(page).locator('.pk-modal-title')).toHaveText('포인트 교환소');
-  await expect(win(page).locator('[role="tab"]')).toHaveText(['오늘의 포켓몬', '이로치 부스트', '오늘의 물건']);
-  await expect(win(page).locator('[data-pk-exchange="points"]')).toHaveText('1,234 P');
-  await expect(win(page).locator('[data-pk-call]')).toHaveCount(6);
-  await expect(win(page).locator('.pk-fx-iv')).toHaveText(Array(6).fill('3V'));
-  await expect(win(page).locator('.pk-ptp-say')).toContainText('모두 3V 확정');
-  await tab(page, 'goods').click();
+  await openShop(page);
+  await expect(win(page).locator('.pk-modal-title')).toHaveText('포인트 상점');
+  // The number in the header is only a number.
+  expect(await pill(page).evaluate((n) => [n.tagName, getComputedStyle(n).cursor])).toEqual(['SPAN', 'auto']);
+  await expect(win(page).locator('[role="tab"]')).toHaveText(['오늘의 도구', '오늘의 포켓몬', '이로치 부스트']);
   await expect(win(page).locator('[data-pk-goods]')).toHaveCount(6);
+  await expect(win(page).locator('[data-pk-exchange="points"]')).toHaveText('1,234 P');
+  await tab(page, 'mons').click();
+  await expect(win(page).locator('[data-pk-call]')).toHaveCount(6);
+  await expect(win(page).locator('.pk-ptp-say')).toContainText('랜덤으로 3개는 개체값(타고난 능력치)이 최대치예요');
+  // Each card says what is special about that one.
+  for (const card of await win(page).locator('[data-pk-call]').all()) {
+    const { hiddenAbility, abilities } = species[await card.getAttribute('data-pk-call')];
+    await expect(card.locator('.pk-fx-mon-gifts > span')).toHaveText([hiddenAbility ? `숨겨진 특성 ${shared.abilities[hiddenAbility].nameKo}` : `특성 ${abilities.map((a) => shared.abilities[a].nameKo).join(' 또는 ')}`, '개체값 3개 최대']);
+  }
   await win(page).locator('[data-pk-close]').click();
   await expect(win(page)).toHaveCount(0);
-  await pill(page).click();
-  await expect(tab(page, 'goods')).toHaveAttribute('aria-selected', 'true');
+  await openShop(page);
+  await expect(tab(page, 'mons')).toHaveAttribute('aria-selected', 'true');
   // A card learned beside the game shows at once.
   await page.evaluate(() => { window.__left += 2; for (const cb of window.__heard) cb(window.__left); });
   await expect(win(page).locator('[data-pk-exchange="points"]')).toHaveText('1,236 P');
@@ -339,10 +398,10 @@ test('화면: 포인트를 누르면 세 탭이 열리고, 본 탭을 기억하�
   expect(await page.evaluate(() => window.__home)).toBe(true);
 });
 
-test('화면: 오늘의 물건을 바꾸면 포인트·가방·머리줄이 바뀌고, 30 P부터는 한 번 더 묻는다', async ({ page }) => {
+test('화면: 오늘의 도구를 바꾸면 포인트·가방·머리줄이 바뀌고, 30 P부터는 한 번 더 묻는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, stand(sinnoh, ROAD, player), 1000);
-  await pill(page).click();
+  await openShop(page);
   await tab(page, 'goods').click();
   // The clock of the page decides what is on the shelf.
   const rows = await page.evaluate(async () => (await import('/v2/games/pokemon/engine/exchange.mjs')).goodsToday(window.__pkDebug.getDb(), { championCleared: true }));
@@ -375,7 +434,7 @@ test('화면: 이로치 부스트를 켜면 머리줄에 남은 만남이 보이
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, stand(sinnoh, ROAD, player), 120);
   await expect(page.locator('.pk-boost-pill')).toBeHidden();
-  await pill(page).click();
+  await openShop(page);
   await tab(page, 'boost').click();
   await win(page).locator('[data-pk-exchange="boost"]').click();
   await asked(page).locator('[data-pk-exchange-ask="no"]').click();
@@ -393,14 +452,15 @@ test('화면: 이로치 부스트를 켜면 머리줄에 남은 만남이 보이
 test('화면: 오늘의 포켓몬은 30 P로 바로 배틀이 되고, 다시 열어도 그 포켓몬이 서 있다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, stand(sinnoh, ROAD, { ...player, pokedexSeen: [], repelRemaining: 3, repelActiveType: 'max-repel', shinyBoost: { left: 1 } }), 40);
-  await pill(page).click();
+  await openShop(page);
+  await tab(page, 'mons').click();
   const card = win(page).locator('[data-pk-call]').first();
   const key = await card.getAttribute('data-pk-call');
   await card.click();
   const perks = asked(page).locator('[data-pk-call-perks]');
-  await expect(perks).toContainText('3V 확정');
-  await expect(perks).toContainText('개체값 3개가 31');
-  if (species[key].hiddenAbility) await expect(perks).toContainText(`숨겨진 특성 ${shared.abilities[species[key].hiddenAbility].nameKo}`);
+  await expect(perks).toContainText('랜덤으로 3개는 개체값');
+  const hidden = shared.abilities[species[key].hiddenAbility];
+  if (hidden) await expect(perks).toContainText(`숨겨진 특성 ${hidden.nameKo}: ${hidden.descKo}`);
   await tapTwice(asked(page).locator('[data-pk-exchange-ask="yes"]'));
   await expect(page.locator('.pk-cmd-fight')).toBeEnabled({ timeout: 20000 });
   await expect(page.locator('.pk-modal')).toHaveCount(0);
@@ -411,7 +471,7 @@ test('화면: 오늘의 포켓몬은 30 P로 바로 배틀이 되고, 다시 열
   expect([mon.key, mon.shiny, activeBattle.lure, activeBattle.special.kind, pointShop.bought]).toEqual([key, true, true, 'wild', { [`mon:${key}`]: 1 }]);
   expect(Object.values(mon.ivs).filter((v) => v === 31).length).toBeGreaterThanOrEqual(3);
   // In a battle nobody can be called, but everybody is still to be seen.
-  await pill(page).click();
+  await openShop(page);
   await expect(win(page).locator('[data-pk-exchange-why]')).toContainText('배틀이 끝난 뒤');
   await expect(win(page).locator('[data-pk-call]:disabled')).toHaveCount(6);
   await expect(win(page).locator(`[data-pk-call="${key}"] [data-pk-call-left]`)).toHaveText('남은 수 2');
@@ -419,10 +479,39 @@ test('화면: 오늘의 포켓몬은 30 P로 바로 배틀이 되고, 다시 열
   await expect(win(page).locator('[data-pk-goods]')).toHaveCount(6);
 });
 
+test('화면: 새로고침은 10 P로 그 자리에서 새로 진열하고, 두 번 눌러도 한 번만 낸다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, stand(sinnoh, ROAD, { ...player, pokedexSeen: [] }), 25);
+  await openShop(page);
+  const keys = (attr) => win(page).locator(`[${attr}]`).evaluateAll((all, a) => all.map((n) => n.getAttribute(a)), attr);
+  const again = (id) => win(page).locator(`[data-pk-refresh="${id}"]`);
+  const goods = await keys('data-pk-goods');
+  await expect(again('goods')).toHaveText('새로고침 · 10 P');
+  await again('goods').dblclick();
+  await expect(say(page)).toContainText('새 도구들이 들어왔어요');
+  await expect(pill(page)).toHaveText('15 P');
+  expect(await keys('data-pk-goods')).not.toEqual(goods);
+  await tab(page, 'mons').click();
+  const mons = await keys('data-pk-call');
+  await page.waitForTimeout(450);
+  await again('mons').click();
+  await expect(say(page)).toContainText('새 포켓몬들이 왔어요');
+  expect((await keys('data-pk-call')).filter((k) => mons.includes(k))).toEqual([]);
+  expect(await paid(page)).toEqual([[10, '포켓몬 상점 새로고침'], [10, '포켓몬 상점 새로고침']]);
+  // Too few points: nothing changes.
+  const now = await keys('data-pk-call');
+  await page.waitForTimeout(450);
+  await again('mons').click();
+  await expect(say(page)).toContainText('새로고침하려면 학습 포인트 10 P가 있어야 해요');
+  expect(await keys('data-pk-call')).toEqual(now);
+  expect((await region(page)).pointShop).toMatchObject({ bought: {}, turns: { goods: 1, mons: 1 } });
+});
+
 test('화면: 포인트가 모자라면 까닭을 말하고 아무것도 바뀌지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, stand(sinnoh, ROAD, { ...player, pokedexSeen: [] }), 2);
-  await pill(page).click();
+  await openShop(page);
+  await tab(page, 'mons').click();
   await win(page).locator('[data-pk-call]').first().click();
   await asked(page).locator('[data-pk-exchange-ask="yes"]').click();
   await expect(say(page)).toContainText('오늘의 포켓몬을 만나려면 학습 포인트 30 P가 있어야 해요');
@@ -440,7 +529,7 @@ test('화면: 포인트가 모자라면 까닭을 말하고 아무것도 바뀌�
 test('화면: 개발자 모드에서는 한 점도 나가지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, stand(sinnoh, ROAD, { ...player, pokedexSeen: [] }), 3, true);
-  await pill(page).click();
+  await openShop(page);
   await tab(page, 'boost').click();
   await expect(win(page).locator('[data-pk-exchange="boost"]')).toHaveText('부스트를 켠다');
   await win(page).locator('[data-pk-exchange="boost"]').click();
@@ -453,7 +542,8 @@ test('화면: 성도에서도 같은 창으로 부르고 바꾼다', async ({ pa
   await page.setViewportSize({ width: 390, height: 844 });
   const g = await openJohto(page, { key: 'dc-game:pokemon:exchange-johto' });
   await g.at('jh01_route_29', { pokedexSeen: EVERYBODY });
-  await pill(page).click();
+  await openShop(page);
+  await tab(page, 'mons').click();
   await expect(win(page).locator('[data-pk-call]').first()).toBeVisible();
   await tab(page, 'goods').click();
   await expect(win(page).locator('[data-pk-goods]')).toHaveCount(6);
@@ -485,7 +575,7 @@ for (const [width, height] of [[320, 640], [375, 812], [1280, 800]]) {
     await expect(page.locator('.pk-boost-pill')).toHaveText('이로치 5');
     expect(await page.locator('.pk-header').evaluate((n) => n.scrollWidth - n.clientWidth)).toBeLessThanOrEqual(0);
     await shot('head');
-    await pill(page).click();
+    await openShop(page);
     for (const id of ['mons', 'boost', 'goods']) {
       await tab(page, id).click();
       expect(await faults(win(page)), id).toEqual([]);

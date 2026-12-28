@@ -169,7 +169,7 @@ test('병뚜껑: 챔피언이 된 뒤 장막 백화점에서 팔고, 어느 레�
   for (const buy of [buyItem, buyFacilityItem]) expect(buy(db, rich, 'bottle-cap')).toEqual({ ok: false, reason: '챔피언이 되면 살 수 있어요.' });
   rich.championCleared = true;
   expect([buyFacilityItem(db, rich, 'gold-bottle-cap').ok, buyFacilityItem(db, rich, 'bottle-cap').ok, rich.money]).toEqual([true, true, 20000]);
-  for (const slug of ['bottle-cap', 'gold-bottle-cap']) expect(itemSources(db, slug)).toEqual([`장막 백화점 4F · 챔피언이 된 뒤부터 · ${db.items[slug].buyPrice.toLocaleString('ko-KR')}원`, expect.stringMatching(/^포인트 교환소에 가끔 나와요/)]);
+  for (const slug of ['bottle-cap', 'gold-bottle-cap']) expect(itemSources(db, slug)).toEqual([`장막 백화점 4F · 챔피언이 된 뒤부터 · ${db.items[slug].buyPrice.toLocaleString('ko-KR')}원`, expect.stringMatching(/^포인트 상점에 가끔 나와요/)]);
 
   const born = { hp: 3, atk: 10, def: 31, spa: 0, spd: 5, spe: 7 };
   const small = createMon(db, '387', 5, { ivs: born, nature: 'adamant' });

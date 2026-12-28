@@ -28,6 +28,7 @@ const QUICK_MENUS = [
   { id: 'pokedex', label: '도감' },
   { id: 'cards', label: '트레이너 카드', short: '카드' },
   { id: 'regions', label: '지방' },
+  { id: 'points', label: '포인트 상점', short: '포인트' },
 ];
 
 const WEATHER_LABELS = {
@@ -302,12 +303,8 @@ export function createStageUI(host, callbacks = {}) {
     locationEl.replaceChildren(el('span', {}, at > 3 ? [el('span', { class: 'pk-location-town' }, [text.slice(0, at)]), text.slice(at)] : [text]));
   };
 
-  const pointsBtn = el('button', {
-    type: 'button',
-    class: 'pk-stat-pill pk-points-pill',
-    title: '포인트 교환소 열기',
-    onClick: () => onOpenMenu('points'),
-  }, ['0 P']);
+  /** Only a number: the shop is the last button of the menu line. */
+  const pointsEl = el('span', { class: 'pk-stat-pill pk-points-pill', title: '가진 학습 포인트' }, ['0 P']);
   const moneyEl = el('span', { class: 'pk-stat-pill pk-money-pill' }, ['0원']);
   const badgeEl = el('span', { class: 'pk-stat-pill pk-badge-pill', hidden: true }, ['']);
   const repelEl = el('span', { class: 'pk-stat-pill pk-repel-pill', hidden: true });
@@ -356,7 +353,7 @@ export function createStageUI(host, callbacks = {}) {
   const headerToggles = speedSwitch || guideSwitch || devCtl
     ? el('div', { class: 'pk-header-toggles' }, [speedSwitch, guideSwitch, devCtl])
     : null;
-  const headerRight = el('div', { class: 'pk-header-right' }, [unsavedBtn, repelEl, boostEl, badgeEl, moneyEl, pointsBtn, headerToggles]);
+  const headerRight = el('div', { class: 'pk-header-right' }, [unsavedBtn, repelEl, boostEl, badgeEl, moneyEl, pointsEl, headerToggles]);
   let headerDevMode = false;
 
   const headerBar = el('div', { class: `pk-header${devCtl ? ' has-dev' : ''}` }, [headerLeft, headerRight]);
@@ -371,11 +368,11 @@ export function createStageUI(host, callbacks = {}) {
         type: 'button',
         class: 'pk-quick-btn',
         dataset: { menu: m.id },
-        // A narrow game window hides the long part ('트레이너 ') so all seven buttons fit one row.
+        // A narrow game window hides the long part ('트레이너 ', ' 상점') so all the buttons fit one row.
         'aria-label': m.short ? m.label : null,
         onClick: () => onOpenMenu(m.id),
       }, m.short
-        ? [el('span', {}, [el('span', { class: 'pk-quick-long' }, [m.label.slice(0, -m.short.length)]), m.short])]
+        ? [el('span', {}, m.label.split(m.short).flatMap((part, i) => [i ? m.short : null, part && el('span', { class: 'pk-quick-long' }, [part])]).filter(Boolean))]
         : [m.label]);
       quickButtons.set(m.id, btn);
       return btn;
@@ -1830,11 +1827,11 @@ export function createStageUI(host, callbacks = {}) {
   let shownPoints = 0;
   /** Points were spent: their number blinks twice, in whole steps. */
   function blinkPoints() {
-    if (isFastAnim() || !pointsBtn.animate) return;
-    const { backgroundColor, color } = getComputedStyle(pointsBtn);
+    if (isFastAnim() || !pointsEl.animate) return;
+    const { backgroundColor, color } = getComputedStyle(pointsEl);
     const on = { backgroundColor: '#f8d030', color: '#283038', easing: 'steps(1, end)' };
     const off = { backgroundColor, color, easing: 'steps(1, end)' };
-    pointsBtn.animate([on, off, on, off, off], { duration: 560 });
+    pointsEl.animate([on, off, on, off, off], { duration: 560 });
   }
 
   function updateHeader(info = {}) {
@@ -1854,8 +1851,8 @@ export function createStageUI(host, callbacks = {}) {
     }
     if (info.points !== undefined) {
       const p = Math.max(0, Math.floor(Number(info.points) || 0));
-      pointsBtn.textContent = `${p.toLocaleString('ko-KR')} P`;
-      pointsBtn.classList.toggle('is-empty', p < 1);
+      pointsEl.textContent = `${p.toLocaleString('ko-KR')} P`;
+      pointsEl.classList.toggle('is-empty', p < 1);
       if (p < shownPoints && info.devMode !== true) blinkPoints();
       shownPoints = p;
     }
@@ -1879,7 +1876,7 @@ export function createStageUI(host, callbacks = {}) {
     if (info.devMode !== undefined) {
       headerDevMode = Boolean(info.devMode);
       if (devSwitch) devSwitch.setChecked(headerDevMode);
-      pointsBtn.classList.toggle('is-dev-free', headerDevMode);
+      pointsEl.classList.toggle('is-dev-free', headerDevMode);
     }
     if (info.repelRemaining !== undefined || info.devNoWild !== undefined || info.devMode !== undefined) {
       const r = Math.max(0, Math.floor(Number(info.repelRemaining) || 0));

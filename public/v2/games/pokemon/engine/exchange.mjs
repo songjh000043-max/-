@@ -1,9 +1,10 @@
 /**
- * The point exchange: what study points buy beside the turns. Numbers: `rules.pointCosts.lure`, `rules.pointCosts.shinyBoost`, `rules.pointShop`.
+ * The point shop: what study points buy beside the turns. Numbers: `rules.pointCosts.lure`, `.shinyBoost`, `.refresh`, `rules.pointShop`.
  * - Today's Pokémon (`monsToday`): some of those who live where the player has been, to be called to any place (`callWild` of engine/wild.mjs).
  * - The shiny boost, `rs.shinyBoost = { left, uid? }` (missing = off): one of the next `left` wild Pokémon is shiny, each of them as likely
  *   as the other. `uid` = the shiny one it brought. Until that one is caught the next is shiny again, so `left` stays at 1.
- * - Today's goods. Both are dealt anew at local midnight and stay the same all day long; `rs.pointShop = { day, bought: { slug: n, 'mon:<key>': n } }`.
+ * - Today's items. Both are dealt anew at local midnight and stay the same all day long; `rs.pointShop = { day, bought: { slug: n, 'mon:<key>': n } }`.
+ *   `refreshShelf` deals one of the two anew for points: `rs.pointShop.turns = { mons?, goods? }` (missing = 0) counts how often on that day.
  * Pure ES module, no DOM.
  */
 import { dayNumber } from './clock.mjs';
@@ -103,18 +104,26 @@ function take(rs, id, qty, now) {
   const day = shopDay(rs, now);
   const bought = takenToday(rs, day);
   bought[id] = (Number(bought[id]) || 0) + qty;
-  rs.pointShop = { day, bought };
+  const turns = turnsToday(rs, day);
+  rs.pointShop = { day, bought, ...(Object.keys(turns).length ? { turns } : {}) };
 }
+
+/** How often each shelf was dealt anew today. */
+const turnsToday = (rs, day) => (rs?.pointShop?.day === day ? { ...rs.pointShop.turns } : {});
+const turnOf = (rs, day, shelf) => Math.max(0, Math.floor(Number(turnsToday(rs, day)[shelf]) || 0));
+/** The `n` on the shelf after `turn` refreshes: the next ones of the day's order, round and round, so nobody returns before all were there. */
+const shelfOf = (list, n, turn) => (list.length <= n ? list : Array.from({ length: n }, (_, i) => list[(turn * n + i) % list.length]));
 
 /** Today's goods: `[{ slug, cost, max, left, groupKo }]`, `left` = how many can still be had today. */
 export function goodsToday(db, rs, now = Date.now()) {
   const day = shopDay(rs, now);
   const bought = takenToday(rs, day);
+  const turn = turnOf(rs, day, 'goods');
   return (rulesOf(db).groups || []).flatMap((group) => {
     const seed = `${regionOf(db).id}|${day}|${group.id}`;
     const rows = group.rows.filter((row) => (!row.champion || rs?.championCleared === true) && goodsOf(db, row).length);
-    return dealt(rows, seed, (row) => row.slug || row.any).slice(0, group.pick).map((row) => {
-      const [slug] = dealt(goodsOf(db, row), seed, (s) => s);
+    return shelfOf(dealt(rows, seed, (row) => row.slug || row.any), group.pick, turn).map((row) => {
+      const [slug] = shelfOf(dealt(goodsOf(db, row), seed, (s) => s), 1, turn);
       return { slug, cost: row.cost, max: row.max, left: Math.max(0, row.max - (Number(bought[slug]) || 0)), groupKo: group.nameKo };
     });
   });
@@ -126,9 +135,9 @@ export const bagRoom = (rs, slug) => (rs?.devMode === true ? BAG_MAX : Math.max(
 /** Puts `qty` of one of today's goods into the bag. The points are the caller's (`payFor`). */
 export function takeGoods(db, rs, slug, qty = 1, now = Date.now()) {
   const row = goodsToday(db, rs, now).find((r) => r.slug === slug);
-  if (!row) return { ok: false, gone: true, msg: '날이 바뀌어 새 물건이 들어왔어요.' };
+  if (!row) return { ok: false, gone: true, msg: '진열된 도구가 바뀌었어요. 다시 골라 주세요.' };
   if (!Number.isInteger(qty) || qty < 1) return { ok: false, msg: '바꿀 개수를 정해 주세요.' };
-  if (qty > row.left) return { ok: false, msg: row.left ? `오늘은 ${row.left}개까지 바꿀 수 있어요.` : '오늘은 다 바꿨어요. 내일 새 물건이 들어와요.' };
+  if (qty > row.left) return { ok: false, msg: row.left ? `오늘은 ${row.left}개까지 바꿀 수 있어요.` : '오늘은 다 바꿨어요. 내일 새 도구가 들어와요.' };
   if (qty > bagRoom(rs, slug)) return { ok: false, msg: '가방에 더 담을 수 없어요.' };
   take(rs, slug, qty, now);
   rs.bag[slug] = Math.min(BAG_MAX, (Number(rs.bag[slug]) || 0) + qty);
@@ -148,15 +157,36 @@ export function monsToday(db, rs, world = db.world, now = Date.now()) {
   const { pick = 6, max = 3 } = rulesOf(db).mons || {};
   const day = shopDay(rs, now);
   const bought = takenToday(rs, day);
-  return dealt(wildFolk(db, placesSeen(db, rs, world), rs), `${regionOf(db).id}|${day}|mons`, (row) => row.key).slice(0, pick)
+  return shelfOf(dealt(wildFolk(db, placesSeen(db, rs, world), rs), `${regionOf(db).id}|${day}|mons`, (row) => row.key), pick, turnOf(rs, day, 'mons'))
     .map((row) => ({ ...row, left: Math.max(0, max - (Number(bought[`mon:${row.key}`]) || 0)) }));
 }
 
 /** One of today's Pokémon is on its way. The points are the caller's (`payFor`). */
 export function takeMon(db, rs, key, world = db.world, now = Date.now()) {
   const row = monsToday(db, rs, world, now).find((r) => r.key === key);
-  if (!row) return { ok: false, msg: '날이 바뀌어 새 포켓몬이 왔어요.' };
+  if (!row) return { ok: false, msg: '오늘의 포켓몬이 바뀌었어요. 다시 골라 주세요.' };
   if (!row.left) return { ok: false, msg: '오늘은 더 부를 수 없어요. 내일 새 포켓몬이 와요.' };
   take(rs, `mon:${key}`, 1, now);
   return { ok: true, row };
+}
+
+const SHELVES = { mons: { mine: (id) => id.startsWith('mon:'), msg: '새 포켓몬들이 왔어요!' }, goods: { mine: (id) => !id.startsWith('mon:'), msg: '새 도구들이 들어왔어요!' } };
+/** The save after `shelf` ('mons' | 'goods') was dealt anew: the other shelf keeps what was taken from it, this one is full again. */
+function turned(rs, shelf, day) {
+  const bought = Object.fromEntries(Object.entries(takenToday(rs, day)).filter(([id]) => !SHELVES[shelf].mine(id)));
+  return { day, bought, turns: { ...turnsToday(rs, day), [shelf]: turnOf(rs, day, shelf) + 1 } };
+}
+const onShelf = (db, rs, shelf, world, now) => (shelf === 'mons' ? monsToday(db, rs, world, now).map((r) => [r.key, r.left]) : goodsToday(db, rs, now).map((r) => [r.slug, r.left]));
+
+/** Is there anything a refresh would change? Not on the first roads, where all who live there are on the shelf already. */
+export function canRefresh(db, rs, shelf, world = db.world, now = Date.now()) {
+  const next = { ...rs, pointShop: turned(rs, shelf, shopDay(rs, now)) };
+  return JSON.stringify(onShelf(db, rs, shelf, world, now)) !== JSON.stringify(onShelf(db, next, shelf, world, now));
+}
+
+/** Deals one shelf anew. The points are the caller's (`payFor`). */
+export function refreshShelf(db, rs, shelf, world = db.world, now = Date.now()) {
+  if (!canRefresh(db, rs, shelf, world, now)) return { ok: false, msg: '지금은 새로 바뀔 것이 없어요.' };
+  rs.pointShop = turned(rs, shelf, shopDay(rs, now));
+  return { ok: true, msg: SHELVES[shelf].msg };
 }

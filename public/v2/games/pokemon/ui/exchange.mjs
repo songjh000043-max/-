@@ -1,15 +1,15 @@
-/** `포인트 교환소`, the window behind the points of the header: today's Pokémon, the shiny boost, today's goods (engine/exchange.mjs). */
+/** `포인트 상점` of the menu line: today's items, today's Pokémon, the shiny boost (engine/exchange.mjs). */
 import { createBattle } from '../engine/battle.mjs';
-import { bagRoom, boostKo, boostLeft, boostMeets, goodsToday, monsToday, startBoost, takeGoods, takeMon } from '../engine/exchange.mjs';
+import { bagRoom, boostKo, boostLeft, boostMeets, canRefresh, goodsToday, monsToday, refreshShelf, startBoost, takeGoods, takeMon } from '../engine/exchange.mjs';
 import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { callIvs, callWild, wildBattleOpts } from '../engine/wild.mjs';
 import { createNotice, el, getItem, getSpecies, makeImg, tapOnce } from './menu_kit.mjs';
 import { facAsk, facModal, ptCoin, ptTabs, shopItemRow, shopPane } from './pt_fac.mjs';
-import { ptButton, ptFacts, ptSay } from './pt_kit.mjs';
+import { ptButton, ptSay } from './pt_kit.mjs';
 import { hasFighter, NO_FIGHTER_KO, noCallKo, noWildKo } from './wild.mjs';
 
-const TABS = [['mons', '오늘의 포켓몬'], ['boost', '이로치 부스트'], ['goods', '오늘의 물건']];
+const TABS = [['goods', '오늘의 도구'], ['mons', '오늘의 포켓몬'], ['boost', '이로치 부스트']];
 const points = (n) => `${Number(n).toLocaleString('ko-KR')} P`;
 const amountKo = (nameKo, qty) => withJosa(qty > 1 ? `${nameKo} ${qty}개` : nameKo, '을', '를');
 const lvRange = ({ minLv, maxLv }) => (minLv === maxLv ? `Lv.${minLv}` : `Lv.${minLv}~${maxLv}`);
@@ -30,7 +30,7 @@ export function createExchangeFeature(ctx) {
     const modal = facModal({
       cls: 'pk-fx-exchange',
       name: 'exchange',
-      title: '포인트 교환소',
+      title: '포인트 상점',
       size: 'pk-modal-md',
       onClose: () => {
         shown = null;
@@ -82,7 +82,43 @@ export function createExchangeFeature(ctx) {
     ctx.openModal(backdrop);
   }
 
+  /* ---------------- 새로고침 ---------------- */
+
+  /** The line under a shelf: when it changes by itself, and the button that changes it now. */
+  function refreshLine(shelf, text) {
+    const cost = ctx.priceOf('refresh');
+    return el('div', { className: 'pk-fx-turn' }, [
+      el('p', { className: 'pk-fx-note', text }),
+      ptButton(`새로고침${cost ? ` · ${points(cost)}` : ''}`, {
+        disabled: !canRefresh(db, ctx.rs(), shelf, ctx.world()), dataset: { pkRefresh: shelf }, onClick: tapOnce(() => refresh(shelf, cost)),
+      }),
+    ]);
+  }
+
+  async function refresh(shelf, cost) {
+    const res = await ctx.payFor({ cost, reasonKo: '포켓몬 상점 새로고침', whatKo: '새로고침하려면', run: (r) => refreshShelf(db, r, shelf, ctx.world()) });
+    if (!res) return;
+    if (res.ok) {
+      ctx.persist();
+      ctx.updateHeader();
+    }
+    if (shown) {
+      shown.paint();
+      shown.notice(res.msg, !res.ok);
+    }
+  }
+
   /* ---------------- 오늘의 포켓몬 ---------------- */
+
+  /** What everybody called has: `[short, long]`. */
+  const ivsKo = () => [`개체값 ${callIvs(db)}개 최대`, `능력치 여섯 개 가운데 랜덤으로 ${callIvs(db)}개는 개체값(타고난 능력치)이 최대치예요.`];
+  /** `['숨겨진 특성 …', what it does]`; the ordinary one of those who have no hidden one. */
+  function abilityOf(species) {
+    const { hiddenAbility, abilities = [] } = species;
+    const slugs = hiddenAbility ? [hiddenAbility] : abilities;
+    const known = slugs.map((slug) => db.abilities[slug]).filter(Boolean);
+    return [`${hiddenAbility ? '숨겨진 특성' : '특성'} ${known.map((a) => a.nameKo).join(' 또는 ')}`, known.map((a) => a.descKo).join(' ')];
+  }
 
   /** Why nobody can come now, '' = somebody can. */
   function whyNot() {
@@ -99,18 +135,23 @@ export function createExchangeFeature(ctx) {
     const cost = ctx.priceOf('lure');
     const why = whyNot();
     return [
-      ptSay(why || `오늘의 포켓몬은 모두 ${callIvs(db)}V 확정이에요!${cost ? ` 한 번 만나는 데 ${points(cost)}예요.` : ''}`, why ? { dataset: { pkExchangeWhy: '1' } } : undefined),
+      ptSay(why || `${ivsKo()[1]}${cost ? ` 한 번 만나는 데 ${points(cost)}예요.` : ''}`, why ? { dataset: { pkExchangeWhy: '1' } } : undefined),
       el('div', { className: 'pk-fx-mons', role: 'group', 'aria-label': '오늘의 포켓몬' }, rows.map((row) => {
         const species = getSpecies(db, row.key);
         return el('button', { type: 'button', className: 'pk-fx-mon', disabled: Boolean(why) || !row.left, dataset: { pkCall: row.key }, onClick: tapOnce(() => askCall(row.key)) }, [
-          el('span', { className: 'pk-fx-iv', text: `${callIvs(db)}V` }),
           makeImg(species.sprites?.front, '', { size: 64, pixel: true }),
-          el('strong', { text: species.nameKo }),
-          el('small', { text: lvRange(row) }),
-          el('small', { dataset: { pkCallLeft: row.left }, text: row.left ? `남은 수 ${row.left}` : '오늘은 끝' }),
+          el('span', { className: 'pk-fx-mon-name' }, [
+            el('strong', { text: species.nameKo }),
+            el('small', { text: lvRange(row) }),
+            el('small', { dataset: { pkCallLeft: row.left }, text: row.left ? `남은 수 ${row.left}` : '오늘은 끝' }),
+          ]),
+          el('span', { className: 'pk-fx-mon-gifts' }, [
+            el('span', { text: abilityOf(species)[0] }),
+            el('span', { text: ivsKo()[0] }),
+          ]),
         ]);
       })),
-      el('p', { className: 'pk-fx-note', text: '밤 12시가 지나면 새 포켓몬이 와요.' }),
+      refreshLine('mons', '밤 12시가 지나면 새 포켓몬이 와요.'),
     ];
   }
 
@@ -118,20 +159,20 @@ export function createExchangeFeature(ctx) {
     const row = monsToday(db, ctx.rs(), ctx.world()).find((r) => r.key === key);
     const why = whyNot();
     if (why || !row?.left) {
-      open({ say: why || '날이 바뀌어 새 포켓몬이 왔어요.', bad: true });
+      open({ say: why || '오늘의 포켓몬이 바뀌었어요. 다시 골라 주세요.', bad: true });
       return;
     }
     const species = getSpecies(db, key);
-    const n = callIvs(db);
     ask({
       title: '오늘의 포켓몬',
       say: `${withJosa(species.nameKo, '을', '를')} 만날까요?`,
       extra: [el('div', { className: 'pk-fx-show' }, [
         makeImg(species.sprites?.front, '', { size: 80, pixel: true }),
         el('strong', { text: `${species.nameKo} ${lvRange(row)}` }),
-        el('span', { className: 'pk-fx-perks', dataset: { pkCallPerks: key } }, ptFacts(
-          [`${n}V 확정`, `개체값 ${n}개가 31`, species.hiddenAbility ? `숨겨진 특성 ${db.abilities[species.hiddenAbility].nameKo}` : ''].filter(Boolean).join(' · '),
-        )),
+        el('ul', { className: 'pk-fx-perks', dataset: { pkCallPerks: key } }, [
+          abilityOf(species).join(': '),
+          ivsKo()[1],
+        ].map((text) => el('li', { text }))),
       ])],
       yesKo: '만난다',
       cost: ctx.priceOf('lure'),
@@ -213,14 +254,14 @@ export function createExchangeFeature(ctx) {
     });
   }
 
-  /* ---------------- 오늘의 물건 ---------------- */
+  /* ---------------- 오늘의 도구 ---------------- */
 
   const goodsRow = (slug) => goodsToday(db, ctx.rs()).find((r) => r.slug === slug);
 
   function goodsView(view) {
     const rs = ctx.rs();
     const pane = shopPane({
-      label: '오늘의 물건',
+      label: '오늘의 도구',
       price: points,
       verb: '바꾼다',
       short: ({ key }) => (!goodsRow(key)?.left ? '오늘은 다 바꿨어요' : !bagRoom(rs, key) ? '가방이 가득해요' : '포인트가 모자라요'),
@@ -235,7 +276,7 @@ export function createExchangeFeature(ctx) {
           return;
         }
         ask({
-          title: '오늘의 물건',
+          title: '오늘의 도구',
           say: `${amountKo(entry.name, qty)} 바꿀까요?`,
           yesKo: '바꾼다',
           cost: total,
@@ -261,13 +302,13 @@ export function createExchangeFeature(ctx) {
       return { ...row, meta: () => `오늘 남은 수 ${goodsRow(slug)?.left ?? 0}` };
     }));
     view.pane = pane;
-    return [pane.node, el('p', { className: 'pk-fx-note', text: '밤 12시가 지나면 새 물건이 들어와요.' })];
+    return [pane.node, refreshLine('goods', '밤 12시가 지나면 새 도구가 들어와요.')];
   }
 
   /** null = this tap came while another one is being paid. */
   async function trade(slug, qty, total) {
     const nameKo = itemNameKo(db, slug);
-    const res = await ctx.payFor({ cost: total, reasonKo: `포켓몬 교환 ${nameKo}`, whatKo: '이 물건을 바꾸려면', run: (r) => takeGoods(db, r, slug, qty) });
+    const res = await ctx.payFor({ cost: total, reasonKo: `포켓몬 교환 ${nameKo}`, whatKo: '이 도구를 바꾸려면', run: (r) => takeGoods(db, r, slug, qty) });
     if (!res?.ok) return res;
     ctx.persist();
     ctx.updateHeader();
