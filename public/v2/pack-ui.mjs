@@ -2,7 +2,7 @@
 // → a small card file that goes the way every card file goes. Nothing of a stopped or broken 묶음 stays: its photos are given back by the caller (added).
 import * as M from './model.mjs';
 import {MAX_BYTES} from './storage.mjs';
-import {esc,cardPhoto} from './library-ui.mjs';
+import {esc,cardPhoto,coversReady} from './library-ui.mjs';
 import {readPack,bySource,storePhotos} from './pack.mjs';
 const say=n=>Number(n).toLocaleString('ko-KR'),mb=n=>n<1048576?Math.max(1,Math.round(n/1024))+'KB':n<10485760?(n/1048576).toFixed(1)+'MB':say(Math.round(n/1048576))+'MB',TEXT=1.34; // a photo is kept as text, a third longer than its file
 // up to n cards whose covers can be looked at: different photos, from the whole length of the file
@@ -21,7 +21,7 @@ async function look(pack,o){const {ask,photos,known,into,switchRow}=o;
   (shown.length?'<p class="share-section-label">가린 모습 확인 <small>칸이 글자를 벗어났으면 넣지 마세요 · 누르면 크게</small></p><div class="pack-shots">'+shown.map(()=>'<button type="button" class="pack-shot" aria-label="크게 보기"><img alt=""></button>').join('')+'</div>':'')+'</div>',
  {ok:'가져오기',readValues:read,onOpen(){const body=document.querySelector('.pack-look'),box=body.querySelector('.pack-list'),label=body.querySelector('.pack-name span'),sw=body.querySelector('#packSplit');
   const paint=()=>{const g=many(sw?.checked);if(label)label.textContent=g?'폴더 이름':'덱 이름';box.innerHTML=g?list(g):''};if(sw)sw.onchange=paint;paint();
-  body.querySelectorAll('.pack-shot').forEach((b,k)=>{const x=shown[k];b.onclick=()=>b.classList.toggle('big');pack.data(x.name).then(data=>{if(b.isConnected)b.firstChild.src=cardPhoto({media:{[x.name]:{data}}},{...x.card,frontMedia:x.card.frontMedia.map(()=>x.name)},x.at)}).catch(()=>b.remove())})}})
+  body.querySelectorAll('.pack-shot').forEach((b,k)=>{const x=shown[k];b.onclick=()=>b.classList.toggle('big');pack.data(x.name).then(async data=>{const st={media:{[x.name]:{data}}},c={...x.card,frontMedia:x.card.frontMedia.map(()=>x.name)};await coversReady(st,[c]);if(b.isConnected)b.firstChild.src=cardPhoto(st,c,x.at)}).catch(()=>b.remove())})}})
 }
 // → {files, added, photos} (every 묶음 is now an ordinary card file) or null: the user stopped
 export async function unpackFiles(files,o){const out=[],added=[];let n=0,count=0;

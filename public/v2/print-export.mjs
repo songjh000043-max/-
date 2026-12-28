@@ -2,7 +2,7 @@
 // No PDF library: the sheet is laid out in a hidden #printArea and the browser's print dialog saves it as PDF ("PDF로 저장").
 // Works the same on desktop and iPhone (no pop-up window needed). Shared-drive decks are fine to print (it is only reading).
 import {answerIndices,optionNotesFor,cardInfo,photoMasks} from './model.mjs';
-import {coverData,coverName} from './masks.mjs';
+import {coverData,coverName,cardsLearnt} from './masks.mjs';
 import {explanationHtml,hasTable} from './table-text.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const circled=i=>i<20?String.fromCharCode(0x2460+i):'('+(i+1)+')';
@@ -68,7 +68,7 @@ function fitSheet(el){el.classList.add('pq-measure');el.style.width=PAGE_W+'px';
  finally{el.classList.remove('pq-measure');el.style.width=''}}
 // Lay the sheet out and open the print dialog; the page title becomes the PDF's default file name.
 export async function printDecks(s,groups,{back=false}={}){
- const live=groups.filter(g=>g.cards.length);if(!live.length)return false;
+ const live=groups.filter(g=>g.cards.length);if(!live.length)return false;await cardsLearnt(live.flatMap(g=>g.cards),r=>s.media?.[r]?.data);
  let el=document.getElementById('printArea');if(!el){el=document.createElement('div');el.id='printArea';document.body.append(el)}
  el.innerHTML=printSheetHTML(s,live,{back});const root=document.documentElement,title=document.title;
  document.title=(live.length===1?live[0].name:live[0].name+' 외 '+(live.length-1)+'개 덱')+' 문제지';root.classList.add('printing');
@@ -86,7 +86,7 @@ function sheetCSS(){if(shotCSS!==null)return shotCSS;const out=[];
  for(const sh of document.styleSheets){let rules;try{rules=sh.cssRules}catch{continue}for(const r of rules)if(r.selectorText&&r.selectorText.includes('#printArea')&&!/html\.printing/.test(r.selectorText))out.push(r.cssText.replaceAll('#printArea','#cardShot'))}
  return shotCSS=out.join('\n')+'\n#cardShot{display:block!important;background:#fff;color:#111}\n#cardShot .pq{border-bottom:0}'}
 export async function cardImageBlob(s,c,{title=''}={}){
- const W=720,css=sheetCSS(),style=document.createElement('style'),host=document.createElement('div');style.textContent=css;host.id='cardShot';
+ await cardsLearnt([c],r=>s.media?.[r]?.data);const W=720,css=sheetCSS(),style=document.createElement('style'),host=document.createElement('div');style.textContent=css;host.id='cardShot';
  host.innerHTML=(title?'<header class="pq-head"><div><h1>'+esc(title)+'</h1></div></header>':'')+'<div class="pq-cols"><span>문제</span><span>정답 · 해설</span></div>'+item(s,c,1);
  const look='width:'+W+'px;padding:16px 18px;box-sizing:border-box;background:#fff';host.style.cssText=look+';position:fixed;left:-30000px;top:0;pointer-events:none';
  document.body.append(style,host);

@@ -1,7 +1,7 @@
 
 import {vault} from './vault.mjs';
 import {photos,isCold} from './photos.mjs';
-import {coverUrl,coverName,coverMark} from './masks.mjs';
+import {coverUrl,coverName,coverMark,coverReady,learnCovers,cardsLearnt,photoSize} from './masks.mjs';
 import * as M from './model.mjs';
 import {explanationHtml} from './table-text.mjs';
 export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -32,7 +32,10 @@ export function avUrl(s,ref){const v=dataOf(s,ref);return avKind(s,ref)?v:''}
 export function mediaUrl(s,ref){const v=dataOf(s,ref);if(v===null){photos.want(ref);return waitUrl(ref,photos.isMissing(ref))}return typeof v==='string'&&/^(?:data:image\/(?:png|jpeg|gif|webp);base64,|https?:\/\/)/i.test(v)&&!avKind(s,ref)?v:''}
 // a card's question photo as it may be shown: with its 가림 칸 on it (masks.mjs), or with only the asked box outlined once answered (open)
 export function cardPhoto(s,c,i,{open=false,ref=c.frontMedia[i]}={}){const u=mediaUrl(s,ref),masks=u?M.photoMasks(c,i):[];if(!masks.length)return u;
- const n=coverName({masks,marks:(c.annotations||[]).filter(a=>(a.side||'front')==='front'&&(a.imageIndex||0)===i),open});return isWaiting(u)?u.replace('#cold-',coverMark(n)+'#cold-'):/^data:/.test(u)?coverUrl(u,n):waitBox('가림 칸을 그릴 수 없는 사진이에요')}
+ const n=coverName({masks,marks:(c.annotations||[]).filter(a=>(a.side||'front')==='front'&&(a.imageIndex||0)===i),open});if(isWaiting(u))return u.replace('#cold-',coverMark(n)+'#cold-');if(!/^data:/.test(u))return waitBox('가림 칸을 그릴 수 없는 사진이에요');if(coverReady(u,masks))return coverUrl(u,n);
+ // read once first (masks.mjs learnCovers, a few ms): an empty box of the photo's own size stands in, and becomes the covered photo the way an arriving photo does (app.mjs photos.hear)
+ learnCovers(u,masks).then(()=>photos.tell(ref,{data:u}));const [w,h]=photoSize(u);return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"/>')+coverMark(n)+'#cold-'+ref}
+export const coversReady=(s,cards,o)=>cardsLearnt(cards,ref=>dataOf(s,ref),o);
 // Small photos in a list are given to their rows only near the screen. A photo is a few hundred KB of text in the page's markup: a deck of 304 photo cards was 28MB to read
 // at every draw of the deck editor, the card list and search (2026-12-27 '곳곳에 렉'); a covered one is also drawn only then.
 let thumbJob=0,thumbEye=null;const EMPTY='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'),thumbCards=new Map(),LONG=4000;
