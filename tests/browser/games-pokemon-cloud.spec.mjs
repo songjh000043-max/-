@@ -751,6 +751,42 @@ test('화면: 옮기는 사이에 옛 창이 더 저장한 것은 지우지 않�
   expect(kept).toEqual(['ch04_eterna_gym', []]);
 });
 
+test('화면: 기기의 옛 저장을 읽거나 옮기는 중에 다른 주소로 떠나면 놓아 주고, 돌아오면 다시 해서 빠뜨리지 않는다', async ({ page }) => {
+  await site(page);
+  const seen = await page.evaluate(async (key) => {
+    const { dropDeviceSave, readDeviceSave } = await import('/v2/games/pokemon/engine/device_save.mjs');
+    await window.leave(key, await window.adventure('ch02_oreburgh_gym', 14), null);
+    const turn = (type) => window.dispatchEvent(new PageTransitionEvent(type, { persisted: true }));
+    const real = IDBDatabase.prototype.transaction;
+    /** Starts `work`, and leaves the page the moment its transaction is open. */
+    const leftDuring = async (work) => {
+      const ends = [];
+      let going = null;
+      const gone = new Promise((done) => {
+        IDBDatabase.prototype.transaction = function (...args) {
+          const tx = real.apply(this, args);
+          for (const type of ['abort', 'complete']) tx.addEventListener(type, () => ends.push(type));
+          if (!going) going = Promise.resolve().then(() => { turn('pagehide'); done(); });
+          return tx;
+        };
+      });
+      let over = false;
+      const result = work().then((value) => { over = true; return value; });
+      await gone;
+      await new Promise((done) => { setTimeout(done, 200); });
+      const away = [over, [...ends]];
+      turn('pageshow');
+      const value = await result;
+      IDBDatabase.prototype.transaction = real;
+      return { away, ends, value };
+    };
+    const read = await leftDuring(() => readDeviceSave(key));
+    const drop = await leftDuring(() => dropDeviceSave(key, read.value.save));
+    return { away: [read.away, drop.away], ends: [read.ends[0], drop.ends], stage: read.value.save.regions.sinnoh.stageId, left: await window.onDevice() };
+  }, ACCOUNT);
+  expect(seen).toEqual({ away: [[false, ['abort']], [false, ['abort']]], ends: ['abort', ['abort', 'complete']], stage: 'ch02_oreburgh_gym', left: [] });
+});
+
 for (const end of ['win', 'lose']) {
   test(`화면: 배틀이 끝나는 장면을 보다가 화면을 떠나도, 그 턴의 포인트와 결과(${end})는 바로 저장된다`, async ({ page }) => {
     const key = 'dc-game:pokemon:leave-end';

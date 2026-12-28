@@ -30,40 +30,69 @@ async function open() {
   }
 }
 
-/** `{ save, note }` under `key`: the save as it was written, and `{ rev, dirty }` of the server version it matched. Null = nothing there. */
-export async function readDeviceSave(key) {
-  const db = await open();
-  if (!db) return null;
-  try {
-    const store = db.transaction(STORE, 'readonly').objectStore(STORE);
-    const [save, note] = await Promise.all([asked(store.get(key)), asked(store.get(`${key}:cloud`))]);
-    return save ? { save, note: note ? { rev: note.rev ?? null, dirty: note.dirty === true } : null } : null;
-  } finally {
-    db.close();
+/**
+ * iPhone Safari freezes a page that is left for another address as it stands. A transaction that was open stays open, and the next page in that
+ * tab waits for it for good (found on the site, Release 531). So what is under way when the page is put away is dropped, and done again from the
+ * start when it comes back.
+ */
+const under = new Set();
+let away = null;
+let comeBack = null;
+globalThis.addEventListener?.('pagehide', (e) => {
+  if (!e.persisted || away) return;
+  away = new Promise((done) => { comeBack = done; });
+  for (const drop of [...under]) drop();
+});
+globalThis.addEventListener?.('pageshow', () => {
+  comeBack?.();
+  away = comeBack = null;
+});
+
+/** What `use(store, tx)` comes to, in a transaction of its own. Null when there is no database. */
+async function onStore(mode, use) {
+  for (;;) {
+    await away;
+    const db = await open();
+    if (!db) return null;
+    if (away) {
+      db.close();
+      continue;
+    }
+    const tx = db.transaction(STORE, mode);
+    let dropped = false;
+    const drop = () => {
+      dropped = true;
+      try { tx.abort(); } catch {} // it had just ended
+    };
+    under.add(drop);
+    try {
+      return await use(tx.objectStore(STORE), tx);
+    } catch (err) {
+      if (!dropped) throw err;
+    } finally {
+      under.delete(drop);
+      db.close();
+    }
   }
 }
 
+/** `{ save, note }` under `key`: the save as it was written, and `{ rev, dirty }` of the server version it matched. Null = nothing there. */
+export const readDeviceSave = (key) => onStore('readonly', async (store) => {
+  const [save, note] = await Promise.all([asked(store.get(key)), asked(store.get(`${key}:cloud`))]);
+  return save ? { save, note: note ? { rev: note.rev ?? null, dirty: note.dirty === true } : null } : null;
+});
+
 const markOf = (save) => JSON.stringify([save?.savedBy, save?.savedNo, save?.updatedAt]);
 /** Takes `was` (as it was read) under `key` off the device, with everything beside it. What an old tab wrote there since stays. */
-export async function dropDeviceSave(key, was) {
-  const db = await open();
-  if (!db) return;
-  try {
-    const tx = db.transaction(STORE, 'readwrite');
-    const store = tx.objectStore(STORE);
-    const there = store.get(key);
-    there.onsuccess = () => {
-      if (markOf(there.result) === markOf(was)) for (const name of [key, `${key}:cloud`, `${key}:backup`]) store.delete(name);
-    };
-    await new Promise((resolve, reject) => {
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error);
-    });
-  } finally {
-    db.close();
-  }
-}
+export const dropDeviceSave = (key, was) => onStore('readwrite', (store, tx) => new Promise((resolve, reject) => {
+  tx.oncomplete = () => resolve();
+  tx.onerror = () => reject(tx.error);
+  tx.onabort = () => reject(tx.error);
+  const there = store.get(key);
+  there.onsuccess = () => {
+    if (markOf(there.result) === markOf(was)) for (const name of [key, `${key}:cloud`, `${key}:backup`]) store.delete(name);
+  };
+}));
 
 /** Where the adventure of somebody without an account lies, seen from the key of an account. */
 export const guestKeyOf = (key) => (/:v2:account:/.test(key) ? key.replace(/:v2:account:.*$/, ':v2:guest') : null);

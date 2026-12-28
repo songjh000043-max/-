@@ -75,7 +75,7 @@
       - `state.mjs`의 `saveState`는 페이지 메모리에 온전한 사본을 두고(`heldSave`), `engine/cloud.mjs`의 `createServerSave`가 그 사본을 `api.cloud`로 보낸다: 바뀐 뒤 1.5초, 다음 저장까지 평소 10초·배틀 20초, 스테이지 끝·나갈 때와 포인트를 3점 쓸 때마다 바로. 8초 동안 답이 없으면 끊긴 것으로 보고, 실패하면 3초부터 60초 간격으로 다시 보낸다. 쓰기 한도를 학습 저장과 같이 쓰므로 간격(`GAPS`)을 더 줄이지 않는다. 기기의 시계는 뒤로 갈 수 있으니 기다리는 시간은 간격을 넘지 않게 자른다.
       - 다른 창이 먼저 저장했으면(`conflict`) 이 창은 멈추고 하나를 고르게 한다(`askWhichSave`). 고르지 않은 쪽은 사라진다.
       - `api.cloud`가 없으면(로그인 안 함) 체험이다: 머리줄에 `저장 안 됨`이 늘 보이고 탭을 닫으면 사라진다(폰에서 로그인하러 페이지를 떠나도 옮길 수 있게 `sessionStorage`에만 둔다). 개발자 모드에서 한 일은 보내지 않는다.
-      - 옛 기기 저장(`dc-game-pokemon`)은 `engine/device_save.mjs`가 읽어 서버로 옮긴 뒤 지운다. 새 코드는 여기에 쓰지 않는다.
+      - 옛 기기 저장(`dc-game-pokemon`)은 `engine/device_save.mjs`가 읽어 서버로 옮긴 뒤 지운다. 새 코드는 여기에 쓰지 않는다. 거래는 모두 `onStore`로 연다: 페이지를 떠날 때(`pagehide` persisted) 놓고 돌아오면 다시 한다(아이폰 사파리가 열린 거래째 얼려 두면 그 탭의 다음 페이지가 끝없이 기다린다).
       - 검사: `games-pokemon-cloud`. 저장을 다시 여는 검사는 `games-kit.mjs`의 `openGame`·`installServer`·`sentSave`(사이트째 여는 검사는 `withServer`)를 쓴다.
     - `state.mjs`: `createEmptyRegionState`, `depositToCrossRegionBank`, `withdrawFromCrossRegionBank`, PC 입출금, 도감 seen/caught.
     - 꼭 이겨야 하는 사람 = `trainers` + 조건 없는 `extraTrainers`(`trainers.mjs` `mustCount`). 새 곳으로 가는 문·남은 수·안내·스피드 모드가 모두 이것 하나만 센다(`holdsBack`). `hm`·`hours`·`days`·`seatOf`·`seeker` 조건이 있는 사람과 곁길(`side`)은 막지 않고, 나갈 문이 하나도 없으면 잠금을 푼다. 검사는 `games-pokemon-mustwin`.
