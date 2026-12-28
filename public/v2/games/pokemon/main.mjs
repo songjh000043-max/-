@@ -1424,11 +1424,11 @@ async function startGame(host, api, server) {
       busy,
       canCenter: canUsePokemonCenter(db, rs, world()),
       noWild: Boolean(stage) && !wildPool(stage).length,
-      noSpray: !isRoadStage(stage),
+      noSpray: !isRoadStage(stage) && !(rs.repelRemaining > 0), // one that is on can be switched off anywhere
       canSearch: canSearchWild(rs, summary),
       searchNoteKo: searchNoteKo(rs, stage),
       dayKo: dayPart().nameKo,
-      searchBlocked: Boolean(stage) && wildBlocked(rs, stage),
+      searchBlocked: wildBlocked(rs),
       repelRemaining: rs.repelRemaining || 0,
       repelHeld: rs.repelHeld?.left || 0,
       routeCleared: summary.phase === 'complete',
@@ -2230,37 +2230,36 @@ async function startGame(host, api, server) {
     }
   }
 
-  /** After a road trainer: the spray ran out. Same kind left → ask 예/아니오, none left → toast. */
+  /** After a road trainer: the spray ran out. One kind left in the bag → ask 예/아니오, more kinds → choose one, none left → toast. */
   function showRepelExpired(found, onDone) {
     if (!found) {
       onDone?.();
       return;
     }
-    // The count is read now: road items picked up after the same trainer may have added more.
-    const left = Number(getRegionState().bag?.[found.slug] || 0);
-    const expired = { ...found, remainingInBag: left };
-    if (!(expired.remainingInBag > 0) || devOn()) {
-      announce(`스프레이의 효과가 떨어졌다! ${withJosa(expired.nameKo, '을', '를')} 다 썼다.`);
+    // The bag is read now: road items picked up after the same trainer may have added more.
+    const owned = devOn() ? [] : getOwnedRepels(db, getRegionState());
+    if (!owned.length) {
+      announce(`스프레이의 효과가 떨어졌다! ${withJosa(found.nameKo, '을', '를')} 다 썼다. 이제 야생 포켓몬도 나와요.`);
       onDone?.();
       return;
     }
     let answered = false;
-    const finish = async (yes) => {
+    const finish = async (slug) => {
       if (answered) return;
       answered = true;
       closeModal();
-      if (yes) {
+      if (slug) {
         const rs = getRegionState();
-        const res = applyRepel(db, rs, expired.slug);
+        const res = applyRepel(db, rs, slug);
         toast(res.msg);
         if (res.ok) await persist();
       }
       onDone?.();
     };
-    openModal(renderSprayExpireModal(db, expired, {
-      onYes: () => finish(true),
-      onNo: () => finish(false),
-    }));
+    const [first] = owned;
+    openModal(owned.length > 1
+      ? renderSprayPickerModal(db, owned, { sayKo: '스프레이의 효과가 떨어졌다!\n어느 것을 또 쓰시겠습니까?', onPick: finish, onNo: () => finish(null), onClose: () => finish(null) })
+      : renderSprayExpireModal(db, { ...first, remainingInBag: first.qty }, { onYes: () => finish(first.slug), onNo: () => finish(null) }));
   }
 
   /** `prebuilt`: a battle already created by the engine (trainer rematch); `introText` overrides its first line. */
@@ -2625,7 +2624,7 @@ async function startGame(host, api, server) {
       beside: phase === 'trainer' && summary.trainerIdx == null,
       extras: onRoad(stage) || search ? trainers.waiting(rs) : [],
       hasWild: onRoad(stage) || search ? wildPool(stage).length > 0 : phase !== 'trainer',
-      wildOff: wildBlocked(rs, stage),
+      wildOff: wildBlocked(rs),
     });
     if (next.kind === 'extra') {
       await faceTrainer(next.extra);
