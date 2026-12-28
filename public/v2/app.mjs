@@ -21,7 +21,7 @@ import {initBack} from './back.mjs';
 import {fixCards,fixText,answerCards,answerJSON,reviewList,kindOf,fixGuideHTML,deckLabels,splitByDeck,cardMoves,fixParts,partNames,fileGroups,updateTarget,onlyChanges} from './ai-fix.mjs';
 import {studyView,startStudy,studyAction,studyChange,studyKey,startDeckStudy,settleSaves,answersWaiting,forgetWaiting,bindFlashTap,startFolderStudy,cancelAuto,pauseStudy,leaveExam,mountAv,examInput,bindStudyPanel,bindStudySwipe,bindDockDrag,bindCardHead,bindLimit,limitChanged,warmGlyphs,bindArrowHold,quickCardForm,cardForAI,copyText,sxPre,studyCardKey,refreshStudyCard,fitGhost,keepAwake,coming,withComing} from './study.mjs';
 import {applySilhouettes} from './silhouette.mjs';
-import {coverUrl,coverMark,markOf} from './masks.mjs';
+import {coverUrl,coverMark,coverMasks,coverReady,learnCovers,markOf} from './masks.mjs';
 import {missWindow,missCSV} from './misses.mjs';
 import {initTour} from './tutorial.mjs';
 import * as points from './points.mjs';
@@ -452,7 +452,7 @@ function earlyBootOffer(){let key='';try{key=localStorage.getItem(LAST_ACCOUNT)|
 let avT=0;
 photos.hear((k,v)=>{const imgs=document.querySelectorAll('img[src$="#cold-'+CSS.escape(k)+'"]');const cover=u=>markOf(u);if(!v){for(const i of imgs){const n=cover(i.src);i.src=n===null?waitUrl(k,true):waitUrl(k,true).replace('#cold-',coverMark(n)+'#cold-')}return}
  if(!/^data:image\//i.test(v.data)){if(imgs.length){clearTimeout(avT);avT=setTimeout(()=>{if(!ctx.dragActive&&!ctx.session?.busy)draw()},30)}return}
- const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;for(const i of imgs){const n=cover(i.src);i.src=n===null?v.data:coverUrl(v.data,n);if(!calm)i.animate?.([{opacity:.25},{opacity:1}],{duration:200,easing:'ease-out'})}
+ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;for(const i of imgs){const n=cover(i.src);if(n!==null&&!coverReady(v.data,coverMasks(n))){learnCovers(v.data,coverMasks(n)).then(()=>photos.tell(k,v));continue}i.src=n===null?v.data:coverUrl(v.data,n);if(!calm)i.animate?.([{opacity:.25},{opacity:1}],{duration:200,easing:'ease-out'})}
  if(imgs.length&&ctx.route==='study')applySilhouettes(main)});
 window.addEventListener('online',()=>photos.retry());
 let bootLocal=null,bootNode=null,bootObs=null,bootMerge=null,bootPendKey='';
@@ -794,7 +794,7 @@ function guide(){const b=bindings(ctx.state.settings),kb=a=>esc(keyLabel(b[a])),
   L('휴지통','삭제를 누르고 <b>휴지통으로</b>를 고르면 여기 모여요. 지운 카드·덱은 몇 번째였는지 보이고, 복구하면 원래 자리로. 여러 개는 위의 <b>선택</b>으로 골라 한꺼번에 복구하거나 영구 삭제해요.')]],
  ['share','내보내기 · 공유',[
   L('PDF 문제지','덱 메뉴 → 내보내기. 문제 옆에 정답·해설(인쇄 창에서 ‘PDF로 저장’). <b>정답 맨 뒤에</b>를 고르면 문제만 먼저 나오고 정답·해설은 끝에 모여요.'),
-  L('JSON · ZIP','사진까지 담겨 다시 가져올 수 있어요. 가림 칸이 있는 덱은 ZIP으로 나가요(칸은 만든 그대로 담기고, 학습할 때는 글자만 주변 색으로 지우고 그 자리에 같은 크기의 작은 칸을 놓아 길이가 드러나지 않아요). 고쳐서 같은 덱에 올리면 그 카드들이 고쳐져요. 오답만 새 덱·JSON으로도. 문제마다 틀린 횟수는 덱 메뉴의 <b>오답 통계</b>에서 엑셀 파일로.'),
+  L('JSON · ZIP','사진까지 담겨 다시 가져올 수 있어요. 가림 칸이 있는 덱은 ZIP으로 나가요(칸은 만든 그대로 담기고, 학습할 때는 글자만 지우고, 이름을 가리키는 선 끝에 같은 크기의 작은 칸을 붙여 길이가 드러나지 않아요. 사진에 이미 그려진 번호 상자도 똑같이 작게 바꿔요). 고쳐서 같은 덱에 올리면 그 카드들이 고쳐져요. 오답만 새 덱·JSON으로도. 문제마다 틀린 횟수는 덱 메뉴의 <b>오답 통계</b>에서 엑셀 파일로.'),
   L('카드 한 장','학습 중 공유 버튼 → 사진으로 복사·저장, 문제·정답·해설 복사.'),
   L('공유 드라이브','왼쪽 메뉴. 공유된 덱은 그대로 학습하거나 <b>복사</b>해서 내 것으로.')]],
  ['sync','저장 · 동기화',[

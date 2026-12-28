@@ -11,7 +11,7 @@ import {photoSize} from './masks.mjs';
 import {explanationHtml,tableFieldHead,textForAI,hasTable} from './table-text.mjs';
 import {spreadShuffle,cardInfo,trashItems,restore,hash,normalizeText,linkedDeletePlan,linkedDeleteIds,choiceMarkerOnly,exportCards,exportFile,cardRefs,putMedia,folderDecks} from './model.mjs';
 import {photos,isCold} from './photos.mjs';
-import {$,esc,ib,icon,star,mediaImg,mediaUrl,cardPhoto,cardThumb,isWaiting,photosReady,avKind,avUrl,avChip,typeNames,progressBar,counts,downloadJSON,openRun} from './library-ui.mjs';
+import {$,esc,ib,icon,star,mediaImg,mediaUrl,cardPhoto,cardThumb,isWaiting,photosReady,coversReady,avKind,avUrl,avChip,typeNames,progressBar,counts,downloadJSON,openRun} from './library-ui.mjs';
 import {bindings,keyLabel,eventCode} from './shortcuts.mjs';
 import {marksSvg} from './print-export.mjs';
 import {clozeFieldHTML,needBlank} from './cloze-edit.mjs';
@@ -149,7 +149,7 @@ async function persistNow(ctx,{rating=null,draw=true,later=0,keep=false,hold=fal
 // 기다리며 학습 keep everything in memory — cheap, and their panels read the saved session right away — so those still save first.
 // The first card's own photos are read before the screen opens (at most 120ms, usually a few): the card then knows their sizes on its very first frame —
 // on a phone the question under a wide photo sat low for one frame and jumped up 180px (2026-12-23). Later cards were already read ahead (warmNeighbours).
-async function warmFirst(ctx){const c=current(ctx);if(!c||typeof Image!=='function')return;await photosReady(ctx.state,comingRefs(ctx,8),{limit:400});const jobs=[];
+async function warmFirst(ctx){const c=current(ctx);if(!c||typeof Image!=='function')return;await photosReady(ctx.state,comingRefs(ctx,8),{limit:400});await coversReady(ctx.state,[c],{limit:300});const jobs=[];
  for(const u of [...(c.frontMedia||[]).map((_,i)=>cardPhoto(ctx.state,c,i,{open:!!ctx.session?.submitted})),...(c.optionMedia||[]).flat().map(ref=>mediaUrl(ctx.state,ref))]){if(!u||isWaiting(u)||warmed.has(u))continue;const im=new Image();im.decoding='async';im.src=u;warmed.set(u,im);if(im.decode)jobs.push(im.decode().catch(()=>{}))}
  if(jobs.length)await Promise.race([Promise.all(jobs),new Promise(r=>setTimeout(r,120))]);coolOld()}
 // 사진은 필요할 때만 (2026-12-25, photos.mjs): the photos of the cards about to come — this one, the next n in the order 다음 goes, the last two.
@@ -1597,6 +1597,7 @@ const coolOld=(now=new Set())=>{for(const [u,im] of warmed){if(warmed.size<=WARM
 function cardUrls(state,c){if(!c)return [];const refs=[...(c.backMedia||[]),...(c.optionMedia||[]).flat()].filter(Boolean);return [...(c.frontMedia||[]).flatMap((_,i)=>photoMasks(c,i).length?[cardPhoto(state,c,i),cardPhoto(state,c,i,{open:true})] /* covered and answered: both ready */:[cardPhoto(state,c,i)]),...refs.map(r=>mediaUrl(state,r))].filter(u=>u&&!isWaiting(u))}
 export function warmNeighbours(ctx){const s=ctx.session;if(!s||s.complete)return;const coming=comingRefs(ctx,10).filter(r=>!photos.has(r));if(coming.length)photos.load(coming,{strict:false}).then(()=>{if(ctx.session===s)warmNear(ctx)},()=>{});warmNear(ctx)}
 function warmNear(ctx){const s=ctx.session;if(!s||s.complete)return;const at=[nextIndex(ctx,s),s.i-1,s.i,nextIndex(ctx,{...s,i:Math.min(s.ids.length-1,nextIndex(ctx,s))})];
+ const late=coversReady(ctx.state,at.map(j=>j>=0&&j<s.ids.length?cardById(ctx.state,s.ids[j]):null));if(late)late.then(()=>{if(ctx.session===s)warmNear(ctx)}); // their labels are looked at first
  const now=new Set();for(const j of at){const c=j>=0&&j<s.ids.length?cardById(ctx.state,s.ids[j]):null;for(const u of cardUrls(ctx.state,c)){now.add(u);if(warmed.has(u)){const v=warmed.get(u);warmed.delete(u);warmed.set(u,v);continue}const im=new Image();im.decoding='async';im.src=u;im.decode?.().catch(()=>{});warmed.set(u,im)}}coolOld(now)}
 // The neighbouring card rendered with the real study view on a copy of the session (nothing in the real session changes, except that an MCQ's
 // shuffled order is decided now and kept, so the card opens with the same choice order the stand-in showed).

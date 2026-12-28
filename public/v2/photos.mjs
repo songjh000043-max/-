@@ -46,7 +46,7 @@ export function makePhotos({budget=PHONE?45e6:120e6,lanes=12}={}){
  // a photo something on screen needs: asked for together, told to listeners when it is there (data) or cannot be had (null)
  function want(k){if(Date.now()-(failed.get(k)||0)<8000)return false;wanted.add(k);waiting.add(k);if(!flush)flush=setTimeout(async()=>{flush=0;const keys=[...wanted];wanted.clear();const got=await load(keys,{strict:false}).catch(()=>new Map()); /* each one is told as it arrives (take) */for(const k of keys)if(waiting.has(k)){const v=got.get(k)||null;if(!v&&!failed.has(k))failed.set(k,Date.now());tell(k,v)}},0);return true}
  function retry(){const keys=[...failed.keys()];failed.clear();keys.forEach(want)}
- return{keep,drop,get:k=>touch(k)?.data,has:k=>cache.has(k),put,load,fill,download,want,retry,source,listed,isMissing:k=>failed.has(k),
+ return{keep,drop,tell,get:k=>touch(k)?.data,has:k=>cache.has(k),put,load,fill,download,want,retry,source,listed,isMissing:k=>failed.has(k),
   forget(){sources.clear()} /* another account: what could not be had is asked for again when its list is known */,attachDisk(d){disk=d},attachOpener(f){opener=f},get ready(){return Promise.resolve(disk?.ready)}, /* it is known which photos this device has */onDisk,hear(f){hears.add(f);return()=>hears.delete(f)},get stored(){let n=0;for(const refs of Object.values(sources.get('mine')?.media||{}))for(const r of refs)n+=r.size||0;return n}, /* bytes this account's photos take on the server */get used(){return used},get room(){return 1-used/budget}}
 }
 export const photos=makePhotos();
