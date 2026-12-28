@@ -829,7 +829,7 @@ export function renderPCBox(
 
   function rootPage(mon, loc) {
     const egg = isEggMon(mon);
-    const full = getParty(rs).length >= PARTY_CAPACITY;
+    const full = getParty(rs).length >= PARTY_CAPACITY; // nobody can join it: the row is left out
     // The preview already has the one `detail` button.
     const row = (id, label, onClick, props = {}) => [label, { ...props, onClick, dataset: { pkPcMenu: id, pkPc: id === 'detail' ? null : id } }];
     const summary = row('detail', '능력치를 본다', () => openDetailLayer(mon));
@@ -842,7 +842,7 @@ export function renderPCBox(
         row('lift', '이동한다', () => setLift(mon)),
         summary,
         loc.area === 'box'
-          ? row('withdraw', full ? '파티가 가득 찼어요' : '파티로 데려온다', () => moveMon(loc, { area: 'party', idx: getParty(rs).length }), { disabled: full })
+          ? !full && row('withdraw', '파티로 데려온다', () => moveMon(loc, { area: 'party', idx: getParty(rs).length }))
           : row('deposit', '박스에 맡긴다', () => storeMon(loc, slotNode(loc))),
         toBank,
         !egg && row('give-item', '지닌 물건', () => openMenu(mon, 'item')),
