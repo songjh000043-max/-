@@ -99,19 +99,23 @@ export function createWildFeature(ctx) {
     });
   }
 
-  function meetInTown(town, spotId) {
+  async function meetInTown(town, spotId) {
     if (!canFight()) return;
     const found = drawWild(db, town, ctx.rs(), { spotId });
-    if (found) meet(found);
+    if (!found) return;
+    if (spotId === 'surf') await ctx.crossWith('surf');
+    if (!ctx.isBusy()) meet(found);
   }
 
   /** Out on the water of a road: a spray keeps them away, and the roaming legends pass by. */
-  function surf(stage) {
+  async function surf(stage) {
     const rs = ctx.rs();
     if (!canFight()) return;
     const found = findWild(db, stage, rs, { spotId: 'surf' });
-    if (found) meet(found, stage.id);
-    else ctx.toast(noWildKo(rs, ctx.devOn()));
+    if (found) {
+      await ctx.crossWith('surf', stage.bg);
+      if (!ctx.isBusy()) meet(found, stage.id);
+    } else ctx.toast(noWildKo(rs, ctx.devOn()));
   }
 
   /** Sandgem Town: the assistant's little sister knows where the outbreak is. */

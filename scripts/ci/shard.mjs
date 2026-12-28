@@ -36,6 +36,7 @@ const WEIGHTS = {
   underground: 25,
   facilities: 24,
   menubar: 24,
+  ptmove: 24,
   frontier: 22,
   'kanto-ui': 21,
   opening: 21,

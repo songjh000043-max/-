@@ -4014,9 +4014,10 @@
   },
   "dotted_hole_door": {
    "hm": "cut",
+   "door": true,
    "placeKo": "유적 골짜기의 점자 문",
-   "lockKo": "나무가 길을 막고 있어요. 풀베기를 얻으면 지나갈 수 있어요",
-   "passKo": "풀베기로 길을 막은 나무를 베었다!"
+   "lockKo": "점자가 새겨진 문이 굳게 닫혀 있어요. 풀베기를 얻으면 열 수 있어요",
+   "passKo": "풀베기로 점자가 새겨진 문을 열었다!"
   },
   "five_island_sea": {
    "hm": "surf",
@@ -8280,6 +8281,7 @@
   "legendsLockKo": "전국도감을 받으면 열려요",
   "bankLockKo": "챔피언 {rival}을 이기면 열려요",
   "fallbackFlyKey": "18",
+  "fieldMons": {"cut": "83", "rock-smash": "68", "strength": "68", "surf": "131", "waterfall": "131"},
   "intro": {
    "fields": [
     "gender",

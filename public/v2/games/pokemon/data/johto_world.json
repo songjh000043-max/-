@@ -6657,6 +6657,7 @@
   "legendsLockKo": "챔피언이 되고 집에 다녀오면 열려요",
   "bankLockKo": "챔피언 목호를 이기면 열려요",
   "fallbackFlyKey": "18",
+  "fieldMons": {"cut": "162", "rock-smash": "162", "strength": "162", "surf": "195", "whirlpool": "195", "waterfall": "195", "rock-climb": "217"},
   "intro": {
    "fields": [
     "gender",

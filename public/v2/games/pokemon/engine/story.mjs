@@ -2610,10 +2610,19 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
   }
   // The obstacle on this way is cleared once, with the move that does it (a developer without it just walks by).
   let hmPass = null;
+  let move = null; // the move this way is taken with: `{ hm, door, first }`
   const path = gate.hmPath && resolveWorld(db, world).hmPaths[gate.hmPath];
-  if (path && hasHM(rs, path.hm, db) && !rs.hmPassed?.includes(gate.hmPath)) {
-    rs.hmPassed = [...(rs.hmPassed || []), gate.hmPath];
-    hmPass = { hm: path.hm, textKo: path.passKo };
+  if (path && hasHM(rs, path.hm, db)) {
+    move = { hm: path.hm, door: path.door === true, first: !rs.hmPassed?.includes(gate.hmPath) };
+    if (move.first) {
+      rs.hmPassed = [...(rs.hmPassed || []), gate.hmPath];
+      hmPass = { hm: path.hm, textKo: path.passKo };
+    }
+  } else if (!path) {
+    // The way back over the same water, where only the way there names it.
+    const { gates, hmPaths } = resolveWorld(db, world);
+    const there = hmPaths?.[(gates?.[targetStageId] || []).find((g) => g.to === from && g.unlock?.hmPath)?.unlock.hmPath];
+    if (there && hasHM(rs, there.hm, db)) move = { hm: there.hm, door: false, first: false };
   }
   return {
     ok: true,
@@ -2621,6 +2630,7 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
     to: targetStageId,
     gate,
     hmPass,
+    move,
     stage: target,
     cleared: entered.cleared,
     skippedIntro: entered.skippedIntro,

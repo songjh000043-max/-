@@ -112,7 +112,7 @@ import {
   syncRivalName,
 } from './engine/story.mjs';
 import {
-  assetOf, canEnterRegion, configOf, hasFeature, loadMapInfo, loadRegion, loadShared, professorKo, regionById, regionIdOf, regionShortKo, textOf,
+  assetOf, canEnterRegion, configOf, hasFeature, loadMapInfo, loadRegion, loadShared, playerArt, professorKo, regionById, regionIdOf, regionShortKo, textOf,
   useRegion,
   pageOf as mapPageOf,
 } from './engine/region.mjs';
@@ -137,6 +137,7 @@ import { createStageUI } from './ui/stage.mjs';
 import { closeSave, openSaveGate, openTrial } from './ui/save_gate.mjs';
 import { createExchangeFeature } from './ui/exchange.mjs';
 import { pickFlyMon } from './ui/pt_fly.mjs';
+import { pickMoveMon, SCENES as MOVE_SCENES } from './ui/pt_move.mjs';
 import { createSafariFeature } from './ui/safari.mjs';
 import { createDungeonPuzzleFeature } from './ui/dungeon_puzzle.mjs';
 import { createTrainerTowerFeature } from './ui/trainer_tower.mjs';
@@ -2098,9 +2099,30 @@ async function startGame(host, api, server) {
       showHallOfFame(rs);
       return;
     }
-    renderCurrentView();
+    const move = res.move && (res.move.first || MOVE_SCENES[res.move.hm]?.cross) ? res.move : null;
+    if (move) await showFieldMove(move.hm, { bg: getStage(db, res.from)?.bg, back: res.gate.direction === 'back', door: move.door, brief: !move.first, onDark: renderCurrentView });
+    else renderCurrentView();
+    if (disposed) return;
     showUnlockedToasts(res.unlocked); // after the scene change: the old picture fades out first
     if (res.hmPass) announce(res.hmPass.textKo);
+  }
+
+  /** A field move on the stage, by whoever knows it (`playFieldMove`). `onDark` draws what comes after it. */
+  async function showFieldMove(hm, { onDark, ...opts }) {
+    const rs = getRegionState();
+    busy = true;
+    try {
+      await stageUI.playMoveSequence({
+        ...pickMoveMon(db, rs, hm), hm, moveKo: (db.rules.hms || []).find((h) => h.id === hm)?.nameKo || '', ride: playerArt(db, rs.playerGender, 'ride'), ...opts,
+        onDark: () => {
+          busy = false;
+          onDark?.();
+          busy = true;
+        },
+      });
+    } finally {
+      busy = false;
+    }
   }
 
   /** Rematch from the met-trainer list: an index of the road's own trainers, or the id of one met by choice. */
@@ -2271,6 +2293,7 @@ async function startGame(host, api, server) {
     stageUI.setRoadTrainers([], { visible: false });
     // A notice of the road must not lie over the opponent's HP box.
     stageUI.hideNotice();
+    healedKeys.clear(); // whoever walks along says the same words again after a later battle, and means them
     const rs = getRegionState();
     busy = true;
     battleSubView = 'root';
@@ -2296,7 +2319,6 @@ async function startGame(host, api, server) {
         ...opts,
         regionState: rs,
         devMode: devOn(),
-    healedKeys.clear(); // whoever walks along says the same words again after a later battle, and means them
       });
       if (opts.meet) battle.meet = opts.meet;
       saveBehind(); // before the scene plays: whoever was met is still there after a reload
@@ -3511,7 +3533,7 @@ async function startGame(host, api, server) {
               await stageUI.playFlySequence({
                 ...pickFlyMon(db, rs),
                 destNameKo: arrivedKo,
-                playerGender: rs.playerGender,
+                head: playerArt(db, rs.playerGender, 'head'),
                 onDark: () => {
                   busy = false;
                   renderCurrentView();
@@ -3921,6 +3943,8 @@ async function startGame(host, api, server) {
     renderControls: renderControlsForCurrent,
     stageUI,
     makeMon,
+    /** A field move without its cut-in, before what it leads to (`showFieldMove`). Speed mode goes straight there. */
+    crossWith: async (hm, bg) => { if (save.speedMode !== true) await showFieldMove(hm, { bg, brief: true }); },
     /** `opts` as createBattle (add `special: { kind }`), or `prebuilt` = a battle already created. */
     /** `{ trainer, place, trainerIdx? }` steps up: a word, then the battle. `again` = a rematch. */
     faceTrainer,

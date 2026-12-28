@@ -16,6 +16,7 @@ import { playerArt, regionOf } from '../engine/region.mjs';
 import { keepScroll, nextPlate } from './battle_controls.mjs';
 import { paintSea, cropTownMap, getTownMap, loadTownMap, locateOnMap, unseenOnMap } from './town_map.mjs';
 import { playFly } from './pt_fly.mjs';
+import { playFieldMove } from './pt_move.mjs';
 import { shownGender } from './pt_kit.mjs';
 
 const QUICK_MENUS = [
@@ -1326,15 +1327,15 @@ export function createStageUI(host, callbacks = {}) {
     }
   }
 
-  // --- 공중날기 -----------------------------------------------------------------
+  // --- 공중날기, 비전머신 기술 -----------------------------------------------------------------
   let flight = null;
   let flightSwapping = false; // the destination is being drawn: its own `cancelAnimations()` leaves the flight alone
 
   /**
-   * 공중날기: cut-in, take-off, black, landing. `onDark` draws the destination under the black (it always runs once).
+   * `play` = `playFly` or `playFieldMove`, over the stage. `onDark` draws the next place under the black (it always runs once).
    * Reduced motion shortens it to a 250ms fade. Resolves false when cancelled.
    */
-  async function playFlySequence({ mon, species, nameKo, destNameKo, playerGender, onDark } = {}) {
+  async function playSequence(play, { onDark, ...opts } = {}) {
     flight?.cancel();
     cancelPendingOverlays();
     if (globalThis.__pkFastAnim) {
@@ -1344,8 +1345,8 @@ export function createStageUI(host, callbacks = {}) {
     // Only the stage reacts (a tap ends the flight early); the menus and controls wait.
     const waiting = [...root.children].filter((node) => !node.contains(stageEl) && !node.inert);
     for (const node of waiting) node.inert = true;
-    const run = playFly(stageEl, {
-      mon, species, nameKo, destNameKo, playerGender, short: isFastAnim(),
+    const run = play(stageEl, {
+      ...opts, short: isFastAnim(),
       onDark: () => {
         flightSwapping = true;
         try {
@@ -2939,7 +2940,8 @@ export function createStageUI(host, callbacks = {}) {
     playBattleEvents,
     playSceneCut,
     playVsBanner,
-    playFlySequence,
+    playFlySequence: (opts) => playSequence(playFly, opts),
+    playMoveSequence: (opts) => playSequence(playFieldMove, opts),
     showVsCutIn: playVsBanner,
     cancelAnimations,
     cancelPendingOverlays,
