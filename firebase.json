@@ -1,5 +1,6 @@
 {
   "hosting": {
+    "site": "f-flash",
     "public": "public",
     "ignore": [
       "firebase.json",

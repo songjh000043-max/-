@@ -2,7 +2,7 @@
 # Runs inside the daily-cards-production concurrency group before rules/hosting deploy.
 # Outputs: go (true|false), live (deployed sha or empty), tested (last browser-tested sha or empty)
 set -euo pipefail
-url="https://daily-cards-8fe0b.web.app/v2/deployed.json?t=${GITHUB_RUN_ID:-0}-${GITHUB_RUN_ATTEMPT:-1}"
+url="https://f-flash.web.app/v2/deployed.json?t=${GITHUB_RUN_ID:-0}-${GITHUB_RUN_ATTEMPT:-1}"
 code=$(curl -sS -m 20 --retry 3 -o /tmp/live.json -w '%{http_code}' "$url")
 live=''
 tested=''

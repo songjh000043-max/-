@@ -182,20 +182,6 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DAILY_CARDS_8FE0B }}
           channelId: live
           projectId: daily-cards-8fe0b
-      # The same version at the new address (f-flash.web.app). The old address stays open.
-      - name: Sign in to copy the release to f-flash
-        if: steps.guard.outputs.go == 'true'
-        uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DAILY_CARDS_8FE0B }}
-      - name: Copy the live release to f-flash.web.app
-        if: steps.guard.outputs.go == 'true'
-        run: |
-          for n in 1 2 3; do
-            npx --yes firebase-tools@15.38.1 hosting:clone daily-cards-8fe0b:live f-flash:live --project daily-cards-8fe0b --non-interactive && exit 0
-            sleep 5
-          done
-          exit 1
 
   build_and_deploy:
     needs: [plan, verify, browser_site, browser_game]
@@ -256,20 +242,6 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DAILY_CARDS_8FE0B }}
           channelId: live
           projectId: daily-cards-8fe0b
-      # The same version at the new address (f-flash.web.app). The old address stays open.
-      - name: Sign in to copy the release to f-flash
-        if: steps.guard.outputs.go == 'true'
-        uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DAILY_CARDS_8FE0B }}
-      - name: Copy the live release to f-flash.web.app
-        if: steps.guard.outputs.go == 'true'
-        run: |
-          for n in 1 2 3; do
-            npx --yes firebase-tools@15.38.1 hosting:clone daily-cards-8fe0b:live f-flash:live --project daily-cards-8fe0b --non-interactive && exit 0
-            sleep 5
-          done
-          exit 1
 
   # Site-only deploys: the full game suite runs once the site is live.
   game_after:
