@@ -999,6 +999,23 @@ export function itemMatches(item, query) {
 
 export const QTY_MAX = 999;
 
+const TWICE_MS = 400;
+const TWICE_PX = 24;
+let press = null; // the last one, wherever it was, and the one before it
+let before = null;
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (e) => {
+    before = press;
+    press = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+  }, true);
+}
+const twice = () => Boolean(before) && press.at - before.at < TWICE_MS && Math.hypot(press.x - before.x, press.y - before.y) < TWICE_PX;
+/**
+ * What every button does that buys, sells, swaps or pays for something: a press on the very spot of the one just before (a double tap, a held
+ * Enter) does nothing. It is the spot that counts, not the button: the list may be drawn anew and put another one under the finger.
+ */
+export const tapOnce = (fn) => (...args) => (twice() ? undefined : fn(...args));
+
 /**
  * The one amount picker of every shop: `− [number] ＋ | ＋10 | 최대` (from 1, ＋10 goes to 10, then 20, 30). `max()` = how many can be bought or sold now
  * (kept within 1…999). The box is never rebuilt while typing: it corrects itself and calls `onChange(qty)`.

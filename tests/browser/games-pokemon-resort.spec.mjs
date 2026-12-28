@@ -341,9 +341,11 @@ test('화면: 별장을 받고 가구를 사서 놓고 빼면 방이 바로 바�
   await expect(page.locator('[data-pk-furniture="sofa"]')).toHaveAttribute('data-pk-state', 'placed');
   await expect.poll(() => area(page, 8, 190, 62, 42)).not.toBe(bare);
   await expect(page.locator('.pk-rs-money')).toContainText('20,000');
+  await page.waitForTimeout(450); // the second tap of a double tap does nothing
   await page.locator('[data-pk-furniture-toggle="sofa"]').click();
   await expect.poll(() => area(page, 8, 190, 62, 42)).toBe(bare);
   expect((await g.region()).resort).toMatchObject({ villaOwned: true, furnitureOwned: ['sofa'], furniturePlaced: [] });
+  await page.waitForTimeout(450); // the second tap of a double tap does nothing
   await page.locator('[data-pk-furniture-toggle="sofa"]').click();
 
   const guest = page.locator('[data-pk-resort-guest]');

@@ -2,7 +2,7 @@
 // its detail window, and the party choice. Styles: pt_fac_style.mjs.
 
 import { MACHINE_MAX, machineCount, TM_PRICE } from '../engine/machines.mjs';
-import { el, formatMoney, getMoney, getParty, isEggMon, itemImg, lvText, makeImg, createNotice, QTY_MAX, qtyPicker, scrollChildIntoView } from './menu_kit.mjs';
+import { el, formatMoney, getMoney, getParty, isEggMon, itemImg, lvText, makeImg, createNotice, QTY_MAX, qtyPicker, scrollChildIntoView, tapOnce } from './menu_kit.mjs';
 import { discIcon, findByWords, searchWords } from './pt_bag.mjs';
 import { createPtModal, ptButton, ptCategory, ptFacts, ptMenu, ptSay, ptType } from './pt_kit.mjs';
 import { partyCard } from './pt_party.mjs';
@@ -204,10 +204,10 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
     const btn = ptButton(verb, {
       tone: 'main',
       dataset: entry.btnData,
-      onClick: () => {
+      onClick: tapOnce(() => {
         const qty = picker.qty();
         if (entry.max() >= qty) onTrade(entry, qty, entry.unit * qty, (ok = true) => { if (ok && current === entry && picker?.qty() === qty) picker.reset(); sync(); });
-      },
+      }),
     });
     const mine = qtyPicker({
       label: `${entry.name} 개수`,
