@@ -36,7 +36,7 @@ export function markSpots(masks,W,H){const u=Math.max(W,H)/1000,L=masks.map((m,i
   spots[b.i]={x:at<0?b.x+2*u:at?b.x+b.w-2*u:b.x+b.w/2,y:b.y+b.h/2,at}}
  return{side,spots}}
 // the photo's own surroundings over a box
-function blend(b,W,H,u){const g=6*u,s=Math.max(1,2*u),e=1.5*u,X=Math.max(0,b.x-e),Y=Math.max(0,b.y-e),w=Math.min(W,b.x+b.w+e)-X,h=Math.min(H,b.y+b.h+e)-Y, // 6 away: past the edge of a box that was already drawn on the photo
+function blend(b,W,H,u){const g=6*u,s=Math.max(1,2*u),e=2.8*u,X=Math.max(0,b.x-e),Y=Math.max(0,b.y-e),w=Math.min(W,b.x+b.w+e)-X,h=Math.min(H,b.y+b.h+e)-Y, // 2.8 wider than the box (the line of a box that was already drawn on the photo: Safari left a hair of it at 1.5), the strips 6 further out, past that line
   cut=([x,y,cw,ch])=>x<0||y<0||x+cw>W||y+ch>H?'':'<svg x="'+n1(-3*u)+'" y="'+n1(-3*u)+'" width="'+n1(w+6*u)+'" height="'+n1(h+6*u)+'" viewBox="'+[x,y,cw,ch].map(n1).join(' ')+'" preserveAspectRatio="none"><use href="#ph"/></svg>',
   pair=(p,q)=>{const a=cut(p),c=cut(q);return a&&c?a+'<g style="mix-blend-mode:lighten">'+c+'</g>':a+c},group=(t,mode='')=>'<g style="isolation:isolate'+mode+'">'+t+'</g>',tb=pair([X,Y-g-s,w,s],[X,Y+h+g,w,s]),lr=pair([X-g-s,Y,s,h],[X+w+g,Y,s,h]);
  return '<svg x="'+n1(X)+'" y="'+n1(Y)+'" width="'+n1(w)+'" height="'+n1(h)+'">'+group(tb&&lr?group(tb)+group(lr,';mix-blend-mode:darken'):tb||lr||'<rect width="100%" height="100%" fill="#fff"/>')+'</svg>'} // the strips reach 3 past the box and one clip cuts them all: no half-covered last pixel for a line to show in

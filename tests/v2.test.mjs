@@ -1522,7 +1522,7 @@ test('가림 칸: only the box itself is covered, with what is around it; on it 
  const draw=k=>coverSvg(d,{masks:right.map((b,i)=>({...b,kind:i===k?'ask':'hide'}))}),[,W,H]=/viewBox="0 0 (\d+) (\d+)"/.exec(draw(0)).map(Number),u=Math.max(W,H)/1000,marks=k=>[...draw(k).matchAll(/<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)" rx=/g)].map(x=>x.slice(1).join()).sort();
  assert.equal(marks(0).length,right.length);assert.deepEqual(marks(0),marks(2));assert.equal(new Set(marks(1).map(v=>v.split(',').slice(2).join())).size,1);
  const holes=[...draw(0).matchAll(/<\/g>|<svg x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"><g/g)].filter(x=>x[1]).map(x=>x.slice(1).map(Number));assert.equal(holes.length,right.length);
- for(const b of right)assert.ok(holes.some(([x,y,w,h])=>x<=b.x*W+.06&&y<=b.y*H+.06&&x+w>=Math.min(W,(b.x+b.w)*W)-.06&&y+h>=(b.y+b.h)*H-.06&&w<=b.w*W+3*u+.2&&h<=b.h*H+3*u+.2)); // all of the name, and nothing of the picture next to it
+ for(const b of right)assert.ok(holes.some(([x,y,w,h])=>x<=b.x*W+.06&&y<=b.y*H+.06&&x+w>=Math.min(W,(b.x+b.w)*W)-.06&&y+h>=(b.y+b.h)*H-.06&&w<=b.w*W+5.6*u+.2&&h<=b.h*H+5.6*u+.2)); // all of the name, and nothing of the picture next to it
  assert.equal(isName(m(.3,.3,.1,.1,{shape:'ellipse'})),false);assert.equal(isName(m(.1,.1,.7,.7)),false);assert.deepEqual(markSpots([m(.1,.1,.7,.7)],1000,1000).spots,[null]);assert.deepEqual(markSpots([],1000,1000).spots,[]);
  assert.match(coverSvg(d,{masks:[m(.1,.1,.7,.7)]}),/<rect[^>]*fill="#fff"/)}); // a part of the picture stays plainly covered
 test('photos: keep tells what is new, a full device is an error, drop gives them back (2026-12-27)',async()=>{
