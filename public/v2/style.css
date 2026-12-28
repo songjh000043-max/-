@@ -2345,6 +2345,7 @@ body[data-route=study] main{overflow-x:clip}
  .active-study .photo-mcq-layout{display:grid!important;grid-template-columns:minmax(0,auto) minmax(0,1fr);column-gap:12px;row-gap:8px;align-items:start}
  .active-study .photo-mcq-layout>.photo-mcq-options{display:contents!important}
  .active-study .photo-mcq-layout>.photo-mcq-media{grid-column:1;grid-row:1;max-width:44vw;margin:0!important;align-self:start;justify-self:start}
+ .active-study .photo-mcq-layout.no-stem>.photo-mcq-media{grid-column:1/-1;max-width:none;justify-self:center} /* no question text beside it (해부 덱): the photo takes the whole width (2026-12-28) */
  .active-study .photo-mcq-layout>.photo-mcq-options>*{grid-column:1/-1}
  .active-study .photo-mcq-layout>.photo-mcq-options>.prompt{grid-column:2;grid-row:1;margin:0!important;align-self:center;text-align:left}
  .active-study .photo-mcq-layout .photo-mcq-media img{max-width:100%!important;width:auto!important;max-height:var(--fit-img-h,30vh)!important;object-fit:contain;border-radius:10px}
