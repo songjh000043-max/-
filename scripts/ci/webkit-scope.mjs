@@ -1,6 +1,8 @@
 // Decides which Safari checks a push needs. core: always, unless exactly this code already passed them in its pre-test.
-// deep (macOS): only when code for text, animation, touch, sound, saving or offline use changed since what is live. Any doubt runs both.
-// Prints and outputs core=true|false, deep=true|false. Dry testing: DRY_LIVE_SHA, DRY_HEAD, DRY_PRE_OK (ignored on GitHub Actions).
+// deep: only when the site's code for text, animation, touch, sound, saving or offline use changed since what is live. Any doubt runs both.
+// With MAC_WORKFLOW (webkit-macos.yml, after a deploy) only deep counts, and it compares with the last push that passed that workflow.
+// Prints and outputs core=true|false, deep=true|false.
+// Dry testing: DRY_LIVE_SHA, DRY_HEAD, DRY_PRE_OK, DRY_BASE_SHA (ignored on GitHub Actions).
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -11,9 +13,8 @@ import { isSha } from './scope.mjs';
 const WHOLE = [
   /^public\/(v2\/)?sw\.js$/,
   /^public\/v2\/(storage|account|remote|fast-read|photos|pack|vault|seat|drag|drag-select|back)\.mjs$/,
-  /^public\/v2\/games\/pokemon\/engine\/(state|cloud|migrate\w*)\.mjs$/,
   /^tests\/webkit\//,
-  /^\.github\/workflows\/webkit\.yml$/,
+  /^\.github\/workflows\/webkit(-macos)?\.yml$/,
   /^scripts\/ci\/(webkit-scope|pre)\.mjs$/,
   /^package\.json$/,
 ];
@@ -27,7 +28,8 @@ const WORDS = {
   offline: /^(serviceWorker|caches|CacheStorage|onLine|offline|online)$/,
 };
 const SITE_CODE = /^public\/.*\.(mjs|js|css|html)$/;
-const DATA = /^public\/(v2\/vendor\/|v2\/games\/pokemon\/data\/)/;
+// Not the site's own code. The game has its own browser tests; its bridge, public/v2/games-host.mjs, is the site's.
+const DATA = /^public\/(v2\/vendor\/|v2\/games\/)/;
 
 // The words a word-diff added or took away.
 export const changedWords = (diff) =>
@@ -46,7 +48,55 @@ export const deepReason = (files, wordsOf) => {
   return '';
 };
 
+const reasonBetween = (base, head, files) =>
+  deepReason(files, (f) =>
+    changedWords(git('diff', '--no-renames', '--unified=0', '--word-diff=porcelain', '--word-diff-regex=-?[A-Za-z_][A-Za-z0-9_-]*|[^[:space:]]', base, head, '--', f)),
+  );
+
+// The commit of the last push to main that passed this workflow, other than headSha.
+// '' when runs exist but none of them passed (the checks must run), null when the workflow has never finished a run.
+const lastMacPass = async (workflowFile, headSha) => {
+  const token = process.env.GH_TOKEN;
+  const repo = process.env.GITHUB_REPOSITORY;
+  if (!token || !repo) throw new Error('GH_TOKEN or GITHUB_REPOSITORY missing');
+  const res = await fetch(
+    `https://api.github.com/repos/${repo}/actions/workflows/${encodeURIComponent(workflowFile)}/runs?branch=main&event=push&status=completed&per_page=10`,
+    {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      signal: AbortSignal.timeout(20000),
+    },
+  );
+  if (!res.ok) throw new Error(`${workflowFile} runs HTTP ${res.status}`);
+  const runs = (await res.json())?.workflow_runs || [];
+  return runs.find((run) => run.conclusion === 'success' && isSha(run.head_sha) && run.head_sha !== headSha)?.head_sha || (runs.length ? '' : null);
+};
+
+const decideMac = async (workflowFile) => {
+  if ((process.env.GITHUB_EVENT_NAME || 'push') !== 'push') return { core: false, deep: true, why: 'not a push' };
+  const head = (!inCi && process.env.DRY_HEAD) || 'HEAD';
+  let base = (!inCi && process.env.DRY_BASE_SHA) || '';
+  if (!base) {
+    base = await lastMacPass(workflowFile, git('rev-parse', head).trim());
+    if (base === null) {
+      try {
+        base = git('rev-parse', `${head}~1`).trim();
+      } catch {
+        // no parent: stays unknown, so the checks run
+      }
+    }
+  }
+  if (!isSha(base) || !isAncestor(base, head)) return { core: false, deep: true, why: 'no valid prior macOS pass base' };
+  const files = changedFiles(base, head);
+  const why = reasonBetween(base, head, files);
+  return { core: false, deep: !!why, why: why || `no such code among ${files.length} changed files since ${short(base)}` };
+};
+
 const decide = async () => {
+  if (process.env.MAC_WORKFLOW) return decideMac(process.env.MAC_WORKFLOW);
   if ((process.env.GITHUB_EVENT_NAME || 'push') !== 'push') return { core: true, deep: true, why: 'not a push' };
   const head = (!inCi && process.env.DRY_HEAD) || 'HEAD';
   let live = (!inCi && process.env.DRY_LIVE_SHA) || '';
@@ -65,9 +115,7 @@ const decide = async () => {
         if (await prePassed(merge[2], p.file, p.ok, p.kind)) return { core: false, deep: false, why: `already passed as ${short(merge[2])} (${p.file})` };
   }
   const files = changedFiles(live, head);
-  const why = deepReason(files, (f) =>
-    changedWords(git('diff', '--no-renames', '--unified=0', '--word-diff=porcelain', '--word-diff-regex=-?[A-Za-z_][A-Za-z0-9_-]*|[^[:space:]]', live, head, '--', f)),
-  );
+  const why = reasonBetween(live, head, files);
   return { core: true, deep: !!why, why: why || `no such code among ${files.length} changed files since ${short(live)}` };
 };
 

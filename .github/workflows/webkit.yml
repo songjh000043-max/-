@@ -1,13 +1,15 @@
 name: WebKit (Safari engine)
 # Called by the deploy workflow and by both pre-test workflows; nothing is deployed when it fails.
-#   core  Linux, Playwright's own image (browsers are in it), iPhone screen and touch: every time. Target: 2 minutes.
-#   deep  macOS 26, only when text, animation, touch, sound, saving or offline code changed (scripts/ci/webkit-scope.mjs). Target: 5 minutes.
-# Both start together. Made-up study data only, no secrets. Screenshots and traces are kept only when a check fails.
+# One Linux job in Playwright's own image (browsers are in it), iPhone screen and touch. Target: 2 minutes.
+#   core  every time.
+#   deep  in the same run, only when the site's text, animation, touch, sound, saving or offline code changed (scripts/ci/webkit-scope.mjs).
+# The deep checks run once more on macOS after the deploy, holding nothing back: webkit-macos.yml.
+# Made-up study data only, no secrets. Screenshots and traces are kept only when a check fails.
 on:
   workflow_call:
     inputs:
       deep:
-        description: "'true' runs the macOS checks too"
+        description: "'true' runs the deep checks too"
         required: true
         type: string
 permissions:
@@ -30,42 +32,19 @@ jobs:
           key: webkit-linux-${{ hashFiles('package.json') }}
           restore-keys: webkit-linux-
       - run: npm install --no-audit --no-fund --prefer-offline
-      - name: Safari engine, core checks
+      - name: Safari engine, core checks (and deep ones when asked)
         env:
+          RUN_DEEP: ${{ inputs.deep }}
           WK_WORKERS: '4'
-        run: npx playwright test -c tests/webkit/playwright.config.mjs --project=core
+        run: |
+          if [ "$RUN_DEEP" = "true" ]; then
+            npx playwright test -c tests/webkit/playwright.config.mjs
+          else
+            npx playwright test -c tests/webkit/playwright.config.mjs --project=core
+          fi
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: webkit-core-failure
-          path: test-results/
-          retention-days: 7
-
-  deep:
-    if: inputs.deep == 'true'
-    # macOS 26 on Intel: on 2026-12-28 the Apple-chip machines (macos-26, macos-latest) got no runner for 15 minutes and were cancelled; these start in seconds.
-    runs-on: macos-26-intel
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: actions/cache@v4
-        with:
-          path: |
-            node_modules
-            ~/Library/Caches/ms-playwright
-          key: webkit-macos26-intel-${{ hashFiles('package.json') }}
-      - run: npm install --no-audit --no-fund --prefer-offline
-      - run: npx playwright install webkit
-      - name: Safari engine on macOS, core and deep checks
-        env:
-          WK_WORKERS: '4'
-        run: npx playwright test -c tests/webkit/playwright.config.mjs
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: webkit-deep-failure
+          name: webkit-failure
           path: test-results/
           retention-days: 7

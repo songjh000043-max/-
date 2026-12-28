@@ -1,0 +1,85 @@
+name: WebKit macOS (post-deploy)
+# The deep Safari checks on macOS, after a push to main. It never holds back a deploy: GitHub's macOS machines can take 15 minutes to start.
+# They run only when the site's text, animation, touch, sound, saving or offline code changed since the last push that passed here
+# (scripts/ci/webkit-scope.mjs, MAC_WORKFLOW), so a run cancelled by a newer push is made up for by that one. By hand they always run.
+# When they fail, it writes an issue, so the owner gets a mail; when they pass again it closes that issue.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  issues: write
+concurrency:
+  group: webkit-macos
+  cancel-in-progress: true
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      deep: ${{ steps.webkit.outputs.deep }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Decide the macOS checks
+        id: webkit
+        env:
+          MAC_WORKFLOW: webkit-macos.yml
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/webkit-scope.mjs
+
+  deep:
+    needs: [plan]
+    if: needs.plan.outputs.deep == 'true'
+    # Intel: on 2026-12-28 the Apple-chip machines (macos-26, macos-latest) got no runner for 15 minutes and were cancelled.
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            ~/Library/Caches/ms-playwright
+          key: webkit-macos26-intel-${{ hashFiles('package.json') }}
+      - run: npm install --no-audit --no-fund --prefer-offline
+      - run: npx playwright install webkit
+      - name: Safari engine on macOS, deep checks
+        env:
+          WK_WORKERS: '4'
+        run: npx playwright test -c tests/webkit/playwright.config.mjs --project=deep
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: webkit-macos-failure
+          path: test-results/
+          retention-days: 7
+      - name: Tell the owner
+        if: always() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OK: ${{ job.status == 'success' }}
+          STATUS: ${{ job.status }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # a newer push took over: not a failure, and that push checks this code too
+          [ "$STATUS" != cancelled ] || exit 0
+          T='사파리(macOS) 정밀 검사 실패'
+          N=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$T in:title" --json number -q '.[0].number // empty')
+          if [ "$OK" = true ]; then
+            [ -z "$N" ] || gh issue close "$N" --repo "$GITHUB_REPOSITORY" --comment "다시 통과했어요. $RUN"
+          elif [ -n "$N" ]; then
+            gh issue comment "$N" --repo "$GITHUB_REPOSITORY" --body "또 실패했어요. $RUN"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$T" --assignee "$GITHUB_REPOSITORY_OWNER" --body "배포한 뒤에 도는 검사예요. 배포는 막지 않았어요. 기록과 화면: $RUN"
+          fi
