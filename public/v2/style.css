@@ -4129,6 +4129,7 @@ html:has(#tour .tour-glass:not([hidden])){background:color-mix(in srgb,var(--bg)
 .pack-look .share-section-label{margin:4px 2px -4px}.pack-look .share-section-label small{font-weight:450}
 .pack-shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pack-shot{display:block;min-height:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;aspect-ratio:4/3}.pack-shot img{display:block;width:100%;height:100%;object-fit:contain}.pack-shot.big{grid-column:1/-1;aspect-ratio:auto}.pack-shot.big img{height:auto}
 @media(max-width:520px){.pack-shots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.move-photos{display:grid;gap:10px;margin-top:14px}.move-photos p{margin:0;font-variant-numeric:tabular-nums}.move-photos .boot-bar{width:100%;margin:0} /* 설정 › 사진 › 기존 사진 R2로 옮기기 */
 .pack-run{display:grid;gap:14px}.pack-run p{margin:0;font-variant-numeric:tabular-nums}.pack-run .boot-bar{width:100%;margin:0}
 .active-study .answer-photo{margin-top:8px}.active-study .answer-photo img{display:block;max-width:100%;max-height:36dvh;object-fit:contain;border-radius:10px;cursor:zoom-in}
 /* 잠금 덱 (2026-12-27): the mark sits in the name itself, so every list layout keeps its columns */
