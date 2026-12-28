@@ -446,9 +446,12 @@ test('진화 축하는 진화 창에서만 하고, 다음 트레이너를 만나
   test.setTimeout(60000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await mountGame(page);
+  // The steps to the next trainer are rolled when this one is beaten: none, so that no wild Pokémon comes in between.
+  await page.evaluate(() => { window.roll = Math.random; Math.random = () => 0; });
   await winBattle(page, { key: '396', level: 13, moves: ['tackle'] });
   const evo = page.locator('[data-pk-modal="evolution"]');
   await expect(evo).toContainText('축하합니다! 찌르꼬는 찌르버드로 진화했다!', { timeout: 20000 });
+  await page.evaluate(() => { Math.random = window.roll; });
   if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, 'evo-done.png') });
   // From here at real speed: an event line would wait for a tap.
   await page.evaluate(() => {
@@ -475,9 +478,9 @@ test('진화 축하는 진화 창에서만 하고, 다음 트레이너를 만나
   }
   const next = await page.evaluate((road) => {
     const p = rs().stageProgress;
-    return { name: db.story.stages.find((s) => s.id === road).trainers[p.trainerIdx]?.nameKo, idx: p.trainerIdx };
+    return { name: db.story.stages.find((s) => s.id === road).trainers[p.trainerIdx]?.nameKo, idx: p.trainerIdx, wild: p.wildNeed };
   }, ROAD);
-  expect(next.idx).toBe(1);
+  expect(next).toMatchObject({ idx: 1, wild: 0 });
   // Lines of the road itself (a found item) may come first: nobody stands there meanwhile.
   const line = page.locator('.pk-evt-line');
   for (let i = 0; i < 5 && await line.isVisible(); i++) {
