@@ -544,4 +544,14 @@ export const PT_PC_CSS = String.raw`
 @media (max-width: 720px) {
   .game-host[data-game="pokemon"] .pk-modal.pk-pcx-modal { height: calc(100dvh - 16px); max-height: calc(100dvh - 16px); }
 }
+/* A phone on its side: the window slides, so the box keeps its places. */
+@media (max-height: 480px) {
+  .game-host[data-game="pokemon"] .pk-modal.pk-pcx-modal { height: calc(100dvh - 12px); max-height: calc(100dvh - 12px); }
+  @container pk-modal (min-width: 600px) {
+    .game-host[data-game="pokemon"] .pk-modal .pk-pcx { flex: none; grid-template-rows: auto auto auto auto auto; }
+    .game-host[data-game="pokemon"] .pk-modal .pk-pcx-grid { height: auto; grid-template-rows: repeat(5, 44px); }
+    .game-host[data-game="pokemon"] .pk-modal .pk-pcx-party-slots { grid-template-rows: repeat(2, 48px); }
+    .game-host[data-game="pokemon"] .pk-modal .pk-pcx-stage { flex: none; height: 116px; }
+  }
+}
 `;

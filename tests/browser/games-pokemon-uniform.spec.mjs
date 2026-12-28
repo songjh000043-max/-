@@ -15,7 +15,7 @@ async function openPlace(page, id) {
 const ORIGIN = `http://127.0.0.1:${process.env.PK_PORT || '4173'}`;
 const SHOT_DIR = process.env.PK_SHOTS_DIR || '';
 if (SHOT_DIR) fs.mkdirSync(SHOT_DIR, { recursive: true });
-const SIZES = [[1280, 800], [420, 800], [390, 844], [360, 740], [320, 640]];
+const SIZES = [[1280, 800], [844, 390], [667, 375], [420, 800], [390, 844], [360, 740], [320, 640]];
 
 test.use({ actionTimeout: 8000 });
 
@@ -267,7 +267,7 @@ test('시설과 상점 창도 같은 부품으로 되어 있다', async ({ page 
 
 test('메인 화면의 글자, 누르는 자리, 가로 폭', async ({ page }) => {
   test.setTimeout(150000);
-  await auditAll(page, SCREENS, () => '.pk-root', [...SIZES, [393, 640]]); // the last: an iPhone below the head of the site
+  await auditAll(page, SCREENS, () => '.pk-root', [...SIZES, [393, 640]]); // an iPhone below the head of the site
 });
 
 test('기술 단추: 가장 긴 이름, 배율, PP가 글자가 넓은 아이폰에서도 단추 안에 있고, ♀ ♂는 우리 글꼴이 그린다', async ({ page }) => {
@@ -360,6 +360,32 @@ test('안내 글은 마지막 낱말 하나만 다음 줄로 떨어뜨리지 않
     await page.evaluate(() => modal(null));
     await WINDOWS.find(([id]) => id === name)[1](page);
     await expect(page.locator(`[data-pk-modal="${name}"]`).getByRole('button', { name: text })).toHaveClass(/pk-pt-btn is-main/);
+  }
+});
+
+test('눕힌 폰: 창이 화면 높이를 다 쓰고, PC의 박스와 진화의 말이 보인다', async ({ page }) => {
+  await mountGame(page);
+  for (const [w, h] of [[844, 390], [667, 375]]) {
+    await page.setViewportSize({ width: w, height: h });
+    const opened = async (name) => {
+      await page.evaluate(() => modal(null));
+      await WINDOWS.find(([id]) => id === name)[1](page);
+      await expect(page.locator(`[data-pk-modal="${name}"]`)).toBeVisible();
+    };
+    await opened('pc-box');
+    const box = await page.locator('.pk-pcx-grid').evaluate((grid) => {
+      const rows = [...grid.children].map((slot) => slot.getBoundingClientRect().height);
+      const win = grid.closest('.pk-modal'), body = win.querySelector('.pk-modal-body');
+      body.scrollTop = body.scrollHeight;
+      return { row: Math.min(...rows), win: win.offsetHeight, end: win.querySelector('.pk-pcx-bar').getBoundingClientRect().bottom <= win.getBoundingClientRect().bottom + 1 };
+    });
+    expect(box.row, `${w}: 박스 한 칸`).toBeGreaterThanOrEqual(40);
+    expect([box.win, box.end], `${w}: PC 창`).toEqual([h - 12, true]);
+    await opened('evolution');
+    expect(await page.locator('[data-pk-modal="evolution"]').evaluate((win) => {
+      const words = win.querySelector('[role="status"]').getBoundingClientRect(), body = win.querySelector('.pk-modal-body').getBoundingClientRect();
+      return words.height > 0 && words.bottom <= body.bottom;
+    }), `${w}: 진화의 말`).toBe(true);
   }
 });
 

@@ -520,6 +520,12 @@ const MENU_CSS = `
   .game-host[data-game="pokemon"] .pk-item-row { flex-wrap: wrap; }
   .game-host[data-game="pokemon"] .pk-item-actions { width: 100%; justify-content: flex-end; }
 }
+/* A phone on its side: every window takes the height there is, under a thin title bar. */
+@media (max-height: 480px) {
+  .game-host[data-game="pokemon"] .pk-modal-backdrop { padding-block: 6px; }
+  .game-host[data-game="pokemon"] .pk-modal-backdrop > .pk-modal.pk-modal { max-height: calc(100dvh - 12px); }
+  .game-host[data-game="pokemon"] .pk-modal-backdrop .pk-modal-head { min-height: 48px; padding-block: 3px; }
+}
 .game-host[data-game="pokemon"] .pk-ribbon {
   display: inline-block; flex: none; width: 24px; height: 24px; background: url("${ASSETS_BASE}ui/resort/ribbons.png") 0 0 / 312px 24px no-repeat;
 }

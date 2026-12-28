@@ -75,6 +75,9 @@ const FIT_MIN_CTRL_H = 96; // smallest height (px) of the buttons area when it h
 const CARD_MAX_W = 600; // widest stage card, and the whole column (style.css, `--pk-card-full`)
 const COL_MIN_W = 444; // the column follows a card made narrow by a low window down to here: above 440 the header is one row
 const COL_MIN_LOWER_W = 360; // …and down to a phone's width once the header of a narrow column is one row too (`is-lower`)
+const SIDE_MAX_WIN_H = 480; // a phone on its side: a window this low and at least SIDE_MIN_W wide has the buttons beside the picture
+const SIDE_MIN_W = 540;
+const SIDE_TALK_H = 72; // kept free below the picture there: a name and two lines
 const SIDE_PANEL_MIN_WIDTH = 880; // host width from which the met-trainer panel sits beside the stage
 
 const DEFAULT_BG = 'bg/plain_day.png';
@@ -804,6 +807,38 @@ export function createStageUI(host, callbacks = {}) {
     if (next) root.style.setProperty('--pk-col', next);
     else root.style.removeProperty('--pk-col');
   }
+  /** A phone on its side (`is-turned`): picture and words left, buttons right, as high as the window. Below the head of the site the page
+      is scrolled to the game once, and then everything is in sight. False = not such a window: the usual column. */
+  function fitSide() {
+    const winH = globalThis.innerHeight || 0;
+    const hostW = root.parentElement?.clientWidth || 0;
+    const on = winH > 0 && winH <= SIDE_MAX_WIN_H && hostW >= SIDE_MIN_W && !scrollBoxOf(root);
+    if (root.classList.contains('is-turned') !== on) root.classList.toggle('is-turned', on);
+    if (!on) return false;
+    root.classList.remove('is-lower', 'is-roomy', 'is-short', 'is-wide');
+    root.classList.add('is-low', 'is-fit', 'is-pocket'); // the words of a place lie on the picture for a while, as on a phone held upright
+    root.style.paddingBottom = '';
+    controlsSlot.style.minHeight = '';
+    if (host?.style.marginBottom) host.style.marginBottom = '';
+    setColumn(0);
+    syncTalk();
+    const top = root.getBoundingClientRect().top + (globalThis.scrollY || 0);
+    const above = viewRow.getBoundingClientRect().top - root.getBoundingClientRect().top;
+    // Scrolled to the game, either its own head or the one the site keeps at the top (`--header-h`) stands above the picture.
+    const stuck = parseFloat(globalThis.getComputedStyle(root).getPropertyValue('--header-h')) || 0;
+    const free = Math.floor(winH - 10 - (top < winH / 6 ? top + above : Math.max(above, stuck)));
+    for (let i = 0; i < 2; i += 1) { // a narrower picture may break the line below it once more
+      const talk = Math.max(SIDE_TALK_H, root.dataset.pkTalk === 'flow' ? dialogueBox.offsetHeight : 0);
+      const stageH = Math.max(FIT_MIN_STAGE_TALL_H, free - talk - 4);
+      setCardMax(Math.floor(Math.min(stageH * 1.6, root.clientWidth * 0.54)));
+    }
+    const cap = `${Math.max(FIT_MIN_CTRL_H, free)}px`;
+    if (controlsSlot.style.maxHeight !== cap) controlsSlot.style.maxHeight = cap;
+    controlsSlot.classList.toggle('is-scroll', controlsSlot.scrollHeight > free + 1);
+    syncMore();
+    if (evtCurrent) placeEvtLine();
+    return true;
+  }
   // One column, as in the study pane: the header, the menu and the buttons are as wide as the picture. What does not fit is
   // first drawn tighter (`is-low`), then a narrow column loses a row above the picture (`is-lower`). Decided with the reserved
   // height of the buttons, never with the board that happens to stand there: nothing moves when a board changes. The answer
@@ -812,6 +847,7 @@ export function createStageUI(host, callbacks = {}) {
     fitFrame = 0;
     if (!root.isConnected) return;
     root.classList.remove('is-lowest');
+    if (fitSide()) return;
     let lowest = false; // its talk window is lower where nobody speaks: the buttons get that, never the picture
     for (const level of [0, 1, 2]) {
       root.classList.toggle('is-low', level > 0);
@@ -974,7 +1010,7 @@ export function createStageUI(host, callbacks = {}) {
     // The site's menu stands left of the game: windows open over the middle of the game, not of the browser (menu_kit.mjs).
     const at = box.getBoundingClientRect();
     box.style.setProperty('--pk-mid', `${Math.max(0, Math.round(at.left + at.right - (globalThis.innerWidth || 0)))}px`);
-    const wide = width >= SIDE_PANEL_MIN_WIDTH;
+    const wide = width >= SIDE_PANEL_MIN_WIDTH && !root.classList.contains('is-turned');
     root.classList.toggle('is-wide', wide);
     const room = (width - CARD_MAX_W) / 2 - 8; // right of the widest card, up to the host edge
     if (wide) root.style.setProperty('--pk-side-w', `${Math.floor(Math.max(132, Math.min(184, room)))}px`);

@@ -78,6 +78,7 @@ ${R} .pk-evo-stage:is([data-phase="morph"], [data-phase="flash"]) .pk-evo-rays {
 ${R} .pk-evo-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity 620ms ease-out; }
 ${R} .pk-evo-stage[data-phase="flash"] .pk-evo-flash { opacity: 1; transition: opacity 260ms ease-in; }
 ${R} .pk-evo-stage[data-phase="done"] .pk-evo-mon { transition: none; }
+@media (max-height: 480px) { ${R} .pk-evo-stage { max-height: max(132px, calc(100dvh - 236px)); } }
 @keyframes pk-evo-spin { to { transform: rotate(360deg); } }
 @keyframes pk-evo-twinkle { 0%, 100% { opacity: 0.2; transform: rotate(45deg) scale(0.7); } 50% { opacity: 0.95; transform: rotate(45deg) scale(1.25); } }
 @media (prefers-reduced-motion: reduce) {

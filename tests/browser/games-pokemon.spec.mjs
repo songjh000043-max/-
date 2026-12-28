@@ -933,7 +933,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     footer.id = 'pk-test-scroll-space';
     footer.style.cssText = 'position:absolute; top:840px; height:1px; width:1px; pointer-events:none';
     document.body.append(footer);
-    window.scrollTo(0, 120);
+    window.scrollTo(0, 100); // the menu row of the game still stands below the head of the site
   });
   const initialY = await page.evaluate(() => window.scrollY);
   expect(initialY).toBeGreaterThanOrEqual(100);

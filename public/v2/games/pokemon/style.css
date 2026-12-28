@@ -58,6 +58,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] {
   --pk-gap: 6px;
   gap: var(--pk-gap);
   min-width: 0;
+  isolation: isolate; /* nothing of the game climbs over the head of the site when the page is scrolled */
 }
 
 /* The site shrinks whatever is pressed. Here a picture, a talk window or a whole scene can be the button: it would come off its
@@ -3017,3 +3018,11 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 /* While an event line is up nobody stands on the stage: the words are not theirs. */
 .game-host[data-game="pokemon"] .pk-stage.has-evt:not(.is-battle) .pk-actor-enemy:has(.pk-is-trainer) { visibility: hidden; }
 
+/* `is-turned` (stage.mjs fitSide): a phone on its side. Picture and words stand left, the buttons right of them, both as high as the window. */
+.game-host[data-game="pokemon"] .pk-root.is-turned { --pk-card-full: 880px; --pk-deck: 480px; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+.game-host[data-game="pokemon"] .pk-root.is-turned > :is(.pk-header, .pk-quick-menu, .pk-journey) { grid-column: 1 / -1; }
+.game-host[data-game="pokemon"] .pk-root.is-turned > .pk-view-row { width: var(--pk-card-max, 50%); }
+.game-host[data-game="pokemon"] .pk-root.is-turned > .pk-controls-area { grid-area: 3 / 2; margin-bottom: 0; }
+.game-host[data-game="pokemon"] .pk-root.is-turned.has-guide > .pk-controls-area { margin-top: var(--pk-guide-room); }
+.game-host[data-game="pokemon"] .pk-root.is-turned .pk-controls-slot { min-height: 0; }
+.game-host[data-game="pokemon"] .pk-root.is-turned .pk-controls-slot.is-under { height: auto; }
