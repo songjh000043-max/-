@@ -442,7 +442,7 @@ export function createStageUI(host, callbacks = {}) {
   // Build HUD helper
   function buildHud(side) {
     const name = el('span', { class: 'pk-hud-name' });
-    const shiny = el('span', { class: 'pk-pt-shiny pk-hud-shiny', role: 'img', hidden: true, title: '이로치', 'aria-label': '이로치', style: `background-image: url("${assetUrlFn('ui/summary/shiny_and_pokerus_cured_icon.png')}")` });
+    const shiny = el('span', { class: 'pk-pt-shiny pk-hud-shiny', role: 'img', hidden: true, title: '이로치', 'aria-label': '이로치' });
     const gender = el('span', { class: 'pk-hud-gender' });
     const lv = el('span', { class: 'pk-hud-lv' });
     const topRow = el('div', { class: 'pk-hud-top' }, [
@@ -1152,8 +1152,11 @@ export function createStageUI(host, callbacks = {}) {
 
   let alertTimer = null;
   let alertPlace = '';
+  // A window that stands on the bottom of the screen moves its title when it grows: the alert on it goes along.
+  const alertFollow = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (!alertEl.hidden && alertEl.classList.contains('is-on-head')) coverHead(alertEl.parentNode); }) : null;
   function hideAlert() {
     if (alertTimer) clearTimeout(alertTimer);
+    alertFollow?.disconnect();
     alertTimer = null;
     alertEl.hidden = true;
   }
@@ -1163,15 +1166,25 @@ export function createStageUI(host, callbacks = {}) {
     if (alertEl.parentNode !== parent) parent.appendChild(alertEl);
     alertEl.classList.toggle('is-in-modal', parent !== viewportCard);
     alertEl.classList.remove('is-on-head');
-    Object.assign(alertEl.style, { top: '', left: '', width: '', minHeight: '' });
+    Object.assign(alertEl.style, { top: '', left: '', width: '', maxWidth: '', minHeight: '' });
     if (parent !== viewportCard) coverHead(parent);
   }
   /** In a narrow window the alert lies on the whole title bar up to the close button: half a title beside it reads as a mistake. */
   function coverHead(backdrop) {
     const bar = [...backdrop.querySelectorAll('.pk-modal-head')].filter((n) => n.getClientRects().length).pop();
     const head = bar?.getBoundingClientRect();
-    if (!head?.width || head.width > 600) return;
+    if (!head?.width) return;
     const [from, close] = [backdrop.getBoundingClientRect(), bar.querySelector('.pk-close-btn')?.getBoundingClientRect()];
+    if (head.width > 600) {
+      // Wide: the title stays in sight, so the alert keeps to the room between its last word and the close button.
+      const start = Math.max(...[...bar.querySelectorAll('.pk-modal-title-wrap > *')].map((n) => n.getBoundingClientRect().right)) + 12;
+      const room = (close?.width ? close.left : head.right) - 12 - start;
+      if (room >= 200) {
+        if (alertEl.getBoundingClientRect().left < start) Object.assign(alertEl.style, { left: `${start + room / 2 - from.left}px`, maxWidth: `${room}px` });
+        return;
+      }
+    }
+    alertFollow?.observe(bar.parentElement);
     const left = head.left + 8;
     const right = (close?.width ? close.left : head.right) - 8;
     alertEl.classList.add('is-on-head');
@@ -1182,10 +1195,10 @@ export function createStageUI(host, callbacks = {}) {
   function notify(text, { container = null, place = '' } = {}) {
     if (!text) return;
     alertPlace = place;
-    placeAlert(container);
+    alertEl.classList.remove('is-in');
     alertEl.textContent = String(text);
     alertEl.hidden = false;
-    alertEl.classList.remove('is-in');
+    placeAlert(container); // measures the words, so they come first
     void alertEl.offsetWidth;
     alertEl.classList.add('is-in');
     if (alertTimer) clearTimeout(alertTimer);

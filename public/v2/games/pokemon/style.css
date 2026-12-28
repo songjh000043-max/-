@@ -29,6 +29,7 @@
   padding: 0;
   color: var(--pk-ink);
   font-family: "Pk Signs", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", "Pretendard", "Segoe UI", "Noto Sans KR", sans-serif; /* as the site */
+  text-wrap: balance; text-wrap: pretty; /* inherited: no window leaves one word alone on its last line */
 }
 
 html[data-theme="dark"] .game-host[data-game="pokemon"] {
@@ -136,6 +137,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] {
 /* Before the game: the newest save is being read, or asked about */
 .game-host[data-game="pokemon"] .pk-gate-screen { display: grid; place-items: center; min-height: min(420px, 60dvh); padding: 16px; }
 .game-host[data-game="pokemon"] .pk-gate-box { display: grid; gap: 10px; justify-items: center; width: min(100%, 360px); padding: 22px 18px; border: 1px solid var(--pk-line); border-radius: 4px; background: var(--pk-card-bg); color: var(--pk-ink); text-align: center; word-break: keep-all; text-wrap: balance; }
+.game-host[data-game="pokemon"] .pk-gate-box:focus { outline: none; } /* it holds the focus for a reader; its buttons show their own */
 .game-host[data-game="pokemon"] .pk-gate-box > strong { font-size: 17px; }
 .game-host[data-game="pokemon"] .pk-gate-box > p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--pk-muted); }
 .game-host[data-game="pokemon"] .pk-gate-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
@@ -2584,6 +2586,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   border: 0 solid transparent;
   border-width: calc(var(--px) * 8px) calc(var(--px) * 24px) calc(var(--px) * 8px) calc(var(--px) * 16px);
   border-image: url("assets/ui/hub/message_box_00.png") 8 24 8 16 fill / calc(var(--px) * 8px) calc(var(--px) * 24px) calc(var(--px) * 8px) calc(var(--px) * 16px) stretch;
+  background: #fff padding-box;
   image-rendering: pixelated;
   pointer-events: none;
 }

@@ -22,7 +22,7 @@ ${R} .pk-stage.is-battle > .pk-trap-open { display: none; }
 ${R} .pk-trap-rows { display: grid; gap: 6px; }
 ${R} .pk-trap-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 8px; border: 2px solid #acbdc5; background: #fff; color: #283038; font-size: 13px; }
 ${R} .pk-trap-row > span { flex: 1 1 140px; min-width: 0; display: grid; }
-${R} .pk-trap-row small { color: #5b6670; word-break: keep-all; }
+${R} .pk-trap-row small { color: #5b6670; font-size: 12px; line-height: 1.35; word-break: keep-all; }
 ${R} .pk-trap-row.is-done { opacity: .72; }
 `;
   document.head.appendChild(style);

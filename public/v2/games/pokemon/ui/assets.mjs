@@ -266,8 +266,11 @@ function appendChildSafe(parent, child) {
     parent.appendChild(child);
     return;
   }
-  parent.appendChild(document.createTextNode(String(child)));
+  parent.appendChild(document.createTextNode(glueDots(child)));
 }
+
+/** `가 · 나`: the dot never starts a line, and a price (`· 1 P`) never stands alone on the next one. */
+export const glueDots = (text) => String(text).replace(/ · (\d+) P(?![A-Za-z])/g, '\u00a0·\u00a0$1\u00a0P').replace(/ · /g, '\u00a0· ');
 
 export function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);
@@ -292,7 +295,7 @@ export function el(tag, attrs = {}, children = []) {
           node.dataset[dk] = String(dv);
         }
       } else if (key === 'text') {
-        node.textContent = String(val);
+        node.textContent = glueDots(val);
       } else if (key.startsWith('on') && typeof val === 'function') {
         node.addEventListener(key.slice(2).toLowerCase(), val);
       } else if (

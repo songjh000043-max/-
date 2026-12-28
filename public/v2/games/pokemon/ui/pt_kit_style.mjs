@@ -96,10 +96,10 @@ export const PT_KIT_CSS = String.raw`
 }
 
 /* 9-slices for any screen: add the class to a box. --px is one DS pixel (whole numbers only). */
-.game-host[data-game="pokemon"] :is(.pk-pt-win, .pk-pt-talk, .pk-pt-round) { --px: 2; box-sizing: border-box; border: 0 solid transparent; border-radius: 0; background: none; box-shadow: none; image-rendering: pixelated; }
+.game-host[data-game="pokemon"] :is(.pk-pt-win, .pk-pt-talk, .pk-pt-round) { --px: 2; box-sizing: border-box; border: 0 solid transparent; border-radius: 0; background: #fff padding-box; box-shadow: none; image-rendering: pixelated; } /* the paper under the picture: the words must read before (or without) it */
 .game-host[data-game="pokemon"] .pk-pt-win { border-width: calc(var(--px) * 6px); border-image: ${art('ui/party/window.png')} 6 fill / calc(var(--px) * 6px) stretch; color: #283038; }
 .game-host[data-game="pokemon"] .pk-pt-talk { border-width: calc(var(--px) * 8px) calc(var(--px) * 24px) calc(var(--px) * 8px) calc(var(--px) * 16px); border-image: ${art('ui/hub/message_box_00.png')} 8 24 8 16 fill / calc(var(--px) * 8px) calc(var(--px) * 24px) calc(var(--px) * 8px) calc(var(--px) * 16px) stretch; color: #283038; }
-.game-host[data-game="pokemon"] .pk-pt-round { border-width: calc(var(--px) * 6px); border-image: ${art('ui/party/button.png')} 6 fill / calc(var(--px) * 6px) stretch; color: #fff; cursor: pointer; }
+.game-host[data-game="pokemon"] .pk-pt-round { border-width: calc(var(--px) * 6px); border-image: ${art('ui/party/button.png')} 6 fill / calc(var(--px) * 6px) stretch; background-color: #005aff; color: #fff; cursor: pointer; }
 .game-host[data-game="pokemon"] .pk-pt-round:is(:active, :focus-visible) { border-image-source: ${art('ui/party/button_on.png')}; }
 
 /* Windows: message, command menu, round button (9-slices of the kit) */
@@ -253,6 +253,8 @@ export const PT_KIT_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-pt-shiny,
 .game-host[data-game="pokemon"] .pk-pt-ball { display: inline-block; flex: none; background-repeat: no-repeat; background-position: 0 0; image-rendering: pixelated; }
 .game-host[data-game="pokemon"] .pk-pt-shiny { width: 16px; height: 16px; background-size: 16px 32px; }
+/* The star of the games is 7 points wide: blown up it is a red blot. Drawn like ♀ ♂, with the same white ring. */
+.game-host[data-game="pokemon"] .pk-pt-shiny:not(.is-pokerus) { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.4 9.9 5.7 14.6 6.2 11.1 9.3 12.1 13.9 8 11.5 3.9 13.9 4.9 9.3 1.4 6.2 6.1 5.7Z' fill='%23e01818' stroke='%23fff' stroke-width='2.4' stroke-linejoin='round' paint-order='stroke'/%3E%3C/svg%3E") center / contain no-repeat; image-rendering: auto; }
 .game-host[data-game="pokemon"] .pk-pt-shiny.is-pokerus { background-position: 0 100%; }
 .game-host[data-game="pokemon"] .pk-pt-ball { width: 32px; height: 32px; background-size: 32px 64px; }
 .game-host[data-game="pokemon"] .pk-pt-ball.is-open { background-position: 0 -32px; }
