@@ -2,6 +2,7 @@
 // in the same chunked format as each user's own save. Everyone signed in may read it;
 // only the admin account may write (enforced by firestore.rules, not just by this code).
 import * as M from './model.mjs';
+import {makeReports} from './reports.mjs';
 import {encode,decode,fetchMedia,planWrites,reuseRefs,stageRefs,batchParts,refsOf,localParts,packManifest,unpackManifest,indexKeys,contentDigits} from './storage.mjs';
 
 // SHA-256 of 'cards:'+email in hex, at once (crypto.subtle only answers later, and the buttons of the 공유 드라이브 need to know now)
@@ -49,5 +50,5 @@ export function makeShared(api,fs,user,{photos=null,admin=M.SHARED_ADMIN}={}){
     }catch(e){console.warn('Shared chunk cleanup',e.message)}
     know(next.manifest);return{revision:rev,manifest:next.manifest,state:shared};
   }
-  return{read,head,write,isAdmin,email:user?.email||''};
+  return{read,head,write,isAdmin,email:user?.email||'',reports:user?.uid?makeReports(api,fs,user,isAdmin):null};
 }
