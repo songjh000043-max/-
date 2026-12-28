@@ -23,6 +23,7 @@ import {studyView,startStudy,studyAction,studyChange,studyKey,startDeckStudy,set
 import {applySilhouettes} from './silhouette.mjs';
 import {coverUrl,coverMark,coverMasks,coverReady,learnCovers,markOf} from './masks.mjs';
 import {missWindow,missCSV} from './misses.mjs';
+import {uploadCard,uploading} from './upload-card.mjs';
 import {initTour} from './tutorial.mjs';
 import * as points from './points.mjs';
 import * as timer from './timer.mjs';
@@ -34,7 +35,7 @@ import {pdfView,openPDF,pdfAction,pdfChange,pdfInput,resumePDFDraft,savePDFDraft
 // Release stamp: must match sw.js CACHE (dc2-release-N), index.html ?v=N and style.css --dc-css-release (checked by npm test).
 // An iPhone kept serving an old style.css with new scripts (2026-12-12: every new layout looked broken) — if the stylesheet
 // on the page is not this release's, load it again bypassing every cache.
-export const RELEASE=517;
+export const RELEASE=519;
 {const v=getComputedStyle(document.documentElement).getPropertyValue('--dc-css-release').trim(),link=document.querySelector('link[rel="stylesheet"][href*="style.css"]');if(link&&v!==String(RELEASE))link.href='./style.css?v='+RELEASE+'&r='+Date.now()}
 const main=$('#main'),dialog=$('#modal');
 // The home list's own tiles. 최근 학습 shows one of them a second time (data-recent, library-ui.mjs recentStudy): that row is left out of the order, the
@@ -796,7 +797,7 @@ function guide(){const b=bindings(ctx.state.settings),kb=a=>esc(keyLabel(b[a])),
   L('PDF 문제지','덱 메뉴 → 내보내기. 문제 옆에 정답·해설(인쇄 창에서 ‘PDF로 저장’). <b>정답 맨 뒤에</b>를 고르면 문제만 먼저 나오고 정답·해설은 끝에 모여요.'),
   L('JSON · ZIP','사진까지 담겨 다시 가져올 수 있어요. 가림 칸이 있는 덱은 ZIP으로 나가요(칸은 만든 그대로 담기고, 학습할 때는 글자만 지우고, 이름을 가리키는 선 끝에 같은 크기의 작은 칸을 붙여 길이가 드러나지 않아요. 사진에 이미 그려진 번호 상자도 똑같이 작게 바꿔요). 고쳐서 같은 덱에 올리면 그 카드들이 고쳐져요. 오답만 새 덱·JSON으로도. 문제마다 틀린 횟수는 덱 메뉴의 <b>오답 통계</b>에서 엑셀 파일로.'),
   L('카드 한 장','학습 중 공유 버튼 → 사진으로 복사·저장, 문제·정답·해설 복사.'),
-  L('공유 드라이브','왼쪽 메뉴. 공유된 덱은 그대로 학습하거나 <b>복사</b>해서 내 것으로.')]],
+  L('공유 드라이브','왼쪽 메뉴. 공유된 덱은 그대로 학습하거나 <b>복사</b>해서 내 것으로. 관리자가 올릴 때는 몇 MB 중 얼마나 올라갔는지 창으로 보여 줘요.')]],
  ['sync','저장 · 동기화',[
   L('자동 저장','로그인하면 기기끼리 자동으로 맞춰져요. 인터넷이 끊긴 채 푼 기록도 연결되면 합쳐요.'),
   L('두 기기에서 열었을 때','저장은 한 번에 <b>한 기기</b>에서만 돼요. 두 기기가 같이 열려 있으면 양쪽 화면에서 어디서 할지 물어보고, <b>먼저 누른 쪽</b>을 따라요. 고르지 않은 기기는 위에 <b>오프라인</b>이라고 뜨고, 그동안 푼 건 저장되지 않아요. 온라인이던 기기를 닫거나 다른 앱으로 가면 저절로 온라인이 되고, 그 기기에서 하던 곳부터 이어져요. 바로 바꾸려면 <b>여기에 저장하기</b>를 누르세요.'),
@@ -876,8 +877,8 @@ async function onAction(d,b,e){
  case'drive':ctx.drive=d.value==='shared'?'shared':'mine';ctx.folderId=null;ctx.selectMode=false;ctx.selected?.clear?.();draw();if(ctx.drive==='shared'&&(!ctx.sharedAt||Date.now()-ctx.sharedAt>60000))loadShared();break;
  case'share-refresh':await loadShared({quiet:false});break;
  case'share-copy':{const made=await mutate(s=>M.copySharedToMine(s,[{kind:k,id}],null),{ready:()=>{ctx.drive='mine';ctx.folderId=null}});toast((k==='folder'?'폴더를':'덱을')+' 내 드라이브에 복사했어요.');const el=main.querySelector('[data-item-id="'+CSS.escape(made[0].id)+'"]');el?.scrollIntoView({block:'center'});break}
- case'share-remove':{const drive=ctx.sharedDrive;if(!drive?.isAdmin)return toast('공유 드라이브는 관리자만 수정할 수 있어요.');const x=item(ctx.state,k,id);if(!await confirm('공유 드라이브에서 내리기','‘'+(x?.name||'')+'’ — 공유 드라이브에서 내려요. 다른 사람들의 화면에서도 사라져요. 관리자의 내 드라이브 원본은 그대로예요.','내리기'))return;await sharedWrite(sh=>M.removeFromShared(sh,k,id),'공유 드라이브에서 내렸어요.','공유 드라이브에서 내리는 중…');break}
- case'share-publish':{const drive=ctx.sharedDrive;if(!drive?.isAdmin)return toast('공유 드라이브는 관리자만 수정할 수 있어요.');const items=[...ctx.selected].map(x=>{const i=x.indexOf(':');return{kind:x.slice(0,i),id:x.slice(i+1)}}).filter(x=>x.kind==='folder'||x.kind==='deck');if(!items.length)return toast('올릴 덱이나 폴더를 선택하세요.');let n=null;await sharedWrite(sh=>{n=M.publishToShared(sh,ctx.state,items)},null,'공유 드라이브에 올리는 중…');ctx.selectMode=false;ctx.selected.clear();draw();toast('공유 드라이브에 올렸어요 · 덱 '+(n?.decks||0)+'개'+(n?.folders?' · 폴더 '+n.folders+'개':''));break}
+ case'share-remove':{const drive=ctx.sharedDrive;if(!drive?.isAdmin)return toast('공유 드라이브는 관리자만 수정할 수 있어요.');const x=item(ctx.state,k,id);if(!await confirm('공유 드라이브에서 내리기','‘'+(x?.name||'')+'’ — 공유 드라이브에서 내려요. 다른 사람들의 화면에서도 사라져요. 관리자의 내 드라이브 원본은 그대로예요.','내리기'))return;await sharedWrite(sh=>M.removeFromShared(sh,k,id),'공유 드라이브에서 내렸어요.','공유 드라이브에서 내리는 중');break}
+ case'share-publish':{const drive=ctx.sharedDrive;if(!drive?.isAdmin)return toast('공유 드라이브는 관리자만 수정할 수 있어요.');const items=[...ctx.selected].map(x=>{const i=x.indexOf(':');return{kind:x.slice(0,i),id:x.slice(i+1)}}).filter(x=>x.kind==='folder'||x.kind==='deck');if(!items.length)return toast('올릴 덱이나 폴더를 선택하세요.');let n=null;await sharedWrite(sh=>{n=M.publishToShared(sh,ctx.state,items)},null,'공유 드라이브에 올리는 중');ctx.selectMode=false;ctx.selected.clear();draw();toast('공유 드라이브에 올렸어요 · 덱 '+(n?.decks||0)+'개'+(n?.folders?' · 폴더 '+n.folders+'개':''));break}
  case'home':if(await leaveWorkshop()&&workRoutes.includes(ctx.route))goBack();break;case'open-folder':if(b.closest('.heading-path')&&b.getAttribute('aria-current')==='page'&&id&&!ctx.selectMode&&!item(ctx.state,'folder',id)?.shared){renameFolderInline(id,b);break}openFolder(id);break;case'tile-more':{const t=b.closest('.foldertile,.decktile,.cardrow,.unified-tools');if(!t)break;if(t.closest('.library-list')&&t.matches('.foldertile,.decktile')){const on=!t.classList.contains('more-open');ctx.setRowOpen?.(t,on);if(on&&innerWidth<=850)setTimeout(()=>{if(t.classList.contains('more-open')&&t.getBoundingClientRect().bottom>innerHeight)t.scrollIntoView({block:'end',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})},230) /* the last row on a phone screen: bring its menu up */;break} /* list rows: 三 slides the row over to its icon tray (2026-12-19) */const open=!t.classList.contains('more-open');for(const o of main.querySelectorAll('.more-open'))if(o!==t){o.classList.remove('more-open');o.querySelector('.tile-more')?.setAttribute('aria-expanded','false')}t.classList.toggle('more-open',open);b.setAttribute('aria-expanded',String(open));ctx.moreOpen=open?(t.dataset.itemId||'tools'):null;tileMenu(open?t:null);break} /* phone list: ⋯ opens the row's icons below it (user 2026-12-12 '목록형이 너무 뚱뚱해') */case'open-deck':case'add-cards':if(ctx.route==='search')searchBack=leftSearch();openDeck(id);break;case'create':await createOrEdit(k);break;case'edit-item':if(k==='folder'){const t=b.closest('.foldertile'),go=()=>renameFolderInline(id,(rowOfId('.foldertile',id,t)||t)?.querySelector('h3'));if(b.closest('.row-actions'))setTimeout(go,120);else go()}else await createOrEdit(k,id);break;case'pick-color':colorPop(b,k,id);break;
  case'star':if(k==='deck'&&!ctx.state.cards.some(c=>c.deckId===id)){toast('덱에 카드를 추가한 뒤 즐겨찾기를 등록하세요.');break}await starItem(k,id);break;
  case'delete':await removeSelection([{kind:k,id}]);break;case'reset':await reset(id);break;case'reset-folder':await resetFolder(id);break;
@@ -1186,15 +1187,17 @@ if(!['f-flash.web.app','f-flash.firebaseapp.com','daily-cards-8fe0b.web.app','da
  async finish(state,key='v2:sim'){await accountHooks.setAccount(key,state);accountHooks.lock(false)}};
 if(!['f-flash.web.app','f-flash.firebaseapp.com','daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com'].includes(location.hostname)){window.__dcCanSync=o=>ctx.canApplyRemote(o);window.__dcPhotos=photos}if(!['f-flash.web.app','f-flash.firebaseapp.com','daily-cards-8fe0b.web.app','daily-cards-8fe0b.firebaseapp.com'].includes(location.hostname))window.__dcUseSharedDrive=drive=>{ctx.sharedDrive=drive;ctx.sharedAt=0;return loadShared()};
 let sharedPush=Promise.resolve(),sharedQueued=false;
+// what the drive says while it writes → the card (upload-card.mjs)
+const sharedSteps=run=>({onProgress(p){if(p.photos)run.at(5+10*p.done/(p.total||1),'사진 준비 중 · '+p.done+' / '+p.total+'장');else if(p.bytes)run.sent(p.done,p.total);else if(p.finish)run.at(96,'마무리하는 중')}});
 // How many shared folders/decks/cards a state holds: an admin edit that only takes things away is reported as 삭제, not 저장 (user 2026-12-18).
 function sharedCount(st){const decks=new Set(st.decks.filter(d=>d.shared).map(d=>d.id));return st.folders.filter(f=>f.shared).length+decks.size+st.cards.filter(c=>decks.has(c.deckId)).length}
 let sharedKind='';
 function pushShared(kind=''){if(sharedQueued){if(kind!=='delete')sharedKind='';return}sharedKind=kind;sharedQueued=true;ctx.sharedPending=true;
- sharedPush=sharedPush.catch(()=>{}).then(async()=>{sharedQueued=false;const del=sharedKind==='delete';const drive=ctx.sharedDrive;if(!drive?.isAdmin)return;const base=await drive.read();const next=M.mirrorToShared(structuredClone(base.state),ctx.state);const r=await drive.write(next,base);ctx.sharedBase={revision:r.revision,manifest:r.manifest};ctx.sharedAt=Date.now();await mutate(s=>{s.settings.sharedRevision=r.revision},{allowShared:true,render:false});toast(del?'공유 드라이브에서 삭제했어요.':'공유 드라이브에 저장했어요.')})
-  .catch(e=>{console.warn('shared push',e);toast('공유 드라이브 저장 실패: '+(e?.message||e)+' · 이 기기에는 남아 있어요. 다시 수정하면 다시 저장해요.')}).finally(()=>{if(!sharedQueued)ctx.sharedPending=false})}
+ let run=null;sharedPush=sharedPush.catch(()=>{}).then(async()=>{sharedQueued=false;const del=sharedKind==='delete';const drive=ctx.sharedDrive;if(!drive?.isAdmin)return;run=uploadCard(del?'공유 드라이브에서 삭제하는 중':'공유 드라이브에 저장하는 중');const base=await drive.read();run.at(4);const next=M.mirrorToShared(structuredClone(base.state),ctx.state);const r=await drive.write(next,base,sharedSteps(run));ctx.sharedBase={revision:r.revision,manifest:r.manifest};ctx.sharedAt=Date.now();await mutate(s=>{s.settings.sharedRevision=r.revision},{allowShared:true,render:false});run.end();toast(del?'공유 드라이브에서 삭제했어요.':'공유 드라이브에 저장했어요.')})
+  .catch(e=>{console.warn('shared push',e);run?.fail((e?.message||e)+' 이 기기에는 남아 있어요. 다시 수정하면 다시 저장해요.');toast('공유 드라이브 저장 실패: '+(e?.message||e)+' · 이 기기에는 남아 있어요. 다시 수정하면 다시 저장해요.')}).finally(()=>{if(!sharedQueued)ctx.sharedPending=false})}
 // Admin only: always edit the latest server copy, then publish it and refresh the mirror.
-async function sharedWrite(change,message,progress='공유 드라이브 저장 중…'){const drive=ctx.sharedDrive;if(!drive?.isAdmin)throw Error('공유 드라이브는 관리자만 수정할 수 있어요.');ctx.locked||toast(progress);
- const base=await drive.read();const next=structuredClone(base.state);change(next);await drive.write(next,base);ctx.sharedAt=0;await loadShared();if(message)toast(message)}
+async function sharedWrite(change,message,title='공유 드라이브에 저장하는 중'){const drive=ctx.sharedDrive;if(!drive?.isAdmin)throw Error('공유 드라이브는 관리자만 수정할 수 있어요.');if(uploading())throw Error('아직 올리는 중이에요. 끝난 뒤에 다시 해 주세요.');
+ const run=uploadCard(title);try{const base=await drive.read();run.at(4);const next=structuredClone(base.state);change(next);await drive.write(next,base,sharedSteps(run));run.at(98,'화면을 새로 맞추는 중');ctx.sharedAt=0;await loadShared();run.end();if(message)toast(message)}catch(e){run.fail(e?.message||'인터넷 연결을 확인하고 다시 해 주세요.');throw e}}
 // Deck editing: the title bar, the tools row and (in select mode) the selection bar stay stacked at the top while scrolling.
 let workshopSticky;
 // Toolbars marked .sticky-tools (home/folder sort·layout·select, selection bars, search filters, favorites, trash, drafts, PDF review, card writing, batch results)
