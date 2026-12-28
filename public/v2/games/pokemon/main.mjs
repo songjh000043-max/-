@@ -167,7 +167,7 @@ import { createPokeathlonFeature } from './ui/pokeathlon.mjs';
 import { itemNameKo } from './engine/item_sources.mjs';
 import { catchMon } from './engine/looks.mjs';
 import { getBadgeIcon, getItemIcon, loadSpriteMetrics } from './ui/assets.mjs';
-import { discIcon } from './ui/pt_bag.mjs';
+import { discIcon, itemBrief } from './ui/pt_bag.mjs';
 import { createPtModal, ptSay } from './ui/pt_kit.mjs';
 import { keepScroll, renderControls } from './ui/battle_controls.mjs';
 import {
@@ -390,7 +390,7 @@ async function startGame(host, api, server) {
   let speedTimer = null;
   let speedIdleReason = '';
   const speedNews = []; // event lines of the run going on
-  let battleSubView = 'root'; // root | moves | bag | party | target (who gets `battleItem`)
+  let battleSubView = 'root'; // root | moves | bag | item (use `battleItem` or not) | party | target (who gets `battleItem`)
   let battleItem = '';
   let bagTab = 'balls';
   let lowPointsMsg = '';
@@ -1133,6 +1133,7 @@ async function startGame(host, api, server) {
     if (battleSubView === 'party') return '포켓몬을 골라 주세요.';
     if (b.askSwitch) return askSwitchLine(b);
     if (battleSubView === 'bag') return '어떤 도구를 쓸까요?';
+    if (battleSubView === 'item') return itemBrief(db.items[battleItem]);
     if (battleSubView === 'target') return `${withJosa(db.items[battleItem]?.nameKo || '도구', '을', '를')} 누구에게 쓸까요?`;
     const mon = b.playerSide?.team?.[b.playerSide?.activeIdx ?? 0];
     const name = mon?.nickname || db?.pokedex?.species?.[mon?.key]?.nameKo || '포켓몬';
@@ -1142,7 +1143,8 @@ async function startGame(host, api, server) {
   /** A line about the choice at hand (why it is refused, what is asked): the dialogue box is the only message window. */
   function sayInBattle(text) {
     lastBattleText = text;
-    stageUI.showBattlePrompt(text, text === battlePromptText(getRegionState().activeBattle));
+    // What a tool does is news, not the question the buttons ask anyway: a phone shows it too.
+    stageUI.showBattlePrompt(text, battleSubView !== 'item' && text === battlePromptText(getRegionState().activeBattle));
   }
 
   /** Player's turn starts: the last turn's lines make way for the prompt (also kept for re-renders). */
@@ -1474,8 +1476,9 @@ async function startGame(host, api, server) {
         persist();
         renderControlsForCurrent('battle');
       },
-      onSetSubView: (sv) => {
+      onSetSubView: (sv, slug) => {
         battleSubView = sv;
+        if (slug) battleItem = slug;
         promptBattleTurn(rs.activeBattle);
         renderControlsForCurrent('battle');
       },
@@ -3177,6 +3180,10 @@ async function startGame(host, api, server) {
         if (uiAction.partyIdx == null) {
           const plan = battleItemPlan(db, battle, slug);
           if (plan.why) {
+            if (battleSubView === 'item') { // not this one: the list again, and the reason
+              battleSubView = 'bag';
+              renderControlsForCurrent('battle');
+            }
             sayInBattle(plan.why);
             return;
           }
@@ -3209,7 +3216,7 @@ async function startGame(host, api, server) {
     busy = true;
     lowPointsMsg = '';
     // The bag, the moves and the party board close at once: the turn plays over the four commands.
-    const chosenFrom = battleSubView;
+    const chosenFrom = battleSubView === 'item' ? 'bag' : battleSubView;
     battleSubView = 'root';
     renderControlsForCurrent('battle');
 

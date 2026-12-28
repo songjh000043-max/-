@@ -166,7 +166,11 @@ const SCREENS = [
     if (await back.count()) await back.click();
     await page.locator('.pk-cmd-bag').click();
     await page.locator('.pk-bag-tabs button', { hasText: '회복' }).click();
-    await expect(page.locator('.pk-bag-eff')).toHaveCount(4);
+    await expect(page.locator('.pk-bag-item')).toHaveCount(4);
+  }],
+  ['battle-berry-ask', async (page) => { // what one of them does, and whether to use it
+    await page.locator('.pk-bag-item').first().click();
+    await expect(page.locator('[data-pk-bag-use]')).toHaveCount(2);
   }],
   ['battle-egg', async (page) => { // what an egg says, on the lowest card there is
     await page.evaluate((road) => show(road, { battle: 'wild', rs: { party: [mk('445', 62), mk('133', 1, { isEgg: true, eggStepsMax: 100, eggStepsLeft: 40 }), mk('133', 1, { isEgg: true, eggStepsMax: 100, eggStepsLeft: 90 })] } }), ROAD);

@@ -863,13 +863,16 @@ function renderBattleBag(slot, ctx) {
     tab: ctx.bagTab || localBagTab,
     busy: Boolean(ctx.busy),
     recentSlug: ctx.recentItem,
+    picked: ctx.subView === 'item' ? ctx.battleItem : '',
+    onPick: (slug) => ctx.onSetSubView?.(slug ? 'item' : 'bag', slug),
     onTab: (id) => {
       localBagTab = id;
+      if (ctx.subView === 'item') ctx.onSetSubView?.('bag');
       if (typeof ctx.onSetBagTab === 'function') ctx.onSetBagTab(id);
       else renderControls(slot, { ...ctx, bagTab: id });
     },
     onUse: (slug) => ctx.onBattleAction?.({ type: 'item', itemSlug: slug, slug }),
-    onBack: () => ctx.onSetSubView?.('root'),
+    onBack: () => ctx.onSetSubView?.(ctx.subView === 'item' ? 'bag' : 'root'),
   });
 }
 
@@ -904,7 +907,7 @@ function renderBattleControls(slot, ctx) {
 
   if (ctx.battleNode) panel.appendChild(ctx.battleNode);
   else if (subView === 'moves') panel.appendChild(renderBattleMoves(ctx));
-  else if (subView === 'bag') panel.appendChild(renderBattleBag(slot, ctx));
+  else if (subView === 'bag' || subView === 'item') panel.appendChild(renderBattleBag(slot, ctx));
   else if (subView === 'target' && ctx.db?.items?.[ctx.battleItem]) panel.appendChild(renderBattleParty(ctx, { target: true }));
   else if (subView === 'party') panel.appendChild(renderBattleParty(ctx));
   else if (ctx.battle?.askSwitch) panel.appendChild(renderBattleAsk(ctx));

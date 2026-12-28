@@ -268,6 +268,11 @@ const command = (page, name) => page.locator('.pk-cmd-pad').getByRole('button', 
 const back = (page) => page.locator('.pk-ctrl-battle .pk-pt-back');
 const pocket = (page, id) => page.locator(`[data-pk-battle-pocket="${id}"]`).click();
 const item = (page, name) => page.locator('.pk-bagb .pk-bag-item', { hasText: name });
+/** Picks a tool of the bag and says yes. */
+const use = async (page, name) => {
+  await item(page, name).click();
+  await page.locator('[data-pk-bag-use]').first().click();
+};
 const slots = (page) => page.locator('.pk-ptb .pk-ptc');
 
 for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]]) {
@@ -310,15 +315,55 @@ for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]])
   });
 }
 
-test('배틀 가방: 쓸 수 있는 것만 있고, 도구를 누르면 바로 닫힌 뒤 결과가 나온다', async ({ page }) => {
+for (const [width, height, least] of [[390, 844, 6], [390, 664, 6], [320, 640, 6], [375, 553, 4], [844, 390, 4], [1280, 800, 9], [1920, 1080, 9]]) {
+  test(`배틀 가방 ${width}x${height}: 이름만 있어 ${least}개는 한눈에 보이고, 누르면 대사창이 설명하고 아래에서 쓸지 묻는다`, async ({ page }) => {
+    const balls = ['poke-ball', 'great-ball', 'ultra-ball', 'net-ball', 'nest-ball', 'dusk-ball', 'quick-ball', 'timer-ball', 'heal-ball'];
+    const errors = await open(page, 'wild', { size: { width, height }, rs: { bag: Object.fromEntries(balls.map((b) => [b, 3])) } });
+    // The picture never moves, and nothing is pushed off the window.
+    const picture = () => page.locator('.pk-stage').evaluate((n) => { const b = n.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round); });
+    const before = await picture();
+    const still = async (at) => {
+      expect(await picture(), at).toEqual(before);
+      expect(await page.locator('.pk-ctrl-battle').evaluate((n) => Math.round(n.getBoundingClientRect().bottom - innerHeight)), at).toBeLessThanOrEqual(0);
+    };
+    await command(page, /가방/);
+    const whole = await page.locator('.pk-bag-list').evaluate((list) => {
+      const box = list.getBoundingClientRect();
+      return [...list.children].map((n) => n.getBoundingClientRect()).filter((r) => r.top >= box.top && r.bottom <= box.bottom + 1).length;
+    });
+    expect(whole).toBeGreaterThanOrEqual(least);
+    await still('list');
+    await item(page, '네트볼').click();
+    await expect(say(page)).toHaveText(db.items['net-ball'].effectKo);
+    await expect(page.locator('.pk-dialogue')).toBeVisible();
+    await expect(page.locator('[data-pk-bag-ask="net-ball"]')).toContainText('네트볼 ×3');
+    await still('question');
+    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/battlebag-${width}x${height}-ask.png` });
+    // Nothing is thrown yet: both ways back lead to the list.
+    await page.locator('[data-pk-bag-use="no"]').click();
+    await expect(page.locator('.pk-bagb .pk-bag-item')).toHaveCount(9);
+    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/battlebag-${width}x${height}.png` });
+    await item(page, '힐볼').click();
+    await back(page).click();
+    await expect(page.locator('.pk-bagb .pk-bag-item')).toHaveCount(9);
+    expect((await live(page)).bag).toMatchObject({ 'net-ball': 3, 'heal-ball': 3 });
+    await back(page).click();
+    await expect(page.locator('.pk-cmd-pad')).toBeVisible();
+    await still('commands');
+    expect(errors).toEqual([]);
+  });
+}
+
+test('배틀 가방: 쓸 수 있는 것만 있고, 사용한다를 누르면 바로 닫힌 뒤 결과가 나온다', async ({ page }) => {
   await open(page, 'wild', { fast: false });
   await command(page, /가방/);
   await expect(page.locator('.pk-bagb .pk-bag-item')).toHaveText([/몬스터볼/]);
   await pocket(page, 'battle');
   expect((await page.locator('.pk-bagb .pk-bag-item strong').allTextContents()).sort()).toEqual(['삐삐인형', '플러스파워']);
   // The bag is gone while the turn is still playing (real speed here).
+  await item(page, '플러스파워').click();
   const open_ = await page.evaluate(() => {
-    [...document.querySelectorAll('.pk-bagb .pk-bag-item')].find((n) => n.textContent.includes('플러스파워')).click();
+    document.querySelector('[data-pk-bag-use="x-attack"]').click();
     return [Boolean(document.querySelector('.pk-bagb')), Boolean(document.querySelector('.pk-cmd-pad')), document.querySelector('.pk-cmd-bag').disabled];
   });
   expect(open_).toEqual([false, true, true]);
@@ -332,11 +377,11 @@ test('회복 도구: 대상을 고르고, 이유를 말하며, 뒤로는 가방�
   await command(page, /가방/);
   await pocket(page, 'medicine');
   // Nobody can take it: the bag stays and the dialogue box says so.
-  await item(page, '해독제').click();
+  await use(page, '해독제');
   await expect(say(page)).toContainText('효과가 없어요');
   await expect(page.locator('.pk-bagb')).toBeVisible();
 
-  await item(page, '상처약').click();
+  await use(page, '상처약');
   await expect(page.locator('.pk-bagb')).toHaveCount(0);
   await expect(page.locator('[data-pk-battle-party="item"]')).toBeVisible();
   await expect(say(page)).toHaveText('상처약을 누구에게 쓸까요?');
@@ -352,14 +397,14 @@ test('회복 도구: 대상을 고르고, 이유를 말하며, 뒤로는 가방�
   await expect(page.locator('[data-pk-battle-pocket="medicine"]')).toHaveAttribute('aria-pressed', 'true');
 
   // The one on the bench is healed, not the one in battle.
-  await item(page, '상처약').click();
+  await use(page, '상처약');
   await slots(page).nth(1).click();
   await expect(page.locator('.pk-cmd-bag')).toBeEnabled();
   let rs = await live(page);
   expect([rs.bag.potion, rs.party[1].hp, rs.activeBattle.playerSide.activeIdx]).toEqual([2, 50, 0]);
 
   await command(page, /가방/);
-  await item(page, 'PP에이드').click();
+  await use(page, 'PP에이드');
   await slots(page).nth(0).click();
   await expect(say(page)).toHaveText('초염몽의 어느 기술에 쓸까요?');
   await expect(page.locator('.pk-ptb .pk-ptp-menu button').first()).toHaveText('화염방사 3/10');
@@ -601,7 +646,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
     expect([(await live(page)).bag['ultra-ball'], await page.evaluate(() => window.bal)]).toEqual([3, 49]);
     // Medicine in between does not push it out, another ball from the bag takes its place.
     await command(page, /^가방/);
-    await item(page, '몬스터볼').click();
+    await use(page, '몬스터볼');
     await expect(ball).toHaveAccessibleName('몬스터볼 던지기, 4개 남음', { timeout: 20000 });
     await expect.poll(async () => (await live(page)).lastBall).toBe('poke-ball');
     await page.evaluate(async () => {
@@ -614,7 +659,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
     await expect(ball).toHaveCount(0); // none left
     // The Master Ball is thrown from the bag only.
     await command(page, /^가방/);
-    await item(page, '마스터볼').click();
+    await use(page, '마스터볼');
     await expect.poll(async () => (await live(page)).bag['master-ball'] || 0, { timeout: 20000 }).toBe(0);
     expect((await live(page)).lastBall).toBe('poke-ball');
     expect(errors).toEqual([]);

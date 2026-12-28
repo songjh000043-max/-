@@ -1337,6 +1337,7 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await expect(page.locator('.pk-enemy-shadow')).toBeVisible();
   await page.locator('.pk-cmd-pad').getByRole('button', { name: /가방/ }).click();
   await page.locator('.pk-bag-list').getByRole('button', { name: /마스터볼/ }).click();
+  await page.locator('[data-pk-bag-use="master-ball"]').click();
   await expect(page.locator('.pk-sprite-enemy.pk-caught-hide')).toBeAttached();
   await expect(page.locator('.pk-enemy-shadow')).toBeHidden();
   await expect.poll(async () => (await region()).activeBattle).toBeNull();
@@ -2397,8 +2398,7 @@ test('Pokémon narrow window: no text below 11px, no cut-off labels, all quick m
       const tiny = texts.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 11 && !e.closest('.pk-pt-gauge')).map((e) => `${getComputedStyle(e).fontSize} ${name(e)}`);
       const clipped = texts.filter((e) => {
         const cs = getComputedStyle(e);
-        // What an item does is cut to one line on purpose (`…`, all of it in the title).
-        if (cs.overflowX === 'visible' || e.matches('input, textarea, select, .pk-bag-eff')) return false;
+        if (cs.overflowX === 'visible' || e.matches('input, textarea, select')) return false;
         return e.scrollWidth > e.clientWidth + 1;
       }).map(name);
       const outside = texts.filter((e) => {
