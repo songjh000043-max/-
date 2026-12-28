@@ -31,6 +31,8 @@ jobs:
       game_mode: ${{ steps.scope.outputs.game_mode }}
       game_shards: ${{ steps.scope.outputs.game_shards }}
       game_total: ${{ steps.scope.outputs.game_total }}
+      wk_core: ${{ steps.webkit.outputs.core }}
+      wk_deep: ${{ steps.webkit.outputs.deep }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,6 +57,21 @@ jobs:
           FAST: ${{ steps.fast.outputs.fast }}
           GH_TOKEN: ${{ github.token }}
         run: node scripts/ci/scope.mjs
+      # Safari engine checks: always, except when exactly this code already passed them on its pre/ branch in the last 24 hours.
+      - name: Decide Safari checks
+        id: webkit
+        env:
+          REUSE: 'true'
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/webkit-scope.mjs
+
+  # No release goes out, fast or not, before these pass (both deploy jobs ask for it).
+  webkit:
+    needs: [plan]
+    if: needs.plan.outputs.wk_core == 'true'
+    uses: ./.github/workflows/webkit.yml
+    with:
+      deep: ${{ needs.plan.outputs.wk_deep }}
 
   verify:
     runs-on: ubuntu-latest
@@ -151,8 +168,10 @@ jobs:
 
   # [fast] pushes: hosting only (never Firestore rules), guarded against overwriting newer live releases.
   fast_deploy:
-    needs: [plan, verify]
-    if: github.ref == 'refs/heads/main' && needs.plan.outputs.fast == 'true'
+    needs: [plan, verify, webkit]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && needs.plan.outputs.fast == 'true' && needs.verify.result == 'success' &&
+      (needs.webkit.result == 'success' || (needs.webkit.result == 'skipped' && needs.plan.outputs.wk_core == 'false'))
     runs-on: ubuntu-latest
     concurrency:
       group: daily-cards-production
@@ -184,8 +203,11 @@ jobs:
           projectId: daily-cards-8fe0b
 
   build_and_deploy:
-    needs: [plan, verify, browser_site, browser_game]
-    if: github.ref == 'refs/heads/main' && needs.plan.outputs.fast != 'true'
+    needs: [plan, verify, browser_site, browser_game, webkit]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && needs.plan.result == 'success' && needs.plan.outputs.fast != 'true' &&
+      needs.verify.result == 'success' && needs.browser_site.result == 'success' && needs.browser_game.result == 'success' &&
+      (needs.webkit.result == 'success' || (needs.webkit.result == 'skipped' && needs.plan.outputs.wk_core == 'false'))
     runs-on: ubuntu-latest
     concurrency:
       group: daily-cards-production
@@ -246,7 +268,8 @@ jobs:
   # Site-only deploys: the full game suite runs once the site is live.
   game_after:
     needs: [plan, build_and_deploy]
-    if: github.ref == 'refs/heads/main' && needs.plan.outputs.fast != 'true' && needs.plan.outputs.scope == 'site'
+    # !cancelled(): a skipped webkit job further up would otherwise skip this one too
+    if: "!cancelled() && needs.build_and_deploy.result == 'success' && needs.plan.outputs.scope == 'site'"
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -278,7 +301,7 @@ jobs:
   # Game-only deploys: the full site suite runs once the game is live.
   site_after:
     needs: [plan, build_and_deploy]
-    if: github.ref == 'refs/heads/main' && needs.plan.outputs.fast != 'true' && needs.plan.outputs.scope == 'game'
+    if: "!cancelled() && needs.build_and_deploy.result == 'success' && needs.plan.outputs.scope == 'game'"
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
