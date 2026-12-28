@@ -4238,15 +4238,14 @@ html[data-theme=dark] #seatBar{box-shadow:inset 0 0 0 1px #ffffff26}#seatBar[dat
  .foldergrid.library-list .foldertile .folder-art,.foldergrid.library-list .foldertile .folder-open>svg{width:26px!important;height:26px!important}
  .library-list .sum-decks{display:none}
  .library-list :is(.decktile,.foldertile)>:is(.compact-progress,.no-cards){margin:0 8px 0 0!important}
- .library-list :is(.decktile,.foldertile) .compact-progress.compact-progress{height:14px}
  .deckgrid.library-list .decktile .deck-title-group>.deck-total{right:8px;line-height:24px;font-size:12px!important}
  .foldergrid.library-list .foldertile>.folder-open::after{content:"";position:absolute;inset:0}
  .foldergrid.library-list .foldertile>:is(.compact-progress,.no-cards){pointer-events:none}
  .foldergrid.library-list .foldertile>:is(.folder-buttons,.row-side,.row-actions,input){position:relative;z-index:1}
  .foldergrid.library-list .foldertile>.row-actions{position:absolute;z-index:2}
  .library-list .row-side{align-self:stretch;gap:0}
- .library-list .row-side>.tile-more{width:44px;height:100%;min-height:48px}
- .library-list .row-side>.tile-more::before{inset:-12px -4px -14px 0}
+ .library-list .row-side>button.tile-more{width:44px;height:100%;min-height:48px}
+ .library-list .row-side>button.tile-more::before{inset:-12px -4px -14px 0}
  .library-list .row-side>.icon[data-action="star"]{display:none}
  .library-list .row-side{position:relative}.library-list .row-side>.icon[data-action="star"].star-on{display:inline-grid;position:absolute;top:-7px;right:15px;width:14px;height:14px;min-height:14px;pointer-events:none}.library-list .row-side>.star-on svg{width:13px;height:13px}.library-list .more-open>.row-side>.star-on{display:none!important}
  .library-list .folder-buttons .folder-missed{display:none!important}
