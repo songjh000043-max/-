@@ -97,3 +97,18 @@ test('Firestore emulator: the note of which device saves is the owner\'s alone, 
   await assertFails(api.setDoc(at(a),{...d,extra:1}));await assertFails(api.setDoc(at(a),{...d,guests:Object.fromEntries(Array.from({length:21},(_,i)=>['g'+i,ph]))}));await assertFails(api.setDoc(api.doc(a,'users','alice','live','other'),d))
  }finally{await env.cleanup()}
 });
+
+test('Firestore emulator: 오류 신고 — anyone signed in sends ten a day, only the admin reads, settles and deletes',async()=>{
+ const rules=readFileSync('firestore.rules','utf8').replace(SHARED_ADMIN,createHash('sha256').update('cards:boss@test.dev').digest('hex')),env=await initializeTestEnvironment({projectId:'demo-daily-cards-reports',firestore:{rules}});
+ try{const {makeReports}=await import('../public/v2/reports.mjs');
+  const a=env.authenticatedContext('alice',{email:'a@test.dev',email_verified:true}).firestore(),b=env.authenticatedContext('bob',{email:'b@test.dev',email_verified:true}).firestore(),boss=env.authenticatedContext('boss',{email:'boss@test.dev',email_verified:true}).firestore(),fake=env.authenticatedContext('fake',{email:'boss@test.dev',email_verified:false}).firestore(),anon=env.unauthenticatedContext().firestore();
+  const mine=makeReports(api,a,{uid:'alice'},false),chief=makeReports(api,boss,{uid:'boss'},true),info={where:'홈',app:519,device:'아이폰',errors:''};
+  const first=await mine.send({text:'안 눌려요',shot:'data:image/jpeg;base64,AA==',...info});assert.equal(await chief.fresh(),1);const [row]=await chief.list();assert.equal(row.text,'안 눌려요');assert.ok(row.at>0);assert.equal(await chief.shot(first),'data:image/jpeg;base64,AA==');
+  for(const db of [a,b,fake,anon]){await assertFails(api.getDocFromServer(api.doc(db,'reports',first)));await assertFails(api.getDocsFromServer(api.collection(db,'reports')));await assertFails(api.getDocFromServer(api.doc(db,'reportShots',first)));await assertFails(api.updateDoc(api.doc(db,'reports',first),{status:'done'}));await assertFails(api.deleteDoc(api.doc(db,'reports',first)))}
+  const day=first.split('_')[1],doc=(db,id)=>api.doc(db,'reports',id),good={uid:'bob',text:'x',at:api.serverTimestamp(),app:1,where:'홈',device:'맥',errors:'',shot:false,status:'new'};
+  await assertFails(api.setDoc(doc(anon,'bob_'+day+'_0'),good));await assertFails(api.setDoc(doc(a,'bob_'+day+'_0'),good));await assertFails(api.setDoc(doc(b,'bob_'+(day-1)+'_0'),good));await assertFails(api.setDoc(doc(b,'bob_'+day+'_10'),good));await assertFails(api.setDoc(doc(b,'free'),good));
+  for(const bad of [{text:''},{text:'x'.repeat(2001)},{status:'done'},{uid:'alice'},{more:1},{at:new Date(0)},{errors:'x'.repeat(4001)}])await assertFails(api.setDoc(doc(b,'bob_'+day+'_0'),{...good,...bad}));
+  await assertSucceeds(api.setDoc(doc(b,'bob_'+day+'_0'),good));await assertFails(api.setDoc(doc(b,'bob_'+day+'_0'),good));await assertFails(api.setDoc(api.doc(b,'reportShots','bob_'+day+'_1'),{uid:'bob',data:'x'.repeat(700001)}));
+  for(let i=1;i<10;i++)await mine.send({text:'n'+i,...info});await assert.rejects(()=>mine.send({text:'열한째',...info}),/오늘은 더/);
+  await chief.settle(first,true);assert.equal(await chief.fresh(),10);await assertFails(api.updateDoc(api.doc(boss,'reports',first),{text:'고침'}));await chief.remove(row);assert.equal((await chief.list()).length,10);assert.equal(await chief.shot(first),'');
+ }finally{await env.cleanup()}});
