@@ -1,5 +1,6 @@
 /** 배틀 화면과 스피드 모드: 배틀 가방, 대상 고르기, 파티판, 볼 문구, 교체할지 묻기, 결과만 보는 배틀. */
 import { test, expect } from '@playwright/test';
+import { pressAway } from './games-kit.mjs';
 import { readFileSync } from 'node:fs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -271,7 +272,7 @@ const item = (page, name) => page.locator('.pk-bagb .pk-bag-item', { hasText: na
 /** Picks a tool of the bag and says yes. */
 const use = async (page, name) => {
   await item(page, name).click();
-  await page.locator('[data-pk-bag-use]').first().click();
+  await pressAway(page.locator('[data-pk-bag-use]:not([data-pk-bag-use="no"])'));
 };
 const slots = (page) => page.locator('.pk-ptb .pk-ptc');
 
@@ -340,7 +341,7 @@ for (const [width, height, least] of [[390, 844, 6], [390, 664, 6], [320, 640, 6
     await still('question');
     if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/battlebag-${width}x${height}-ask.png` });
     // Nothing is thrown yet: both ways back lead to the list.
-    await page.locator('[data-pk-bag-use="no"]').click();
+    await pressAway(page.locator('[data-pk-bag-use="no"]'));
     await expect(page.locator('.pk-bagb .pk-bag-item')).toHaveCount(9);
     if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/battlebag-${width}x${height}.png` });
     await item(page, '힐볼').click();

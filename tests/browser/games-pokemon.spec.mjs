@@ -1,7 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { SITE_KEY, sentSave, withServer } from './games-kit.mjs';
+import { pressAway, sentSave, SITE_KEY, withServer } from './games-kit.mjs';
 
 /** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
 async function openPlace(page, id) {
@@ -1339,7 +1339,7 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await expect(page.locator('.pk-enemy-shadow')).toBeVisible();
   await page.locator('.pk-cmd-pad').getByRole('button', { name: /가방/ }).click();
   await page.locator('.pk-bag-list').getByRole('button', { name: /마스터볼/ }).click();
-  await page.locator('[data-pk-bag-use="master-ball"]').click();
+  await pressAway(page.locator('[data-pk-bag-use="master-ball"]'));
   await expect(page.locator('.pk-sprite-enemy.pk-caught-hide')).toBeAttached();
   await expect(page.locator('.pk-enemy-shadow')).toBeHidden();
   await expect.poll(async () => (await region()).activeBattle).toBeNull();
@@ -3133,7 +3133,7 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
   await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
   await page.locator('.pk-controls-slot button', { hasText: '가방' }).click();
   await page.locator('.pk-controls-slot button', { hasText: '마스터볼' }).click();
-  await page.locator('[data-pk-bag-use="master-ball"]').click();
+  await pressAway(page.locator('[data-pk-bag-use="master-ball"]'));
   await expect.poll(async () => (await region()).pokedexCaught).toContain('480');
   await expect.poll(async () => (await region()).stageProgress.wildBossDone).toBe(true);
   await clearLines();

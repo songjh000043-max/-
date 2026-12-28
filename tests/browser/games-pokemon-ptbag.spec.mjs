@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { pressAway } from './games-kit.mjs';
 
 /** Mounts the game on route 203 with a full bag. `over` goes into the region. */
 async function open(page, over = {}) {
@@ -526,7 +527,7 @@ test('배틀 가방: 주머니, 설명, 트레이너 배틀에는 볼이 없다,
   await expect(bag.locator('.pk-bag-item')).toHaveCount(2);
   await bag.locator('.pk-bag-item', { hasText: '상처약' }).first().click();
   await expect(page.locator('.pk-dialogue-text')).toContainText('포켓몬의 HP를 20 회복한다');
-  await bag.locator('[data-pk-bag-use="no"]').click();
+  await pressAway(bag.locator('[data-pk-bag-use="no"]'));
   const panel = await page.locator('.pk-ctrl-battle').boundingBox();
   expect(panel.y + panel.height).toBeLessThanOrEqual(900);
   await expect(bag.locator('.pk-bag-recent')).toHaveAccessibleName('최근 상처약 ×3');

@@ -163,6 +163,14 @@ export async function playUntil(page, done) {
   throw new Error(`막힘: ${JSON.stringify(await readState(page)).slice(0, 600)}`);
 }
 
+/** Presses `button` until it is gone: a press on the very spot of the one just before (`tapOnce`) does nothing, and a test is that fast. */
+export async function pressAway(button) {
+  await expect(async () => {
+    if (await button.count()) await button.click({ timeout: 1000 });
+    await expect(button).toHaveCount(0, { timeout: 450 });
+  }).toPass({ timeout: 15000 });
+}
+
 export async function expectNoOverflow(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 }
