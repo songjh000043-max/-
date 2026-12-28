@@ -24,30 +24,32 @@ export function photoSize(data){
  if(!r||!(r[0]>0&&r[1]>0))r=[1000,1000];sizes.set(id,r);if(sizes.size>400)sizes.delete(sizes.keys().next().value);return r
 }
 const n1=v=>Math.round(v*10)/10,wide=s=>[...String(s)].reduce((a,ch)=>a+(ch.charCodeAt(0)>255?1:.58),0);
-// 글자 길이로 유추되지 않게 (2026-12-28 사용자 '사진 가리기로 만들었을 때 글자의 길이로 유추가 돼버리는 게 아쉬워'): a box fits its name, so a short box is a short name and a tall one a name of
-// two lines. Only what is drawn changes, the cards keep their boxes: names that stand in one column all get the column's width and the height of its tallest name, up to half way to the
-// next one. It comes from the whole set of boxes, never from which one is asked, so the picture is the same for every card of a photo, and a box always covers what it covered.
-// Drawn shapes (원형) and boxes far bigger than a name stay as they are; so does what they cover — nothing grows over them. → [{x,y,w,h}] of the photo, in the order of masks
-export function evenBoxes(masks,ratio=1){const all=masks.map((m,i)=>({i,x:m.x,y:m.y,r:m.x+m.w,b:m.y+m.h,w:m.w,h:m.h,name:m.shape!=='ellipse'&&m.w<=.45&&m.w>0&&m.h>0})),out=masks.map(m=>({x:m.x,y:m.y,w:m.w,h:m.h}));
- const hs=all.filter(b=>b.name).map(b=>b.h).sort((a,b)=>a-b),mid=hs[hs.length>>1]||0,tall=b=>b.h>mid*2.3||b.h>.2,cols=[];
- for(const b of all.filter(b=>b.name).sort((a,b)=>b.w-a.w||a.i-b.i)){const c=cols.find(c=>{const s=c[0],both=Math.min(s.r,b.r)-Math.max(s.x,b.x);return both>=b.w*.6||both>0&&(Math.abs(b.x-s.x)<.06||Math.abs(b.r-s.r)<.06)});if(c)c.push(b);else cols.push([b])}
- const spans=cols.map(c=>({x:Math.min(...c.map(b=>b.x)),r:Math.max(...c.map(b=>b.r))})),widest=Math.max(0,...spans.map(s=>s.r-s.x)),line=Math.min(...hs),PAD=.004;
- cols.forEach((c,k)=>{const {x,r}=spans[k],want=c.length>2?r-x:Math.min(.3,Math.max(r-x,widest,line*8/ratio)),more=Math.max(0,want-(r-x)),right=(x+r)/2>.5; // one or two names tell their length by themselves: as wide as the widest column, away from the middle of the photo
-  let L=x-(right?0:more),Q=r+(right?more:0);if(Q>1-PAD){L=Math.min(x,Math.max(x-.06,L-(Q-1+PAD)));Q=Math.max(r,1-PAD)}if(L<PAD){Q=Math.max(r,Math.min(r+.06,Q+PAD-L));L=Math.min(x,PAD)}
-  const names=c.filter(b=>!tall(b)),H=Math.max(0,...names.map(b=>b.h));c.sort((a,b)=>a.y+a.b-b.y-b.b);
-  c.forEach((b,n)=>{const cy=(b.y+b.b)/2,h=tall(b)?b.h:H;let t=cy-h/2,e=cy+h/2;
-   for(const [o,up] of [[c[n-1],true],[c[n+1],false]]){if(!o)continue;const om=(o.y+o.b)/2,half=(cy+om)/2;if(up)t=Math.max(t,Math.max(half,o.b)+PAD/2);else e=Math.min(e,Math.min(half,o.y)-PAD/2)}
-   t=Math.max(0,Math.min(t,b.y));e=Math.min(1,Math.max(e,b.b));let l=Math.min(L,b.x),q=Math.max(Q,b.r);
-   for(const o of all){if(c.includes(o)||o.y>=e||o.b<=t)continue;if(o.x>=b.r-PAD)q=Math.max(b.r,Math.min(q,o.x-PAD));else if(o.r<=b.x+PAD)l=Math.min(b.x,Math.max(l,o.r+PAD));else if(o.y>=b.b-PAD)e=Math.max(b.b,Math.min(e,o.y-PAD/2));else if(o.b<=b.y+PAD)t=Math.min(b.y,Math.max(t,o.b+PAD/2))}
-   out[b.i]={x:l,y:t,w:q-l,h:e-t}})});
- return out}
-function boxes(masks,W,H,open,at=null){at??=new Map(evenBoxes(masks,W/H).map((b,i)=>[masks[i],b]));
- const u=Math.max(W,H)/1000,pos=m=>{const b=at.get(m);return{x:b.x*W,y:b.y*H,w:b.w*W,h:b.h*H,round:m.shape==='ellipse'}},rect=(b,fill,line,t)=>b.round?'<ellipse cx="'+n1(b.x+b.w/2)+'" cy="'+n1(b.y+b.h/2)+'" rx="'+n1(b.w/2)+'" ry="'+n1(b.h/2)+'" fill="'+fill+'" stroke="'+line+'" stroke-width="'+n1(t*u)+'"/>':'<rect x="'+n1(b.x)+'" y="'+n1(b.y)+'" width="'+n1(b.w)+'" height="'+n1(b.h)+'" fill="'+fill+'" stroke="'+line+'" stroke-width="'+n1(t*u)+'"/>',
+// 딱 가릴 곳만, 길이는 안 보이게 (2026-12-28 사용자 '다른 구조물들까지 안 보이고 그냥 다 가려지잖아. 딱 가릴 부분만 가리고, 길이 추정 안 되게 ?만 딱 들어갈 작은 사각형'): what is covered is the box the card has and
+// never more. It gets no edge and no colour of its own — the photo just outside it is drawn over it from all four sides (thin strips, pulled across). Of two
+// opposite sides the lighter wins, of the two pairs the darker: a line or a letter that arrives on one side leaves no streak, on white paper as on a dark photo. On it stands one small square, the same for every name of the photo, so nothing says how long the name was.
+// Nothing under the box is ever read for this: the strips lie outside it. A drawn circle or a box far bigger than a name covers a part of the picture, not a name: it stays a plain cover.
+export const isName=m=>m.shape!=='ellipse'&&m.w<=.6&&m.h<=.2;
+// → {side, spots:[{x,y,at:-1|0|1} — the square begins at, is centred on, or ends at x — or null for a plain cover]} in photo pixels, in the order of masks. Names that begin under each other keep the square where they begin,
+// names that end under each other where they end (that is where their lines arrive); a name by itself has it in the middle.
+export function markSpots(masks,W,H){const u=Math.max(W,H)/1000,L=masks.map((m,i)=>({i,x:m.x*W,y:m.y*H,w:m.w*W,h:m.h*H,ok:isName(m)&&m.w>0&&m.h>0})),names=L.filter(b=>b.ok),hs=names.map(b=>Math.min(b.h,b.w)).sort((a,b)=>a-b),side=Math.max(18*u,Math.min(40*u,(hs[hs.length>>1]||0)*.92)),spots=L.map(()=>null);
+ for(const b of names){const near=k=>names.filter(o=>o!==b&&Math.abs(k(o)-k(b))<9*u).length,l=near(o=>o.x),r=near(o=>o.x+o.w),at=l&&l>=r?-1:r?1:0;
+  spots[b.i]={x:at<0?b.x+2*u:at?b.x+b.w-2*u:b.x+b.w/2,y:b.y+b.h/2,at}}
+ return{side,spots}}
+// the photo's own surroundings over a box
+function blend(b,W,H,u){const g=6*u,s=Math.max(1,2*u),e=1.5*u,X=Math.max(0,b.x-e),Y=Math.max(0,b.y-e),w=Math.min(W,b.x+b.w+e)-X,h=Math.min(H,b.y+b.h+e)-Y, // 6 away: past the edge of a box that was already drawn on the photo
+  cut=([x,y,cw,ch])=>x<0||y<0||x+cw>W||y+ch>H?'':'<svg x="'+n1(-3*u)+'" y="'+n1(-3*u)+'" width="'+n1(w+6*u)+'" height="'+n1(h+6*u)+'" viewBox="'+[x,y,cw,ch].map(n1).join(' ')+'" preserveAspectRatio="none"><use href="#ph"/></svg>',
+  pair=(p,q)=>{const a=cut(p),c=cut(q);return a&&c?a+'<g style="mix-blend-mode:lighten">'+c+'</g>':a+c},group=(t,mode='')=>'<g style="isolation:isolate'+mode+'">'+t+'</g>',tb=pair([X,Y-g-s,w,s],[X,Y+h+g,w,s]),lr=pair([X-g-s,Y,s,h],[X+w+g,Y,s,h]);
+ return '<svg x="'+n1(X)+'" y="'+n1(Y)+'" width="'+n1(w)+'" height="'+n1(h)+'">'+group(tb&&lr?group(tb)+group(lr,';mix-blend-mode:darken'):tb||lr||'<rect width="100%" height="100%" fill="#fff"/>')+'</svg>'} // the strips reach 3 past the box and one clip cuts them all: no half-covered last pixel for a line to show in
+function boxes(masks,W,H,open,at=null){at??=(({side,spots})=>({side,spot:new Map(masks.map((m,i)=>[m,spots[i]]))}))(markSpots(masks,W,H));
+ const u=Math.max(W,H)/1000,pos=m=>({x:m.x*W,y:m.y*H,w:m.w*W,h:m.h*H,round:m.shape==='ellipse'}),rect=(b,fill,line,t)=>b.round?'<ellipse cx="'+n1(b.x+b.w/2)+'" cy="'+n1(b.y+b.h/2)+'" rx="'+n1(b.w/2)+'" ry="'+n1(b.h/2)+'" fill="'+fill+'" stroke="'+line+'" stroke-width="'+n1(t*u)+'"/>':'<rect x="'+n1(b.x)+'" y="'+n1(b.y)+'" width="'+n1(b.w)+'" height="'+n1(b.h)+'"'+(b.soft?' rx="'+n1(b.h*.16)+'"':'')+' fill="'+fill+'" stroke="'+line+'" stroke-width="'+n1(t*u)+'"/>',
   text=(x,y,size,fill,t,extra='')=>'<text x="'+n1(x)+'" y="'+n1(y+size*.36)+'" font-size="'+n1(size)+'" fill="'+fill+'" text-anchor="middle"'+extra+'>'+t+'</text>';
  if(open)return boxes(masks.filter(m=>m.keep),W,H,false,at)+masks.filter(m=>m.kind==='ask').map(m=>rect(pos(m),'none',ASK,3)).join('');
- return [...masks].sort((a,b)=>(a.kind==='ask')-(b.kind==='ask')).map(m=>{const b=pos(m),ask=m.kind==='ask',cy=b.y+b.h/2;let out=rect(b,ask?'rgb(255,228,228)':'#fff',ask?ASK:'#111',ask?3:2),left=0;
-  if(m.num){const r=Math.min(b.h*.38,b.w*.2,20*u),cx=b.x+r+Math.min(b.h*.1,5*u);out+='<circle cx="'+n1(cx)+'" cy="'+n1(cy)+'" r="'+n1(r)+'" fill="#111"/>'+text(cx,cy,r*(String(m.num).length>1?1.1:1.45),'#fff',esc(m.num));left=cx+r-b.x}
-  if(ask){const hint=m.hint?'('+m.hint+')':'',room=b.w-left-8*u,size=Math.min(b.h*.78,44*u,room/(hint?.7+.62*wide(hint):.7));
+ const list=[...masks].sort((a,b)=>(a.kind==='ask')-(b.kind==='ask'));
+ return list.filter(m=>at.spot.get(m)).map(m=>blend(pos(m),W,H,u)).join('')+list.map(m=>{const ask=m.kind==='ask',spot=at.spot.get(m),hint=ask&&m.hint?'('+m.hint+')':'';let b=pos(m);
+  if(spot){const S=at.side,w=S*((m.num?.9:0)+(ask||!m.num?1:.1))+(hint?S*.5*wide(hint):0);b={x:Math.max(u,Math.min(W-w-u,spot.x-w*(spot.at+1)/2)),y:Math.max(u,Math.min(H-S-u,spot.y-S/2)),w,h:S,soft:true}} // a hint or a number makes it wider: both are there to be read
+  const cy=b.y+b.h/2;let out=rect(b,ask?'rgb(255,228,228)':'#fff',ask?ASK:'#111',ask?3:2),left=0;
+  if(m.num){const r=Math.min(b.h*.38,spot?b.h:b.w*.2,20*u),cx=b.x+r+Math.min(b.h*.1,5*u);out+='<circle cx="'+n1(cx)+'" cy="'+n1(cy)+'" r="'+n1(r)+'" fill="#111"/>'+text(cx,cy,r*(String(m.num).length>1?1.1:1.45),'#fff',esc(m.num));left=cx+r-b.x}
+  if(ask){const room=b.w-left-(spot?3:8)*u,size=Math.min(b.h*.78,44*u,room/(hint?.7+.62*wide(hint):.7));
    out+=text(b.x+left+(b.w-left)/2,cy,size,ASK,'?'+(hint?'<tspan font-size="'+n1(size*.6)+'" dx="'+n1(size*.16)+'" dy="'+n1(-size*.07)+'">'+esc(hint)+'</tspan>':''))}
   return out}).join('')
 }
@@ -57,7 +59,7 @@ const arrows=(marks,W,H)=>marks.map(a=>{const c=/^#[0-9a-f]{6}$/i.test(a.color)?
  if(a.type==='text')return '<text x="'+n1(x)+'" y="'+n1(y)+'" fill="'+c+'" font-size="'+n1(35*u)+'">'+esc(a.text)+'</text>';
  const L=Math.hypot(w,h)||1,s=Math.min(17*u,L*.6),dx=w/L,dy=h/L,ex=x+w,ey=y+h,bx=ex-dx*s,by=ey-dy*s;return '<path d="M'+n1(x)+' '+n1(y)+'L'+n1(bx)+' '+n1(by)+'" '+line+'/><path d="M'+n1(ex)+' '+n1(ey)+'L'+n1(bx-dy*s*.5)+' '+n1(by+dx*s*.5)+'L'+n1(bx+dy*s*.5)+' '+n1(by-dx*s*.5)+'z" fill="'+c+'"/>'}).join('');
 export function coverSvg(data,{masks,marks=[],open=false}){const [W,H]=photoSize(data);
- return '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" font-family="-apple-system,BlinkMacSystemFont,\'Apple SD Gothic Neo\',\'Malgun Gothic\',sans-serif" font-weight="700"><image width="'+W+'" height="'+H+'" href="'+data+'"/>'+arrows(marks,W,H)+boxes(masks,W,H,open)+'</svg>'}
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" font-family="-apple-system,BlinkMacSystemFont,\'Apple SD Gothic Neo\',\'Malgun Gothic\',sans-serif" font-weight="700"><defs><image id="ph" width="'+W+'" height="'+H+'" href="'+data+'"/></defs><use href="#ph"/>'+arrows(marks,W,H)+boxes(masks,W,H,open)+'</svg>'}
 // a set of covers is named by a number, so a photo still on its way can say in its address what must be on it when it comes (app.mjs photos.hear)
 export function coverName(o){const k=JSON.stringify([o.masks,o.marks||[],!!o.open]);let n=kinds.get(k);if(n==null){n=names.length;names.push(o);kinds.set(k,n)}return n}
 export function coverUrl(data,name){const k=name+'|'+idOf(data),had=made.get(k);if(had){made.delete(k);made.set(k,had);return had}
