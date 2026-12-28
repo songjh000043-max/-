@@ -1,7 +1,7 @@
 
 import {bindTooltips} from './tooltips.mjs';
 import * as M from './model.mjs';
-import {flashWord,$,esc,icon,ib,attrs,star,paletteHTML,bindPalette,syncPalette,pickedColor,choosePalette,library,canEdit,deckManager,searchView,favorites,favoriteCards,FAV_SORTS,trashView,typeNames,pathName,waitUrl,downloadJSON,downloadZip,downloadText,downloadCSV,rememberFolder,resultsLeft,moreResults,resultCards,studyCount,selectionBar,trashBar,STUDY_WHATS} from './library-ui.mjs';
+import {flashWord,$,esc,icon,ib,attrs,star,paletteHTML,bindPalette,syncPalette,pickedColor,choosePalette,library,canEdit,trashPicks,trashPickBar,trashCardFull,deckManager,searchView,favorites,favoriteCards,FAV_SORTS,trashView,typeNames,pathName,waitUrl,downloadJSON,downloadZip,downloadText,downloadCSV,rememberFolder,resultsLeft,moreResults,resultCards,studyCount,selectionBar,trashBar,STUDY_WHATS} from './library-ui.mjs';
 import {SHORTCUTS,bindings,keyLabel,validCode,assignShortcut,eventCode} from './shortcuts.mjs';
 import {makeWorkshop,commitWorkshop,copyCards,workshopView,prefs,workshopChanged,workshopLinkedPlan,workshopStale,newDeckDraft,writtenRows,syncWorkshopStars,syncWorkshopPrefs,touchWorkshopPref,aiSteps,AI_TIPS,commitState,workSelectionBar,workInfo,workMatches,workCount} from './workshop.mjs';
 import {bindDrag} from './drag.mjs';
@@ -531,7 +531,7 @@ async function startBootStudy(id,{back:again=false,mode='continue',card=null}={}
  ctx.bootStudy.deckId=id;if(!again)try{localStorage.setItem(BOOT_DECK,id)}catch{}
  ctx.resumeAt=card;try{await startDeckStudy(ctx,id,mode)}finally{ctx.resumeAt=null}}
 // the boot screen comes back whenever the study is left before the newest save is in
-main.addEventListener('change',e=>{if(e.target.id==='gameModeSwitch'){setGameMode(e.target.checked);nav();toast(e.target.checked?'게임 모드를 켰어요. 왼쪽 메뉴의 게임에서 시작해요.':'게임 모드를 껐어요.');return}if(e.target.id==='gamePick'){pickGame(e.target.value);draw();return}});
+main.addEventListener('change',e=>{if(e.target.dataset?.tdCheck){trashTick(e.target);return}if(e.target.id==='gameModeSwitch'){setGameMode(e.target.checked);nav();toast(e.target.checked?'게임 모드를 켰어요. 왼쪽 메뉴의 게임에서 시작해요.':'게임 모드를 껐어요.');return}if(e.target.id==='gamePick'){pickGame(e.target.value);draw();return}});
 // 기다리며 학습 — 동기화 중에도 (user 2026-12-21 '다른 로딩들도 다 넣어'): 클라우드에 저장 · 이전 기록 불러오기 · 자동 동기화가 화면을 잠그는 동안에도
 // 접속 때처럼 덱을 풀 수 있다. 지금 자료의 복사본으로 메모리에서만 풀고(저장·동기화 없음), 잠금이 풀리면 그동안 들어온 자료(불러온 기록이면 그것)에
 // M.mergeStates(base = 시작할 때의 자료)로 합쳐 평소처럼 저장한다. 학습은 같은 카드에서 그대로 이어진다. 학습을 나가면 화면은 다시 잠긴 채 이 칸이 뜬다.
@@ -692,6 +692,15 @@ async function createOrEdit(kind,id=null){
 }
 // 을/를 after a name: by its last letter; a name ending in something that can not be read for sure gets both
 const eul=w=>{const c=w.trim().slice(-1),n=c.charCodeAt(0)-0xac00;return n>=0&&n<11172?(n%28?'을':'를'):/[013678]/.test(c)?'을':/[2459]/.test(c)?'를':'을(를)'};
+async function restorePicked(e,part){const n=(part.cards||[]).length,decks=new Set(part.decks||[]),cards=e.cards.filter(r=>(part.cards||[]).includes(r.item.id)&&!decks.has(r.item.deckId)),names=[...decks].map(k=>e.decks.find(r=>r.item.id===k)?.item.name).filter(Boolean),homes=[...new Set(cards.map(r=>r.item.deckId))].map(k=>ctx.state.decks.find(x=>x.id===k)?.name||e.decks.find(r=>r.item.id===k)?.item.name||'');let got=null;
+ await mutate(s=>{got=M.restorePart(s,e.id,part)},{first:false,ready:()=>{const left=ctx.trashPick?.get(e.id);ctx.trashPick?.delete(e.id);if(got?.rest){if(ctx.trashOpen?.delete(e.id))ctx.trashOpen.add(got.rest);if(ctx.trashAll?.delete(e.id))ctx.trashAll.add(got.rest);if(left)ctx.trashPick.set(got.rest,new Set([...left].filter(x=>![...(part.cards||[]),...[...decks].map(k=>'d:'+k)].includes(x)&&!e.cards.some(r=>r.item.id===x&&decks.has(r.item.deckId)))))}else ctx.trashOpen?.delete(e.id);ctx.noFlip=true}});
+ toast((names.length?names.length===1?'‘'+names[0]+'’ 덱을 복구했어요':'덱 '+names.length+'개를 복구했어요':'')+(names.length&&cards.length?' · ':'')+(cards.length?'카드 '+cards.length+'장을 '+(homes.length===1&&homes[0]?'‘'+homes[0]+'’ 덱으로 ':'')+'복구했어요':'')+'.'+(got?.home?' 폴더는 아직 휴지통에 있어 홈에 넣었어요.':''))}
+// a tick inside an opened entry: only the ticks and the bar change, nothing is drawn again
+function trashTick(x){const e=ctx.state.trash.find(v=>v.id===x.dataset.entry);if(!e)return;const all=ctx.trashPick??=new Map(),p=all.get(e.id)||new Set();all.set(e.id,p);const put=(k,on)=>on?p.add(k):p.delete(k),deck=id=>{const cs=e.cards.filter(r=>r.item.deckId===id);cs.length?cs.forEach(r=>put(r.item.id,x.checked)):put('d:'+id,x.checked)};
+ if(x.dataset.tdCheck==='card')put(x.dataset.id,x.checked);else if(x.dataset.tdCheck==='deck')deck(x.dataset.id);else{for(const r of e.decks)deck(r.item.id);for(const r of e.cards)put(r.item.id,x.checked)}
+ const box=document.getElementById('trash-detail-'+e.id);if(!box)return;const picks=new Set(trashPicks(ctx,e).decks);for(const c of box.querySelectorAll('input[data-td-check="card"]'))c.checked=p.has(c.dataset.id);
+ for(const c of box.querySelectorAll('input[data-td-check="deck"]')){c.checked=picks.has(c.dataset.id);c.toggleAttribute('data-part',!c.checked&&e.cards.some(r=>r.item.deckId===c.dataset.id&&p.has(r.item.id)))}
+ const bar=box.querySelector('.td-bar'),had=document.activeElement===x&&x.dataset.tdCheck==='all';bar.innerHTML=trashPickBar(ctx,e);if(had)bar.querySelector('input').focus({preventScroll:true})}
 async function removeSelection(list){
  if(!list.length)return toast('자료를 선택하세요.');
  const down=list.filter(x=>x.kind!=='card'&&item(ctx.state,x.kind,x.id)?.shared);if(down.length){if(down.length<list.length)return toast('공유 드라이브의 자료와 내 자료는 따로 지워 주세요.');
@@ -811,7 +820,7 @@ function guide(){const b=bindings(ctx.state.settings),kb=a=>esc(keyLabel(b[a])),
   L('폴더',(winWide<=850?'줄 아무 데나 누르면 열려요. <b>▶</b>는 폴더째 학습(하위 폴더까지), <b>오답 복습</b>은 <b>三</b> 안에 있어요.':'폴더째 <b>▶ 학습</b>·<b>오답 복습</b>(하위 폴더까지).')+' 덱이나 폴더를 끌어 폴더나 위 경로에 놓으면 옮겨져요(<b>실행 취소</b>로 되돌려요).'),
   L('검색','문제·정답·선지·해설·카드 제목까지. 띄어 쓴 낱말은 순서가 달라도 모두 든 것을 찾아요. 결과의 카드를 누르면 학습 화면의 그 카드로, <b>←</b>(돌아가기)를 누르면 보던 검색 결과로. 위의 <b>▶ 학습</b>은 결과의 카드만(선택했으면 고른 것만) 풀어요. 빈 검색칸에서 <b>'+(touch?'키보드의 검색':'Enter')+'</b>를 누르면 필터만으로 모아 볼 수 있어요 — 모든 덱의 오답처럼.'),
   L('홈','맨 위 <b>최근 학습</b>은 마지막에 풀던 덱이나 폴더가 아래 목록과 같은 줄로 나와요 — 눌러서 학습 버튼을 펼치고, 三에 덱 메뉴가 있어요. 다른 화면에 다녀와도 보던 폴더·스크롤 그대로. 홈을 한 번 더 누르면 맨 위로. <b>이름순·최신순</b>으로 정렬한 뒤엔 <b>실행 취소</b>로 원래 순서로.'),
-  L('휴지통','삭제를 누르고 <b>휴지통으로</b>를 고르면 여기 모여요. 지운 카드·덱은 몇 번째였는지 보이고, 복구하면 원래 자리로. 여러 개는 위의 <b>선택</b>으로 골라 한꺼번에 복구하거나 영구 삭제해요.')]],
+  L('휴지통','삭제를 누르고 <b>휴지통으로</b>를 고르면 여기 모여요. 줄을 눌러 열면 안의 덱과 카드가 나와요 — 체크칸으로 골라 <b>고른 것 복구</b>, 하나만이면 그 줄의 <b>복구</b>. 덱째 지운 카드를 몇 장만 고르면 그 덱이 고른 카드만 담고 돌아와요. 지운 카드·덱은 몇 번째였는지 보이고, 복구하면 원래 자리로. 여러 개는 위의 <b>선택</b>으로 골라 한꺼번에 복구하거나 영구 삭제해요.')]],
  ['share','내보내기 · 공유',[
   L('PDF 문제지','덱 메뉴 → 내보내기. 문제 옆에 정답·해설(인쇄 창에서 ‘PDF로 저장’). <b>정답 맨 뒤에</b>를 고르면 문제만 먼저 나오고 정답·해설은 끝에 모여요.'),
   L('JSON · ZIP','사진까지 담겨 다시 가져올 수 있어요. 가림 칸이 있는 덱은 ZIP으로 나가요(칸은 만든 그대로 담기고, 학습할 때는 글자만 지우고, 이름을 가리키는 선 끝에 같은 크기의 작은 칸을 붙여 길이가 드러나지 않아요. 사진에 이미 그려진 번호 상자도 똑같이 작게 바꿔요). 고쳐서 같은 덱에 올리면 그 카드들이 고쳐져요. 오답만 새 덱·JSON으로도. 문제마다 틀린 횟수는 덱 메뉴의 <b>오답 통계</b>에서 엑셀 파일로.'),
@@ -917,6 +926,11 @@ async function onAction(d,b,e){
    if(motionOK){slideOpen(el);main.querySelector('.trash-body[data-id="'+CSS.escape(id)+'"] .trash-peek svg')?.animate([{transform:'rotate(0deg)'},{transform:'rotate(180deg)'}],{duration:250,easing:'cubic-bezier(.2,.8,.2,1)'});
     el?.querySelectorAll(':scope > *').forEach((c,k)=>k<12&&c.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:180,delay:k*12,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}))}}
   break}
+// 휴지통에서 하나씩 골라 복구 (2026-12-28)
+ case'td-deck':(ctx.trashDecks??=new Set()).has(id)?ctx.trashDecks.delete(id):ctx.trashDecks.add(id);ctx.noFlip=true;draw();break;
+ case'td-toggle':{const set=ctx.trashCards??=new Set(),box=b.parentElement.querySelector('.td-full'),open=!set.has(id);open?set.add(id):set.delete(id);b.setAttribute('aria-expanded',String(open));if(open&&!box.firstChild){const r=ctx.state.trash.flatMap(e=>e.cards).find(r=>r.item.id===id);box.innerHTML=r?trashCardFull(ctx,r.item,0):''}box.hidden=!open;if(open&&trashMotion())slideOpen(box);break}
+ case'td-restore':{const e=ctx.state.trash.find(x=>x.id===id);if(e)await restorePicked(e,trashPicks(ctx,e));break}
+ case'td-restore-one':{const e=ctx.state.trash.find(x=>x.id===id);if(e)await restorePicked(e,k==='deck'?{decks:[d.value]}:{cards:[d.value]});break}
  case'trash-more':{const el=document.getElementById('trash-detail-'+id),h=el?.offsetHeight||0,before=el?el.querySelectorAll('.td-card').length:0;(ctx.trashAll??=new Set()).add(id);ctx.noFlip=true;draw();const now=document.getElementById('trash-detail-'+id);
   if(now&&trashMotion()){slideOpen(now,{from:h,ms:320});[...now.querySelectorAll('.td-card')].slice(before,before+20).forEach((c,k)=>c.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:180,delay:k*12,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}))}break}
  case'restore':{const e=ctx.state.trash.find(x=>x.id===id),only=e&&!e.folders.length&&!e.decks.length?[...new Set(e.cards.map(r=>r.item.deckId))]:[],deck=only.length===1?ctx.state.decks.find(d=>d.id===only[0]):null,tops=e?(e.folders.length?e.folders.filter(r=>!e.folders.some(p=>p.item.id===r.item.parentId)).map(r=>r.item.parentId):e.decks.map(r=>r.item.folderId)):[],lost=tops.some(p=>p&&!ctx.state.folders.some(f=>f.id===p));await foldTrashEntries([id]);await mutate(s=>M.restore(s,id));ctx.trashSelected.delete(id);toast(deck?'‘'+deck.name+'’ 덱의 원래 자리로 복구했어요.':lost?'원래 폴더가 없어 홈에 복구했어요.':'복구했어요.');break}
@@ -1103,7 +1117,7 @@ main.addEventListener('keydown',e=>{if(!['Enter','F2'].includes(e.key)||e.isComp
  if(row&&(ctx.selectMode||!row.classList.contains('study-open'))){e.preventDefault();if(!e.repeat)ctx.selectMode?row.querySelector('input[data-select]')?.click():toggleStudyRow(row);return}
  if(el&&!el.isContentEditable){e.preventDefault();editDeckInline(el)}});
 // A double press runs these once: the same button is not taken again while it works, nor within 0.45s of the press.
-const ONCE=new Set(['duplicate','bulk-copy','clip-paste','share-copy','delete','bulk-delete','restore','trash-restore-selected','purge','trash-purge-selected','empty-trash','reset','reset-folder','home-group-folder','home-combine-deck','favorite-deck','missed-to-deck']),onceBusy=new Set();
+const ONCE=new Set(['duplicate','bulk-copy','clip-paste','share-copy','delete','bulk-delete','restore','trash-restore-selected','purge','trash-purge-selected','empty-trash','td-restore','td-restore-one','reset','reset-folder','home-group-folder','home-combine-deck','favorite-deck','missed-to-deck']),onceBusy=new Set();
 main.addEventListener('click',e=>{const b=e.target.closest('[data-action]')||(winWide<=850&&!ctx.selectMode&&!ctx.dragActive&&e.target.matches('.foldertile')?e.target.querySelector(':scope>.folder-open'):null) /* phone: the whole row is the folder's button, also when the browser says only 'the row' */;if(!b||b.disabled||ctx.locked)return;const d=b.dataset,once=ONCE.has(d.action)&&!['editor','bulk','pdf','study'].includes(ctx.route)&&d.row===undefined?[d.action,d.kind,d.id].join(':'):'',at=performance.now();if(once){if(onceBusy.has(once))return;onceBusy.add(once)}pendingActions++;Promise.resolve(onAction(d,b,e)).catch(fail).finally(()=>{pendingActions--;touchUI();if(once)setTimeout(()=>onceBusy.delete(once),Math.max(0,at+450-performance.now()))})});
 main.addEventListener('change',async e=>{try{const x=e.target;const w=active();if(ctx.route==='editor'&&await editorChange(w,x,e))return;if(ctx.route==='pdf'&&await pdfChange(w,x,e))return;if(ctx.route==='deck'&&ctx.work&&w.inlineBulk&&w.bulk&&x.dataset.row!==undefined){bulkInput(w,x);await w.persistDrafts();return}if(ctx.route==='deck'&&ctx.work&&(shelfChange(w,x)||await workChange(w,x)))return;if(ctx.route==='study'&&await studyChange(ctx,x,e))return;
  if(x.dataset.draftCheck!==undefined){x.checked?ctx.draftSelected.add(x.dataset.draftCheck):ctx.draftSelected.delete(x.dataset.draftCheck);pickChanged();return}

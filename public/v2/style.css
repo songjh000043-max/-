@@ -1011,7 +1011,7 @@ body[data-route="home"] #main{overflow-x:clip;overflow-y:visible}
 .shelf-tree input[data-copy-id]{touch-action:none}
 
 /* Selection checkboxes everywhere can be pressed and dragged across (drag-select.mjs). */
-input[data-select],input[data-trash-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-pick-deck],input[data-pick-folder]{touch-action:none}
+input[data-select],input[data-trash-check],input[data-td-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-pick-deck],input[data-pick-folder]{touch-action:none}
 /* Selected color keeps its ring after a click (a focus rule clears outlines on clicked buttons). */
 .palette .swatch.on,.palette .custom-swatch.on{outline:none!important;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)!important}
 .palette .swatch.on:focus-visible,.palette .custom-swatch.on:focus-visible{outline:2px solid var(--ink)!important;outline-offset:6px}
@@ -1297,7 +1297,7 @@ label:active>.switch-ui .switch-track,.switch-ui:active .switch-track{transform:
 /* trash: readable rows — kind + count badge, title, origin chip, time */
 .trash-summary{margin:5px 0 14px;font-size:13px;line-height:1.5;color:var(--ink)}.trash-summary b{font-weight:800}.trash-summary span{color:var(--muted)}
 .trash-day{display:flex;align-items:baseline;gap:8px;margin:18px 0 8px;font-size:15px;font-weight:800;color:var(--ink)}.trash-day small{font-size:12px;font-weight:600;color:var(--muted)}
-.trash-list{padding:4px 0;overflow:hidden}
+.trash-list{padding:4px 0;overflow:clip}
 .trash-row{display:grid!important;grid-template-columns:62px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
 .trash-row:has(>input){grid-template-columns:auto 62px minmax(0,1fr) auto}
 .trash-row:last-child{border-bottom:0}
@@ -3723,14 +3723,14 @@ html,body{overscroll-behavior-y:none}
 .select-toggle[aria-expanded=true] svg{color:var(--ink)}
 /* 선택 모드 (2026-12-27 '선택을 누를 때 애니'): a pick keeps the page as it is (app.mjs pickChanged), so the box fills, the tick is drawn and the row's colour and edge
    glide together; nothing changes size. The box is drawn here because a browser's own tick box cannot glide. */
-:is(input[data-select],input[data-trash-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-copy-id],.tick-leaving){appearance:none;-webkit-appearance:none;position:relative;flex:none;width:17px;height:17px;border:1.5px solid color-mix(in srgb,var(--ink) 46%,var(--surface));border-radius:5px;background:var(--surface);cursor:pointer;transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease}
-:is(input[data-select],input[data-trash-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-copy-id],.tick-leaving)::before{content:'';position:absolute;inset:0;background:var(--surface);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 8.4l3 3 5.8-6.4'/%3E%3C/svg%3E") center/100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 8.4l3 3 5.8-6.4'/%3E%3C/svg%3E") center/100% no-repeat;clip-path:inset(0 100% 0 0);transition:clip-path .16s ease}
-:is(input[data-select],input[data-trash-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-copy-id],.tick-leaving)::after{content:'';position:absolute;inset:-11px -8px -11px -12px} /* a finger (or a hurried mouse) need not hit the box itself */
-:is(input[data-select],input[data-trash-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-copy-id],.tick-leaving):is(:checked,.on){background:var(--ink);border-color:var(--ink)}
-:is(input[data-select],input[data-trash-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-copy-id],.tick-leaving):is(:checked,.on)::before{clip-path:inset(0);transition:clip-path .2s cubic-bezier(.3,.6,.3,1) .04s}
-:is(input[data-select],input[data-trash-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-copy-id],.tick-leaving):disabled{opacity:.45;cursor:default}
-:is(input[data-select],input[data-trash-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-copy-id],.tick-leaving):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-@media(max-width:850px){:is(input[data-select],input[data-trash-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-copy-id],.tick-leaving){width:21px;height:21px;border-radius:6px}}
+:is(input[data-select],input[data-trash-check],input[data-td-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-copy-id],.tick-leaving){appearance:none;-webkit-appearance:none;position:relative;flex:none;width:17px;height:17px;border:1.5px solid color-mix(in srgb,var(--ink) 46%,var(--surface));border-radius:5px;background:var(--surface);cursor:pointer;transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease}
+:is(input[data-select],input[data-trash-check],input[data-td-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-copy-id],.tick-leaving)::before{content:'';position:absolute;inset:0;background:var(--surface);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 8.4l3 3 5.8-6.4'/%3E%3C/svg%3E") center/100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 8.4l3 3 5.8-6.4'/%3E%3C/svg%3E") center/100% no-repeat;clip-path:inset(0 100% 0 0);transition:clip-path .16s ease}
+:is(input[data-select],input[data-trash-check],input[data-td-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-copy-id],.tick-leaving)::after{content:'';position:absolute;inset:-11px -8px -11px -12px} /* a finger (or a hurried mouse) need not hit the box itself */
+:is(input[data-select],input[data-trash-check],input[data-td-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-copy-id],.tick-leaving):is(:checked,.on){background:var(--ink);border-color:var(--ink)}
+:is(input[data-select],input[data-trash-check],input[data-td-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-copy-id],.tick-leaving):is(:checked,.on)::before{clip-path:inset(0);transition:clip-path .2s cubic-bezier(.3,.6,.3,1) .04s}
+:is(input[data-select],input[data-trash-check],input[data-td-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-copy-id],.tick-leaving):disabled{opacity:.45;cursor:default}
+:is(input[data-select],input[data-trash-check],input[data-td-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-copy-id],.tick-leaving):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media(max-width:850px){:is(input[data-select],input[data-trash-check],input[data-td-check],input[data-draft-check],input[data-pdf-check],input[data-dup-id],input[data-linked-deck],input[data-copy-id],.tick-leaving){width:21px;height:21px;border-radius:6px}}
 .library-list :is(.decktile,.foldertile)>input[data-select]{transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease}
 .trash-kind,.trash-origin-item,.cardrow .tag,.cardrow .card-no{transition:background-color .16s ease,border-color .16s ease}
 .tick-leaving{z-index:2}.edge-leaving{background:var(--ink);z-index:2}
@@ -4291,3 +4291,16 @@ html[data-theme=dark] #seatBar{box-shadow:inset 0 0 0 1px #ffffff26}#seatBar[dat
 .report-pick,.report-list>.report>button,.report-tools>button{display:inline-flex;align-items:center;gap:7px}.report-pick svg,.report>button svg,.report-tools svg{width:17px;height:17px;flex:none}
 .report-tools{margin:12px 0;gap:10px;flex-wrap:wrap}.report-tabs{display:flex;gap:6px}.report-tabs .active{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 .report{display:grid;gap:10px;justify-items:start}.report p{margin:0}.report-text{font-size:16px;line-height:1.55;overflow-wrap:anywhere}.report-pic{max-width:100%;max-height:70vh;border:1px solid var(--line);border-radius:12px}.report-acts{gap:8px;flex-wrap:wrap}
+/* 휴지통에서 골라 복구 (2026-12-28): one line per card, a deck's name over its cards, the picked ones counted on a bar that stays in sight */
+.td-bar{position:sticky;top:calc(var(--header-h,60px) + 6px);z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:4px 8px 4px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.td-all{display:flex;align-items:center;gap:12px;margin:0;font-size:13.5px;font-weight:600;cursor:pointer}.td-bar .primary{min-height:38px}.td-bar .primary svg{width:16px;height:16px}
+input[data-td-check][data-part]{box-shadow:inset 0 0 0 4px var(--surface);background:var(--ink)}
+.td-item,.td-deck-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 12px;padding:2px 8px 2px 14px;border-radius:14px}
+.td-item{background:var(--surface);border:1px solid var(--line)}.td-item:has(>input:checked){border-color:var(--ink)}
+.td-line,.td-deck-name{display:flex;align-items:center;gap:10px;width:100%;min-width:0;min-height:50px;padding:6px 0;border:0;background:none;color:inherit;text-align:left;justify-content:flex-start}
+.td-thumb{flex:none;width:52px;height:40px;object-fit:contain;border-radius:8px;background:#fff}
+.td-text{display:grid;gap:1px;min-width:0;flex:1}.td-text b,.td-text span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.td-text b{font-size:14px;font-weight:600}.td-text small{color:var(--muted);font-weight:600}.td-text span{font-size:12.5px;color:var(--muted)}
+.td-deck-name b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}.td-deck-name small{flex:none;color:var(--muted);font-weight:600}.td-deck-name svg{flex:none;width:17px!important;height:17px!important}.td-deck-name>svg:last-child{margin-left:auto;transition:transform .2s}.td-deck-name[aria-expanded=true]>svg:last-child{transform:rotate(180deg)}
+.td-back-one{display:inline-flex;align-items:center;gap:5px;min-height:38px;padding:6px 11px;font-size:13px;white-space:nowrap}.td-back-one svg{width:15px!important;height:15px!important}
+.td-full{grid-column:1/-1;padding:4px 0 10px}.td-full[hidden]{display:none}.td-full>.td-card{border:0;padding:6px 6px 4px}
+@media(max-width:850px){.td-item,.td-deck-head{gap:0 9px;padding:2px 6px 2px 10px}.td-back-one span{display:none}.td-back-one{min-width:44px;min-height:44px;justify-content:center;border-color:transparent;background:none}}

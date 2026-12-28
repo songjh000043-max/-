@@ -272,7 +272,7 @@ test('favorites create a new deck from all or selected cards without modifying t
 test('saved descriptions appear in grid and list; empty descriptions are omitted',async({page})=>{
  await open(page);await make(page,'deck','Described');await page.locator('#workDescription').fill('A short description\n<example>');await startEditor(page);await page.locator('#frontEditor').fill('Question');await page.locator('#backEditor').fill('Answer');await save(page);await finishDeck(page);
  const tile=page.locator('.decktile').filter({hasText:'Described'}),description=tile.locator('.deck-description');await expect(description).toHaveText('A short description\n<example>');await page.locator('[data-action="layout"][data-value="list"]').click();await expect(description).toBeVisible();await page.reload();await expect(description).toHaveText('A short description\n<example>');
- if(await tile.locator('.tile-more').count())await tile.locator('.tile-more').click(); /* list rows keep it in the tray (the layout may not have been saved before the reload) */await tile.locator('[data-action="open-deck"]').click();await openInfo(page);await page.locator('#workDescription').fill('');await finishDeck(page);await expect(description).toHaveCount(0);
+ if(await tile.locator('.tile-more').isVisible())await tile.locator('.tile-more').click(); /* box tiles have it too, unseen · list rows keep it in the tray (the layout may not have been saved before the reload) */await tile.locator('[data-action="open-deck"]').click();await openInfo(page);await page.locator('#workDescription').fill('');await finishDeck(page);await expect(description).toHaveCount(0);
 });
 
 test('multiple answers: 일괄 grades at the end; otherwise graded with the explanation the moment enough choices are picked (no per-pick marks, no switch)',async({page})=>{
@@ -1227,7 +1227,7 @@ test('clicking a trash entry shows everything inside it and folds back',async({p
  await open(page);await make(page,'deck','Peek');await addBasic(page,'Peek question','Peek answer');await finishDeck(page,{manual:true});
  await go(page.locator('[data-action="study"][data-mode="continue"]'));await act(page,'study-delete');await page.locator('#modalOK').click();await page.locator('[data-action="study-exit"]').click();await navTo(page,'trash');
  await expect(page.locator('.trash-detail')).toHaveCount(0);await page.locator('.trash-body').first().click();
- await expect(page.locator('.trash-detail')).toBeVisible();await expect(page.locator('.trash-detail .td-front')).toHaveText('Peek question');await expect(page.locator('.trash-detail .td-back')).toContainText('Peek answer');await expect(page.locator('.trash-detail .td-pos')).toHaveText('1번째');
+ await expect(page.locator('.trash-detail')).toBeVisible();await expect(page.locator('.td-line')).toContainText('Peek question');await page.locator('.td-line').click();await expect(page.locator('.trash-detail .td-front')).toHaveText('Peek question');await expect(page.locator('.trash-detail .td-back')).toContainText('Peek answer');await expect(page.locator('.td-line')).toContainText('1번째');
  await page.locator('.trash-body').first().click();await expect(page.locator('.trash-detail')).toHaveCount(0);
 });
 
@@ -3193,6 +3193,18 @@ test('휴지통: only the list until 선택, then the same selecting as 홈 — 
  await page.locator('[data-action="trash-select-all"]').click();await expect(n).toHaveText('2개 선택');await page.locator('[data-action="trash-purge-selected"]').click();await page.locator('#modalOK').click();
  await expect(page.locator('#main .empty')).toBeVisible();await expect(toggle).toHaveCount(0);await expect(bar).toHaveCount(0);await expect(page.locator('[data-action="empty-trash"]')).toBeDisabled();
 });
+test('휴지통: decks and cards are picked one by one out of a deletion and only those come back; one press brings a single one (2026-12-28)',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewportSize({width:390,height:844});await open(page);const card=(id,d,i)=>({item:plainCard(id,d,id+' 문제'),index:i,after:'',pos:i%4+1}),entry={id:'e',deletedAt:Date.now(),selection:[],folders:[{item:{id:'f',name:'해부 폴더',parentId:null,color:'none'},index:0}],decks:['x','y','z'].map((d,i)=>({item:{...plainDeck(d,d+' 덱'),folderId:'f'},index:i})),cards:['x','y','z'].flatMap((d,k)=>[1,2,3,4].map((n,i)=>card(d+n,d,k*4+i))),ratings:{},events:[]};
+ await seedState(page,{decks:[],cards:[],trash:[entry]});await navTo(page,'trash');await page.locator('.trash-body').click();const heads=page.locator('.td-deck-head'),bar=page.locator('.td-bar');await expect(heads).toHaveCount(3);await expect(page.locator('.td-item')).toHaveCount(0);
+ // a deck's name opens its cards; two of them are picked, with a whole other deck
+ await heads.nth(0).locator('[data-action="td-deck"]').click();await expect(page.locator('.td-item')).toHaveCount(4);for(const i of [1,3])await page.locator('.td-item input').nth(i).click();await expect(bar).toContainText('카드 2장');await expect(heads.nth(0).locator('input')).toHaveAttribute('data-part','');
+ await heads.nth(1).locator('input').click();await expect(bar).toContainText('덱 1개 · 카드 6장');const fit=await page.evaluate(()=>document.documentElement.scrollWidth);expect(fit).toBeLessThanOrEqual(390);
+ await bar.locator('[data-action="td-restore"]').click();await expect(page.locator('#toast')).toContainText('‘y 덱’ 덱을 복구했어요 · 카드 2장을 ‘x 덱’ 덱으로 복구했어요. 폴더는 아직 휴지통에');
+ // what is left stays open: z whole and two cards of x, each with its own 복구
+ await expect(page.locator('.trash-row')).toHaveCount(1);await expect(page.locator('.trash-detail')).toBeVisible();await expect(page.locator('.td-item')).toHaveCount(6);await page.locator('.td-item').filter({hasText:'x1 문제'}).locator('[data-action="td-restore-one"]').click();await expect(page.locator('#toast')).toContainText('카드 1장을 ‘x 덱’ 덱으로');await expect(page.locator('.td-item')).toHaveCount(5);
+ await navTo(page,'home');await expect(page.locator('.deckgrid[data-group="deck"] .decktile')).toHaveCount(2);await expect(page.locator('.decktile[data-item-id="x"] .deck-total')).toContainText('/ 3');await expect(page.locator('.decktile[data-item-id="y"] .deck-total')).toContainText('/ 4');
+ // everything left, by the box at the top: the entry is gone
+ await navTo(page,'trash');if(!await page.locator('.trash-detail').count())await page.locator('.trash-body').click();await page.locator('.td-all input').click();await page.locator('[data-action="td-restore"]').click();await expect(page.locator('#main .empty')).toBeVisible();await navTo(page,'home');await expect(page.locator('.foldertile')).toHaveCount(1);expect(errors).toEqual([])});
 test('카드 편집: text pasted from a page or document keeps only its bold, italic, lines, lists and tables; text copied in the editor keeps its colours (2026-12-25)',async({page})=>{
  await open(page);await make(page,'deck','붙여넣기 덱');await startEditor(page);const front=page.locator('#frontEditor'),back=page.locator('#backEditor');
  const paste=(html,text='')=>page.evaluate(([html,text])=>{const d=new DataTransfer();d.setData('text/html',html);d.setData('text/plain',text);document.activeElement.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}))},[html,text]);

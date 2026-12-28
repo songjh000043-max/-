@@ -143,6 +143,15 @@ export function restore(s,entryId){
  for(const c of back){const se=s.settings.sessions?.[c.deckId];if(!se||!Array.isArray(se.ids)||se.ids.includes(c.id))continue;const order=s.cards.filter(x=>x.deckId===c.deckId).map(x=>x.id),pos=order.indexOf(c.id),inSession=new Set(se.ids);let at=se.ids.length;for(let k=pos-1;k>=0;k--)if(inSession.has(order[k])){at=se.ids.indexOf(order[k])+1;break}if(at===se.ids.length)for(let k=pos+1;k<order.length;k++)if(inSession.has(order[k])){at=se.ids.indexOf(order[k]);break}const i=Number.isInteger(se.i)?se.i:0;se.ids.splice(at,0,c.id);if(at<i)se.i=i+1;else if(se.complete)se.complete=false}
 s.trash=s.trash.filter(x=>x.id!==entryId);validate(s);return e
 }
+// Some of what one deletion took (2026-12-28 사용자 '덩어리로 밖에 복구가 안돼'): whole decks and single cards. A card whose deck was deleted with it brings that deck back —
+// same name, colour and settings — holding only the picked cards; the others stay in the trash and find their places in it later. → {rest: the id of what is left ('' = nothing), home: a deck whose folder is still in the trash}
+export function restorePart(s,entryId,{decks=[],cards=[]}={}){
+ const e=s.trash.find(x=>x.id===entryId);if(!e)throw Error('휴지통 항목 없음');const whole=new Set(decks),ds=new Set(decks),cs=new Set(cards),live=new Set(s.decks.map(d=>d.id)),own=new Set(e.decks.map(r=>r.item.id));
+ for(const r of e.cards){if(whole.has(r.item.deckId))cs.add(r.item.id);if(cs.has(r.item.id)&&!live.has(r.item.deckId)&&own.has(r.item.deckId))ds.add(r.item.deckId)}
+ const split=(a,set)=>[a.filter(r=>set.has(r.item.id)),a.filter(r=>!set.has(r.item.id))],[d1,d2]=split(e.decks,ds),[c1,c2]=split(e.cards,cs);if(!d1.length&&!c1.length)throw Error('복구할 덱이나 카드를 고르세요.');if(!d2.length&&!c2.length){restore(s,entryId);return{rest:'',home:false}}
+ const back=new Map(e.cards.map(r=>[r.item.id,r.after])),here=new Set(s.cards.map(c=>c.id)),near=r=>{let k=r.after,n=0;while(k&&!cs.has(k)&&!here.has(k)&&back.has(k)&&n++<e.cards.length)k=back.get(k);return typeof k==='string'?{...r,after:k}:r}; // the card before it may still be in the trash: the nearest one that is there
+ const only=set=>({ratings:Object.fromEntries(Object.entries(e.ratings||{}).filter(([k])=>set.has(k))),events:(e.events||[]).filter(x=>set.has(x.id))}),part={...e,id:id(),folders:[],decks:d1,cards:c1.map(near),...only(cs)},rest={...e,id:id(),decks:d2,cards:c2,...only(new Set(c2.map(r=>r.item.id)))}; // what is left is a new entry: two devices merge it as one gone and one added
+ s.trash.splice(s.trash.indexOf(e),1,part,rest);const home=d1.some(r=>e.folders.some(f=>f.item.id===r.item.folderId)&&!s.folders.some(f=>f.id===r.item.folderId));restore(s,part.id);return{rest:rest.id,home}}
 // Where trashed cards came from, per deck: [{deckId,name,gone,positions:[{pos,approx}]}]. pos is the 1-based place in the deck at deletion
 // (older entries without it: the place restore would put it back now, marked approx).
 // A choice label that is only a number/marker (①, 1, 1., (1), A, 사진 3): next to a photo it would just repeat the choice number.
