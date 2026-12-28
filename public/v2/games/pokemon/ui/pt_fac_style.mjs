@@ -219,7 +219,7 @@ ${X} .pk-fx-purse { display: flex; align-items: center; justify-content: space-b
 ${X} .pk-fx-purse > .pk-fx-coin { justify-content: center; }
 ${G} .pk-fx .pk-fx-thirds { flex-wrap: nowrap; align-self: stretch; }
 ${G} .pk-fx .pk-fx-thirds > .pk-pt-tab { flex: 1 1 0; min-width: 0; padding: 0 4px; }
-${X} .pk-fx-mons { ${FRAME} display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 2px; min-width: 0; padding: 6px; }
+${X} .pk-fx-mons { ${FRAME} display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 2px; min-width: 0; padding: 6px; }
 ${X} .pk-fx-mon {
   display: grid; justify-items: center; align-content: start; gap: 1px; min-width: 0; min-height: 104px; margin: 0; padding: 2px 2px 6px;
   border: 0; border-radius: 0; background: none; box-shadow: none; color: #283038; font: inherit; text-align: center; cursor: pointer; touch-action: manipulation;
