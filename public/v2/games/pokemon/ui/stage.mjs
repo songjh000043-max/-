@@ -294,7 +294,7 @@ export function createStageUI(host, callbacks = {}) {
   /** `영원시티 · 갤럭시단 영원빌딩`: in the one header row of a phone the town gives way to the place in it. */
   const setPlace = (text = '') => {
     const at = text.lastIndexOf(' · ') + 3;
-    locationEl.replaceChildren(...(at > 3 ? [el('span', { class: 'pk-location-town' }, [text.slice(0, at)]), text.slice(at)] : [text]));
+    locationEl.replaceChildren(el('span', {}, at > 3 ? [el('span', { class: 'pk-location-town' }, [text.slice(0, at)]), text.slice(at)] : [text]));
   };
 
   const pointsBtn = el('button', {
@@ -1752,6 +1752,7 @@ export function createStageUI(host, callbacks = {}) {
 
     hud.card.hidden = false;
     hud.name.textContent = displayName;
+    hud.name.classList.toggle('is-long', displayName.length > 8);
     hud.shiny.hidden = veiled || mon.shiny !== true;
     hud.gender.textContent = veiled ? '' : g.symbol;
     hud.gender.className = `pk-hud-gender ${g.cls}`;

@@ -208,6 +208,7 @@ ${X} .pk-fx-party .pk-ptc.pk-target-card:disabled > :is(.pk-ptc-plate, .pk-ptc-m
 ${X} .pk-fx-party .pk-ptc.pk-target-card.is-active { box-shadow: none; }
 ${X} .pk-fx-party .has-hint > :is(.pk-pt-hp-n, .pk-ptc-hp), ${X} .pk-fx-party .is-egg > .pk-ptc-egg { display: none; }
 ${X} .pk-fx-hint { right: 14px; bottom: 9px; left: 78px; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.2; text-align: right; word-break: keep-all; overflow-wrap: anywhere; }
+${X} .is-lead > .pk-fx-hint { left: 96px; } /* its level stands further in */
 
 /* A Pokémon shown on the blue plate of the bag */
 ${X} .pk-fx-show { display: grid; justify-items: center; gap: 4px; padding: 8px; border: 2px solid #314a62; background: linear-gradient(#a4cdff 50%, #c5e0ff 50%); box-shadow: inset 0 0 0 2px #4a627b, inset 0 0 0 4px #acbdc5; color: #283038; }
@@ -280,6 +281,7 @@ ${X} .pk-fx-wide { width: 100%; }
   ${X} .pk-fac-content > .pk-fx-find::before { content: ""; position: absolute; z-index: -1; inset: 0 -118px 0 0; background: inherit; }
   ${X} .pk-fx-moves { grid-template-columns: minmax(0, 1fr); }
   ${X} .pk-fx-hint { right: 10px; left: 62px; font-size: 13px; }
+  ${X} .is-lead > .pk-fx-hint { left: 73px; }
   ${X} .pk-shopx-price { min-width: 56px; }
 }
 /* A phone has no room beside the title: the message lies on the title bar, never on the words under it. */
@@ -292,7 +294,9 @@ ${X} .pk-fx-wide { width: 100%; }
   ${X} :is(.pk-modal-title, .pk-modal-sub) { flex: none; max-width: 100%; line-height: 1.3; }
 }
 @container pk-modal (max-width: 340px) {
-  ${X} .pk-fx-hint { right: 7px; bottom: 5px; left: 44px; font-size: 12px; line-height: 1.1; letter-spacing: -0.4px; }
+  ${X} .pk-fx-hint { right: 7px; bottom: 6px; left: 58px; font-size: 12px; line-height: 1.15; letter-spacing: -0.4px; }
+  ${X} .is-lead > .pk-fx-hint { left: 69px; }
+  ${X} .pk-fx-party .has-hint > .pk-ptc-lv { font-size: 12px; }
   ${X} :is(.pk-pt-tab, .pk-tab) { padding: 0 8px; font-size: 13px; }
   ${X} .pk-shopx .pk-tm-tools .pk-input { flex-basis: 80px; font-size: 12px; letter-spacing: -0.4px; }
   ${X} .pk-shopx .pk-tm-tools .pk-input:first-child { flex-basis: calc(100% - 176px); }

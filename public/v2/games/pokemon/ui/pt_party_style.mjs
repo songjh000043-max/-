@@ -201,7 +201,7 @@ ${plate(':is(.is-swap, .is-dragging)', 'swap')}
   .game-host[data-game="pokemon"] .pk-root.is-low .pk-ptb .pk-ptc-icon { left: 5px; }
   .game-host[data-game="pokemon"] .pk-root.is-low .pk-ptb .pk-ptc-mon > .pk-pt-hold { left: 26px; }
   .game-host[data-game="pokemon"] .pk-root.is-low .pk-ptb .pk-ptc-name { left: 39px; right: 5px; }
-  .game-host[data-game="pokemon"] .pk-root.is-low .pk-ptb .pk-ptc-name > strong { white-space: nowrap; overflow: hidden; overflow-wrap: normal; }
+  .game-host[data-game="pokemon"] .pk-root.is-low .pk-ptb .pk-ptc-name > strong { margin-left: calc(min(0, 6 - var(--len, 4)) * 8px); font-size: max(10px, calc(var(--name) * var(--fit, 1))); letter-spacing: calc(min(0, 6 - var(--len, 4)) * 0.12px); white-space: nowrap; overflow: hidden; overflow-wrap: normal; } /* a long nickname starts over the picture */
   .game-host[data-game="pokemon"] .pk-root.is-low .pk-ptb .pk-ptc .pk-pt-shiny { position: absolute; left: -9px; top: -1px; }
   .game-host[data-game="pokemon"] .pk-root.is-low .pk-ptb .pk-ptc-hp { left: 39px; right: 8px; }
   .game-host[data-game="pokemon"] .pk-root.is-low .pk-ptb .pk-ptc > .pk-pt-hp-n { right: 8px; }

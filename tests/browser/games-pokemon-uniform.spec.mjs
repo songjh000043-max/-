@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { scanLooks } from './games-looks.mjs';
 
 /** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
 async function openPlace(page, id) {
@@ -14,7 +15,7 @@ async function openPlace(page, id) {
 const ORIGIN = `http://127.0.0.1:${process.env.PK_PORT || '4173'}`;
 const SHOT_DIR = process.env.PK_SHOTS_DIR || '';
 if (SHOT_DIR) fs.mkdirSync(SHOT_DIR, { recursive: true });
-const SIZES = [[1280, 800], [420, 800], [390, 844], [320, 640]];
+const SIZES = [[1280, 800], [420, 800], [390, 844], [360, 740], [320, 640]];
 
 test.use({ actionTimeout: 8000 });
 
@@ -99,6 +100,14 @@ const WINDOWS = [
   ['journey', menu('journey')],
   ['dev', menu('dev')],
   ['bag', menu('bag')],
+  ['bag:pick', async (page) => { // what the item does for each of them, beside levels of one to three digits
+    await page.evaluate((road) => show(road, { rs: { bag: { protein: 2 }, party: [mk('445', 100), mk('398', 50, { evs: { hp: 0, atk: 252, def: 0, spa: 0, spd: 0, spe: 0 } }), mk('399', 24, { evs: { hp: 255, atk: 0, def: 255, spa: 0, spd: 0, spe: 0 } }), mk('392', 100), mk('133', 5)] } })
+      .then(() => window.__pkDebug.openMenu('bag')), ROAD);
+    const bag = page.locator('[data-pk-modal="bag"]');
+    await bag.locator('[data-pk-bag-peek="item:protein"]').first().click();
+    await bag.getByRole('button', { name: /^사용한다/ }).click();
+    await expect(bag.locator('.pk-bagx-hint')).toHaveCount(5);
+  }],
   ['party', menu('party')],
   ['pc-box', menu('pc')],
   ['starter-picker', built(() => modal(M.renderStarterPicker(db, { onPick() {}, onClose() {} })))],
@@ -200,10 +209,10 @@ const audit = (page, scope) => page.evaluate((scope) => {
   return Object.entries({ round, siteButtons, words, small, over }).flatMap(([kind, list]) => [...new Set(list)].map((x) => `${kind}: ${x}`));
 }, scope);
 
-async function auditAll(page, list, scopeOf) {
+async function auditAll(page, list, scopeOf, sizes = SIZES) {
   await mountGame(page);
   const found = {};
-  for (const [w, h] of SIZES) {
+  for (const [w, h] of sizes) {
     await page.setViewportSize({ width: w, height: h });
     for (const [name, open] of list) {
       await page.evaluate(() => modal(null));
@@ -212,7 +221,8 @@ async function auditAll(page, list, scopeOf) {
       await expect(page.locator(scope).first(), name).toBeVisible();
       await page.waitForTimeout(120);
       if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, `${name}-${w}.png`), animations: 'disabled' });
-      for (const problem of await audit(page, scope)) (found[problem] ||= []).push(`${name}@${w}`);
+      const looks = await page.evaluate(scanLooks);
+      for (const problem of [...await audit(page, scope), ...looks]) (found[problem] ||= []).push(`${name}@${w}`);
     }
   }
   expect(found).toEqual({});
@@ -222,17 +232,44 @@ const half = Math.ceil(WINDOWS.length / 2);
 for (const [part, list] of [[1, WINDOWS.slice(0, half)], [2, WINDOWS.slice(half)]]) {
   test(`모든 창이 같은 부품으로 되어 있다 (${part}/2)`, async ({ page }) => {
     test.setTimeout(150000);
-    await auditAll(page, list, (name) => `[data-pk-modal="${name}"]`);
+    await auditAll(page, list, (name) => `[data-pk-modal="${name.split(':')[0]}"]`);
   });
 }
 test('시설과 상점 창도 같은 부품으로 되어 있다', async ({ page }) => {
   test.setTimeout(150000);
-  await auditAll(page, FACILITY_WINDOWS, (name) => `[data-pk-modal="${name}"]`);
+  await auditAll(page, FACILITY_WINDOWS, (name) => `[data-pk-modal="${name.split(':')[0]}"]`);
 });
 
 test('메인 화면의 글자, 누르는 자리, 가로 폭', async ({ page }) => {
   test.setTimeout(150000);
-  await auditAll(page, SCREENS, () => '.pk-root');
+  await auditAll(page, SCREENS, () => '.pk-root', [...SIZES, [393, 640]]); // the last: an iPhone below the head of the site
+});
+
+test('기술 단추: 가장 긴 이름, 배율, PP가 글자가 넓은 아이폰에서도 단추 안에 있고, ♀ ♂는 우리 글꼴이 그린다', async ({ page }) => {
+  await mountGame(page);
+  await page.addStyleTag({ content: 'body { box-sizing: border-box; padding: 215px 12px 0 !important; }' }); // the head and the edges of the site
+  for (const [w, h] of [[430, 840], [393, 760], [390, 700], [360, 680], [320, 600]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.evaluate(async (road) => {
+      const { createBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
+      await show(road, { rs: { party: [mk('392', 50, {}, { moves: ['flare-blitz', 'close-combat', 'stomping-tantrum', 'flame-wheel'] })] } });
+      const save = window.__pkDebug.getState();
+      const rs = save.regions.sinnoh;
+      rs.activeBattle = createBattle(db, { kind: 'wild', wildMon: mk('81', 35), catchable: true, stageId: road, regionState: rs });
+      await window.__pkDebug.setState(save);
+    }, ROAD);
+    const back = page.locator('.pk-ctrl-battle .pk-pt-back');
+    if (await back.count()) await back.click();
+    await page.locator('.pk-cmd-fight').click();
+    await expect(page.locator('.pk-eff-badge')).toHaveCount(4);
+    await page.waitForTimeout(120);
+    if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, `moves-${w}.png`) });
+    expect(await page.evaluate(scanLooks, { wide: '.05em' }), `${w}`).toEqual([]);
+  }
+  expect(await page.evaluate(async () => {
+    await document.fonts.load('700 14px "Pk Signs"', '♀♂');
+    return [document.fonts.check('700 14px "Pk Signs"', '♀♂'), getComputedStyle(document.querySelector('.pk-hud-name')).fontFamily.startsWith('"Pk Signs"')];
+  })).toEqual([true, true]);
 });
 
 test('가이드 바는 좁은 화면에서 긴 문장을 두 줄까지 자르지 않고 보여 준다', async ({ page }) => {
