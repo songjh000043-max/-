@@ -290,11 +290,19 @@ test('좁은 창의 알림은 제목 칸을 통째로 덮고 ×는 비켜 가며
     await expect(alert).toHaveClass(/is-on-head/);
     await expect.poll(() => alert.evaluate((n) => n.getAnimations().length)).toBe(0);
     if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/regions-alert-${pane || size.width}.png` });
-    expect(await hubOf(page).evaluate((root) => {
+    const covers = () => hubOf(page).evaluate((root) => {
       const of = (s) => root.querySelector(s).getBoundingClientRect();
       const [note, head, title, close, body] = ['.pk-alert', '.pk-modal-head', '.pk-modal-title', '.pk-close-btn', '.pk-modal-body'].map(of);
       return { title: note.left <= title.left && note.right >= title.right && note.top <= title.top && note.bottom >= title.bottom, close: note.right <= close.left, body: note.bottom <= body.top + 0.5, inside: note.left >= head.left && note.top >= head.top };
-    }), at).toEqual({ title: true, close: true, body: true, inside: true });
+    });
+    const over = { title: true, close: true, body: true, inside: true };
+    expect(await covers(), at).toEqual(over);
+    // The window stands on the bottom: when it gets lower its title goes down, and the alert with it.
+    const top = () => hubOf(page).locator('.pk-modal-head').evaluate((n) => n.getBoundingClientRect().top);
+    const was = await top();
+    await hubOf(page).locator('.pk-modal-body').evaluate((n) => { n.style.height = '120px'; n.style.flex = 'none'; });
+    if (!pane) expect(await top(), at).toBeGreaterThan(was + 40);
+    await expect.poll(covers, { message: at }).toEqual(over);
     await hubOf(page).locator('.pk-close-btn').click();
     await expect(hubOf(page)).toHaveCount(0);
     expect(await alert.evaluate((n) => [n.style.cssText, n.classList.contains('is-on-head'), n.classList.contains('is-in-modal')]), at).toEqual(['', false, false]);

@@ -68,6 +68,7 @@ ${R} .pk-tcx-caption {
   padding: 0 8px;
   border: 16px solid transparent;
   border-image: ${art('ui/hub/standard_system.png')} 8 fill / 16px stretch;
+  background: #fff padding-box;
   image-rendering: pixelated;
   color: #283038;
   font-size: 14px;

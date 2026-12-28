@@ -331,7 +331,7 @@ export function createDungeonPuzzleFeature(ctx) {
             game.paint();
           } }),
         free || game.done ? null : ptButton(poor ? poorKo : `건너뛰기${costTag(cost).replace(' ·', '')}`, { disabled: poor, dataset: { pkPuzzle: 'skip', pkDp: 'skip' }, onClick: () => askSkip(id, cost) }),
-        ptButton('나가기', { tone: 'main', dataset: { pkPuzzle: 'leave', pkDp: 'leave' }, onClick: leaveWindow }),
+        ptButton('나가기', { dataset: { pkPuzzle: 'leave', pkDp: 'leave' }, onClick: leaveWindow }),
       ];
     };
 

@@ -51,6 +51,7 @@ ${G} .pk-fx .pk-apr-acts > .pk-pt-btn { min-width: 0; min-height: 44px; }
   ${G} .pk-apr-box { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   ${G} .pk-apr-row { gap: 6px; padding: 4px; }
   ${G} .pk-apr-make { grid-template-columns: minmax(0, 1fr); }
+  ${G} .pk-apr-make > .pk-qty-group { display: flex; }
 }
 `;
 

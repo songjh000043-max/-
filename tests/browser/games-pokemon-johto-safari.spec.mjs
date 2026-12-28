@@ -314,6 +314,7 @@ test('화면: 에리어를 바꾸고 블록을 놓으면 저장되고, 새로고
   await openDesk(page);
   await act(page, 'layout').click();
   await expect(page.locator('[data-pk-modal="safari-layout"] [data-pk-safari-zone]')).toHaveCount(12);
+  expect(await page.locator('.pk-sfa-area').evaluateAll((all) => [...new Set(all.map((n) => getComputedStyle(n).borderRadius))])).toEqual(['0px']); // plates of the games, not cards of a web page
   await fits(page, '.pk-modal', 'area-layout');
   await page.locator('[data-pk-safari-cell="0"]').click();
   await page.locator('[data-pk-safari-zone="desert"]').click();

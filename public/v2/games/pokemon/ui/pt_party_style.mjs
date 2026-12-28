@@ -162,6 +162,7 @@ ${plate(':is(.is-swap, .is-dragging)', 'swap')}
 .game-host[data-game="pokemon"] .pk-root .pk-ptb .pk-ptc > .pk-pt-status { top: 31px; height: 15px; padding: 0 5px; font-size: 12px; }
 .game-host[data-game="pokemon"] .pk-root .pk-ptb .pk-ptx-grid > .pk-ptc { text-shadow: ${RING}; }
 .game-host[data-game="pokemon"] .pk-root .pk-ptb .pk-ptc-egg { bottom: 3px; font-size: 11px; line-height: 12px; }
+.game-host[data-game="pokemon"] .pk-root .pk-ptb .pk-ptc-egg > span:not(:last-child) { display: none; } /* the low cards of a battle hold one sentence: how long it takes */
 .game-host[data-game="pokemon"] .pk-ptc.pk-party-btn { cursor: pointer; touch-action: manipulation; }
 .game-host[data-game="pokemon"] .pk-root .pk-ptb .pk-ptc-mon > .pk-pt-hold { top: calc(21 * var(--u)); }
 .game-host[data-game="pokemon"] .pk-root .pk-ptb .pk-pt-hold > .pk-item-icon { width: 16px; height: 16px; }

@@ -205,13 +205,7 @@ export function ptGender(mon) {
 /** Red shiny star of the summary screen. */
 export function ptShiny(mon) {
   if (mon?.shiny !== true) return null;
-  return el('span', {
-    className: 'pk-pt-shiny',
-    role: 'img',
-    title: '이로치',
-    'aria-label': '이로치',
-    style: { backgroundImage: art('ui/summary/shiny_and_pokerus_cured_icon.png') },
-  });
+  return el('span', { className: 'pk-pt-shiny', role: 'img', title: '이로치', 'aria-label': '이로치' });
 }
 
 /** Pokérus on the summary screen: the badge of the status place while it spreads (a real ailment goes first), a small face once it is over. */

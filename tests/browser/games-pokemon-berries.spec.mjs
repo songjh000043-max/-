@@ -315,6 +315,7 @@ test('닿을 수 없는 밭만 있는 길에는 단추가 없고, 일부만 닿�
   await openPlace(page, 'berries');
   await expect(page.locator('[data-pk-soil]')).toHaveCount(2);
   await expect(page.locator('[data-pk-field="53"]')).toHaveText('212번도로 북쪽 · 파도타기가 있으면 닿을 수 있어요');
+  expect((await page.locator('.pk-bry-field > .pk-fx-note').allTextContents()).filter((t) => t === '212번도로 북쪽').length).toBeLessThanOrEqual(1); // one name for two patches side by side
   expect(g.errors).toEqual([]);
 });
 

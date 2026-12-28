@@ -21,6 +21,7 @@ ${R} :is(.pk-region-card, .pk-hubx-note) {
   min-width: 0;
   border: 16px solid transparent;
   border-image: ${art('ui/hub/standard_system.png')} 8 fill / 16px stretch;
+  background: #fff padding-box;
   image-rendering: pixelated;
 }
 ${R} .pk-region-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 2px 6px; }

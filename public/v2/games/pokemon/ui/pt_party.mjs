@@ -105,7 +105,7 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
       egg ? null : ptShiny(mon),
     ]),
     // As in the original, a status badge takes the place of the level.
-    status || (egg ? el('span', { className: 'pk-ptc-egg', text: eggHatchLine(mon) }) : el('span', { className: 'pk-ptc-lv', text: lvText(mon) })),
+    status || (egg ? el('span', { className: 'pk-ptc-egg' }, eggHatchLine(mon).split(/(?<=[!?.] )/).map((text) => el('span', { text }))) : el('span', { className: 'pk-ptc-lv', text: lvText(mon) })),
     ...(egg ? [] : hpGauge(mon)),
   ]);
 }

@@ -153,6 +153,13 @@ const SCREENS = [
     if (await back.count()) await back.click();
     await page.locator(`.pk-cmd-${sub}`).click();
   }]),
+  ['battle-bag-again', async (page) => { // three pockets, the last tool and the way back beside the title
+    await screen(ROAD, { battle: 'wild', rs: { recentBattleItem: 'potion' } })(page);
+    const back = page.locator('.pk-ctrl-battle .pk-pt-back');
+    if (await back.count()) await back.click();
+    await page.locator('.pk-cmd-bag').click();
+    await expect(page.locator('.pk-bagb .pk-bag-recent')).toBeVisible();
+  }],
   ['battle-berries', async (page) => { // the longest things an item can do
     await screen(ROAD, { battle: 'wild', rs: { bag: { 'oran-berry': 2, 'full-restore': 3, 'max-revive': 1, 'lum-berry': 1 } } })(page);
     const back = page.locator('.pk-ctrl-battle .pk-pt-back');
@@ -160,6 +167,13 @@ const SCREENS = [
     await page.locator('.pk-cmd-bag').click();
     await page.locator('.pk-bag-tabs button', { hasText: '회복' }).click();
     await expect(page.locator('.pk-bag-eff')).toHaveCount(4);
+  }],
+  ['battle-egg', async (page) => { // what an egg says, on the lowest card there is
+    await page.evaluate((road) => show(road, { battle: 'wild', rs: { party: [mk('445', 62), mk('133', 1, { isEgg: true, eggStepsMax: 100, eggStepsLeft: 40 }), mk('133', 1, { isEgg: true, eggStepsMax: 100, eggStepsLeft: 90 })] } }), ROAD);
+    const back = page.locator('.pk-ctrl-battle .pk-pt-back');
+    if (await back.count()) await back.click();
+    await page.locator('.pk-cmd-mon').click();
+    await expect(page.locator('.pk-ptb .is-egg')).toHaveCount(2);
   }],
   ['battle-trainer', screen(ROAD, { battle: 'trainer' })],
   ['dev-on', screen(ROAD, { dev: true })],
@@ -302,6 +316,53 @@ test('마을 시설 메뉴: 가장 긴 이름과 옆의 설명이 어느 폭에�
   }
 });
 
+test('넓은 창의 알림은 제목 옆 설명을 가리지 않고, 창의 종이는 그림이 오기 전에도 희다', async ({ page }) => {
+  await mountGame(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.evaluate(() => modal(null));
+  await facility('center')(page);
+  const seen = await page.evaluate(async () => {
+    const root = document.querySelector('[data-pk-modal="center"]');
+    const sub = root.querySelector('.pk-modal-sub');
+    sub.textContent = '여섯 자리에 서로 다른 에리어를 하나씩 놓을 수 있어요';
+    return { width: root.querySelector('.pk-modal-head').getBoundingClientRect().width, paper: getComputedStyle(root.querySelector('.pk-pt-talk')).backgroundColor };
+  });
+  expect(seen.width).toBeGreaterThan(600);
+  expect(seen.paper).toBe('rgb(255, 255, 255)');
+  await page.locator('[data-pk-modal="center"]').getByRole('button', { name: /포켓몬을 쉬게 한다/ }).click();
+  await expect(page.locator('.pk-alert')).toBeVisible();
+  const at = await page.evaluate(() => Object.fromEntries(Object.entries({ note: '.pk-alert', sub: '[data-pk-modal="center"] .pk-modal-sub', close: '[data-pk-modal="center"] .pk-close-btn' }).map(([k, s]) => [k, document.querySelector(s).getBoundingClientRect().toJSON()])));
+  expect(at.note.left).toBeGreaterThan(at.sub.right);
+  expect(at.note.right).toBeLessThan(at.close.left);
+});
+
+test('안내 글은 마지막 낱말 하나만 다음 줄로 떨어뜨리지 않고, 나아가는 단추는 어느 창에서나 같은 판이다', async ({ page }) => {
+  await mountGame(page);
+  for (const [w, h] of [[430, 840], [393, 760], [360, 700]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.evaluate(() => modal(null));
+    await facility('center')(page);
+    const lonely = await page.locator('[data-pk-modal="center"]').evaluate((root) => {
+      const said = root.querySelector('.pk-ptp-say > span');
+      const out = [];
+      for (const text of ['프렌들리숍도 이곳에서 이용하실 수 있어요.', '하루에 한 번, 열매 하나를 그냥 받을 수 있어요.', '드래곤타입 최고의 기술, 용성군! 너와 깊이 마음이 통한 드래곤이 있다면 가르쳐 주마.']) {
+        said.textContent = text;
+        const range = document.createRange();
+        range.selectNodeContents(said);
+        const lines = [...range.getClientRects()].map((r) => r.width);
+        if (lines.length > 1 && lines.at(-1) < Math.max(...lines) * 0.25) out.push(`${text} ${lines.map(Math.round)}`);
+      }
+      return out;
+    });
+    expect(lonely, `${w}`).toEqual([]);
+  }
+  for (const [name, text] of [['hall-of-fame', '모험 계속하기'], ['starter-picker', '이 파트너와 모험 시작']]) {
+    await page.evaluate(() => modal(null));
+    await WINDOWS.find(([id]) => id === name)[1](page);
+    await expect(page.locator(`[data-pk-modal="${name}"]`).getByRole('button', { name: text })).toHaveClass(/pk-pt-btn is-main/);
+  }
+});
+
 test('가이드 바는 좁은 화면에서 긴 문장을 두 줄까지 자르지 않고 보여 준다', async ({ page }) => {
   await mountGame(page);
   const LONG = '204번도로의 트레이너를 모두 이기고 꽃향기마을로 가세요 · 트레이너 3/7';
@@ -377,6 +438,7 @@ test('진화 축하는 진화 창에서만 하고, 다음 트레이너를 만나
     const tick = () => { setTimeout(look, 0); requestAnimationFrame(tick); };
     tick();
   });
+  await expect(evo.locator('[data-pk-evo="confirm"]')).toHaveClass(/pk-pt-btn is-main/);
   await evo.locator('[data-pk-evo="confirm"]').click();
   await expect(evo).toHaveCount(0);
   const learn = page.locator('[data-pk-modal="move-learn"]');

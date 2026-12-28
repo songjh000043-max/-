@@ -161,7 +161,7 @@ export function beginMoveDrag(db, node) {
   const info = getMove(db, node.dataset.pkMoveSlug);
   return {
     data: { kind: 'move', mon, idx: Number(node.dataset.pkMove) },
-    ghost: [el('span', { className: 'pk-drag-move' }, [typeIcon(db, info?.type), el('span', { text: info?.nameKo || node.dataset.pkMoveSlug })])],
+    ghost: [el('span', { className: 'pk-drag-move' }, [ptType(db, info?.type || 'normal'), el('span', { text: info?.nameKo || node.dataset.pkMoveSlug })])],
   };
 }
 
