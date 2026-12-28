@@ -283,6 +283,25 @@ test('기술 단추: 가장 긴 이름, 배율, PP가 글자가 넓은 아이폰
   })).toEqual([true, true]);
 });
 
+test('마을 시설 메뉴: 가장 긴 이름과 옆의 설명이 어느 폭에서도 겹치지 않는다', async ({ page }) => {
+  await mountGame(page);
+  for (const [w, h] of [...SIZES, [402, 740]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await screen('ch02_jubilife', { done: true, progress: { afterDialogueIdx: 100, trainerIdx: 100 } })(page);
+    if (!await page.locator('.pk-hub-menu').count()) await page.locator('[data-pk-hub-group]').first().click();
+    await page.locator('.pk-hub-menu .has-parts').first().evaluate((n) => { // the longest row of the three regions
+      n.querySelector('.pk-ptp-what').textContent = '손가락을 흔드는 연구원';
+      n.querySelector('.pk-ptp-tail').textContent = '기술가르침 · 손가락흔들기';
+      n.closest('.pk-hub-menu').style.left = '4px'; // it was placed by the width of its old rows
+    });
+    await page.waitForTimeout(120);
+    if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, `hub-long-${w}.png`) });
+    const lines = await page.locator('.pk-hub-menu .pk-ptp-tail').first().evaluate((n) => { const r = document.createRange(); r.selectNodeContents(n); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; });
+    expect(lines, `${w}`).toBeLessThanOrEqual(2);
+    expect((await page.evaluate(scanLooks)).filter((x) => x.includes('pk-hub-menu') || x.includes('pk-ptp-')), `${w}`).toEqual([]);
+  }
+});
+
 test('가이드 바는 좁은 화면에서 긴 문장을 두 줄까지 자르지 않고 보여 준다', async ({ page }) => {
   await mountGame(page);
   const LONG = '204번도로의 트레이너를 모두 이기고 꽃향기마을로 가세요 · 트레이너 3/7';
