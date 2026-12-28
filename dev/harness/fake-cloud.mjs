@@ -16,9 +16,9 @@ export const writeBatch=()=>{const w=[];return{delete:r=>w.push([r.path,null]),s
 const subs=window.__subs??=new Map();window.__snap??=(p,v)=>{for(const f of subs.get(p)||[])f(snap(v))};
 export const onSnapshot=(r,f,bad)=>{const l=subs.get(r.path)||new Set();subs.set(r.path,l);l.add(f);S('get',r.path).then(v=>{if(l.has(f))f(snap(v))},e=>bad&&bad(e));return()=>l.delete(f)},disableNetwork=async()=>{},enableNetwork=async()=>{};`;
 const AUTH=`const user={uid:'u1',email:'t@example.com',emailVerified:true,getIdToken:async()=>'t'};export const getAuth=()=>({currentUser:user}),initializeAuth=()=>({currentUser:user}),browserPopupRedirectResolver={},setPersistence=async()=>{},browserLocalPersistence={},onAuthStateChanged=(a,f)=>{window.__auth=f;window.__user=user;setTimeout(()=>f(user),30)},getRedirectResult=async()=>null,signOut=async()=>{},signInWithPopup=async()=>{},signInWithRedirect=async()=>{};export class GoogleAuthProvider{}`;
-export async function fake({browser=null,root='public',rtt=40,bps=8e6,channel='chrome'}={}){
+export async function fake({browser=null,root='public',rtt=40,bps=8e6}={}){
  const docs=new Map(),devs=[],count={get:0,rest:0,commit:0,bytes:0,writes:{}};
- const b=browser||await (await import(pathToFileURL(process.cwd()+'/node_modules/playwright/index.mjs').href)).chromium.launch({channel}),imp=f=>import(pathToFileURL(join(root.startsWith('/')?root:join(process.cwd(),root),'v2',f)).href);
+ const b=browser||await (await import(pathToFileURL(process.cwd()+'/node_modules/playwright/index.mjs').href)).chromium.launch({headless:true}),imp=f=>import(pathToFileURL(join(root.startsWith('/')?root:join(process.cwd(),root),'v2',f)).href);
  const sig=v=>v===null?null:JSON.stringify(v).length+':'+(v.revision??v.n??'');
  const say=async k=>{for(const d of devs)if(d.on===true&&!d.p.isClosed())d.p.evaluate(([k,v])=>window.__snap?.(k,v),[k,docs.get(k)??null]).catch(()=>{})};
  const commit=(w)=>{for(const [k,v] of w){v===null?docs.delete(k):docs.set(k,v);if(v){const n=k.replace(/[a-f0-9]{20,}|\d{10,}/g,'#');count.writes[n]=(count.writes[n]||0)+1}}for(const [k] of w)if(!/chunks/i.test(k))say(k)};

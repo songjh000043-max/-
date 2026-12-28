@@ -14,7 +14,7 @@ function makeSeed(){let n=0;const id=p=>p+(n++).toString(36).padStart(4,'0'),fol
  folder('해부학',[1200,34],.01);folder('생리학',[24,6],.15);folder('약리학 2학기 기말 대비 (교수님 강조)',[30,7],.97);folder('빈 폴더',[]);folder('다 푼 폴더',[3],1);
  deck('한 장짜리',null,1);deck('빈 덱 (카드 없음)',null,0);const p=deck('설명 있는 덱',null,8,{description:'공유받은 덱'});cards.filter(x=>x.deckId===p.id).slice(0,6).forEach(x=>ratings[x.id]='known');deck('미생물 그람양성균',null,7);
  return{schema:2,folders,decks,cards,ratings,events:[],trash:[],media:{},settings:{sort:'manual',layout:'list',theme:'light',gradingIndividual:true}}}
-const launch=()=>chromium.launch({channel:process.env.PW_CHANNEL||'chrome'});
+const launch=()=>chromium.launch({headless:true});
 const DEVS={pc:{viewport:{width:+process.env.W||1440,height:900},deviceScaleFactor:1},ph:{viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true},tab:{viewport:{width:820,height:1180},deviceScaleFactor:1,hasTouch:true}};
 async function open(b,{device='pc',theme='light',layout='list',out=OUT,seed=process.env.SEED||null,reducedMotion=null,url=URL0}={}){
  mkdirSync(out,{recursive:true});const ctx=await b.newContext({...DEVS[device],...(reducedMotion?{reducedMotion}:{})}),page=await ctx.newPage();page.setDefaultTimeout(8000);
@@ -78,7 +78,7 @@ const nav=async(p,r)=>{if(await p.locator('#menu').isVisible()&&!await p.locator
 const openDeck=async p=>{await p.evaluate(n=>{const t=[...document.querySelectorAll('.decktile')].find(t=>t.textContent.includes(n))||document.querySelector('.decktile');t.querySelector('[data-action="open-deck"]').click()},process.env.DECK||'미생물');await p.waitForSelector('#workName',{timeout:6000});await p.waitForTimeout(500)};
 const study=async p=>{await p.locator('.decktile h3').nth(+process.env.NTH||3).click();await p.waitForTimeout(450);await p.locator('.decktile .study-main:visible').first().click();await p.waitForTimeout(350);{const h=p.locator('.decktile .study-how [data-as=""]:visible').first();if(await h.count())await h.click()} /* two steps since 2026-12-23: what, then how */await p.waitForSelector('.active-study');await p.waitForTimeout(800)};
 async function runScan(filter){
- const b=await launch(),all=[];
+ const b=await launch(),all=[];try{
  for(const device of (process.env.DEV||'pc,ph').split(','))for(const [name,fn] of Object.entries(steps)){if(!filter.test(name))continue;
   const {page,errors,close}=await open(b,{device,layout:process.env.LAYOUT||'list',theme:process.env.THEME||'light'});
   try{await page.waitForTimeout(350);await fn(page);await page.mouse.move(2,2);await page.waitForTimeout(250);const found=await page.evaluate(scan);await page.screenshot({path:OUT+'scan-'+device+'-'+name+'.png'});
@@ -86,7 +86,7 @@ async function runScan(filter){
    console.log('## '+device+' '+name+' — '+rows.length+' flagged'+(errors.filter(e=>!/favicon/.test(e)).length?' ERR '+errors[0].slice(0,80):''));for(const x of rows.slice(0,+process.env.TOP||14))console.log('  '+x.f.padEnd(3)+' L'+x.L+' R'+x.R+' W'+x.W+' H'+x.H+' Y'+x.Y+' ×'+x.n+' | '+x.cell+' | in '+x.group+' | '+x.eg);all.push({device,name,rows})}
   catch(e){console.log('## '+device+' '+name+' STEP ERR '+e.message.split('\n')[0].slice(0,140))}
   await close()}
- writeFileSync(OUT+'scan.json',JSON.stringify(all));await b.close()}
+ writeFileSync(OUT+'scan.json',JSON.stringify(all))}finally{await b.close()}}
 const census=()=>{const vis=e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.width>0&&r.height>0&&c.visibility!=='hidden'&&+c.opacity>.05&&r.top<innerHeight*2.5};
  const drop=/^(is-|more-open$|selected$|current$|star-on$|active$|open$|on$|has-|chosen$|cs-|flash$|done$|study-done$|name-long|name-longer|two-lines$|key-bind$)/;
  const sig=e=>e.tagName.toLowerCase()+[...e.classList].filter(c=>!drop.test(c)).sort().map(c=>'.'+c).join('');
@@ -96,7 +96,7 @@ const census=()=>{const vis=e=>{const r=e.getBoundingClientRect(),c=getComputedS
  const m=document.querySelector('#main'),mr=m.getBoundingClientRect(),h1=[...m.querySelectorAll('h1')].find(vis),tb=[...m.querySelectorAll('.toolbar,.unified-tools')].find(vis),first=[...m.querySelectorAll('.panel,.library-list,.deckgrid,.foldergrid,.work-target,.settings section,.study-stage')].find(vis);
  const box=e=>e?{l:Math.round(e.getBoundingClientRect().left-mr.left),r:Math.round(mr.right-e.getBoundingClientRect().right),t:Math.round(e.getBoundingClientRect().top+scrollY)}:null;
  return{items,frame:{h1:h1&&{...box(h1),fs:getComputedStyle(h1).fontSize,fw:getComputedStyle(h1).fontWeight,txt:h1.textContent.trim().slice(0,12)},tools:box(tb),content:box(first),pad:getComputedStyle(m).paddingLeft+' '+getComputedStyle(m).paddingRight+' top '+getComputedStyle(m).paddingTop}}};
-async function runCensus(filter){const b=await launch();
+async function runCensus(filter){const b=await launch();try{
 for(const device of (process.env.DEV||'pc,ph').split(',')){const agg=new Map(),frames=[];
  for(const [name,fn] of Object.entries(steps)){if(!filter.test(name))continue;const {page,close}=await open(b,{device,layout:process.env.LAYOUT||'list',theme:process.env.THEME||'light'});
   try{await page.waitForTimeout(300);await fn(page);await page.mouse.move(2,2);await page.waitForTimeout(250);const {items,frame}=await page.evaluate(census);frames.push([name,frame]);
@@ -104,6 +104,6 @@ for(const device of (process.env.DEV||'pc,ph').split(',')){const agg=new Map(),f
   catch(e){console.log('STEP ERR',device,name,e.message.split('\n')[0].slice(0,120))}await close()}
  const lines=[];for(const [k,looks] of [...agg].sort((a,b)=>b[1].size-a[1].size)){if(looks.size<2)continue;lines.push('### '+k+' — '+looks.size+' looks');for(const [look,v] of [...looks].sort((a,b)=>b[1].n-a[1].n))lines.push('   '+String(v.n).padStart(4)+'× '+look+' | '+[...v.where].slice(0,4).join(', ').slice(0,150)+' | '+[...v.eg].join(' / '))}
  writeFileSync(OUT+'census-'+device+'.txt','# frames\n'+frames.map(([n,f])=>n.padEnd(18)+JSON.stringify(f)).join('\n')+'\n\n# kinds with more than one look\n'+lines.join('\n'));console.log(device,'kinds with >1 look:',lines.filter(l=>l.startsWith('###')).length,'→ '+OUT+'census-'+device+'.txt')}
-await b.close()}
+}finally{await b.close()}}
 const mode=process.argv[2],filter=process.argv[3]?new RegExp(process.argv[3]):/./;mkdirSync(OUT,{recursive:true});
 if(mode==='scan')await runScan(filter);else if(mode==='census')await runCensus(filter);else console.log('usage: node dev/harness/uniform.mjs scan|census [scenario regex]   (scenarios: '+Object.keys(steps).join(' ')+')');
