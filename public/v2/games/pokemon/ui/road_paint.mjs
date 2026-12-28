@@ -1,11 +1,14 @@
 /**
- * The painter of the road pictures: `paintRoad(recipe, sky)` → the RGBA pixels of one 256×160 picture, in the grid and the colours of the
- * backdrops. Pure: no DOM, the same recipe always gives the same picture (`noise`), so nothing moves between two visits.
+ * The painter of the pictures of places: `paintRoad(recipe, sky)` → the RGBA pixels of one 256×160 picture, in the grid and the colours of
+ * the backdrops. The buildings of the towns are in `town_paint.mjs`. What a picture shows was laid beside the same place in the originals.
+ * Pure: no DOM, the same recipe always gives the same picture (`noise`), so nothing moves between two visits.
  *
- * A recipe is one line of words, each `name:a,b,c` (`scenery.picture` of a stage). The first is the ground (`GROUNDS`), the others are put
- * on it from back to front: what stands far away (`FAR`), what lies on the ground (`FLAT`), what stands on it (`THINGS`, sorted by its foot),
- * and what is in the air (`AIR`). `x` is 0…255, `y` the foot of a thing, `HZ`…160; without them a thing has its usual place.
+ * A recipe is one line of words, each `name:a,b,c` (`scenery.picture` of a road's stage, `pictures` of the world by name). The first
+ * is the ground (`GROUNDS`), the others are put on it from back to front: what stands far away (`FAR`), what lies on the ground (`FLAT`),
+ * what stands on it (`THINGS`, sorted by its foot), and what is in the air (`AIR`). `x` is 0…255, `y` the foot of a thing, `HZ`…160; without them a thing has its usual place.
  */
+import { HANGING, WADING, townThings } from './town_paint.mjs';
+
 export const W = 256;
 export const H = 160;
 /** The line where the ground begins. */
@@ -110,7 +113,7 @@ function treeline(s, y, pal, seed = 0, size = 6) {
   for (let i = -1; i < W / size + 1; i += 1) blob(s, i * size + noise(i, seed) * 4, y - size * 0.5 - noise(i, seed + 1) * size * 0.8, size * (0.8 + noise(i, seed + 2) * 0.5), pal, seed + i);
   s.rect(0, y - 1, W, 2, pal[3]);
 }
-const HAZE = { green: ['#8cc88e', '#74b57e', '#5fa172'], blue: ['#9cc0d8', '#86acc9', '#7298b8'], brown: ['#c7a585', '#b28f72', '#957660'], red: ['#b9826e', '#9d6a5c', '#7d5049'], white: ['#eef5fb', '#d3e2f0', '#b4c9de'], gray: ['#b3b7c0', '#999eaa', '#7f8492'] };
+const HAZE = { green: ['#8cc88e', '#74b57e', '#5fa172'], blue: ['#9cc0d8', '#86acc9', '#7298b8'], brown: ['#c7a585', '#b28f72', '#957660'], red: ['#b9826e', '#9d6a5c', '#7d5049'], white: ['#eef5fb', '#d3e2f0', '#b4c9de'], gray: ['#b3b7c0', '#999eaa', '#7f8492'], olive: ['#c8bc90', '#aea278', '#8e8460'] };
 const spots = (seed, n, lo, hi, slope) => Array.from({ length: n }, (_, i) => [((i + 0.2 + noise(i, seed) * 0.7) / n) * W, lo + noise(i, seed + 5) * (hi - lo), slope * (0.8 + noise(i, seed + 9) * 0.5)]);
 
 const FAR = {
@@ -119,8 +122,8 @@ const FAR = {
   snowpeaks: (s, n) => ridge(s, spots(n, 4, 34, 58, 0.95), HAZE.blue, { cap: 22, seed: n }),
   // The great mountain in the middle of the first region, seen from its foot.
   crown: (s, n, x = 128) => { ridge(s, [[+x, 66, 0.95], [+x - 34, 44, 0.9], [+x + 38, 48, 0.95], [+x - 80, 24, 0.6], [+x + 88, 26, 0.6]], HAZE.blue, { cap: 26, seed: n }); },
-  volcano: (s, n, x = 150) => {
-    ridge(s, [[+x - 7, 52, 0.8], [+x + 7, 52, 0.8], [+x - 90, 20, 0.5], [+x + 80, 22, 0.5]], HAZE.red, { seed: n });
+  volcano: (s, n, x = 150, tone = 'red') => {
+    ridge(s, [[+x - 7, 52, 0.8], [+x + 7, 52, 0.8], [+x - 90, 20, 0.5], [+x + 80, 22, 0.5]], HAZE[tone] || HAZE.red, { seed: n });
     s.rect(+x - 7, HZ - 50, 15, 3, '#f08038', true);
     for (let i = 0; i < 26; i += 1) blob(s, +x + i * 2.2 + noise(i, n) * 5, HZ - 54 - i * 0.7, 2 + i * 0.22, ['#d9d2d4', '#c2babf', '#a69fa8', '#a69fa8'], i);
   },
@@ -144,7 +147,11 @@ const FAR = {
 const ROCK = {
   brown: ['#c79c74', '#a67c5b', '#7d5b45', '#5b4134'], gray: ['#b0b2ba', '#8f929d', '#6b6e7b', '#4b4d5a'], red: ['#c98468', '#a5624c', '#7a4539', '#54302b'],
   blue: ['#8fa6c4', '#6c84a8', '#4e6388', '#364667'], ice: ['#e6f6fd', '#b8dff2', '#86bbe0', '#5a8fc0'], sand: ['#e8cf98', '#cfae74', '#a88553', '#7c5f3d'],
-  dark: ['#7a6f86', '#5c5269', '#41394d', '#2a2433'], moss: ['#a3ad7c', '#7f8b5f', '#5e6948', '#424b36'], lava: ['#a5705c', '#7c4a40', '#56302e', '#3a1f22'], violet: ['#a894c4', '#8370a4', '#5f4f80', '#40355c'],
+  dark: ['#7a6f86', '#5c5269', '#41394d', '#2a2433'], moss: ['#a3ad7c', '#7f8b5f', '#5e6948', '#424b36'], lava: ['#a5705c', '#7c4a40', '#56302e', '#3a1f22'],
+  // The first region's cliffs, the second's, and the floors and walls of the caves in each.
+  mauve: ['#c09a8c', '#94706a', '#6c4e4e', '#483436'], tan: ['#e0b074', '#bc8650', '#8c5e38', '#5e3f2a'], umber: ['#9c8050', '#74603c', '#50402c', '#30261c'], pale: ['#cfe2e4', '#a4c0c4', '#74929a', '#4a6670'],
+  olive: ['#bcac70', '#9e8e58', '#7c6e44', '#584e32'], slate: ['#7c9088', '#5c706c', '#425452', '#2c3a3c'], teal: ['#5cac94', '#388070', '#245a54', '#163c3c'], soot: ['#968880', '#665a56', '#443a38', '#28211f'], ember: ['#8c5450', '#4c3c40', '#30282e', '#1c161c'],
+  violet: ['#a894c4', '#8370a4', '#5f4f80', '#40355c'],
 };
 /** A face of rock in courses, as beside the Cycling Road. */
 function wall(s, x0, y0, x1, y1, [lit, base, dark], seed = 1) {
@@ -179,8 +186,9 @@ function water(s, tones, y0 = HZ, seed = 1) {
   }
 }
 /** A hollow in the rock: dark at its end, the walls in courses, the floor lighter. */
-function cave(s, tone, seed) {
+function cave(s, tone, seed, under = tone) {
   const c = ROCK[tone] || ROCK.brown;
+  const f = ROCK[under] || c;
   const deep = [c[1], c[2], c[3], '#1b1722'];
   for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
     const d = Math.hypot((x - 128) / 150, (y - 84) / 104) + (noise(x >> 3, (y >> 2) + seed) - 0.5) * 0.12;
@@ -200,10 +208,10 @@ function cave(s, tone, seed) {
     const t = (y - 98) / (H - 98);
     for (let x = 0; x < W; x += 1) {
       if (Math.abs(x - 128) > 46 + t * 130 + noise(y >> 1, seed) * 8) continue;
-      s.dot(x, y, step([c[3], c[2], c[1], c[0]], clamp(t * 0.95 - Math.abs(x - 128) / 420, 0, 1), x, y));
+      s.dot(x, y, step([f[3], f[2], f[1], f[0]], clamp(t * 0.95 - Math.abs(x - 128) / 420, 0, 1), x, y));
     }
   }
-  for (let i = 0; i < 60; i += 1) { const y = 104 + noise(i, seed + 7) * 54; s.rect(128 + (noise(i, seed + 8) - 0.5) * (70 + (y - 98) * 3), y, 2 + 4 * near(y), 1, i % 2 ? c[2] : c[0]); }
+  for (let i = 0; i < 60; i += 1) { const y = 104 + noise(i, seed + 7) * 54; s.rect(128 + (noise(i, seed + 8) - 0.5) * (70 + (y - 98) * 3), y, 2 + 4 * near(y), 1, i % 2 ? f[2] : f[0]); }
   for (let i = 0; i < 17; i += 1) spike(s, i * 16 + noise(i, seed + 4) * 10, 0, 8 + noise(i, seed + 5) * 24 * (0.5 + Math.abs(i - 8) / 10), c, 1);
 }
 /** A room: back wall, side pillars and a floor of boards or slabs running away from the viewer. */
@@ -215,6 +223,21 @@ const ROOMS = {
   manor: { wall: ['#d8c49a', '#c8b185'], floor: ['#b5514a', '#a0443f'], line: '#7c332f', post: ['#f2e6c6', '#a48a5e'] },
   ship: { wall: ['#e8ecf2', '#d6dde8'], floor: ['#c79a68', '#b48655'], line: '#86603a', post: ['#ffffff', '#5a86c0'] },
   white: { wall: ['#eceae2', '#dcd8cc'], floor: ['#d4d8dc', '#c0c6cc'], line: '#9aa2aa', post: ['#ffffff', '#a8a294'] },
+  lab: { wall: ['#f0ece0', '#e4dece'], floor: ['#e8dcb8', '#dccfa6'], line: '#b8a87c', post: ['#ffffff', '#b0b8c6'] },
+  crypt: { wall: ['#3c4c9c', '#344288'], floor: ['#3c90a8', '#308098'], line: '#205c78', post: ['#5c78c8', '#28347c'] },
+  mourning: { wall: ['#7c5cc0', '#6c4cac'], floor: ['#7cac80', '#6c9c70'], line: '#4c7854', post: ['#f4f0fc', '#a890d8'] },
+  galactic: { wall: ['#c8ccd4', '#b8bcc6'], floor: ['#d49c64', '#c88c54'], line: '#985c5c', post: ['#e8ecf2', '#787c8c'] },
+  hq: { wall: ['#b0b0bc', '#a0a0ae'], floor: ['#74747c', '#686870'], line: '#48485a', post: ['#d8d8e0', '#60607a'] },
+  base: { wall: ['#a4a8b4', '#9498a6'], floor: ['#c4c09c', '#b4b08c'], line: '#7c7858', post: ['#d4d8e0', '#5c6070'] },
+  studio: { wall: ['#e8e0cc', '#dcd2ba'], floor: ['#c4c0dc', '#b4b0d0'], line: '#8c88b0', post: ['#f8f4ea', '#a8a0c0'] },
+  office: { wall: ['#f0e8f0', '#e4d8e6'], floor: ['#8cd0d8', '#78c0ca'], line: '#4c98a8', post: ['#ffffff', '#c090b8'] },
+  shed: { wall: ['#70707c', '#64646f'], floor: ['#54545c', '#4a4a52'], line: '#30303a', post: ['#94949f', '#44444e'] },
+  frost: { wall: ['#5c78b0', '#4c689e'], floor: ['#b8f0fc', '#8cd8f0'], line: '#e8fcff', post: ['#7c98cc', '#2c4478'] },
+  throne: { wall: ['#5c6c9c', '#50608e'], floor: ['#8c98c0', '#7c88b2'], line: '#3c4870', post: ['#c8d0ec', '#444f7c'] },
+  origin: { wall: ['#c8948c', '#bc867e'], floor: ['#f8fcf4', '#e4ece0'], line: '#c4d4c8', post: ['#ece0b8', '#a89868'] },
+  chateau: { wall: ['#8c7058', '#7c624c'], floor: ['#5c3c28', '#503322'], line: '#301e14', post: ['#a88c6c', '#3c281c'] },
+  tatami: { wall: ['#8c4c3c', '#7c4034'], floor: ['#b87c50', '#a86c42'], line: '#5c3424', post: ['#6c3828', '#3c2018'] },
+  gate: { wall: ['#ecdcc0', '#dccaaa'], floor: ['#c89c70', '#b0825a'], line: '#8c6444', post: ['#f8f0dc', '#a08864'] },
   burnt: { wall: ['#6a5850', '#574740'], floor: ['#7c675a', '#68554b'], line: '#3c302c', post: ['#8a7668', '#40332e'] },
 };
 function room(s, kind) {
@@ -253,21 +276,47 @@ const GROUNDS = {
     s.rect(0, 0, W, H, t[3]);
     for (let i = 0; i < 26; i += 1) { const x = i * 10 + noise(i, n) * 5; s.rect(x, 26, 3 + noise(i, n + 1) * 4, 66, i % 2 ? '#3f4a3a' : '#4a5642'); }
     for (let y = 40; y < 92; y += 1) for (let x = 0; x < W; x += 1) if (dither(x, y) < (y - 40) / 90) s.dot(x, y, t[2]);
-    ground(s, tone === 'autumn' ? ['#8d9a4c', '#a0ab55', '#aeb75e', '#b9c068'] : ['#4c8f42', '#59a049', '#66ae50', '#72ba58'], n, { fleck: t[0], fleck2: '#3f7c3a' });
+    ground(s, tone === 'autumn' ? ['#8d9a4c', '#a0ab55', '#aeb75e', '#b9c068'] : tone === 'gloom' ? ['#28402e', '#2f4a34', '#38563a', '#406040'] : ['#4c8f42', '#59a049', '#66ae50', '#72ba58'], n, { fleck: t[0], fleck2: '#3f7c3a' });
     treeline(s, HZ + 4, t, n, 12);
   },
-  cave: (s, n, tone) => cave(s, tone, n),
+  cave: (s, n, tone, floor) => cave(s, tone, n, floor),
+  // Streets and squares: slabs in courses that run to the horizon.
+  paved: (s, n, tone = 'slab') => {
+    const c = PAVING[tone] || PAVING.slab;
+    for (let y = HZ; y < H; y += 1) {
+      const row = Math.floor(34 * Math.log((y - HZ + 10) / 10));
+      const [flat, half] = [(y - HZ + 26) / 26, Math.floor(row / 5) % 2 ? 0.5 : 0];
+      for (let x = 0; x < W; x += 1) {
+        const u = (x - 128) / (flat * 7) + 60 + half;
+        const at = u - Math.floor(u);
+        const joint = row % 5 === 0 || at * flat * 7 < 1;
+        s.dot(x, y, joint && c[3] ? c[3] : c[noise(Math.floor(u), Math.floor(row / 5) + n) > 0.62 ? 1 : noise(Math.floor(u), Math.floor(row / 5) + n + 9) > 0.8 ? 2 : 0]);
+      }
+    }
+  },
+  // The world on the other side: no sky, no ground, only deep blue.
+  void: (s, n) => {
+    for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) s.dot(x, y, step(['#10145c', '#1420a0', '#1828c8', '#10188c'], clamp(y / H + (noise(x >> 4, (y >> 3) + n) - 0.5) * 0.5, 0, 1), x, y), true);
+    for (let i = 0; i < 26; i += 1) { const [x, y, w] = [noise(i, n) * W, noise(i, n + 1) * H, 12 + noise(i, n + 2) * 34]; for (let k = 0; k < w; k += 1) s.dot(Math.round(x + k), Math.round(y - k * 0.7 + Math.sin(k / 5) * 3), i % 2 ? '#2c50e8' : '#0c1050', true); }
+  },
   room: (s, n, kind) => room(s, kind),
 };
-const BARE = new Set(['mountain', 'ash', 'sand']);
-const AFLOAT = new Set(['reef', 'buoy', 'ship', 'isle', 'pier', 'whirl', 'waterfall', 'bridge', 'boulder', 'glyphs', 'lantern', 'window', 'picture', 'fence']);
-const INSIDE = new Set(['cave', 'room', 'woods']);
+const PAVING = {
+  slab: ['#b4b8bc', '#a4a8b0', '#c4c8cc', '#8c9098'], pale: ['#d4dcd8', '#c4ccc8', '#e4ece8', '#a4b0ac'], brick: ['#dcb884', '#d0a870', '#e8c898', '#b08850'], cobble: ['#bcc0c8', '#a8acb8', '#d0d4d8', '#8890a0'], coal: ['#847470', '#786864', '#908078', ''],
+  asphalt: ['#6c7480', '#666e7a', '#727a86', ''], rose: ['#bc948c', '#b0867e', '#c8a298', '#8c6860'], tile: ['#d8e4f4', '#b8c8e4', '#e8f0fc', '#98a8cc'], court: ['#e0d4a8', '#d4c698', '#ece0ba', '#b4a474'], boards: ['#d0d4dc', '#c4c8d0', '#dce0e8', '#a0a8b4'],
+  ruin: ['#dcd0a4', '#ccbf90', '#e8deb8', '#a4966a'], yellow: ['#e8c868', '#dcb854', '#f4d880', '#b08c38'], earth: ['#b8a07c', '#ac9470', '#c4ac88', '#8c7854'], moss: ['#a8ac98', '#9ca08c', '#b4b8a4', '#7c8070'],
+};
+const BARE = new Set(['mountain', 'ash', 'sand', 'paved']);
+const AFLOAT = new Set(['reef', 'buoy', 'ship', 'isle', 'pier', 'whirl', 'waterfall', 'bridge', 'boulder', 'glyphs', 'lantern', 'window', 'picture', 'fence', ...WADING]);
+const HANGS = new Set(HANGING);
+const BROAD = new Set(['house', 'gate', 'home', 'center', 'mart', 'gym', 'tall', 'hall', 'castle', 'dome', 'temple']);
+const INSIDE = new Set(['cave', 'room', 'woods', 'void']);
 
 /* ------------------------------------------------------------------ plants */
 
 const TREES = {
   green: ['#8fdc62', '#57b84a', '#36914a', '#1f5f3c'], deep: ['#5fb35a', '#3d9150', '#2a6f48', '#174a38'], autumn: ['#f8c860', '#ea9440', '#cc6434', '#8a3c2c'], red: ['#f49a6c', '#dc5c48', '#b43c40', '#742a34'],
-  yellow: ['#f8e884', '#e4c84c', '#c0a038', '#7c6628'], snow: ['#ffffff', '#dfeaf5', '#a9c3d8', '#4f7288'], pink: ['#fce0ec', '#f4b4d0', '#dc84ac', '#9c5078'],
+  yellow: ['#f8e884', '#e4c84c', '#c0a038', '#7c6628'], snow: ['#ffffff', '#dfeaf5', '#a9c3d8', '#4f7288'], pink: ['#fce0ec', '#f4b4d0', '#dc84ac', '#9c5078'], gloom: ['#4c6c84', '#34506c', '#243850', '#161f34'],
 };
 /** One lump of leaves (or smoke, or a stone): lit from above left, its edge in the last tone. */
 function blob(s, cx, cy, r, pal, seed = 0, lit = false) {
@@ -359,6 +408,8 @@ function strip(s, bend, { x = 128, wide = 34, tones, rim, seed, from = HZ, dots 
 const PATHS = {
   dirt: { tones: ['#e4cb98', '#d9bd87', '#cdaf78'], rim: '#a88a58', dots: ['#c2a26f', '#efdcb0'] }, sand: { tones: ['#fbeec6', '#f4e2ae', '#ead49a'], rim: '#cbae70', dots: ['#d9c088', '#fff8dc'] },
   snow: { tones: ['#d2e0ee', '#c4d6e8', '#d8e6f2'], rim: '#a8c0d8', dots: ['#b0c6dc', '#ffffff'] }, stone: { tones: ['#c9c6cc', '#b8b4bc', '#aca8b2'], rim: '#807c88', dots: ['#94909c', '#dedce2'] },
+  asphalt: { tones: ['#6c7480', '#646c78', '#747c88'], rim: '#d0d4dc', dots: ['#5c6470', '#7c8490'] }, red: { tones: ['#c8685c', '#bc5c50', '#d07468'], rim: '#8c3c38', dots: ['#a84c44', '#e09084'] },
+  green: { tones: ['#b0f0a0', '#a4e894', '#bcf4ac'], rim: '#7cc870', dots: ['#94dc84', '#d0fcc4'] }, tile: { tones: ['#d8dce4', '#ccd0da', '#e4e8ee'], rim: '#98a0b0', dots: ['#b0b8c6', '#f4f6fa'] }, brown: { tones: ['#9c7860', '#8c6a54', '#a8846c'], rim: '#e8d078', dots: ['#7c5c48', '#b8947c'] },
   rock: { tones: ['#d9bc94', '#cbab82', '#bf9d74'], rim: '#87684c', dots: ['#a98762', '#e8d2b0'] }, ash: { tones: ['#8c7a74', '#7c6a66', '#6e5e5a'], rim: '#4e403e', dots: ['#5e4e4c', '#a2908a'] },
 };
 const STREAM = { tones: ['#7cc8f0', '#5cb0e6', '#4a9cd8'], rim: '#3478b4', dots: ['#b8e6fa', '#8fd4f4'] };
@@ -374,14 +425,14 @@ const FLAT = {
   path: (s, n, bend = 's', kind = 'dirt', x = 128) => strip(s, bend, { x, seed: n + 11, ...(PATHS[kind] || PATHS.dirt) }),
   // A bridge one rides over: the deck runs away from the viewer between its rails.
   deck: (s, n, kind = 'stone', wide = 34) => {
-    const c = kind === 'plank' ? ['#d9ad74', '#c79a68', '#8a6040', '#f0d8a8'] : ['#c9c6cc', '#bbb7bf', '#98949e', '#f3efe3'];
+    const c = kind === 'plank' ? ['#d9ad74', '#c79a68', '#8a6040', '#f0d8a8'] : kind === 'cycle' ? ['#c4c8d0', '#b8bcc6', '#9498a6', '#d8505c'] : kind === 'gold' ? ['#f4d868', '#e8c850', '#b08c30', '#fcf0b0'] : ['#c9c6cc', '#bbb7bf', '#98949e', '#f3efe3'];
     const half = (y) => 3 + wide * ((y - HZ) / (H - HZ)) ** 1.1;
     for (let y = HZ; y < H; y += 1) {
       const w = half(y);
       const row = Math.floor(120 * Math.log(y - HZ + 8));
       s.rect(128 - w - 3, y, 2 * w + 6, 1, c[2]);
       s.rect(128 - w, y, 2 * w, 1, row % 60 < 6 ? c[2] : row % 120 < 60 ? c[0] : c[1]);
-      if (kind !== 'plank' && row % 90 < 45) s.rect(127, y, Math.max(1, w / 14), 1, '#ffffff');
+      if (kind !== 'plank' && kind !== 'gold' && row % 90 < 45) s.rect(127, y, Math.max(1, w / 14), 1, '#ffffff');
     }
     for (const side of [-1, 1]) {
       for (let y = HZ; y < H + 20; y += 1) { const [w, up] = [half(y) + 2, 20 * near(y) - 5]; s.rect(128 + side * w, y - up, 1 + near(y), 2, c[3]); s.rect(128 + side * w, y - up * 0.5, 1 + near(y), 1, c[2]); }
@@ -400,6 +451,7 @@ const FLAT = {
   },
   pond: (s, n, x = 190, y = 128, w = 36) => pool(s, +x, +y, +w),
   mud: (s, n, x = 190, y = 128, w = 30) => pool(s, +x, +y, +w, { tones: ['#8c7a54', '#7c6a48', '#6e5d40'], dots: ['#a4926a', '#5e4f38'] }, '#5a4a34'),
+  bog: (s, n, x = 190, y = 128, w = 30) => pool(s, +x, +y, +w, { tones: ['#3c7470', '#306460', '#285450'], dots: ['#5c9890', '#7cb0a4'] }, '#20443c'),
   lava: (s, n, x = 190, y = 128, w = 36) => { for (let j = -20; j < 20; j += 1) for (let i = -w - 20; i < +w + 20; i += 1) { const d = Math.hypot(i / (+w + 18), j / (w * 0.34 + 10)); if (d < 1 && dither(i + 200, j + 200) > d) s.shade(Math.round(+x + i), Math.round(+y + j), 1.25); } pool(s, +x, +y, +w, { tones: ['#ffd860', '#f89838', '#e85c28'], dots: ['#fff0a8', '#ffc048'] }, '#a83020'); },
   shore: (s, n, y = 120, side = 'near') => {
     for (let i = 0; i < W; i += 1) {
@@ -433,7 +485,9 @@ const FLAT = {
   ledge: (s, n, y = 120, x = 0, w = W) => { for (let i = 0; i < w; i += 1) { const at = Math.round(+y + Math.sin((+x + i) / 23) * 2); s.rect(+x + i, at, 1, 2, s.bare ? '#ecd6b2' : '#b4ec8c'); s.rect(+x + i, at + 2, 1, 5, (+x + i) % 9 ? '#b08a5c' : '#8a6a46'); s.rect(+x + i, at + 7, 1, 2, s.bare ? '#7c5c42' : '#4f8a3c'); } },
   stairs: (s, n, x = 128, y = 92, w = 30) => { for (let j = 0; j < 9; j += 1) { const half = w * 0.5 + j * 1.6; s.rect(+x - half, +y + j * 4, half * 2, 3, '#d8d2c8'); s.rect(+x - half, +y + j * 4, half * 2, 1, '#f2eee6'); s.rect(+x - half, +y + j * 4 + 3, half * 2, 1, '#8f8a84'); } },
   rails: (s) => { for (let j = 100; j < H; j += 1) { const t = (j - 90) / 70; if (j % Math.max(3, Math.round(t * 7)) === 0) s.rect(128 - 26 * t, j, 52 * t, Math.max(1, 3 * t), '#6e4c38'); s.rect(128 - 19 * t, j, Math.max(1, 2 * t), 1, '#c0c4cc'); s.rect(128 + 17 * t, j, Math.max(1, 2 * t), 1, '#c0c4cc'); } },
-  carpet: (s, n, tone = 'red') => { const c = { red: ['#c84840', '#e8b850'], blue: ['#4868b8', '#c8d4f0'], violet: ['#74589c', '#d4b8e8'] }[tone] || ['#c84840', '#e8b850']; for (let j = 96; j < H; j += 1) { const half = 14 + (j - 96) * 0.55; s.rect(128 - half, j, half * 2, 1, c[0]); s.rect(128 - half + 2, j, 2, 1, c[1]); s.rect(128 + half - 4, j, 2, 1, c[1]); } },
+  belts: (s) => { for (let j = 98; j < H; j += 1) { const t = (j - 90) / 70; for (const d of [-1, 1]) { const x = 128 + d * 44 * t; s.rect(x - 9 * t, j, 18 * t, 1, '#28586c'); s.rect(x - 6 * t, j, 12 * t, 1, (j + Math.floor(noise(j, d) * 3)) % 5 ? '#38343f' : '#5c5868'); s.rect(x - 9 * t, j, Math.max(1, 2 * t), 1, '#4c9cb4'); } } },
+  quay: (s, n, x = 128, wide = 40) => { for (let y = HZ; y < H; y += 1) { const half = 3 + wide * ((y - HZ) / (H - HZ)) ** 1.1; for (let i = Math.round(x - half); i < +x + half; i += 1) s.dot(i, y, step(STREAM.tones, clamp(0.5 + Math.sin(y / 3 + i / 9) * 0.4, 0, 1), i, y)); for (const d of [-1, 1]) { const w = 1 + 4 * near(y); s.rect(+x + d * half - (d < 0 ? w : 0), y, w, 1, '#8c96a4'); s.rect(+x + d * half - (d < 0 ? w : 1), y, 1, 1, '#e4ece8'); } } for (let i = 0; i < 40; i += 1) { const y = HZ + 4 + noise(i, n) * 74; s.rect(+x + (noise(i, n + 1) - 0.5) * wide * ((y - HZ) / 60), y, 3 + 4 * near(y), 1, STREAM.dots[i % 2]); } },
+  carpet: (s, n, tone = 'red') => { const c = { red: ['#c84840', '#e8b850'], blue: ['#4868b8', '#c8d4f0'], violet: ['#74589c', '#d4b8e8'], glass: ['#f4fcf8', '#c8d8d0'], gray: ['#8c90a0', '#c8ccd8'] }[tone] || ['#c84840', '#e8b850']; for (let j = 96; j < H; j += 1) { const half = 14 + (j - 96) * 0.55; s.rect(128 - half, j, half * 2, 1, c[0]); s.rect(128 - half + 2, j, 2, 1, c[1]); s.rect(128 + half - 4, j, 2, 1, c[1]); } },
 };
 
 /* ------------------------------------------------------------------ what stands on it */
@@ -444,7 +498,7 @@ function planks(s, x, y, h, half) {
   for (const side of [-half - 2, half - 1]) { s.rect(x + side, y - 7, 3, h + 9, '#d9ad74'); s.rect(x + side + 2, y - 7, 1, h + 9, '#7c5636'); }
 }
 /** A house seen from the front: `roof` colour, windows that are lit after dark. */
-const ROOFS = { red: ['#e87058', '#c84c40', '#8c3430'], blue: ['#6c9ce0', '#4c78c4', '#345690'], green: ['#74bc74', '#4e9a58', '#356c40'], brown: ['#b08060', '#8c6048', '#644234'], gray: ['#a8b0bc', '#848c9c', '#5c6474'], orange: ['#f0a050', '#d47c38', '#985428'] };
+const ROOFS = { red: ['#e87058', '#c84c40', '#8c3430'], blue: ['#6c9ce0', '#4c78c4', '#345690'], green: ['#74bc74', '#4e9a58', '#356c40'], brown: ['#b08060', '#8c6048', '#644234'], gray: ['#a8b0bc', '#848c9c', '#5c6474'], orange: ['#f0a050', '#d47c38', '#985428'], navy: ['#5c78c8', '#3c549c', '#263668'], dark: ['#74707c', '#4c4654', '#2c2834'] };
 function house(s, x, y, w, h, tone = 'red', walls = '#f2e8d0') {
   const [lit, mid, dark] = ROOFS[tone] || ROOFS.red;
   shadow(s, x + 3, y, w * 0.6);
@@ -507,32 +561,32 @@ const THINGS = {
     for (const side of [-w / 2 - 3, +w / 2]) s.rect(x + side, top - 2, 3, +h + 2, '#6d6975');
     for (let i = 0; i < 16; i += 1) blob(s, x - w * 0.7 + i * (w / 11), y + (noise(i, n) - 0.5) * 5, 3 + noise(i, n + 1) * 3, ['#ffffff', '#eaf8fd', '#c8eaf8', '#c8eaf8'], i);
   }, 60, 104),
-  windmill: at((s, x, y, k) => {
-    const h = 46 * k;
-    shadow(s, x + 3, y, 14 * k);
-    for (let j = 0; j < h; j += 1) { const half = (6 + (j / h) * 6) * k; s.rect(x - half, y - h + j, half * 2, 1, '#f4ecd8'); s.rect(x + half * 0.4, y - h + j, half * 0.6, 1, '#d0c4a8'); }
-    for (let j = 0; j < 9 * k; j += 1) s.rect(x - (j * 0.9), y - h - 9 * k + j, j * 1.8 + 1, 1, '#c84c40');
-    for (const [ax, ay] of [[0.75, -0.66], [0.66, 0.75], [-0.75, 0.66], [-0.66, -0.75]]) for (let t = 3; t < 27 * k; t += 1) { s.rect(x + ax * t, y - h + ay * t, 1.5, 1.5, '#7c5636'); for (let u = 1; u < 6 * k; u += 1) if (t > 7 * k) s.dot(Math.round(x + ax * t - ay * u), Math.round(y - h + ay * t + ax * u), (t | 0) % 4 ? '#ffffff' : '#c8d4e0'); }
-    s.rect(x - 2 * k, y - 10 * k, 5 * k, 10 * k, '#7c5236');
-    s.rect(x - 1.5 * k, y - h - 1.5 * k, 3 * k, 3 * k, '#e8c050');
+  windmill: at((s, x, y, k) => { // a tall white mast with three blades
+    const h = 66 * k;
+    shadow(s, x + 2, y, 10 * k);
+    s.rect(x - 9 * k, y - 5 * k, 18 * k, 5 * k, '#c4ccd8');
+    for (let j = 0; j < h; j += 1) { const half = (1.6 + (j / h) * 3) * k; s.rect(x - half, y - h + j, half * 2, 1, '#f4f6fa'); s.rect(x + half * 0.3, y - h + j, half * 0.7, 1, '#a8b4c4'); }
+    for (const turn of [-1.35, 0.75, 2.84]) for (let t = 2; t < 40 * k; t += 0.5) { const wide = Math.max(1, 5 * k * (1 - t / (44 * k))); const [ax, ay] = [Math.cos(turn), Math.sin(turn)]; for (let u = 0; u < wide; u += 0.7) s.dot(Math.round(x + ax * t - ay * u), Math.round(y - h + ay * t + ax * u), u < 1 ? '#ffffff' : '#ccd6e2'); }
+    blob(s, x, y - h, 4 * k, ['#8cc0f0', '#5c94d4', '#3c6cac', '#2c4c80'], 1);
   }, 200, 104),
-  lighthouse: at((s, x, y, k) => { const h = 62 * k; for (let j = 0; j < h; j += 1) { const half = (6 + (j / h) * 5) * k; const c = Math.floor(j / (12 * k)) % 2 ? '#e05848' : '#f8f4ea'; s.rect(x - half, y - h + j, half * 2, 1, c); s.rect(x + half * 0.4, y - h + j, half * 0.6, 1, c === '#e05848' ? '#a83c38' : '#d0c8b8'); } s.rect(x - 8 * k, y - h - 2, 16 * k, 3, '#5c6474'); s.rect(x - 5 * k, y - h - 9 * k, 10 * k, 8 * k, '#fff0a8', true); for (let j = 0; j < 6 * k; j += 1) s.rect(x - j, y - h - 15 * k + j, j * 2 + 1, 1, '#c84c40'); }, 212, 94),
+  lighthouse: at((s, x, y, k, n, tone = 'red') => { const h = 62 * k; for (let j = 0; j < h; j += 1) { const half = (6 + (j / h) * 5) * k; const c = Math.floor(j / (12 * k)) % 2 ? (tone === 'red' ? '#e05848' : '#dce2ea') : '#f8f4ea'; s.rect(x - half, y - h + j, half * 2, 1, c); s.rect(x + half * 0.4, y - h + j, half * 0.6, 1, c === '#e05848' ? '#a83c38' : '#d0c8b8'); } s.rect(x - 8 * k, y - h - 2, 16 * k, 3, '#5c6474'); s.rect(x - 5 * k, y - h - 9 * k, 10 * k, 8 * k, '#fff0a8', true); for (let j = 0; j < 6 * k; j += 1) s.rect(x - j, y - h - 15 * k + j, j * 2 + 1, 1, '#c84c40'); }, 212, 94),
   plant: at((s, x, y, k, n) => { // a power station or a works: halls, chimneys
     s.rect(x - 40 * k, y - 28 * k, 80 * k, 28 * k, '#c4ccd6'); s.rect(x + 22 * k, y - 28 * k, 18 * k, 28 * k, '#9aa4b4'); s.rect(x - 40 * k, y - 28 * k, 80 * k, 2, '#e8edf2');
     for (const dx of [-28, -8]) { s.rect(x + dx * k, y - 58 * k, 10 * k, 32 * k, '#b0b8c4'); s.rect(x + (dx + 7) * k, y - 58 * k, 3 * k, 32 * k, '#8690a0'); s.rect(x + dx * k, y - 54 * k, 10 * k, 4 * k, '#d85848'); for (let i = 0; i < 7; i += 1) blob(s, x + (dx + 6 + i * 4) * k, y - (64 + i * 4) * k, (4 + i) * k, ['#ffffff', '#e8edf2', '#cfd8e2', '#cfd8e2'], i + n); }
     for (let i = 0; i < 5; i += 1) s.rect(x + (-34 + i * 11) * k, y - 20 * k, 6 * k, 6 * k, s.dark ? '#ffe08a' : '#5c7ca4', s.dark);
     s.rect(x + 24 * k, y - 16 * k, 11 * k, 16 * k, '#5c6474');
   }, 190, 100),
-  bridge: at((s, x, y, k, n, w = W) => { // a long bridge from side to side, on pillars
+  bridge: at((s, x, y, k, n, w = W, kind = 'stone') => { // a long bridge from side to side, on pillars
+    if (kind === 'wood') { for (let i = 0; i < w; i += 1) s.rect(x + i, y - 9, 1, 13, i % 7 === 0 ? '#7c5438' : i % 14 < 7 ? '#c89464' : '#b88454'); for (const [up, h, c] of [[11, 2, '#98a4c0'], [-4, 2, '#98a4c0'], [-6, 3, '#4c3428']]) s.rect(x, y - up, +w, h, c); for (let i = 20; i < w; i += 52) s.rect(x + i, y + 8, 6, 22, '#7c5438'); return; }
     for (let i = x + 14; i < x + +w; i += 46) { s.rect(i, y, 9, 34, '#b9b4ae'); s.rect(i + 6, y, 3, 34, '#8a8690'); s.rect(i - 2, y + 31, 13, 4, '#8fd0f2'); }
     s.rect(x, y - 8, +w, 9, '#e4ded0'); s.rect(x, y - 8, +w, 2, '#fbf7ea'); s.rect(x, y - 1, +w, 3, '#8a8690'); s.rect(x, y - 5, +w, 1, '#d4684f');
     for (let i = x; i < x + +w; i += 12) s.rect(i, y - 16, 2, 9, '#f3efe3'); s.rect(x, y - 16, +w, 1, '#f3efe3');
   }, 0, 104),
-  isle: at((s, x, y, k, n, w = 40, kind = 'palm') => { for (let i = -w; i < w; i += 1) { const h = Math.sqrt(1 - (i / w) ** 2) * w * 0.34; s.rect(x + i, y - h, 1, h * 0.5, '#6cc24a'); s.rect(x + i, y - h, 1, 1, '#a9e883'); s.rect(x + i, y - h * 0.5, 1, h * 0.5 + 1, i % 5 ? '#ecd59a' : '#d6b974'); s.rect(x + i, y + 1, 1, 1, '#ffffff'); } const top = y - w * 0.16;
+  isle: at((s, x, y, k, n, w = 40, kind = 'palm') => { for (let i = -w; i < w; i += 1) { const h = Math.sqrt(1 - (i / w) ** 2) * w * 0.34; s.rect(x + i, y - h, 1, h * 0.5, kind === 'bare' ? '#f4e2ae' : '#6cc24a'); s.rect(x + i, y - h, 1, 1, kind === 'bare' ? '#fff2cc' : '#a9e883'); s.rect(x + i, y - h * 0.5, 1, h * 0.5 + 1, i % 5 ? '#ecd59a' : '#d6b974'); s.rect(x + i, y + 1, 1, 1, '#ffffff'); } const top = y - w * 0.16;
     if (kind === 'palm') palm(s, x - 4, top, w / 44);
     else if (kind === 'cave') THINGS.cavemouth(s, n, x, top + w * 0.08, 'gray', w / 50);
     else if (kind === 'house') { house(s, x + w * 0.1, top + 1, w * 0.72, w * 0.36, 'orange'); roundTree(s, x - w * 0.55, top + 2, w / 70, TREES.green); }
-    else if (kind === 'gate') THINGS.gate(s, n, x, top + 2, 'blue');
+    else if (kind === 'bare') { /* a sandbank, nothing on it */ } else if (kind === 'gate') THINGS.gate(s, n, x, top + 2, 'blue');
     else { pine(s, x - w * 0.3, top, w / 60, TREES.deep); pine(s, x + w * 0.25, top, w / 70, TREES.deep); }
   }, 190, 100),
   reef: at((s, x, y, k, n, tone = 'gray') => { rock(s, x, y, k * 1.2, tone); s.rect(x - 14 * k, y, 28 * k, 1, '#ffffff'); s.rect(x - 10 * k, y + 2, 22 * k, 1, '#d6f1fb'); }, 60, 124),
@@ -557,6 +611,7 @@ const THINGS = {
   stones: at((s, x, y, k, n, tone = 'gray') => { for (let i = 0; i < 5; i += 1) rock(s, x + (i - 2) * 17 * k, y + Math.abs(i - 2) * -3 * k, k * (1.1 - Math.abs(i - 2) * 0.12), tone); }, 190, 124),
   tent: at((s, x, y, k) => { for (let j = 0; j < 26 * k; j += 1) { s.rect(x - j * 0.9, y - 26 * k + j, j * 1.8 + 1, 1, '#f0a050'); s.rect(x + j * 0.3, y - 26 * k + j, j * 0.6, 1, '#c87434'); } s.rect(x - 4 * k, y - 11 * k, 8 * k, 11 * k, '#4a3a34'); }, 200, 122),
 };
+Object.assign(THINGS, townThings({ near, shadow, blob, noise, spike, ROCK, TREES, W }));
 /** A wood along the road: `both`, `left` or `right`; kinds of tree and how thick. */
 function woods(n, side = 'both', kind = 'tree', tone, many = 9, inner = 0) {
   const out = [];
@@ -607,7 +662,7 @@ export function paintRoad(recipe, sky = 'day', name = '') {
   });
   const [[base, baseArgs]] = words;
   // The hour is not seen in a cave or a room; a wood has it.
-  const s = sheet(sky, base === 'cave' || base === 'room' ? 'day' : sky);
+  const s = sheet(sky, base === 'cave' || base === 'room' || base === 'void' ? 'day' : sky);
   s.inside = INSIDE.has(base);
   s.bare = BARE.has(base);
   if (!s.inside) {
@@ -623,8 +678,8 @@ export function paintRoad(recipe, sky = 'day', name = '') {
     else if (THINGS[word]) {
       // What stands on land keeps off the water of a shore.
       const y = Number(args[1]) || 120;
-      const foot = AFLOAT.has(word) ? y : Math.max(y, dry(s, Number(args[0]) || 128, word === 'house' || word === 'gate' ? 24 : 6) + 5);
-      standing.push([foot, (sh) => THINGS[word](sh, seed + i, ...(foot === y ? args : [args[0], foot, ...args.slice(2)]))]);
+      const foot = AFLOAT.has(word) ? y : Math.max(y, dry(s, Number(args[0]) || 128, BROAD.has(word) ? 24 : 6) + 5);
+      standing.push([HANGS.has(word) ? 0 : foot, (sh) => THINGS[word](sh, seed + i, ...(foot === y ? args : [args[0], foot, ...args.slice(2)]))]);
     }
   });
   for (const [, draw] of standing.sort((a, b) => a[0] - b[0])) draw(s);

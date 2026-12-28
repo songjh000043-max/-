@@ -93,11 +93,11 @@ test('공중날기 4단계: 컷인, 이륙, 완전 암전에서 장면 교체, �
   expect(errors).toEqual([]);
 });
 
-test('공중날기는 도로 한가운데에서 뜨고, 도착한 마을의 지도 위 제자리에 내린다', async ({ page }) => {
+test('공중날기는 도로 한가운데에서 뜨고, 도착한 마을 그림의 같은 자리에 내린다', async ({ page }) => {
   await open(page, { size: { width: 390, height: 844 } });
-  const centre = (sel) => page.locator(sel).evaluate((n) => { const b = n.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
-  // On a road the player stands in the picture, a little below its middle.
-  const from = await page.locator('.pk-stage').evaluate((n) => { const b = n.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height * 0.55]; });
+  // The player stands in the picture of a place, a little below its middle.
+  const middle = () => page.locator('.pk-stage').evaluate((n) => { const b = n.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height * 0.55]; });
+  const from = await middle();
   await flyTo(page, 'OREBURGH_CITY');
   const spot = () => page.locator('.pk-fly-air').evaluate((n) => {
     const b = n.getBoundingClientRect();
@@ -110,7 +110,8 @@ test('공중날기는 도로 한가운데에서 뜨고, 도착한 마을의 지�
   const rise = await at('rise');
   const land = await at('land');
   await expect(page.locator('.pk-fly')).toHaveCount(0);
-  const to = await centre('.pk-stage .pk-town-player');
+  await expect(page.locator('.pk-stage .pk-road-view')).toBeVisible();
+  const to = await middle();
   for (const [got, want] of [[rise, from], [land, to]]) for (const i of [0, 1]) expect(Math.abs(got[i] - want[i])).toBeLessThan(3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });

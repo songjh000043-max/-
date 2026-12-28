@@ -1859,20 +1859,24 @@ async function startGame(host, api, server) {
   /** Fly ids reached so far, for the map on the stage: the other towns stand grey on it, as on the town map. Null = every place is open. */
   const placesSeen = () => (devOn() ? null : new Set(getRegionState().visitedFlyIds || []));
 
-  /** The recipe of the picture of a place by its name: the stage's own, or that of a road of the same name (a place looks the same whatever happens there). */
+  /**
+   * The recipe of the picture of a place by its name: the stage's own, that of a road of the same name, or the one of the town or place
+   * (`world.pictures`). A place looks the same whatever happens there.
+   */
   function pictureOf(nameKo) {
     const here = getStage(db, getRegionState().stageId);
     const drawn = (stage) => stage?.locationKo === nameKo && stage.scenery?.picture;
-    return drawn(here) || drawn(db.story.stages.find(drawn)) || '';
+    return drawn(here) || drawn(db.story.stages.find(drawn)) || world()?.pictures?.[nameKo] || '';
   }
   const roadScene = createRoadScene();
 
-  /** A road, cave or lake with nobody to talk to: its picture, or the region map with the player on it, like a town. */
-  function showPlace(nameKo, mapId, message) {
+  /** A town, road, cave or lake with nobody to talk to: its picture. A place without one shows the region map with the player on it. */
+  function showPlace(nameKo, mapId, message, { subtitleKo = '' } = {}) {
     const picture = pictureOf(nameKo);
-    if (picture) stageUI.showTownScene({ nameKo, mapId: mapId || '', message, view: roadScene(picture, skyOf(), nameKo) });
+    if (picture) stageUI.showTownScene({ nameKo, subtitleKo, mapId: mapId || '', message, view: roadScene(picture, skyOf(), nameKo) });
     else stageUI.showTownScene({
       nameKo,
+      subtitleKo,
       mapImage: mapImage(mapId),
       mapId: mapId || '',
       visited: placesSeen(),
@@ -1894,16 +1898,7 @@ async function startGame(host, api, server) {
         ...INDOORS,
       });
     } else if (nurseSays) showNurse();
-    else stageUI.showTownScene({
-      nameKo: town.nameKo || stage?.locationKo || '',
-      subtitleKo: town.subtitleKo || '',
-      mapImage: town.mapImage || '',
-      mapId: town.mapId || '',
-      visited: placesSeen(),
-      playerGender: rs.playerGender || 'male',
-      message,
-      onAction: () => openMenu('map'),
-    });
+    else showPlace(town.nameKo || stage?.locationKo || '', town.mapId, message, { subtitleKo: town.subtitleKo });
     // Rotom's room only matters (and only shows) once a Rotom has been caught.
     const facilities = (town.facilities || []).filter((id) => id !== 'rotom_room' || devOn() || rs.pokedexCaught?.includes('479'));
     const exits = gates || getStageGates(db, world(), rs, rs.stageId, devOn());

@@ -1,6 +1,6 @@
 /** 자잘한 편의: 가이드 스위치(크기는 그대로, 자리만), 무대의 타운맵, 기술 떠올리기, 성격 민트, 최근에 쓴 도구. */
 import { test, expect } from '@playwright/test';
-import { installServer } from './games-kit.mjs';
+import { installServer, mapOnStage } from './games-kit.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -133,6 +133,7 @@ test('타운맵의 글에는 라이벌의 이름이 들어간다: 지도를 처�
 test('무대의 타운맵: 아직 안 가 본 마을은 회색이고, 가 보면 색이 돌아온다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, { stageId: 'ch02_jubilife' });
+  await mapOnStage(page);
   const veils = page.locator('.pk-town-map .pk-town-veil');
   const grey = () => page.evaluate(() => {
     const [map, all] = [document.querySelector('.pk-town-canvas').getBoundingClientRect(), [...document.querySelectorAll('.pk-town-veil')]];
