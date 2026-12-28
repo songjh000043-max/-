@@ -434,7 +434,7 @@ export const PT_BAG_CSS = String.raw`
 }
 @container pk-ctrl (max-width: 340px) {
   .game-host[data-game="pokemon"] .pk-bag-tabs { margin-left: -3px; }
-  .game-host[data-game="pokemon"] .pk-bag-tabs button { min-width: 36px; padding: 0 7px; }
+  .game-host[data-game="pokemon"] .pk-bag-tabs button { min-width: 40px; padding: 0 6px; }
 }
 @container pk-ctrl (max-width: 480px) {
   .game-host[data-game="pokemon"] .is-low .pk-bag-list { height: calc(var(--row) * 2 + 8px); }
