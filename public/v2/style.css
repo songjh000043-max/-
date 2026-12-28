@@ -4273,3 +4273,13 @@ html[data-theme=dark] #seatBar{box-shadow:inset 0 0 0 1px #ffffff26}#seatBar[dat
  .foldergrid.library-list .foldertile>input[data-select]{position:absolute!important;top:14px;left:14px;margin:0}.foldergrid.library-list .foldertile>input[data-select]~.folder-open{padding-left:32px}
  .deckgrid.library-list .decktile>.study-drawer{margin-right:10px}
 }
+/* 공유 드라이브에 올리는 창 (upload-card.mjs, 2026-12-28): over everything, blocks nothing. The light that runs along the bar says it is alive between two steps */
+#uploadCard{position:fixed;z-index:2998;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(380px,calc(100vw - 24px));box-sizing:border-box;display:grid;gap:9px;padding:16px 18px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink);box-shadow:0 12px 40px #0003;pointer-events:none}
+#uploadCard .up-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:15px}#uploadCard b{word-break:keep-all}#uploadCard .up-pct{flex:none;font-weight:700;font-variant-numeric:tabular-nums}
+#uploadCard .boot-bar{width:100%;margin:0}#uploadCard .boot-bar>i{position:relative;overflow:hidden}
+#uploadCard .boot-bar>i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#fff9,transparent);animation:up-run 1.3s linear infinite}
+@keyframes up-run{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+#uploadCard .up-step{margin:0;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
+#uploadCard .up-close{pointer-events:auto;justify-self:end}#uploadCard.is-done .boot-bar>i::after,#uploadCard.is-failed .boot-bar>i::after{display:none}#uploadCard.is-failed .boot-bar>i{background:var(--missed)}
+@media(max-width:850px){body[data-route=study] #uploadCard{bottom:auto;top:calc(var(--header-h,60px) + 8px)}}
+@media(prefers-reduced-motion:reduce){#uploadCard .boot-bar>i::after{animation:none;opacity:0}}

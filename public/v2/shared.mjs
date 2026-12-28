@@ -15,6 +15,7 @@ export function adminHash(email){
     [a,b,c,d,e,f,g,h].forEach((x,i)=>{H[i]=H[i]+x|0})}
   return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('')}
 
+const LOT=1.5*1024*1024;
 export function makeShared(api,fs,user,{photos=null,admin=M.SHARED_ADMIN}={}){
   const manifestRef=api.doc(fs,'shared','drive'),part=k=>api.doc(fs,'shared','drive','chunks',k);
   const fromDrive=async k=>{const d=await api.getDocFromServer(part(k));return d.exists()?d.data():null}; // a long photo list is stored in pieces (storage.mjs packManifest)
@@ -29,13 +30,16 @@ export function makeShared(api,fs,user,{photos=null,admin=M.SHARED_ADMIN}={}){
   }
   async function head(){const a=await api.getDocFromServer(manifestRef);return a.exists()?a.data().revision:0}
   async function check(tx,base){const cur=await tx.get(manifestRef),rev=cur.exists()?cur.data().revision:0;if(rev!==base.revision)throw Error('공유 드라이브가 그새 바뀌었어요. 다시 시도하세요.')}
+  // In small lots, three at a time: each lot that is up is told (onProgress), so the bar moves even on a slow line (2026-12-28)
+  async function send(changed,base,told){const lots=[];for(const batch of batchParts(changed)){let lot=[],size=0;for(const r of batch){if(lot.length&&size+r.size>LOT){lots.push(lot);lot=[];size=0}lot.push(r);size+=r.size}if(lot.length)lots.push(lot)}
+    let at=0,err=null;await Promise.all([0,1,2].map(async()=>{while(at<lots.length&&!err){const lot=lots[at++];try{await api.runTransaction(fs,async tx=>{await check(tx,base);for(const r of lot)tx.set(part(r.key),{payload:r.payload,hash:r.hash,size:r.size})});told(lot.reduce((n,r)=>n+r.size,0))}catch(e){err??=e}}}));if(err)throw err}
   // Admin only. Uploads changed chunks under fresh keys first; one small transaction then publishes the new manifest.
-  async function write(state,base){
+  async function write(state,base,{onProgress=()=>{}}={}){
     if(!isAdmin)throw Error('공유 드라이브는 관리자만 수정할 수 있어요.');
     const shared={...M.empty(),folders:state.folders,decks:state.decks,cards:state.cards,media:state.media};
-    const rev=base.revision+1,encoded=await encode(shared,{base:base.manifest,load:photos&&(keys=>photos.load(keys,{keep:false}))});
+    const rev=base.revision+1,encoded=await encode(shared,{base:base.manifest,load:photos&&(keys=>photos.load(keys,{keep:false})),onProgress});
     const next=await stageRefs(base.manifest,reuseRefs(base.manifest,encoded),rev),delta=planWrites(base.manifest,next);
-    for(const batch of batchParts(delta.changed))await api.runTransaction(fs,async tx=>{await check(tx,base);for(const r of batch)tx.set(part(r.key),{payload:r.payload,hash:r.hash,size:r.size})});
+    const total=delta.changed.reduce((n,r)=>n+r.size,0);let sent=0;const told=n=>onProgress({bytes:true,done:sent+=n,total});told(0);await send(delta.changed,base,told);onProgress({finish:true});
     const list=await packManifest(next.manifest,async(i,h)=>'mediaindex_'+await contentDigits(i,h));let oldIndex=[];
     for(const batch of batchParts(list.parts))await api.runTransaction(fs,async tx=>{await check(tx,base);for(const r of batch)tx.set(part(r.key),{payload:r.payload,hash:r.hash,size:r.size})});
     await api.runTransaction(fs,async tx=>{const cur=await tx.get(manifestRef);if((cur.exists()?cur.data().revision:0)!==base.revision)throw Error('공유 드라이브가 그새 바뀌었어요. 다시 시도하세요.');oldIndex=cur.exists()?indexKeys(cur.data().manifest):[];tx.set(manifestRef,{schema:2,revision:rev,manifest:list.stored})});
