@@ -166,12 +166,16 @@ const SCREENS = [
     if (await back.count()) await back.click();
     await page.locator('.pk-cmd-bag').click();
     await page.locator('.pk-bag-tabs button', { hasText: '회복' }).click();
-    await expect(page.locator('.pk-bag-eff')).toHaveCount(4);
+    await expect(page.locator('.pk-bag-item')).toHaveCount(4);
+  }],
+  ['battle-berry-ask', async (page) => { // what one of them does, and whether to use it
+    await page.locator('.pk-bag-item').first().click();
+    await expect(page.locator('[data-pk-bag-use]')).toHaveCount(2);
   }],
   ['battle-egg', async (page) => { // what an egg says, on the lowest card there is
     await page.evaluate((road) => show(road, { battle: 'wild', rs: { party: [mk('445', 62), mk('133', 1, { isEgg: true, eggStepsMax: 100, eggStepsLeft: 40 }), mk('133', 1, { isEgg: true, eggStepsMax: 100, eggStepsLeft: 90 })] } }), ROAD);
     const back = page.locator('.pk-ctrl-battle .pk-pt-back');
-    if (await back.count()) await back.click();
+    while (await back.count()) await back.click(); // out of the question, then out of the bag
     await page.locator('.pk-cmd-mon').click();
     await expect(page.locator('.pk-ptb .is-egg')).toHaveCount(2);
   }],
@@ -604,8 +608,8 @@ const handScan = (scope) => {
   const found = new Set();
   const press = 'button, select, summary, a[href], label, [role="button"], [role="tab"], [role="option"], [role="switch"], input[type="checkbox"], input[type="radio"], input[type="range"]';
   const tag = (n) => `${n.tagName.toLowerCase()}.${String(n.className?.baseVal ?? n.className).split(' ').slice(0, 3).join('.')}`;
-  // The sheet behind a window, and the whole stage, take a tap anywhere: they are no buttons.
-  const loose = '.game-host, .pk-root, .pk-modal-backdrop, .pk-modal, .pk-stage, .pk-viewport-card, .pk-dialogue:not(.is-story), .pk-controls-slot';
+  // The sheet behind a window, and the whole stage, take a tap anywhere: they are no buttons. The picture of a road opens nothing (the map of a town does).
+  const loose = '.pk-town-layer:not(.is-clickable), .game-host, .pk-root, .pk-modal-backdrop, .pk-modal, .pk-stage, .pk-viewport-card, .pk-dialogue:not(.is-story), .pk-controls-slot';
   const answers = (n) => (n.matches(press) || window.listens.has(n)) && !n.matches(loose);
   const off = (n) => Boolean(n.closest(':disabled, [aria-disabled="true"], [inert]')) || getComputedStyle(n).pointerEvents === 'none';
   for (const n of top.querySelectorAll('*')) {

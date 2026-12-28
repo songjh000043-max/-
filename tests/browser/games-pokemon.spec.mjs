@@ -1,7 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { SITE_KEY, sentSave, withServer } from './games-kit.mjs';
+import { pressAway, sentSave, SITE_KEY, withServer } from './games-kit.mjs';
 
 /** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
 async function openPlace(page, id) {
@@ -1174,7 +1174,7 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await page.locator('[data-pk-gate="ch01_route_202"]').click();
   await expect.poll(async () => (await region()).stageId).toBe('ch01_route_202');
   await page.locator('.pk-dev-row [data-pk-dev="back"]').click();
-  await expect(page.locator('[data-pk-town-map-id="ROUTE_202"]')).toBeVisible();
+  await expect(page.locator('.pk-town-name')).toHaveText('202번도로');
   await page.locator('.pk-dev-row [data-pk-dev="back"]').click();
   await expect(page.locator('.pk-header')).toContainText('선단시티');
   await openMap();
@@ -1235,15 +1235,17 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await expect.poll(async () => (await region()).party.map(({ key }) => key)).toContain('445');
   await expect.poll(async () => (await region()).boxes.flat().filter(Boolean).map(({ key }) => key)).toContain('445');
 
-  await panel.getByRole('button', { name: '기술머신 ×999' }).click();
+  await panel.getByRole('button', { name: '기술머신 모두' }).click();
   await page.getByLabel('기술머신 검색').fill('splash');
   const tm = page.locator('[data-pk-tm="splash"]');
-  await expect(tm).toContainText('×999');
+  await expect(tm).toBeVisible();
   await tm.click();
   await page.locator('[data-pk-bag-act="teach"]').click();
   await page.locator('.pk-target-card').filter({ hasText: '한카리아스' }).click();
   await page.locator('[data-pk-modal="move-learn"] .is-pick').first().click();
-  await expect(tm).toContainText('×999');
+  // A machine is not used up, so its row shows no count and stays.
+  await expect(tm).toBeVisible();
+  await expect(tm).not.toContainText('×');
   expect((await region()).party.find(({ key }) => key === '445').moves.map(({ slug }) => slug)).toContain('splash');
   await close.click();
 
@@ -1337,6 +1339,7 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await expect(page.locator('.pk-enemy-shadow')).toBeVisible();
   await page.locator('.pk-cmd-pad').getByRole('button', { name: /가방/ }).click();
   await page.locator('.pk-bag-list').getByRole('button', { name: /마스터볼/ }).click();
+  await pressAway(page.locator('[data-pk-bag-use="master-ball"]'));
   await expect(page.locator('.pk-sprite-enemy.pk-caught-hide')).toBeAttached();
   await expect(page.locator('.pk-enemy-shadow')).toBeHidden();
   await expect.poll(async () => (await region()).activeBattle).toBeNull();
@@ -2397,8 +2400,7 @@ test('Pokémon narrow window: no text below 11px, no cut-off labels, all quick m
       const tiny = texts.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 11 && !e.closest('.pk-pt-gauge')).map((e) => `${getComputedStyle(e).fontSize} ${name(e)}`);
       const clipped = texts.filter((e) => {
         const cs = getComputedStyle(e);
-        // What an item does is cut to one line on purpose (`…`, all of it in the title).
-        if (cs.overflowX === 'visible' || e.matches('input, textarea, select, .pk-bag-eff')) return false;
+        if (cs.overflowX === 'visible' || e.matches('input, textarea, select')) return false;
         return e.scrollWidth > e.clientWidth + 1;
       }).map(name);
       const outside = texts.filter((e) => {
@@ -3131,6 +3133,7 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
   await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
   await page.locator('.pk-controls-slot button', { hasText: '가방' }).click();
   await page.locator('.pk-controls-slot button', { hasText: '마스터볼' }).click();
+  await pressAway(page.locator('[data-pk-bag-use="master-ball"]'));
   await expect.poll(async () => (await region()).pokedexCaught).toContain('480');
   await expect.poll(async () => (await region()).stageProgress.wildBossDone).toBe(true);
   await clearLines();

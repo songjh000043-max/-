@@ -12,15 +12,16 @@ async function openPlace(page, id) {
 const db = Object.fromEntries(['pokedex', 'moves'].map(name =>
   [name, JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url)))]));
 
-test('기술머신은 구매와 학습 성공 시에만 돈과 수량을 차감한다', () => {
+test('기술머신은 한 번만 사고, 몇 번을 가르쳐도 가방에 남는다', () => {
   const mon = { key: '133', moves: [] };
-  const rs = { money: 2000, party: [mon], bag: {} };
+  const rs = { money: 5000, party: [mon], bag: {} };
   expect(machineCatalog(db).size).toBe(297);
   expect(buyMachine(db, rs, 'splash').ok).toBe(false);
   expect(teachMachine(db, rs, mon, 'dig').ok).toBe(false);
   expect(buyMachine(db, rs, 'dig').ok).toBe(true);
-  expect(buyMachine(db, rs, 'dig').ok).toBe(false);
-  expect(rs.money).toBe(0);
+  expect(buyMachine(db, rs, 'dig')).toEqual({ ok: false, reason: '이미 가지고 있는 기술머신이에요.' });
+  expect(rs.money).toBe(3000);
+  expect(buyMachine(db, { money: 1999, bag: {} }, 'dig').reason).toBe('돈이 모자라요.');
   const teach = () => teachMachine(db, rs, mon, 'dig').ok;
   mon.isEgg = true;
   expect(teach()).toBe(false);
@@ -37,7 +38,13 @@ test('기술머신은 구매와 학습 성공 시에만 돈과 수량을 차감�
   mon.moves = [];
   expect(teach()).toBe(true);
   expect(mon.moves[0].slug).toBe('dig');
-  expect(rs.bag).toEqual({});
+  expect(rs.bag).toEqual({ 'tm-dig': 1 });
+  // The next one learns from the same machine; a save from before may hold several, and keeps them.
+  const other = { key: '133', moves: [] };
+  rs.party.push(other);
+  rs.bag['tm-dig'] = 3;
+  expect(teachMachine(db, rs, other, 'dig').ok).toBe(true);
+  expect(rs.bag).toEqual({ 'tm-dig': 3 });
 });
 
 async function game(page) {
@@ -81,7 +88,7 @@ test('장막백화점에서 구매, 가방에서 기술 교체 취소와 학습,
   await shot(page, 'tm-store');
   await page.locator('[data-pk-buy-tm="dig"]').click();
   const note = page.locator('.pk-notice.is-on');
-  await expect(note).toContainText('구멍파기 기술머신 1개를 샀어요.');
+  await expect(note).toContainText('구멍파기 기술머신을 샀어요. 몇 번이든 가르칠 수 있어요.');
   await note.click();
   await expect(note).toBeHidden();
   await page.locator('.pk-close-btn').first().click();
@@ -114,7 +121,7 @@ test('장막백화점에서 구매, 가방에서 기술 교체 취소와 학습,
   await expect(learn.locator('.is-pick')).toHaveCount(4);
   await sure.getByRole('button', { name: '배우지 않는다' }).click();
   await expect(learn).toHaveCount(0);
-  await expect(page.locator('[data-pk-tm="dig"]')).toContainText('×1');
+  await expect(page.locator('[data-pk-tm="dig"]')).toHaveText(/^구멍파기(?!.*×)/); // no amount: it is there for good
   await teach();
   await targets.first().click();
   await page.evaluate(() => { window.__pkFastAnim = false; });
@@ -129,13 +136,13 @@ test('장막백화점에서 구매, 가방에서 기술 교체 취소와 학습,
   await scene.click();
   await expect(page.locator('[data-pk-modal="bag"]')).toBeVisible();
   await expect(page.locator('[data-pk-modal="bag"] .pk-alert')).toBeHidden();
-  await expect(page.locator('[data-pk-tm="dig"]')).toHaveCount(0);
+  await expect(page.locator('[data-pk-tm="dig"]')).toHaveCount(1);
   const rs = await page.evaluate(async () => {
     const { loadSave } = await import('../engine/state.mjs');
     return (await loadSave({ store: { key: 'dc-game:pokemon:comfort-test' } })).regions.sinnoh;
   });
   expect(rs.money).toBe(2000);
-  expect(rs.bag['tm-dig']).toBeUndefined();
+  expect(rs.bag['tm-dig']).toBe(1);
   expect(rs.party[0].moves[0].slug).toBe('dig');
 });
 

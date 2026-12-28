@@ -6,6 +6,7 @@
 import { calcStats, statIvs, statNature, createMon, expForLevel, learnOrReplaceMove } from './pokemon.mjs';
 import { createBattle, isStatusImmune } from './battle.mjs';
 import { withJosa } from './josa.mjs';
+import { buyLimit, fullKo } from './machines.mjs';
 
 export const FRONTIER_KIND = 'frontier';
 export const LEVEL_CAP = 50;
@@ -985,7 +986,7 @@ export function buyWithBp(db, rs, slug, data = null) {
   if (!price || !(db.items[slug] || move)) return fail('교환할 수 없는 도구예요.');
   if (f.bp < price) return fail('BP가 모자라요.');
   if (!isObj(rs.bag)) rs.bag = {};
-  if ((rs.bag[slug] || 0) >= 999) return fail('더 이상 담을 수 없어요.');
+  if ((rs.bag[slug] || 0) >= buyLimit(slug)) return fail(`${fullKo(slug)}.`);
   f.bp -= price;
   rs.bag[slug] = (rs.bag[slug] || 0) + 1;
   return { ok: true, price, nameKo: move ? `기술머신 ${move.nameKo}` : itemKo(db, slug) };

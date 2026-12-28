@@ -219,6 +219,12 @@ test('꾹 누르고 있어도 장면·지도·버튼이 줄거나 움직이지 �
     await page.mouse.move(1, 1);
     await page.mouse.up();
   };
+  await held('.pk-road-view');
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    save.regions.sinnoh.stageId = 'ch02_jubilife';
+    await window.__pkDebug.setState(save);
+  });
   await held('.pk-town-layer.is-clickable');
   // In the dark the sea beside the map is dimmed just like the map, or its edges show.
   const dim = await page.evaluate(() => {
@@ -233,6 +239,11 @@ test('꾹 누르고 있어도 장면·지도·버튼이 줄거나 움직이지 �
   });
   expect(dim[0]).toContain('brightness');
   expect(dim[1]).toBe(dim[0]);
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    save.regions.sinnoh.stageId = 'ch03_route_204';
+    await window.__pkDebug.setState(save);
+  });
   await held('.pk-ctrl-road [data-pk-action="wild"]');
   await page.evaluate(async () => {
     window.__pkFastAnim = false; // the scene stays until it is pressed

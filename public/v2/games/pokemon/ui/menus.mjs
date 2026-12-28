@@ -652,9 +652,9 @@ export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}
   }, { data: 'pkFloor', cls: 'pk-fac-floors' });
 
   const buyTm = (entry, qty, total, done) => {
-    const result = buyMachine(db, rs, entry.tm, qty);
+    const result = buyMachine(db, rs, entry.tm);
     if (result.ok) bought();
-    shell.notice(result.ok ? `${entry.name} 기술머신 ${qty}개를 샀어요.` : result.reason, !result.ok);
+    shell.notice(result.ok ? `${entry.name} 기술머신을 샀어요. 몇 번이든 가르칠 수 있어요.` : result.reason, !result.ok);
     done(result.ok);
   };
   const tmRow = (m) => shopMachineRow(db, rs, m, {
@@ -721,7 +721,7 @@ export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}
       const show = (id) => {
         part = id;
         if (id === 'tm' && !machines) machines = machineShop();
-        note.textContent = id === 'tm' ? `기술머신은 한 개에 ${formatMoney(TM_PRICE)}이고, 한 번 가르치면 없어져요.`
+        note.textContent = id === 'tm' ? `기술머신은 하나에 ${formatMoney(TM_PRICE)}이고, 한 번 사면 몇 번이든 가르칠 수 있어요.`
           : '플레이트를 지니면 같은 타입 기술이 강해져요. 멀티타입 특성인 아르세우스는 타입도 바뀌어요.';
         paneEl.replaceChildren(sections.node, note, id === 'tm' ? machines : listEl);
       };

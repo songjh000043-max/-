@@ -318,7 +318,7 @@ test('학습 화면 옆 게임창(320·420·600px)에서도 게임창 안이 스
   }
 });
 
-test('작은 화면에서 가이드를 켜도 꺼도 빠른 버튼 7개의 가운데는 그 버튼이다', async ({ page }) => {
+test('작은 화면에서 가이드를 켜도 꺼도 빠른 버튼 8개의 가운데는 그 버튼이다', async ({ page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 402, height: 706 });
   await openGame(page);
@@ -339,7 +339,7 @@ test('작은 화면에서 가이드를 켜도 꺼도 빠른 버튼 7개의 가�
         return [b.dataset.menu, b.contains(hit) ? 'ok' : String(hit?.className || hit?.tagName)];
       }));
       const at = `${width}x${height} guide ${on ? 'on' : 'off'}`;
-      expect(hits, at).toHaveLength(7);
+      expect(hits, at).toHaveLength(8);
       expect(hits.filter(([, hit]) => hit !== 'ok'), at).toEqual([]);
       await snap(page, `quick_guide_${on ? 'on' : 'off'}_${width}`);
     }

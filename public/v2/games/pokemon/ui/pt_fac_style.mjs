@@ -214,27 +214,30 @@ ${X} .is-lead > .pk-fx-hint { left: 96px; } /* its level stands further in */
 ${X} .pk-fx-show { display: grid; justify-items: center; gap: 4px; padding: 8px; border: 2px solid #314a62; background: linear-gradient(#a4cdff 50%, #c5e0ff 50%); box-shadow: inset 0 0 0 2px #4a627b, inset 0 0 0 4px #acbdc5; color: #283038; }
 ${X} .pk-fx-show img { width: 80px; height: 80px; object-fit: contain; image-rendering: pixelated; }
 
-/* The point exchange: the points and the way to the cards, three tabs as wide as the window, the wild Pokémon to call */
+/* The point shop: the points and the way to the cards, three tabs as wide as the window, the wild Pokémon to call */
 ${X} .pk-fx-purse { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 ${X} .pk-fx-purse > .pk-fx-coin { justify-content: center; }
 ${G} .pk-fx .pk-fx-thirds { flex-wrap: nowrap; align-self: stretch; }
 ${G} .pk-fx .pk-fx-thirds > .pk-pt-tab { flex: 1 1 0; min-width: 0; padding: 0 4px; }
-${X} .pk-fx-mons { ${FRAME} display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 2px; min-width: 0; padding: 6px; }
+${X} .pk-fx-mons { ${FRAME} display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 2px; min-width: 0; padding: 6px; }
 ${X} .pk-fx-mon {
-  display: grid; justify-items: center; align-content: start; gap: 1px; min-width: 0; min-height: 104px; margin: 0; padding: 2px 2px 6px;
-  border: 0; border-radius: 0; background: none; box-shadow: none; color: #283038; font: inherit; text-align: center; cursor: pointer; touch-action: manipulation;
+  display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 0 8px; min-width: 0; min-height: 56px; margin: 0; padding: 0 6px 0 2px;
+  border: 0; border-radius: 0; background: none; box-shadow: none; color: #283038; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
 }
-${X} .pk-fx-mon > strong { max-width: 100%; font-size: 14px; line-height: 1.25; word-break: keep-all; overflow-wrap: break-word; }
-${X} .pk-fx-mon > small { color: #506070; font-size: 12px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
-${X} .pk-fx-mon { position: relative; }
-${X} .pk-fx-iv { position: absolute; top: 2px; right: 6px; padding: 1px 5px; border: 2px solid #731800; background: #f05800; color: #fff; font-size: 12px; font-weight: 700; line-height: 1.25; }
+${X} .pk-fx-mon > img { grid-row: 1 / 3; width: 56px; height: 56px; object-fit: contain; }
+${X} .pk-fx-mon-name { display: flex; flex-wrap: wrap; align-items: baseline; align-self: end; gap: 0 8px; min-width: 0; }
+${X} .pk-fx-mon-name > strong { font-size: 15px; line-height: 1.3; word-break: keep-all; overflow-wrap: break-word; }
+${X} .pk-fx-mon-name > small { color: #506070; font-size: 12px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+${X} .pk-fx-mon-gifts { display: flex; flex-wrap: wrap; align-self: start; gap: 0 10px; min-width: 0; color: #a83800; font-size: 13px; font-weight: 700; line-height: 1.35; word-break: keep-all; }
 ${X} .pk-fx-mon:disabled { opacity: 1; cursor: default; }
 ${X} .pk-fx-mon:disabled > img { filter: grayscale(1); opacity: 0.6; }
-${X} .pk-fx-mon:disabled > .pk-fx-iv { border-color: #506070; background: #7b8394; }
+${X} .pk-fx-mon:disabled > .pk-fx-mon-gifts { color: #506070; }
 ${X} .pk-fx-mon:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px #f05800; }
 @media (hover: hover) { ${X} .pk-fx-mon:enabled:hover { background: #e4f4f8; } }
-${X} .pk-fx-show > .pk-fx-perks { font-size: 14px; font-weight: 600; line-height: 1.4; text-align: center; word-break: keep-all; }
-@media (max-height: 700px) { ${X} [data-pk-exchange-view="goods"] > .pk-fx-note { display: none; } }
+${X} .pk-fx-show > .pk-fx-perks { display: grid; gap: 4px; margin: 0; padding: 0 4px 0 20px; font-size: 14px; font-weight: 600; line-height: 1.4; word-break: keep-all; }
+${X} .pk-fx-turn { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-width: 0; }
+${X} .pk-fx-turn > .pk-fx-note { flex: 1 1 auto; margin: 0; }
+@media (max-height: 700px) { ${X} [data-pk-exchange-view="goods"] .pk-fx-note { display: none; } }
 ${X} .pk-fx-boost { display: grid; gap: 10px; }
 ${X} .pk-fx-boost > ul { display: grid; gap: 4px; margin: 0; padding: 0 0 0 18px; font-size: 14px; font-weight: 600; line-height: 1.45; word-break: keep-all; }
 

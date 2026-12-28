@@ -41,6 +41,7 @@ import {
   qtyPicker,
   STAT_FULL_KO,
   STAT_META,
+  tapOnce,
 } from './menu_kit.mjs';
 import { askHeldSwap, createPtModal, openPtMenu, ptButton, ptCategory, ptFacts, ptHead, ptRound, ptSay, ptType } from './pt_kit.mjs';
 import { partyCard } from './pt_party.mjs';
@@ -509,8 +510,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
         data: { pkTm: m.slug },
         tail: [
           ptType(db, m.type),
-          ptCategory(m.category),
-          el('span', { className: 'pk-bagx-count', text: devMode ? '×999' : `×${machineCount(regionState, m.slug)}` }),
+          ptCategory(m.category), // no amount: a TM is there for good
         ],
       }));
     }
@@ -907,6 +907,9 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
 // Battle bag
 // ---------------------------------------------------------------------------
 
+/** What an item does, its first sentence. */
+export const itemBrief = (item) => (item?.effectKo || item?.category || '').replace(/(\.) .*$/, '$1');
+
 const BATTLE_POCKETS = [
   ['balls', '볼', ['ball']],
   ['medicine', '회복', ['heal', 'revive', 'pp']],
@@ -915,9 +918,10 @@ const BATTLE_POCKETS = [
 
 /**
  * The bag inside the battle controls. It lists only what works against this opponent (`isBattleItem`), so a trainer
- * battle has no ball pocket. One tap on a row uses the item (medicine: on a Pokémon chosen next). `items` = item data + `slug`, `count`.
+ * battle has no ball pocket. A tap on a row picks the item (`onPick(slug)`): the talk window then says what it does (`itemBrief`), and the place of
+ * the list asks whether to use it (`picked`; medicine: on a Pokémon chosen next). `items` = item data + `slug`, `count`.
  */
-export function buildBattleBag({ battle, items, tab, busy = false, recentSlug, onTab, onUse, onBack }) {
+export function buildBattleBag({ battle, items, tab, busy = false, recentSlug, picked = '', onTab, onPick, onUse, onBack }) {
   const usable = items.filter((item) => isBattleItem(battle, item));
   const pockets = BATTLE_POCKETS.filter(([id]) => id !== 'balls' || battle?.catchable === true);
   const [activeId, , kinds] = pockets.find(([id]) => id === tab) || pockets[0];
@@ -925,7 +929,7 @@ export function buildBattleBag({ battle, items, tab, busy = false, recentSlug, o
 
   // The item used last in a battle, one tap away in every pocket.
   const recent = usable.find((item) => item.slug === recentSlug);
-  const brief = (item) => (item.effectKo || item.category || '').replace(/(\.) .*$/, '$1');
+  const chosen = usable.find((item) => item.slug === picked);
 
   return el('div', { className: 'pk-subctrl pk-pt pk-bagb' }, [
     ptHead('가방', {
@@ -949,20 +953,22 @@ export function buildBattleBag({ battle, items, tab, busy = false, recentSlug, o
       ],
     }),
     el('div', { className: 'pk-bag-frame' }, [
-      el('div', { className: 'pk-bag-list pk-pt-scroll' }, shown.length
+      chosen ? el('div', { className: 'pk-bag-list is-asking', role: 'group', 'aria-label': chosen.nameKo, dataset: { pkBagAsk: chosen.slug } }, [
+        itemImg(chosen, 32),
+        el('strong', {}, [chosen.nameKo, ' ', el('span', { className: 'pk-bag-qty', text: `×${chosen.count}` })]),
+        ptButton('사용한다', { tone: 'main', disabled: busy, dataset: { pkBagUse: chosen.slug }, onClick: tapOnce(() => onUse(chosen.slug)) }),
+        ptButton('그만두다', { dataset: { pkBagUse: 'no' }, onClick: tapOnce(() => onPick('')) }),
+      ]) : el('div', { className: 'pk-bag-list pk-pt-scroll' }, shown.length
         ? shown.map((item) => el('button', {
           type: 'button',
           className: 'pk-bag-item',
           disabled: busy,
           title: item.effectKo || '',
           dataset: { pkBattleItem: item.slug },
-          onClick: () => onUse(item.slug),
+          onClick: tapOnce(() => onPick(item.slug)),
         }, [
           itemImg(item, 24, { lazy: true }),
-          el('span', { className: 'pk-bag-info' }, [
-            el('strong', { text: item.nameKo || item.slug }),
-            el('span', { className: 'pk-bag-eff', text: brief(item) }),
-          ]),
+          el('strong', { text: item.nameKo || item.slug }),
           el('span', { className: 'pk-bag-qty', text: `×${item.count}` }),
         ]))
         : [el('p', { className: 'pk-ctrl-empty', text: '이 칸에 사용할 수 있는 도구가 없어요.' })]),

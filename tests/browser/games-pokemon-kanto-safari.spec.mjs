@@ -241,7 +241,7 @@ test('백화점: 여섯 층의 물건이 원작과 같고, 모두 값과 그림�
   expect(floors.map((f) => f.id)).toEqual(['1F', '2F', '3F', '4F', '5F', '옥상']);
   const stock = Object.fromEntries(floors.map((f) => [f.id, floorStock(facilities, start(), f)]));
   // 4F: the five of the original and the Linking Cord, which stands in for trading (sold on the 4F of every region's store).
-  expect(floors.map((f) => [stock[f.id].items.length, stock[f.id].tms.length])).toEqual([[0, 0], [9, 6], [0, 0], [6, 0], [13, 0], [3, 0]]);
+  expect(floors.map((f) => [stock[f.id].items.length, stock[f.id].tms.length])).toEqual([[0, 0], [20, 6], [0, 0], [6, 0], [13, 0], [3, 0]]);
   for (const f of floors) if (!stock[f.id].items.length) expect(f.lineKo, f.id).toBeTruthy();
   const slugs = floors.flatMap((f) => stock[f.id].items);
   expect(slugs.filter((slug) => !(shared.items[slug]?.buyPrice > 0))).toEqual([]);

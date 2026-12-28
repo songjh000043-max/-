@@ -1,7 +1,7 @@
 // Shop and facility windows: the counter (person, talk window, wallet), square tabs, the bag-like shop list with
 // its detail window, and the party choice. Styles: pt_fac_style.mjs.
 
-import { MACHINE_MAX, machineCount, TM_PRICE } from '../engine/machines.mjs';
+import { fullKo, machineCount, TM_PRICE } from '../engine/machines.mjs';
 import { withJosa } from '../engine/story.mjs';
 import { el, formatMoney, getMoney, getParty, isEggMon, itemImg, lvText, makeImg, createNotice, QTY_MAX, qtyPicker, scrollChildIntoView, tapOnce } from './menu_kit.mjs';
 import { discIcon, findByWords, searchWords } from './pt_bag.mjs';
@@ -125,8 +125,8 @@ const aboutMax = () => (window.innerHeight < 700 ? 104 : 152);
  */
 const COUNTER_SAYS = {
   shop: {
-    pick: ({ name, money, single, sell, broke, full }) => `${withJosa(name, '이군요', '군요')}! 하나에 ${sell ? `${withJosa(money, '으로', '로')} 쳐 드리겠습니다` : `${money}입니다`}. ${
-      broke ? '돈이 부족하시군요!' : full ? '더는 가지고 다니실 수 없어요!' : sell ? '몇 개 파시겠습니까?' : single ? '드릴까요?' : '몇 개 드릴까요?'}`,
+    pick: ({ name, money, single, once, sell, broke, full }) => `${withJosa(name, '이군요', '군요')}! 하나에 ${sell ? `${withJosa(money, '으로', '로')} 쳐 드리겠습니다` : `${money}입니다`}. ${
+      broke ? '돈이 부족하시군요!' : full ? (once ? '이미 가지고 계시네요!' : '더는 가지고 다니실 수 없어요!') : sell ? '몇 개 파시겠습니까?' : single ? '드릴까요?' : '몇 개 드릴까요?'}`,
     count: ({ name, n, money, sell }) => (sell ? `${name} ${n}개, 모두 ${withJosa(money, '으로', '로')} 쳐 드리겠습니다.` : `${name} ${n}개, 합계 ${money}입니다.`),
     paid: ({ name, n, money, sell }) => (sell ? `${name} ${n}개, 여기 ${money} 드리겠습니다. 감사합니다!` : '네, 여기 있습니다. 대단히 감사합니다!'),
   },
@@ -139,7 +139,7 @@ const COUNTER_SAYS = {
 
 /**
  * The list of a shop and the window below it. A row is `{ key, icon(size), name, unit, count(), max(), meta?(),
- * text, tip, badges?, sec?, data, btnData, gone?(), full?() }`: `unit` is the price of one, `count()` how many the player
+ * text, tip, badges?, sec?, data, btnData, gone?(), full?(), once? }` (`once`: a TM, had once and for good): `unit` is the price of one, `count()` how many the player
  * has, `max()` how many can be traded now. Choosing a row shows its description, the amount picker and the one
  * button (`산다` / `판다`). `onTrade(row, qty, total, done)` trades; `done(ok)` puts the amount back to 1.
  * `price(n)` writes an amount (money by default, BP elsewhere), `short` is said when nothing can be traded (a text, or `(row)` → text; without one the bag is full, `full()`, or the money is short), `single` trades one at a time without the picker.
@@ -163,7 +163,7 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
     if (!line) return;
     const none = !sell && entry.max() < 1;
     const full = none && Boolean(entry.full?.());
-    const text = COUNTER_SAYS[voice][kind]({ name: entry.name, n, money: price(entry.unit * n), single, sell, full, broke: none && !full && !short });
+    const text = COUNTER_SAYS[voice][kind]({ name: entry.name, n, money: price(entry.unit * n), single: single || entry.once, once: entry.once, sell, full, broke: none && !full && !short });
     line.textContent = [text, moreKo].filter(Boolean).join(' ');
   }
 
@@ -187,7 +187,7 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
   function paintRow(entry) {
     entry.priceEl.textContent = price(entry.unit);
     const n = entry.count();
-    entry.countEl.textContent = n > 0 ? `×${n}` : '';
+    entry.countEl.textContent = n > 0 ? (entry.once ? '있음' : `×${n}`) : '';
   }
 
   function select(entry) {
@@ -259,10 +259,10 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
         if (n !== said && !quiet) talk('count', entry, n);
         said = n;
         const ok = entry.max() >= n;
-        const shortKo = (typeof short === 'function' ? short(entry) : short) || (entry.full?.() ? '더 이상 담을 수 없어요' : '돈이 모자라요');
+        const shortKo = (entry.once && entry.full() ? fullKo(entry.key) : '') || (typeof short === 'function' ? short(entry) : short) || (entry.full?.() ? fullKo(entry.key) : '돈이 모자라요');
         btn.disabled = !enabled || !ok;
         sum.classList.toggle('is-short', !ok);
-        sum.textContent = !ok && !sell ? (n > 1 ? `${price(entry.unit * n)} · ${shortKo}` : shortKo) : single ? price(entry.unit) : `${sell ? '받는 돈' : '합계'} ${price(entry.unit * n)}`;
+        sum.textContent = !ok && !sell ? (n > 1 ? `${price(entry.unit * n)} · ${shortKo}` : shortKo) : single || entry.once ? price(entry.unit) : `${sell ? '받는 돈' : '합계'} ${price(entry.unit * n)}`;
       },
     });
     picker = mine;
@@ -270,12 +270,12 @@ export function shopPane({ sell = false, enabled = true, empty = '', onTrade, la
     detailEl.replaceChildren(
       el('span', { className: 'pk-shopx-pad' }, [entry.icon(48)]),
       aboutOf(entry, meta),
-      el('div', { className: 'pk-shopx-pay' }, [single ? null : mine.node, el('div', { className: 'pk-shopx-go' }, [sum, btn])]),
+      el('div', { className: 'pk-shopx-pay' }, [single || entry.once ? null : mine.node, el('div', { className: 'pk-shopx-go' }, [sum, btn])]),
     );
     paintMeta(entry);
   }
 
-  const metaKo = (entry) => [`${sell ? '파는 값' : '값'} ${price(entry.unit)}`, `가진 수 ${entry.count()}`, entry.meta?.()].filter(Boolean).join(' · ');
+  const metaKo = (entry) => [`${sell ? '파는 값' : '값'} ${price(entry.unit)}`, entry.once ? '' : `가진 수 ${entry.count()}`, entry.meta?.()].filter(Boolean).join(' · ');
 
   function paintMeta(entry) {
     entry.metaEl?.replaceChildren(...ptFacts(metaKo(entry)).filter(Boolean));
@@ -361,8 +361,9 @@ export function shopMachineRow(db, rs, move, { tip } = {}) {
     name,
     unit: TM_PRICE,
     count,
-    max: () => Math.floor(Math.min(getMoney(rs) / TM_PRICE, MACHINE_MAX - count())),
-    full: () => count() >= MACHINE_MAX,
+    once: true,
+    max: () => (count() < 1 && getMoney(rs) >= TM_PRICE ? 1 : 0),
+    full: () => count() > 0,
     badges: () => [ptType(db, move.type), ptCategory(move.category)],
     meta: () => `위력 ${move.power || '-'} · 명중 ${move.accuracy ?? '-'} · PP ${move.pp ?? '-'}`,
     text: String(move.descKo || '').split(' | ')[1] || '',

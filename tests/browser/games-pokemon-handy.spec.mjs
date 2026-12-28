@@ -1,4 +1,4 @@
-/** 자잘한 편의: 가이드 스위치(크기는 그대로, 자리만), 도로 타운맵, 기술 떠올리기, 성격 민트, 최근에 쓴 도구. */
+/** 자잘한 편의: 가이드 스위치(크기는 그대로, 자리만), 무대의 타운맵, 기술 떠올리기, 성격 민트, 최근에 쓴 도구. */
 import { test, expect } from '@playwright/test';
 import { installServer } from './games-kit.mjs';
 import { existsSync, readFileSync } from 'node:fs';
@@ -132,7 +132,7 @@ test('타운맵의 글에는 라이벌의 이름이 들어간다: 지도를 처�
 
 test('무대의 타운맵: 아직 안 가 본 마을은 회색이고, 가 보면 색이 돌아온다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await open(page, { stageId: 'ch02_route_203' });
+  await open(page, { stageId: 'ch02_jubilife' });
   const veils = page.locator('.pk-town-map .pk-town-veil');
   const grey = () => page.evaluate(() => {
     const [map, all] = [document.querySelector('.pk-town-canvas').getBoundingClientRect(), [...document.querySelectorAll('.pk-town-veil')]];
@@ -148,7 +148,7 @@ test('무대의 타운맵: 아직 안 가 본 마을은 회색이고, 가 보면
   expect(before).toContain('SNOWPOINT_CITY');
   expect(before).toContain('ETERNA_CITY');
   for (const id of ['TWINLEAF_TOWN', 'JUBILIFE_CITY', 'OREBURGH_CITY']) expect(before).not.toContain(id);
-  await shot(page, 'road-map-grey');
+  await shot(page, 'town-map-grey');
   // The same towns as on the town map itself.
   await page.locator('.pk-quick-btn[data-menu="map"]').click();
   const locked = await page.locator('.pk-tmap-zone.is-locked').evaluateAll((all) => all.map((n) => n.dataset.pkMapZone));
@@ -163,28 +163,27 @@ test('무대의 타운맵: 아직 안 가 본 마을은 회색이고, 가 보면
 });
 
 for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }]]) {
-  test(`화면(${label}): 가이드 스위치, 도로 타운맵, 최근 도구, 기술 떠올리기, 민트 매장`, async ({ page }) => {
+  test(`화면(${label}): 가이드 스위치, 도로 그림, 최근 도구, 기술 떠올리기, 민트 매장`, async ({ page }) => {
     await page.setViewportSize(size);
     await open(page, { stageId: 'ch02_route_203', bag: { 'rare-candy': 5, potion: 3, 'jolly-mint': 1, 'heart-scale': 1 } });
-    // Road = the region map with the player on it.
-    await expect(page.locator('.pk-town-map')).toBeVisible();
-    await expect(page.locator('.pk-town-map')).toHaveAttribute('data-pk-town-map-id', 'ROUTE_203');
+    // Road = its own picture (games-pokemon-roadview.spec.mjs).
+    await expect(page.locator('.pk-road-view')).toBeVisible();
+    await expect(page.locator('.pk-town-map')).toBeHidden();
     await expect(page.locator('.pk-town-name')).toHaveText('203번도로');
-    await expect(page.locator('.pk-town-player')).toBeVisible();
     await expect(page.locator('[data-pk-action="wild"]')).toBeEnabled();
-    await shot(page, `road-map-${label}`);
+    await shot(page, `road-${label}`);
     // Guide: off until it is wanted; its switch stands beside `스피드`. On, the line comes in between and no size changes.
     const goal = page.locator('.pk-journey-goal');
     const guideSwitch = page.locator('[data-pk-switch="guide"]');
     await expect(goal).toBeHidden();
     const off = await layout(page);
     await shot(page, `guide-off-${label}`);
-    await page.locator('.pk-town-map').evaluate((n) => { n.dataset.same = '1'; }); // the picture is not drawn again
+    await page.locator('.pk-road-view').evaluate((n) => { n.dataset.same = '1'; }); // the picture is not drawn again
     await guideSwitch.click();
     await expect(guideSwitch).toBeChecked();
     await expect(goal).toBeVisible();
     expectOnlyMoved(await layout(page), off, label);
-    await expect(page.locator('.pk-town-map')).toHaveAttribute('data-same', '1');
+    await expect(page.locator('.pk-road-view')).toHaveAttribute('data-same', '1');
     await shot(page, `guide-on-${label}`);
     await guideSwitch.click();
     await expect(guideSwitch).not.toBeChecked();
