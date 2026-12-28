@@ -629,6 +629,17 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-bg {
   transition: opacity 180ms ease, translate 170ms cubic-bezier(.5, 0, .9, .6);
 }
 
+/* The stars of a shiny one (ui/shiny_show.mjs). */
+
+.game-host[data-game="pokemon"] .pk-shiny-fx {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: none;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
 /* Between the two turns of 공중날기, 구멍파기 …: up out of the stage, or down behind the pad's edge. */
 
 .game-host[data-game="pokemon"] .pk-sprite[data-away] {
