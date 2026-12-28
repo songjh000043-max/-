@@ -130,7 +130,7 @@ const decide = async () => {
   const head = dry('DRY_HEAD') || 'HEAD';
   let base = dry('DRY_BASE') || '';
   if (!base) {
-    const res = await fetch(`https://daily-cards-8fe0b.web.app/v2/deployed.json?t=${Date.now()}`, {
+    const res = await fetch(`https://f-flash.web.app/v2/deployed.json?t=${Date.now()}`, {
       signal: AbortSignal.timeout(20000),
     });
     if (!res.ok) return ['full', `deployed.json HTTP ${res.status}`];
