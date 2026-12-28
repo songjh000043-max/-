@@ -1,17 +1,25 @@
-/** 도로 그림: 모든 지방의 도로·동굴이 저마다 그림을 갖고, 무대에 지도 대신 나오며, 시간대에 따라 색이 바뀐다. */
+/** 장소 그림: 모든 지방의 도로·동굴·마을이 저마다 그림을 갖고, 무대에 지도 대신 나오며, 시간대에 따라 색이 바뀐다. */
 import { test, expect } from '@playwright/test';
 import { ROAD_WORDS, paintRoad } from '../../public/v2/games/pokemon/ui/road_paint.mjs';
-import { expectNoOverflow, gameData, openGame, patchState } from './games-kit.mjs';
+import { expectNoOverflow, gameData, mapOnStage, openGame, patchState } from './games-kit.mjs';
 
 const WORDS = { ground: new Set(ROAD_WORDS.grounds), more: new Set([...ROAD_WORDS.flat, ...ROAD_WORDS.things, ...ROAD_WORDS.air]), far: new Set(ROAD_WORDS.far) };
 
 for (const { id, nameKo } of gameData('regions').filter((r) => r.playable)) {
-  test(`${nameKo}: 도로마다 제 그림이 있고, 아는 낱말로만 적혀 있고, 빈 곳 없이 칠해진다`, () => {
-    const roads = gameData(`${id}_story`).stages.filter((s) => s.type === 'route');
+  test(`${nameKo}: 도로와 마을마다 제 그림이 있고, 아는 낱말로만 적혀 있고, 빈 곳 없이 칠해진다`, () => {
+    const { stages } = gameData(`${id}_story`);
+    const { pictures, towns } = gameData(`${id}_world`);
+    const info = gameData(`${id}_map_info`);
+    const roads = stages.filter((s) => s.type === 'route');
     expect(roads.length).toBeGreaterThan(30);
     expect(roads.filter((s) => !s.scenery?.picture && !s.scenery?.bridge).map((s) => s.id)).toEqual([]);
+    // Every other name a place can have on the stage: of a stage, a town, a place one can fly to.
+    const drawn = new Set(roads.map((s) => s.locationKo));
+    const names = new Set([...stages.map((s) => s.locationKo), ...towns.map((x) => x.nameKo), ...(info.pages || [info]).flatMap((p) => p.places).filter((p) => p.flyable).map((p) => p.nameKo)]);
+    expect(Object.keys(pictures).sort()).toEqual([...names].filter((x) => !drawn.has(x)).sort());
     const seen = new Map();
-    for (const { id: at, locationKo, scenery: { picture } } of roads.filter((s) => s.scenery.picture)) {
+    const all = [...roads.filter((s) => s.scenery.picture).map((s) => [s.id, s.locationKo, s.scenery.picture]), ...Object.entries(pictures).map(([name, picture]) => [name, name, picture])];
+    for (const [at, locationKo, picture] of all) {
       const [ground, ...rest] = picture.split(/\s+/);
       expect(WORDS.ground, at).toContain(ground.split(':')[0]);
       for (const word of rest) {
@@ -39,7 +47,7 @@ test('같은 곳은 늘 같은 그림이고, 바깥은 시간대에 따라 색�
 });
 
 for (const [label, size] of [['phone', { width: 320, height: 640 }], ['pc', { width: 1280, height: 800 }]]) {
-  test(`화면(${label}): 도로에 서면 무대를 가득 채운 그림이 나오고, 눌러도 아무 창도 뜨지 않으며, 마을에는 지도가 나온다`, async ({ page }) => {
+  test(`화면(${label}): 도로와 마을에 서면 무대를 가득 채운 그림이 나오고, 눌러도 아무 창도 뜨지 않으며, 그림이 없는 곳에는 지도가 나온다`, async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize(size);
@@ -56,7 +64,7 @@ for (const [label, size] of [['phone', { width: 320, height: 640 }], ['pc', { wi
     }, stageId);
     const view = page.locator('.pk-stage:not(.pk-stage-ghost) .pk-road-view');
     const pictures = new Set();
-    for (const [at, name] of [['ch01_route_202', '202번도로'], ['rt_route_205', '205번도로 남쪽'], ['ch04_eterna_forest', '영원의숲'], ['ch02_oreburgh_mine', '무쇠탄갱'], ['ch07_route_214_213', '213번도로']]) {
+    for (const [at, name] of [['ch01_route_202', '202번도로'], ['rt_route_205', '205번도로 남쪽'], ['ch04_eterna_forest', '영원의숲'], ['ch02_oreburgh_mine', '무쇠탄갱'], ['ch07_route_214_213', '213번도로'], ['ch02_jubilife', '축복시티'], ['ch02_oreburgh_city', '무쇠시티'], ['ch03_floaroma_town', '꽃향기마을']]) {
       await stand(at);
       await expect(page.locator('.pk-town-name')).toHaveText(name);
       await expect(view).toBeVisible();
@@ -72,10 +80,11 @@ for (const [label, size] of [['phone', { width: 320, height: 640 }], ['pc', { wi
       await expect(page.locator('.pk-modal')).toHaveCount(0);
       if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/roadview-${label}-${at}.png` });
     }
-    expect(pictures.size).toBe(5);
+    expect(pictures.size).toBe(8);
     await expect(page.locator('.pk-town-layer.is-clickable')).toHaveCount(0);
     await expectNoOverflow(page);
     await stand('ch02_jubilife');
+    await mapOnStage(page);
     await expect(page.locator('.pk-town-map')).toBeVisible();
     await expect(view).toBeHidden();
     expect(errors).toEqual([]);

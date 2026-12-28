@@ -8,7 +8,7 @@ import { createEmptyRegionState, depositToPC, moveOrSwapSlot, normalizeRegionSta
 import { drawWild, wildSpots } from '../../public/v2/games/pokemon/engine/wild.mjs';
 import { flyTo, travelToLead } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
-import { brokenImages, expectNoOverflow, gameData, openGame, openJohto, openPlace, patchState } from './games-kit.mjs';
+import { brokenImages, expectNoOverflow, gameData, mapOnStage, openGame, openJohto, openPlace, patchState } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items', 'rules', 'regions'].map((n) => [n, gameData(n)]));
 const region = shared.regions.find((r) => r.id === 'johto');
@@ -97,6 +97,7 @@ test('주인공: 성도에서는 심향·금선, 소꿉친구는 고르지 않�
   const { errors, at } = await openJohto(page);
   const hero = async (gender, id) => {
     await at(id === 'johto' ? GOLDENROD : 'ch02_jubilife', { playerGender: gender }, id);
+    await mapOnStage(page);
     const head = await page.locator('.pk-town-player-head').getAttribute('src');
     await page.evaluate(() => window.__pkDebug.openMenu('cards'));
     const card = await page.locator('.pk-tcx-hero').getAttribute('src');

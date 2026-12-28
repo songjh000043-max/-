@@ -1,7 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pressAway, sentSave, SITE_KEY, withServer } from './games-kit.mjs';
+import { mapOnStage, pressAway, sentSave, SITE_KEY, withServer } from './games-kit.mjs';
 
 /** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
 async function openPlace(page, id) {
@@ -1188,7 +1188,8 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await page.setViewportSize({ width: 390, height: 844 });
   await openMap();
   await zone('GREAT_MARSH').click();
-  await expect(page.locator('[data-pk-town-map-id="GREAT_MARSH"]')).toBeVisible();
+  await expect(page.locator('.pk-stage:not(.pk-stage-ghost) .pk-town-name')).toHaveText('대습초원');
+  await expect(page.locator('.pk-stage:not(.pk-stage-ghost) .pk-road-view')).toBeVisible();
   await snap(page, 'dev_fly_mobile.png');
   await page.setViewportSize(desktop);
   // No way straight back: leaving the place by a road of its own ends the flight.
@@ -1653,6 +1654,7 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   await expect(canalaveGate).toHaveAccessibleName(/파도타기를 얻으면 건널 수 있어요/);
   await snap(page, '02_town_jubilife_gates.png');
 
+  await mapOnStage(page);
   const jubilifeMap = await assertTownMap('JUBILIFE_CITY');
   await snap(page, '04_town_jubilife_fullmap.png', wave3Dir);
   await jubilifeMap.click();
