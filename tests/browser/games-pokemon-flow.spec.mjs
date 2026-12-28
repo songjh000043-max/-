@@ -1,7 +1,7 @@
 // How a battle opens and closes, and how large the picture stays: the picture never changes size between the boards,
 // the buttons are always under it, and there is always something under the lines that answers.
 import { test, expect } from '@playwright/test';
-import { gameData, installServer, openGame, openJohto, patchState, sentSave } from './games-kit.mjs';
+import { gameData, installServer, mapOnStage, openGame, openJohto, patchState, sentSave } from './games-kit.mjs';
 
 /** Route 203 with a party. `battle`: a battle at once. `at`: another place. */
 async function open(page, { size = { width: 1280, height: 800 }, battle = null, at = null, party = null, rs = {}, fast = true, money = 5000 } = {}) {
@@ -225,6 +225,8 @@ test('꾹 누르고 있어도 장면·지도·버튼이 줄거나 움직이지 �
     save.regions.sinnoh.stageId = 'ch02_jubilife';
     await window.__pkDebug.setState(save);
   });
+  await held('.pk-road-view'); // a town has its picture too
+  await mapOnStage(page);
   await held('.pk-town-layer.is-clickable');
   // In the dark the sea beside the map is dimmed just like the map, or its edges show.
   const dim = await page.evaluate(() => {

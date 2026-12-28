@@ -476,7 +476,8 @@ test('화면: 파이트에리어의 배틀프런티어 버튼, 북쪽 길로 서
   await expect(facility(page, 'battleground')).toBeVisible();
   await expect(facility(page, 'survival_tutor')).toBeVisible();
   await expect(facility(page, 'center')).toBeVisible();
-  await expect(page.locator('[data-pk-town-map-id="SURVIVAL_AREA"]')).toBeVisible();
+  await expect(page.locator('.pk-stage:not(.pk-stage-ghost) .pk-town-name')).toHaveText('서바이벌에리어');
+  await expect(page.locator('.pk-stage:not(.pk-stage-ghost) .pk-road-view')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

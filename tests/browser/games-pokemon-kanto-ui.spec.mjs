@@ -6,7 +6,7 @@ import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { regionRule } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
-import { brokenImages, expectNoOverflow, gameData, openGame, openPlace, patchState, readState } from './games-kit.mjs';
+import { brokenImages, expectNoOverflow, gameData, mapOnStage, openGame, openPlace, patchState, readState } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items', 'rules'].map((name) => [name, gameData(name)]));
 const dbOf = (id) => ({
@@ -169,13 +169,15 @@ test('트레이너타워: 단추로 시작한 배틀이 새로고침해도 이�
   expect(errors).toEqual([]);
 });
 
-test('무대 지도: 마을은 그곳이 그려진 장 위에 서 있고, 다시 열어도 같다', async ({ page }) => {
+test('무대 지도: 그림이 없는 곳은 그곳이 그려진 장 위에 서 있고, 다시 열어도 같다', async ({ page }) => {
   const { errors, at, reopen } = await openKanto(page);
   const pages = gameData('kanto_map_info').pages;
   const art = page.locator('.pk-town-art');
   const seen = new Set();
   let last = '';
-  // Every place with a map of its own on the stage (a road has its picture instead).
+  await at('kt04_cerulean_city');
+  await mapOnStage(page);
+  // Every place shown on the map now (a road keeps its picture).
   for (const [stage, mapId] of Object.entries(db.world.stageToMapId)) {
     const own = pages.find((p) => [...p.places, ...p.terrain].some((e) => e.id === mapId || e.flyId === mapId));
     if (!own || own.id === 'kanto') continue;
@@ -191,6 +193,8 @@ test('무대 지도: 마을은 그곳이 그려진 장 위에 서 있고, 다시
   await expect(art).toHaveAttribute('src', /kanto_fly_map\.png$/);
   await at(last);
   await reopen();
+  await expect(page.locator('.pk-road-view')).toBeVisible();
+  await mapOnStage(page);
   await expect(art).toHaveAttribute('src', /sevii_67_fly_map\.png$/);
   expect(errors).toEqual([]);
 });
@@ -348,6 +352,7 @@ test('320×640: 잠긴 석실의 이름과 이유가 6px 넘게 떨어지고 창
 test('편의: 무대 타운맵의 회색 마을이 창의 잠긴 마을과 같고, 가이드 스위치와 최근 도구가 관동에서도 된다', async ({ page }) => {
   const { errors, at, now } = await openKanto(page);
   await at('kt02_pewter_city', { until: 'kt03_route_3', visitedFlyIds: ['PALLET_TOWN', 'VIRIDIAN_CITY', 'PEWTER_CITY'], bag: { potion: 3 } });
+  await mapOnStage(page);
   await expect(page.locator('.pk-town-map .pk-town-veil').first()).toHaveCSS('backdrop-filter', /grayscale/);
   const count = async () => page.locator('.pk-town-map .pk-town-veil').count();
   const before = await count();

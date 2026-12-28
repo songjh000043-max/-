@@ -118,6 +118,12 @@ export const patchState = (page, fn, arg) => page.evaluate(async ([body, value])
   await window.__pkDebug.setState(save);
 }, [String(fn), arg]);
 
+/** The region map on the stage, as a place without a picture of its own shows it: the pictures of this region's towns are put away. */
+export const mapOnStage = (page) => page.evaluate(async () => {
+  window.__pkDebug.getDb().world.pictures = {};
+  await window.__pkDebug.setState(window.__pkDebug.getState());
+});
+
 /** Wins the battle on screen by hand, in as few turns as there are foes: they are down to 1 HP and the first move always reaches them. */
 export async function winBattle(page) {
   const fight = page.locator('.pk-cmd-fight');
