@@ -1844,3 +1844,21 @@ test('원본과 공유본: the shared deck edited in place goes to mine; what di
  assert.deepEqual(P_.changes(s,edit(s,n=>M.trashItems(n,[{kind:'deck',id:a.id}]))),[]);
  assert.deepEqual(P_.changes(s,edit(s,n=>M.trashItems(n,[{kind:'card',id:'a1'}])),{noRemove:new Set([A])}),[]);
 });
+// WebP photos (editor.mjs encodePhoto, 2026-12-28)
+test('photos are kept as WebP: smaller only, JPEG or PNG where the browser writes no WebP, GIFs and small files as they are',async()=>{
+ const was={document:globalThis.document,cib:globalThis.createImageBitmap,Image:globalThis.Image},size={webp:300,jpeg:500,png:900},asked=[];let can=true,clear=false,made=[];
+ const canvas=()=>{const c={width:0,height:0,getContext:()=>({drawImage(...a){c.drawn=a},getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(16).fill(255).fill(clear?0:255,7,8)})}),toDataURL(t){asked.push(t);const k=t.split('/')[1],got=k==='webp'&&!can?'png':k;return 'data:image/'+got+';base64,'+'A'.repeat(size[got])}};made.push(c);return c};
+ const kind=v=>/^data:image\/(\w+)/.exec(v)[1],file=(type,size)=>({type,size}),orig=(t,n)=>'data:image/'+t+';base64,'+'B'.repeat(n);
+ try{globalThis.document={createElement:()=>canvas()};let bmp=[1200,800];globalThis.createImageBitmap=async()=>({width:bmp[0],height:bmp[1],close(){}});globalThis.Image=class{naturalWidth=1000;naturalHeight=500;set src(v){queueMicrotask(()=>this.onload())}};
+  const E=await import('../public/v2/editor.mjs?webp'),P=await import('../public/v2/pdf.mjs');
+  assert.equal(kind(E.encodePhoto(canvas(),null)),'webp');assert.equal(kind(E.encodePhoto(canvas(),orig('png',5000))),'webp');const same=orig('png',290);assert.equal(E.encodePhoto(canvas(),same),same); // never larger than what is there
+  for(const k of [110,300,450,3000])assert.equal(kind(await E.shrinkImage(file('image/png',k*1024),orig('png',5000))),'webp',k+'KB'); // screenshots of 100–450KB too
+  const o=orig('png',5000);assert.equal(await E.shrinkImage(file('image/png',60*1024),o),o);const gif=orig('gif',9000);assert.equal(await E.shrinkImage(file('image/gif',3e6),gif),gif);const little=orig('jpeg',200);assert.equal(await E.shrinkImage(file('image/jpeg',3e5),little),little);
+  bmp=[4000,3000];made=[];const c0=document.createElement;let first;document.createElement=()=>{const c=canvas(),f=c.toDataURL;c.toDataURL=t=>{first=[c.width,c.height];return f(t)};return c};await E.shrinkImage(file('image/jpeg',2e6),orig('jpeg',5000));assert.deepEqual(first,[2000,1500]);document.createElement=c0;
+  made=[];assert.equal(kind(await P.cropImage(orig('webp',10),{x:.1,y:.2,w:.5,h:.5})),'webp');assert.deepEqual(made[0].drawn.slice(1),[100,100,500,250,0,0,500,250]);assert.equal(made[0].width,1); // a cut piece is another picture: kept also when it is no smaller than the whole
+  assert.equal(await P.cropImage(o,null),o);
+  // Safari: asked for WebP it hands back a PNG — that is noticed once, and not made again
+  can=false;const S=await import('../public/v2/editor.mjs?safari');asked.length=0;assert.equal(kind(S.encodePhoto(canvas(),null)),'jpeg');assert.equal(kind(S.encodePhoto(canvas(),null,{alpha:true})),'jpeg','a screenshot has nothing see-through');clear=true;assert.equal(kind(S.encodePhoto(canvas(),null,{alpha:true})),'png');assert.equal(kind(S.encodePhoto(canvas(),null)),'jpeg');assert.equal(asked.filter(t=>t==='image/webp').length,1);
+  const bad={toDataURL:()=>'data:,',getContext:()=>({getImageData:()=>({data:[]})})};assert.equal(S.encodePhoto(bad,o),o);assert.throws(()=>S.encodePhoto(bad,null)); // no memory for it: what is there stays, nothing empty is stored
+ }finally{globalThis.document=was.document;globalThis.createImageBitmap=was.cib;globalThis.Image=was.Image;for(const [k,v] of [['document',was.document],['createImageBitmap',was.cib],['Image',was.Image]])if(v===undefined)delete globalThis[k]}
+});

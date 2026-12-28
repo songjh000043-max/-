@@ -41,15 +41,23 @@ export const AV_MAX=30*1024*1024;
 export async function readMedia(file){if(/^(audio|video)\//.test(file.type||'')){if(file.size>AV_MAX)throw Error('음원·동영상은 파일 하나에 30MB까지 넣을 수 있어요. ('+(file.size/1048576).toFixed(1)+'MB)');return asDataURL(file)}return readImage(file)}
 const asDataURL=file=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(file)});
 // New photos are shrunk before they are stored (2026-12-18 '앞으로 더 많이 저장'): camera photos were up to 3MB each and every byte is synced.
-// Longest side ≤ 2000px, JPEG 0.86 (transparent parts on white); kept only if it is really smaller. GIFs and small files are stored as they are.
-export const IMG_SIDE=2000,IMG_KEEP=450*1024;
+// Longest side ≤ 2000px, WebP 0.88 (2026-12-28, 60KB and up — screenshots too); kept only if it is really smaller. GIFs and small files are stored as they are.
+export const IMG_SIDE=2000,IMG_KEEP=60*1024;
+// The one way a photo the app draws becomes a file. Safari writes no WebP (it hands back a PNG, slowly: asked once): JPEG there, or PNG when something of it is really see-through — `alpha` says it may be,
+// so an iPhone screenshot, a PNG with nothing see-through, still shrinks. Never larger than `fallback`, when the caller has the same picture already.
+let noWebp=false;
+const seeThrough=c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i]<250)return true;return false};
+export function encodePhoto(canvas,fallback,{alpha=false}={}){let out=noWebp?'':canvas.toDataURL('image/webp',.88);
+ if(!out.startsWith('data:image/webp')){if(out.startsWith('data:image/'))noWebp=true;out=alpha&&seeThrough(canvas)?canvas.toDataURL('image/png'):canvas.toDataURL('image/jpeg',.86)}
+ if(!out.startsWith('data:image/')){if(fallback)return fallback;throw Error('사진을 만들지 못했어요. 사진이 너무 크거나 기기 메모리가 부족해요.')}
+ return fallback&&out.length>=fallback.length?fallback:out}
 export async function shrinkImage(file,original){
  if(file.type==='image/gif'||typeof createImageBitmap!=='function')return original;
  let bmp;try{bmp=await createImageBitmap(file)}catch{return original}
  const k=Math.min(1,IMG_SIDE/Math.max(bmp.width,bmp.height));if(k===1&&file.size<=IMG_KEEP){bmp.close?.();return original}
  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));
- const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality='high';g.drawImage(bmp,0,0,c.width,c.height);bmp.close?.();
- const out=c.toDataURL('image/jpeg',.86);c.width=c.height=1;return out.startsWith('data:image/jpeg')&&out.length<original.length?out:original
+ const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(bmp,0,0,c.width,c.height);bmp.close?.();
+ const out=encodePhoto(c,original,{alpha:file.type==='image/png'||file.type==='image/webp'});c.width=c.height=1;return out
 }
 export async function readImage(file){if(!/^image\/(png|jpeg|gif|webp)$/.test(file.type)||file.size>20*1024*1024)throw Error('사진은 PNG·JPEG·GIF·WebP, 20MB까지 넣을 수 있어요.');const data=await asDataURL(file);try{return await shrinkImage(file,data)}catch{return data}}
 async function addFiles(ctx,side,files){const d=ctx.editing;for(const f of files){let value;try{value=await readMedia(f)}catch(e){ctx.toast?.(e.message);continue}if(ctx.editing!==d)break;d[side+'Media'].push(value)}touch(ctx);ctx.draw()}
@@ -262,5 +270,5 @@ async function transformImage(ctx,kind,r){
  await photosReady(ctx.state,[ref],{strict:true});const url=durl(ctx,ref);if(!url.startsWith('data:image/'))throw Error('인터넷 주소로 넣은 사진은 편집할 수 없어요. 사진 파일로 다시 넣어 주세요.');
  const im=await new Promise((ok,no)=>{const x=new Image();x.onload=()=>ok(x);x.onerror=no;x.src=url});const c=document.createElement('canvas'),w=im.naturalWidth,h=im.naturalHeight;
  if(kind==='rotate'){c.width=h;c.height=w;const g=c.getContext('2d');g.translate(h,0);g.rotate(Math.PI/2);g.drawImage(im,0,0)}else{if(!r||r.w<.01||r.h<.01)throw Error('자를 영역을 지정하세요.');let x=Math.floor(r.x*w),y=Math.floor(r.y*h),cw=Math.max(1,Math.min(w-x,Math.round(r.w*w))),ch=Math.max(1,Math.min(h-y,Math.round(r.h*h)));c.width=cw;c.height=ch;c.getContext('2d').drawImage(im,x,y,cw,ch,0,0,cw,ch)}
- const next=c.toDataURL('image/png');c.width=c.height=1;if(ctx.editing!==d)return;d.originalMedia=[...new Set([...(d.originalMedia||[]),ref])];d[side+'Media'][i]=next;touch(ctx);ctx.draw()
+ const next=encodePhoto(c,null,{alpha:true});c.width=c.height=1; /* no fallback: the photo before is another picture (not turned, not cut) */if(ctx.editing!==d)return;d.originalMedia=[...new Set([...(d.originalMedia||[]),ref])];d[side+'Media'][i]=next;touch(ctx);ctx.draw()
 }
