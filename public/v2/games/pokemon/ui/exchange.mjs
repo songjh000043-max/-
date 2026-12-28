@@ -1,16 +1,15 @@
-/** `포인트 교환소`, the window behind the points of the header: a wild Pokémon called by name, the shiny boost, today's goods (engine/exchange.mjs). */
+/** `포인트 교환소`, the window behind the points of the header: today's Pokémon, the shiny boost, today's goods (engine/exchange.mjs). */
 import { createBattle } from '../engine/battle.mjs';
-import { bagRoom, boostKo, boostLeft, boostMeets, goodsToday, startBoost, takeGoods } from '../engine/exchange.mjs';
+import { bagRoom, boostKo, boostLeft, boostMeets, goodsToday, monsToday, startBoost, takeGoods, takeMon } from '../engine/exchange.mjs';
 import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
-import { callable, callPerks, callWild, wildBattleOpts } from '../engine/wild.mjs';
+import { callIvs, callWild, wildBattleOpts } from '../engine/wild.mjs';
 import { createNotice, el, getItem, getSpecies, makeImg, tapOnce } from './menu_kit.mjs';
 import { facAsk, facModal, ptCoin, ptTabs, shopItemRow, shopPane } from './pt_fac.mjs';
 import { ptButton, ptFacts, ptSay } from './pt_kit.mjs';
-import { hasFighter, NO_FIGHTER_KO, noWildKo, wildHere } from './wild.mjs';
+import { hasFighter, NO_FIGHTER_KO, noCallKo, noWildKo } from './wild.mjs';
 
-const TABS = [['call', '특별한 만남'], ['boost', '이로치 부스트'], ['goods', '오늘의 물건']];
-const COUNT_KO = ['', '하나', '둘', '셋', '넷', '다섯', '여섯'];
+const TABS = [['mons', '오늘의 포켓몬'], ['boost', '이로치 부스트'], ['goods', '오늘의 물건']];
 const points = (n) => `${Number(n).toLocaleString('ko-KR')} P`;
 const amountKo = (nameKo, qty) => withJosa(qty > 1 ? `${nameKo} ${qty}개` : nameKo, '을', '를');
 const lvRange = ({ minLv, maxLv }) => (minLv === maxLv ? `Lv.${minLv}` : `Lv.${minLv}~${maxLv}`);
@@ -40,7 +39,7 @@ export function createExchangeFeature(ctx) {
     });
     const notice = createNotice(modal.panel);
     const view = { node: modal.backdrop, notice, pane: null, sync };
-    const VIEWS = { call: callView, boost: boostView, goods: goodsView };
+    const VIEWS = { mons: monsView, boost: boostView, goods: goodsView };
     function paint() {
       view.pane = null;
       content.dataset.pkExchangeView = tab;
@@ -83,71 +82,65 @@ export function createExchangeFeature(ctx) {
     ctx.openModal(backdrop);
   }
 
-  /* ---------------- 특별한 만남 ---------------- */
+  /* ---------------- 오늘의 포켓몬 ---------------- */
 
-  /** `{ here, met, unmet }`, or `{ whyKo }` while nobody can be called. */
-  function answering() {
+  /** Why nobody can come now, '' = somebody can. */
+  function whyNot() {
     const rs = ctx.rs();
-    if (rs.activeBattle && !rs.activeBattle.outcome) return { whyKo: '배틀이 끝난 뒤에 부를 수 있어요.' };
-    if (ctx.screenTaken()) return { whyKo: '지금 하던 일을 마친 뒤에 부를 수 있어요.' };
-    if (ctx.devOn() && rs.devNoWild) return { whyKo: noWildKo(rs, true) };
-    const here = wildHere(db, ctx.world(), rs);
-    if (here.whyKo) return here;
-    if (!hasFighter(rs)) return { whyKo: NO_FIGHTER_KO };
-    const { met, unmet } = callable(db, here.place, rs, here);
-    if (met.length) return { here, met, unmet };
-    return { whyKo: unmet ? '여기에는 아직 만나 본 포켓몬이 없어요. 한 번 만난 포켓몬부터 부를 수 있어요.' : '지금은 여기에서 부를 수 있는 야생 포켓몬이 없어요.', unmet };
+    if (rs.activeBattle && !rs.activeBattle.outcome) return '배틀이 끝난 뒤에 부를 수 있어요.';
+    if (ctx.screenTaken()) return '지금 하던 일을 마친 뒤에 부를 수 있어요.';
+    if (ctx.devOn() && rs.devNoWild) return noWildKo(rs, true);
+    return noCallKo(db, rs) || (hasFighter(rs) ? '' : NO_FIGHTER_KO);
   }
 
-  const unmetNote = (n) => (n > 0 ? el('p', { className: 'pk-fx-note', dataset: { pkUnmet: n }, text: `아직 못 만난 포켓몬 ${n}마리` }) : null);
-
-  function perksKo(key) {
-    const { ability, ivs } = callPerks(db, key);
-    return `${ability ? `숨겨진 특성 ${db.abilities[ability].nameKo} · ` : ''}개체값 ${withJosa(COUNT_KO[ivs], '이', '가')} 최고`;
-  }
-
-  function callView() {
-    const { here, met, unmet, whyKo } = answering();
-    if (whyKo) return [ptSay(whyKo, { dataset: { pkExchangeWhy: '1' } }), unmetNote(unmet)];
+  function monsView() {
+    const rows = monsToday(db, ctx.rs(), ctx.world());
+    if (!rows.length) return [ptSay('아직 올 수 있는 포켓몬이 없어요. 풀숲이 있는 길을 지나고 나서 다시 열어 보세요.', { dataset: { pkExchangeWhy: '1' } })];
     const cost = ctx.priceOf('lure');
+    const why = whyNot();
     return [
-      ptSay(`${here.place.locationKo || here.place.nameKo}에서 누구를 부를까요?${cost ? ` 한 번에 ${points(cost)}예요.` : ''}`),
-      el('div', { className: 'pk-fx-mons', role: 'group', 'aria-label': '부를 수 있는 포켓몬' }, met.map((row) => {
+      ptSay(why || `오늘의 포켓몬은 모두 ${callIvs(db)}V 확정이에요!${cost ? ` 한 번 만나는 데 ${points(cost)}예요.` : ''}`, why ? { dataset: { pkExchangeWhy: '1' } } : undefined),
+      el('div', { className: 'pk-fx-mons', role: 'group', 'aria-label': '오늘의 포켓몬' }, rows.map((row) => {
         const species = getSpecies(db, row.key);
-        return el('button', { type: 'button', className: 'pk-fx-mon', dataset: { pkCall: row.key }, onClick: tapOnce(() => askCall(row.key)) }, [
+        return el('button', { type: 'button', className: 'pk-fx-mon', disabled: Boolean(why) || !row.left, dataset: { pkCall: row.key }, onClick: tapOnce(() => askCall(row.key)) }, [
+          el('span', { className: 'pk-fx-iv', text: `${callIvs(db)}V` }),
           makeImg(species.sprites?.front, '', { size: 64, pixel: true }),
           el('strong', { text: species.nameKo }),
           el('small', { text: lvRange(row) }),
+          el('small', { dataset: { pkCallLeft: row.left }, text: row.left ? `남은 수 ${row.left}` : '오늘은 끝' }),
         ]);
       })),
-      unmetNote(unmet),
+      el('p', { className: 'pk-fx-note', text: '밤 12시가 지나면 새 포켓몬이 와요.' }),
     ];
   }
 
   function askCall(key) {
-    const { here, met, whyKo } = answering();
-    const row = met?.find((r) => r.key === key);
-    if (!row) {
-      open({ say: whyKo || '지금은 그 포켓몬이 여기에 없어요.', bad: true });
+    const row = monsToday(db, ctx.rs(), ctx.world()).find((r) => r.key === key);
+    const why = whyNot();
+    if (why || !row?.left) {
+      open({ say: why || '날이 바뀌어 새 포켓몬이 왔어요.', bad: true });
       return;
     }
     const species = getSpecies(db, key);
+    const n = callIvs(db);
     ask({
-      title: '특별한 만남',
-      say: `${withJosa(species.nameKo, '을', '를')} 부를까요?`,
+      title: '오늘의 포켓몬',
+      say: `${withJosa(species.nameKo, '을', '를')} 만날까요?`,
       extra: [el('div', { className: 'pk-fx-show' }, [
         makeImg(species.sprites?.front, '', { size: 80, pixel: true }),
         el('strong', { text: `${species.nameKo} ${lvRange(row)}` }),
-        el('span', { className: 'pk-fx-perks', dataset: { pkCallPerks: key } }, ptFacts(perksKo(key))),
+        el('span', { className: 'pk-fx-perks', dataset: { pkCallPerks: key } }, ptFacts(
+          [`${n}V 확정`, `개체값 ${n}개가 31`, species.hiddenAbility ? `숨겨진 특성 ${db.abilities[species.hiddenAbility].nameKo}` : ''].filter(Boolean).join(' · '),
+        )),
       ])],
-      yesKo: '부른다',
+      yesKo: '만난다',
       cost: ctx.priceOf('lure'),
-      onYes: () => call(here, row),
+      onYes: () => call(key),
     });
   }
 
   /** The battle is made on a copy first, then paid, then made for good: whoever has paid stands in it, even after a reload. */
-  async function call(here, row) {
+  async function call(key) {
     if (ctx.isBusy()) {
       open({ say: '잠시 뒤에 다시 눌러 주세요.', bad: true });
       return;
@@ -155,18 +148,17 @@ export function createExchangeFeature(ctx) {
     let opts = null;
     const res = await ctx.payFor({
       cost: ctx.priceOf('lure'),
-      reasonKo: '포켓몬 특별한 만남',
-      whatKo: '포켓몬을 부르려면',
+      reasonKo: '포켓몬 오늘의 만남',
+      whatKo: '오늘의 포켓몬을 만나려면',
       run: (r) => {
         if (!opts) { // only at the try: once it is paid nothing may refuse
-          const why = answering().whyKo;
+          const why = whyNot();
           if (why) return { ok: false, msg: why };
-          opts = {
-            ...wildBattleOpts(callWild(db, here.place, r, row), here.stageId),
-            ...(here.stageId ? {} : { special: { kind: 'wild' } }),
-            lure: true,
-          };
         }
+        const taken = takeMon(db, r, key, ctx.world());
+        if (!opts && !taken.ok) return taken;
+        // A battle beside the story: it counts as no step of the road the player stands on.
+        opts ||= { ...wildBattleOpts(callWild(db, r, taken.row)), special: { kind: 'wild' }, lure: true };
         return { ok: true, battle: createBattle(db, { ...opts, regionState: r, devMode: ctx.devOn() }) };
       },
     });

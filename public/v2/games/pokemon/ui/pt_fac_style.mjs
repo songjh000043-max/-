@@ -226,8 +226,13 @@ ${X} .pk-fx-mon {
 }
 ${X} .pk-fx-mon > strong { max-width: 100%; font-size: 14px; line-height: 1.25; word-break: keep-all; overflow-wrap: break-word; }
 ${X} .pk-fx-mon > small { color: #506070; font-size: 12px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+${X} .pk-fx-mon { position: relative; }
+${X} .pk-fx-iv { position: absolute; top: 2px; right: 6px; padding: 1px 5px; border: 2px solid #731800; background: #f05800; color: #fff; font-size: 12px; font-weight: 700; line-height: 1.25; }
+${X} .pk-fx-mon:disabled { opacity: 1; cursor: default; }
+${X} .pk-fx-mon:disabled > img { filter: grayscale(1); opacity: 0.6; }
+${X} .pk-fx-mon:disabled > .pk-fx-iv { border-color: #506070; background: #7b8394; }
 ${X} .pk-fx-mon:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px #f05800; }
-@media (hover: hover) { ${X} .pk-fx-mon:hover { background: #e4f4f8; } }
+@media (hover: hover) { ${X} .pk-fx-mon:enabled:hover { background: #e4f4f8; } }
 ${X} .pk-fx-show > .pk-fx-perks { font-size: 14px; font-weight: 600; line-height: 1.4; text-align: center; word-break: keep-all; }
 @media (max-height: 700px) { ${X} [data-pk-exchange-view="goods"] > .pk-fx-note { display: none; } }
 ${X} .pk-fx-boost { display: grid; gap: 10px; }

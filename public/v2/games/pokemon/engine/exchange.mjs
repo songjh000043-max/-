@@ -1,13 +1,14 @@
 /**
  * The point exchange: what study points buy beside the turns. Numbers: `rules.pointCosts.lure`, `rules.pointCosts.shinyBoost`, `rules.pointShop`.
- * - A wild Pokémon called by name: `callable` / `callWild` of engine/wild.mjs.
+ * - Today's Pokémon (`monsToday`): some of those who live where the player has been, to be called to any place (`callWild` of engine/wild.mjs).
  * - The shiny boost, `rs.shinyBoost = { left, uid? }` (missing = off): one of the next `left` wild Pokémon is shiny, each of them as likely
  *   as the other. `uid` = the shiny one it brought. Until that one is caught the next is shiny again, so `left` stays at 1.
- * - Today's goods, `rs.pointShop = { day, bought: { slug: n } }`: dealt anew at local midnight, the same ones all day long.
+ * - Today's goods. Both are dealt anew at local midnight and stay the same all day long; `rs.pointShop = { day, bought: { slug: n, 'mon:<key>': n } }`.
  * Pure ES module, no DOM.
  */
 import { dayNumber } from './clock.mjs';
 import { dexOrderOf, regionOf } from './region.mjs';
+import { wildFolk } from './wild.mjs';
 
 const BAG_MAX = 999;
 const rulesOf = (db) => db?.rules?.pointShop || {};
@@ -60,7 +61,7 @@ export function settleBoost(rs, mon) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Today's goods                                                       */
+/* Today's goods and Pokémon                                           */
 /* ------------------------------------------------------------------ */
 
 /** Order of `list` on one day, by a name for each entry. */
@@ -96,10 +97,19 @@ const shopDay = (rs, now) => {
   return last <= today + CLOCK_BACK_DAYS ? Math.max(today, last) : today;
 };
 
+/** What was taken today, by slug. */
+const takenToday = (rs, day) => (rs?.pointShop?.day === day ? { ...rs.pointShop.bought } : {});
+function take(rs, id, qty, now) {
+  const day = shopDay(rs, now);
+  const bought = takenToday(rs, day);
+  bought[id] = (Number(bought[id]) || 0) + qty;
+  rs.pointShop = { day, bought };
+}
+
 /** Today's goods: `[{ slug, cost, max, left, groupKo }]`, `left` = how many can still be had today. */
 export function goodsToday(db, rs, now = Date.now()) {
   const day = shopDay(rs, now);
-  const bought = rs?.pointShop?.day === day ? { ...rs.pointShop.bought } : {};
+  const bought = takenToday(rs, day);
   return (rulesOf(db).groups || []).flatMap((group) => {
     const seed = `${regionOf(db).id}|${day}|${group.id}`;
     const rows = group.rows.filter((row) => (!row.champion || rs?.championCleared === true) && goodsOf(db, row).length);
@@ -120,12 +130,33 @@ export function takeGoods(db, rs, slug, qty = 1, now = Date.now()) {
   if (!Number.isInteger(qty) || qty < 1) return { ok: false, msg: '바꿀 개수를 정해 주세요.' };
   if (qty > row.left) return { ok: false, msg: row.left ? `오늘은 ${row.left}개까지 바꿀 수 있어요.` : '오늘은 다 바꿨어요. 내일 새 물건이 들어와요.' };
   if (qty > bagRoom(rs, slug)) return { ok: false, msg: '가방에 더 담을 수 없어요.' };
-  const day = shopDay(rs, now);
-  const bought = rs?.pointShop?.day === day ? { ...rs.pointShop.bought } : {};
-  bought[slug] = (Number(bought[slug]) || 0) + qty;
-  rs.pointShop = { day, bought };
+  take(rs, slug, qty, now);
   rs.bag[slug] = Math.min(BAG_MAX, (Number(rs.bag[slug]) || 0) + qty);
   return { ok: true, slug, qty };
 }
 /** Everything that can turn up some day, for the item Pokédex: `[slug, cost, needs a champion]`. */
 export const goodsEver = (db) => (rulesOf(db).groups || []).flatMap((group) => group.rows.flatMap((row) => goodsOf(db, row).map((slug) => [slug, row.cost, row.champion === true])));
+
+/** Where the player has been: the stages of the story up to this one, and the towns. */
+const placesSeen = (db, rs, world) => [
+  ...(db.story?.stages || []).filter((s) => s.id === rs?.stageId || rs?.completedStages?.includes(s.id)),
+  ...(world?.towns || []).filter((t) => rs?.visitedFlyIds?.includes(t.mapId)).map((t) => ({ ...t, locationKo: t.nameKo })),
+];
+
+/** Today's Pokémon: rows of `wildFolk` with `left` = how many more times it comes today. A new road can bring somebody new into the round. */
+export function monsToday(db, rs, world = db.world, now = Date.now()) {
+  const { pick = 6, max = 3 } = rulesOf(db).mons || {};
+  const day = shopDay(rs, now);
+  const bought = takenToday(rs, day);
+  return dealt(wildFolk(db, placesSeen(db, rs, world), rs), `${regionOf(db).id}|${day}|mons`, (row) => row.key).slice(0, pick)
+    .map((row) => ({ ...row, left: Math.max(0, max - (Number(bought[`mon:${row.key}`]) || 0)) }));
+}
+
+/** One of today's Pokémon is on its way. The points are the caller's (`payFor`). */
+export function takeMon(db, rs, key, world = db.world, now = Date.now()) {
+  const row = monsToday(db, rs, world, now).find((r) => r.key === key);
+  if (!row) return { ok: false, msg: '날이 바뀌어 새 포켓몬이 왔어요.' };
+  if (!row.left) return { ok: false, msg: '오늘은 더 부를 수 없어요. 내일 새 포켓몬이 와요.' };
+  take(rs, `mon:${key}`, 1, now);
+  return { ok: true, row };
+}
