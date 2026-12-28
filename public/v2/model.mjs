@@ -89,7 +89,7 @@ export function selectedLibraryCardIds(s,selection){
  for(const d of s.decks)if(folders.has(d.folderId))decks.add(d.id);
  return s.cards.filter(c=>decks.has(c.deckId)).map(c=>c.id);
 }
-export function uniqueName(s,kind,name,parent,except=''){let a=kind==='folder'?s.folders.filter(x=>x.parentId===parent):s.decks.filter(x=>x.folderId===parent);let base=String(name).trim();if(!base)throw Error('이름을 입력하세요.');let n=base,i=2;while(a.some(x=>x.id!==except&&x.name===n))n=base+' '+i++;return n}
+export function uniqueName(s,kind,name,parent,except=''){let a=kind==='folder'?s.folders.filter(x=>x.parentId===parent):s.decks.filter(x=>x.folderId===parent);const own=except&&a.find(x=>x.id===except);if(own)a=a.filter(x=>!!x.shared===!!own.shared); /* 홈 and 공유 드라이브 share one top level but not one list */let base=String(name).trim();if(!base)throw Error('이름을 입력하세요.');let n=base,i=2;while(a.some(x=>x.id!==except&&x.name===n))n=base+' '+i++;return n}
 export function createFolder(s,name,parentId=null,c=NO_COLOR){if(parentId!==null&&!s.folders.some(x=>x.id===parentId))throw Error('상위 폴더 없음');const f={id:id(),name:uniqueName(s,'folder',name,parentId),parentId,color:color(c,DEFAULT_FOLDER_COLOR),createdAt:Date.now(),star:false};s.folders.push(f);return f}
 // New decks always start here: 개별 채점(누르면 바로 채점·해설 — user 2026-12-11), no choice shuffling, no random order. Existing decks keep their own settings.
 export const NEW_DECK_STUDY=Object.freeze({random:false,gradingMode:'individual',shuffleChoices:false});
@@ -109,7 +109,7 @@ export function groupDecks(s,parent,ids,name,c=NO_COLOR){
  for(const d of decks)d.folderId=folder.id;
  return folder
 }
-export function sortLibrary(s,parent,mode){if(!['name','latest'].includes(mode))return;for(const [kind,a,field] of [['folder',s.folders,'parentId'],['deck',s.decks,'folderId']]){for(const sh of [false,true]){const items=a.filter(x=>x[field]===parent&&!!x.shared===sh);if(!items.length)continue;items.sort(mode==='name'?(a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true}):(a,b)=>(b.createdAt||0)-(a.createdAt||0));reorder(s,kind,items.map(x=>x.id),parent)}}s.settings.sort='manual'}
+export function sortLibrary(s,parent,mode,side=null){if(!['name','latest'].includes(mode))return;for(const [kind,a,field] of [['folder',s.folders,'parentId'],['deck',s.decks,'folderId']]){for(const sh of side===null?[false,true]:[side]){const items=a.filter(x=>x[field]===parent&&!!x.shared===sh);if(!items.length)continue;items.sort(mode==='name'?(a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true}):(a,b)=>(b.createdAt||0)-(a.createdAt||0));reorder(s,kind,items.map(x=>x.id),parent)}}s.settings.sort='manual'}
 export function deckStarred(s,id){const a=cardsOf(s,id);return a.length>0&&a.every(c=>c.star)}
 export function setFavorite(s,kind,id,value){if(kind==='deck'){const d=s.decks.find(x=>x.id===id);if(!d)return;const a=s.cards.filter(c=>c.deckId===id);const v=value??!deckStarred(s,id);for(const c of a)c.star=v;d.star=false;return}const x=(kind==='folder'?s.folders:s.cards).find(x=>x.id===id);if(x)x.star=value??!x.star}
 // One-time (2026-12-11, user: '개별 채점이 기본으로 선택돼있어야'): every existing deck switches to 개별 once; a deck set to 일괄 afterwards keeps it.
@@ -160,8 +160,8 @@ export function purge(s,ids){const set=new Set(ids);s.trash=s.trash.filter(e=>!s
 export function duplicate(s,kind,itemId){
  const item=(kind==='folder'?s.folders:kind==='deck'?s.decks:s.cards).find(x=>x.id===itemId);if(!item)throw Error('자료 없음');
  const copyCard=(c,deckId)=>{let n={...clone(c),id:id(),deckId,star:false};s.cards.push(n);return n};
- const copyDeck=(d,folderId,root)=>{let n={...clone(d),id:id(),folderId,name:uniqueName(s,'deck',d.name+(root?' - 사본':''),folderId),createdAt:Date.now(),star:false};s.decks.push(n);for(const c of s.cards.filter(c=>c.deckId===d.id))copyCard(c,n.id);return n};
- const copyFolder=(f,parentId,root)=>{let n={...clone(f),id:id(),parentId,name:uniqueName(s,'folder',f.name+(root?' - 사본':''),parentId),createdAt:Date.now(),star:false};s.folders.push(n);for(const d of s.decks.filter(x=>x.folderId===f.id))copyDeck(d,n.id,false);for(const child of s.folders.filter(x=>x.parentId===f.id&&x.id!==n.id))copyFolder(child,n.id,false);return n};
+ const copyDeck=(d,folderId,root)=>{let n={...clone(d),id:id(),folderId,name:uniqueName(s,'deck',d.name+(root?' - 사본':''),folderId),createdAt:Date.now(),star:false};delete n.sourceId; /* a copy is not the thing that was published */s.decks.push(n);for(const c of s.cards.filter(c=>c.deckId===d.id))copyCard(c,n.id);return n};
+ const copyFolder=(f,parentId,root)=>{let n={...clone(f),id:id(),parentId,name:uniqueName(s,'folder',f.name+(root?' - 사본':''),parentId),createdAt:Date.now(),star:false};delete n.sourceId;s.folders.push(n);for(const d of s.decks.filter(x=>x.folderId===f.id))copyDeck(d,n.id,false);for(const child of s.folders.filter(x=>x.parentId===f.id&&x.id!==n.id))copyFolder(child,n.id,false);return n};
  return kind==='folder'?copyFolder(item,item.parentId,true):kind==='deck'?copyDeck(item,item.folderId,true):copyCard(item,item.deckId)
 }
 // Every deck inside a folder (sub-folders too): study records cleared, cards kept. Returns the backup for undo.
@@ -575,6 +575,14 @@ export function sharedChanged(before,after){
  const sf=new Set(after.folders.filter(f=>f.shared).map(f=>f.id));
  return after.folders.some(f=>!f.shared&&sf.has(f.parentId))||after.decks.some(d=>!d.shared&&sf.has(d.folderId))
 }
+// The admin works in the 공유 드라이브 as in their own (2026-12-28 사용자 '공유 드라이브 나는 즉석해서 수정할 수 있게'): what is made or put inside a shared folder is shared with it.
+// had: the ids that were there before; top: new things at the top level belong to the drive too (made on its page)
+export function adoptShared(s,had,top=false){const fs=new Map(s.folders.map(f=>[f.id,f]));let more=true;while(more){more=false;for(const f of s.folders)if(!f.shared&&(f.parentId!=null&&fs.get(f.parentId)?.shared||top&&f.parentId==null&&!had.has(f.id))){f.shared=true;more=true}}
+ for(const d of s.decks)if(!d.shared&&(d.folderId!=null&&fs.get(d.folderId)?.shared||top&&d.folderId==null&&!had.has(d.id)))d.shared=true;
+ for(const [a,k] of [[s.folders,'parentId'],[s.decks,'folderId']])for(const x of a)if(x.shared&&x[k]!=null&&!fs.get(x[k])?.shared)throw Error('공유 드라이브의 자료는 내 폴더로 옮길 수 없어요. 복사해서 넣어 주세요.')}
+// the order things stand in: the drive is written again when only that changed
+export function sharedReordered(a,b){const da=sharedDeckIds(a),db=sharedDeckIds(b),pick=(s,k,ok)=>{const o=[];for(const x of s[k])if(ok(x))o.push(x.id);return o},same=(x,y)=>x.length===y.length&&x.every((v,i)=>v===y[i]);
+ return !same(pick(a,'folders',f=>f.shared),pick(b,'folders',f=>f.shared))||!same([...da],[...db])||a.cards!==b.cards&&!same(pick(a,'cards',c=>da.has(c.deckId)),pick(b,'cards',c=>db.has(c.deckId)))}
 export const SHARED_LOCKED='공유 드라이브 자료는 관리자만 수정할 수 있어요. 내 드라이브로 복사해서 사용하세요.';
 /** Replace the mirror with the server's shared state, keeping personal stars and study settings. */
 export function applySharedMirror(s,shared){
