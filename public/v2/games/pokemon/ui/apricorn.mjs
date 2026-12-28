@@ -9,7 +9,7 @@ import { playerArt } from '../engine/region.mjs';
 import { isRoadStage, getStage } from '../engine/story.mjs';
 import { ensureApricornStyle, treeArt } from './apricorn_style.mjs';
 import { el, facilityPartyPicker, facilityShell, formatMoney, getItem, itemImg, monName } from './menus.mjs';
-import { getPlayerGender, getPlayerName, qtyPicker } from './menu_kit.mjs';
+import { getPlayerGender, getPlayerName, qtyPicker, tapOnce } from './menu_kit.mjs';
 import { ptCoin } from './pt_fac.mjs';
 import { ptButton } from './pt_kit.mjs';
 
@@ -160,7 +160,7 @@ export function createApricornFeature(ctx) {
     };
     function order() {
       const ball = getItem(db, apricornOf(color).ball);
-      const btn = ptButton('', { tone: 'main', dataset: { pkCraft: 'ok' }, onClick: () => make(picker.qty()) });
+      const btn = ptButton('', { tone: 'main', dataset: { pkCraft: 'ok' }, onClick: tapOnce(() => make(picker.qty())) });
       const picker = qtyPicker({
         label: `${nameKo(color)} 개수`,
         allLabel: '전부',
@@ -261,7 +261,7 @@ export function createApricornFeature(ctx) {
         const poor = !ctx.devOn() && (rs.money || 0) < d.price;
         return el('div', { className: 'pk-apr-row' }, [
           el('div', {}, [el('strong', { text: `${d.makerKo}의 ${d.nameKo}` }), el('small', { text: effectKo(d.effect) })]),
-          ptButton(poor ? '돈이 모자라요' : formatMoney(d.price), { tone: 'main', disabled: poor, dataset: { pkDrink: d.id }, onClick: () => choose(d) }),
+          ptButton(poor ? '돈이 모자라요' : formatMoney(d.price), { tone: 'main', disabled: poor, dataset: { pkDrink: d.id }, onClick: tapOnce(() => choose(d)) }),
         ]);
       })),
       hasBox(rs) ? el('div', { className: 'pk-apr-acts' }, [ptButton('규셰이커를 연다', { dataset: { pkApricornOpen: 'juice' }, onClick: openJuice })]) : null,
@@ -269,7 +269,7 @@ export function createApricornFeature(ctx) {
     function choose(d) {
       shell.say(`${withJosa(d.nameKo, '을', '를')} 누구에게 먹일까?`);
       shell.show(
-        drinkers(rs, (mon) => {
+        drinkers(rs, tapOnce((mon) => {
           const res = buyDrink(rs, mon, d.id);
           if (res.ok) {
             ctx.persist();
@@ -277,7 +277,7 @@ export function createApricornFeature(ctx) {
           }
           shelf();
           shell.say(res.ok ? drankKo(mon, res) : res.reason);
-        }),
+        })),
         el('div', { className: 'pk-apr-acts' }, [ptButton('다른 드링크를 고른다', { tone: 'quiet', onClick: () => { shelf(); shell.say('자자 옆의 선반에서 선택하렴!'); } })]),
       );
     }

@@ -43,6 +43,7 @@ import {
   scrollChildIntoView,
   deptStoreKo,
   facilityTownKo,
+  tapOnce,
 } from './menu_kit.mjs';
 import { deptFloors, HERB_STOCK, TM_FLOOR, deptStock, flowerStock } from '../engine/item_sources.mjs';
 import { buildTmPocket } from './pt_bag.mjs';
@@ -455,11 +456,11 @@ export function renderDaycareModal(db, regionState, { devMode = false, mode = 'b
           tone: picking === slotIdx ? '' : 'main',
           disabled: devMode,
           dataset: { pkDc: 'deposit' },
-          onClick: () => {
+          onClick: tapOnce(() => {
             picking = picking === slotIdx ? -1 : slotIdx;
             shell.say(picking >= 0 ? '어느 포켓몬을 맡기겠느냐?' : HELLO);
             paint();
-          },
+          }),
         }),
       ]);
     }
@@ -472,14 +473,14 @@ export function renderDaycareModal(db, regionState, { devMode = false, mode = 'b
       ptButton('찾는다', {
         disabled: devMode || getMoney(rs) < fee,
         dataset: { pkDc: 'withdraw' },
-        onClick: () => {
+        onClick: tapOnce(() => {
           const res = withdrawFromDaycare(db, rs, slotIdx, { devMode, ...house });
           if (!res.ok) changed(res.reason, true);
           else {
             shell.say('건강하게 잘 자랐지? 언제든 또 맡기러 오너라!');
             changed(res.msg);
           }
-        },
+        }),
       }),
     ]);
   }
@@ -771,7 +772,7 @@ export function renderFossilModal(db, regionState, { onChange, onClose, cost = 0
           tone: 'main',
           disabled: !have,
           dataset: { pkFossilRestore: slug },
-          onClick: async () => {
+          onClick: tapOnce(async () => {
             const res = await pay({ cost, reasonKo: '포켓몬 화석 복원', whatKo: '화석을 되살리려면', run: (r) => restoreFossil(db, r, slug) });
             if (!res) return;
             if (!res.ok) {
@@ -783,7 +784,7 @@ export function renderFossilModal(db, regionState, { onChange, onClose, cost = 0
             onChange?.();
             paint();
             scrollChildIntoView(shell.content.closest('.pk-modal-body'), shell.content.firstElementChild); // the revived one is above the list
-          },
+          }),
         }),
       ]);
     });
@@ -818,7 +819,7 @@ export function renderGiftModal(db, regionState, offer, { onChange, onClose } = 
     shell.content.replaceChildren(...open.flatMap((g) => [show(g), ptButton(`${withJosa(nameOf(g), '을', '를')} 고른다`, {
       cls: 'pk-fx-wide',
       dataset: { pkGiftPick: g.id },
-      onClick: () => { shell.say(g.offerKo); offerOne(g); },
+      onClick: tapOnce(() => { shell.say(g.offerKo); offerOne(g); }),
     })]));
   };
   const offerOne = (g) => shell.content.replaceChildren(...[
@@ -827,7 +828,7 @@ export function renderGiftModal(db, regionState, offer, { onChange, onClose } = 
       tone: 'main',
       cls: 'pk-fx-wide',
       dataset: { pkGift: g.id },
-      onClick: () => {
+      onClick: tapOnce(() => {
         const res = claimGift(db, rs, g);
         if (!res.ok) {
           shell.notice(res.reason, true);
@@ -836,7 +837,7 @@ export function renderGiftModal(db, regionState, offer, { onChange, onClose } = 
         shell.say(g.thanksKo);
         shell.content.replaceChildren(show(g, res.mon), ptMessage(res.msg));
         onChange?.();
-      },
+      }),
     }),
     open.length > 1 ? ptButton('다시 고른다', { tone: 'quiet', cls: 'pk-fx-wide', dataset: { pkGiftBack: '1' }, onClick: choose }) : null,
   ].filter(Boolean));

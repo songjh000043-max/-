@@ -1,5 +1,5 @@
 /** The Pokéathlon Dome: the desk, the course told in words, the exchange, the drinks, the museum and the data cards (engine/pokeathlon.mjs). */
-import { isOpen } from './menu_kit.mjs';
+import { isOpen, tapOnce } from './menu_kit.mjs';
 import * as A from '../engine/pokeathlon.mjs';
 import { effectKo, giveBlender } from '../engine/apricorn.mjs';
 import { withJosa } from '../engine/josa.mjs';
@@ -397,14 +397,14 @@ export function createPokeathlonFeature(ctx) {
         : '규드링크는 포켓몬의 퍼포먼스를 높이는 음료! 새로 마시면 전에 마신 효과는 사라져요.', coins: [purse] }).node,
       el('div', { className: 'pk-ath-cards' }, data.juices.map((j) => win('pk-ath-card', [
         el('span', {}, [el('strong', { text: `${j.makerKo}의 ${j.nameKo}` }), el('p', { text: effectKo(j.stars) })]),
-        ptButton(`${j.price}원`, { 'aria-pressed': String(ui.drink === j.id), disabled: !(rs.money >= j.price), dataset: { pkJuice: j.id }, 'aria-label': `${j.nameKo} ${j.price}원`, onClick: () => set({ drink: ui.drink === j.id ? null : j.id }) }),
+        ptButton(`${j.price}원`, { 'aria-pressed': String(ui.drink === j.id), disabled: !(rs.money >= j.price), dataset: { pkJuice: j.id }, 'aria-label': `${j.nameKo} ${j.price}원`, onClick: tapOnce(() => set({ drink: ui.drink === j.id ? null : j.id })) }),
       ]))),
       drink ? facPartyPicker(db, rs, {
         check: (mon) => ({ ok: !mon.isEgg, label: mon.isEgg ? '알' : effectKo(mon.aprijuice) || '먹인다' }),
-        onPick: (i) => {
+        onPick: tapOnce((i) => {
           const mon = rs.party[i];
           if (act(A.buyJuice(data, rs, drink.id, mon), `${withJosa(monName(db, mon), '이', '가')} ${withJosa(drink.nameKo, '을', '를')} 마셨어요!`)) set({ drink: null });
-        },
+        }),
       }) : el('div', { className: 'pk-fx-acts' }, [ptButton('규셰이커를 연다', { dataset: { pkAthlonShaker: '1' }, onClick: () => ctx.openFacility('aprijuice') })]),
     ];
   }
@@ -432,7 +432,7 @@ export function createPokeathlonFeature(ctx) {
     return [
       coinRow('데이터카드'),
       stock.length ? el('div', { className: 'pk-ath-cards' }, stock.map((c) => win('pk-ath-card', [el('span', { className: 'pk-ath-cardname' }, [cardPic(), no(c)]), ptButton(apKo(c.ap), {
-        disabled: a.ap < c.ap, dataset: { pkCardBuy: c.no }, 'aria-label': `${no(c)} ${apKo(c.ap)}`, onClick: () => { if (act(A.buyCard(data, rs, c.no), '데이터카드를 받았어요!')) paint(); },
+        disabled: a.ap < c.ap, dataset: { pkCardBuy: c.no }, 'aria-label': `${no(c)} ${apKo(c.ap)}`, onClick: tapOnce(() => { if (act(A.buyCard(data, rs, c.no), '데이터카드를 받았어요!')) paint(); }),
       })]))) : note('데이터카드를 모두 모았어요!'),
       a.cards.length ? el('div', { className: 'pk-ath-cards' }, a.cards.map((n) => data.cards.find((c) => c.no === n)).filter(Boolean).map((c) => win('pk-ath-card', [el('span', { className: 'pk-ath-cardname' }, [cardPic(), no(c)]), el('strong', { text: A.cardValue(rs, c) })], { dataset: { pkCard: c.no } })))
         : note('카드를 사면 여기에서 그 기록을 볼 수 있어요.'),

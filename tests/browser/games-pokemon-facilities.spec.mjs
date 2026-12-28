@@ -676,6 +676,32 @@ test('화면: 시설 창은 한 가지 모양 — 네모 탭, 가방 줄을 고�
   expect(errors).toEqual([]);
 });
 
+test('화면: 사기·팔기는 같은 자리를 연속으로 두 번 눌러도 한 번, 잠깐 뒤 다시 누르면 또 한 번', async ({ page }) => {
+  const { errors, visit, region } = await boot(page);
+  await visit('ch02_jubilife', { bag: { potion: 5 } });
+  await page.locator('[data-pk-facility="center"]').click();
+  const box = page.locator('[data-pk-modal="center"]');
+  const count = async () => (await region()).bag.potion;
+  const { money } = await region();
+  await box.locator('[data-pk-shop-item="potion"]:visible').click();
+  const buy = box.locator('[data-pk-shop-buy="potion"]:visible');
+  await buy.dblclick();
+  await expect.poll(count).toBe(6);
+  await page.waitForTimeout(450);
+  await buy.click();
+  await expect.poll(count).toBe(7);
+  const paid = money - (await region()).money;
+  expect(paid).toBe(2 * db.items.potion.buyPrice);
+  await box.locator('[data-pk-tab="sell"]').click();
+  await box.locator('[data-pk-shop-item="potion"]:visible').click();
+  const sell = box.locator('[data-pk-shop-sell]:visible');
+  await sell.dblclick();
+  await expect.poll(count).toBe(6);
+  await page.waitForTimeout(450);
+  expect(await count()).toBe(6);
+  expect(errors).toEqual([]);
+});
+
 test('화면: 폰의 시설 창 — 사람이 잘리지 않고, 줄을 바꿔도 사는 단추가 제자리, 알림은 제목 칸을 통째로 덮는다', async ({ page }) => {
   const { errors, visit } = await boot(page);
   const town = db.world.towns.find((t) => t.facilities.includes('dept_store'));

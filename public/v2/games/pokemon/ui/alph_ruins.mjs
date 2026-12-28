@@ -13,7 +13,7 @@ import { wildIntroKo } from '../engine/wild.mjs';
 import { ALPH_CSS } from './alph_ruins_style.mjs';
 import { assetUrl } from './assets.mjs';
 import { el, getItem, getSpecies, itemImg, makeImg, monName, monSprite } from './menus.mjs';
-import { attachDrag } from './menu_kit.mjs';
+import { attachDrag, tapOnce } from './menu_kit.mjs';
 import { facAsk, facGot, facModal } from './pt_fac.mjs';
 import { ptButton, ptSay } from './pt_kit.mjs';
 import { facilityData } from './town_services.mjs';
@@ -319,7 +319,7 @@ export function createAlphRuinsFeature(ctx) {
         fossils.length ? el('div', { className: 'pk-alph-list' }, fossils.map((slug) => el('div', { dataset: { pkFossil: slug } }, [
           itemImg(getItem(db, slug), 30),
           el('span', { text: `${itemNameKo(db, slug)} ×${rs.bag[slug]} · ${getSpecies(db, FOSSIL_SPECIES[slug]).nameKo}${costTag(ctx.priceOf('field'))}` }),
-          ptButton('되살린다', { tone: 'main', dataset: { pkFossilRestore: slug }, onClick: () => revive(slug) }),
+          ptButton('되살린다', { tone: 'main', dataset: { pkFossilRestore: slug }, onClick: tapOnce(() => revive(slug)) }),
         ]))) : null,
       ],
     });

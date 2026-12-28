@@ -16,7 +16,7 @@ import { facilityMeta } from './battle_controls.mjs';
 import {
   el, facilityPartyPicker, facilityShell, formatMoney, getItem, getSpecies, itemImg, makeImg, monName, monSprite, renderMoveLearnModal,
 } from './menus.mjs';
-import { getMoney, getPlayerGender, getPlayerName, isEggMon, isOpen } from './menu_kit.mjs';
+import { getMoney, getPlayerGender, getPlayerName, isEggMon, isOpen, tapOnce } from './menu_kit.mjs';
 import { facGot, ptCoin, ptTabs, shopItemRow, shopMachineRow, shopPane, storeSearch } from './pt_fac.mjs';
 import { ptButton, ptCategory, ptMenu, ptType } from './pt_kit.mjs';
 import { discIcon } from './pt_bag.mjs';
@@ -599,7 +599,7 @@ export function createTownServicesFeature(ctx) {
         ptMenu('대답', [
           ['예', {
             dataset: { pkForget: 'yes' },
-            onClick: async () => {
+            onClick: tapOnce(async () => {
               const res = forgetMove(rs, idx, slug);
               if (!res.ok) {
                 shell.notice(res.reason, true);
@@ -610,7 +610,7 @@ export function createTownServicesFeature(ctx) {
               if (!isOpen(shell.backdrop)) return;
               shell.say(fill(house.say.done, { move }));
               party();
-            },
+            }),
           }],
           ['아니오', { dataset: { pkForget: 'no' }, onClick: () => { shell.say(house.say.no); party(); } }],
         ]),

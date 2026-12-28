@@ -1,5 +1,5 @@
 /** Battle Zone roads: the Meister's house (Route 226), the ultimate-move house (Route 228), the white stone (Route 224) and the sandstorm on the stage (facility contract: `features` in main.mjs). */
-import { isOpen } from './menu_kit.mjs';
+import { isOpen, tapOnce } from './menu_kit.mjs';
 import {
   checkMeisterTrade, checkUltimate, claimMeisterGift, MEISTER_TRADE, nextDexTargets, teachUltimate, tradeWithMeister,
 } from '../engine/battlezone.mjs';
@@ -119,7 +119,7 @@ export function createBattlezoneFeature(ctx) {
           el('span', { className: 'pk-fx-note', text: '교환은 한 번뿐이고, 보낸 포켓몬은 돌아오지 않아요.' }),
           el('div', { className: 'pk-bz-actions' }, [
             ptButton('그만두다', { tone: 'quiet', dataset: { pkBz: 'cancel' }, onClick: () => { pick = -1; paint(); } }),
-            ptButton('교환한다', { tone: 'main', dataset: { pkBz: 'trade' }, onClick: doTrade }),
+            ptButton('교환한다', { tone: 'main', dataset: { pkBz: 'trade' }, onClick: tapOnce(doTrade) }),
           ]),
         );
       } else {
@@ -127,7 +127,7 @@ export function createBattlezoneFeature(ctx) {
           el('span', { className: 'pk-fx-note', text: `${wants} 중 한 마리를 특별한 잉어킹과 한 번만 바꿔 줘요.` }),
           facilityPartyPicker(db, rs, {
             check: (m, idx) => checkMeisterTrade(rs, idx),
-            onPick: (idx) => { pick = idx; paint(); },
+            onPick: tapOnce((idx) => { pick = idx; paint(); }),
           }),
         );
       }
