@@ -219,14 +219,14 @@ export function isRoadStage(stage) {
 
 /**
  * Wild steps (wins, catches or escapes) needed between road trainer `k - 1` and trainer `k`.
- * The stage's `targetWins` is spread over its trainers, so the total wild count of a road is unchanged.
+ * The stage's `targetWins` is spread over its trainers, but never thinner than one each: a road full of trainers has wild Pokémon, too.
  */
 export function wildStepsBeforeTrainer(stage, k) {
   const target = Math.max(0, Math.floor(stage?.encounters?.targetWins || 0));
   const total = (stage?.trainers || []).length;
   if (total === 0) return target;
   const upTo = (n) => Math.ceil((target * Math.min(n, total)) / total);
-  return Math.max(0, upTo(k + 1) - upTo(k));
+  return target > 0 && k < total ? Math.max(1, upTo(k + 1) - upTo(k)) : 0;
 }
 
 /**

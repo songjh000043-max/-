@@ -5,10 +5,8 @@
 
 /** Somebody met by choice steps up instead of a wild Pokémon this often. */
 const EXTRA_CHANCE = 0.3;
-/** Long roads: whoever still has to be beaten comes twice as often as a wild Pokémon. */
-const MUST_CHANCE = 2 / 3;
-/** A trainer who won before does not stop the player at every step: the road goes on being a road. */
-const AGAIN_CHANCE = 0.5;
+/** A trainer who won before, or stands beside the story, does not stop the player at every step: half of those met are wild Pokémon. */
+const TRAINER_CHANCE = 0.5;
 
 /**
  * `phase` of the stage summary; `beside`: the trainer whose turn it is is one of `extraTrainers`, who have no `wildNeed` of their own.
@@ -17,7 +15,7 @@ const AGAIN_CHANCE = 0.5;
  */
 export function nextMeeting({ phase, faced = false, beside = false, extras = [], hasWild = true, wildOff = false, rng = Math.random }) {
   const wild = hasWild && !wildOff;
-  if (phase === 'trainer') return { kind: !wild || (!faced && !beside) || rng() < (beside ? MUST_CHANCE : AGAIN_CHANCE) ? 'story' : 'wild' };
+  if (phase === 'trainer') return { kind: !wild || (!faced && !beside) || rng() < TRAINER_CHANCE ? 'story' : 'wild' };
   // The spray skips the wild Pokémon in front of the next trainer.
   if (phase === 'wild') return { kind: wild ? 'wild' : 'story' };
   if (extras.length && (!wild || rng() < EXTRA_CHANCE)) return { kind: 'extra', extra: extras[0] };

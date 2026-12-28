@@ -237,7 +237,7 @@ test('도로: 단추·다음 목표·가이드가 같은 사람 수를 말하고
   expect(gate(db, rs, 'ch08_celestic_town')).toMatchObject({ unlocked: true, isStoryNext: true });
 });
 
-test('모험하기: 꼭 이겨야 하는 사람이 야생보다 두 배쯤 자주 나오고, 스프레이를 켜면 트레이너만 이어진다', () => {
+test('모험하기: 이겨야 하는 사람과 야생이 반반쯤 나오고, 어느 길이든 트레이너 한 명에 야생이 평균 한 번은 있으며, 스프레이를 켜면 트레이너만 이어진다', () => {
   const roll = (opts) => {
     let seed = 7;
     const rng = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -246,8 +246,14 @@ test('모험하기: 꼭 이겨야 하는 사람이 야생보다 두 배쯤 자�
     return n;
   };
   const beside = roll({ phase: 'trainer', beside: true });
-  expect(beside.story / beside.wild).toBeGreaterThan(1.8);
-  expect(beside.story / beside.wild).toBeLessThan(2.2);
+  expect(beside.story / beside.wild).toBeGreaterThan(0.85);
+  expect(beside.story / beside.wild).toBeLessThan(1.15);
+  for (const db of all) {
+    for (const stage of db.story.stages.filter((s) => story.isRoadStage(s) && s.encounters.targetWins > 0 && s.trainers?.length)) {
+      const rolls = stage.trainers.flatMap((_, k) => Array.from({ length: 400 }, (_, i) => story.rollWildNeed(stage, k, () => (i + 0.5) / 400)));
+      expect(rolls.reduce((a, b) => a + b) / rolls.length, stage.id).toBeGreaterThanOrEqual(0.99);
+    }
+  }
   expect(roll({ phase: 'trainer', beside: true, wildOff: true })).toMatchObject({ wild: 0, story: 3000 });
   // The story's own keep their rule: the first time for sure, then every other time.
   expect(roll({ phase: 'trainer' })).toMatchObject({ story: 3000 });
