@@ -1793,3 +1793,36 @@ test('사파리 검사: no fixed waiting, one Playwright version, and no way to 
  assert.doesNotMatch(at('.github/workflows/webkit.yml'),/macos-/);const mac=at('.github/workflows/webkit-macos.yml');assert.match(mac,/cancel-in-progress:\s*true/);assert.match(mac,/MAC_WORKFLOW/);assert.match(mac,/--project=deep/);
  assert.ok(mac.includes('group: webkit-macos-${{ github.ref }}\n'));const notify=mac.split('\n  notify:\n')[1];assert.match(notify,/needs: \[plan, deep\]/);assert.match(notify,/if: always\(\) && github\.ref == 'refs\/heads\/main'/);assert.match(notify,/issues: write/);assert.match(notify,/needs\.plan\.result/);assert.match(notify,/needs\.deep\.result/);assert.doesNotMatch(mac.split('\n  notify:\n')[0],/gh issue/);
  assert.equal(why('public/v2/games/pokemon/style.css','+font-size\n+transition\n'),'');assert.equal(why('public/v2/games/pokemon/engine/state.mjs','+localStorage\n'),'')});
+
+// ── 공유 드라이브에 올린 덱과 내 원본 (pair.mjs, 2026-12-28) ─────────────────────────────────────────
+const P_=await import('../public/v2/pair.mjs'),pcard=(id,deckId,front=id,o={})=>({id,deckId,type:'basic',front,back:'b',options:[],correctIndices:[],accepted:[],frontMedia:[],backMedia:[],star:false,...o});
+// the admin's library: two decks in a folder, put up, and the mirror of the drive beside them
+const pairLib=()=>{const s=M.empty(),f=M.createFolder(s,'해부'),a=M.createDeck(s,'팔',f.id),b=M.createDeck(s,'다리',f.id);for(const i of [1,2,3,4])s.cards.push(pcard('a'+i,a.id));s.cards.push(pcard('b1',b.id));const sh=M.empty();M.publishToShared(sh,s,[{kind:'folder',id:f.id}]);M.applySharedMirror(s,sh);
+ const up=x=>s.decks.find(d=>d.sourceId===x.id);return{s,f,a,b,A:up(a).id,B:up(b).id,F:s.folders.find(x=>x.sourceId===f.id).id}};
+const fronts=(s,did)=>s.cards.filter(c=>c.deckId===did).map(c=>c.front),both=(s,x,y)=>assert.deepEqual(fronts(s,x),fronts(s,y));
+const edit=(s,fn)=>{const n=structuredClone(s);fn(n);return n},go=(s,n,o)=>{const list=P_.changes(s,n,o),out=P_.apply(structuredClone(n),P_.changes(s,n,o));M.validate(out);assert.deepEqual(P_.changes(s,out,o),[],'nothing is left to ask about');return{list,out}};
+test('원본과 공유본: new, changed, deleted and moved cards, order, name, description and colour of my deck go to the shared one; ids there stay',()=>{
+ const {s,a,b,f,A,B,F}=pairLib(),ids=s.cards.filter(c=>c.deckId===A).map(c=>c.id);assert.deepEqual(P_.changes(s,structuredClone(s)),[]);
+ let r=go(s,edit(s,n=>{const d=n.decks.find(x=>x.id===a.id);d.name='팔 근육';d.description='설명';d.color='#57c84d';d.star=true;n.cards.find(c=>c.id==='a2').front='고침';n.cards.splice(1,0,pcard('n1',a.id,'새 카드'));n.cards.find(c=>c.id==='a1').star=true}));
+ assert.equal(r.list.length,1);assert.equal(r.list[0].up,true);const w=P_.words(r.list);assert.equal(w.what,'카드 1장 추가 · 카드 1장 수정 · 이름 · 설명 · 색');assert.deepEqual(w.names,['팔 근육']);
+ both(r.out,a.id,A);const D=r.out.decks.find(d=>d.id===A);assert.equal(D.name,'팔 근육');assert.equal(D.description,'설명');assert.equal(D.color,'#57c84d');assert.ok(!D.star);assert.deepEqual(r.out.cards.filter(c=>c.deckId===A&&ids.includes(c.id)).map(c=>c.id),ids);
+ const s2=r.out,put=s2.cards.find(c=>c.deckId===A&&c.front==='새 카드');assert.equal(put.sourceId,'n1');
+ // order, then a deletion, then the deletion taken back: the shared card is the same one again
+ r=go(s2,edit(s2,n=>{const list=n.cards.filter(c=>c.deckId===a.id).reverse();n.cards=[...n.cards.filter(c=>c.deckId!==a.id),...list]}));assert.equal(P_.words(r.list).what,'카드 순서');both(r.out,a.id,A);
+ r=go(s2,edit(s2,n=>M.trashItems(n,[{kind:'card',id:'n1'}])));assert.equal(P_.words(r.list).gone,1);both(r.out,a.id,A);
+ const s3=r.out;r=go(s3,edit(s3,n=>M.restore(n,n.trash.find(e=>e.cards[0].item.id==='n1').id)));both(r.out,a.id,A);assert.ok(r.out.cards.some(c=>c.id===put.id));
+ // moved into another deck that is up there as well: the shared one moves, keeping its id
+ r=go(s,edit(s,n=>{n.cards.find(c=>c.id==='a3').deckId=b.id}));both(r.out,a.id,A);both(r.out,b.id,B);assert.equal(r.out.cards.find(c=>c.sourceId==='a3').id,ids[2]);assert.equal(r.out.trash.length,0);
+ r=go(s,edit(s,n=>{n.folders.find(x=>x.id===f.id).name='해부학'}));assert.equal(r.out.folders.find(x=>x.id===F).name,'해부학');assert.equal(P_.words(r.list).kind,'폴더');
+});
+test('원본과 공유본: the shared deck edited in place goes to mine; what differed before stays; nothing is asked for stars, a locked deck, or a deck taken away',()=>{
+ let {s,a,A}=pairLib();s.cards.find(c=>c.id==='a4').front='내 것만 다른 글';s.cards.push(pcard('own',a.id,'내 것에만 있음'));const at=i=>s.cards.filter(c=>c.deckId===A)[i].id;
+ let r=go(s,edit(s,n=>{n.cards.find(c=>c.id===at(0)).back='공유에서 고침';n.cards.push(pcard('x1',A,'공유에 추가'));n.decks.find(d=>d.id===A).name='공유 이름'}));assert.equal(r.list[0].up,false);assert.equal(P_.words(r.list).title,'내 드라이브에도 반영할까요?');
+ const mine=r.out.cards.filter(c=>c.deckId===a.id);assert.equal(mine[0].back,'공유에서 고침');assert.equal(mine[3].front,'내 것만 다른 글');assert.ok(mine.some(c=>c.front==='내 것에만 있음'));const got=mine.find(c=>c.front==='공유에 추가');assert.ok(got&&got.id!=='x1'&&!got.sourceId);assert.equal(r.out.cards.find(c=>c.id==='x1').sourceId,got.id);assert.equal(r.out.decks.find(d=>d.id===a.id).name,'공유 이름');
+ // both sides changed the same way in one save (the window about linked cards did it): nothing to ask
+ assert.deepEqual(P_.changes(s,edit(s,n=>{n.cards.find(c=>c.id==='a1').front=n.cards.find(c=>c.id===at(0)).front='같이'})),[]);
+ assert.deepEqual(P_.changes(s,edit(s,n=>{n.cards[0].star=true;n.decks.find(d=>d.id===a.id).studySettings={random:true};n.ratings.a1='seen'})),[]);
+ assert.deepEqual(P_.changes(s,edit(s,n=>{n.decks.find(d=>d.id===a.id).lock={v:1};n.cards.find(c=>c.id==='a1').front='비밀'})),[]);
+ assert.deepEqual(P_.changes(s,edit(s,n=>M.trashItems(n,[{kind:'deck',id:a.id}]))),[]);
+ assert.deepEqual(P_.changes(s,edit(s,n=>M.trashItems(n,[{kind:'card',id:'a1'}])),{noRemove:new Set([A])}),[]);
+});
