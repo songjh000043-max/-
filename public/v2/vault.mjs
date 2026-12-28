@@ -50,8 +50,13 @@ export function makeVault(){
  const mark=(ref,kid,own)=>{sealedRefs.set(ref,kid);if(own){alias.set(own,ref);ownOf.set(ref,own)}};
  // one job per photo, however many cards use it; a copy that has left this device since is made again
  async function once(id,make){const was=twin.get(id);if(was){const k=await was.catch(()=>null);if(k&&photos.onDisk.has(k))return k}const p=make();twin.set(id,p);try{return await p}catch(e){twin.delete(id);throw e}}
- const sealPhoto=(kid,ref,media)=>once(kid+'|'+ref,async()=>{let d=await rawData(media,ref);if(isSealedData(d)){if(kidOf(d)===kid){mark(ref,kid);return ref}d=await openData(d)}
+ const sealPhoto=(kid,ref,media)=>once(kid+'|'+ref,async()=>{let d=await rawData(media,ref);if(isSealedData(d)){if(kidOf(d)===kid){const h=await hash(d);if(h===ref){mark(ref,kid);return ref}await photos.keep(h,{data:d});mark(h,kid,ref);return h /* its encrypted copy, left under the readable name (keepLink) */}d=await openData(d)}
   const data=await sealData(kid,d),k=await hash(data);await photos.keep(k,{data});mark(k,kid,await hash(d));return k});
+ // A photo that waits on this device alone (over a limit of the photo store, S-032): another device may still change the card it was in before, and then this name is asked for again. The
+ // encrypted copy takes its place under the readable name; an encrypted one stays as it is. → false: nothing to keep, it may go
+ async function keepLink(ref){const v=(await photos.load([ref],{keep:false}).catch(()=>null))?.get(ref);if(!v)return false;if(isSealedData(v.data))return true;const to=alias.get(ref),w=to&&(await photos.load([to],{keep:false}).catch(()=>null))?.get(to);if(!w||!isSealedData(w.data))return false;await photos.drop([ref]);await photos.keep(ref,{data:w.data});return true}
+ // a photo that is on no device but another one, for now: the words are encrypted all the same, and the device that has it puts it right (loose)
+ const lacking=new Set(),nowhere=e=>!e?.code&&/PHOTO_UNKNOWN|MISSING/.test(e?.cause?.message||''),healed=c=>lacking.size&&c?.enc&&cardRefs(c).some(r=>lacking.has(r)&&photos.onDisk.has(r));
  const openPhoto=(ref,media)=>once('open|'+ref,async()=>{const d=await rawData(media,ref);if(!isSealedData(d))return ref;const data=await openData(d),k=await hash(data);await photos.keep(k,{data});return k});
  // a photo of a 묶음 on its way into a locked deck: only its encrypted copy is ever stored → that copy's key
  async function putPhoto(kid,own,data){const sealed=await sealData(kid,data),k=await hash(sealed),fresh=await photos.keep(k,{data:sealed});mark(k,kid,own);twin.set(kid+'|'+own,Promise.resolve(k));return{key:k,fresh}}
@@ -62,7 +67,7 @@ export function makeVault(){
  const contentOf=c=>{const o={};for(const k of Object.keys(c).sort())if(!VISIBLE.has(k)&&k!=='front'&&c[k]!==undefined)o[k]=c[k];o.front=c.front??'';return o}; // front is always there: a card without it is a sealed one
  const outer=c=>{const o={};for(const k of Object.keys(c))if(VISIBLE.has(k)&&c[k]!==undefined)o[k]=c[k];return o};
  const isRaw=c=>typeof c?.enc==='string'&&c.front===undefined,kidIn=e=>e.split('.')[1];
- async function openText(e){const [v,kid,body]=e.split('.');if(v!=='1')throw Error('새 버전에서 잠근 카드예요. 새로고침해 주세요.');const content=JSON.parse(dec8.decode(await decrypt(kid,unb64(body)))),own=content._own||{};delete content._own;for(const [h,ref] of Object.entries(own)){alias.set(h,ref);ownOf.set(ref,h)}plain.set(e,{json:JSON.stringify(content),content})}
+ async function openText(e){const [v,kid,body]=e.split('.');if(v!=='1')throw Error('새 버전에서 잠근 카드예요. 새로고침해 주세요.');const content=JSON.parse(dec8.decode(await decrypt(kid,unb64(body)))),own=content._own||{};delete content._own;for(const [h,ref] of Object.entries(own)){if(h===ref){lacking.add(h);sealedRefs.delete(h);continue}alias.set(h,ref);ownOf.set(ref,h)}plain.set(e,{json:JSON.stringify(content),content})}
  // a deck's 이어서 학습 place carries words of its cards: typed answers (시험 모드, ✎ 입력) and the choices as they were shown. In a locked deck these are kept as w, encrypted like a card
  const written=new Map(), /* kid|json → w, and w → {answer,blanks,choices} */ typed=x=>x&&typeof x==='object'&&!x.w&&(x.answer||arr(x.blanks).some(Boolean)||arr(x.choices).length)?JSON.stringify({answer:x.answer||'',blanks:arr(x.blanks),choices:arr(x.choices)}):'';
  const places=s=>{const ss=s?.settings?.sessions;if(!ss)return[];const kid=new Map(arr(s.decks).map(d=>[d.id,d.lock?.kid]));return Object.entries(ss).filter(([id,x])=>x&&(kid.get(id)||x.w||Object.values(x.attempts||{}).some(a=>a?.w))).map(([id,x])=>[id,x,kid.get(id)])};
@@ -78,7 +83,7 @@ export function makeVault(){
  const waiting=s=>{const out=[],see=c=>{if((isRaw(c)||c?.sealed)&&!plain.has(c.enc)&&keys.has(kidIn(c.enc)))out.push(c.enc)};for(const c of arr(s?.cards))see(c);for(const e of arr(s?.trash))for(const r of arr(e?.cards))see(r?.item);return out};
  async function prepare(s,{first=null}={}){await Promise.all([...new Set(wordsWaiting(s))].map(w=>openWords(w).catch(x=>console.warn('sealed answer',x?.name))));const all=[...new Set(waiting(s))];if(!all.length)return 0;if(first){const a=new Set(arr(s.cards).filter(c=>first.has(c.deckId)).map(c=>c.enc));all.sort((x,y)=>a.has(y)-a.has(x))}
   let bad=0;for(let i=0;i<all.length;i+=250){await Promise.all(all.slice(i,i+250).map(e=>openText(e).catch(x=>{bad++;console.warn('sealed card',x?.message||x?.name)})));if(i+250<all.length)await breathe()}return all.length-bad}
- const openCard=c=>{if(!isRaw(c))return c;for(const r of cardRefs(c))if(!link(r))sealedRefs.set(r,kidIn(c.enc));const p=plain.get(c.enc);return p?{...outer(c),...p.content}:{...c,type:'basic',lockedType:c.type,sealed:true,front:SHOWN,back:''}};
+ const openCard=c=>{if(!isRaw(c))return c;for(const r of cardRefs(c))if(!link(r)&&!lacking.has(r))sealedRefs.set(r,kidIn(c.enc));const p=plain.get(c.enc);return p?{...outer(c),...p.content}:{...c,type:'basic',lockedType:c.type,sealed:true,front:SHOWN,back:''}};
  const each=(s,f)=>({...s,cards:s.cards.map(f),trash:arr(s.trash).map(e=>arr(e?.cards).some(r=>r?.item)?{...e,cards:e.cards.map(r=>r?.item?{...r,item:f(r.item)}:r)}:e)});
  const cardsOf=s=>[...arr(s?.cards),...arr(s?.trash).flatMap(e=>arr(e?.cards).map(r=>r?.item).filter(Boolean))];
  const any=s=>arr(s?.decks).some(lockedDeck)||cardsOf(s).some(c=>c.enc)||arr(s?.trash).some(e=>arr(e?.decks).some(r=>lockedDeck(r?.item)));
@@ -101,13 +106,13 @@ export function makeVault(){
   const old=new Map(),prior=new Map();if(was&&was!==before){const a=cardsOf(before),b=cardsOf(was);if(a.length===b.length)a.forEach((c,i)=>{if(c.enc&&!c.sealed&&!prior.has(c.id))prior.set(c.id,[c,b[i]])})}
   const one=async c=>{const kid=live.has(c.deckId)?live.get(c.deckId):c.enc?kidIn(c.enc):'';
    if(!c.enc&&!kid)return c;
-   if(kid&&c.enc&&!c.sealed&&!isRaw(c)&&kidIn(c.enc)===kid){const p=prior.get(c.id);if(p&&p[0].enc===c.enc&&sameWords(p[0],c))return{...outer(c),originalMedia:p[1].originalMedia}}
-   if(kid&&c.enc&&kidIn(c.enc)===kid){const x=closed(c);if(x)return x}
+   const heal=!c.sealed&&!isRaw(c)&&healed(c);if(!heal&&kid&&c.enc&&!c.sealed&&!isRaw(c)&&kidIn(c.enc)===kid){const p=prior.get(c.id);if(p&&p[0].enc===c.enc&&sameWords(p[0],c))return{...outer(c),originalMedia:p[1].originalMedia}}
+   if(!heal&&kid&&c.enc&&kidIn(c.enc)===kid){const x=closed(c);if(x)return x}
    if(c.sealed||isRaw(c)){if(kid&&c.enc&&kidIn(c.enc)===kid)return closed(c);const p=plain.get(c.enc);if(!p)throw Error(LOCKED);c={...outer(c),...p.content,...(c.lockedType&&{type:c.lockedType})}}
    if(kid&&!keys.has(kid)){if(!old.size&&before)for(const x of cardsOf(before))old.set(x.id,x);const b=old.get(c.id);if(b&&!b.enc&&JSON.stringify(contentOf(b))===JSON.stringify(contentOf(c)))return c;throw Error(LOCKED)} // left readable by an older copy joined in: sealed once the key is here
-   turned=true;const m=new Map();for(const r of new Set(cardRefs(c)))if(!link(r)&&(kid?sealedRefs.get(r)!==kid:sealedRefs.has(r))){const k=kid?await sealPhoto(kid,r,s.media):await openPhoto(r,s.media);if(k!==r){m.set(r,k);s.media[k]={cold:true};gone.add(r)}}
+   turned=true;const m=new Map();for(const r of new Set(cardRefs(c)))if(!link(r)&&(kid?sealedRefs.get(r)!==kid:sealedRefs.has(r))){let k=r;try{k=kid?await sealPhoto(kid,r,s.media):await openPhoto(r,s.media);lacking.delete(r)}catch(e){if(!nowhere(e))throw e;if(kid)lacking.add(r)}if(k!==r){m.set(r,k);s.media[k]={cold:true};gone.add(r)}}
    if(!kid){const o=swap({...c},m);delete o.enc;return o}
-   const content=swap(contentOf(c),m),json=JSON.stringify(content),refs=[...new Set(cardRefs(content).filter(r=>!link(r)))],own={};for(const k of refs)if(ownOf.has(k))own[ownOf.get(k)]=k;
+   const content=swap(contentOf(c),m),json=JSON.stringify(content),refs=[...new Set(cardRefs(content).filter(r=>!link(r)))],own={};for(const k of refs)if(ownOf.has(k))own[ownOf.get(k)]=k;else if(lacking.has(k))own[k]=k;
    const e='1.'+kid+'.'+b64(await encrypt(kid,enc8.encode(JSON.stringify(Object.keys(own).length?{...content,_own:own}:content))));plain.set(e,{json,content});return{...outer(c),enc:e,originalMedia:refs}};
   const list=async a=>{const out=new Array(a.length);for(let i=0;i<a.length;i+=200)await Promise.all(a.slice(i,i+200).map(async(c,j)=>{out[i+j]=await one(c)}));return out};
   const cards=await list(s.cards),trash=[];for(const e of arr(s.trash)){const rows=arr(e?.cards),items=await list(rows.map(r=>r?.item).filter(Boolean));let k=0;trash.push(rows.length?{...e,cards:rows.map(r=>r?.item?{...r,item:items[k++]}:r)}:e)}
@@ -116,12 +121,12 @@ export function makeVault(){
   rawOf.set(r,r);if(!turned&&open(s)===s){rawOf.set(s,r);return{raw:r,open:s,gone:[]}}
   const o=open(r);return{raw:r,open:o,gone:[...gone]}}
  // cards standing in the wrong form (two devices changed the deck at once, vault keys came later): the next save puts them right
- function loose(s){const kid=new Map(arr(s?.decks).map(d=>[d.id,d.lock?.kid||'']));return arr(s?.cards).some(c=>{const k=kid.get(c.deckId);return k?!c.enc&&keys.has(k):!!c.enc&&plain.has(c.enc)})}
+ function loose(s){const kid=new Map(arr(s?.decks).map(d=>[d.id,d.lock?.kid||'']));return arr(s?.cards).some(c=>{const k=kid.get(c.deckId);return k?!c.enc&&keys.has(k)||keys.has(k)&&healed(c):!!c.enc&&plain.has(c.enc)})}
  // cards that a change took out of a locked deck into an ordinary one (moved or copied): they would be stored readable
  function leaving(s,before){const kid=new Map(arr(s.decks).map(d=>[d.id,!!d.lock])),was=new Map(arr(before?.cards).map(c=>[c.id,c.deckId]));return arr(s.cards).filter(c=>c.enc&&kid.get(c.deckId)===false&&was.get(c.id)!==c.deckId)}
  // true: a deck is locked and this device has no key for it
  const shut=d=>!!d?.lock&&!keys.has(d.lock.kid),has=kid=>keys.has(kid);
- return{attach,putPhoto,loose,leaving,create,unlock,rekey,forget,locks,prepare,waiting,open,raw,seal,turnPhotos,openData,shut,has,any,alias,remember,get size(){return keys.size},isOpen:d=>!!d?.lock&&keys.has(d.lock.kid),cached:c=>!!c?.enc&&plain.has(c.enc),
+ return{attach,putPhoto,keepLink,loose,leaving,create,unlock,rekey,forget,locks,prepare,waiting,open,raw,seal,turnPhotos,openData,shut,has,any,alias,remember,get size(){return keys.size},isOpen:d=>!!d?.lock&&keys.has(d.lock.kid),cached:c=>!!c?.enc&&plain.has(c.enc),
   // the last readable check before something leaves for the shared drive or the like
   holds:s=>any(s)}
 }

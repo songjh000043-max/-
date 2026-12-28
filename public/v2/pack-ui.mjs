@@ -1,5 +1,6 @@
 // 사진을 나눠 쓰는 묶음을 넣는 화면 (2026-12-27): what is inside (decks, cards, photos, size) with a few covered photos to look at → 사진 저장 (취소할 수 있음)
 // → a small card file that goes the way every card file goes. Nothing of a stopped or broken 묶음 stays: its photos are given back by the caller (added).
+import {R2_URL} from './r2-config.mjs';
 import * as M from './model.mjs';
 import {MAX_BYTES} from './storage.mjs';
 import {esc,cardPhoto,coversReady} from './library-ui.mjs';
@@ -12,7 +13,7 @@ async function look(pack,o){const {ask,photos,known,into,switchRow}=o;
  const cards=pack.cards.length,fresh=into!=='deck'&&!pack.cards.some(c=>c?.id!=null&&known(String(c.id))),split=fresh?bySource(pack):null,groups=pack.groups.length>1?pack.groups.map(g=>({name:g.name||pack.title,n:g.cards.length})):null,name=pack.groups.length===1&&pack.groups[0].name||pack.title;
  const byUnit=split&&cards/split.length>=4,shown=samples(pack),warn=[];let room=null;try{room=await navigator.storage?.estimate?.()}catch{}const need=pack.size*TEXT,free=room?.quota?room.quota-room.usage:Infinity,cloud=photos.stored;
  if(need>free*.95)warn.push('이 기기의 빈 공간이 모자랄 수 있어요 (필요 '+mb(need)+' · 남은 공간 약 '+mb(Math.max(0,free))+').');
- if(cloud&&cloud+need>MAX_BYTES*.97)warn.push('클라우드 저장 한도를 넘을 수 있어요 (지금 '+mb(cloud)+' + 이 묶음 약 '+mb(need)+' / '+mb(MAX_BYTES)+'). 넘으면 이 기기에만 저장돼요.');
+ if(!R2_URL&&cloud&&cloud+need>MAX_BYTES*.97)warn.push('클라우드 저장 한도를 넘을 수 있어요 (지금 '+mb(cloud)+' + 이 묶음 약 '+mb(need)+' / '+mb(MAX_BYTES)+'). 넘으면 이 기기에만 저장돼요.');
  const list=g=>'<ul class="pack-decks">'+g.slice(0,300).map(x=>'<li><span>'+esc(x.name)+'</span><b>'+say(x.n??x.at.length)+'장</b></li>').join('')+'</ul>';
  const many=on=>on?split:groups,read=()=>({name:document.querySelector('#packName')?.value.trim()||'',split:document.querySelector('#packSplit')?.checked?split:null,lock:!!document.querySelector('#packLock')?.checked});
  return ask('묶음 가져오기','<div class="pack-look"><p class="pack-sum"><b>카드 '+say(cards)+'장 · 사진 '+say(pack.used.length)+'장</b><span class="muted"> · '+mb(pack.size)+'</span></p>'+warn.map(t=>'<p class="pack-warn">'+esc(t)+'</p>').join('')+

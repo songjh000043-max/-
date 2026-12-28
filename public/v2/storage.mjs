@@ -1,5 +1,6 @@
 
 import {hash,validate,isLink,cardRefs} from './model.mjs';
+import {packUp,r2Ref} from './r2.mjs';
 // Limits (2026-12-19 user '조각 한도래 — 비슷한 한도 다 찾아서 해결'): a Firestore document holds 1MiB, so a piece is at most 300KB of text and
 // a big file (video, sound, large photo: over 1MB) is cut in 900KB pieces instead — 3x fewer pieces, and existing photos keep their pieces.
 // The list of pieces (manifest) is ~190 bytes a piece; one document holds ~4700 — a longer list is stored in pieces itself (packManifest).
@@ -38,6 +39,12 @@ const heldPart=r=>{const p={hash:r.hash,size:r.size};Object.defineProperty(p,'pa
 // locked or thrown away later takes its documents with it. Reading came a release before writing, so that pages left open can read them.
 export const PACKS=true;
 const PACK_ONE=250000,PACK_ALL=650000,isPack=a=>Array.isArray(a)&&a.length===1&&a[0]?.pack===1,packable=v=>isPlain(v)&&v.data.length<=PACK_ONE&&/^[\x20\x21\x23-\x5b\x5d-\x7e]*$/.test(v.data); // nothing JSON would write in another way: a line break in a photo's text once made its whole document unreadable (found in review)
+// 사진 분리 저장 (2026-12-28, r2.mjs): a file kept in Cloudflare R2 stands in the list as one entry [{key:'r2_'+k,hash:k,size,r2:1,mime}]. It is no piece of the server's here: it is not counted in
+// totalBytes, not written, not deleted. Lists with r2, m_, p_ and [] entries side by side are normal. An app from before stops at such a list ('저장 목록 검증 실패') before it saves anything.
+export const R2_FILE=32*1024*1024,isR2=a=>Array.isArray(a)&&a.length===1&&a[0]?.r2===1;
+const r2Ok=(k,r)=>r.hash===k&&r.key==='r2_'+k&&/^[a-f0-9]{64}$/.test(k)&&Number.isSafeInteger(r.size)&&r.size>=0&&r.size<=R2_FILE&&typeof r.mime==='string'&&r.mime.length>0&&r.mime.length<=100;
+// how many photos of a list could still move to R2, and what they take here
+export function toMove(manifest){const seen=new Set(),keys=[];let size=0;for(const [k,a] of Object.entries(manifest?.media||{}))if(Array.isArray(a)&&a.length&&!isR2(a)&&/^[a-f0-9]{64}$/.test(k)){keys.push(k);for(const r of a)if(!seen.has(r.key)){seen.add(r.key);size+=r.size||0}}return{keys,size,pieces:seen.size}}
 const packText=list=>'{'+list.map(([k,v])=>'"'+k+'":{"data":"'+v.data+'"}').join(',')+'}';
 function packLists(list){const out=[];let at=[],n=2;for(const x of list){const len=x[1].data.length+80;if(at.length&&n+len>PACK_ALL){out.push(at);at=[];n=2}at.push(x);n+=len}if(at.length)out.push(at);return out}
 // the photos of one document, every one checked against its own name; one that is not what it says is left out and does not hide its neighbours
@@ -47,19 +54,32 @@ export async function readPack(ref,read){const o=JSON.parse(await readPart(read,
 export function sharedOnly(s){const sh=new Set((s.decks||[]).filter(d=>d.shared).map(d=>d.id)),only=new Set(),own=new Set();if(!sh.size)return only;
  for(const c of s.cards||[])for(const k of cardRefs(c))(sh.has(c.deckId)?only:own).add(k);for(const e of s.trash||[])for(const r of e?.cards||[])for(const k of cardRefs(r.item))own.add(k);
  for(const k of own)only.delete(k);return only}
+// photos of my own cards that stand in the list with no pieces although this device has them: over a limit of the photo store, to be sent by a later save
+export function waitingHere(s,manifest,here){const ks=Object.entries(manifest?.media||{}).filter(([k,a])=>Array.isArray(a)&&!a.length&&s?.media?.[k]&&(typeof s.media[k].data==='string'||here(k))).map(([k])=>k);if(!ks.length)return ks;const only=sharedOnly(s);return ks.filter(k=>!only.has(k))}
 // mirror(k,{cold,known}): photos.mjs says whether this one may be left to the drive
-export async function encode(s,{base=null,load=null,onProgress=null,mirror=null,bundle=false}={}){
+// r2: {client,scope} — photos the list does not name yet go to R2 before the list is made. moved: key → entry, photos already on the server that were just put there as well (account.mjs 기존 사진 옮기기)
+export async function encode(s,{base=null,load=null,onProgress=null,mirror=null,bundle=false,r2=null,moved=null}={}){
  validate(s);const parts={},manifest={schema:2,sections:{},media:{},totalBytes:0},breathe=breather();await breathe();
  async function pack(prefix,value){const chunks=prefix.startsWith('m_')?cut(JSON.stringify(value),true):await jsonPieces(value,breathe),refs=[];for(const [i,payload] of chunks.entries()){await breathe();const key=prefix+'_'+i,utf8=new TextEncoder().encode(payload),digest=await hash(utf8),size=utf8.length;parts[key]={payload,hash:digest,size};manifest.totalBytes+=size;refs.push({key,hash:digest,size})}return refs}
  for(const k of sections)manifest.sections[k]=await pack(k,s[k]);
+ // to R2, 24 at a time: what is there already is not sent again. Anything that goes wrong stops the save before the list is made; the device keeps all of it. Only a photo that is over one of
+ // the store's limits stops nothing (S-032, 사용자 확정 2026-12-28): its place in the list stays empty ([]), it is kept on this device alone — never sent to Firestore — and a later save sends it.
+ async function sendFar(all){let done=0;const keys=all.filter(k=>{const w=r2.client.waits(k)&&r2.here?.(k)||typeof s.media[k]?.data!=='string'&&r2.absent?.(k);if(w)manifest.media[k]=[];return!w});
+  // an empty place only for a photo that is on this device for certain (or can be had from the 공유 드라이브): it may be the only copy there is
+  const waits=async(k,v)=>{if(!r2.here?.(k))try{await r2.keep?.(k,{data:v.data})}catch(e){if(!r2.listed?.(k))throw Error('이 기기에 자리가 없어서 한도를 넘은 사진을 보관하지 못했어요. 기기 저장 공간을 비운 뒤 다시 저장해 주세요.')}manifest.media[k]=[]};if(!keys.length)return;const there=await r2.client.exists(r2.scope,keys);for(let i=0;i<keys.length;i+=24){const part=keys.slice(i,i+24),cold=part.filter(k=>typeof s.media[k]?.data!=='string'),got=cold.length&&load?await load(cold):new Map();let at=0;
+  await Promise.all(Array.from({length:Math.min(5,part.length)},async()=>{while(at<part.length){const k=part[at++],v=typeof s.media[k]?.data==='string'?s.media[k]:got.get(k);if(v?.gone){manifest.media[k]=[];done++;continue}if(typeof v?.data!=='string')throw Error('사진 1장을 찾지 못해 저장을 멈췄어요. 인터넷에 연결한 뒤 다시 저장해요.');
+   const own=await hash(v.data)===k;if(!own&&v.data.startsWith('data:application/x-dc-locked;')){manifest.media[k]=[];done++;continue} /* a readable photo's name whose data was encrypted here since (app.mjs sweepPhotos) */const good=own?v:await r2.renew?.(k,v),p=good&&packUp(good.data);if(!p||p.body.byteLength>R2_FILE)manifest.media[k]=await pack('m_'+k,{data:v.data}); /* a long film of a locked deck: its encrypted text is over what R2 takes from us. In pieces here, as before — one file must not stop every save. So is a damaged one that is nowhere better */
+   else if(there.has(k))manifest.media[k]=[r2Ref(k,p)];else if(r2.client.waits(k,p.body.byteLength))await waits(k,good);else try{manifest.media[k]=[await r2.client.put(r2.scope,k,good.data)]}catch(e){if(!e.limit)throw e;r2.client.refused(k,e);await waits(k,good)}onProgress?.({photos:true,done:++done,total:keys.length})}}))}}
  // photos the list does not name yet, 24 at a time (a deck copied from the 공유 드라이브 can bring hundreds)
  // A document of the server's in which a photo is no longer used, in a library with a locked deck: that photo may be the readable form of one that is encrypted now. The others are
  // put in a document of their own, and the old one goes when no kept save names it.
  const stale=new Set();if(s.decks.some(d=>d.lock)||(s.trash||[]).some(e=>(e?.decks||[]).some(r=>r.item?.lock)))for(const [k,a] of Object.entries(base?.media||{}))if(isPack(a)&&!Object.hasOwn(s.media,k))stale.add(a[0].key);
  const knownOf=k=>{const a=base?.media?.[k];return isPack(a)&&stale.has(a[0].key)?undefined:a};
  const only=mirror?sharedOnly(s):new Set(),left=new Set([...only].filter(k=>s.media[k]&&!isLink(k)&&mirror(k,{cold:typeof s.media[k]?.data!=='string',known:knownOf(k)})));
- const lack=Object.keys(s.media).sort().filter(k=>!isLink(k)&&!left.has(k)&&typeof s.media[k]?.data!=='string'&&!knownOf(k)?.length);let held=new Map();const fresh=[]; // small photos the list does not name yet: put together below
+ const lack=Object.keys(s.media).sort().filter(k=>!isLink(k)&&!left.has(k)&&typeof s.media[k]?.data!=='string'&&!knownOf(k)?.length);let held=new Map();const fresh=[],far=[]; // small photos the list does not name yet: put together below · those that go to R2
  for(const k of Object.keys(s.media).sort()){await breathe(); /* let taps through between photos */if(isLink(k))continue; /* an internet address has nothing to store */if(!/^[a-f0-9]{64}$/.test(k))throw Error('이미지 ID 오류');if(left.has(k)){manifest.media[k]=[];continue}let v=s.media[k];const m=mediaMemo.get(k);
+  if(isR2(base?.media?.[k])||moved?.has(k)){const {key,hash:h,size,mime}=isR2(base?.media?.[k])?base.media[k][0]:moved.get(k);manifest.media[k]=[{key,hash:h,size,r2:1,mime}];continue} /* stays there, also when R2 is switched off here */
+  if(r2&&!knownOf(k)?.length&&!base?.media?.[k]?.length){manifest.media[k]=null;far.push(k);continue} /* one that was in a document put aside (stale) is no new photo: it gets a document here, as without R2 — a limit there must not take it off the server */
   if(isPack(knownOf(k))){const {key,hash:h,size}=base.media[k][0];manifest.media[k]=[{key,hash:h,size,pack:1}];if(!parts[key]){parts[key]=heldPart({hash:h,size});manifest.totalBytes+=size}continue} /* already in a document of the server's */
   if(bundle&&!knownOf(k)?.length&&packable(v)&&await hash(v.data)===k){manifest.media[k]=null;fresh.push([k,v]);continue}
   if(v&&typeof v==='object'&&typeof v.data!=='string'){const known=knownOf(k);
@@ -69,6 +89,7 @@ export async function encode(s,{base=null,load=null,onProgress=null,mirror=null,
    manifest.media[k]=await pack('m_'+k,{data:v.data});continue}
   if(m&&m.value===v||m&&isPlain(v)&&m.data===v.data){manifest.media[k]=m.refs.map((r,i)=>{parts[r.key]=lazyPart(v,i,r);manifest.totalBytes+=r.size;return{...r}});continue}
   manifest.media[k]=await pack('m_'+k,v);if(isPlain(v))mediaMemo.set(k,{value:v,data:v.data,refs:manifest.media[k].map(r=>({...r}))})}
+ if(far.length)await sendFar(far);
  // in the order of the cards — the photos of one deck are looked at together — and never two decks' photos in one document
  const groups=new Map();if(fresh.length>1){const decks=new Map(),at=new Map(),of=new Map();for(const c of [...s.cards,...s.trash.flatMap(e=>(e.cards||[]).map(r=>r.item))]){let l=decks.get(c.deckId);if(!l)decks.set(c.deckId,l=[]);l.push(c)}
   for(const [d,l] of decks)for(const c of l)for(const k of cardRefs(c)){if(!at.has(k)){at.set(k,at.size);of.set(k,new Set())}of.get(k).add(d)}
@@ -84,7 +105,8 @@ export async function encode(s,{base=null,load=null,onProgress=null,mirror=null,
 }
 export function refsOf(manifest){
  if(manifest?.schema!==2||!manifest.sections||!manifest.media||!Number.isSafeInteger(manifest.totalBytes)||manifest.totalBytes<0||manifest.totalBytes>MAX_BYTES)throw Error('저장 목록 형식 오류');
- const packs=new Map(),media=Object.values(manifest.media).flat().filter(r=>{if(r?.pack!==1)return true;const p=packs.get(r.key);if(p){if(p.hash!==r.hash||p.size!==r.size)throw Error('저장 목록 검증 실패');return false}packs.set(r.key,r);return true}),big=new Set(media),refs=[...Object.values(manifest.sections).flat(),...media]; /* a document that holds several photos is one piece */const seen=new Set(); // a file's pieces may be 900KB whatever their key: a big save stages them under b_ keys (2026-12-19 '저장 목록 검증 실패' after a video upload)
+ for(const [k,a] of Object.entries(manifest.media))if(Array.isArray(a)&&a.some(r=>r?.r2!==undefined)&&!(isR2(a)&&r2Ok(k,a[0])))throw Error('저장 목록 검증 실패');
+ const packs=new Map(),media=Object.values(manifest.media).flat().filter(r=>{if(r?.r2===1)return false;if(r?.pack!==1)return true;const p=packs.get(r.key);if(p){if(p.hash!==r.hash||p.size!==r.size)throw Error('저장 목록 검증 실패');return false}packs.set(r.key,r);return true}),big=new Set(media),refs=[...Object.values(manifest.sections).flat(),...media]; /* a document that holds several photos is one piece */const seen=new Set(); // a file's pieces may be 900KB whatever their key: a big save stages them under b_ keys (2026-12-19 '저장 목록 검증 실패' after a video upload)
  if(refs.length>MAX_PARTS)throw Error('저장 목록 한도 초과');
  for(const r of refs){if(!r||!/^([a-z]+|[mp]_[a-f0-9]{64})_\d+$/.test(r.key)||! /^[a-f0-9]{64}$/.test(r.hash)||!Number.isInteger(r.size)||r.size<0||r.size>(big.has(r)?BIG_PART:PART_LIMIT)||seen.has(r.key))throw Error('저장 목록 검증 실패');seen.add(r.key)}
  if(refs.reduce((n,r)=>n+r.size,0)!==manifest.totalBytes)throw Error('저장 크기 불일치');return refs
@@ -110,16 +132,18 @@ export const dropLocalParts=state=>{if(state&&typeof state==='object')localCache
 function sameMedia(v,refs){if(!isPlain(v)||!Array.isArray(refs)||!refs.length||!ASCII.test(v.data)||/["\\]/.test(v.data))return false;const L=v.data.length+11,limit=L>BIG_AT?BIG_PART:PART_LIMIT,n=Math.max(1,Math.ceil(L/limit));if(refs.length!==n)return false;for(let i=0;i<n;i++)if(refs[i]?.size!==(i<n-1?limit:L-limit*(n-1)))return false;return true}
 // A file already on this device whose pieces the server list names: remember them, so the next save does not cut and hash it again.
 function remember(k,v,refs){mediaMemo.set(k,{value:v,data:v.data,refs:refs.map((r,i)=>({key:'m_'+k+'_'+i,hash:r.hash,size:r.size}))})}
-export function seedMedia(state,manifest){if(!state?.media||!manifest?.media)return 0;let n=0;for(const [k,refs] of Object.entries(manifest.media)){const v=state.media[k],m=mediaMemo.get(k);if(m&&m.data===v?.data)continue;if(v&&sameMedia(v,refs)){remember(k,v,refs);n++}}return n}
+export function seedMedia(state,manifest){if(!state?.media||!manifest?.media)return 0;let n=0;for(const [k,refs] of Object.entries(manifest.media)){if(isR2(refs))continue;const v=state.media[k],m=mediaMemo.get(k);if(m&&m.data===v?.data)continue;if(v&&sameMedia(v,refs)){remember(k,v,refs);n++}}return n}
 async function readPart(read,r){const d=await read(r.key);if(!d||typeof d.payload!=='string'||d.hash!==r.hash||bytes(d.payload)!==r.size||await hash(d.payload)!==r.hash)throw Error('SYNC_PART_MISSING_OR_CHANGED');return d.payload}
 // one photo from its pieces (photos.mjs brings it when a card needs it), checked as decode does
-export async function fetchMedia(k,refs,read){if(isPack(refs)){const v=(await readPack(refs[0],read))[k];if(!v)throw Error('SYNC_PART_MISSING_OR_CHANGED');return v}const v=JSON.parse((await Promise.all(refs.map(r=>readPart(read,r)))).join(''));if(typeof v?.data!=='string'||await hash(v.data)!==k)throw Error('이미지 해시 불일치');return v}
+// readR2(k): from R2 (r2.mjs get)
+export async function fetchMedia(k,refs,read,readR2=null){if(isR2(refs)){if(!readR2)throw Error('R2_UNAVAILABLE');return readR2(k)}if(isPack(refs)){const v=(await readPack(refs[0],read))[k];if(!v)throw Error('SYNC_PART_MISSING_OR_CHANGED');return v}const v=JSON.parse((await Promise.all(refs.map(r=>readPart(read,r)))).join(''));if(typeof v?.data!=='string'||await hash(v.data)!==k)throw Error('이미지 해시 불일치');return v}
 // lazy(k): this photo stays {cold:true} unless the device's copy of the library holds its data — the text comes first (2026-12-25)
-export async function decode(manifest,read,{local=null,onProgress=null,lazy=null}={}){
+export async function decode(manifest,read,{local=null,onProgress=null,lazy=null,readR2=null}={}){
  const refs=refsOf(manifest),data=new Map(),fromHere=new Map(),need=[],kept={},want=new Set(Object.values(manifest.sections).flat().map(r=>r.key)),lm=local?.state?.media;
- if(lm)for(const [k,a] of Object.entries(manifest.media))if(/^[a-f0-9]{64}$/.test(k)&&lm[k]){if(isPack(a)){if(isPlain(lm[k]))kept[k]=lm[k]}else if(sameMedia(lm[k],a)){kept[k]=lm[k];remember(k,lm[k],a)}}
+ if(lm)for(const [k,a] of Object.entries(manifest.media))if(/^[a-f0-9]{64}$/.test(k)&&lm[k]){if(isPack(a)||isR2(a)){if(isPlain(lm[k]))kept[k]=lm[k]}else if(sameMedia(lm[k],a)){kept[k]=lm[k];remember(k,lm[k],a)}}
  for(const [k,a] of Object.entries(manifest.media))if(!kept[k]&&/^[a-f0-9]{64}$/.test(k)&&Array.isArray(a)&&!a.length)kept[k]={cold:true}; // left to the 공유 드라이브 (sharedOnly)
  if(lazy)for(const [k,a] of Object.entries(manifest.media))if(!kept[k]&&/^[a-f0-9]{64}$/.test(k)&&lazy(k))kept[k]={cold:true};
+ {const far=Object.entries(manifest.media).filter(([k,a])=>!kept[k]&&isR2(a)).map(([k])=>k);let at=0;await Promise.all(Array.from({length:Math.min(8,far.length)},async()=>{while(at<far.length){const k=far[at++];kept[k]=await fetchMedia(k,manifest.media[k],read,readR2)}}))}
  for(const [k,a] of Object.entries(manifest.media))if(!kept[k])for(const r of a)want.add(r.key);
  for(const r of refs){if(!want.has(r.key))continue;const l=local?.get(r.hash);if(l&&bytes(l.payload)===r.size){data.set(r.key,l.payload);fromHere.set(r.key,l.mediaKey)}else need.push(r)}
  let got=0;if(onProgress&&need.length)onProgress({done:0,total:need.length});
@@ -137,7 +161,7 @@ export function planWrites(previous,next){
 /* Keep the v2 manifest wire format and reuse unchanged chunks, including staged keys. */
 export function reuseRefs(previous,next){
  const manifest=structuredClone(next.manifest),parts={};
- const remap=(refs,prior)=>refs.map((r,i)=>{const p=prior?.[i],key=p?.hash===r.hash&&p.size===r.size?p.key:r.key;parts[key]=next.parts[r.key];return {...r,key}});
+ const remap=(refs,prior)=>refs.map((r,i)=>{if(r.r2===1)return{...r};const p=prior?.[i],key=p?.hash===r.hash&&p.size===r.size?p.key:r.key;parts[key]=next.parts[r.key];return {...r,key}});
  for(const k of sections)manifest.sections[k]=remap(manifest.sections[k],previous?.sections?.[k]);
  for(const k of Object.keys(manifest.media))manifest.media[k]=remap(manifest.media[k],previous?.media?.[k]);
  refsOf(manifest);return{manifest,parts}
@@ -145,7 +169,7 @@ export function reuseRefs(previous,next){
 export function revisionPrefix(rev){if(!Number.isSafeInteger(rev)||rev<1)throw Error('저장 버전 오류');return String(rev).padStart(16,'0')}
 export async function stageRefs(previous,next,revision){
  const manifest=structuredClone(next.manifest),parts={},old=new Map(previous?refsOf(previous).map(r=>[r.key,r]):[]);
- const remap=async refs=>Promise.all(refs.map(async r=>{
+ const remap=async refs=>Promise.all(refs.map(async r=>{if(r.r2===1)return{...r};
   let key=r.key;if(old.get(key)?.hash!==r.hash){const digest=await hash(key+':'+r.hash);key='b_'+revisionPrefix(revision)+BigInt('0x'+digest).toString(10).padStart(78,'0')}
   parts[key]=next.parts[r.key];return{...r,key}
  }));
@@ -182,7 +206,7 @@ export async function unpackManifest(stored,read,held=null){
 export const contentDigits=async (i,digest)=>BigInt('0x'+await hash('mediaindex:'+i+':'+digest)).toString(10).padStart(78,'0');
 export async function manifestDigest(m){
  if(!m)return null;refsOf(m);
- const content=a=>a.map(r=>[r.hash,r.size]);
+ const content=a=>a.map(r=>r.r2===1?[r.hash,r.size,1]:[r.hash,r.size]); // the same photo moved to R2 is another save
  return hash(JSON.stringify([sections.map(k=>content(m.sections[k])),Object.keys(m.media).sort().map(k=>[k,content(m.media[k])])]))
 }
 // The backup file. One string cannot be longer than ~512MB in Chrome, so a big library is written photo by photo (the same text as

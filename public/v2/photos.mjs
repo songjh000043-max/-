@@ -4,6 +4,7 @@
 // A new photo stays {data} in the library until the page is opened again, so it is always written to the device and to the server with its card.
 // A computer kept 260MB of them: on an 8GB Mac with other apps open that pushed the whole machine into swapping (2026-12-27); the next cards are read ahead anyway, from the disk in a few ms.
 // A phone: 45MB (2026-12-28, 90 before) — about 500 photos of the size cards have, and still the whole of most decks.
+import {hash} from './model.mjs';
 const PHONE=typeof matchMedia==='function'&&matchMedia('(hover:none)').matches;
 export const isCold=v=>!!v&&typeof v==='object'&&typeof v.data!=='string';
 export function makePhotos({budget=PHONE?45e6:120e6,lanes=12}={}){
@@ -50,6 +51,8 @@ export function makePhotos({budget=PHONE?45e6:120e6,lanes=12}={}){
  // a 묶음 (pack.mjs) puts its photos here before its cards: a fault (no room) is told, not swallowed. → true: this device did not have it
  async function keep(k,v){await disk?.ready;lost.delete(k);if(onDisk.has(k))return false;if(!disk){put(k,v);return true}await disk.write(k,v);onDisk.add(k);return true}
  async function drop(keys){for(const k of keys){cache.has(k)&&(used-=size(cache.get(k)),cache.delete(k))}if(disk?.remove)await disk.remove(keys);for(const k of keys)onDisk.delete(k)}
+ // a copy on this device that is not what its name says: the server's instead, which heals this device → {data}, or null when there is no good one (the copy here is then kept as it was)
+ async function renew(k,bad){console.warn('damaged photo on this device',k.slice(0,8));let ok=null;await drop([k]);try{const v=(await loadMost([k],{keep:false})).got.get(k);if(v&&await hash(v.data)===k)ok=v}catch(e){if(e.code||/offline|network|fetch/i.test(String(e.cause?.message||e.message)))throw e /* a line that is down: looked for again next time */}finally{if(!ok){await drop([k]);try{await keep(k,bad)}catch{}}}return ok}
  // onto this device only (a deck that was opened): nothing is held in memory
  async function download(keys,{go=()=>true,onProgress=null}={}){await disk?.ready;const need=[...new Set(keys)].filter(k=>!onDisk.has(k));let at=0,got=0,row=0;
   await Promise.all(Array.from({length:Math.min(lanes,need.length)},async()=>{while(at<need.length&&row<STOP&&go()){const k=need[at++];try{const v=touch(k);await save(k,v&&!v.locked?v:await one(k));if(disk&&!onDisk.has(k))throw Error('not kept');got++;row=0}catch{row++}onProgress?.({done:got,total:need.length})}}));return{got,lost:need.length-got}}
@@ -59,7 +62,7 @@ export function makePhotos({budget=PHONE?45e6:120e6,lanes=12}={}){
  // a photo something on screen needs: asked for together, told to listeners when it is there (data) or cannot be had (null)
  function want(k){if(Date.now()-(failed.get(k)||0)<8000)return false;wanted.add(k);waiting.add(k);if(!flush)flush=setTimeout(async()=>{flush=0;const keys=[...wanted];wanted.clear();const got=await load(keys,{strict:false}).catch(()=>new Map()); /* each one is told as it arrives (take) */for(const k of keys)if(waiting.has(k)){const v=got.get(k)||null;if(!v&&!failed.has(k))failed.set(k,Date.now());tell(k,v)}},0);return true}
  function retry(){const keys=[...failed.keys()];failed.clear();keys.forEach(want)}
- return{keep,drop,tell,get:k=>touch(k)?.data,has:k=>cache.has(k),put,load,fill,download,want,retry,source,listed,mirrored,isLost,loadMost,onLost:null,setAdmin:v=>{admin=!!v},isMissing:k=>failed.has(k),
-  forget(){sources.clear();lost.clear();admin=false} /* another account: what could not be had is asked for again when its list is known */,attachDisk(d){disk=d},attachOpener(f){opener=f},get ready(){return Promise.resolve(disk?.ready)}, /* it is known which photos this device has */onDisk,hear(f){hears.add(f);return()=>hears.delete(f)},get stored(){let n=0;const seen=new Set();for(const refs of Object.values(sources.get('mine')?.media||{}))for(const r of refs)if(!r.pack||!seen.has(r.key)){seen.add(r.key);n+=r.size||0}return n}, /* bytes this account's photos take on the server */get used(){return used},get room(){return 1-used/budget}}
+ return{keep,drop,renew,tell,here:k=>onDisk.has(k),get:k=>touch(k)?.data,has:k=>cache.has(k),put,load,fill,download,want,retry,source,listed,mirrored,isLost,loadMost,onLost:null,setAdmin:v=>{admin=!!v},isMissing:k=>failed.has(k),
+  forget(){sources.clear();lost.clear();admin=false} /* another account: what could not be had is asked for again when its list is known */,attachDisk(d){disk=d},attachOpener(f){opener=f},get ready(){return Promise.resolve(disk?.ready)}, /* it is known which photos this device has */onDisk,hear(f){hears.add(f);return()=>hears.delete(f)},get stored(){let n=0;const seen=new Set();for(const refs of Object.values(sources.get('mine')?.media||{}))for(const r of refs)if(r.r2!==1&&(!r.pack||!seen.has(r.key))){seen.add(r.key);n+=r.size||0}return n}, /* bytes this account's photos take on the server */get storedR2(){let n=0;for(const refs of Object.values(sources.get('mine')?.media||{}))for(const r of refs)if(r.r2===1)n+=r.size||0;return n}, /* and in R2 (r2.mjs) */get used(){return used},get room(){return 1-used/budget}}
 }
 export const photos=makePhotos();

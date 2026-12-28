@@ -1,0 +1,13 @@
+name = "flash-media-worker"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "flash-media"
+
+# Nothing here is secret: the project id, the hosting addresses and the admin's hash are in this public repository already (firestore.rules, public/v2/model.mjs).
+[vars]
+FIREBASE_PROJECT_ID = "daily-cards-8fe0b"
+SHARED_ADMIN_HASH = "ae56d5ab121bb3daccb70e92e6bb165245396915cb339bed256814badf9ad1c6"
+ALLOWED_ORIGINS = "https://f-flash.web.app,https://daily-cards-8fe0b.web.app,https://f-flash.firebaseapp.com,https://daily-cards-8fe0b.firebaseapp.com"

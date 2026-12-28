@@ -1,6 +1,6 @@
 
 import {migrateLegacy,hash} from './model.mjs';
-import {encode,decode,sharedOnly,PACKS,fetchMedia,readPack,planWrites,reuseRefs,stageRefs,batchParts,revisionPrefix,refsOf,manifestDigest,localParts,dropLocalParts,seedMedia,packManifest,unpackManifest,indexParts,indexKeys,contentDigits} from './storage.mjs';
+import {encode,decode,isR2,sharedOnly,PACKS,fetchMedia,readPack,planWrites,reuseRefs,stageRefs,batchParts,revisionPrefix,refsOf,manifestDigest,localParts,dropLocalParts,seedMedia,packManifest,unpackManifest,indexParts,indexKeys,contentDigits} from './storage.mjs';
 // 2026-12-23 (471/450MB '용량 늘릴 방법'): the free project holds 1GiB and a snapshot kept a second copy of every photo, so half of it was spent
 // twice. Now a snapshot stores only its text; its photo list points at the live pieces. So a photo taken out of the library is not deleted by the
 // save any more: pruneHistory deletes a live piece once neither the live list nor a kept snapshot names it. Snapshots made before are pointed at
@@ -26,7 +26,8 @@ export function keepRevisions(versions,head,now=Date.now()){
  return keep
 }
 // photos (photos.mjs, 2026-12-25): with it, a read brings the text only and photos are fetched when a card needs them; without it everything comes at once.
-export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null,parts:store=null,bundle=PACKS}={}){
+export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null,parts:store=null,bundle=PACKS,r2=null}={}){
+ const readR2=r2&&(k=>r2.get('mine',k)); // photos kept in Cloudflare R2 (r2.mjs); null: switched off (r2-config.mjs)
  const legacy=api.doc(fs,'users',uid,'private','study'),manifestRef=api.doc(fs,'users',uid,'v2','manifest'),part=k=>api.doc(fs,'users',uid,'v2','manifest','chunks',k);
  const get=(ref,o)=>api.getDocFromServer(ref,o);
  // the live list without its photos (they are in mediaIndex when there are many): opening the site asks for this first, so a device that is up to date
@@ -52,7 +53,7 @@ export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null,pa
  const historyData=(rev,manifest,state,savedAt)=>({schema:2,revision:rev,manifest,savedAt,decks:state.decks.length,cards:state.cards.length});
  const renew=async()=>{const a=await get(manifestRef);return a.exists()?(await unpackManifest(a.data().manifest,fromLive,await heldParts())).media:null};
  // the pieces this account's photos are in: from the last list this device knows (record.base) at the start, then from every read and write
- const know=manifest=>{if(manifest?.media&&manifest!==known){known=manifest;held=null}if(photos&&manifest?.media)photos.source('mine',manifest.media,(k,refs)=>fetchMedia(k,refs,fromLive),renew,ref=>readPack(ref,fromLive))};
+ const know=manifest=>{if(manifest?.media&&manifest!==known){known=manifest;held=null}if(photos&&manifest?.media)photos.source('mine',manifest.media,(k,refs)=>fetchMedia(k,refs,fromLive,readR2),renew,ref=>readPack(ref,fromLive))};
  // Archive chunks live in a separate namespace. Only the text (cards, ratings …) is copied there; photos are the live pieces (liveMedia = the
  // published list's own refs). A list without its photos, for the pieces to copy:
  const textOnly=m=>{if(!m)return m;const totalBytes=Object.values(m.sections).flat().reduce((n,r)=>n+r.size,0);return{schema:2,sections:m.sections,media:{},totalBytes}};
@@ -91,8 +92,9 @@ export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null,pa
   // photos: the live piece, or this snapshot's own copy (made before 2026-12-23). A key names its content in both places, and decode checks the hash.
   const mine=await localParts(local),list=await heldParts(),b=await bring([...Object.values(data.manifest.sections||{}).flat().filter(r=>!mine?.has(r.hash)),...(data.manifest.mediaIndex||[]).filter(r=>!list?.has(r.hash))],fromArchive,meter(onProgress),keep);
   const manifest=await unpackManifest(data.manifest,b.get,list),photo=new Set(Object.values(manifest.media||{}).flat().map(r=>r.key));
-  const state=await decode(manifest,async k=>photo.has(k)?await fromLive(k)??await fromArchive(k):b.get(k),{local:mine,onProgress:photos?null:onProgress,
-   lazy:photos&&(k=>!photosToo||photos.listed('mine',k))}); // a photo the live list no longer names is brought at once: this snapshot may be the last one that has it
+  if(photosToo&&!readR2&&Object.entries(manifest.media||{}).some(([k,a])=>isR2(a)&&!photos?.listed('mine',k)))throw Error('이 기록의 사진은 새 사진 저장소에 있는데 지금은 연결이 꺼져 있어요. 연결을 켠 뒤 다시 열어 주세요.'); // taken back without them, no save would go through
+  const state=await decode(manifest,async k=>photo.has(k)?await fromLive(k)??await fromArchive(k):b.get(k),{local:mine,readR2,onProgress:photos?null:onProgress,
+   lazy:photos&&(k=>!photosToo||photos.listed('mine',k)||!readR2&&isR2(manifest.media[k]))}); // a photo the live list no longer names is brought at once: this snapshot may be the last one that has it
   return{revision,state}
  }
  // since: what this device has ({kind,revision}) — the same on the server: {same:true}, nothing more is asked. onAhead: called once the server turns out to have a newer save.
@@ -108,7 +110,7 @@ export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null,pa
     // the text and the photo list come together
     const mine=await localParts(local),list=await heldParts(); // what this device already has: only the other pieces are downloaded (worked out only once the server is known to be ahead)
     const b=await bring([...Object.values(m.manifest.sections||{}).flat().filter(r=>!mine?.has(r.hash)),...(m.manifest.mediaIndex||[]).filter(r=>!list?.has(r.hash))],fromLive,meter(onProgress),keep);fromKept=b.kept;
-    const manifest=await unpackManifest(m.manifest,b.get,list),state=await decode(manifest,b.get,{local:mine,onProgress:photos?null:onProgress,lazy:photos&&(()=>true)});
+    const manifest=await unpackManifest(m.manifest,b.get,list),state=await decode(manifest,b.get,{local:mine,readR2,onProgress:photos?null:onProgress,lazy:photos&&(()=>true)});
     if(!api.getFields){const b=await get(manifestRef);if(!b.exists()||b.data().revision!==m.revision)continue} // every piece was checked against this list, so what was read is that save whole; a newer one is seen by the watch
     dropLocalParts(local);know(manifest);return{kind:'v2',revision:m.revision,manifest,state}
    }catch(e){if(fromKept&&/MISSING|JSON|누락|오류|불일치/.test(e.message)){fromKept=0;await store.clear().catch(()=>{});continue} /* a kept piece that is not what it says: brought anew */const b=await headDoc();if(b.exists()&&b.data().revision!==m.revision)continue;throw e}
@@ -124,7 +126,7 @@ export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null,pa
   return current
  }
  const put=(tx,r)=>tx.set(part(r.key),{payload:r.payload,hash:r.hash,size:r.size});
- const photoKeys=m=>new Set(Object.values(m?.media||{}).flat().map(r=>r.key));
+ const photoKeys=m=>new Set(Object.values(m?.media||{}).flat().filter(r=>r.r2!==1).map(r=>r.key)); // the pieces here; a photo in R2 has none
  async function cleanup(rev,manifest,removed){
   const keep=new Set(refsOf(manifest).map(r=>r.key));
   async function remove(keys){
@@ -135,17 +137,20 @@ export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null,pa
  // Photos the list does not hold yet. One that is on this device nowhere, and on no list that was read again just now (photos.mjs isLost), is let go and said (onLost): the 공유 드라이브
  // dropped it before this account had its own copy, or a backup came without it. Refusing the save would not bring it back and would keep every card and answer from being saved. Its
  // place in the list stays ([]), so it is looked for again later. A line that is down, or a device that does not answer, still stops the save.
- const bringPhotos=(state,tell)=>async keys=>{const {got,lost}=await photos.loadMost(keys,{keep:false});if(!lost.length)return got;const only=sharedOnly(state),own=lost.filter(k=>!only.has(k)),saved=own.length?await inSaves(own):new Map();for(const k of lost)got.set(k,saved.get(k)||{gone:true});tell(own.filter(k=>!saved.has(k)).length);return got};
+ const searched=new Map(); // every kept save was gone through for this photo, in vain: when. Not again with each save, it is some 40 reads
+ const absent=k=>Date.now()-searched.get(k)<3600e3&&!photos.here(k)&&!photos.listed('shared',k);
+ // empty(k): its place in the list is empty already — another device keeps it, over a limit of the photo store (S-032). That one is nowhere to be had for now, and no reason to stop this save.
+ const bringPhotos=(state,tell,empty=()=>false)=>async keys=>{let r;try{r=await photos.loadMost(keys,{keep:false})}catch(e){const not=new Set(e.code||!/PHOTO_UNKNOWN|MISSING/.test(e.cause?.message||'')?[]:(e.missing||[]).filter(empty));if(!not.size||not.size<e.missing.length)throw e;r=await photos.loadMost(keys.filter(k=>!not.has(k)),{keep:false});r.lost.push(...not)}const {got,lost}=r;if(!lost.length)return got;const only=sharedOnly(state),own=lost.filter(k=>!only.has(k)),ask=own.filter(k=>!(Date.now()-searched.get(k)<3600e3)),saved=ask.length?await inSaves(ask):new Map();for(const k of ask)saved.has(k)?searched.delete(k):searched.set(k,Date.now());for(const k of lost)got.set(k,saved.get(k)||{gone:true});tell(own.filter(k=>!saved.has(k)));return got};
  // An earlier save may still show a photo the live list has dropped (another device deleted the card, this one changed it): its pieces are there as long as that save is kept. Looked for only when a photo
  // seems lost; a save that cannot be read stops this one, as a line that is down does.
  async function inSaves(keys){await snapJob;const out=new Map(),left=new Set(keys),from=async k=>await fromLive(k)??await fromArchive(k);
   const all=await api.getDocsFromServer(api.query(api.collection(fs,'users',uid,'v2','manifest','history'),api.orderBy('revision','desc'),api.limit(41)));
   for(const d of all.docs){if(!left.size)break;const {media}=await unpackManifest(d.data().manifest,fromArchive);for(const k of [...left]){const refs=media?.[k];if(!refs?.length)continue;
-   try{const v=refs[0].pack===1?(await readPack(refs[0],from))[k]:await fetchMedia(k,refs,from);if(typeof v?.data==='string'){out.set(k,v);left.delete(k)}}catch(e){if(!/MISSING/.test(e?.message||''))throw e}}}
+   try{const v=refs[0].pack===1?(await readPack(refs[0],from))[k]:await fetchMedia(k,refs,from,readR2);if(typeof v?.data==='string'){out.set(k,v);left.delete(k)}}catch(e){if(!/MISSING/.test(e?.message||''))throw e}}}
   return out}
- async function write(state,base,{onProgress=()=>{},onPrepared=async()=>{}}={}){
+ async function write(state,base,{onProgress=()=>{},onPrepared=async()=>{},moved=null}={}){
   if(base.kind==='v2')seedMedia(state,base.manifest); // files the server already has are not cut and hashed again (seconds on a phone)
-  let gone=0;const before=base.kind==='v2'?base.manifest:null,encoded=await encode(state,{base:before,load:photos&&bringPhotos(state,n=>{gone+=n}),onProgress,mirror:photos?.mirrored||null,bundle}),digest=await manifestDigest(encoded.manifest),rev=base.kind==='legacy'?1:base.revision+1;
+  /* one whose place was empty already is not told again: another device may be keeping it (S-032) */let gone=0;const before=base.kind==='v2'?base.manifest:null,empty=k=>!!r2&&before?.media?.[k]?.length===0,encoded=await encode(state,{base:before,load:photos&&bringPhotos(state,ks=>{gone+=ks.filter(k=>!empty(k)).length},empty),onProgress,mirror:photos?.mirrored||null,bundle,r2:r2&&{client:r2,scope:'mine',renew:photos?.renew,here:photos?.here,keep:photos?.keep,listed:k=>photos?.listed('shared',k),absent:k=>empty(k)&&absent(k)},moved}),digest=await manifestDigest(encoded.manifest),rev=base.kind==='legacy'?1:base.revision+1;
   if(gone)photos.onLost?.(gone);await onPrepared({digest,revision:rev});
   await makeRoom(encoded.manifest.totalBytes,base,onProgress);
   const now=Date.now(),key=await cardsKey(state),prev=base.kind==='v2'?base.manifest:null,snap=wantSnapshot(prev,key,now);
@@ -241,14 +246,14 @@ export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null,pa
    const d=await get(historyRef(rev));if(!d.exists())continue;let hm=d.data().manifest;const full=await unpackManifest(hm,fromArchive);refsOf(full); // a list piece that cannot be read stops the run: nothing is deleted
    if(there){
     // its own copy of a photo → the live one, only where the server really has every piece of it with the same hash and size
-    let moved=0;for(const [id,refs] of Object.entries(full.media)){const now=live.media[id];if(refs.every(onLive)||now?.length!==refs.length)continue;
+    let moved=0;for(const [id,refs] of Object.entries(full.media)){const now=live.media[id];if(isR2(refs)||refs.every(onLive)||now?.length!==refs.length)continue;
      if(refs.every((r,i)=>now[i].hash===r.hash&&now[i].size===r.size&&onLive(now[i]))){full.media[id]=now.map(r=>({...r}));moved++}}
     if(moved){refsOf(full);const packed=await packManifest(full,archiveKey(rev));
      for(const batch of batchParts(packed.parts))await api.runTransaction(fs,async tx=>{for(const r of batch)tx.set(historyPart(r.key),{payload:r.payload,hash:r.hash,size:r.size})});
      await api.runTransaction(fs,async tx=>{const cur=await tx.get(historyRef(rev));if(cur.exists())tx.set(historyRef(rev),{...cur.data(),manifest:packed.stored})});hm=packed.stored}
    }
    for(const k of indexKeys(hm))archived.add(k);for(const r of Object.values(full.sections).flat())archived.add(r.key);
-   for(const refs of Object.values(full.media)){const whole=refs.every(onLive);for(const r of refs){needed.add(r.key);if(!whole)archived.add(r.key)}}
+   for(const all of Object.values(full.media)){const refs=all.filter(r=>r.r2!==1),whole=refs.every(onLive);for(const r of refs){needed.add(r.key);if(!whole)archived.add(r.key)}}
   }
   onProgress({done:steps,total:steps});
   const dropDocs=versions.filter(v=>!keep.has(v.revision)&&v.revision<=headRev).map(v=>historyRef(v.revision));
