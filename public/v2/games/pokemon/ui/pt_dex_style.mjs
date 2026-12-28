@@ -380,6 +380,11 @@ export const PT_DEX_CSS = String.raw`
   .game-host[data-game="pokemon"] .pk-dexx-win .pk-dexx-peek { display: grid; }
 }
 
+/* Just wide enough for both: the list gives way, or a word of the entry breaks in two. */
+@container pk-modal (min-width: 641px) and (max-width: 760px) {
+  .game-host[data-game="pokemon"] .pk-dexx-win .pk-dexx { grid-template-columns: 220px minmax(0, 1fr); }
+  .game-host[data-game="pokemon"] .pk-dexx-win .pk-dexx-fact { grid-template-columns: 52px minmax(0, 1fr); }
+}
 /* Narrow: a short list, the entry under it; the window scrolls as one page */
 @container pk-modal (max-width: 640px) {
   .game-host[data-game="pokemon"] .pk-dexx-win .pk-pt-tools > .pk-pt-seg { flex: 1 1 100%; order: 2; }

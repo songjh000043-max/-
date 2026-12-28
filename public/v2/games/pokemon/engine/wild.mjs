@@ -150,14 +150,16 @@ export function spotsOf(place) {
   });
 }
 
+/** The way into a spot is open. The last room of the Maniac Tunnel: the digger gets there once all 26 letters of Unown were met. */
+const spotOpen = (db, rs, s) => rs?.devMode === true || ((!s.hm || hasHM(rs, s.hm, db)) && (!s.fieldMove || Boolean(rs?.fieldMoves?.includes(s.fieldMove)))
+  && (!s.letters || lettersMet(db, rs) >= s.letters) && (!s.tablets || (rs?.alphRuins?.solved?.length || 0) >= s.tablets));
+
 /** The spots of a place for this save, `open` or not yet. Rods not owned yet are left out, and so are the rarer trees (`trees`). */
 export function wildSpots(db, place, rs, { trees = false } = {}) {
   const list = entriesNow(db, place, rs);
   const live = new Set(list.map(spotOf));
   return spotsOf(place).filter((s) => live.has(s.id) && (trees || !TREE_SPOTS.slice(1).includes(s.id)) && (!s.item || rs?.devMode === true || rs?.bag?.[s.item] > 0)).map((s) => {
-    // The last room of the Maniac Tunnel: the digger gets there once all 26 letters of Unown were met.
-    const open = rs?.devMode === true || ((!s.hm || hasHM(rs, s.hm, db)) && (!s.fieldMove || Boolean(rs?.fieldMoves?.includes(s.fieldMove))) && (!s.letters || lettersMet(db, rs) >= s.letters)
-      && (!s.tablets || (rs?.alphRuins?.solved?.length || 0) >= s.tablets));
+    const open = spotOpen(db, rs, s);
     const today = list.find((e) => e.daily && spotOf(e) === s.id);
     const swarm = swarmAt(db, place, rs, Date.now());
     const ko = (e) => db.pokedex.species[e.key].nameKo;
@@ -234,44 +236,37 @@ export function wildMon(db, place, rs, spot, key, level, { looks: own = null, un
 }
 
 /**
- * Who can be called by name here at this hour (the point exchange): `{ met, unmet }`. `met` = the species already in the Pokédex, one row
- * each `{ key, spot, entries, minLv, maxLv }` at the open spot where it is the most common; `unmet` = how many others there are.
- * Trees, Unown and legends are left out. `land: false` = only the water of this place.
+ * Everybody who lives in `places` at any hour, where the player can get to: one row a species `{ key, place, spot, entries, minLv, maxLv }`,
+ * of the place where it is the strongest. Trees, Unown and legends are left out.
  */
-export function callable(db, place, rs, { land = true } = {}) {
-  const now = entriesNow(db, place, rs);
+export function wildFolk(db, places, rs) {
   const best = new Map();
-  for (const spot of wildSpots(db, place, rs)) {
-    if (!spot.open || spot.kind === 'headbutt' || (!land && spot.kind === 'walk')) continue;
-    const here = now.filter((e) => spotOf(e) === spot.id);
-    const all = here.reduce((sum, e) => sum + e.rate, 0);
-    for (const key of new Set(here.map((e) => String(e.key)))) {
-      const { isLegendary, isMythical } = db.pokedex.species[key];
-      if (key === UNOWN || isLegendary || isMythical) continue;
-      const entries = here.filter((e) => String(e.key) === key);
-      const share = entries.reduce((sum, e) => sum + e.rate, 0) / all;
-      if (best.get(key)?.share >= share) continue;
-      const lows = entries.map((e) => e.minLv ?? 2);
-      best.set(key, { key, spot, entries, share, minLv: Math.min(...lows), maxLv: Math.max(...entries.map((e, i) => e.maxLv ?? lows[i])) });
+  for (const place of places) {
+    const pool = wildPool(place).filter((e) => !e.championOnly || rs?.championCleared);
+    for (const spot of spotsOf(place)) {
+      if (spot.kind === 'headbutt' || (spot.item && !(rs?.devMode === true || rs?.bag?.[spot.item] > 0)) || !spotOpen(db, rs, spot)) continue;
+      const here = pool.filter((e) => spotOf(e) === spot.id);
+      for (const key of new Set(here.map((e) => String(e.key)))) {
+        const species = db.pokedex.species[key];
+        if (!species || key === UNOWN || species.isLegendary || species.isMythical) continue;
+        const entries = here.filter((e) => String(e.key) === key).map((e) => ({ ...e, rate: 1 }));
+        const lows = entries.map((e) => e.minLv ?? 2);
+        const maxLv = Math.max(...entries.map((e, i) => e.maxLv ?? lows[i]));
+        if (!(best.get(key)?.maxLv >= maxLv)) best.set(key, { key, place, spot, entries, minLv: Math.min(...lows), maxLv });
+      }
     }
   }
-  const rows = [...best.values()];
-  const met = rows.filter((r) => rs.pokedexSeen?.includes(r.key));
-  return { met, unmet: rows.length - met.length };
+  return [...best.values()];
 }
 
-/** What is special about a called `key`: `{ ability, ivs }`, its hidden ability (null: the species has none) and how many IVs are 31. */
-export function callPerks(db, key) {
-  const ability = db.pokedex.species[key]?.hiddenAbility || null;
-  const { callIvs = 3, callIvsPlain = 4 } = db.rules.pointShop || {};
-  return { ability, ivs: ability ? callIvs : callIvsPlain };
-}
+/** So many IVs of a called Pokémon are 31 for sure ("3V"). */
+export const callIvs = (db) => db.rules.pointShop?.callIvs ?? 3;
 
-/** The Pokémon that answers the call: `{ mon, spot }` for a row of `callable`. */
-export function callWild(db, place, rs, { key, spot, entries }, rng = Math.random) {
-  const { ability, ivs } = callPerks(db, key);
+/** The Pokémon that answers the call: `{ mon, spot }` for a row of `wildFolk`, with its hidden ability where the species has one. */
+export function callWild(db, rs, { key, place, spot, entries }, rng = Math.random) {
+  const ability = db.pokedex.species[key]?.hiddenAbility;
   const stats = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
-  const best = Array.from({ length: ivs }, () => stats.splice(Math.floor(rng() * stats.length), 1)[0]);
+  const best = Array.from({ length: callIvs(db) }, () => stats.splice(Math.floor(rng() * stats.length), 1)[0]);
   const mon = wildMon(db, place, rs, spot, key, drawEntry(entries, rng).level, {
     ivs: Object.fromEntries(best.map((s) => [s, 31])), ...(ability ? { ability } : {}),
   });

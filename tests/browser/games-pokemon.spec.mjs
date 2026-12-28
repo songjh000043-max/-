@@ -933,7 +933,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     footer.id = 'pk-test-scroll-space';
     footer.style.cssText = 'position:absolute; top:840px; height:1px; width:1px; pointer-events:none';
     document.body.append(footer);
-    window.scrollTo(0, 120);
+    window.scrollTo(0, 100); // the menu row of the game still stands below the head of the site
   });
   const initialY = await page.evaluate(() => window.scrollY);
   expect(initialY).toBeGreaterThanOrEqual(100);
@@ -1833,7 +1833,6 @@ test('Pokémon Sinnoh: spray counts, trainer victory, collectibles and rematch',
   const wild = page.locator('[data-pk-action="wild"]');
   const spray = page.locator('[data-pk-action="repel"]');
   const picker = page.locator('[data-pk-modal="spray-picker"]');
-  const expire = page.locator('[data-pk-modal="spray-expire"]');
   const road = 'ch01_route_202';
   const forward = page.locator('[data-pk-gate="ch02_jubilife"]');
 
@@ -1898,13 +1897,19 @@ test('Pokémon Sinnoh: spray counts, trainer victory, collectibles and rematch',
   }
   await wild.click();
   await win();
-  await expect(expire).toContainText('스프레이의 효과가 떨어졌다! 또 쓰시겠습니까?');
-  await expect(expire.locator('[data-pk-spray-answer="yes"]')).toBeVisible();
-  await expect(expire.locator('[data-pk-spray-answer="no"]')).toBeVisible();
+  // Every kind in the bag is offered, whichever ran out.
+  await expect(picker).toContainText('스프레이의 효과가 떨어졌다!');
+  await expect(picker.locator('[data-pk-spray]')).toHaveCount(3);
+  await expect(picker.locator('[data-pk-spray-answer="no"]')).toBeVisible();
   await snapPair(page, pickerShot, '04_spray_picker_and_prompt.png');
-  await expire.locator('[data-pk-spray-answer="yes"]').click();
+  await picker.locator('[data-pk-spray="repel"]').click();
   await expect.poll(async () => (await region()).repelRemaining).toBe(1);
   await expect.poll(async () => (await region()).collectedItems.length).toBeGreaterThan(0);
+  await page.evaluate(async () => {
+    const save = window.__pkDebug.getState();
+    Object.assign(save.regions.sinnoh.bag, { repel: 0, 'super-repel': 0, 'max-repel': 0 });
+    await window.__pkDebug.setState(save);
+  });
   await wild.click();
   await win();
   await expect(page.locator('.pk-evt-line')).toContainText('다 썼다.');

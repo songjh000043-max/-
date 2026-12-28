@@ -307,6 +307,66 @@ test('스프레이 고르기: 마지막에 쓴 종류가 맨 위에 온다', asy
   expect(g.errors).toEqual([]);
 });
 
+test('스프레이가 켜져 있으면 다 이긴 길에서도 야생이 나오지 않고, 끄면 나온다', async ({ page }) => {
+  const g = await open(page, { width: 390, height: 844 });
+  await page.evaluate(() => window.__road('ch01_route_202', { trainerIdx: 99, afterDialogueIdx: 99 }, { completedStages: ['ch01_route_202'], repelRemaining: 2, repelActiveType: 'super-repel' }));
+  const spray = page.getByRole('switch', { name: '스프레이' });
+  const go = page.locator('[data-pk-action="wild"]');
+  await expect(spray).toContainText('2명 동안');
+  for (let i = 0; i < 3; i += 1) {
+    await go.click();
+    await expect(page.locator('.pk-alert').filter({ hasText: '스프레이를 꺼 주세요' })).toBeVisible();
+    expect((await g.region()).activeBattle).toBeFalsy();
+  }
+  await spray.click();
+  await expect(spray).toContainText('2명 남겨 둠');
+  await go.click();
+  await expect.poll(async () => (await g.region()).activeBattle?.kind).toBe('wild');
+  expect(g.errors).toEqual([]);
+});
+
+test('스프레이가 다 떨어지면 가방에 있는 종류를 모두 보여 주고, 고르면 바로 켜진다', async ({ page }) => {
+  const g = await open(page, { width: 390, height: 844 });
+  const spray = page.getByRole('switch', { name: '스프레이' });
+  const go = page.locator('[data-pk-action="wild"]');
+  const say = page.locator('[data-pk-spray-msg]');
+  // One trainer beaten with the last of a `repel`; `bag` = what else there is.
+  const runOut = async (bag) => {
+    await page.evaluate((bag) => window.__road('ch01_route_202', {}, { bag, repelRemaining: 1, repelActiveType: 'repel' }), bag);
+    await page.evaluate(() => { for (const m of window.__pkDebug.getState().regions.sinnoh.party) m.level = 100; });
+    await go.click();
+    await page.locator('.pk-stage.is-battle').waitFor();
+    for (let i = 0; i < 12 && (await g.region()).activeBattle; i += 1) {
+      const fight = page.locator('.pk-controls-slot .pk-cmd-fight');
+      await expect.poll(async () => await fight.isEnabled().catch(() => false) || !(await g.region()).activeBattle).toBe(true);
+      if (!(await g.region()).activeBattle) break;
+      await fight.click();
+      await page.locator('.pk-move-btn').first().click();
+      await page.waitForTimeout(150);
+    }
+  };
+  await runOut({ 'super-repel': 2, 'max-repel': 1 }); // none of the same kind
+  await expect(say).toHaveText(['스프레이의 효과가 떨어졌다!', '어느 것을 또 쓰시겠습니까?']);
+  await expect(page.locator('[data-pk-spray]')).toHaveCount(2);
+  await shot(page, 'spray-out');
+  await page.locator('[data-pk-spray="max-repel"]').click();
+  await expect(spray).toHaveAttribute('aria-checked', 'true');
+  await expect(spray).toContainText('3명 동안');
+
+  await runOut({ 'super-repel': 1 }); // one other kind: 예 / 아니오
+  await expect(page.locator('[data-pk-spray-left]')).toHaveText('실버스프레이 ×1 남음');
+  await page.locator('[data-pk-spray-answer="no"]').click();
+  await expect(spray).toHaveAttribute('aria-checked', 'false');
+  expect((await g.region()).bag['super-repel']).toBe(1);
+
+  await runOut({ 'super-repel': 1, repel: 1 });
+  await page.locator('[data-pk-spray-answer="no"]').click(); // none of them
+  await expect(spray).toHaveAttribute('aria-checked', 'false');
+  await runOut({});
+  await expect(page.locator('.pk-evt-line')).toContainText('이제 야생 포켓몬도 나와요.');
+  expect(g.errors).toEqual([]);
+});
+
 test('개발자 모드: 스프레이 스위치가 야생 차단을 켜고 끈다', async ({ page }) => {
   const g = await open(page, { admin: true });
   const spray = page.getByRole('switch', { name: '스프레이' });

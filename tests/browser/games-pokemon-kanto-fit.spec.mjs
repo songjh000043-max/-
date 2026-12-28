@@ -96,6 +96,7 @@ async function tour(page, at, look) {
   }
   await at(TOWER, { until: TOWER });
   await look('road');
+  await page.getByRole('switch', { name: '스프레이' }).click(); // off: nobody wild comes while it is on
   await page.locator('[data-pk-action="wild"]').click();
   await expect(page.locator('.pk-cmd-fight')).toBeEnabled({ timeout: 20000 });
   await look('ghost');

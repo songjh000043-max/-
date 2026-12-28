@@ -219,15 +219,20 @@ ${X} .pk-fx-purse { display: flex; align-items: center; justify-content: space-b
 ${X} .pk-fx-purse > .pk-fx-coin { justify-content: center; }
 ${G} .pk-fx .pk-fx-thirds { flex-wrap: nowrap; align-self: stretch; }
 ${G} .pk-fx .pk-fx-thirds > .pk-pt-tab { flex: 1 1 0; min-width: 0; padding: 0 4px; }
-${X} .pk-fx-mons { ${FRAME} display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 2px; min-width: 0; padding: 6px; }
+${X} .pk-fx-mons { ${FRAME} display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 2px; min-width: 0; padding: 6px; }
 ${X} .pk-fx-mon {
   display: grid; justify-items: center; align-content: start; gap: 1px; min-width: 0; min-height: 104px; margin: 0; padding: 2px 2px 6px;
   border: 0; border-radius: 0; background: none; box-shadow: none; color: #283038; font: inherit; text-align: center; cursor: pointer; touch-action: manipulation;
 }
 ${X} .pk-fx-mon > strong { max-width: 100%; font-size: 14px; line-height: 1.25; word-break: keep-all; overflow-wrap: break-word; }
 ${X} .pk-fx-mon > small { color: #506070; font-size: 12px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+${X} .pk-fx-mon { position: relative; }
+${X} .pk-fx-iv { position: absolute; top: 2px; right: 6px; padding: 1px 5px; border: 2px solid #731800; background: #f05800; color: #fff; font-size: 12px; font-weight: 700; line-height: 1.25; }
+${X} .pk-fx-mon:disabled { opacity: 1; cursor: default; }
+${X} .pk-fx-mon:disabled > img { filter: grayscale(1); opacity: 0.6; }
+${X} .pk-fx-mon:disabled > .pk-fx-iv { border-color: #506070; background: #7b8394; }
 ${X} .pk-fx-mon:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px #f05800; }
-@media (hover: hover) { ${X} .pk-fx-mon:hover { background: #e4f4f8; } }
+@media (hover: hover) { ${X} .pk-fx-mon:enabled:hover { background: #e4f4f8; } }
 ${X} .pk-fx-show > .pk-fx-perks { font-size: 14px; font-weight: 600; line-height: 1.4; text-align: center; word-break: keep-all; }
 @media (max-height: 700px) { ${X} [data-pk-exchange-view="goods"] > .pk-fx-note { display: none; } }
 ${X} .pk-fx-boost { display: grid; gap: 10px; }

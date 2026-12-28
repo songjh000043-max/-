@@ -408,14 +408,15 @@ export function renderHallOfFameModal(db, regionState, { onContinue, onOpenRegio
 // Spray, save choice, destinations
 // ---------------------------------------------------------------------------
 
-/** Spray choice when two or more kinds are in the bag: `repels` = getOwnedRepels(). */
-export function renderSprayPickerModal(db, repels, { onPick, onClose } = {}) {
+/** Spray choice when two or more kinds are in the bag: `repels` = getOwnedRepels(). `sayKo`: the last one ran out; `onNo`: none of them. */
+export function renderSprayPickerModal(db, repels, { sayKo = '', onPick, onNo = null, onClose } = {}) {
   return winModal({
     name: 'spray-picker',
     title: '스프레이',
     size: 'pk-modal-sm',
     onClose,
     bodyChildren: [
+      sayKo ? winSay(null, sayKo.split('\n').map((text) => el('p', { dataset: { pkSprayMsg: '1' }, text }))) : null,
       el('div', { className: 'pk-win-list' }, (Array.isArray(repels) ? repels : []).map((r) => el('button', {
         type: 'button',
         className: 'pk-win-plate pk-win-line',
@@ -428,6 +429,7 @@ export function renderSprayPickerModal(db, repels, { onPick, onClose } = {}) {
       ]))),
       el('p', { className: 'pk-win-note', text: '적힌 수만큼 트레이너를 만날 때까지 야생 포켓몬이 나오지 않아요.' }),
     ],
+    footChildren: onNo ? [ptButton('쓰지 않는다', { dataset: { pkSprayAnswer: 'no' }, onClick: () => onNo() })] : [],
   }).backdrop;
 }
 

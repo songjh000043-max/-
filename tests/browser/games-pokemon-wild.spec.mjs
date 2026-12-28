@@ -128,6 +128,13 @@ test('트레이너가 기다려도 야생을 찾을 수 있고, 스프레이를 
     expect(rs.stageProgress).toEqual(before);
     rs.repelRemaining = 2;
     expect(story.findWild(db, stage(id), rs)).toBeNull();
+    // Nobody left to fight, or the road is over: while the spray is on, still nobody wild.
+    rs.stageProgress.trainerIdx = (stage(id).trainers || []).length;
+    expect(story.findWild(db, stage(id), rs), `${id}: 다 이긴 길`).toBeNull();
+    rs.completedStages.push(id);
+    expect(story.findWild(db, stage(id), rs), `${id}: 지나온 길`).toBeNull();
+    rs.repelRemaining = 0;
+    expect(story.findWild(db, stage(id), rs), `${id}: 스프레이가 없으면`).toBeTruthy();
   }
 });
 

@@ -219,14 +219,14 @@ export function isRoadStage(stage) {
 
 /**
  * Wild steps (wins, catches or escapes) needed between road trainer `k - 1` and trainer `k`.
- * The stage's `targetWins` is spread over its trainers, so the total wild count of a road is unchanged.
+ * The stage's `targetWins` is spread over its trainers, but never thinner than one each: a road full of trainers has wild Pokémon, too.
  */
 export function wildStepsBeforeTrainer(stage, k) {
   const target = Math.max(0, Math.floor(stage?.encounters?.targetWins || 0));
   const total = (stage?.trainers || []).length;
   if (total === 0) return target;
   const upTo = (n) => Math.ceil((target * Math.min(n, total)) / total);
-  return Math.max(0, upTo(k + 1) - upTo(k));
+  return target > 0 && k < total ? Math.max(1, upTo(k + 1) - upTo(k)) : 0;
 }
 
 /**
@@ -864,21 +864,7 @@ function tickRepelAfterTrainer(db, regionState) {
   const slug = regionState.repelActiveType || 'repel';
   regionState.repelRemaining = 0;
   regionState.repelActiveType = null;
-  return makeRepelExpired(db, regionState, slug);
-}
-
-function makeRepelExpired(db, regionState, slug) {
-  const nameKo = db?.items?.[slug]?.nameKo || slug;
-  const remainingInBag = regionState?.bag?.[slug] || 0;
-  return {
-    slug,
-    nameKo,
-    remainingInBag,
-    messageKo: remainingInBag > 0
-      ? '스프레이의 효과가 떨어졌다! 또 쓰시겠습니까?'
-      : `스프레이의 효과가 떨어졌다! ${withJosa(nameKo, '을', '를')} 다 썼다.`,
-    choicesKo: remainingInBag > 0 ? ['예', '아니오'] : [],
-  };
+  return { slug, nameKo: db?.items?.[slug]?.nameKo || slug };
 }
 
 /**
@@ -1329,15 +1315,11 @@ export function resolveStorySprite(sprite, regionState) {
 }
 
 /** True while a spray (or the dev wild block) keeps wild Pokémon away here. */
-export function wildBlocked(regionState, stage) {
+export function wildBlocked(regionState) {
   // Dev mode wild block: skips every wild encounter without touching repel counters or the bag.
   if (regionState?.devNoWild === true) return true;
-  // Repel: no wild Pokémon while this road still has an unbeaten trainer (the repel ticks per trainer,
-  // see advanceStage). On a road whose trainers are all beaten, wild Pokémon appear as usual.
-  if (!regionState || regionState.devMode === true || !((regionState.repelRemaining || 0) > 0)) return false;
-  const onThisRoad = !regionState.stageId || regionState.stageId === stage.id;
-  const trainerLeft = (regionState.stageProgress?.trainerIdx || 0) < (stage.trainers || []).length;
-  return onThisRoad && trainerLeft && !isCompleted(regionState, stage.id);
+  // The spray ticks per trainer (see advanceStage). While its switch is on nobody wild comes, on a road without trainers too.
+  return regionState?.devMode !== true && (regionState?.repelRemaining || 0) > 0;
 }
 
 /**
@@ -1346,7 +1328,7 @@ export function wildBlocked(regionState, stage) {
  */
 export function findWild(db, stage, regionState, { roamers = true, rng = Math.random, spotId = null } = {}) {
   if (!wildPool(stage).length) return null;
-  if (wildBlocked(regionState, stage)) {
+  if (wildBlocked(regionState)) {
     // Where roaming Pokémon have roads of their own, a strong lead still meets them behind a spray.
     const bold = roamers && roamOf(db) && regionState.devNoWild !== true && rollRoamer(db, regionState, rng, { stageId: stage.id, sprayed: true });
     const spot = bold && wildSpots(db, stage, regionState).find((s) => s.open && (spotId ? s.id === spotId : ['walk', 'surf'].includes(s.kind)));

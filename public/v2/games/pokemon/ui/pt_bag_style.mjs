@@ -424,6 +424,8 @@ export const PT_BAG_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-bag-eff { color: #505870; font-size: 11px; line-height: 1.25; word-break: keep-all; }
 .game-host[data-game="pokemon"] .pk-bag-qty { flex: none; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .game-host[data-game="pokemon"] .pk-bag-list > .pk-ctrl-empty { grid-column: 1 / -1; color: #585868; }
+@media (pointer: coarse) { .game-host[data-game="pokemon"] .pk-bag-list { --row: 40px; } } /* a tablet: a finger, as on a phone */
+.game-host[data-game="pokemon"] .is-turned .pk-bag-list { --row: 40px; }
 @container pk-ctrl (max-width: 480px) {
   .game-host[data-game="pokemon"] .pk-bag-list { --row: 40px; grid-template-columns: minmax(0, 1fr); }
   .game-host[data-game="pokemon"] .pk-bag-recent i { display: none; }

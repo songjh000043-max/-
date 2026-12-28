@@ -93,6 +93,45 @@ for (const [size, share] of [[{ width: 402, height: 706 }, 0.97], [{ width: 390,
   });
 }
 
+for (const size of [{ width: 844, height: 390 }, { width: 667, height: 375 }, { width: 568, height: 320 }]) {
+  test(`눕힌 폰 ${size.width}×${size.height}: 그림 옆에 단추가 서고, 게임까지 밀면 그림·말·단추가 한 화면에 다 보인다`, async ({ page }) => {
+    const errors = await open(page, { width: 390, height: 844 });
+    const upright = (await look(page)).stage;
+    await page.setViewportSize(size); // turned while it is open
+    const side = () => page.evaluate(() => {
+      const box = (s) => document.querySelector(`.game-host ${s}`).getBoundingClientRect();
+      scrollTo(0, scrollY + box('.pk-view-row').top - 4);
+      const [card, slot, stage] = ['.pk-viewport-card', '.pk-controls-slot', '.pk-stage'].map(box);
+      return { beside: slot.left >= card.right && Math.abs(slot.top - card.top) < 1, seen: card.bottom <= innerHeight + 1 && slot.bottom <= innerHeight + 1,
+        hidden: document.querySelector('.pk-controls-slot').scrollHeight - Math.ceil(slot.height), stage: [stage.width, stage.height].map(Math.round), wide: document.documentElement.scrollWidth - innerWidth };
+    });
+    await expect.poll(async () => (await side()).beside).toBe(true);
+    const road = await side();
+    expect(await page.locator('.pk-root').evaluate((n) => getComputedStyle(n).isolation)).toBe('isolate'); // the menu row never lies over the head of the site
+    expect(road.stage[1]).toBeGreaterThanOrEqual(size.height > 330 ? 170 : 120);
+    const all = async (label) => {
+      const now = await side();
+      expect([now.beside, now.seen, now.wide], label).toEqual([true, true, 0]);
+      expect(now.hidden, `${label}: 밀어야 보이는 단추`).toBeLessThanOrEqual(size.height > 330 ? 1 : 60);
+      expect(now.stage, `${label}: 그림 크기`).toEqual(road.stage);
+    };
+    await all('길');
+    await goTo(page, 'ch02_oreburgh_city');
+    await all('마을');
+    await goTo(page, 'ch03_route_204', {}, '399');
+    await all('명령');
+    for (const cls of ['fight', 'bag', 'mon']) {
+      await page.locator(`.pk-ctrl-battle .pk-cmd-${cls}`).click();
+      await all(cls);
+      await page.locator('.pk-ctrl-battle .pk-pt-back').click();
+    }
+    await goTo(page, 'ch03_route_204');
+    await page.setViewportSize({ width: 390, height: 844 }); // and back
+    await expect.poll(async () => (await look(page)).stage).toEqual(upright);
+    expect(errors).toEqual([]);
+  });
+}
+
 test('폰: 장소의 말은 그림 아래쪽에 잠깐 떴다가 사라지고, 같은 말은 다시 뜨지 않는다', async ({ page }) => {
   const errors = await open(page, { width: 390, height: 664 }, { fast: false });
   const talk = page.locator('.pk-dialogue');

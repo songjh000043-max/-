@@ -1,6 +1,6 @@
 /** Wild Pokémon that `모험하기` does not lead to: those out on the water of a road, the water and ruins of a town, and `낚시` wherever a rod catches something. */
 import { findWild, formatStoryText, getStage, getStageProgressSummary, getTownForStage, isRoadStage, isStageCleared } from '../engine/story.mjs';
-import { drawWild, rodSpots, searchSpots, swarmToday, wildBattleOpts, wildIntroKo, wildPool, wildSpots } from '../engine/wild.mjs';
+import { drawWild, rodSpots, searchSpots, swarmToday, wildBattleOpts, wildIntroKo, wildSpots } from '../engine/wild.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { createFishing, fishLabel, shoreScene } from './fishing.mjs';
 import { el, facilityShell, getSpecies, makeImg } from './menus.mjs';
@@ -28,19 +28,12 @@ export const NO_FIGHTER_KO = '싸울 수 있는 포켓몬이 없어요.';
 export const REST_FIRST_KO = `${NO_FIGHTER_KO} 포켓몬센터에서 쉬고 오세요.`;
 export const hasFighter = (rs) => (rs.party || []).some((m) => m && !m.isEgg && m.hp > 0);
 
-/**
- * Where wild Pokémon can be met right now, on foot or by the water: `{ place, stageId, land }` (`stageId` null in a town, `land` false:
- * only its water), or `{ whyKo }`.
- */
-export function wildHere(db, world, rs) {
-  const { phase } = getStageProgressSummary(db, rs);
-  const later = { whyKo: '이야기를 조금 더 진행하면 여기서 야생 포켓몬을 만날 수 있어요.' };
-  const town = townAt(world, rs);
-  if (town) return rs.currentFlyId || ['visit', 'town', 'complete'].includes(phase) ? { place: town, stageId: null, land: grassOpen(db, rs, town) } : later;
-  const stage = rs.currentFlyId ? null : getStage(db, rs.stageId);
-  if (!wildPool(stage).length) return { whyKo: '여기에는 야생 포켓몬이 없어요. 풀숲이나 물가가 있는 곳에서 열어 보세요.' };
-  const reached = isRoadStage(stage) || phase === 'wildBoss' || isStageCleared(db, rs, stage.id);
-  return reached && canStray(db, rs, stage) ? { place: stage, stageId: stage.id, land: true } : later;
+/** Why nobody can be called to this place now, '' = somebody can: not into a gym or the League, nor into the middle of the story. */
+export function noCallKo(db, rs) {
+  const { stage, phase } = getStageProgressSummary(db, rs);
+  if (rs.leagueRun || (!rs.currentFlyId && stage?.type === 'gym')) return '여기서는 부를 수 없어요. 밖으로 나가서 불러 주세요.';
+  const free = rs.currentFlyId || ['visit', 'town', 'complete'].includes(phase) || ((isRoadStage(stage) || phase === 'wildBoss') && canStray(db, rs, stage));
+  return free ? '' : '이야기를 조금 더 진행한 뒤에 부를 수 있어요.';
 }
 
 export function createWildFeature(ctx) {
@@ -178,4 +171,4 @@ export function createWildFeature(ctx) {
 
 /** Why no wild Pokémon came although the player looked for one. */
 export const noWildKo = (rs, devOn) => (devOn && rs.devNoWild ? '야생 포켓몬 차단을 켜 두어서 나타나지 않아요.'
-  : rs.repelRemaining > 0 ? '스프레이를 뿌려서 야생 포켓몬이 다가오지 않아요.' : '야생 포켓몬이 보이지 않아요.');
+  : rs.repelRemaining > 0 ? '스프레이를 뿌려서 야생 포켓몬이 다가오지 않아요. 만나려면 스프레이를 꺼 주세요.' : '야생 포켓몬이 보이지 않아요.');
