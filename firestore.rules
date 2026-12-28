@@ -32,7 +32,7 @@ service cloud.firestore {
    allow update: if sharedAdmin() && manifestValid() && request.resource.data.revision == resource.data.revision + 1;
    match /chunks/{chunk} {
     allow get, list: if request.auth != null;
-    allow create, update: if sharedAdmin() && chunk.matches('([a-z]+|m_[a-f0-9]{64})_[0-9]+') && chunkValid();
+    allow create, update: if sharedAdmin() && chunk.matches('([a-z]+|[mp]_[a-f0-9]{64})_[0-9]+') && chunkValid();
     allow delete: if sharedAdmin();
    }
   }
@@ -134,7 +134,7 @@ service cloud.firestore {
    }
    match /chunks/{chunk} {
     allow get, list: if owner(uid);
-    allow create, update: if owner(uid) && chunk.matches('([a-z]+|m_[a-f0-9]{64})_[0-9]+') && chunkValid();
+    allow create, update: if owner(uid) && chunk.matches('([a-z]+|[mp]_[a-f0-9]{64})_[0-9]+') && chunkValid();
     allow delete: if owner(uid);
    }
   }

@@ -35,6 +35,9 @@ test('Firestore emulator: owner-only access, atomic migration and legacy freeze'
   const snap1=api.doc(a,'users','alice','v2','manifest','history','1'),sd=(await api.getDocFromServer(snap1)).data(); // only the photo list of a snapshot may change (2026-12-23)
   await assertSucceeds(api.setDoc(snap1,sd));await assertFails(api.setDoc(snap1,{...sd,cards:sd.cards+1}));await assertFails(api.setDoc(snap1,{...sd,manifest:{...sd.manifest,sections:{}}}));
   await assertFails(api.getDocFromServer(api.doc(b,'users','alice','v2','manifest','historyChunks',historyChunk.id)));
+  // 사진 묶음 (2026-12-28): a document that holds several photos has a name of its own kind
+  for(const [id,ok] of [['p_'+'a'.repeat(64)+'_0',true],['p_'+'a'.repeat(63)+'_0',false],['q_'+'a'.repeat(64)+'_0',false]])await (ok?assertSucceeds:assertFails)(api.setDoc(api.doc(a,'users','alice','v2','manifest','chunks',id),{payload:'{}',hash:'a'.repeat(64),size:2}));
+  await assertFails(api.setDoc(api.doc(b,'users','alice','v2','manifest','chunks','p_'+'a'.repeat(64)+'_0'),{payload:'{}',hash:'a'.repeat(64),size:2}));await assertFails(api.setDoc(api.doc(a,'shared','drive','chunks','p_'+'a'.repeat(64)+'_0'),{payload:'{}',hash:'a'.repeat(64),size:2}));
   const coll=api.collection(a,'users','alice','v2','manifest','chunks');await assertSucceeds(api.getDocsFromServer(api.query(coll,api.limit(1))));
   await assertFails(api.getDocsFromServer(api.query(api.collection(b,'users','alice','v2','manifest','chunks'),api.limit(1))));
  }finally{await env.cleanup()}

@@ -762,7 +762,8 @@ export function mergeStates(base,local,server){
  mergeLocked(out,base,local,server);
  // a photo the server let go of since (its deck was locked, a deletion) does not come back with this device's copy unless a card here still uses it
  const used=new Set([...out.cards,...arr(out.trash).flatMap(e=>arr(e.cards).map(r=>r.item))].flatMap(cardRefs));
- out.media={...(server?.media||{})};for(const [k,v] of Object.entries(local?.media||{}))if(!out.media[k]&&!isLink(k)&&(used.has(k)||!base?.media?.[k]))out.media[k]=clone(v);
+ out.media={...(server?.media||{})};for(const k of new Set(arr(server?.cards).flatMap(cardRefs)))if(!used.has(k))delete out.media[k]; // nor does one stay that only the server's cards used (a deck locked here): the save would go on naming its readable copy
+ for(const [k,v] of Object.entries(local?.media||{}))if(!out.media[k]&&!isLink(k)&&(used.has(k)||!base?.media?.[k]))out.media[k]=clone(v);
  // settings: key by key; study sessions deck by deck (this device's wins when both moved — it is the one in hand)
  const bs=base?.settings||{},ls=local?.settings||{},ss=server?.settings||{};
  out.settings=mergeKeys(bs,ls,ss,(k,l,s)=>k==='sessions'?s:l);
