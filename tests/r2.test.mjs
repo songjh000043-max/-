@@ -73,6 +73,10 @@ test('R2 Worker: uploads held open, a second copy of the program, one name writt
 test('R2 client: a limit is said in words, once, and is taken for no other trouble',async()=>{
  const {quotaHit}=await import('../public/v2/account.mjs');for(const [status,error,word] of [[413,'USER_QUOTA_EXCEEDED',/200MB/],[429,'DAILY_UPLOAD_LIMIT',/2,000장/],[507,'BUCKET_QUOTA_EXCEEDED',/관리자/]]){const c=cloudflare();let n=0;c.fail(()=>{n++;return new Response(JSON.stringify({error}),{status})});await assert.rejects(()=>client(c).put('mine',sha('data:image/png;base64,QUJD'),'data:image/png;base64,QUJD'),e=>e.limit===error&&word.test(e.message)&&!quotaHit(e)&&!/offline|network|failed to fetch|unavailable|deadline/i.test(e.message+e.code));assert.equal(n,1)}
 });
+test('R2 client: after a refusal it waits — the day\'s count till the next day, room ten minutes — and asks at once when told to (S-032)',()=>{
+ let t=Date.UTC(2026,11,28,20);const r=makeR2({baseUrl:'https://w.example',now:()=>t}),a='a'.repeat(64),b='b'.repeat(64);assert.equal(r.waits(a),false);r.refused(a,{limit:'DAILY_UPLOAD_LIMIT'});assert.ok(r.waits(a)&&r.waits(b));t=Date.UTC(2026,11,28,23,59);assert.ok(r.waits(b));t=Date.UTC(2026,11,29,0,2);assert.equal(r.waits(a),false);
+ r.refused(a,{limit:'USER_QUOTA_EXCEEDED',room:100});assert.ok(r.waits(a));assert.equal(r.waits(b),false);assert.equal(r.waits(b,100),false);assert.ok(r.waits(b,101)&&r.waits(b));t+=601e3;assert.equal(r.waits(a),false);r.refused(a,{limit:'BUCKET_QUOTA_EXCEEDED'});assert.ok(r.waits(b));r.again();assert.equal(r.waits(b),false)
+});
 test('R2 client: every kind of file comes back letter for letter',async()=>{
  const c=cloudflare(),r=client(c),b64=n=>Buffer.from(Array.from({length:n},(_,i)=>i*7&255)).toString('base64');
  const files=['data:image/png;base64,'+b64(1000),'data:image/webp;base64,'+b64(70001),'data:audio/webm;codecs=opus;base64,'+b64(500),'data:video/mp4;codecs="avc1.4d,mp4a";base64,'+b64(99), // a comma inside: not cut there

@@ -40,7 +40,7 @@ export function makeShared(api,fs,user,{photos=null,admin=M.SHARED_ADMIN,bundle=
   async function write(state,base,{onProgress=()=>{}}={}){
     if(!isAdmin)throw Error('공유 드라이브는 관리자만 수정할 수 있어요.');
     const shared={...M.empty(),folders:state.folders,decks:state.decks,cards:state.cards,media:state.media};
-    const rev=base.revision+1,encoded=await encode(shared,{base:base.manifest,load:photos&&(keys=>photos.load(keys,{keep:false})),onProgress,bundle,r2:r2&&{client:r2,scope:'shared',renew:photos?.renew}});
+    const rev=base.revision+1,encoded=await encode(shared,{base:base.manifest,load:photos&&(keys=>photos.load(keys,{keep:false})),onProgress,bundle,r2:r2&&{client:r2,scope:'shared',renew:photos?.renew,here:photos?.here}});
     const next=await stageRefs(base.manifest,reuseRefs(base.manifest,encoded),rev),delta=planWrites(base.manifest,next);
     const total=delta.changed.reduce((n,r)=>n+r.size,0);let sent=0;const told=n=>onProgress({bytes:true,done:sent+=n,total});told(0);await send(delta.changed,base,told);onProgress({finish:true});
     const list=await packManifest(next.manifest,async(i,h)=>'mediaindex_'+await contentDigits(i,h));let oldIndex=[];

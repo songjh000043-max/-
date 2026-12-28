@@ -137,7 +137,10 @@ export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null,pa
  // Photos the list does not hold yet. One that is on this device nowhere, and on no list that was read again just now (photos.mjs isLost), is let go and said (onLost): the 공유 드라이브
  // dropped it before this account had its own copy, or a backup came without it. Refusing the save would not bring it back and would keep every card and answer from being saved. Its
  // place in the list stays ([]), so it is looked for again later. A line that is down, or a device that does not answer, still stops the save.
- const bringPhotos=(state,tell)=>async keys=>{const {got,lost}=await photos.loadMost(keys,{keep:false});if(!lost.length)return got;const only=sharedOnly(state),own=lost.filter(k=>!only.has(k)),saved=own.length?await inSaves(own):new Map();for(const k of lost)got.set(k,saved.get(k)||{gone:true});tell(own.filter(k=>!saved.has(k)).length);return got};
+ const searched=new Map(); // every kept save was gone through for this photo, in vain: when. Not again with each save, it is some 40 reads
+ const absent=k=>Date.now()-searched.get(k)<3600e3&&!photos.here(k)&&!photos.listed('shared',k);
+ // empty(k): its place in the list is empty already — another device keeps it, over a limit of the photo store (S-032). That one is nowhere to be had for now, and no reason to stop this save.
+ const bringPhotos=(state,tell,empty=()=>false)=>async keys=>{let r;try{r=await photos.loadMost(keys,{keep:false})}catch(e){const not=new Set(e.code||!/PHOTO_UNKNOWN|MISSING/.test(e.cause?.message||'')?[]:(e.missing||[]).filter(empty));if(!not.size||not.size<e.missing.length)throw e;r=await photos.loadMost(keys.filter(k=>!not.has(k)),{keep:false});r.lost.push(...not)}const {got,lost}=r;if(!lost.length)return got;const only=sharedOnly(state),own=lost.filter(k=>!only.has(k)),ask=own.filter(k=>!(Date.now()-searched.get(k)<3600e3)),saved=ask.length?await inSaves(ask):new Map();for(const k of ask)saved.has(k)?searched.delete(k):searched.set(k,Date.now());for(const k of lost)got.set(k,saved.get(k)||{gone:true});tell(own.filter(k=>!saved.has(k)));return got};
  // An earlier save may still show a photo the live list has dropped (another device deleted the card, this one changed it): its pieces are there as long as that save is kept. Looked for only when a photo
  // seems lost; a save that cannot be read stops this one, as a line that is down does.
  async function inSaves(keys){await snapJob;const out=new Map(),left=new Set(keys),from=async k=>await fromLive(k)??await fromArchive(k);
@@ -147,7 +150,7 @@ export function makeRemote(api,fs,uid,{token=null,roomAt=TWICE_OK,photos=null,pa
   return out}
  async function write(state,base,{onProgress=()=>{},onPrepared=async()=>{},moved=null}={}){
   if(base.kind==='v2')seedMedia(state,base.manifest); // files the server already has are not cut and hashed again (seconds on a phone)
-  let gone=0;const before=base.kind==='v2'?base.manifest:null,encoded=await encode(state,{base:before,load:photos&&bringPhotos(state,n=>{gone+=n}),onProgress,mirror:photos?.mirrored||null,bundle,r2:r2&&{client:r2,scope:'mine',renew:photos?.renew},moved}),digest=await manifestDigest(encoded.manifest),rev=base.kind==='legacy'?1:base.revision+1;
+  /* one whose place was empty already is not told again: another device may be keeping it (S-032) */let gone=0;const before=base.kind==='v2'?base.manifest:null,empty=k=>!!r2&&before?.media?.[k]?.length===0,encoded=await encode(state,{base:before,load:photos&&bringPhotos(state,ks=>{gone+=ks.filter(k=>!empty(k)).length},empty),onProgress,mirror:photos?.mirrored||null,bundle,r2:r2&&{client:r2,scope:'mine',renew:photos?.renew,here:photos?.here,keep:photos?.keep,listed:k=>photos?.listed('shared',k),absent:k=>empty(k)&&absent(k)},moved}),digest=await manifestDigest(encoded.manifest),rev=base.kind==='legacy'?1:base.revision+1;
   if(gone)photos.onLost?.(gone);await onPrepared({digest,revision:rev});
   await makeRoom(encoded.manifest.totalBytes,base,onProgress);
   const now=Date.now(),key=await cardsKey(state),prev=base.kind==='v2'?base.manifest:null,snap=wantSnapshot(prev,key,now);

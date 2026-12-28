@@ -12,7 +12,7 @@ export function quotaHold({pause=QUOTA_PAUSE,onEnd=()=>{},onChange=()=>{},now=()
  return{get on(){return now()<until},get until(){return until},get error(){return error},start(e){error=e;set(now()+pause);clearTimeout(t);t=setTimeout(()=>{t=0;set(0);error=null;onEnd()},pause);t?.unref?.()},over(){clearTimeout(t);t=0;error=null;if(until)set(0)}}}
 import * as M from './model.mjs';
 import {makeRemote} from './remote.mjs';
-import {toMove,sharedOnly,R2_FILE} from './storage.mjs';
+import {toMove,sharedOnly,waitingHere,R2_FILE} from './storage.mjs';
 import {makeR2,packUp,r2Ref} from './r2.mjs';
 import {R2_URL} from './r2-config.mjs';
 import {makeGameCloud} from './game-cloud.mjs';
@@ -26,7 +26,7 @@ const HOSTS=new Set(['f-flash.web.app','f-flash.firebaseapp.com','daily-cards-8f
 const baseOnly=b=>({kind:b.kind,revision:b.revision,manifest:b.manifest||null});
 // A manual check can verify the server even when replacing the current UI would be unsafe.
 export const syncReadyStatus=record=>record.dirty?'기기 저장 완료 · 서버 저장 대기':'서버 저장 상태 확인 중';
-export const SYNCED_STATUS='저장 완료';
+export const SYNCED_STATUS='저장 완료',HELD_STATUS='사진 한도를 넘어 일부 사진은 이 기기에만 보관됐어요 · 공부 기록은 정상 저장됩니다';
 // Boot retries (auto or 다시 시도) reuse the download / merge still under way instead of starting another one beside it — two or three
 // copies downloading at once made the % bar jump up and down and the slow phone fail for good (user 2026-12-20). A failed job is dropped
 // so the next try starts fresh; a finished one is kept so the next try takes it at once.
@@ -79,7 +79,7 @@ export async function initAccount(ctx,hooks){
  // a page thrown away in the middle of the download starts its bar where it was: the pieces are still here (remote.mjs bring)
  const BOOT_AT='dc-boot-at',bootFrom=()=>{try{const [t,p]=JSON.parse(sessionStorage.getItem(BOOT_AT))||[];return Date.now()-t<10*60e3?Math.min(90,p||0):0}catch{return 0}};
  const bootTop=climbing(),step=(label,pct,{boot}={})=>{pct=Math.max(0,Math.min(100,Math.round(pct)));if(bootBox()){pct=bootTop.at(pct);if(pct%2===0)try{sessionStorage.setItem(BOOT_AT,JSON.stringify([Date.now(),pct]))}catch{}}status(label+' · '+pct+'%');if(boot)bootNote(boot);bootBar(pct)};
- let beat=Date.now();const status=t=>{beat=Date.now();label.textContent=t;label.dataset.tone=/충돌|실패|중단|오프라인/.test(t)?'warning':/대기|확인 중|변경사항/.test(t)?'neutral':/완료/.test(t)?'success':'neutral';const was=saved;saved=t===SYNCED_STATUS||t==='다른 기기 기록과 합쳐 저장 완료';if(was!==saved)paintPush()};
+ let beat=Date.now();const status=t=>{beat=Date.now();label.textContent=t;label.dataset.tone=/충돌|실패|중단|오프라인/.test(t)?'warning':/대기|확인 중|변경사항/.test(t)?'neutral':/완료/.test(t)?'success':'neutral';const was=saved;saved=t===SYNCED_STATUS||t===HELD_STATUS||t==='다른 기기 기록과 합쳐 저장 완료';if(was!==saved)paintPush()};
  controls(true);
  if(!HOSTS.has(location.hostname)){status('개발 미리보기 · 기기 내 저장');login.textContent='개발 미리보기';login.disabled=true;hooks.ready();hooks.lock(false);return}
  hooks.lock(true);let auth,authAPI,api,fs;
@@ -111,7 +111,7 @@ export async function initAccount(ctx,hooks){
   retryTimer=setTimeout(async()=>{if(!isActive(a))return;if(retryN>=2){try{await api.disableNetwork(fs);await api.enableNetwork(fs)}catch(e){console.warn(e)}}run(a)},wait)}
  function schedule(a){if(!isActive(a)||a.out||quota.on)return;if(a.conflict){queueConflictPrompt(a);return}clearTimeout(timer);timer=setTimeout(()=>run(a),4000)}
  function controller(a){
-  return{persistLocal:(next,expected,{mirror=false}={})=>enqueue(a,async()=>{if(!isActive(a)||ctx.locked||ctx.state!==expected)throw Error('자료가 변경되었습니다. 다시 시도하세요.');const r=mirror?{...a.record,state:next}:{...a.record,state:next,dirty:true,version:a.record.version+1}; /* mirror: only the 공유 드라이브's copy was renewed — every device makes its own, so it goes up with the next real change */await saveRecord(a,r);a.record=r}),changed:()=>{if(isActive(a)){status(a.conflict?'동기화 충돌 · 기기 저장 유지':quota.on?quotaText(quota.error):'기기 저장 완료 · 서버 저장 대기');schedule(a)}},run:()=>run(a),photosLeft:()=>a.r2?toMove(a.record?.base?.manifest):null,movePhotos:o=>movePhotos(a,o),takeSeat:()=>a.seat?.claim()}
+  return{persistLocal:(next,expected,{mirror=false}={})=>enqueue(a,async()=>{if(!isActive(a)||ctx.locked||ctx.state!==expected)throw Error('자료가 변경되었습니다. 다시 시도하세요.');const r=mirror?{...a.record,state:next}:{...a.record,state:next,dirty:true,version:a.record.version+1}; /* mirror: only the 공유 드라이브's copy was renewed — every device makes its own, so it goes up with the next real change */await saveRecord(a,r);a.record=r}),changed:()=>{if(isActive(a)){status(a.conflict?'동기화 충돌 · 기기 저장 유지':quota.on?quotaText(quota.error):'기기 저장 완료 · 서버 저장 대기');schedule(a)}},run:()=>run(a),photosLeft:()=>a.r2?toMove(a.record?.base?.manifest):null,photoWaits:k=>!!a.r2&&a.record?.base?.manifest?.media?.[k]?.length===0,photosHeld:()=>a.r2?waitingHere(a.record?.state,a.record?.base?.manifest,photos.here).length:0,movePhotos:o=>movePhotos(a,o),takeSeat:()=>a.seat?.claim()}
  }
  // 설정 › 기존 사진 R2로 옮기기 (2026-12-28): 300 at a time. Each lot is put into R2, looked for there once more, and only then named by one ordinary save (encode moved) — stopped, closed or cut off at
  // any moment, what was moved stays moved and the rest is where it was. The old pieces stay until no kept save names them (remote.mjs pruneHistory). → {moved, left, lost, stopped}
@@ -137,7 +137,7 @@ export async function initAccount(ctx,hooks){
  // once: tried for real although the free use was spent a moment ago — before this device is left (goOut, leaveSync), what is not saved yet matters more than one refused request
  function run(a,{manual=false,once=false}={}){
   if(!a||!isActive(a)||a.manual||!a.record||a.out&&!a.closing)return Promise.resolve(); // out: another device saves (seat.mjs)
-  if(manual)quota.over();if(quota.on&&!once){a.failed=quota.error;status(quotaText(quota.error));return Promise.resolve()}
+  if(manual)a.r2?.again();if(manual)quota.over();if(quota.on&&!once){a.failed=quota.error;status(quotaText(quota.error));return Promise.resolve()}
   if(a.conflict){queueConflictPrompt(a);return Promise.resolve()}
   if(a.running)return manual?a.running.then(()=>run(a,{manual:true})):a.running;
   if(!navigator.onLine){status('오프라인 · 이 기기 자료 보존');return Promise.resolve()}
@@ -173,6 +173,8 @@ export async function initAccount(ctx,hooks){
   }
   throw Error('SYNC_CONFLICT')
  }
+ // saved — and, once in a while, said: photos over a limit of the photo store stay on this device alone (S-032)
+ function synced(a,text=SYNCED_STATUS){const n=a.r2?waitingHere(a.record.state,a.record.base?.manifest,photos.here).length:0;status(n?HELD_STATUS:text);if(n>(a.toldHeld||0))ctx.toast?.(HELD_STATUS);a.toldHeld=n}
  async function runOnce(a,manual){
   try{
    await a.queue.catch(()=>{});if(!isActive(a))return;let r=a.record;const v=r.version;
@@ -192,15 +194,15 @@ export async function initAccount(ctx,hooks){
     if(merged){await enqueue(a,async()=>{if(!isActive(a))return;const latest=a.record;
       // studied/edited more while merging: keep that newer copy (its base is still the old save) — the next run merges it again
       if(latest.version!==v){status('기기 저장 완료 · 서버 저장 대기');schedule(a);return}
-      const next={state:merged,base:baseOnly(result),version:v+1,dirty:false};await saveRecord(a,next);a.record=next;retryN=0;quota.over();clearTimeout(retryTimer);if(!a.out)hooks.adoptState?hooks.adoptState(merged):hooks.replaceRemote(merged);status('다른 기기 기록과 합쳐 저장 완료')});return}
-    await enqueue(a,async()=>{if(!isActive(a))return;const latest=a.record,next={...latest,base:baseOnly(result),dirty:latest.version!==uploadedVersion};delete next.pending;await saveRecord(a,next);a.record=next;retryN=0;quota.over();clearTimeout(retryTimer);status(next.dirty?'기기 저장 완료 · 서버 저장 대기':SYNCED_STATUS);if(next.dirty)schedule(a)})
+      const next={state:merged,base:baseOnly(result),version:v+1,dirty:false};await saveRecord(a,next);a.record=next;retryN=0;quota.over();clearTimeout(retryTimer);if(!a.out)hooks.adoptState?hooks.adoptState(merged):hooks.replaceRemote(merged);synced(a,'다른 기기 기록과 합쳐 저장 완료')});return}
+    await enqueue(a,async()=>{if(!isActive(a))return;const latest=a.record,next={...latest,base:baseOnly(result),dirty:latest.version!==uploadedVersion};delete next.pending;await saveRecord(a,next);a.record=next;retryN=0;quota.over();clearTimeout(retryTimer);next.dirty?status('기기 저장 완료 · 서버 저장 대기'):synced(a);if(next.dirty)schedule(a)})
    }else{
     const canApply=()=>!ctx.canApplyRemote||ctx.canApplyRemote({manual});
     // A read-only head check is safe even before the UI becomes idle. Only applying a download requires idle state.
     status('서버 저장 상태 확인 중');
     const head=await a.remote.head();if(!isActive(a))return;retryN=0;quota.over();clearTimeout(retryTimer);
     const decision=remoteCheckDecision(a.record,head,v,canApply());
-    if(decision==='current'){status(SYNCED_STATUS);return}
+    if(decision==='current'){synced(a);return}
     if(decision==='pending'){status('기기 저장 완료 · 서버 저장 대기');schedule(a);return}
     const quiet=decision==='deferred'&&ctx.canAdoptRemote?.(); // studying / just touched the screen: take it in without leaving the screen
     if(decision==='deferred'&&!quiet){status('서버 변경사항 있음 · 작업을 마친 후 동기화');schedule(a);return}
