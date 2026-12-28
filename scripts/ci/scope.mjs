@@ -16,6 +16,7 @@ const git = (...args) =>
 const SITE = [
   /^public\/v2\/(?!sw\.|games?-|points\.|account\.|remote\.|storage\.|shared\.|fast-read\.)[a-z0-9-]+\.(mjs|css)$/,
   /^tests\/(browser\/v2\.spec|v2\.test)\.mjs$/,
+  /^tests\/webkit\//,
   /\.md$/,
   /^dev\//,
 ];

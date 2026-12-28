@@ -11,6 +11,25 @@ concurrency:
   group: pre-game-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  webkit_plan:
+    runs-on: ubuntu-latest
+    outputs:
+      deep: ${{ steps.webkit.outputs.deep }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Decide Safari checks
+        id: webkit
+        run: node scripts/ci/webkit-scope.mjs
+
+  # A pass here counts for the release of the same code (webkit-scope.mjs REUSE), so the release itself does not wait for them again.
+  webkit:
+    needs: [webkit_plan]
+    uses: ./.github/workflows/webkit.yml
+    with:
+      deep: ${{ needs.webkit_plan.outputs.deep }}
+
   verify:
     runs-on: ubuntu-latest
     steps:
