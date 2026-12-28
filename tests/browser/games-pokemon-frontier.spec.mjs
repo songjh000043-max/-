@@ -841,6 +841,7 @@ test('화면: 팩토리 빌리기·교환, 아케이드 룰렛, 캐슬 CP, 스�
   await g.change((rs) => { rs.frontier.castle.cp = 290; });
   await g.hub();
   await fr('rank', 'heal').click();
+  await page.waitForTimeout(450); // the second tap of a double tap does nothing
   await fr('rank', 'heal').click();
   await expect(fr('rank')).toHaveCount(0);
   await expect(fr('cp', 140)).toBeVisible();

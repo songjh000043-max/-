@@ -13,7 +13,7 @@ import { formatStoryText, getStage, getTownForStage, isRoadStage, isStageCleared
 import { RIBBONS } from '../engine/resort.mjs';
 import { ripeBoard } from './berries.mjs';
 import { el, facilityPartyPicker, facilityShell, facilityStockList, getItem, getSpecies, itemImg, monName, monSprite } from './menus.mjs';
-import { getPlayerGender, getPlayerName } from './menu_kit.mjs';
+import { getPlayerGender, getPlayerName, tapOnce } from './menu_kit.mjs';
 import { discIcon } from './pt_bag.mjs';
 import { facGot, facPeople } from './pt_fac.mjs';
 import { ptButton } from './pt_kit.mjs';
@@ -180,13 +180,13 @@ export function createPeopleFeature(ctx) {
       const w = window_(rs, p, res.ok ? p.lineKo : p.askKo);
       const paint = (got = null) => {
         const have = Number(rs.bag?.['star-piece']) || 0;
-        const swap = (n) => () => {
+        const swap = (n) => tapOnce(() => {
           const out = tradeShards(rs, n);
           if (!out.ok) return;
           w.say(p.askKo);
           paint(out.items);
           ctx.persist();
-        };
+        });
         w.show(got ? itemRow(got) : null, note(`별의조각 1개 ▶ 빨강·파랑·노랑·초록조각 1개씩 (가진 별의조각 ${have}개)`), el('div', { className: 'pk-ppl-act' }, [
           ptButton('1개 바꾼다', { tone: 'main', disabled: !have, dataset: { pkPeople: 'shard' }, onClick: swap(1) }),
           have > 1 ? ptButton(`${have}개 모두 바꾼다`, { dataset: { pkPeople: 'shard-all' }, onClick: swap(have) }) : null,
@@ -215,14 +215,14 @@ export function createPeopleFeature(ctx) {
           note('교환은 한 번뿐이고, 보낸 포켓몬은 돌아오지 않아요.'),
           el('div', { className: 'pk-ppl-act' }, [
             ptButton('그만두다', { tone: 'quiet', dataset: { pkPeople: 'cancel' }, onClick: () => paint() }),
-            ptButton('교환한다', { tone: 'main', dataset: { pkPeople: 'trade' }, onClick: () => {
+            ptButton('교환한다', { tone: 'main', dataset: { pkPeople: 'trade' }, onClick: tapOnce(() => {
               const res = tradeWith(db, rs, p, pick);
               if (!res.ok) { w.notice(res.reason, true); return; }
               w.say(p.afterKo);
               w.show(monPlate({ pkPeople: 'traded' }, [monBox(res.mon, res.mon.nickname, `Lv.${res.mon.level}`)], `${withJosa(monName(db, res.gave), '을', '를')} 보내고 ${withJosa(res.mon.nickname, '을', '를')} 받았다!`),
                 note(`교환한 포켓몬은 경험치를 1.5배로 받아요.${res.mon.heldItem ? ` ${withJosa(itemNameKo(db, res.mon.heldItem), '을', '를')} 지니고 왔어요.` : ''}`));
               ctx.persist();
-            } }),
+            }) }),
           ]));
       };
       if (!done) paint();

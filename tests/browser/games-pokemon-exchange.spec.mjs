@@ -344,6 +344,7 @@ test('화면: 오늘의 물건을 바꾸면 포인트·가방·머리줄이 바�
     if (cost >= 30) {
       await expect(asked(page)).toContainText('바꿀까요?');
       expect((await region(page)).bag[slug] || 0).toBe(0);
+      await page.waitForTimeout(450); // both taps of `tapTwice` are at the same place: later than a double tap
       await tapTwice(asked(page).locator('[data-pk-exchange-ask="yes"]'));
     }
     left -= cost;

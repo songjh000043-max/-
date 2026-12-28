@@ -4,7 +4,7 @@ import { bagRoom, boostKo, boostLeft, boostMeets, goodsToday, startBoost, takeGo
 import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { callable, callPerks, callWild, wildBattleOpts } from '../engine/wild.mjs';
-import { createNotice, el, getItem, getSpecies, makeImg } from './menu_kit.mjs';
+import { createNotice, el, getItem, getSpecies, makeImg, tapOnce } from './menu_kit.mjs';
 import { facAsk, facModal, ptCoin, ptTabs, shopItemRow, shopPane } from './pt_fac.mjs';
 import { ptButton, ptFacts, ptSay } from './pt_kit.mjs';
 import { hasFighter, NO_FIGHTER_KO, noWildKo, wildHere } from './wild.mjs';
@@ -75,7 +75,7 @@ export function createExchangeFeature(ctx) {
       say,
       extra,
       rows: [
-        [yesKo, { dataset: { pkExchangeAsk: 'yes' }, onClick: onYes }, cost > 0 ? { tail: points(cost) } : undefined],
+        [yesKo, { dataset: { pkExchangeAsk: 'yes' }, onClick: tapOnce(onYes) }, cost > 0 ? { tail: points(cost) } : undefined],
         ['그만두다', { dataset: { pkExchangeAsk: 'no' }, onClick: () => open() }],
       ],
       onClose: () => open(),
@@ -114,7 +114,7 @@ export function createExchangeFeature(ctx) {
       ptSay(`${here.place.locationKo || here.place.nameKo}에서 누구를 부를까요?${cost ? ` 한 번에 ${points(cost)}예요.` : ''}`),
       el('div', { className: 'pk-fx-mons', role: 'group', 'aria-label': '부를 수 있는 포켓몬' }, met.map((row) => {
         const species = getSpecies(db, row.key);
-        return el('button', { type: 'button', className: 'pk-fx-mon', dataset: { pkCall: row.key }, onClick: () => askCall(row.key) }, [
+        return el('button', { type: 'button', className: 'pk-fx-mon', dataset: { pkCall: row.key }, onClick: tapOnce(() => askCall(row.key)) }, [
           makeImg(species.sprites?.front, '', { size: 64, pixel: true }),
           el('strong', { text: species.nameKo }),
           el('small', { text: lvRange(row) }),
@@ -196,7 +196,7 @@ export function createExchangeFeature(ctx) {
           '전설의 포켓몬과 이야기에 나오는 포켓몬, 사파리나 대회의 포켓몬은 세지 않아요.',
         ].map((text) => el('li', { text }))),
         ptButton(left ? `켜져 있어요 · 남은 만남 ${left}번` : `부스트를 켠다${cost ? ` · ${points(cost)}` : ''}`, {
-          tone: 'main', cls: 'pk-fx-wide', disabled: left > 0, dataset: { pkExchange: 'boost' }, onClick: askBoost,
+          tone: 'main', cls: 'pk-fx-wide', disabled: left > 0, dataset: { pkExchange: 'boost' }, onClick: tapOnce(askBoost),
         }),
       ]),
     ];

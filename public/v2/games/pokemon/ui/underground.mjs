@@ -14,6 +14,7 @@ import { withJosa } from '../engine/josa.mjs';
 import { costTag } from '../engine/points.mjs';
 import { regionShortKo } from '../engine/region.mjs';
 import { createNotice, el, facilityShell, getItem, itemImg, makeImg } from './menus.mjs';
+import { tapOnce } from './menu_kit.mjs';
 import { facModal } from './pt_fac.mjs';
 
 const SHEET_URL = new URL('../assets/ui/underground/sheet.png', import.meta.url).href;
@@ -516,7 +517,7 @@ export function createUndergroundFeature(ctx) {
           el('span', { dataset: { pkUg: 'deal-line' }, text: line }),
           el('button', {
             type: 'button', className: 'pk-btn pk-btn-primary', disabled: short > 0, dataset: { pkUg: 'trade' }, text: '바꾼다',
-            onClick: () => {
+            onClick: tapOnce(() => {
               const res = tradeOffer(db, ctx.rs(), index, deal.picks);
               if (!res.ok) {
                 notice(res.reason, true);
@@ -528,7 +529,7 @@ export function createUndergroundFeature(ctx) {
               ctx.updateHeader();
               notice([ctx.gotItemLine(res.nameKo), rankUpText(res.rankUp)].filter(Boolean).join(' '));
               paintTrade();
-            },
+            }),
           }),
         ]),
       ]);
@@ -558,7 +559,7 @@ export function createUndergroundFeature(ctx) {
               el('span', { text: `하나를 주면 크기 ${t.size} ${withJosa(SPHERE_NAMES[t.color], '을', '를')} 받아요.` }),
               el('button', {
                 type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkUg: 'sell' }, text: '건넨다',
-                onClick: () => {
+                onClick: tapOnce(() => {
                   const res = sellTreasure(db, ctx.rs(), t.slug);
                   if (!res.ok) {
                     notice(res.reason, true);
@@ -571,7 +572,7 @@ export function createUndergroundFeature(ctx) {
                   ctx.updateHeader();
                   notice(`${withJosa(t.nameKo, '을', '를')} 건네고 크기 ${t.size} ${withJosa(SPHERE_NAMES[t.color], '을', '를')} 받았어요.`);
                   paintTrade();
-                },
+                }),
               }),
             ])]) : null,
           ]);

@@ -201,7 +201,7 @@ ${plate(':is(.is-swap, .is-dragging)', 'swap')}
   .game-host[data-game="pokemon"] .pk-root.is-low .pk-ptb .pk-ptc-icon { left: 5px; }
   .game-host[data-game="pokemon"] .pk-root.is-low .pk-ptb .pk-ptc-mon > .pk-pt-hold { left: 26px; }
   .game-host[data-game="pokemon"] .pk-root.is-low .pk-ptb .pk-ptc-name { left: 39px; right: 5px; }
-  .game-host[data-game="pokemon"] .pk-root.is-low .pk-ptb .pk-ptc-name > strong { white-space: nowrap; overflow: hidden; overflow-wrap: normal; }
+  .game-host[data-game="pokemon"] .pk-root.is-low .pk-ptb .pk-ptc-name > strong { margin-left: calc(min(0, 6 - var(--len, 4)) * 8px); font-size: max(10px, calc(var(--name) * var(--fit, 1))); letter-spacing: calc(min(0, 6 - var(--len, 4)) * 0.12px); white-space: nowrap; overflow: hidden; overflow-wrap: normal; } /* a long nickname starts over the picture */
   .game-host[data-game="pokemon"] .pk-root.is-low .pk-ptb .pk-ptc .pk-pt-shiny { position: absolute; left: -9px; top: -1px; }
   .game-host[data-game="pokemon"] .pk-root.is-low .pk-ptb .pk-ptc-hp { left: 39px; right: 8px; }
   .game-host[data-game="pokemon"] .pk-root.is-low .pk-ptb .pk-ptc > .pk-pt-hp-n { right: 8px; }
@@ -222,6 +222,8 @@ ${plate(':is(.is-swap, .is-dragging)', 'swap')}
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-name > strong { font-size: clamp(11px, calc((50cqw - 80px) / 0.9 / var(--len, 4)), 14px); }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptc .pk-pt-shiny { left: auto; right: 20px; top: auto; bottom: -1px; }
   .game-host[data-game="pokemon"] .pk-ptp .pk-ptc-egg { right: 6px; bottom: 5px; line-height: 13px; }
+  .game-host[data-game="pokemon"] .pk-ptp :is(.pk-ptc-lv, .pk-ptc > .pk-pt-hp-n) { font-size: 13px; } /* Lv.100 beside 266/266 */
+  .game-host[data-game="pokemon"] .pk-ptp .pk-ptc > .pk-pt-hp-n { right: 9px; }
   .game-host[data-game="pokemon"] .pk-root .pk-ptb .is-egg .pk-ptc-name { left: 12px; top: 32px; }
 }
 /* Three to a row on a wide board: the art at 1.25×, so both rows fill the room of the four moves */

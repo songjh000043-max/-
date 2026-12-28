@@ -1,5 +1,5 @@
 /** Battle Frontier screens: one hub modal (runs, records, BP exchange, move tutor). Rules live in engine/frontier.mjs. */
-import { backInView, isOpen } from './menu_kit.mjs';
+import { backInView, isOpen, tapOnce } from './menu_kit.mjs';
 import * as F from '../engine/frontier.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { loadFrontier, regionOf } from '../engine/region.mjs';
@@ -185,7 +185,7 @@ export function tutorPanel(ctx, data, { selected, coin = F.PAY_BP, labelKo = (o)
           small(`위력 ${info.power ?? '-'} · 명중 ${info.accuracy ?? '-'} · PP ${info.pp}`),
           left > 0 ? el('span', { className: 'pk-fr-small', dataset: { frShort: left }, text: `${shortKo(offer, left)} 모자라요` }) : null,
         ]),
-        btn(labelKo(offer), () => {
+        btn(labelKo(offer), tapOnce(() => {
           if (mon.moves.length < 4) {
             const host = picker.closest('.pk-modal');
             const res = teach(offer, null);
@@ -200,7 +200,7 @@ export function tutorPanel(ctx, data, { selected, coin = F.PAY_BP, labelKo = (o)
             },
             onSkip: reopen,
           }));
-        }, { disabled: left > 0, data: { frTeach: offer.slug }, label: `${offer.nameKo} ${withJosa(labelKo(offer), '으로', '로')} 배우기` }),
+        }), { disabled: left > 0, data: { frTeach: offer.slug }, label: `${offer.nameKo} ${withJosa(labelKo(offer), '으로', '로')} 배우기` }),
       ]);
     }))];
 }
@@ -726,7 +726,7 @@ export function createFrontierFeature(ctx) {
       const locked = ranks[s.group] < s.rank;
       return el('div', { className: 'pk-fr-row' }, [
         el('span', { className: 'pk-fr-text' }, [el('strong', { text: s.nameKo }), small(reasonKo && !shortOfCp(reason) ? reasonKo : s.descKo)]),
-        btn(`${s.cp} CP`, () => (s.mon ? set({ service: ui.service === id ? null : id, item: null }) : use(id)),
+        btn(`${s.cp} CP`, tapOnce(() => (s.mon ? set({ service: ui.service === id ? null : id, item: null }) : use(id))),
           { disabled: Boolean(reasonKo), cls: ui.service === id ? 'is-active' : '', data: { frService: id }, label: `${s.nameKo} ${s.cp} CP${locked ? ' 잠김' : ''}` }),
       ]);
     });
@@ -750,7 +750,7 @@ export function createFrontierFeature(ctx) {
           title(s.items && !ui.item ? '도구를 고르면 포켓몬에게 줄 수 있어요' : `${s.nameKo} · 받을 포켓몬`),
           s.items && !ui.item ? null : el('div', { className: 'pk-fr-chips' }, run.team.map((m, i) => {
             const why = F.castleBlock(db, rs, ui.service, { monIdx: i, item: ui.item });
-            return btn(why ? `${monName(db, m)} · ${why}` : monName(db, m), () => use(ui.service, { monIdx: i, item: ui.item }), { disabled: Boolean(why), data: { frTarget: i } });
+            return btn(why ? `${monName(db, m)} · ${why}` : monName(db, m), tapOnce(() => use(ui.service, { monIdx: i, item: ui.item })), { disabled: Boolean(why), data: { frTarget: i } });
           })),
         ]) : null,
         el('div', { className: 'pk-fr-row' }, [
@@ -758,7 +758,7 @@ export function createFrontierFeature(ctx) {
             el('strong', { text: `${F.CASTLE_GROUPS[ui.group]} 랭크 ${ranks[ui.group]}` }),
             small(cost ? '랭크를 올리면 더 좋은 서비스가 열려요.' : '가장 높은 랭크예요.'),
           ]),
-          cost ? btn(`올린다 ${cost} CP`, () => act(F.castleRankUp(rs, ui.group)), { disabled: cp < cost, data: { frRank: ui.group }, label: `랭크 올리기 ${cost} CP` }) : null,
+          cost ? btn(`올린다 ${cost} CP`, tapOnce(() => act(F.castleRankUp(rs, ui.group))), { disabled: cp < cost, data: { frRank: ui.group }, label: `랭크 올리기 ${cost} CP` }) : null,
         ]),
       ]),
     ]);
@@ -776,7 +776,7 @@ export function createFrontierFeature(ctx) {
       el('div', { className: 'pk-fr-list' }, run.team.map((m, i) => monCard(m, { on: ui.mine === i, dataset: { frGive: i }, onClick: () => set({ mine: ui.mine === i ? null : i }) }))),
       el('div', { className: 'pk-fr-acts is-stuck' }, [
         why(reason),
-        btn('교환한다', () => act(F.swapRental(db, ctx.rs(), ui.mine, ui.theirs), done), { primary: true, disabled: !ready, data: { frSwap: '1' } }),
+        btn('교환한다', tapOnce(() => act(F.swapRental(db, ctx.rs(), ui.mine, ui.theirs), done)), { primary: true, disabled: !ready, data: { frSwap: '1' } }),
         btn('지금 팀으로 간다', () => act(F.swapRental(db, ctx.rs()), done), { data: { frKeep: '1' } }),
       ]),
     ];

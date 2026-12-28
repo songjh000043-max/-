@@ -43,6 +43,7 @@ import {
   scrollChildIntoView,
   deptStoreKo,
   facilityTownKo,
+  tapOnce,
 } from './menu_kit.mjs';
 import { deptFloors, HERB_STOCK, TM_FLOOR, deptStock, flowerStock } from '../engine/item_sources.mjs';
 import { buildTmPocket } from './pt_bag.mjs';
@@ -472,14 +473,14 @@ export function renderDaycareModal(db, regionState, { devMode = false, mode = 'b
       ptButton('찾는다', {
         disabled: devMode || getMoney(rs) < fee,
         dataset: { pkDc: 'withdraw' },
-        onClick: () => {
+        onClick: tapOnce(() => {
           const res = withdrawFromDaycare(db, rs, slotIdx, { devMode, ...house });
           if (!res.ok) changed(res.reason, true);
           else {
             shell.say('건강하게 잘 자랐지? 언제든 또 맡기러 오너라!');
             changed(res.msg);
           }
-        },
+        }),
       }),
     ]);
   }
@@ -530,7 +531,7 @@ export function renderDaycareModal(db, regionState, { devMode = false, mode = 'b
       const lastOne = able.length === 1 ? able[0] : null;
       parts.push(facilityPartyPicker(db, rs, {
         check: (mon) => ({ ok: !isEggMon(mon) && mon !== lastOne, label: isEggMon(mon) || mon === lastOne ? '못 맡겨요' : '맡긴다' }),
-        onPick: (idx) => {
+        onPick: tapOnce((idx) => {
           const res = depositToDaycare(db, rs, idx, { devMode, ...house });
           if (!res.ok) changed(res.reason, true);
           else {
@@ -538,7 +539,7 @@ export function renderDaycareModal(db, regionState, { devMode = false, mode = 'b
             shell.say(`${withJosa(monName(db, res.mon), '을', '를')} 잘 맡아 두마. 가끔 보러 오너라!`);
             changed();
           }
-        },
+        }),
       }));
       parts.push(el('p', { className: 'pk-fx-note', text: '배틀할 수 있는 포켓몬이 한 마리는 남아 있어야 해요.' }));
     }
@@ -771,7 +772,7 @@ export function renderFossilModal(db, regionState, { onChange, onClose, cost = 0
           tone: 'main',
           disabled: !have,
           dataset: { pkFossilRestore: slug },
-          onClick: async () => {
+          onClick: tapOnce(async () => {
             const res = await pay({ cost, reasonKo: '포켓몬 화석 복원', whatKo: '화석을 되살리려면', run: (r) => restoreFossil(db, r, slug) });
             if (!res) return;
             if (!res.ok) {
@@ -783,7 +784,7 @@ export function renderFossilModal(db, regionState, { onChange, onClose, cost = 0
             onChange?.();
             paint();
             scrollChildIntoView(shell.content.closest('.pk-modal-body'), shell.content.firstElementChild); // the revived one is above the list
-          },
+          }),
         }),
       ]);
     });
@@ -827,7 +828,7 @@ export function renderGiftModal(db, regionState, offer, { onChange, onClose } = 
       tone: 'main',
       cls: 'pk-fx-wide',
       dataset: { pkGift: g.id },
-      onClick: () => {
+      onClick: tapOnce(() => {
         const res = claimGift(db, rs, g);
         if (!res.ok) {
           shell.notice(res.reason, true);
@@ -836,7 +837,7 @@ export function renderGiftModal(db, regionState, offer, { onChange, onClose } = 
         shell.say(g.thanksKo);
         shell.content.replaceChildren(show(g, res.mon), ptMessage(res.msg));
         onChange?.();
-      },
+      }),
     }),
     open.length > 1 ? ptButton('다시 고른다', { tone: 'quiet', cls: 'pk-fx-wide', dataset: { pkGiftBack: '1' }, onClick: choose }) : null,
   ].filter(Boolean));
@@ -899,7 +900,7 @@ export function renderRotomRoomModal(db, regionState, { onChange, onClose } = {}
         el('h3', { className: 'pk-fx-title', text: '잊을 기술' }),
         el('div', { className: 'pk-fx-moves pk-fac-moves' }, normalizeMoves(db, mon).map((m, idx) => moveLine(db, m.slug, '잊고 배운다', {
           dataset: { pkRotomForget: idx },
-          onClick: () => change(waiting, idx),
+          onClick: tapOnce(() => change(waiting, idx)),
         }))),
         el('div', { className: 'pk-fx-acts' }, [ptButton('그만두다', { onClick: () => { waiting = null; shell.say(idle()); paint(); } })]),
       );

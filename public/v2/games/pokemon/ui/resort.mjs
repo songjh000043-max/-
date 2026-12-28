@@ -2,7 +2,7 @@
  * Resort Area screens: the villa, the Ribbon Syndicate and the pond. Rules live in `engine/resort.mjs`.
  * The three scenes are small canvases of whole pixels, scaled up by CSS.
  */
-import { isOpen } from './menu_kit.mjs';
+import { isOpen, tapOnce } from './menu_kit.mjs';
 import {
   FURNITURE, GUEST_STEPS, RESORT_PLACE, RIBBON_SHOP, RIBBONS, SPA_FRIENDSHIP, buyFurniture, buyRibbon, castLine, claimVilla,
   countSpaBattles, isLegendKarp, landFish, rerollGuests, resortLock, ribbonsOf, spaState, syndicateEntry, thankGuest,
@@ -285,13 +285,13 @@ export function createResortFeature(ctx) {
           el('span', { className: 'pk-rs-small', text: placed ? '방에 놓여 있어요' : owned ? '넣어 뒀어요' : formatMoney(item.price) }),
         ]),
         owned
-          ? button(placed ? '뺀다' : '놓는다', () => {
+          ? button(placed ? '뺀다' : '놓는다', tapOnce(() => {
             const res = toggleFurniture(rs, item.id);
             if (!res.ok) return;
             save();
             change(item.id, res.placed);
-          }, { data: { pkFurnitureToggle: item.id }, aria: `${item.nameKo} ${placed ? '뺀다' : '놓는다'}` })
-          : button(short ? '돈이 모자라요' : '산다', () => {
+          }), { data: { pkFurnitureToggle: item.id }, aria: `${item.nameKo} ${placed ? '뺀다' : '놓는다'}` })
+          : button(short ? '돈이 모자라요' : '산다', tapOnce(() => {
             const res = buyFurniture(rs, item.id, { dev: dev() });
             if (!res.ok) {
               ui.notice(res.reason, true);
@@ -301,7 +301,7 @@ export function createResortFeature(ctx) {
             ui.sync();
             ui.notice(`${withJosa(item.nameKo, '을', '를')} 방에 놓았어요!`);
             change(item.id, true);
-          }, { primary: !short, disabled: short, data: { pkFurnitureBuy: item.id }, aria: `${item.nameKo} ${formatMoney(item.price)}에 산다` }),
+          }), { primary: !short, disabled: short, data: { pkFurnitureBuy: item.id }, aria: `${item.nameKo} ${formatMoney(item.price)}에 산다` }),
       ]);
     }
 
@@ -417,7 +417,7 @@ export function createResortFeature(ctx) {
           return el('div', { className: 'pk-rs-row', dataset: { pkRibbon: r.id } }, [
             ribbonPic(r.id),
             el('span', { className: 'pk-rs-text' }, [el('strong', { text: r.nameKo }), el('span', { className: 'pk-rs-small', text: `${formatMoney(r.price)} · ${r.descKo}` })]),
-            button(has ? '달았어요' : short ? '돈이 모자라요' : '산다', () => {
+            button(has ? '달았어요' : short ? '돈이 모자라요' : '산다', tapOnce(() => {
               const res = buyRibbon(rs, pick, r.id, { dev: dev() });
               if (!res.ok) {
                 ui.notice(res.reason, true);
@@ -428,7 +428,7 @@ export function createResortFeature(ctx) {
               shopNpc.say('어머, 정말 잘 어울려요! 눈을 뗄 수가 없네요.');
               ui.notice(`${monName(db, res.mon)}에게 ${withJosa(r.nameKo, '을', '를')} 달아 주었어요!`);
               paint();
-            }, { primary: !has && !short, disabled: !mon || has || short, data: { pkRibbonBuy: r.id }, aria: `${r.nameKo} ${formatMoney(r.price)}에 산다` }),
+            }), { primary: !has && !short, disabled: !mon || has || short, data: { pkRibbonBuy: r.id }, aria: `${r.nameKo} ${formatMoney(r.price)}에 산다` }),
           ]);
         })),
       ];
