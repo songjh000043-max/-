@@ -419,7 +419,7 @@ test('지닌 포켓몬: 여는 버튼 없이 박스 옆에 늘 보이고, 2×3�
   await shot(page, 'pc-party');
   await drag(page, box(1), party(5));
   await expect.poll(async () => (await region(page)).party.at(-1).key).toBe('396');
-  // A full party takes nobody from the menu.
+  // A full party takes nobody: the menu does not offer it.
   await page.evaluate(async () => {
     const save = window.__pkDebug.getState();
     save.regions.sinnoh.party.push(structuredClone(save.regions.sinnoh.party[0]));
@@ -428,8 +428,8 @@ test('지닌 포켓몬: 여는 버튼 없이 박스 옆에 늘 보이고, 2×3�
   });
   if (!(await pc.isVisible())) await page.locator('[data-menu="pc"]').first().click();
   await box(5).click();
-  await expect(pc.locator('[data-pk-pc-menu="withdraw"]')).toBeDisabled();
-  await expect(pc.locator('[data-pk-pc-menu="withdraw"]')).toHaveText('파티가 가득 찼어요');
+  await expect(pc.locator('[data-pk-pc-menu="lift"]')).toBeVisible();
+  await expect(pc.locator('[data-pk-pc-menu="withdraw"]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   expect((await region(page)).party).toHaveLength(6);
   await tool('items').click();
