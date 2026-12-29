@@ -91,6 +91,6 @@ test('R2 client: a changed file is never shown, an old sign-in is renewed once, 
  await assert.rejects(()=>client(c,{fetchImpl:async()=>{throw TypeError('Failed to fetch')}}).get('mine',k),{code:'unavailable'});for(const [status,code] of [[500,'unavailable'],[503,'unavailable'],[429,'resource-exhausted'],[413,undefined]]){c.fail(()=>new Response('',{status}));await assert.rejects(()=>client(c).put('mine',k,d),e=>e.code===code&&e.status===status)}
  let sent=0;await assert.rejects(()=>client(c,{fetchImpl:async()=>{sent++}}).put('mine',k,'data:image/svg+xml,'+'a'.repeat(32*1024*1024)),/30MB/);assert.equal(sent,0);assert.throws(()=>packUp());
 });
-test('사진 분리: switched off as it is shipped, and nothing private in the public files',()=>{
- assert.equal(R2_URL,'');for(const f of ['cloudflare/media-worker/wrangler.toml','cloudflare/media-worker/src/index.js','public/v2/r2.mjs','public/v2/r2-config.mjs']){const t=readFileSync(new URL('../'+f,import.meta.url),'utf8');assert.doesNotMatch(t,/[\w.+-]+@(?!system\.gserviceaccount\.com)[\w-]+\.\w+/,f+': an address');assert.doesNotMatch(t,/AIza|secret_access|access_key|account_id|api_token|BEGIN [A-Z ]*PRIVATE/i,f)}
+test('사진 분리: the address is the Worker\'s own and nothing more, and nothing private in the public files',()=>{
+ assert.match(R2_URL,/^https:\/\/flash-media-worker\.[a-z0-9-]+\.workers\.dev$/);for(const f of ['cloudflare/media-worker/wrangler.toml','cloudflare/media-worker/src/index.js','public/v2/r2.mjs','public/v2/r2-config.mjs']){const t=readFileSync(new URL('../'+f,import.meta.url),'utf8');assert.doesNotMatch(t,/[\w.+-]+@(?!system\.gserviceaccount\.com)[\w-]+\.\w+/,f+': an address');assert.doesNotMatch(t,/AIza|secret_access|access_key|account_id|api_token|BEGIN [A-Z ]*PRIVATE/i,f)}
 });
