@@ -25,7 +25,7 @@ export function makeR2({baseUrl='',token=async()=>null,uid='',fetchImpl=(...a)=>
   const j=await r.json().catch(()=>null),why=j?.error;if(typeof why==='string'&&Object.hasOwn(LIMITS,why))throw Object.assign(Error(LIMITS[why]),{code:'photo-limit',limit:why,room:why==='USER_QUOTA_EXCEEDED'?Math.max(0,Number(j.limitBytes)-Number(j.usedBytes))||0:0});
   throw Object.assign(Error('사진 저장소 오류 ('+r.status+')'),{status:r.status,code:r.status>=500?'unavailable':r.status===429?'resource-exhausted':undefined})}}
  const read=async f=>{try{return await f()}catch(e){throw Object.assign(Error('사진 저장소 network: '+(e?.message||e)),{code:'unavailable',cause:e})}}; // the line broke in the middle of the bytes
- return{enabled:!!base,
+ return{enabled:!!base,get held(){return held()?.limit||null},
   waits:(k,size=null)=>{const h=held();return!!h&&(h.limit!=='USER_QUOTA_EXCEEDED'||(size===null?h.keys.has(k):size>h.room&&!!h.keys.add(k)))},
   refused(k,e){const h=held(),keys=h?.keys||new Set();keys.add(k);hold={limit:e.limit,keys,room:e.room||0,until:e.limit==='DAILY_UPLOAD_LIMIT'?(Math.floor(now()/864e5)+1)*864e5+60e3:now()+600e3}},again(){hold=null},
   async exists(scope,keys){const all=[...new Set(keys)],have=new Set();for(let i=0;i<all.length;i+=200){ /* the Worker takes 500, but its free plan gives one question little time */const r=await ask('/media/exists',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope,hashes:all.slice(i,i+200)})});for(const k of (await read(()=>r.json())).have||[])have.add(k)}return have},
@@ -37,3 +37,22 @@ export function makeR2({baseUrl='',token=async()=>null,uid='',fetchImpl=(...a)=>
    if(await hash(data)!==k)throw Error('SYNC_PART_MISSING_OR_CHANGED');return{data}},
   async remove(scope,k){await ask(path(scope,k),{method:'DELETE',ok:[404]})}}
 }
+// 예전 저장소의 사진을 이리로 (account.mjs 내 사진, shared.mjs 공유 드라이브의 사진) ───────────────────────────────────────
+// Which photos go next: those on this device first (nothing is read from Firestore for them), then as many of the others as today's count allows (day, account.mjs moveDay; none: by hand).
+// rest: there are more, but not for today.
+export function nextOld(all,{photos,lot,day=null}){if(!day)return{keys:all.slice(0,lot),rest:false};const near=[],far=[];for(const k of all)(photos.here(k)?near:far).push(k);
+ const keys=[...near,...far.slice(0,day.reads())].slice(0,Math.min(lot,day.puts()));return{keys,rest:!keys.length&&all.length>0}}
+// These photos into R2, and looked for there once more: map (key → entry) then holds only what is there for certain. Nothing else is changed — naming them in a saved list is the caller's.
+// A photo that was not on this device before is only passing through (photos.mjs borrow): once it is named the caller gives it back, so a phone does not fill up with decks nobody opened.
+// media: the old list (sizes) · kept: gets those that cannot go · here(k): it is still a photo of the library · on(): go on? → {full: a limit's refusal, enough: today's share is used up, stopped}
+export async function carryOld({r2,scope,photos,keys,media,map,kept,lanes=5,batch=24,day=null,here=()=>true,on=()=>true,tell=()=>{},calm=null}){
+ const there=await r2.exists(scope,keys);let n=0,full=null,enough=false;
+ // what is on this device is checked before it goes: a damaged copy under the photo's name would be the only one left once the old pieces are gone. The server's is taken instead, and heals this device.
+ const true1=async(k,v)=>{if(await hash(v.data)===k)return v;day?.read(1);return photos.renew(k,v)};
+ for(let i=0;i<keys.length&&!full&&!enough;){const part=[];let size=0;while(i<keys.length&&part.length<batch&&(!part.length||size<12e6)){const k=keys[i++];if(!here(k))continue;part.push(k);for(const r of media[k]||[])size+=r.pack?0:r.size} /* videos: a few at a time */
+  day?.read(part.filter(k=>!photos.here(k)).length);photos.borrow(part);const {got,lost}=await photos.loadMost(part,{keep:false});lost.forEach(k=>kept.add(k));const todo=[...got];let at=0;
+  await Promise.all(Array.from({length:Math.min(lanes,todo.length)},async()=>{while(at<todo.length&&on()&&!full&&!enough){const [k,x]=todo[at++];if(calm)await calm();const v=await true1(k,x),p=v&&packUp(v.data);if(!p||p.body.byteLength>R2_MAX){kept.add(k);continue}
+   if(!here(k)||!on())continue; // its deck was locked or thrown away a moment ago: the readable photo does not go
+   if(there.has(k)){map.set(k,r2Ref(k,p));tell(++n);continue}if(day&&!day.room(p.body.byteLength)){enough=true;continue}
+   try{map.set(k,await r2.put(scope,k,v.data));tell(++n)}catch(e){if(!e.limit)throw e;full=e;full.key=k} /* one of the Worker's limits: what is up already still counts */}}));if(!on()&&!full)return{stopped:true}}
+ const sure=map.size?await r2.exists(scope,[...map.keys()]):new Set();for(const k of [...map.keys()])if(!sure.has(k))map.delete(k);return{full,enough}}

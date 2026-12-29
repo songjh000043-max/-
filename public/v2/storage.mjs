@@ -45,6 +45,11 @@ export const R2_FILE=32*1024*1024,isR2=a=>Array.isArray(a)&&a.length===1&&a[0]?.
 const r2Ok=(k,r)=>r.hash===k&&r.key==='r2_'+k&&/^[a-f0-9]{64}$/.test(k)&&Number.isSafeInteger(r.size)&&r.size>=0&&r.size<=R2_FILE&&typeof r.mime==='string'&&r.mime.length>0&&r.mime.length<=100;
 // how many photos of a list could still move to R2, and what they take here
 export function toMove(manifest){const seen=new Set(),keys=[];let size=0;for(const [k,a] of Object.entries(manifest?.media||{}))if(Array.isArray(a)&&a.length&&!isR2(a)&&/^[a-f0-9]{64}$/.test(k)){keys.push(k);for(const r of a)if(!seen.has(r.key)){seen.add(r.key);size+=r.size||0}}return{keys,size,pieces:seen.size}}
+// the parts of the library (cards, answers …) that are letter for letter the same in two saves: a save that only names moved photos leaves all of them so
+export const sameParts=(a,b)=>sections.filter(k=>{const x=a?.sections?.[k],y=b?.sections?.[k];return Array.isArray(x)&&Array.isArray(y)&&x.length===y.length&&x.every((r,i)=>r.hash===y[i].hash&&r.size===y[i].size)});
+// the same list with these photos (key → entry) in R2: everything else stays as it is. removed: the documents it no longer names — one that holds several photos goes with the last of them
+export function withMoved(manifest,moved){const before=refsOf(manifest),media={...manifest.media};for(const [k,r] of moved)if(Array.isArray(media[k])&&media[k].length&&!isR2(media[k]))media[k]=[{...r}];
+ const named=new Set([...Object.values(manifest.sections).flat(),...Object.values(media).flat()].filter(r=>r.r2!==1).map(r=>r.key)),gone=before.filter(r=>!named.has(r.key)),next={...manifest,media,totalBytes:manifest.totalBytes-gone.reduce((n,r)=>n+r.size,0)};refsOf(next);return{manifest:next,removed:gone.map(r=>r.key)}}
 const packText=list=>'{'+list.map(([k,v])=>'"'+k+'":{"data":"'+v.data+'"}').join(',')+'}';
 function packLists(list){const out=[];let at=[],n=2;for(const x of list){const len=x[1].data.length+80;if(at.length&&n+len>PACK_ALL){out.push(at);at=[];n=2}at.push(x);n+=len}if(at.length)out.push(at);return out}
 // the photos of one document, every one checked against its own name; one that is not what it says is left out and does not hide its neighbours
