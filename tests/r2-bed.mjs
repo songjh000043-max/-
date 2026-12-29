@@ -1,0 +1,18 @@
+// A make-believe Cloudflare: the real Worker (cloudflare/media-worker) over a bucket in memory, with sign-in tokens made by a key pair of our own. Used by r2.test.mjs and v2.test.mjs.
+import {generateKeyPairSync,createSign,createHash} from 'node:crypto';
+import {handleRequest,makeKeys,makeLimits} from '../cloudflare/media-worker/src/index.js';
+export const HOME='https://f-flash.web.app',BOSS='boss@example.com',sha=s=>createHash('sha256').update(s).digest('hex');
+const url=s=>Buffer.from(s).toString('base64url');
+export function cloudflare(){
+ const env={FIREBASE_PROJECT_ID:'p1',SHARED_ADMIN_HASH:sha('cards:'+BOSS),ALLOWED_ORIGINS:HOME+', https://old.example'},files=new Map(),count={list:0,head:0,get:0,put:0,delete:0,keys:0};let clock=Date.now(),down=null;const bed={keysDown:false};
+ env.MEDIA={async put(k,body,o){if(!k.startsWith('_meta/'))count.put++;const b=new Uint8Array(await new Response(body).arrayBuffer());files.set(k,{b,uploaded:new Date(clock),...structuredClone(o||{})})},async get(k){if(!k.startsWith('_meta/'))count.get++;const f=files.get(k);return f?{json:async()=>JSON.parse(new TextDecoder().decode(f.b)),body:new Response(f.b).body,size:f.b.length,httpMetadata:f.httpMetadata,customMetadata:f.customMetadata}:null},async head(k){count.head++;const f=files.get(k);return f?{size:f.b.length,uploaded:f.uploaded}:null},async list({prefix='',cursor,limit=1000}={}){count.list++;if(cursor!==undefined&&typeof cursor!=='string')throw TypeError('cursor'); /* as the real one */const all=[...files.keys()].filter(k=>k.startsWith(prefix)).sort(),i=cursor?Number(cursor):0,part=all.slice(i,i+limit),more=i+limit<all.length;return{objects:part.map(key=>({key,size:files.get(key).b.length,uploaded:files.get(key).uploaded})),truncated:more,...(more&&{cursor:String(i+limit)})}},async delete(k){count.delete++;files.delete(k)}};
+ const pairs={},pair=kid=>pairs[kid]??=generateKeyPairSync('rsa',{modulusLength:2048}),served=new Set(['k1']);pair('k1');
+ const now=()=>clock,keys=makeKeys({now,fetchImpl:async()=>{if(bed.keysDown)throw TypeError('network');count.keys++;return new Response(JSON.stringify({keys:[...served].map(kid=>({...pair(kid).publicKey.export({format:'jwk'}),kid,alg:'RS256',use:'sig'}))}),{headers:{'cache-control':'public, max-age=3600'}})}}),deps={keys,now,limits:makeLimits({now})};bed.restart=()=>{deps.limits=makeLimits({now})}; /* another copy of the program: it remembers nothing */
+ const token=(o={},{kid='k1',alg='RS256',sign=kid}={})=>{const t=Math.floor(clock/1000),a=url(JSON.stringify({alg,kid,typ:'JWT'}))+'.'+url(JSON.stringify({aud:'p1',iss:'https://securetoken.google.com/p1',sub:'u1',iat:t-10,exp:t+3600,email:'u@example.com',email_verified:true,...o}));return a+'.'+(alg==='none'?'x':createSign('RSA-SHA256').update(a).sign(pair(sign).privateKey).toString('base64url'))};
+ // as a page's fetch: the length is told, as a browser does
+ const call=async(path,{method='GET',headers={},body=null,origin=HOME,as=undefined}={})=>{if(down)return down(path,method);const h=new Headers(headers);if(origin)h.set('Origin',origin);if(as)h.set('Authorization','Bearer '+as);if(body!==null&&!h.has('Content-Length'))h.set('Content-Length',String(typeof body==='string'?Buffer.byteLength(body):body.byteLength));
+  return handleRequest(new Request(path.startsWith('http')?path:'https://w.example'+path,{method,headers:h,...(body!==null&&{body,duplex:'half'})}),env,deps)};
+ Object.assign(bed,{env,files,stored:()=>[...files.keys()].filter(k=>!k.startsWith('_meta/')), /* without the program's own notes */count,token,call,served,forward:ms=>{clock+=ms},fail:f=>{down=f},
+  // fetch for makeR2
+  fetchImpl:(u,o={})=>call(u,{method:o.method,headers:o.headers,body:o.body??null})});return bed
+}
