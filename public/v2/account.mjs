@@ -10,10 +10,21 @@ export const quotaText=e=>/storage|bytes|disk|1 ?gib/i.test(String(e?.message))?
 // hold: {until, start(e), over()}; one timer ends it, or the person who presses a button.
 export function quotaHold({pause=QUOTA_PAUSE,onEnd=()=>{},onChange=()=>{},now=()=>Date.now()}={}){let until=0,t=0,error=null;const set=v=>{until=v;onChange(v)};
  return{get on(){return now()<until},get until(){return until},get error(){return error},start(e){error=e;set(now()+pause);clearTimeout(t);t=setTimeout(()=>{t=0;set(0);error=null;onEnd()},pause);t?.unref?.()},over(){clearTimeout(t);t=0;error=null;if(until)set(0)}}}
+// 기존 사진 자동 이관 (2026-12-29): the wait before it starts and between lots, how often a dropped line is tried again, and what one device takes a day at most (UTC) by itself —
+// photos read from Firestore, and (not the admin, who has no limit) photos sent. The Worker takes 2,000 a day and 200MB of one person: part of both is left for photos put in today,
+// which would otherwise stay on this device alone (S-032).
+export const AUTO_MOVE={wait:5000,gap:800,again:[5000,20000],reads:1500,puts:1700,room:160e6};
+const MOVE_DAY='dc-photo-move-day';let moveMem=null;
+// reads: this device's · puts: this account's from this device · full: no more room is to be taken by old photos
+export function moveDay({admin=false,used=0,who=''}={}){let over=false;const today=()=>Math.floor(Date.now()/864e5),ok=v=>v&&v.day===today()&&v.reads>=0&&v.puts&&typeof v.puts==='object',sent=()=>get().puts[who]||0,
+ full=()=>!admin&&(over||AUTO_MOVE.room-used<AUTO_MOVE.room/100),
+ get=()=>{let v=null;try{v=JSON.parse(localStorage.getItem(MOVE_DAY))}catch{}v??=moveMem;return ok(v)?v:{day:today(),reads:0,puts:{}}},put=v=>{moveMem=v;try{localStorage.setItem(MOVE_DAY,JSON.stringify(v))}catch{}};
+ return{full,reads:()=>Math.max(0,AUTO_MOVE.reads-get().reads),read(n){if(n)put({...get(),reads:get().reads+n})},puts:()=>admin?Infinity:full()?0:Math.max(0,AUTO_MOVE.puts-sent()),
+  room(size){if(admin)return true;if(sent()>=AUTO_MOVE.puts)return false;if(used+size>AUTO_MOVE.room){over=true;return false}used+=size;put({...get(),puts:{...get().puts,[who]:sent()+1}});return true}}}
 import * as M from './model.mjs';
 import {makeRemote} from './remote.mjs';
-import {toMove,sharedOnly,waitingHere,R2_FILE} from './storage.mjs';
-import {makeR2,packUp,r2Ref} from './r2.mjs';
+import {toMove,sharedOnly,waitingHere,sameParts} from './storage.mjs';
+import {makeR2,nextOld,carryOld} from './r2.mjs';
 import {R2_URL} from './r2-config.mjs';
 import {makeGameCloud} from './game-cloud.mjs';
 import {backupFile} from './storage.mjs';
@@ -111,29 +122,53 @@ export async function initAccount(ctx,hooks){
   retryTimer=setTimeout(async()=>{if(!isActive(a))return;if(retryN>=2){try{await api.disableNetwork(fs);await api.enableNetwork(fs)}catch(e){console.warn(e)}}run(a)},wait)}
  function schedule(a){if(!isActive(a)||a.out||quota.on)return;if(a.conflict){queueConflictPrompt(a);return}clearTimeout(timer);timer=setTimeout(()=>run(a),4000)}
  function controller(a){
-  return{persistLocal:(next,expected,{mirror=false}={})=>enqueue(a,async()=>{if(!isActive(a)||ctx.locked||ctx.state!==expected)throw Error('자료가 변경되었습니다. 다시 시도하세요.');const r=mirror?{...a.record,state:next}:{...a.record,state:next,dirty:true,version:a.record.version+1}; /* mirror: only the 공유 드라이브's copy was renewed — every device makes its own, so it goes up with the next real change */await saveRecord(a,r);a.record=r}),changed:()=>{if(isActive(a)){status(a.conflict?'동기화 충돌 · 기기 저장 유지':quota.on?quotaText(quota.error):'기기 저장 완료 · 서버 저장 대기');schedule(a)}},run:()=>run(a),photosLeft:()=>a.r2?toMove(a.record?.base?.manifest):null,photoWaits:k=>!!a.r2&&a.record?.base?.manifest?.media?.[k]?.length===0,photosHeld:()=>a.r2?waitingHere(a.record?.state,a.record?.base?.manifest,photos.here).length:0,movePhotos:o=>movePhotos(a,o),takeSeat:()=>a.seat?.claim()}
+  return{persistLocal:(next,expected,{mirror=false}={})=>enqueue(a,async()=>{if(!isActive(a)||ctx.locked||ctx.state!==expected)throw Error('자료가 변경되었습니다. 다시 시도하세요.');const r=mirror?{...a.record,state:next}:{...a.record,state:next,dirty:true,version:a.record.version+1}; /* mirror: only the 공유 드라이브's copy was renewed — every device makes its own, so it goes up with the next real change */await saveRecord(a,r);a.record=r}),changed:()=>{if(isActive(a)){status(a.conflict?'동기화 충돌 · 기기 저장 유지':quota.on?quotaText(quota.error):'기기 저장 완료 · 서버 저장 대기');schedule(a)}},run:()=>run(a),photosLeft:()=>a.r2?toMove(a.record?.base?.manifest):null,photoWaits:k=>!!a.r2&&a.record?.base?.manifest?.media?.[k]?.length===0,photosHeld:()=>a.r2?waitingHere(a.record?.state,a.record?.base?.manifest,photos.here).length:0,movePhotos:o=>alone(a,()=>movePhotos(a,o)),moveAll:()=>moveAll(a),movePause:()=>{const m=mover(a);m.paused=m.stop=true;clearTimeout(m.timer);m.timer=0;ctx.onPhotoMove?.()},moveState:()=>({...mover(a),shared:sharedLeft()?.keys.length||0}),takeSeat:()=>a.seat?.claim()}
  }
- // 설정 › 기존 사진 R2로 옮기기 (2026-12-28): 300 at a time. Each lot is put into R2, looked for there once more, and only then named by one ordinary save (encode moved) — stopped, closed or cut off at
- // any moment, what was moved stays moved and the rest is where it was. The old pieces stay until no kept save names them (remote.mjs pruneHistory). → {moved, left, lost, stopped}
- async function movePhotos(a,{onProgress=()=>{},go=()=>true,lot=300}={}){
-  const kept=new Set(),left=()=>toMove(a.record?.base?.manifest),on=()=>isActive(a)&&!a.out&&go(),start=left().keys.length,here=k=>a.record.state.media[k];let moved=0;
-  const end=stopped=>({moved,left:left().keys.length,stopped}),tell=(n=0)=>{const l=left();onProgress({done:Math.min(start,Math.max(0,start-l.keys.length)+n),total:start,pieces:l.pieces})};
-  // what is on this device is checked before it goes: a damaged copy under the photo's name would be the only one left once the old pieces are gone. The server's is taken instead, and heals this device.
-  const true1=async(k,v)=>await M.hash(v.data)===k?v:photos.renew(k,v);
-  if(!a.r2)return end(false);tell();
-  for(;;){const all=left(),base=a.record?.base?.manifest,keys=all.keys.filter(k=>!kept.has(k)&&here(k)).slice(0,lot);if(!keys.length)return end(false);if(!on())return end(true);
+ // 기존 사진 R2로 옮기기 (2026-12-28): in lots. Each lot is put into R2, looked for there once more (r2.mjs carryOld), and only then named by one ordinary save (encode moved) — stopped, closed or cut off at
+ // any moment, what was moved stays moved and the rest is where it was. The old pieces stay until no kept save names them (remote.mjs pruneHistory). → {moved, left, stopped, rest?}
+ // day (moveDay): by itself, in the background — within today's share, and by the ordinary save: it never ends the pause after the day's free use nor a limit's (manual would do both).
+ async function movePhotos(a,{onProgress=()=>{},go=()=>true,lot=300,gap=0,day=null,kept=new Set(),...how}={}){
+  const left=()=>toMove(a.record?.base?.manifest),on=()=>isActive(a)&&!a.out&&go(),start=left().keys.length,here=k=>a.record.state.media[k];let moved=0;
+  const end=(stopped,o)=>({moved,left:left().keys.length,stopped,...o}),tell=(n=0)=>{const l=left();onProgress({done:Math.min(start,Math.max(0,start-l.keys.length)+n),total:start,pieces:l.pieces})};
+  const refuse=e=>{if(day)a.r2.refused(e.key,e);return e}; // by itself: the saves that follow need not ask again either
+  if(!a.r2)return end(false);if(day)await photos.ready;tell();
+  for(;;){if(!on())return left().keys.length?end(true):end(false);const base=a.record?.base?.manifest,{keys,rest}=nextOld(left().keys.filter(k=>!kept.has(k)&&here(k)),{photos,lot,day});if(!keys.length)return end(false,rest&&{rest});
    // an old copy of a photo only the 공유 드라이브 uses is let go by the save itself (encode mirror): not sent
-   const only=sharedOnly(a.record.state),free=new Set(keys.filter(k=>only.has(k)&&photos.mirrored(k,{cold:typeof here(k)?.data!=='string',known:base.media[k]}))),mine=keys.filter(k=>!free.has(k)),there=await a.r2.exists('mine',mine),map=new Map(a.moved||[]);let n=0,full=null;
-   for(let i=0;i<mine.length&&!full;){const part=[];let size=0;while(i<mine.length&&part.length<24&&(!part.length||size<12e6)){const k=mine[i++];if(!here(k))continue;part.push(k);for(const r of base.media[k])size+=r.pack?0:r.size} /* videos: a few at a time */
-    const {got,lost}=await photos.loadMost(part,{keep:false});lost.forEach(k=>kept.add(k));const todo=[...got];let at=0;
-    await Promise.all(Array.from({length:Math.min(5,todo.length)},async()=>{while(at<todo.length&&on()&&!full){const [k,x]=todo[at++],v=await true1(k,x),p=v&&packUp(v.data);if(!p||p.body.byteLength>R2_FILE){kept.add(k);continue}
-     if(!here(k))continue; // its deck was locked or thrown away a moment ago: the readable photo does not go
-     try{map.set(k,there.has(k)?r2Ref(k,p):await a.r2.put('mine',k,v.data));tell(++n)}catch(e){if(!e.limit)throw e;full=e} /* one of the Worker's limits: what is up already still counts */}}));if(!on())return end(true)}
-   const sure=map.size?await a.r2.exists('mine',[...map.keys()]):new Set();for(const k of [...map.keys()])if(!sure.has(k))map.delete(k);if(!free.size&&!keys.some(k=>map.has(k))){if(full)throw full;if(mine.every(k=>kept.has(k)||!here(k)))continue;throw Error('사진 저장소에 올린 사진을 다시 찾지 못했어요.')}
+   const only=sharedOnly(a.record.state),free=new Set(keys.filter(k=>only.has(k)&&photos.mirrored(k,{cold:typeof here(k)?.data!=='string',known:base.media[k]}))),mine=keys.filter(k=>!free.has(k)),map=new Map(a.moved||[]);
+   const {full,enough,stopped}=await carryOld({r2:a.r2,scope:'mine',photos,keys:mine,media:base.media,map,kept,day,here,on,tell,...how});if(stopped)return end(true);
+   if(!free.size&&!keys.some(k=>map.has(k))){if(full)throw refuse(full);if(enough)return end(false,{rest:true});if(mine.every(k=>kept.has(k)||!here(k)))continue;throw Error('사진 저장소에 올린 사진을 다시 찾지 못했어요.')}
    // version+1: a save that is under way right now does not count as this one
-   a.moved=map;a.failed=null;await enqueue(a,async()=>{if(!isActive(a))return;const r={...a.record,dirty:true,version:a.record.version+1};await saveRecord(a,r);a.record=r});await run(a,{manual:true});
-   if(!isActive(a))return end(true);const now=new Set(left().keys),done=keys.filter(k=>!now.has(k)).length;if(!done){if(!on())return end(true);throw a.failed||Error('저장하지 못했어요.')}a.moved=null;moved+=done;tell();if(full)throw full}
+   a.moved=map;a.failed=null;await enqueue(a,async()=>{if(!isActive(a))return;const r={...a.record,dirty:true,version:a.record.version+1};await saveRecord(a,r);a.record=r});
+   const named=()=>{const l=new Set(left().keys);return![...map.keys()].some(k=>l.has(k)&&here(k))&&![...free].some(k=>l.has(k)&&here(k))};
+   if(day)for(let n=0;n<3&&on()&&!a.failed&&!(n&&named());n++)await run(a);else await run(a,{manual:true}); /* the first may be a save that was under way already */
+   if(!isActive(a))return end(true);const now=new Set(left().keys),done=keys.filter(k=>!now.has(k)).length;if(!done||day&&!named()){if(a.failed)throw a.failed;if(!on())return end(true);throw Object.assign(Error('저장하지 못했어요.'),{code:'unavailable'})}a.moved=null;moved+=done;tell();await photos.giveBack(keys);if(full)throw refuse(full);if(enough)return end(false,{rest:true});if(gap)await new Promise(r=>setTimeout(r,gap))}
  }
+ // ── 접속하면 저절로 (2026-12-29 사용자: 버튼 없이 뒤에서): the photos still in the old place go to R2 a few seconds after the page is ready, then — for the admin — those of the 공유 드라이브.
+ // Nothing is locked and nothing is said; 설정 › 사진 shows it (ctx.onPhotoMove). It stops with the page out of sight, another device saving, no internet, 데이터 절약, the free use spent, a limit.
+ const PHONE=typeof matchMedia==='function'&&matchMedia('(hover:none)').matches;
+ const mover=a=>a.mover??={on:'',auto:false,done:0,total:0,pieces:0,stop:false,paused:false,off:false,full:false,rest:false,finished:false,until:0,faults:0,timer:0,mine:0,drive:0,kept:{mine:new Set(),drive:new Set()}};
+ const alone=async(a,fn)=>{while(a.moving)await a.moving.catch(()=>{});const p=fn().finally(()=>{if(a.moving===p)a.moving=null});a.moving=p;return p}; // by hand and by itself never at the same time
+ const sharedLeft=()=>{const d=ctx.sharedDrive;return d?.isAdmin&&d.photosLeft?d.photosLeft():toMove(null)}; // null: the drive was not looked at yet
+ // is there one that could go now? Not those that cannot go at all, nor — today's share being used up — those not on this device
+ const canGo=(l,m,on)=>{if(!l)return true;const far=moveDay().reads()>0;return l.keys.some(k=>!m.kept[on].has(k)&&(far||photos.here(k)))};
+ const mayMove=a=>{const m=mover(a);return isActive(a)&&!!a.r2&&!a.r2.held&&!a.out&&!a.manual&&!a.conflict&&!quota.on&&!ctx.sandbox&&!m.paused&&!m.off&&Date.now()>=m.until&&navigator.onLine!==false&&!navigator.connection?.saveData&&!globalThis.document?.hidden};
+ // asked for whenever something may have changed (opened, saved, seen again, online again): at most one waits
+ function moveSoon(a,ms=AUTO_MOVE.wait){if(!a?.r2)return;const m=mover(a);if(m.timer||m.paused||m.off)return;m.timer=setTimeout(()=>{m.timer=0;if(a.moving||!mayMove(a))return;if(canGo(toMove(a.record?.base?.manifest),m,'mine')||canGo(sharedLeft(),m,'drive'))moveAll(a,{auto:true})},ms);m.timer?.unref?.()}
+ // both, one after the other. By hand (지금 이어서 옮기기): 300 at a time, without today's share, and what goes wrong is thrown
+ async function moveAll(a,{auto=false}={}){const m=mover(a);if(!auto){m.paused=m.off=false;m.until=m.faults=0;clearTimeout(m.timer);m.timer=0}
+  return alone(a,async()=>{const drive=ctx.sharedDrive,sum=()=>m.mine+m.drive,was=sum(),out={moved:0,left:0,stopped:false};let next=0;Object.assign(m,{auto,stop:false,finished:false,full:false,rest:false});
+   const day=auto?moveDay({who:a.key,admin:!!drive?.isAdmin,used:Object.values(a.record?.base?.manifest?.media||{}).flat().reduce((n,r)=>n+(r.r2===1?r.size:0),0)}):null,go=()=>!m.stop&&(auto?mayMove(a):isActive(a)&&!a.out);
+   const how=auto?{day,gap:AUTO_MOVE.gap,calm:ctx.calm&&(()=>ctx.calm(600,true)),...(PHONE?{lot:40,lanes:2,batch:10}:{lot:150,lanes:4})}:{};
+   const step=async(on,fn,left)=>{const before=m[on];Object.assign(m,{on,done:before,total:before+(left()?.keys.length||0),pieces:left()?.pieces||0});ctx.onPhotoMove?.();
+    try{const r=await fn({...how,go,kept:auto?m.kept[on]:undefined,onProgress:o=>{Object.assign(m,{done:before+o.done,total:before+o.total,pieces:o.pieces});ctx.onPhotoMove?.()}});out.moved+=r.moved;out.left+=r.left;out.stopped||=r.stopped;m.rest||=!!r.rest;return r}finally{m[on]=Math.max(before,m.total-(left()?.keys.length??m.total))}};
+   try{await step('mine',o=>movePhotos(a,o),()=>toMove(a.record?.base?.manifest));
+    if(!out.stopped&&go()&&drive?.isAdmin&&drive===ctx.sharedDrive&&(auto?canGo(sharedLeft(),m,'drive'):sharedLeft()?.keys.length!==0)){const r=await step('drive',o=>drive.movePhotos(o),sharedLeft);if(r.conflict)next=again(m)}
+    if(day?.full()&&toMove(a.record?.base?.manifest).keys.length)m.off=m.full=true;m.finished=!out.left&&!out.stopped&&sum()>0}
+   catch(e){if(!auto)throw e;console.warn('move photos',e?.message||e);if(sum()>was)m.faults=0;
+    if(quotaHit(e))m.until=Date.now()+QUOTA_PAUSE;else if(e?.limit)m.off=e.limit!=='DAILY_UPLOAD_LIMIT'; /* the day's count: a.r2.held until tomorrow */else if(!isActive(a)||a.conflict||a.out);else if(transient(e)){if(navigator.onLine!==false)next=again(m)}else m.off=true}
+   finally{m.on='';ctx.onPhotoMove?.();if(next&&isActive(a)){clearTimeout(m.timer);m.timer=0;moveSoon(a,next)}}
+   return out})}
+ const again=m=>{const ms=AUTO_MOVE.again[m.faults++];if(!ms)m.off=true;return ms||0}; // two more tries, then not before the page is opened again
  // once: tried for real although the free use was spent a moment ago — before this device is left (goOut, leaveSync), what is not saved yet matters more than one refused request
  function run(a,{manual=false,once=false}={}){
   if(!a||!isActive(a)||a.manual||!a.record||a.out&&!a.closing)return Promise.resolve(); // out: another device saves (seat.mjs)
@@ -160,7 +195,10 @@ export async function initAccount(ctx,hooks){
    step('다른 기기 기록 불러오는 중',3);let started=null;const startBase=()=>started??=a.remote.readBase(local.base,{local:local.state,keep}).then(b=>({base:b?.state??null}),error=>({error}));
    const remote=await a.remote.read({local:local.state,since,keep,onAhead:startBase,onProgress:loading(a,'다른 기기 기록 불러오는 중',3,to-12)});if(remote.same)return remote;if(!remote.state)throw Error('MERGE_UNAVAILABLE');
    if(!live(a))throw Error('계정이 변경되었습니다.');step('다른 기기 기록과 합치는 중',to-10);
-   const {base,error}=await startBase();if(error){console.warn('merge base',error);throw transient(error)?error:Error('MERGE_UNAVAILABLE')} // no snapshot to start from (snapshots are made only when cards change, 2026-12-19): merge without one — both sides' cards are kept, nothing is lost
+   const {base:snap,error}=await startBase();if(error){console.warn('merge base',error);throw transient(error)?error:Error('MERGE_UNAVAILABLE')} // no snapshot to start from (snapshots are made only when cards change, 2026-12-19): merge without one — both sides' cards are kept, nothing is lost
+   // what the server has not changed since this device's last save is that save, and is known exactly: the snapshot may be older (they are made only when cards come or go), and a change taken back or
+   // corrected here once more would look like one made on both sides. Another device that only moved its photos (movePhotos) changes none of it (2026-12-29).
+   const same=sameParts(local.base.manifest,remote.manifest),base=same.length?{...snap,...Object.fromEntries(same.map(k=>[k,remote.state[k]]))}:snap;
    const merged=M.normalizeLibrary(M.mergeStates(base,local.state,remote.state));M.validate(merged);
    await ctx.store(a.key+':merge-backup',{device:{...local},server:{kind:remote.kind,revision:remote.revision,state:remote.state},createdAt:Date.now()});
    return{remote,state:merged}
@@ -174,7 +212,7 @@ export async function initAccount(ctx,hooks){
   throw Error('SYNC_CONFLICT')
  }
  // saved — and, once in a while, said: photos over a limit of the photo store stay on this device alone (S-032)
- function synced(a,text=SYNCED_STATUS){const n=a.r2?waitingHere(a.record.state,a.record.base?.manifest,photos.here).length:0;status(n?HELD_STATUS:text);if(n>(a.toldHeld||0))ctx.toast?.(HELD_STATUS);a.toldHeld=n}
+ function synced(a,text=SYNCED_STATUS){const n=a.r2?waitingHere(a.record.state,a.record.base?.manifest,photos.here).length:0;status(n?HELD_STATUS:text);if(n>(a.toldHeld||0))ctx.toast?.(HELD_STATUS);a.toldHeld=n;moveSoon(a)}
  async function runOnce(a,manual){
   try{
    await a.queue.catch(()=>{});if(!isActive(a))return;let r=a.record;const v=r.version;
@@ -336,7 +374,7 @@ export async function initAccount(ctx,hooks){
    step('여는 중',98);if(record.state.settings.sort!=='manual'||record.state.decks.some(d=>d.star)||M.gradingIndividualPending(record.state)){record={...record,state:M.normalizeLibrary(copyLib(record.state)),dirty:true,version:record.version+1};await saveRecord(a,record)}
    a.record=record;active=a;ctx.sync=controller(a);a.unwatch=remote.watch(rev=>{if(!isActive(a)||!rev||a.out||quota.on)return;const b=a.record?.base;if(b?.kind==='v2'&&b.revision===rev)return;clearTimeout(a.watchT);a.watchT=setTimeout(()=>{if(isActive(a))run(a)},150)}); /* another device saved: take it in right away (2026-12-19) */ctx.sharedDrive=makeShared(api,fs,user,{photos,r2});ctx.gameCloud=game=>makeGameCloud(api,fs,user.uid,game);step('여는 중',100);await new Promise(r=>setTimeout(r,40)); /* 100% is seen: it is the moment before the site opens, never earlier */if(g!==generation)return;try{sessionStorage.removeItem(BOOT_AT)}catch{}await hooks.setAccount(key,record.state,{drop:!!ctx.out});record=null; /* a.record has it: this one would keep the library as it was at the start in memory for good */opening='';
    login.textContent='로그아웃';controls(false);status(syncReadyStatus(a.record));
-   hooks.lock(false);a.open?.();await run(a);if(a.seat?.isOut&&isActive(a))await goOut(a,a.other);if(isActive(a))hooks.sharedReady?.()
+   hooks.lock(false);a.open?.();await run(a);if(a.seat?.isOut&&isActive(a))await goOut(a,a.other);if(isActive(a)){hooks.sharedReady?.();moveSoon(a)}
   }catch(e){if(g!==generation)return;console.error(e);status('계정 연결 중단 · '+e.message);login.textContent=user?'로그아웃':'Google 로그인';active=null;opening='';dropSeat();ctx.sync=null;hooks.bootError('계정 자료를 불러오지 못했습니다. 기존 자료는 변경하지 않았습니다.');hooks.lock(!!user);return}
   finally{if(g===generation){login.disabled=false;if(!user)hooks.lock(false);else if(active)hooks.lock(false)}}
  }
@@ -454,11 +492,11 @@ export async function initAccount(ctx,hooks){
  const signInTools=()=>authAPI.getRedirectResult(auth,authAPI.browserPopupRedirectResolver).catch(e=>status('로그인 오류 · '+e.message));
  let signingIn=false;try{signingIn=!!sessionStorage.getItem(REDIRECT);sessionStorage.removeItem(REDIRECT)}catch{}
  if(signingIn){status('로그인 확인 중');await Promise.race([signInTools(),new Promise(r=>setTimeout(r,20000))])}
- authAPI.onAuthStateChanged(auth,user=>{if(!user&&!signingIn)signInTools();signingIn=false;return switchUser(user)},e=>{status('계정 연결 실패 · '+e.message);hooks.bootError('로그인 상태를 확인할 수 없습니다. 다시 연결하세요.')});window.addEventListener('online',()=>run(active));
+ authAPI.onAuthStateChanged(auth,user=>{if(!user&&!signingIn)signInTools();signingIn=false;return switchUser(user)},e=>{status('계정 연결 실패 · '+e.message);hooks.bootError('로그인 상태를 확인할 수 없습니다. 다시 연결하세요.')});window.addEventListener('online',()=>{run(active);moveSoon(active)});
  // Phones: save the moment the app goes to the background (it may never come back before the other device opens),
  // and check the server right away when it comes back — after a long sleep, restart Firestore's connection first (it wakes up 'offline').
  let hiddenAt=0,leftAt=0;
  const leaveSync=()=>{hiddenAt=Date.now();clearTimeout(focusTimer);if(quota.on){if(hiddenAt-leftAt<120e3)return;leftAt=hiddenAt}if(active?.record)setTimeout(()=>{if(active?.record?.dirty){clearTimeout(timer);run(active,{once:true})}},350)};
  const resumeSync=()=>{clearTimeout(focusTimer);if(document.hidden)return;const away=hiddenAt?Date.now()-hiddenAt:0;hiddenAt=0;if(quota.on)return;focusTimer=setTimeout(()=>{if(!active)return;if(away>30000)api.disableNetwork(fs).then(()=>api.enableNetwork(fs)).catch(e=>console.warn(e)); /* the live watch only: what is read and saved does not wait for it (fast-read.mjs) */run(active)},away?60:1800)};
- window.addEventListener('focus',resumeSync);document.addEventListener('visibilitychange',()=>{if(document.hidden){leaveSync();seatNow?.hide()}else{resumeSync();seatNow?.show()}});window.addEventListener('pagehide',()=>{leaveSync();seatNow?.hide(true)});window.addEventListener('pageshow',e=>{resumeSync();if(e.persisted)seatNow?.show()});setInterval(()=>run(active),120000)
+ window.addEventListener('focus',resumeSync);document.addEventListener('visibilitychange',()=>{if(document.hidden){leaveSync();seatNow?.hide()}else{resumeSync();seatNow?.show();moveSoon(active)}});window.addEventListener('pagehide',()=>{leaveSync();seatNow?.hide(true)});window.addEventListener('pageshow',e=>{resumeSync();if(e.persisted)seatNow?.show()});setInterval(()=>run(active),120000)
 }
