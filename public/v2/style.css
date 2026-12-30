@@ -4291,6 +4291,7 @@ html[data-theme=dark] #seatBar{box-shadow:inset 0 0 0 1px #ffffff26}#seatBar[dat
 #uploadCard .boot-bar{width:100%;margin:0}#uploadCard .boot-bar>i{position:relative;overflow:hidden}
 #uploadCard .boot-bar>i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#fff9,transparent);animation:up-run 1.3s linear infinite}
 @keyframes up-run{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+#uploadCard .up-what{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:13px}#uploadCard .up-what[hidden]{display:none}#uploadCard .up-what li{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}#uploadCard .up-what strong{flex:0 1 auto;min-width:4em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#uploadCard .up-what span{flex:none;max-width:68%;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;word-break:keep-all}
 #uploadCard .up-step{margin:0;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
 #uploadCard .up-close{pointer-events:auto;justify-self:end}#uploadCard.is-done .boot-bar>i::after,#uploadCard.is-failed .boot-bar>i::after{display:none}#uploadCard.is-failed .boot-bar>i{background:var(--missed)}
 @media(max-width:850px){body[data-route=study] #uploadCard{bottom:auto;top:calc(var(--header-h,60px) + 8px)}}

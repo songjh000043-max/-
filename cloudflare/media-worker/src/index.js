@@ -2,7 +2,7 @@
 //   shared/<hash>        the 공유 드라이브's: anyone signed in reads, only the admin writes (the same rule as firestore.rules sharedAdmin)
 //   users/<uid>/<hash>   one account's own: only that account
 // No packages, no secrets. The page's side is public/v2/r2.mjs; tests: tests/r2.test.mjs.
-const MAX_FILE=32*1024*1024,MAX_ASK=500; // not exported: Cloudflare starts a program only when everything its main file exports is a function (found on the real runtime, in review)
+const MAX_FILE=32*1024*1024,MAX_ASK=500,MAX_SHARE=30; // not exported: Cloudflare starts a program only when everything its main file exports is a function (found on the real runtime, in review)
 const HASH=/^[a-f0-9]{64}$/,UID=/^[A-Za-z0-9_-]{1,128}$/,PREFIX=/^data:[a-z0-9.+-]+\/[a-z0-9.+-]+(?:;[a-z0-9-]+=[^;,]+)*;base64,$/i;
 const JWKS='https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const fail=(status,message,more)=>Object.assign(Error(message),{status,more});
@@ -99,11 +99,24 @@ async function get(env,key){
   if(o.customMetadata?.raw==='1')h.set('X-DC-Raw','1');else if(o.customMetadata?.prefix)h.set('X-Original-Data-URL-Prefix',o.customMetadata.prefix);
   return new Response(o.body,{headers:h})
 }
-async function exists(request,env,p){
+async function names(request,max){
   const n=Number(request.headers.get('Content-Length')||0);if(n>65536)throw fail(413,'too big');
   let q=null;try{q=JSON.parse(await request.text())}catch{throw fail(400,'json')}
-  const list=q?.hashes;if(!['shared','mine'].includes(q?.scope)||!Array.isArray(list)||list.length>MAX_ASK||!list.every(h=>typeof h==='string'&&HASH.test(h)))throw fail(400,'hashes');
-  const at=q.scope==='shared'?'shared/':'users/'+p.sub+'/',all=[...new Set(list)],have=new Set();let i=0;
+  const list=q?.hashes;if(!Array.isArray(list)||list.length>max||!list.every(h=>typeof h==='string'&&HASH.test(h)))throw fail(400,'hashes');
+  return{scope:q.scope,all:[...new Set(list)]}
+}
+// The admin puts photos of their own on the 공유 드라이브: copied inside the bucket, so nothing has to be sent from the device a second time (2026-12-30 '업로드 속도가 너무 느린데').
+// → [name, size] of each that is there now; one that is not among the admin's own, or could not be copied, is left out and the page sends it itself.
+// Three at a time: a program may hold six lines open, and each copy reads and writes.
+async function share(request,env,p,limits){
+  const{all}=await names(request,MAX_SHARE),have=[];let i=0,added=0;
+  await Promise.all([0,1,2].map(async()=>{while(i<all.length){const h=all[i++];try{const o=await env.MEDIA.get('users/'+p.sub+'/'+h);if(!o)continue;
+    await env.MEDIA.put('shared/'+h,o.body,{httpMetadata:{contentType:o.httpMetadata?.contentType||'application/octet-stream'},customMetadata:o.customMetadata||{}});have.push([h,o.size]);added+=o.size}catch(e){console.error('share',e?.message||e)}}}));
+  if(added)await limits.added(env,added);return json({have})
+}
+async function exists(request,env,p){
+  const{scope,all}=await names(request,MAX_ASK);if(!['shared','mine'].includes(scope))throw fail(400,'hashes');
+  const at=scope==='shared'?'shared/':'users/'+p.sub+'/',have=new Set();let i=0;
   await Promise.all(Array.from({length:Math.min(20,all.length)},async()=>{while(i<all.length){const h=all[i++];if(await env.MEDIA.head(at+h))have.add(h)}}));
   return json({have:all.filter(h=>have.has(h))})
 }
@@ -116,6 +129,7 @@ export async function handleRequest(request,env,deps){
     if(url.pathname==='/health')return withCors(json({ok:true}),origin);
     const p=await verifyToken(/^Bearer ([^\s]+)$/i.exec(request.headers.get('Authorization')||'')?.[1],env,deps),path=url.pathname.split('/').slice(1);
     if(url.pathname==='/media/exists'){if(m!=='POST')throw fail(405,'method');return withCors(await exists(request,env,p),origin)}
+    if(url.pathname==='/media/share'){if(m!=='POST')throw fail(405,'method');if(!await isAdmin(p,env))throw fail(403,'admin only');return withCors(await share(request,env,p,limits),origin)}
     let key,hash=path.at(-1),write=true;const admin=await isAdmin(p,env);
     if(path[0]==='media'&&path[1]==='shared'&&path.length===3){if(!HASH.test(path[2]))throw fail(400,'hash');key='shared/'+path[2];write=admin}
     else if(path[0]==='media'&&path[1]==='users'&&path.length===4){let uid='';try{uid=decodeURIComponent(path[2])}catch{}if(uid!==p.sub)throw fail(403,'not yours');if(!HASH.test(path[3]))throw fail(400,'hash');key='users/'+p.sub+'/'+path[3]}

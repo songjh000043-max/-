@@ -589,6 +589,13 @@ export function sharedChanged(before,after){
 export function adoptShared(s,had,top=false){const fs=new Map(s.folders.map(f=>[f.id,f]));let more=true;while(more){more=false;for(const f of s.folders)if(!f.shared&&(f.parentId!=null&&fs.get(f.parentId)?.shared||top&&f.parentId==null&&!had.has(f.id))){f.shared=true;more=true}}
  for(const d of s.decks)if(!d.shared&&(d.folderId!=null&&fs.get(d.folderId)?.shared||top&&d.folderId==null&&!had.has(d.id)))d.shared=true;
  for(const [a,k] of [[s.folders,'parentId'],[s.decks,'folderId']])for(const x of a)if(x.shared&&x[k]!=null&&!fs.get(x[k])?.shared)throw Error('공유 드라이브의 자료는 내 폴더로 옮길 수 없어요. 복사해서 넣어 주세요.')}
+// what goes onto the drive or off it, deck by deck (upload-card.mjs says it while it is written): → [{name, is:'new'|'changed'|'gone', cards, add, edit, cut, photos, refs}], folders last ({folder:true})
+export function sharedDiff(a,b){const by=s=>{const m=new Map();for(const c of s.cards){const l=m.get(c.deckId);l?l.push(c):m.set(c.deckId,[c])}return m},A=by(a),B=by(b),out=[],od=new Map(a.decks.map(d=>[d.id,d])),nd=new Set(b.decks.map(d=>d.id)),refs=l=>[...new Set(l.flatMap(cardRefs))];
+ for(const d of b.decks){const o=od.get(d.id),now=B.get(d.id)||[];if(!o){const r=refs(now);out.push({name:d.name,is:'new',cards:now.length,add:0,edit:0,cut:0,photos:r.length,refs:r});continue}
+  const was=new Map((A.get(d.id)||[]).map(c=>[c.id,c])),had=new Set(refs([...was.values()])),r=refs(now).filter(k=>!had.has(k));let add=0,edit=0;for(const c of now){const p=was.get(c.id);if(!p)add++;else if(view(p)!==view(c))edit++;was.delete(c.id)}
+  if(add||edit||was.size||view(o)!==view(d)||now.some((c,i)=>A.get(d.id)[i]?.id!==c.id))out.push({name:d.name,is:'changed',cards:now.length,add,edit,cut:was.size,photos:r.length,refs:r})}
+ for(const d of a.decks)if(!nd.has(d.id))out.push({name:d.name,is:'gone',cards:(A.get(d.id)||[]).length,add:0,edit:0,cut:0,photos:0,refs:[]});
+ const of=new Map(a.folders.map(f=>[f.id,f])),nf=new Set(b.folders.map(f=>f.id));for(const f of b.folders)if(!of.has(f.id)||view(of.get(f.id))!==view(f))out.push({name:f.name,folder:true,is:of.has(f.id)?'changed':'new'});for(const f of a.folders)if(!nf.has(f.id))out.push({name:f.name,folder:true,is:'gone'});return out}
 // the order things stand in: the drive is written again when only that changed
 export function sharedReordered(a,b){const da=sharedDeckIds(a),db=sharedDeckIds(b),pick=(s,k,ok)=>{const o=[];for(const x of s[k])if(ok(x))o.push(x.id);return o},same=(x,y)=>x.length===y.length&&x.every((v,i)=>v===y[i]);
  return !same(pick(a,'folders',f=>f.shared),pick(b,'folders',f=>f.shared))||!same([...da],[...db])||a.cards!==b.cards&&!same(pick(a,'cards',c=>da.has(c.deckId)),pick(b,'cards',c=>db.has(c.deckId)))}

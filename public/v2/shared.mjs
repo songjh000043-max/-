@@ -45,7 +45,7 @@ export function makeShared(api,fs,user,{photos=null,admin=M.SHARED_ADMIN,bundle=
   async function writeNow(state,base,{onProgress=()=>{}}){
     if(chain&&base.revision>=chain.from&&base.revision<chain.revision)base=chain;
     const shared={...M.empty(),folders:state.folders,decks:state.decks,cards:state.cards,media:state.media};
-    const rev=base.revision+1,encoded=await encode(shared,{base:base.manifest,load:photos&&(keys=>photos.load(keys,{keep:false})),onProgress,bundle,r2:r2&&{client:r2,scope:'shared',renew:photos?.renew,here:photos?.here}});
+    const rev=base.revision+1,encoded=await encode(shared,{base:base.manifest,load:photos&&(keys=>photos.load(keys,{keep:false})),onProgress,bundle,r2:r2&&{client:r2,scope:'shared',renew:photos?.renew,here:photos?.here,mine:k=>photos?.refs('mine',k)}});
     const next=await stageRefs(base.manifest,reuseRefs(base.manifest,encoded),rev),delta=planWrites(base.manifest,next);
     const total=delta.changed.reduce((n,r)=>n+r.size,0);let sent=0;const told=n=>onProgress({bytes:true,done:sent+=n,total});told(0);await send(delta.changed,base,told);onProgress({finish:true});
     await publish(next.manifest,delta.removed,base);return{revision:rev,manifest:next.manifest,state:shared};

@@ -19,7 +19,7 @@ export function makePhotos({budget=PHONE?45e6:120e6,lanes=12}={}){
  // only this device's cards still use can be brought from its old pieces (they stay for days, remote.mjs pruneHistory).
  function source(name,media,fetch,renew=null,pack=null){const was=sources.get(name),past=new Map(was?.past||[]);for(const [k,refs] of Object.entries(was?.media||{}))if(!media?.[k]?.length&&refs?.length)past.set(k,refs);for(const [k,refs] of Object.entries(media||{}))if(refs?.length)past.delete(k); // no pieces ([]): the photo is the 공유 드라이브's, not this list's
   sources.set(name,{media:media||{},known:!!media,fetch,renew,pack,past,renewed:0,renewing:null,sure:false});if(failed.size)retry()}
- const listed=(name,k)=>!!sources.get(name)?.media?.[k]?.length;
+ const refs=(name,k)=>sources.get(name)?.media?.[k],listed=(name,k)=>!!refs(name,k)?.length;
  // May this account leave the photo to the 공유 드라이브 (storage.mjs encode)? Not the admin: a card they delete there takes its photo off the drive at once, and 휴지통 would have nothing to bring back.
  // This account has no pieces of it → none are made, whatever the drive's list says now: only the mirror's cards use it, and a photo taken off the drive since (a mirror, or an
  // earlier save, that is a little old) must not stop every save. It has a copy → that is let go only while the drive's list names the photo.
@@ -66,7 +66,7 @@ export function makePhotos({budget=PHONE?45e6:120e6,lanes=12}={}){
  // a photo something on screen needs: asked for together, told to listeners when it is there (data) or cannot be had (null)
  function want(k){if(Date.now()-(failed.get(k)||0)<8000)return false;wanted.add(k);waiting.add(k);if(!flush)flush=setTimeout(async()=>{flush=0;const keys=[...wanted];wanted.clear();const got=await load(keys,{strict:false}).catch(()=>new Map()); /* each one is told as it arrives (take) */for(const k of keys)if(waiting.has(k)){const v=got.get(k)||null;if(!v&&!failed.has(k))failed.set(k,Date.now());tell(k,v)}},0);return true}
  function retry(){const keys=[...failed.keys()];failed.clear();keys.forEach(want)}
- return{keep,drop,borrow,giveBack,renew,tell,here:k=>onDisk.has(k),get:k=>touch(k)?.data,has:k=>cache.has(k),put,load,fill,download,want,retry,source,listed,mirrored,isLost,loadMost,onLost:null,setAdmin:v=>{admin=!!v},isMissing:k=>failed.has(k),
+ return{keep,drop,borrow,giveBack,renew,tell,here:k=>onDisk.has(k),get:k=>touch(k)?.data,has:k=>cache.has(k),put,load,fill,download,want,retry,source,refs,listed,mirrored,isLost,loadMost,onLost:null,setAdmin:v=>{admin=!!v},isMissing:k=>failed.has(k),
   forget(){sources.clear();lost.clear();borrowed.clear();admin=false} /* another account: what could not be had is asked for again when its list is known */,attachDisk(d){disk=d},attachOpener(f){opener=f},get ready(){return Promise.resolve(disk?.ready)}, /* it is known which photos this device has */onDisk,hear(f){hears.add(f);return()=>hears.delete(f)},get stored(){let n=0;const seen=new Set();for(const refs of Object.values(sources.get('mine')?.media||{}))for(const r of refs)if(r.r2!==1&&(!r.pack||!seen.has(r.key))){seen.add(r.key);n+=r.size||0}return n}, /* bytes this account's photos take on the server */get storedR2(){let n=0;for(const refs of Object.values(sources.get('mine')?.media||{}))for(const r of refs)if(r.r2===1)n+=r.size||0;return n}, /* and in R2 (r2.mjs) */get used(){return used},get room(){return 1-used/budget}}
 }
 export const photos=makePhotos();
