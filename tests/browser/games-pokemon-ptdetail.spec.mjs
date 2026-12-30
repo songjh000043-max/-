@@ -1,5 +1,6 @@
 /** Pt 포켓몬 상세 보기: 한 화면에 모두, 기술 드래그, 알, 좁은 화면. */
 import { test, expect } from '@playwright/test';
+import { openFromMenu } from './games-kit.mjs';
 
 const SHOTS = process.env.PK_SHOTS_DIR;
 
@@ -75,7 +76,7 @@ const overflow = (page, root) => page.evaluate((selector) => {
 }, root);
 
 async function openDetail(page, idx = 0) {
-  await page.locator('[data-menu="party"]').click();
+  await openFromMenu(page, 'party');
   await page.locator('[data-pk-modal="party"] .pk-party-card').nth(idx).click();
   await page.locator('[data-pk-party-detail]').click();
   const layer = page.locator('.pk-pkd-layer');
@@ -323,7 +324,7 @@ const topOf = (page) => cardOf(page).evaluate((n) => Math.round(n.scrollTop));
 const maxOf = (page) => cardOf(page).evaluate((n) => n.scrollHeight - n.clientHeight);
 
 async function openPcDetail(page) {
-  await page.locator('[data-menu="pc"]').first().click();
+  await openFromMenu(page, 'pc');
   const pc = page.locator('[data-pk-modal="pc-box"]');
   await pc.locator('.pk-pcx-pslot[data-pk-idx="0"]').click();
   await pc.locator('[data-pk-pc-menu="detail"]').click();

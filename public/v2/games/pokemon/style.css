@@ -348,60 +348,32 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] {
   }
 }
 
-/* Quick menu strip */
+/* The header with the menu button beside it (its window: `pk-start-menu`, pt_kit_style.mjs) */
 
-.game-host[data-game="pokemon"] .pk-quick-menu {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  min-width: 0;
-  container-type: inline-size;
-  container-name: pk-quick;
-}
-
-.game-host[data-game="pokemon"] .pk-quick-btn {
+.game-host[data-game="pokemon"] .pk-top { display: flex; align-items: stretch; gap: 4px; min-width: 0; }
+.game-host[data-game="pokemon"] .pk-header-box { flex: 1 1 0; min-width: 0; container: pk-head / inline-size; }
+.game-host[data-game="pokemon"] .pk-header-box > .pk-header { box-sizing: border-box; height: 100%; }
+.game-host[data-game="pokemon"] .pk-menu-btn {
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 32px;
-  padding: 5px 6px;
-  font-size: 13px;
-  font-weight: 600;
-  border-radius: 4px;
-  border: 1px solid var(--pk-line);
-  background: var(--pk-card-bg);
-  color: var(--pk-ink);
+  flex: none;
+  min-width: 50px;
+  padding: 0 4px;
+  border: 6px solid transparent;
+  border-image: url("assets/ui/hub/standard_field.png") 8 fill / 8px / 2px stretch; /* the window it opens */
+  border-radius: 0;
+  background: none;
+  image-rendering: pixelated;
+  color: #5a5a5a;
+  text-shadow: 1px 1px 0 #b4b4b4;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
   white-space: nowrap;
-  box-shadow: none;
-  transform: none;
+  cursor: pointer;
+  touch-action: manipulation;
 }
-
-/* Narrow strip (phone, study split window): a balanced 4 + 3 two-row layout, with the long
-   '트레이너 카드' label landing in the wider second row. */
-
-@container pk-quick (max-width: 440px) {
-  .game-host[data-game="pokemon"] .pk-quick-btn {
-    flex: 1 1 calc(25% - 5px);
-    min-height: 34px;
-    padding: 4px 2px;
-  }
-  .game-host[data-game="pokemon"] .pk-quick-btn:nth-child(n + 5) {
-    flex-basis: calc(33.333% - 5px);
-  }
-}
-
-.game-host[data-game="pokemon"] .pk-quick-btn:hover {
-  background: var(--pk-sub-bg);
-}
-
-.game-host[data-game="pokemon"] .pk-quick-btn:active {
-  transform: none;
-  background: var(--pk-accent);
-}
+.game-host[data-game="pokemon"] .pk-menu-btn[aria-expanded="true"] { border-image: url("assets/ui/start_menu/cursor.png") 4 / 4px stretch; background: #fff; }
 
 /* Route progress bar */
 
@@ -1225,12 +1197,6 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-bg {
   .game-host[data-game="pokemon"] .pk-stat-pill {
     font-size: 10px;
     padding: 2px 6px;
-  }
-  .game-host[data-game="pokemon"] .pk-quick-menu {
-    gap: 4px;
-  }
-  .game-host[data-game="pokemon"] .pk-quick-btn {
-    border-radius: 4px;
   }
   .game-host[data-game="pokemon"] .pk-viewport-card {
     max-width: 100%;
@@ -2126,31 +2092,6 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   pointer-events: auto;
 }
 
-/* Quick menu: always one row; a narrow host scrolls it sideways instead of wrapping to two rows. */
-
-.game-host[data-game="pokemon"] .pk-root .pk-quick-menu {
-  flex-wrap: nowrap;
-  gap: 4px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-
-.game-host[data-game="pokemon"] .pk-root .pk-quick-menu::-webkit-scrollbar {
-  display: none;
-}
-
-@container pk-quick (max-width: 440px) {
-  .game-host[data-game="pokemon"] .pk-root .pk-quick-btn,
-  .game-host[data-game="pokemon"] .pk-root .pk-quick-btn:nth-child(n + 5) {
-    flex: 1 0 auto;
-    min-height: 32px;
-    padding: 4px 7px;
-    font-size: 11.5px;
-  }
-}
-
 /* The item in the middle of the stage (9th-gen 160px art, scaled down smoothly). */
 
 .game-host[data-game="pokemon"] .pk-evt-item {
@@ -2216,7 +2157,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   container: pk-root / inline-size;
 }
 
-@container pk-root (max-width: 440px) {
+@container pk-head (max-width: 386px) {
   /* Header: place + speed switch on one row, the stat pills on the second. */
   .game-host[data-game="pokemon"] .pk-header {
     justify-content: flex-start;
@@ -2239,22 +2180,15 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
     margin-bottom: -7px;
   }
   .game-host[data-game="pokemon"] .pk-header .pk-stat-pill { font-size: 11px; padding: 2px 7px; }
-  /* Quick menu: all eight buttons in one row ('트레이너 카드' → '카드', '포인트 상점' → '포인트'). */
-  .game-host[data-game="pokemon"] .pk-root .pk-quick-menu { overflow: visible; gap: 4px; }
-  .game-host[data-game="pokemon"] .pk-root .pk-quick-btn,
-  .game-host[data-game="pokemon"] .pk-root .pk-quick-btn:nth-child(n + 5) {
-    flex: 1 1 auto;
-    min-width: 0;
-    padding: 4px 2px;
-    font-size: 12px;
-  }
-  .game-host[data-game="pokemon"] .pk-quick-long { display: none; }
+}
+
+@container pk-root (max-width: 440px) {
   .game-host[data-game="pokemon"] .pk-progress-bar { padding: 4px 8px; }
-  }
+}
 
 /* A wider column: every pill, the place and the switches in one row. The region, then the town, give way to the name of the place;
    only a repel and a shiny charm together at the narrowest still take a second row. */
-@container pk-root (min-width: 440.02px) {
+@container pk-head (min-width: 386.02px) {
   .game-host[data-game="pokemon"] .pk-header:not(.has-dev) { column-gap: 6px; padding-inline: 7px; }
   .game-host[data-game="pokemon"] .pk-header:not(.has-dev) .pk-header-left { flex: 1 1 0; flex-flow: row-reverse wrap; justify-content: flex-end; align-content: flex-start; min-width: 64px; height: 28px; overflow: hidden; }
   .game-host[data-game="pokemon"] .pk-header:not(.has-dev) .pk-location { order: -1; }
@@ -2262,19 +2196,19 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   .game-host[data-game="pokemon"] .pk-header:not(.has-dev) .pk-stat-pill { padding-inline: 6px; }
   .game-host[data-game="pokemon"] .pk-header:not(.has-dev):has(.pk-boost-pill:not([hidden])):has(.pk-repel-pill:not([hidden])) .pk-location-town { display: none; }
 }
-@container pk-root (min-width: 440.02px) and (max-width: 540px) {
+@container pk-head (min-width: 386.02px) and (max-width: 540px) {
   .game-host[data-game="pokemon"] .pk-header:not(.has-dev):has(:is(.pk-boost-pill, .pk-repel-pill, .pk-unsaved-pill):not([hidden])) .pk-location-town { display: none; }
   /* That nothing is saved matters more than the badges, which the trainer card has as well. */
   .game-host[data-game="pokemon"] .pk-header:not(.has-dev):has(.pk-unsaved-pill:not([hidden])) .pk-badge-pill { display: none; }
 }
-@container pk-root (min-width: 440.02px) and (max-width: 480px) {
+@container pk-head (min-width: 386.02px) and (max-width: 480px) {
   .game-host[data-game="pokemon"] .pk-header:not(.has-dev) .pk-location-town { display: none; }
   .game-host[data-game="pokemon"] .pk-header:not(.has-dev) .pk-header-right { gap: 3px; }
   .game-host[data-game="pokemon"] .pk-header:not(.has-dev) .pk-stat-pill { padding-inline: 4px; }
 }
 
 /* The developer switches make the pills of a middling column a third row: place and switches first, then the pills. */
-@container pk-root (min-width: 440.02px) and (max-width: 560px) {
+@container pk-head (min-width: 386.02px) and (max-width: 560px) {
   .game-host[data-game="pokemon"] .pk-header.has-dev { justify-content: flex-start; gap: 4px 6px; }
   .game-host[data-game="pokemon"] .pk-header.has-dev .pk-header-right { display: contents; }
   .game-host[data-game="pokemon"] .pk-header.has-dev .pk-header-left { flex: 1 1 0; flex-wrap: nowrap; }
@@ -2299,7 +2233,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 /* `is-lower` (stage.mjs syncFit): the tighter parts were not enough in a narrow column (a phone, the study split pane of a laptop).
    One header row (place · points · switches). Badges and money are in the trainer card. */
 
-@container pk-root (max-width: 440px) {
+@container pk-head (max-width: 386px) {
   .game-host[data-game="pokemon"] .is-lower .pk-header { flex-wrap: nowrap; min-height: 43px; padding: 5px 6px 5px 9px; }
   .game-host[data-game="pokemon"] .is-lower .pk-header::after { display: none; }
   .game-host[data-game="pokemon"] .is-lower .pk-header .pk-badge-pill,
@@ -2310,16 +2244,27 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   .game-host[data-game="pokemon"] .is-lower .pk-header .pk-points-pill { min-height: 26px; }
   .game-host[data-game="pokemon"] .is-lower .pk-location-town { display: none; }
   /* With the developer switches the name of the place still gets the room of the longest one. */
-  .game-host[data-game="pokemon"] .is-lower .pk-header.has-dev { column-gap: 4px; }
-  .game-host[data-game="pokemon"] .is-lower .pk-header.has-dev .pk-points-pill { padding-inline: 6px; }
+  .game-host[data-game="pokemon"] .is-lower .pk-header.has-dev { column-gap: 3px; }
+  .game-host[data-game="pokemon"] .is-lower .pk-header.has-dev .pk-points-pill { padding-inline: 4px; }
   .game-host[data-game="pokemon"] .is-lower .pk-header.has-dev .pk-unsaved-pill { width: 38px; padding: 0 3px; line-height: 12px; white-space: normal; }
   .game-host[data-game="pokemon"] .is-lower .pk-header.has-dev:has(.pk-unsaved-pill:not([hidden])) .pk-location { font-size: 12px; }
+  .game-host[data-game="pokemon"] .is-lower .pk-header.has-dev:has(.pk-unsaved-pill:not([hidden])) .pk-points-pill { display: none; } /* the shop tells them too */
   .game-host[data-game="pokemon"] .is-lower .pk-dev-gear { padding: 0 4px; }
 }
 
-/* 320px with the red pill and a shiny charm or the developer switches: nothing is left for the name of the place (it is on the stage as well). */
-@container pk-root (max-width: 310px) {
+/* 320px: all the pills of the second row beside the menu button. */
+@container pk-head (max-width: 310px) {
+  .game-host[data-game="pokemon"] .pk-header { padding-inline: 6px; column-gap: 4px; }
+  .game-host[data-game="pokemon"] .pk-header .pk-stat-pill { padding-inline: 4px; }
+  .game-host[data-game="pokemon"] .is-lower .pk-header.has-dev .pk-points-pill { display: none; } /* the name of the place needs the room; the shop tells them too */
+}
+
+@container pk-head (max-width: 280px) {
   .game-host[data-game="pokemon"] .is-lower .pk-header .pk-unsaved-pill { width: 38px; padding: 0 3px; line-height: 12px; white-space: normal; }
+}
+
+/* 320px with the red pill and a shiny charm or the developer switches: nothing is left for the name of the place (it is on the stage as well). */
+@container pk-head (max-width: 310px) {
   .game-host[data-game="pokemon"] .is-lower .pk-header:is(.has-dev, :has(.pk-boost-pill:not([hidden]))):has(.pk-unsaved-pill:not([hidden])) .pk-header-left { display: none; }
 }
 
@@ -2351,12 +2296,12 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   .game-host[data-game="pokemon"] .pk-modal .pk-dev-filter > :first-child { grid-column: 1 / -1; }
 }
 
-/* The guide: one line between the menu and the picture. It stands in the same grid cell as the picture, which leaves `--pk-guide-room`
+/* The guide: one line between the header and the picture. It stands in the same grid cell as the picture, which leaves `--pk-guide-room`
    above itself while the line is on (`has-guide`, stage.mjs). Off, the buttons leave that room below themselves: the game is as high
    either way, so `syncFit` gives one size and the switch only moves things. */
 
 .game-host[data-game="pokemon"] .pk-root > :is(.pk-journey, .pk-view-row, .pk-controls-area) { --pk-guide-h: 22px; --pk-guide-room: calc(var(--pk-guide-h) + var(--pk-gap)); }
-.game-host[data-game="pokemon"] .pk-root > :is(.pk-journey, .pk-view-row) { grid-area: 3 / 1; }
+.game-host[data-game="pokemon"] .pk-root > :is(.pk-journey, .pk-view-row) { grid-area: 2 / 1; }
 .game-host[data-game="pokemon"] .pk-root > .pk-controls-area { grid-area: 4 / 1; }
 .game-host[data-game="pokemon"] .pk-root.has-guide > .pk-view-row { margin-top: var(--pk-guide-room); }
 .game-host[data-game="pokemon"] .pk-root:not(.has-guide) > .pk-controls-area { margin-bottom: var(--pk-guide-room); }
@@ -2911,7 +2856,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .pk-controls-slot.is-more { -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), rgba(0, 0, 0, .3)); mask-image: linear-gradient(#000 calc(100% - 26px), rgba(0, 0, 0, .3)); }
 @container pk-root (max-width: 480px) {
   /* Four rows of buttons are as high as the reserve: the picture is the same size in every place. */
-  .game-host[data-game="pokemon"] .is-low .pk-controls-slot { min-height: 181px; }
+  .game-host[data-game="pokemon"] .is-low .pk-controls-slot { min-height: 198px; } /* three rows of the bag of a battle */
   .game-host[data-game="pokemon"] .is-low .pk-ctrl-panel { gap: 3px; padding-block: 4px; }
   .game-host[data-game="pokemon"] .is-low :is(.pk-hub-row, .pk-gates) { row-gap: 3px; }
   .game-host[data-game="pokemon"] .is-low .pk-controls-slot .pk-hub-go { min-height: 40px; }
@@ -2945,10 +2890,9 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .pk-root.is-pocket > :is(.pk-journey, .pk-view-row, .pk-controls-area) { --pk-guide-h: 30px; }
 .game-host[data-game="pokemon"] .is-pocket .pk-journey .pk-progress-label { display: none; }
 .game-host[data-game="pokemon"] .is-pocket .pk-journey-goal { line-height: 14px; }
-.game-host[data-game="pokemon"] .pk-root.is-pocket .pk-quick-btn { min-height: 30px; padding-block: 2px; }
 
 /* The smallest phones with the developer switches: the name of the place needs the room. The window of the points tells it too. */
-@container pk-root (max-width: 350px) {
+@container pk-head (max-width: 350px) {
   .game-host[data-game="pokemon"] :is(.is-lower, .is-pocket) .pk-header.has-dev .pk-boost-pill { display: none; }
 }
 
@@ -3004,30 +2948,26 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 .game-host[data-game="pokemon"] .is-pocket .pk-controls-slot .pk-dev-stack :is(.pk-cmd-btn, .pk-btn-dev)::after { content: ""; position: absolute; inset: -3px 0; }
 .game-host[data-game="pokemon"] .is-pocket .pk-controls-slot .pk-dev-stack .pk-cmd-btn small { display: none; }
 
-/* Header, menu line and guide keep their place and size; the invisible edge makes each at least 40px to hit. The menu takes the gap
-   above itself and a little of the header, so the header reaches up; the guide takes the gap above itself and the upper edge of the picture. */
+/* Header, menu button and guide keep their place and size; the invisible edge makes each at least 40px to hit. The header reaches up;
+   the guide takes the gap above itself and the upper edge of the picture. */
 
-.game-host[data-game="pokemon"] :is(.pk-unsaved-pill, .pk-dev-gear, .pk-quick-btn, .pk-journey-main)::after { content: ""; position: absolute; z-index: 1; inset: -12px 0 -9px; }
+.game-host[data-game="pokemon"] :is(.pk-unsaved-pill, .pk-dev-gear, .pk-menu-btn, .pk-journey-main)::after { content: ""; position: absolute; z-index: 1; inset: -12px 0 -9px; }
 .game-host[data-game="pokemon"] .pk-dev-gear::after { top: -14px; }
 .game-host[data-game="pokemon"] .pk-header-toggles .pk-switch-input { inset: -11px 0 auto; height: 41px; }
-.game-host[data-game="pokemon"] .pk-root .pk-quick-menu { margin: -8px 0 -5px; padding: 8px 0 5px; }
-.game-host[data-game="pokemon"] .pk-quick-btn::after { inset: -8px 0 -5px; }
+.game-host[data-game="pokemon"] .pk-menu-btn::after { inset: -9px -6px -8px; } /* not past the edge of the game */
 .game-host[data-game="pokemon"] .pk-journey-main::after { inset: calc(-1px - var(--pk-gap)) 0 calc(var(--pk-gap) + var(--pk-guide-h) - 41px); }
-@container pk-root (max-width: 599px) {
+@container pk-head (max-width: 599px) {
   .game-host[data-game="pokemon"] .pk-header .pk-points-pill { min-height: 26px; }
 }
-@container pk-root (max-width: 440px) {
+@container pk-head (max-width: 386px) {
   /* The points stand in a row of their own under the switches: these take more from above. */
   .game-host[data-game="pokemon"] .pk-root:not(.is-lower) .pk-header-toggles .pk-switch-input { top: -14px; }
 }
 
-/* A phone: the lines are lower than a thumb. The header takes the rest above itself, the menu the gaps on both sides of it, the guide
+/* A phone: the lines are lower than a thumb. The header takes the rest above itself, the guide
    the upper edge of the picture. */
 .game-host[data-game="pokemon"] .is-pocket .pk-header :is(.pk-unsaved-pill, .pk-dev-gear)::after { inset: -16px 0 -3px; }
 .game-host[data-game="pokemon"] .is-pocket .pk-header-toggles .pk-switch-input { top: -15px; }
-.game-host[data-game="pokemon"] .pk-root.is-pocket .pk-quick-menu { z-index: 9; margin: -7px 0 -4px; padding: 7px 0 4px; pointer-events: none; }
-.game-host[data-game="pokemon"] .pk-root.is-pocket .pk-quick-btn { pointer-events: auto; }
-.game-host[data-game="pokemon"] .pk-root.is-pocket .pk-quick-btn::after { inset: -8px 0 -5px; } /* from inside its border */
 .game-host[data-game="pokemon"] .is-pocket .pk-journey-main::after { inset: -1px 0 -12px; }
 
 /* While an event line is up nobody stands on the stage: the words are not theirs. */
@@ -3035,9 +2975,9 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 
 /* `is-turned` (stage.mjs fitSide): a phone on its side. Picture and words stand left, the buttons right of them, both as high as the window. */
 .game-host[data-game="pokemon"] .pk-root.is-turned { --pk-card-full: 880px; --pk-deck: 480px; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
-.game-host[data-game="pokemon"] .pk-root.is-turned > :is(.pk-header, .pk-quick-menu, .pk-journey) { grid-column: 1 / -1; }
+.game-host[data-game="pokemon"] .pk-root.is-turned > :is(.pk-top, .pk-journey) { grid-column: 1 / -1; }
 .game-host[data-game="pokemon"] .pk-root.is-turned > .pk-view-row { width: var(--pk-card-max, 50%); }
-.game-host[data-game="pokemon"] .pk-root.is-turned > .pk-controls-area { grid-area: 3 / 2; margin-bottom: 0; }
+.game-host[data-game="pokemon"] .pk-root.is-turned > .pk-controls-area { grid-area: 2 / 2; margin-bottom: 0; }
 .game-host[data-game="pokemon"] .pk-root.is-turned.has-guide > .pk-controls-area { margin-top: var(--pk-guide-room); }
 .game-host[data-game="pokemon"] .pk-root.is-turned .pk-controls-slot { min-height: 0; }
 .game-host[data-game="pokemon"] .pk-root.is-turned .pk-controls-slot.is-under { height: auto; }

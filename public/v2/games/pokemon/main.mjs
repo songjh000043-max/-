@@ -1026,15 +1026,46 @@ async function startGame(host, api, server) {
       });
   }
 
-  /** The windows the menu line opens, and the counters: from one of them a press on the line goes straight to the next menu. */
+  /** The windows of the menu, and the counters: from one of them a press on the menu button beside it goes straight to the menu. */
   const LINE_WINDOWS = new Set(['pokedex', 'party', 'bag', 'pc-box', 'town-map', 'trainer-card', 'region-hub', 'center', 'shop', 'dept-store', 'exchange']);
-  /** The button of the menu line under the pointer, whatever lies over it. */
-  const menuUnder = ({ clientX, clientY }) => document.elementsFromPoint(clientX, clientY)
-    .find((n) => n.matches('.pk-quick-btn[data-menu]') && host.contains(n))?.dataset.menu;
+  /** Is the menu button under the pointer, whatever lies over it? */
+  const onMenuButton = ({ clientX, clientY }) => document.elementsFromPoint(clientX, clientY).some((n) => n.matches('.pk-menu-btn') && host.contains(n));
+
+  // As in the original, a window opened from the menu leads back to it by its own way out (×, Escape), and to nothing when it is left for
+  // something it did (a flight). There the menu does not open in a battle or a talk: here it does, but it does not come back over them.
+  // The frame waits on the command used last.
+  let lastPick = '';
+  let fromMenu = false;
+  let leavingByClose = false;
+  function openStart() {
+    if (disposed || staleModal || activeModal) return;
+    const rs = save.currentRegion ? getRegionState() : null;
+    stageUI.openStart({
+      nameKo: rs?.playerName || '',
+      at: lastPick,
+      onPick: (id) => {
+        lastPick = id;
+        openMenu(id);
+        fromMenu = Boolean(activeModal);
+      },
+    });
+  }
+
+  /** Nobody is talking or fighting: the player just stands there. */
+  function atEase() {
+    if (busy || whiteoutMode || !save.currentRegion) return false;
+    const rs = getRegionState();
+    if (rs.activeBattle && !rs.activeBattle.outcome) return false;
+    return Boolean(rs.currentFlyId) || !getDialogueContext(rs, getStageProgressSummary(db, rs));
+  }
 
   function closeModal() {
+    if (!leavingByClose) fromMenu = false;
     if (!activeModal || activeModal === staleModal) return;
     keepScroll(host, () => removeModal({ fade: true }));
+    if (!fromMenu) return;
+    fromMenu = false;
+    if (atEase()) openStart();
   }
 
   function openModal(node) {
@@ -1044,6 +1075,7 @@ async function startGame(host, api, server) {
       return;
     }
     const fresh = !activeModal && !leavingModal;
+    stageUI.closeStart();
     keepScroll(host, () => {
       removeModal();
       dropLeavingModal();
@@ -1061,17 +1093,22 @@ async function startGame(host, api, server) {
       card?.animate?.([{ transform: 'translateY(6px)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
     }
     node.addEventListener('click', (ev) => {
+      if (!ev.target.closest?.('[data-pk-close]')) return;
+      leavingByClose = true;
+      setTimeout(() => { leavingByClose = false; }, 0);
+    }, true);
+    node.addEventListener('click', (ev) => {
       // The modal's own close handler may already have opened the next modal — never close that one.
       if (activeModal === node && ev.target.closest?.('[data-pk-close]')) closeModal();
-      // A press beside a window does nothing, but the menu line still shows there: its buttons go straight to their menu,
+      // A press beside a window does nothing, but the menu button still shows there: it goes straight to the menu,
       // by the window's own way out (every inner step, then ×).
       const beside = ev.target === node || ev.target.matches?.('.pk-pkd-layer');
       if (!beside || activeModal !== node || busy || !LINE_WINDOWS.has(node.dataset.pkModal)) return;
-      const menu = menuUnder(ev);
-      if (!menu) return;
+      if (!onMenuButton(ev)) return;
+      fromMenu = false; // once is enough
       for (let i = 0; i < 8 && node.pkEscape?.(); i += 1);
       node.querySelector('.pk-close-btn[data-pk-close]')?.click();
-      if (!activeModal) openMenu(menu);
+      if (!activeModal) openStart();
     });
   }
 
@@ -3921,6 +3958,7 @@ async function startGame(host, api, server) {
     onToggleSpeed: (next) => { handleToggleSpeed(next); },
     onToggleDev: (next) => { handleDevToggle(next, { reopenPanel: false }); },
     onOpenMenu: (id) => openMenu(id),
+    onStartMenu: openStart,
     onUnsaved: openSaveInfo,
     onToggleGuide: () => {
       const rs = getRegionState();
@@ -4081,6 +4119,7 @@ async function startGame(host, api, server) {
     if (scrollKey) ev.preventDefault();
     if (!advanceKey || ev.repeat) return;
     if (handleDialogueAdvance()) ev.preventDefault();
+    else if (ev.code === 'KeyX') openStart();
   };
   document.addEventListener('keydown', onKeyDown);
 

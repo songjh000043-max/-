@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { pressAway } from './games-kit.mjs';
+import { openFromMenu, pressAway } from './games-kit.mjs';
 
 /** Mounts the game on route 203 with a full bag. `over` goes into the region. */
 async function open(page, over = {}) {
@@ -55,7 +55,7 @@ for (const [gender, width, cell] of [['male', 1280, 192], ['female', 390, 128]])
   test(`가방 그림(${gender}, ${width}px): 주머니마다 빨간 표시가 맞는 칸으로 간다`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await open(page, { playerGender: gender });
-    await page.locator('[data-menu="bag"]').click();
+    await openFromMenu(page, 'bag');
     const bag = page.locator('[data-pk-modal="bag"]');
     const sprite = bag.locator('.pk-bagx-sprite');
     await expect(sprite).toHaveCSS('background-image', new RegExp(`bag_sprite_${gender}\\.png`));
@@ -102,7 +102,7 @@ for (const [gender, width, cell] of [['male', 1280, 192], ['female', 390, 128]])
 test('가방 검색: 어느 주머니에서든 가방 전체에서 찾고, 전체 칸은 글자, 도구 칸은 주머니 그림이다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page);
-  await page.locator('[data-menu="bag"]').click();
+  await openFromMenu(page, 'bag');
   const bag = page.locator('[data-pk-modal="bag"]');
   const tab = (id) => bag.locator(`[data-pk-bag-tab="${id}"]`);
   await expect(tab('all')).toHaveText('전체');
@@ -159,7 +159,7 @@ test('가방 그림은 보이는 줄만 받는다: 다 가진 가방을 열어�
   });
   const asked = new Set();
   page.on('request', (req) => { if (/\/assets\/items\//.test(req.url())) asked.add(req.url()); });
-  await page.locator('[data-menu="bag"]').click();
+  await openFromMenu(page, 'bag');
   const list = page.locator('[data-pk-modal="bag"] .pk-bagx-list');
   /** The pictures of the rows in sight that are not there yet, and how many rows are in sight. */
   const inSight = () => list.evaluate((box) => {
@@ -184,7 +184,7 @@ test('가방 그림은 보이는 줄만 받는다: 다 가진 가방을 열어�
 
 test('가방에서 사용한다: 대상 고르기, 취소, Escape 단계 닫기, 최근 도구', async ({ page }) => {
   await open(page);
-  await page.locator('[data-menu="bag"]').click();
+  await openFromMenu(page, 'bag');
   const bag = page.locator('[data-pk-modal="bag"]');
   const picker = bag.locator('.pk-bagx-picker');
   await bag.locator('[data-pk-bag-peek="item:poke-ball"]').click();
@@ -240,7 +240,7 @@ test('도구가 남아도 더 쓸 포켓몬이 없으면 고르는 판이 닫힌
     mon.hp = mon.maxHp - 1;
     await window.__pkDebug.setState(save);
   });
-  await page.locator('[data-menu="bag"]').click();
+  await openFromMenu(page, 'bag');
   const bag = page.locator('[data-pk-modal="bag"]');
   await bag.locator('[data-pk-bag-peek="item:potion"]').click();
   await bag.locator('[data-pk-bag-act="use"]').click();
@@ -291,7 +291,7 @@ test('가방에서 건네준다: 지니던 도구는 가방으로, 저장 요청
 
 test('게임 가방에서도 건네준다: 메뉴에 나오고 저장에 남는다', async ({ page }) => {
   await open(page);
-  await page.locator('[data-menu="bag"]').click();
+  await openFromMenu(page, 'bag');
   const bag = page.locator('[data-pk-modal="bag"]');
   await bag.locator('[data-pk-bag-peek="item:leftovers"]').click();
   await bag.locator('[data-pk-bag-act="give"]').click();
@@ -312,7 +312,7 @@ test('무엇이든 건네준다: 주머니마다 하나씩 지니게 되고, 중
     save.regions.sinnoh.party[1].heldItem = null;
     await window.__pkDebug.setState(save);
   }, Object.values(every));
-  await page.locator('[data-menu="bag"]').click();
+  await openFromMenu(page, 'bag');
   const bag = page.locator('[data-pk-modal="bag"]');
   let before = null;
   for (const [pocket, slug] of Object.entries(every)) {
@@ -378,7 +378,7 @@ test('배틀 효과가 없는 도구를 지녀도 배틀이 끝까지 돌아간�
 
 test('메뉴 창: 방향키·Enter·Escape·바깥 누르기로 쓰고, 초점이 줄로 돌아온다', async ({ page }) => {
   await open(page);
-  await page.locator('[data-menu="bag"]').click();
+  await openFromMenu(page, 'bag');
   const bag = page.locator('[data-pk-modal="bag"]');
   const row = bag.locator('[data-pk-bag-peek="item:potion"]');
   const menu = bag.locator('.pk-ptp-menu');
@@ -416,7 +416,7 @@ test('학습장치: 중요한 도구에서 켜고 끄고, 저장에 남는다', 
     save.regions.sinnoh.bag['exp-share'] = 1;
     await window.__pkDebug.setState(save);
   });
-  await page.locator('[data-menu="bag"]').click();
+  await openFromMenu(page, 'bag');
   const bag = page.locator('[data-pk-modal="bag"]');
   const row = bag.locator('[data-pk-bag-peek="item:exp-share"]');
   await bag.locator('[data-pk-bag-tab="key"]').click();
@@ -482,7 +482,7 @@ for (const [width, height] of [[390, 844], [320, 640]]) {
   test(`가방과 배틀 가방 ${width}px: 가로로 넘치지 않는다`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, { recentItem: 'potion', recentBattleItem: 'potion' });
-    await page.locator('[data-menu="bag"]').click();
+    await openFromMenu(page, 'bag');
     const bag = page.locator('[data-pk-modal="bag"]');
     for (const pocket of Object.keys(FRAMES)) {
       await bag.locator(`[data-pk-bag-tab="${pocket}"]`).click();

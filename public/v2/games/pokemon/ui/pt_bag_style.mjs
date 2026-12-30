@@ -436,13 +436,14 @@ export const PT_BAG_CSS = String.raw`
   .game-host[data-game="pokemon"] .pk-bag-tabs { margin-left: -3px; }
   .game-host[data-game="pokemon"] .pk-bag-tabs button { min-width: 40px; padding: 0 6px; }
 }
+@container pk-ctrl (max-width: 480px) {
+  .game-host[data-game="pokemon"] .pk-bag-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } /* three would break 기력의덩어리 */
+}
 @container pk-ctrl (max-width: 440px) {
-  .game-host[data-game="pokemon"] .pk-bag-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .game-host[data-game="pokemon"] .pk-bag-item { gap: 5px; padding: 2px 6px 2px 4px; }
 }
 @container pk-ctrl (max-width: 480px) {
-  .game-host[data-game="pokemon"] .is-low .pk-bag-list { height: calc(var(--row) * 2 + 8px); }
-  .game-host[data-game="pokemon"] .is-low.is-roomy .pk-bag-list { height: calc(var(--row) * 3 + 8px); } /* the area is that high anyway */
+  .game-host[data-game="pokemon"] .is-low.is-lower:not(.is-roomy) .pk-bag-list { height: calc(var(--row) * 2 + 8px); }
 }
 /* is-short: on this screen three rows would push the battle too small (stage.mjs syncFit). */
 .game-host[data-game="pokemon"] .pk-root.is-short .pk-bag-list { height: calc(var(--row) * 2 + 8px); }

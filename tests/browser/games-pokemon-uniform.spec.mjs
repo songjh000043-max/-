@@ -218,7 +218,7 @@ const audit = (page, scope) => page.evaluate((scope) => {
   const small = [];
   for (const n of nodes) {
     if (!n.matches('button, input, select, [role="button"], [role="tab"], a[href]') || n.disabled || n.matches('.pk-stage *, .pk-tmap-zone')) continue; // places on a map have their own size
-    if (!n.closest('.pk-quick-menu, .pk-header, .pk-progress-bar')) n.scrollIntoView({ block: 'center', inline: 'center' });
+    if (!n.closest('.pk-start-menu, .pk-top, .pk-progress-bar')) n.scrollIntoView({ block: 'center', inline: 'center' });
     const r = n.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) continue;
     const x = r.left + r.width / 2;

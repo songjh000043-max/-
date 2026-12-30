@@ -118,6 +118,13 @@ export const patchState = (page, fn, arg) => page.evaluate(async ([body, value])
   await window.__pkDebug.setState(save);
 }, [String(fn), arg]);
 
+/** One command of the game's menu (`bag`, `party`, `pc`, `pokedex`, `map`, `cards`, `regions`, `points`), by hand. The menu may be open already: it is after a window of its own was closed. */
+export async function openFromMenu(page, id) {
+  const row = page.locator(`.pk-start-row[data-menu="${id}"]`);
+  if (!(await row.isVisible())) await page.locator('.pk-menu-btn').click();
+  await row.click();
+}
+
 /** The region map on the stage, as a place without a picture of its own shows it: the pictures of this region's towns are put away. */
 export const mapOnStage = (page) => page.evaluate(async () => {
   window.__pkDebug.getDb().world.pictures = {};

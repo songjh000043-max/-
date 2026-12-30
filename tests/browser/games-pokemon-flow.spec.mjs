@@ -134,7 +134,7 @@ test('한 줄 배치: 메뉴·가이드·그림·버튼의 너비가 같고, 낮
   await expect.poll(atCommands(page)).toBe(true);
   const look = () => page.evaluate(() => {
     const w = (s) => Math.round(document.querySelector(s).getBoundingClientRect().width);
-    return { widths: ['.pk-header', '.pk-quick-menu', '.pk-journey', '.pk-viewport-card', '.pk-controls-slot > *'].map(w), classes: [...document.querySelector('.pk-root').classList].filter((c) => /^is-low/.test(c)) };
+    return { widths: ['.pk-top', '.pk-journey', '.pk-viewport-card', '.pk-controls-slot > *'].map(w), classes: [...document.querySelector('.pk-root').classList].filter((c) => /^is-low/.test(c)) };
   });
   // From roomy to low: each step gives way only when the picture would lose its width, and the column stays one.
   for (const [h, card, classes] of [[900, 600, []], [740, 540, ['is-low']], [640, 400, ['is-low', 'is-lower']]]) {
@@ -157,8 +157,8 @@ test('한 줄 배치: 메뉴·가이드·그림·버튼의 너비가 같고, 낮
   expect(errors).toEqual([]);
 });
 
-// 366×440 has just enough room for a picture above its smallest.
-for (const { lowest = true, ...size } of [{ width: 1100, height: 505 }, { width: 366, height: 440, lowest: false }, { width: 366, height: 438 }]) {
+// 366×428 has just enough room for a picture above its smallest.
+for (const { lowest = true, ...size } of [{ width: 1100, height: 497 }, { width: 366, height: 428, lowest: false }, { width: 366, height: 420 }]) {
   test(`${size.width}×${size.height} 가장 낮은 창: 그림이 더 작아지지 않는 대신 단추가 잘리지 않는다`, async ({ page }) => {
     const errors = await open(page, { size, at: 'ch03_route_204', rs: { guideOn: true, repelRemaining: 12, repelActiveType: 'super-repel' } });
     await expect.poll(() => onRoad(page)).toBe(true);
@@ -193,7 +193,7 @@ test('배치가 떨리지 않는다: 동작 줄이기를 켠 창에서도 크기
       const out = new Set();
       for (let i = 0; i < 12; i += 1) {
         await frame();
-        out.add(['.pk-quick-btn[data-menu="pc"]', '.pk-stage', '.pk-controls-slot'].map((s) => {
+        out.add(['.pk-menu-btn', '.pk-stage', '.pk-controls-slot'].map((s) => {
           const r = document.querySelector(s).getBoundingClientRect();
           return [r.left, r.top, r.width, r.height].map(Math.round).join();
         }).join(' '));

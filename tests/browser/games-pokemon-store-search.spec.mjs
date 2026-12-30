@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { deptStock, machineFloor } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 import { findByWords, searchWords } from '../../public/v2/games/pokemon/ui/pt_bag.mjs';
-import { expectNoOverflow, gameData, openGame, openPlace, patchState, readState } from './games-kit.mjs';
+import { expectNoOverflow, gameData, openFromMenu, openGame, openPlace, patchState, readState } from './games-kit.mjs';
 
 const items = gameData('items');
 const moves = gameData('moves');
@@ -290,7 +290,7 @@ for (const s of STORES) {
     await expect(tm(s.tm)).toHaveCount(s.region === 'johto' ? 0 : 1); // that one comes to the Johto store after the League
     await expect(win.locator('[data-pk-tm]').first()).toBeVisible();
     await win.locator('.pk-close-btn[data-pk-close]').click();
-    await page.locator('[data-menu="bag"]').click();
+    await openFromMenu(page, 'bag');
     const bag = page.locator('[data-pk-modal="bag"]');
     await bag.locator('[data-pk-bag-tab="tms"]').click();
     await expect(bag.locator('.pk-bagx-list')).toContainText(`백화점 ${parseInt(s.tmFloor, 10)}층에서 살 수 있어요.`);
