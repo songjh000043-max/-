@@ -15,6 +15,7 @@ const ACTION = {
   'study-next': '다음 카드',
   'study-skip': '평가하지 않고 다음 카드로',
   'study-prev': '이전 카드',
+  'study-resume': '하던 카드로 돌아가기',
   'study-exit': '학습 멈추기 — 진행 위치는 저장돼요',
   'study-retry': '이번 학습에서 틀린 카드만 다시',
   'study-restart': '처음부터 다시',

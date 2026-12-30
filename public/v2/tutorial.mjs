@@ -72,7 +72,7 @@ const NAMES={reveal:'정답 보기',next:'다음 ›',previous:'이전 ‹',know
 function keyOf(ctx,a){const b=bindings(ctx.state.settings);return b[a]?keyLabel(b[a]):''}
 function fill(ctx,html){ // {reveal} → <kbd>W</kbd> on a computer, the button's name on a phone
  if(touch())html=html.replace(/\{(known|missed)\} — <b>[^<]*<\/b>(를 눌러요)?/g,'{$1}를 눌러요').replace(/\{(next|previous)\}(를|로)/g,(_,a,j)=>'{'+a+'}'+(j==='를'?'을':'으로')); // the button already says its name
- return html.replace(/\{(reveal|next|previous|known|missed|explain|star)\}/g,(_,a)=>touch()?'<b class="tour-btn">'+NAMES[a]+'</b>':'<kbd class="tour-key">'+esc(keyOf(ctx,a))+'</kbd>')
+ return html.replace(/\{(reveal|next|previous|known|missed|explain|star|resume)\}/g,(_,a)=>touch()?'<b class="tour-btn">'+NAMES[a]+'</b>':'<kbd class="tour-key">'+esc(keyOf(ctx,a))+'</kbd>')
 }
 
 // ── steps ───────────────────────────────────────────────────────────────────────────────────────
@@ -88,7 +88,7 @@ function steps(ctx,api){
  const split=()=>!!vis(Q+' .sx-split'),folded=()=>document.documentElement.classList.contains('sx-folded');
  const fold=()=>(folded()?'f':'o')+(document.querySelector(Q+' details.exp-drop[open]')?'d':'')+(document.querySelector(Q+'.exp-open')?'x':'');
 const exDeck=()=>ctx.state.decks.find(d=>d.name===EX_NAME),exCard=()=>ctx.state.cards.find(c=>c.deckId===exDeck()?.id&&/피카츄/.test(c.front)),exTile=()=>'.decktile:not([data-recent])[data-item-id="'+(exDeck()?.id||'none')+'"]';
-const dlg=()=>!!document.querySelector('#modal[open]'),origStar=()=>ctx.sandbox?.origStar||'KeyD',trial=()=>origStar()==='KeyS'?'KeyG':'KeyS';
+const dlg=()=>!!document.querySelector('#modal[open]'),origStar=()=>ctx.sandbox?.origStar||'KeyS',trial=()=>origStar()==='KeyS'?'KeyG':'KeyS';
  const rated=id=>!!res(id)&&cur()!==id,photoCard=id=>card(id)?.type==='image',sxr=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sxr'))||.42;
  // what to press: the 정답 보기 / 다시 풀기 button in the dock, a rating button, the choices, the arrows
  const REV=()=>vis('.study-dock [data-action="study-submit"]')||vis('.study-dock [data-action="cloze-all"]')||vis('.study-dock [data-action="study-retry-card"]')||vis('.study-dock'),
@@ -114,7 +114,7 @@ const dlg=()=>!!document.querySelector('#modal[open]'),origStar=()=>ctx.sandbox?
 {chap:'카드 학습',card:'tut-4',target:KNOWN,allow:['known'],only:KS,title:'빈칸도 평가는 똑같아요',text:'{known}로 넘어가요.',done:()=>rated('tut-4')},
   {chap:'카드 학습',card:'tut-5',target:()=>vis('[data-action="study-skip"]')||vis('[data-action="study-next"]'),allow:['next'],title:'건너뛰기',text:'이 카드는 잠깐 미뤄 볼까요? {next}를 누르면 평가하지 않고 다음 카드로 넘어가요.',done:()=>on('tut-6')},
   {chap:'카드 학습',card:'tut-6',target:()=>vis('[data-action="study-prev"]'),allow:['previous'],title:'이전 카드',text:'방금 카드가 신경 쓰이면 {previous}로 돌아가요.',done:()=>on('tut-5')},
-{chap:'카드 학습',card:'tut-5',target:revThenKnown,allow:RK,only:RKo,title:'정답 → 평가',text:'{reveal}로 정답을 보고 {known}로 넘어가요.'+(touch()?'':' 손가락은 그대로!'),done:()=>rated('tut-5')},
+{chap:'카드 학습',card:'tut-5',target:revThenKnown,allow:RK,only:RKo,title:'정답 → 평가',text:'{reveal}로 정답을 보고 {known}로 넘어가요. 앞 카드를 여러 장 보다가 풀던 곳으로 한 번에 돌아가려면 위쪽 <b>하던 카드</b>'+(touch()?'':' {resume}')+'를 눌러요.',done:()=>rated('tut-5')},
   {chap:'카드 학습',card:'tut-6',target:()=>vis('.head-star')||OPTS(),allow:['star','opts'],title:'즐겨찾기',text:()=>(vis('.head-star')?'마음에 드는 카드는 {star}로 즐겨찾기 ★.':'마음에 드는 카드는 오른쪽 위 <b>三</b> 안의 <b>☆</b>로 즐겨찾기.')+' 왼쪽 메뉴의 <b>즐겨찾기</b>에 모여서 따로 풀 수 있어요.',done:()=>!!card('tut-6')?.star},
 {chap:'카드 학습',card:'tut-6',enter:()=>{if(ctx.studyOptsOpen)press(OPTS())},off:touch,skip:()=>touch()||!vis('.head-star .key-bind'),target:()=>vis('.head-star .key-bind'),allow:['bind'],only:'.head-star .key-bind',title:'단축키가 불편하다면?',text:()=>'화면에 보이는 키는 눌러서 바꿀 수 있어요. 즐겨찾기 ☆ 아래의 작은 <kbd class="tour-key">'+esc(keyOf(ctx,'star'))+'</kbd> 키를 <b>마우스로</b> 눌러 보세요.',done:()=>!!document.querySelector('.capturing')},
 {chap:'카드 학습',card:'tut-6',off:touch,skip:()=>touch(),target:()=>vis('.head-star'),allow:['bind','any'],only:'#__none',title:'새 키를 눌러요',text:()=>'이제 키보드에서 <kbd class="tour-key">'+esc(keyLabel(trial()))+'</kbd>를 눌러 보세요.',snap:()=>JSON.stringify(bindings(ctx.state.settings)),done:a=>!document.querySelector('.capturing')&&JSON.stringify(bindings(ctx.state.settings))!==a},
@@ -406,7 +406,7 @@ export function initTour(ctx,api){
   const allow=allowOf(st);if(allow.includes(act))return;e.preventDefault();e.stopImmediatePropagation();nudge(act)
  },true);
  // clicks on study buttons that are not this step's lesson are held back the same way
- const logical=el=>{const a=el.dataset?.action;if(['study-submit','study-retry-card','cloze-all','study-reveal'].includes(a))return 'reveal';if(a==='cloze-one'||el.classList.contains('blank'))return 'blank';if(a==='study-rate')return el.dataset.rating==='known'?'known':'missed';if(a==='study-next'||a==='study-skip')return 'next';if(a==='study-prev')return 'previous';if(a==='star')return 'star';if(a==='study-choice')return 'choice';if(a==='bind-shortcut')return 'bind';if(a==='study-opts')return 'opts';if(a==='study-exit')return 'exit';if(a==='study-jump-open'||a==='study-jump-close'||a==='study-jump'||a==='study-strip')return 'jump';if(a==='direct-create'||a==='edit-deck'||a==='open-deck')return 'direct';if(a&&(a.startsWith('study-')||a.startsWith('cloze-')))return 'card';return null};
+ const logical=el=>{const a=el.dataset?.action;if(['study-submit','study-retry-card','cloze-all','study-reveal'].includes(a))return 'reveal';if(a==='cloze-one'||el.classList.contains('blank'))return 'blank';if(a==='study-rate')return el.dataset.rating==='known'?'known':'missed';if(a==='study-next'||a==='study-skip')return 'next';if(a==='study-prev')return 'previous';if(a==='study-resume')return 'resume';if(a==='star')return 'star';if(a==='study-choice')return 'choice';if(a==='bind-shortcut')return 'bind';if(a==='study-opts')return 'opts';if(a==='study-exit')return 'exit';if(a==='study-jump-open'||a==='study-jump-close'||a==='study-jump'||a==='study-strip')return 'jump';if(a==='direct-create'||a==='edit-deck'||a==='open-deck')return 'direct';if(a&&(a.startsWith('study-')||a.startsWith('cloze-')))return 'card';return null};
  document.addEventListener('click',e=>{
   if(!T||bypass)return;const st=T.list[T.i];if(!st||st.glass||st.free||e.target.closest?.('#tour,.tour-inline'))return;if(!T.ready){e.preventDefault();e.stopImmediatePropagation();return}const allow=allowOf(st);
   if(!onlyOk(st,e.target)&&!(e.target.closest?.('#modal')&&!st.inDialog)){e.preventDefault();e.stopImmediatePropagation();const el=e.target.closest?.('[data-action],.blank');if(st.inDialog)nudgeBox();else nudge(el?logical(el):e.target.closest?.('.question.flash-tap')?'reveal':null);return} // only the thing the step points at
