@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { SITE_KEY, installServer, sentSave, withServer } from './games-kit.mjs';
+import { installServer, openFromMenu, sentSave, SITE_KEY, withServer } from './games-kit.mjs';
 
 // Keyboard, click and scroll behaviour of the Pokémon game screen: the game never scrolls the page,
 // lines never get selected or outlined, and nothing stays blocked once the game is left.
@@ -318,7 +318,7 @@ test('학습 화면 옆 게임창(320·420·600px)에서도 게임창 안이 스
   }
 });
 
-test('작은 화면에서 가이드를 켜도 꺼도 빠른 버튼 8개의 가운데는 그 버튼이다', async ({ page }) => {
+test('작은 화면에서 가이드를 켜도 꺼도 메뉴 단추의 가운데는 그 단추다', async ({ page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 402, height: 706 });
   await openGame(page);
@@ -333,13 +333,13 @@ test('작은 화면에서 가이드를 켜도 꺼도 빠른 버튼 8개의 가�
       await expect(toggle).toBeChecked({ checked: on });
       await expect(guide).not.toHaveClass(/is-folding/);
       await settle(page);
-      const hits = await page.locator('.pk-quick-btn').evaluateAll((buttons) => buttons.map((b) => {
+      const hits = await page.locator('.pk-menu-btn').evaluateAll((buttons) => buttons.map((b) => {
         const r = b.getBoundingClientRect();
         const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        return [b.dataset.menu, b.contains(hit) ? 'ok' : String(hit?.className || hit?.tagName)];
+        return [b.textContent, b.contains(hit) ? 'ok' : String(hit?.className || hit?.tagName)];
       }));
       const at = `${width}x${height} guide ${on ? 'on' : 'off'}`;
-      expect(hits, at).toHaveLength(8);
+      expect(hits, at).toHaveLength(1);
       expect(hits.filter(([, hit]) => hit !== 'ok'), at).toEqual([]);
       await snap(page, `quick_guide_${on ? 'on' : 'off'}_${width}`);
     }
@@ -405,11 +405,11 @@ test('키·휠로 페이지가 밀리지 않고, 메뉴 목록과 입력칸은 �
   // A button holding the keyboard focus.
   await setScreen(page, 'road');
   await page.keyboard.press('Tab');
-  await page.locator('.pk-quick-btn[data-menu="bag"]').evaluate((b) => b.focus({ preventScroll: true }));
+  await page.locator('.pk-menu-btn').evaluate((b) => b.focus({ preventScroll: true }));
   for (const key of ['ArrowDown', 'ArrowUp', 'PageDown', 'End', 'Home']) await still(`focused button [${key}]`, () => page.keyboard.press(key));
 
   // An open menu: keys and the wheel move its list, never the page behind it.
-  await page.locator('.pk-quick-btn[data-menu="pokedex"]').click();
+  await openFromMenu(page, 'pokedex');
   const dex = page.locator('[data-pk-modal="pokedex"]');
   await expect(dex).toBeVisible();
   const list = dex.locator('.pk-dexx-list');
@@ -467,15 +467,17 @@ test('대사창은 테두리도 글자 선택도 생기지 않고, 클릭한 버
 
   // Nothing in the game can be text-selected; a text field still can.
   await setScreen(page, 'road');
-  await page.locator('.pk-quick-btn[data-menu="pokedex"]').click();
+  await openFromMenu(page, 'pokedex');
   await expect(page.locator('[data-pk-modal="pokedex"]')).toBeVisible();
   const select = await page.evaluate(() => Object.fromEntries(['.pk-dialogue', '.pk-dialogue-text', '.pk-evt-line', '.pk-stage',
-    '.pk-header', '.pk-quick-btn', '.pk-controls-slot button', '.pk-modal', '.pk-modal button', '.pk-modal input[type="search"]']
+    '.pk-header', '.pk-menu-btn', '.pk-controls-slot button', '.pk-modal', '.pk-modal button', '.pk-modal input[type="search"]']
     .map((sel) => { const cs = getComputedStyle(document.querySelector(sel)); return [sel, cs.userSelect || cs.webkitUserSelect]; })));
   for (const [sel, value] of Object.entries(select)) expect(value, sel).toBe(sel.includes('input') ? 'text' : 'none');
   expect(await dialogue.evaluate((el) => getComputedStyle(el).webkitTouchCallout ?? 'none')).toBe('none');
   await page.keyboard.press('Escape');
   await expect(page.locator('.pk-modal-backdrop')).toHaveCount(0);
+  await page.keyboard.press('Escape'); // the menu it was opened from
+  await expect(page.locator('.pk-start-menu')).toHaveCount(0);
 
   // Double click, triple click, a drag across the line, a double click on the stage.
   for (const [label, act] of [
@@ -528,8 +530,8 @@ test('대사창은 테두리도 글자 선택도 생기지 않고, 클릭한 버
 
   // A button pressed with the mouse: the next key is the dialogue's, not a second press of that button.
   await setScreen(page, 'dialogue');
-  const bagBtn = page.locator('.pk-quick-btn[data-menu="bag"]');
-  await bagBtn.click();
+  const menuBtn = page.locator('.pk-menu-btn');
+  await openFromMenu(page, 'bag');
   await expect(page.locator('[data-pk-modal="bag"]')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('.pk-modal-backdrop')).toHaveCount(0);
@@ -537,14 +539,16 @@ test('대사창은 테두리도 글자 선택도 생기지 않고, 클릭한 버
   await page.keyboard.press(' ');
   await expect.poll(() => lineIdx(page)).toBe(at + 1);
   await expect(page.locator('.pk-modal-backdrop')).toHaveCount(0);
-  expect(await bagBtn.evaluate((b) => b.matches(':focus-visible') || b.matches(':focus'))).toBe(false);
+  expect(await menuBtn.evaluate((b) => b.matches(':focus-visible') || b.matches(':focus'))).toBe(false);
   expect(await page.evaluate(() => [...document.querySelectorAll('.game-host button')].filter((b) => b.matches(':focus-visible')).length)).toBe(0);
   await snap(page, 'input_mouse_then_key');
 
   // A button reached with the keyboard keeps its focus mark and its own Enter.
   await page.keyboard.press('Tab');
-  await bagBtn.evaluate((b) => b.focus({ preventScroll: true }));
-  expect(await bagBtn.evaluate((b) => b.matches(':focus-visible'))).toBe(true);
+  await menuBtn.evaluate((b) => b.focus({ preventScroll: true }));
+  expect(await menuBtn.evaluate((b) => b.matches(':focus-visible'))).toBe(true);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.pk-start-row.is-at')).toHaveText('가방'); // the command used last
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-pk-modal="bag"]')).toBeVisible();
   expect(await lineIdx(page)).toBe(at + 1);

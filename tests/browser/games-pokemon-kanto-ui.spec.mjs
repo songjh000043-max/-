@@ -6,7 +6,7 @@ import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { regionRule } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
-import { brokenImages, expectNoOverflow, gameData, mapOnStage, openGame, openPlace, patchState, readState } from './games-kit.mjs';
+import { brokenImages, expectNoOverflow, gameData, mapOnStage, openFromMenu, openGame, openPlace, patchState, readState } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items', 'rules'].map((name) => [name, gameData(name)]));
 const dbOf = (id) => ({
@@ -358,7 +358,7 @@ test('편의: 무대 타운맵의 회색 마을이 창의 잠긴 마을과 같�
   const before = await count();
   await patchState(page, (whole) => { whole.regions.kanto.visitedFlyIds.push('CERULEAN_CITY'); });
   await expect.poll(count).toBeLessThan(before);
-  await page.locator('.pk-quick-btn[data-menu="map"]').click();
+  await openFromMenu(page, 'map');
   await expect(page.locator('.pk-tmap-zone.is-locked[data-pk-map-zone="CELADON_CITY"]')).toHaveCount(1);
   await expect(page.locator('.pk-tmap-zone.is-locked[data-pk-map-zone="CERULEAN_CITY"]')).toHaveCount(0);
   await page.keyboard.press('Escape');

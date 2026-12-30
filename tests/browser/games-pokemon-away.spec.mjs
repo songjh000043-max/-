@@ -1,7 +1,7 @@
 /** Leaving the game with a timed window open: the site takes the whole `.game-host` off the page (`hideGame()`), and coming back goes on from there. */
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { openPlace } from './games-kit.mjs';
+import { openFromMenu, openPlace } from './games-kit.mjs';
 import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon, expForLevel } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 
@@ -345,7 +345,7 @@ test('지방 자료를 받는 동안 다녀왔는데 받지 못하면 단추가 
   await g.show(champion());
   const wild = page.locator('[data-pk-action="wild"]').first();
   await expect(wild).toBeEnabled();
-  await page.locator('.pk-quick-menu button', { hasText: '지방' }).click();
+  await openFromMenu(page, 'regions');
   const hub = page.locator('[data-pk-modal="region-hub"]');
   await hub.locator('.pk-region-card', { hasText: '성도지방' }).getByRole('button').first().click();
   await expect.poll(() => waiting).toBe(1);

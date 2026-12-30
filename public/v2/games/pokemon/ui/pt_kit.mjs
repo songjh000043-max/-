@@ -74,10 +74,10 @@ export const ptRound = (text, props = {}) => el('button', { type: 'button', ...p
 /**
  * `ptMenu` floating beside `anchor`, inside `host` (a positioned box: the modal panel). ▲▼ walk through it, a press
  * outside closes it and gives the focus back to `anchor`. Rows close it before they run, unless `keep: true` is in their
- * props. `at` picks the focused row, `above` opens it over the anchor. Returns `{ node, close, place }`; the screen's `pkEscape` should call `close()` (true when
+ * props. `at` picks the focused row, `above` opens it over the anchor, `under` below it with their right edges in line. Returns `{ node, close, place }`; the screen's `pkEscape` should call `close()` (true when
  * it was open).
  */
-export function openPtMenu({ host, anchor, label, rows, say = '', cls = '', focus = true, at = 0, above = false, onClose }) {
+export function openPtMenu({ host, anchor, label, rows, say = '', cls = '', focus = true, at = 0, above = false, under = false, onClose }) {
   let open = true;
   const node = ptMenu(label, rows.filter(Boolean).map(([text, { onClick, keep = false, ...props } = {}, parts]) => [text, {
     ...props,
@@ -114,7 +114,8 @@ export function openPtMenu({ host, anchor, label, rows, say = '', cls = '', focu
     const box = host.getBoundingClientRect();
     const a = anchor.getBoundingClientRect();
     const pad = 6;
-    node.style.maxHeight = `${Math.floor(box.height - pad * 2)}px`;
+    const floor = under ? Math.max(box.bottom, window.innerHeight) : box.bottom; // that one may hang out of a low host
+    node.style.maxHeight = `${Math.floor(floor - box.top - pad * 2)}px`;
     const w = node.offsetWidth;
     const h = node.offsetHeight;
     let x = a.right + 4;
@@ -123,7 +124,8 @@ export function openPtMenu({ host, anchor, label, rows, say = '', cls = '', focu
       else x = a.left - w - 4 >= box.left + pad ? a.left - w - 4 : box.right - pad - w;
     }
     if (above) x = Math.min(a.left, box.right - pad - w);
-    const y = above ? a.top - h - 4 : Math.min(a.top, box.bottom - pad - h);
+    if (under) x = a.right - w;
+    const y = above ? a.top - h - 4 : Math.min(under ? a.bottom + 4 : a.top, floor - pad - h);
     node.style.left = `${Math.round(Math.max(pad, x - box.left) - host.clientLeft)}px`;
     node.style.top = `${Math.round(Math.max(pad, y - box.top) - host.clientTop)}px`;
   }

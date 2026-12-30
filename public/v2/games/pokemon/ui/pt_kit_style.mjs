@@ -164,6 +164,56 @@ export const PT_KIT_CSS = String.raw`
 @media (hover: hover) { .game-host[data-game="pokemon"] .pk-ptp-cmd:hover:not(:disabled)::before { opacity: 1; } }
 
 .game-host[data-game="pokemon"] .pk-ptp-menu.pk-pt-float { position: absolute; z-index: 12; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #4a627b #dee6ea; }
+/* The menu of the game (start_menu.mjs): the window of the field at twice the dots of the original, 24 to a line (--dot is one).
+   The orange frame reaches a dot over its line and a little into the mint. */
+.game-host[data-game="pokemon"] .pk-ptp-menu.pk-start-menu {
+  --dot: 2px;
+  z-index: 26; /* over a message (.pk-alert): every line can be pressed */
+  overflow: visible; /* the icon that jumps reaches out of its line */
+  min-width: calc(108 * var(--dot));
+  padding: var(--dot) 0;
+  border: calc(6 * var(--dot)) solid transparent;
+  border-image: ${art('ui/hub/standard_field.png')} 8 fill / calc(8 * var(--dot)) stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+.game-host[data-game="pokemon"] .pk-start-menu.is-tight { --dot: 1.3333px; }
+.game-host[data-game="pokemon"] .pk-ptp-menu.pk-start-menu.is-long { overflow-y: auto; }
+.game-host[data-game="pokemon"] .pk-start-menu > .pk-start-row.has-parts {
+  grid-template-columns: calc(32 * var(--dot)) minmax(0, 1fr);
+  gap: 0;
+  height: calc(24 * var(--dot));
+  min-height: 0;
+  margin: 0;
+  padding: 0 calc(6 * var(--dot)) 0 0;
+  color: #5a5a5a;
+  font-size: calc(11 * var(--dot));
+  line-height: 1;
+  text-shadow: 1px 1px 0 #b4b4b4;
+}
+.game-host[data-game="pokemon"] .pk-start-menu > .pk-start-row.has-parts::before { content: none; }
+.game-host[data-game="pokemon"] .pk-start-menu > .pk-start-row.is-at::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--dot)) 0;
+  border: calc(4 * var(--dot)) solid transparent;
+  border-image: ${art('ui/start_menu/cursor.png')} 4 / calc(4 * var(--dot)) stretch;
+  pointer-events: none;
+}
+.game-host[data-game="pokemon"] .pk-start-row > .pk-ptp-what { overflow: hidden; padding-block: 2px; text-overflow: ellipsis; }
+.game-host[data-game="pokemon"] .pk-start-icon {
+  width: calc(32 * var(--dot));
+  height: calc(24 * var(--dot));
+  background: ${art('ui/start_menu/icons.png')} 0 calc((var(--row) * -32 - 4) * var(--dot)) / calc(64 * var(--dot)) auto no-repeat;
+}
+.game-host[data-game="pokemon"] .is-at > .pk-start-icon { background-position-x: calc(-32 * var(--dot)); }
+@media (prefers-reduced-motion: no-preference) {
+  .game-host[data-game="pokemon"] .pk-start-row.is-at > .pk-start-icon { animation: pk-start-swell .32s linear, pk-start-rock .8s linear .32s infinite; }
+}
+@keyframes pk-start-swell { 0%, 100% { transform: none; } 20%, 80% { transform: scale(1.1); } 40%, 60% { transform: scale(1.24); } }
+@keyframes pk-start-rock { 0%, 50%, 100% { transform: none; } 25% { transform: rotate(10deg); } 75% { transform: rotate(-10deg); } }
 /* Rows with a picture and a number: items to hold, markings */
 .game-host[data-game="pokemon"] .pk-ptp-cmd.has-parts { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .game-host[data-game="pokemon"] .pk-ptp-cmd.has-parts > span:first-child { grid-column: 1 / 3; }

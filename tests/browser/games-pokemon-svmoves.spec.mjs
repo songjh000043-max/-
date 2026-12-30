@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { pressAway } from './games-kit.mjs';
+import { openFromMenu, pressAway } from './games-kit.mjs';
 import { readFileSync } from 'node:fs';
 import { canEscapeOrSwitch, computeDamage, createBattle, estimateMoveDamage, hiddenPowerType, itemAfterBattle, regiveItem, resolveMoveType, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -1435,7 +1435,7 @@ test('화면: 도둑맞은 뒤 파티 메뉴에서 다른 도구를 지니게 �
   await expect.poll(async () => (await region()).activeBattle.enemySide.team[0].heldItem).toBe('charcoal');
   await expect(controls.locator('.pk-cmd-bag')).toBeEnabled();
 
-  await page.locator('[data-menu="party"]').click();
+  await openFromMenu(page, 'party');
   const party = page.locator('[data-pk-modal="party"]');
   await party.locator('.pk-party-card').first().click();
   await party.locator('[data-pk-party-cmd="item"]').click();

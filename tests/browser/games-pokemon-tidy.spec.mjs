@@ -208,7 +208,13 @@ for (const width of [360, 391]) {
         for (const id of ids) for (const stageProgress of times) {
           await window.__at(region, id, stageProgress ? { stageProgress } : { done: true });
           const place = document.querySelector('.pk-location');
-          if (innerWidth > 380 && place.scrollWidth > place.clientWidth) out.add(`머리글 ${place.innerText} ${place.clientWidth}/${place.scrollWidth}`);
+          const unsaved = document.querySelector('.pk-unsaved-pill');
+          const was = unsaved.hidden;
+          for (const hidden of [true, false]) { // `저장 안 됨` comes and goes with the server
+            unsaved.hidden = hidden;
+            if (innerWidth > 380 && place.scrollWidth > place.clientWidth) out.add(`머리글 ${place.innerText} ${place.clientWidth}/${place.scrollWidth}${hidden ? '' : ' 저장 안 됨'}`);
+          }
+          unsaved.hidden = was;
           for (const b of document.querySelectorAll('.pk-hub-btn, .pk-spray-switch')) {
             const name = b.querySelector('strong'), note = b.querySelector('small');
             const [n, m] = [name ? lines(name) : 0, note ? lines(note) : 0];

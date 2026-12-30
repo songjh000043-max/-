@@ -1,7 +1,7 @@
 /** 공중날기: 컷인 → 이륙 → 암전 → 착지, 동작 줄이기·스피드 모드의 짧은 전환, 배틀 기술의 상승과 급강하. */
 import { test, expect } from '@playwright/test';
 import { stepAside } from '../../public/v2/games/pokemon/ui/town_map.mjs';
-import { gameData } from './games-kit.mjs';
+import { gameData, openFromMenu } from './games-kit.mjs';
 
 async function open(page, { speed = false, gender = 'male', size = { width: 1280, height: 800 }, moves } = {}) {
   await page.setViewportSize(size);
@@ -55,7 +55,7 @@ async function open(page, { speed = false, gender = 'male', size = { width: 1280
 }
 
 const flyTo = async (page, id) => {
-  await page.locator('[data-menu="map"]').first().click();
+  await openFromMenu(page, 'map');
   await page.locator(`[data-pk-map-zone="${id}"] .pk-tmap-piece`).first().click();
 };
 const landed = async (page) => {

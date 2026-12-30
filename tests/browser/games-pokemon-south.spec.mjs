@@ -1,5 +1,6 @@
 /** South of Sandgem: Route 219 → Route 220 → Route 221 (Platinum), and the Great Marsh with its original tables. */
 import { test, expect } from '@playwright/test';
+import { openFromMenu } from './games-kit.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { mustCount, recordTrainerWin } from '../../public/v2/games/pokemon/engine/trainers.mjs';
@@ -260,7 +261,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) 
     // The road cleared: Pal Park can be flown to, and the player stands on Route 221.
     const rs = await region();
     await show({ completedStages: [...rs.completedStages, R221], visitedFlyIds: [...rs.visitedFlyIds, 'ROUTE_221'] });
-    await page.locator('.pk-quick-menu button', { hasText: '타운맵' }).click();
+    await openFromMenu(page, 'map');
     await page.locator('[data-pk-map-zone="PAL_PARK"] .pk-tmap-piece').click();
     await expect.poll(async () => (await region()).stageId).toBe(R221);
     expect((await region()).currentFlyId || null).toBe(null);

@@ -1,7 +1,7 @@
 /** The order of the bag: the newest first or by name, in every pocket and in what the search finds, kept in the save. */
 import { test, expect } from '@playwright/test';
 import { bagSortOf, noteBagOrder, setBagSort, sortBag } from '../../public/v2/games/pokemon/engine/bag_order.mjs';
-import { gameData, openGame, openPlace, patchState, readState, sentSave } from './games-kit.mjs';
+import { gameData, openFromMenu, openGame, openPlace, patchState, readState, sentSave } from './games-kit.mjs';
 
 const items = gameData('items');
 const moves = gameData('moves');
@@ -34,7 +34,7 @@ const parts = (page) => {
   return {
     bag, names: bag.locator('.pk-bagx-name'), find: bag.locator('[data-pk-bag-search]'),
     sort: (id) => bag.locator(`[data-pk-bag-sort="${id}"]:visible`), tab: (id) => bag.locator(`[data-pk-bag-tab="${id}"]`), row: (key) => bag.locator(`[data-pk-bag-peek="${key}"]`),
-    openBag: () => page.locator('[data-menu="bag"]').click(), close: () => bag.locator('.pk-close-btn[data-pk-close]').click(),
+    openBag: () => openFromMenu(page, 'bag'), close: () => bag.locator('.pk-close-btn[data-pk-close]').click(),
   };
 };
 /** Reading a save hands out the key items it lacks: the lines without them. */

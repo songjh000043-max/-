@@ -1,6 +1,6 @@
 /** 배틀 화면과 스피드 모드: 배틀 가방, 대상 고르기, 파티판, 볼 문구, 교체할지 묻기, 결과만 보는 배틀. */
 import { test, expect } from '@playwright/test';
-import { pressAway } from './games-kit.mjs';
+import { openFromMenu, pressAway } from './games-kit.mjs';
 import { readFileSync } from 'node:fs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -423,7 +423,7 @@ test('HP가 0이면 다른 상태였어도 기절로 보인다: 교체판, 파�
   await expect(down.locator('.pk-pt-status')).toHaveText('기절');
   await expect(down).not.toContainText('Lv.');
   await expect(down).toHaveClass(/is-fainted/);
-  await page.locator('[data-menu="party"]').click();
+  await openFromMenu(page, 'party');
   const card = page.locator('[data-pk-modal="party"] .pk-ptc').nth(2);
   await expect(card.locator('.pk-pt-status')).toHaveText('기절');
   await card.click();
