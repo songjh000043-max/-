@@ -519,10 +519,10 @@ test('study shortcut chips are independently editable and persist without perfor
   const bounds=await control.boundingBox(),keyBounds=await chip(action).boundingBox();expect(keyBounds.x).toBeGreaterThan(bounds.x);expect(keyBounds.x+keyBounds.width).toBeLessThan(bounds.x+bounds.width);expect(keyBounds.y).toBeGreaterThan(bounds.y);expect(keyBounds.y+keyBounds.height).toBeLessThan(bounds.y+bounds.height);
  }
  await expect(chip('previous')).toBeEnabled();await chip('previous').click();await page.keyboard.press('ShiftLeft');await expect(chip('previous').locator('kbd')).toHaveText('Shift');await expect(page.locator('.prompt')).toHaveText('Question');
- await page.keyboard.press('KeyD');await expect(page.locator('.study-star-control .star-on')).toHaveCount(1);await page.keyboard.press('KeyD');await expect(page.locator('.study-star-control .star-on')).toHaveCount(0); /* 즐겨찾기 is back on D (2026-12-19 밤) */
+ await page.keyboard.press('KeyS');await expect(page.locator('.study-star-control .star-on')).toHaveCount(1);await page.keyboard.press('KeyS');await expect(page.locator('.study-star-control .star-on')).toHaveCount(0); /* 즐겨찾기 is back on D (2026-12-19 밤) */
  await chip('reveal').click();await page.keyboard.press('KeyG');await expect(chip('reveal').locator('kbd')).toHaveText('G');await expect(page.locator('.prompt')).toHaveText('Question');
  await chip('reveal').click();await page.keyboard.press('KeyY');await expect(chip('reveal').locator('kbd')).toHaveText('Y');await expect(page.locator('.prompt')).toHaveText('Question');await page.keyboard.press('KeyY');await expect(page.locator('.prompt')).toHaveText('Answer');
- await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await expect(page.locator('[data-key-action="previous"] kbd')).toHaveText('Shift');await expect(page.locator('[data-key-action="star"] kbd')).toHaveText('D');
+ await page.locator('[data-action="study-exit"]').click();await navTo(page,'settings');await expect(page.locator('[data-key-action="previous"] kbd')).toHaveText('Shift');await expect(page.locator('[data-key-action="star"] kbd')).toHaveText('S');
 });
 test('library heading is the full clickable breadcrumb without a duplicate path',async({page})=>{
  await open(page);const title=page.locator('.home-heading h1'),crumb=title.locator('button:not(.path-back)');await expect(title).toHaveText('홈');await expect(crumb).toHaveCount(1);
@@ -1186,6 +1186,18 @@ test('card navigator offers a way back to where studying had got to',async({page
  await page.locator('[data-action="study-jump-open"]').click();await expect(page.locator('.jump-resume')).toContainText('3번');await expect(page.locator('.jump-item.resume-here')).toHaveAttribute('data-index','2');
  await page.locator('.jump-resume').click();await expect(page.locator('.study-position')).toHaveText('3 / 4');await expect(page.locator('.prompt')).toHaveText('R3');
 });
+test('앞 카드를 보는 중에 다음은 한 장씩 가고, 하던 카드 버튼(D)이 풀던 카드로 돌아간다 (2026-12-30)',async({page})=>{
+ await page.setViewportSize({width:1280,height:820});await open(page);const cards=Array.from({length:7},(_,i)=>plainCard('c'+(i+1),'a','문제 '+(i+1)));await seedState(page,{decks:[plainDeck('a','덱')],cards,ratings:Object.fromEntries(['c1','c2','c3','c4'].map(k=>[k,'known']))});
+ const pos=page.locator('.study-position'),back=page.locator('[data-action="study-resume"]'),cell=i=>page.locator('.cs-cell').nth(i).evaluate(e=>e.click()),at=n=>expect(pos).toHaveText(n+' / 7');await page.locator('.decktile:not([data-recent]) [data-action="study"][data-mode="continue"]').evaluate(e=>{e.click();setTimeout(()=>e.parentElement.querySelector('.study-how [data-as=""]')?.click(),300)});await at(5);await expect(back).toHaveCount(0);
+ const next=page.locator('.nav-arrow:is([data-action="study-next"],[data-action="study-skip"])'),left=async()=>Math.round((await next.boundingBox()).x);await page.waitForTimeout(700);const x=await left();for(const n of [4,3,2]){await page.keyboard.press('q');await at(n)}await expect(back).toHaveText('하던 카드');expect(await left()).toBe(x);
+ // the learned cards are no longer jumped over; a card answered again on the way does not end the looking back
+ await page.keyboard.press('t');await at(3);await page.keyboard.press('w');await expect(page.locator('.study-middle.is-rated')).toBeVisible();await page.waitForTimeout(400);await page.keyboard.press('r');await at(4);await expect(back).toBeVisible();
+ await page.keyboard.press('d');await at(5);await expect(back).toHaveCount(0);await expect(page.locator('.study-star-control .star-on')).toHaveCount(0);await page.keyboard.press('s');await expect(page.locator('.study-star-control .star-on')).toHaveCount(1);
+ // looking further on moves nothing either, until a card there is answered; ‹ › up to the card itself takes the button away
+ await page.keyboard.press('t');await at(6);await expect(back).toHaveCount(0);await cell(0);await at(1);await cell(6);await at(7);await page.keyboard.press('q');await at(6);await expect(back).toHaveCount(0);
+ await cell(4);await at(5);await back.click();await at(6);
+ // a card taken out while looking back: the card being studied is still the same one
+ await cell(1);await at(2);await openOpts(page);await page.locator('.study-options [data-action="study-delete"]').evaluate(e=>e.click());await page.locator('#modalOK').click();await expect(pos).toHaveText('2 / 6');await expect(back).toBeVisible();await back.click();await expect(page.locator('.prompt')).toHaveText('문제 6')});
 test('selection bar: 복사 → 붙여넣기 in another folder, and holding a dragged deck on 홈으로 moves it out of the folder',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});await open(page);await make(page,'folder','Box');await make(page,'deck','Copy me');await addBasic(page,'Q','A');await finishDeck(page,{manual:true});
  await page.locator('#main [data-action="select-mode"]').click();await expect(page.locator('.selectionbar [data-action="bulk-color"]')).toHaveCount(0);await expect(page.locator('.selectionbar [data-action="bulk-star"]')).toHaveCount(0);
@@ -3375,7 +3387,7 @@ test('주관식 정답: an answer on screen never gets bigger — wider card, re
  const px=()=>page.locator(Q+' .img-answer').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)),ask=()=>page.locator(Q+' :is(.prompt:not(.img-answer),.sq-q)').first().evaluate(e=>getComputedStyle(e).fontSize);
  await page.locator('[data-action="study-submit"]').first().click();await page.waitForTimeout(80);const a=await px();
  await page.evaluate(()=>{document.querySelector('#main').style.maxWidth=''});await page.waitForTimeout(900);expect(await px(),'wider card').toBe(a);
- await page.keyboard.press('KeyD');await page.waitForTimeout(500);expect(await px(),'drawn again').toBe(a);
+ await page.keyboard.press('KeyS');await page.waitForTimeout(500);expect(await px(),'drawn again').toBe(a);
  const next=async()=>{await page.locator('[data-action="study-rate"][data-rating="known"]').first().click();await expect(page.locator(Q+' .img-answer')).toHaveCount(0);await page.waitForTimeout(400);const q=await ask();await page.locator('[data-action="study-submit"]').first().click();await page.waitForTimeout(700);return[q,await ask(),await px()].join()};
  const open1=await next();await page.locator(Q+' .sx-fold').click();await page.waitForTimeout(900);expect([await ask(),await ask(),await px()].join(),'folded').toBe(open1);
  expect(await next(),'next card, folded').toBe(open1);await page.locator(Q+' .sx-fold').click();await page.waitForTimeout(900);expect([await ask(),await ask(),await px()].join(),'open again').toBe(open1);
