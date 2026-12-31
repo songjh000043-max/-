@@ -255,7 +255,7 @@ function buildIndex(db) {
   }
   const hmKo = (id) => db.rules?.hms?.find((h) => h.id === id)?.nameKo || id;
   for (const { field = [], hidden = [] } of Object.values(w.routeItems || {})) {
-    const how = (e) => many(e.qty) + (e.hm ? ` · ${withJosa(e.hm.map(hmKo).join('·'), '이', '가')} 있어야 닿아요` : '');
+    const how = (e) => many(e.qty) + (e.hm ? ` · ${withJosa(e.hm.map(hmKo).join('·'), '이', '가')} 있어야 닿아요` : '') + (e.allTrainers ? ' · 그곳 트레이너를 모두 이기면 얻어요' : '');
     for (const e of field) add(e.item, `${e.labelKo}에 떨어져 있어요${how(e)}`);
     for (const e of hidden) add(e.item, `${e.labelKo}의 숨은 도구${how(e)}`);
   }

@@ -6,6 +6,7 @@
  *   labelKo          the part of the place it lies in
  *   hm               HMs it takes to get there
  *   afterTrainerIdx  road: found on the way past that trainer
+ *   allTrainers      true: only once every trainer of its stage is beaten (`trainersLeft`), handed over with the last win
  *   for              somebody's lost thing (`world.people` id): nothing left to find once that person has been helped
  *   item             `coins`: `qty` coins for the Coin Case (engine/game_corner.mjs), out of reach without one that has room
  *   story            handed over by the story of its stage (`rewardItems`): it never lies here for the player
@@ -18,6 +19,7 @@
 import { addCoins, canAddCoins, COIN_CASE } from './game_corner.mjs';
 import { withJosa } from './josa.mjs';
 import { hasHM, hmBadgeLockKo } from './region.mjs';
+import { trainersLeft } from './trainers.mjs';
 
 export const DOWSER = 'dowsing-machine';
 export const hasDowser = (rs) => rs?.devMode === true || Number(rs?.bag?.[DOWSER]) > 0;
@@ -48,7 +50,7 @@ const isOver = (rs, stageId) => Boolean(rs?.completedStages?.includes(stageId));
 function findsOf(world, rs, placeId) {
   const read = (id, over) => {
     const entry = world?.routeItems?.[id];
-    const list = (kind) => (entry?.[kind] || []).filter((e) => e?.id && e.item && !e.story && !isReturned(rs, e)).map((e) => (over ? { ...e, over: true } : e));
+    const list = (kind) => (entry?.[kind] || []).filter((e) => e?.id && e.item && !e.story && !isReturned(rs, e)).map((e) => (over || e.allTrainers ? { ...e, over, place: id } : e));
     return { field: list('field'), hidden: list('hidden') };
   };
   const all = [read(placeId, false), ...(world?.routeItems?.[placeId]?.from || []).filter((id) => isOver(rs, id)).map((id) => read(id, true))];
@@ -60,13 +62,16 @@ const missingHm = (rs, entry) => (rs?.devMode === true ? null : (entry.hm || [])
 const COINS = 'coins';
 /** Coins need the case, and room in it. */
 const noRoom = (rs, entry) => entry.item === COINS && !(rs?.bag?.[COIN_CASE] > 0 && canAddCoins(rs, entry.qty || 1));
-const outOfReach = (rs, entry) => Boolean(missingHm(rs, entry)) || noRoom(rs, entry);
+/** Something nobody gets past the trainers of its place for. */
+const isGuarded = (db, rs, entry) => Boolean(entry.allTrainers && db) && trainersLeft(db, rs, entry.place) > 0;
+const outOfReach = (db, rs, entry) => Boolean(missingHm(rs, entry)) || noRoom(rs, entry) || isGuarded(db, rs, entry);
 
 function lockKo(db, rs, entry) {
   if (noRoom(rs, entry)) return rs?.bag?.[COIN_CASE] > 0 ? '코인케이스에 자리가 있으면 주울 수 있어요' : '코인케이스가 있으면 주울 수 있어요';
   const hm = missingHm(rs, entry);
   const badge = hm && hmBadgeLockKo(db, rs, hm);
   if (badge) return badge;
+  if (!hm && isGuarded(db, rs, entry)) return '트레이너를 모두 이기면 얻을 수 있어요';
   const ko = hm && (db?.rules?.hms?.find((h) => h.id === hm)?.nameKo || hm);
   return ko ? `${withJosa(ko, '이', '가')} 있으면 닿을 수 있어요` : '';
 }
@@ -95,8 +100,15 @@ export function collectTrainerFinds(db, world, rs, stageId, trainerIdx) {
   if (!rs) return [];
   ready(rs);
   return findsOf(world, rs, stageId).field
-    .filter((e) => !e.over && !rs.collectedItems.includes(e.id) && !outOfReach(rs, e) && (e.afterTrainerIdx ?? 0) <= trainerIdx)
+    .filter((e) => !e.over && !rs.collectedItems.includes(e.id) && !outOfReach(db, rs, e) && (e.afterTrainerIdx ?? 0) <= trainerIdx)
     .map((e) => pickUp(db, rs, e));
+}
+
+/** What the last trainer of a place was in the way of (`allTrainers`), whoever that was. */
+export function collectGuarded(db, world, rs, stageId) {
+  if (!rs) return [];
+  ready(rs);
+  return findsOf(world, rs, stageId).field.filter((e) => e.allTrainers && !rs.collectedItems.includes(e.id) && !outOfReach(db, rs, e)).map((e) => pickUp(db, rs, e));
 }
 
 /** The next lying item the player has already walked past (an HM learned since, a road cleared before): one or none. */
@@ -105,7 +117,7 @@ export function pickUpPassed(db, world, rs, stageId, beaten = 0) {
   ready(rs);
   const cleared = isOver(rs, stageId);
   const next = findsOf(world, rs, stageId).field
-    .find((e) => !rs.collectedItems.includes(e.id) && !outOfReach(rs, e) && (e.over || cleared || (e.afterTrainerIdx ?? -1) < beaten));
+    .find((e) => !rs.collectedItems.includes(e.id) && !outOfReach(db, rs, e) && (e.over || cleared || (e.afterTrainerIdx ?? -1) < beaten));
   return next ? [pickUp(db, rs, next)] : [];
 }
 
@@ -131,7 +143,7 @@ export function rollHiddenFind(db, world, rs, stageId, rng = Math.random) {
   const quest = questHere(world, rs, stageId);
   if (quest) return rng() < QUEST_ITEM_RATE ? pickUpQuest(db, rs, quest) : null;
   if (!hasDowser(rs)) return null;
-  const left = findsOf(world, rs, stageId).hidden.some((e) => !rs.collectedHiddenItems.includes(e.id) && !outOfReach(rs, e));
+  const left = findsOf(world, rs, stageId).hidden.some((e) => !rs.collectedHiddenItems.includes(e.id) && !outOfReach(db, rs, e));
   if (left || rng() >= BONUS_RATE) return null;
   const slug = BONUS_HIDDEN_ITEMS[rng() < 0.5 ? 0 : 1];
   if (!db?.items?.[slug]) return null;
@@ -142,14 +154,14 @@ export function rollHiddenFind(db, world, rs, stageId, rng = Math.random) {
 
 /**
  * What looking around can turn up here: `{ lying, hidden }`, lists of entries. `beaten`: trainers already behind the player on a road
- * they are still on (nothing further ahead is in reach). `hidden` takes the machine; `quest` stands among them.
+ * they are still on (nothing further ahead is in reach); `db` knows who guards what (`allTrainers`). `hidden` takes the machine; `quest` stands among them.
  */
-export function inReach(world, rs, id, beaten = Infinity) {
+export function inReach(world, rs, id, beaten = Infinity, db = null) {
   const { field, hidden } = findsOf(world, rs, id);
   const quest = questHere(world, rs, id);
   return {
-    lying: field.filter((e) => !rs.collectedItems?.includes(e.id) && !outOfReach(rs, e) && (e.over || (e.afterTrainerIdx ?? -1) < beaten)),
-    hidden: [...(quest ? [quest] : []), ...hidden.filter((e) => !rs.collectedHiddenItems?.includes(e.id) && !outOfReach(rs, e))],
+    lying: field.filter((e) => !rs.collectedItems?.includes(e.id) && !outOfReach(db, rs, e) && (e.over || (e.afterTrainerIdx ?? -1) < beaten)),
+    hidden: [...(quest ? [quest] : []), ...hidden.filter((e) => !rs.collectedHiddenItems?.includes(e.id) && !outOfReach(db, rs, e))],
   };
 }
 
@@ -157,7 +169,7 @@ export function inReach(world, rs, id, beaten = Infinity) {
 export function lookAround(db, world, rs, id, beaten = Infinity) {
   if (!rs) return null;
   ready(rs);
-  const { lying: [lying], hidden: [secret] } = inReach(world, rs, id, beaten);
+  const { lying: [lying], hidden: [secret] } = inReach(world, rs, id, beaten, db);
   if (hasDowser(rs) && (lying || secret)) rs.dowsing = placeId(world, id);
   if (lying) return pickUp(db, rs, lying);
   if (!secret || !hasDowser(rs)) return null;

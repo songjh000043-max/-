@@ -95,6 +95,15 @@ export function mustCount(db, rs, stage) {
   return { total, beaten: total - rest.length, left: rest.length, rest };
 }
 
+/** How many of a place are still to be beaten, over or not: an older save may have left some behind. What waits for all of them asks this (`allTrainers`). */
+export function trainersLeft(db, rs, stageId) {
+  const stage = stageOf(db, stageId);
+  if (!stage || rs?.devMode === true) return 0;
+  const own = stage.trainers || [];
+  const ownLeft = !done(rs, stageId) ? own.length - Math.min(own.length, progressOf(rs, stage).trainerIdx || 0) : stage.trainersStay ? own.filter((t) => !isBeaten(rs, t)).length : 0;
+  return ownLeft + mustExtras(stage).filter((t) => !isBeaten(rs, t)).length;
+}
+
 /* ---------------- who is here ---------------- */
 
 /** Is this trainer to be found right now? */

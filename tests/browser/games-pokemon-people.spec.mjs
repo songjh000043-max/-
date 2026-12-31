@@ -179,6 +179,25 @@ test('신문사·221번도로·복권·별의조각: 하루 한 번, 원작의 �
   expect(P.tradeShards(f, 2).ok).toBe(false);
 });
 
+test('골풀무제철소: 트레이너를 모두 이긴 뒤에만 조각을 바꿔 준다. 첫 답례는 그대로 준다', () => {
+  const fuego = person('fuego');
+  const crew = db.story.stages.find((s) => s.id === fuego.at).extraTrainers.map((t) => t.id);
+  expect(crew).toHaveLength(3);
+  const rs = save([mon('387')], { stageId: fuego.at, completedStages: [fuego.at], bag: { 'star-piece': 2 } }); // an older save may be past the place
+  expect(P.personState(rs, fuego, '2026-12-24', db)).toBe('new');
+  expect(P.meetGiver(rs, fuego).ok).toBe(true);
+  for (const [i, id] of crew.entries()) {
+    expect(P.shardGuards(db, rs, fuego)).toBe(3 - i);
+    expect(P.personState(rs, fuego, '2026-12-24', db)).toBe('wait');
+    expect(P.tradeShards(rs, 1, { db, p: fuego })).toEqual({ ok: false, reason: fuego.waitKo });
+    rs.trainerWins = { ...rs.trainerWins, [id]: 0 };
+  }
+  expect(rs.bag['star-piece']).toBe(3);
+  expect(P.personState(rs, fuego, '2026-12-24', db)).toBe('new');
+  expect(P.tradeShards(rs, 1, { db, p: fuego }).ok).toBe(true);
+  expect(rs.bag).toMatchObject({ 'star-piece': 2, 'red-shard': 1 });
+});
+
 test('총어 크기는 바뀌지 않고, 기록을 넘을 때마다 네트볼을 준다', () => {
   const p = person('remoraid');
   const many = Array.from({ length: 400 }, () => mon('223')).sort((a, b) => P.sizeMm(6, a) - P.sizeMm(6, b));
@@ -361,6 +380,26 @@ test('포인트가 모자라면 아무것도 받지 않고 이유를 듣는다. 
   await expect(page.locator('.pk-modal')).toBeVisible();
   await expect(page.locator('[data-pk-people="take"]')).toHaveCount(0); // once
   expect(await g.rs()).toMatchObject({ pointsSpent: 1, bag: { 'dusk-ball': 1 } });
+  expect(g.errors).toEqual([]);
+});
+
+test('골풀무 아저씨의 창: 남은 트레이너를 알려 주고, 모두 이기면 바꿀 수 있다', async ({ page }) => {
+  const at = 'rt_fuego_ironworks';
+  const meet = async () => { await page.locator('[data-pk-facility="people"]').click(); await page.locator('[data-pk-destination="fuego"]').click(); };
+  const swap = page.locator('[data-pk-people="shard"]');
+  let g = await open(page, at, [['387', 30]], { bag: { 'star-piece': 2 }, people: { done: ['fuego'] }, trainerWins: { worker_dillan: 0 } }, { width: 390, height: 800 });
+  await meet();
+  await expect(page.locator('.pk-modal')).toContainText('남은 트레이너 2명');
+  await expect(swap).toBeDisabled();
+  await expect(page.locator('[data-pk-people="shard-all"]')).toHaveCount(0);
+  expect(await fits(page)).toBe(true);
+  await shot(page, 'people-fuego-wait');
+  g = await open(page, at, [['387', 30]], { bag: { 'star-piece': 2 }, people: { done: ['fuego'] }, trainerWins: { worker_dillan: 0, worker_holden: 0, worker_conrad: 0 } }, { width: 390, height: 800 });
+  await meet();
+  await expect(page.locator('.pk-modal')).not.toContainText('남은 트레이너');
+  await swap.click();
+  await expect(page.locator('[data-pk-people="items"]')).toContainText('빨강조각');
+  expect((await g.rs()).bag).toMatchObject({ 'star-piece': 1, 'red-shard': 1, 'green-shard': 1 });
   expect(g.errors).toEqual([]);
 });
 

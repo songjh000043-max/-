@@ -5081,7 +5081,8 @@
      "item": "tm-earthquake",
      "qty": 1,
      "labelKo": "미혹의동굴 1층",
-     "afterTrainerIdx": 0
+     "afterTrainerIdx": 0,
+     "allTrainers": true
     },
     {
      "id": "wayward_cave_1f_f2",
@@ -7953,7 +7954,8 @@
      "id": "fuego_ironworks_building_f1",
      "item": "tm-flamethrower",
      "qty": 1,
-     "labelKo": "골풀무제철소 안"
+     "labelKo": "골풀무제철소 안",
+     "allTrainers": true
     },
     {
      "id": "fuego_ironworks_building_f2",
@@ -9411,7 +9413,9 @@
     }
    ],
    "lineKo": "이런 곳까지 손님이 오다니! 바닥을 움직이게 했더니 다들 싫어하더군. 찾아와 준 답례로 이걸 주지.",
-   "askKo": "철광석을 녹이다 보면 색색의 조각이 나온다네. 별의조각을 가져오면 네 가지 조각과 바꿔 주지!"
+   "askKo": "철광석을 녹이다 보면 색색의 조각이 나온다네. 별의조각을 가져오면 네 가지 조각과 바꿔 주지!",
+   "waitKo": "조각은 우리 일꾼들의 자랑이라네. 이 안의 트레이너를 모두 이기고 오면 바꿔 주지!",
+   "allTrainers": true
   },
   {
    "id": "trade_chatot",

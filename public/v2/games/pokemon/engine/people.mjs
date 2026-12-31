@@ -2,7 +2,7 @@
  * People of the region (`world.people`): the ones in the houses and on the roads who hand something over, swap a
  * Pokémon or have a small job every day. Pure, no DOM. What was received is kept in `rs.people`.
  *
- * kinds: `gift` (once; `appKo` = a gadget instead of items) · `shop` (sells `stock`) · `daily` (one of `pool` a day) · `trade` · `shards` (Star Pieces for the four shards)
+ * kinds: `gift` (once; `appKo` = a gadget instead of items) · `shop` (sells `stock`) · `daily` (one of `pool` a day) · `trade` · `shards` (Star Pieces for the four shards; `allTrainers` = not before every trainer of the place is beaten)
  *        `press` (bring the wanted species) · `level` (bring the level of the day) · `lottery` · `size` (a bigger one of the species `key`,
  *        `dm` = its height, Remoraid without it) · `mon` (hands over the Pokémon `gift` of `world.gifts`) · `julia` (a ribbon for every weekday) · `footstep` (what a Pokémon thinks, a ribbon for a true friend)
  *        `dex` (wants to see the Pokédex full: `steps` = `{ dex: <region id> | 'national', slug, waitKo, lineKo }`, one after the other)
@@ -19,6 +19,7 @@ import { catchMon } from './looks.mjs';
 import { createMon } from './pokemon.mjs';
 import { firstRegionId, hasHM, regionOf, regionShortKo } from './region.mjs';
 import { giveRibbon } from './resort.mjs';
+import { trainersLeft } from './trainers.mjs';
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const text = (v) => (typeof v === 'string' ? v : '');
@@ -122,7 +123,7 @@ export function personState(rs, p, stamp = peopleStamp(), db = null) {
   if (p.kind === 'bond') return 'talk';
   if (p.kind === 'daily') return today ? 'done' : needMet(rs, p) ? 'new' : 'wait';
   if (p.kind === 'lottery') return today ? 'done' : 'new';
-  if (p.kind === 'shards') return !s.done.includes(p.id) || rs?.bag?.['star-piece'] > 0 ? 'new' : 'wait';
+  if (p.kind === 'shards') return !s.done.includes(p.id) || (rs?.bag?.['star-piece'] > 0 && !shardGuards(db, rs, p)) ? 'new' : 'wait';
   if (p.kind === 'press') return today ? 'done' : s.press && !fit(rs).some((m) => String(m.key) === s.press.key) ? 'wait' : 'new';
   if (p.kind === 'level') return today ? 'done' : s.day?.stamp === stamp && !fit(rs).some((m) => m.level === s.day.level) ? 'wait' : 'new';
   if (p.kind === 'size') return fit(rs).some((m) => String(m.key) === p.key && sizeMm(heightOf(p), m) > recordMm(s, p)) ? 'new' : 'wait';
@@ -200,8 +201,12 @@ export function takeCoins(rs, p, { take = true } = {}) {
 
 const SHARDS = Object.freeze(['red-shard', 'blue-shard', 'yellow-shard', 'green-shard']);
 
+/** Trainers still to be beaten before this person swaps shards. */
+export const shardGuards = (db, rs, p) => (p?.allTrainers && db ? trainersLeft(db, rs, p.at) : 0);
+
 /** Fuego Ironworks: one Star Piece for one shard of each colour. */
-export function tradeShards(rs, count = 1) {
+export function tradeShards(rs, count = 1, { db = null, p = null } = {}) {
+  if (shardGuards(db, rs, p)) return { ok: false, reason: p.waitKo };
   const have = Number(rs?.bag?.['star-piece']) || 0;
   const n = Math.floor(count);
   if (!(n > 0) || have < n) return { ok: false, reason: '별의조각이 없어요.' };
@@ -410,7 +415,7 @@ export function peopleItemLines(db) {
     if (p.kind === 'hand') for (const { slug } of p.items) out.push([slug, `${withJosa(who, '이', '가')} 동전을 쥔 손을 맞히면 줘요`]);
     if (p.kind === 'shop') for (const slug of p.stock) out.push([slug, `${where} · ${db.items[slug].buyPrice.toLocaleString('ko-KR')}원`]);
     if (p.kind === 'daily') for (const slug of p.pool) out.push([slug, `${withJosa(who, '이', '가')} 매일 하나 골라 줘요${many(p.qty)}`]);
-    if (p.kind === 'shards') for (const slug of SHARDS) out.push([slug, `${withJosa(who, '이', '가')} 별의조각과 바꿔 줘요`]);
+    if (p.kind === 'shards') for (const slug of SHARDS) out.push([slug, `${withJosa(who, '이', '가')} 별의조각과 바꿔 줘요${p.allTrainers ? ' · 그곳 트레이너를 모두 이긴 뒤' : ''}`]);
     if (p.kind === 'level') for (const slug of p.rewards) out.push([slug, `${who}에게 그날 말한 레벨의 포켓몬을 보여 주면 차례대로 줘요`]);
     if (p.kind === 'dex') for (const { slug, dex } of p.steps) out.push([slug, `${who}에게 ${dex === 'national' ? `환상의 포켓몬을 뺀, ${first ? `${regionShortKo(db)}에서 만날 수 있는` : '전국도감의 포켓몬'} 모두를` : `${regionOf(db).dexNameKo}의 포켓몬을`} 만난 도감을 보여 주면 줘요${dex === 'national' && !first ? ' · 전국 PC로 다른 지방 포켓몬도 데려와야 해요' : ''}`]);
     if (p.kind === 'press') for (const slug of [...PRESS_BALLS, 'heart-scale']) out.push([slug, `${who}에게 오늘 찾는 포켓몬을 보여 주면 줘요`]);
