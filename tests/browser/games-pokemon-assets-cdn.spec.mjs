@@ -27,9 +27,9 @@ test('규칙: 그림의 주소는 assets.mjs만 알고, 캔버스에 쓸 그림�
   expect(readFileSync(new URL('style.css', GAME), 'utf8')).not.toMatch(/url\(["']?assets\//);
 });
 
-test('운영 주소에서: 모든 그림이 CDN에서 오고, 스파·비전기술·낚시의 캔버스를 읽을 수 있다', async ({ page }) => {
+test('운영 주소에서: 모든 그림이 CDN에서 오고, 스파·비전기술·낚시·체육관의 캔버스를 읽을 수 있다', async ({ page }) => {
   page.setDefaultTimeout(10000);
-  const [asked, errors] = [{ cdn: 0, beside: [], other: [] }, []];
+  const [asked, errors] = [{ cdn: 0, urls: [], beside: [], other: [] }, []];
   page.on('pageerror', (e) => errors.push(String(e)));
   // Stand-ins for both servers. The CDN sends the header it sends in `sync-game-assets.sh`.
   await page.route('**/*', async (route) => {
@@ -37,7 +37,7 @@ test('운영 주소에서: 모든 그림이 CDN에서 오고, 스파·비전기�
     if (url.protocol === 'data:' || url.protocol === 'blob:') return route.continue();
     const cdn = url.href.startsWith(CDN_ASSETS_BASE);
     if (!cdn && url.origin !== LIVE) { asked.other.push(url.href); return route.abort(); }
-    if (cdn) asked.cdn += 1;
+    if (cdn) { asked.cdn += 1; asked.urls.push(url.pathname); }
     else if (url.pathname.includes('/games/pokemon/assets/')) asked.beside.push(url.pathname);
     try {
       let body = readFileSync(cdn ? new URL(url.href.slice(CDN_ASSETS_BASE.length), new URL('assets/', GAME)) : new URL(url.pathname.slice(1), PUBLIC));
@@ -106,6 +106,17 @@ test('운영 주소에서: 모든 그림이 CDN에서 오고, 스파·비전기�
   await expect(page.locator('.pk-move-scene')).toBeVisible();
   await expect.poll(() => inked('.pk-move-scene')).toBe(true);
   await page.evaluate(() => window.__move);
+
+  await page.evaluate(async () => {
+    const d = window.__pkDebug;
+    const save = d.getState();
+    const stages = d.getDb().story.stages;
+    const i = stages.findIndex((s) => s.id === 'ch04_eterna_gym');
+    Object.assign(save.regions.sinnoh, { stageId: stages[i].id, championCleared: false, completedStages: stages.slice(0, i).map((s) => s.id), stageProgress: { dialogueIdx: stages[i].dialogues.length, enteredAt: stages[i].visits.find((v) => v.gym).at, trainerIdx: 0, bossDone: false } });
+    await d.setState(save);
+  });
+  await expect.poll(() => asked.urls.some((u) => u.endsWith('/ui/gym_sprites/sinnoh.png'))).toBe(true);
+  await expect.poll(() => inked('.pk-gym-canvas')).toBe(true);
 
   await page.evaluate(() => window.__pkDebug.openMenu('map'));
   await expect.poll(() => page.locator('.pk-modal img').evaluateAll((list, base) => list.length > 0 && list.every((n) => n.src.startsWith(base) || n.src.startsWith('data:')), CDN_ASSETS_BASE)).toBe(true);

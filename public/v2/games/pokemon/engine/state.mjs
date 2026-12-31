@@ -28,6 +28,7 @@ import { normalizeKantoPuzzle } from './kanto_puzzle.mjs';
 import { normalizeTrainerTower } from './trainer_tower.mjs';
 import { normalizeResort, normalizeRibbons } from './resort.mjs';
 import { normalizeLeagueRun, normalizeSeeker, normalizeTrainerWins } from './trainers.mjs';
+import { normalizeGymPuzzle } from './gym_puzzle.mjs';
 import { FIRST, migrationOf } from './migrate.mjs';
 import { healParty } from './pokemon.mjs';
 import { createEmptyStageProgress } from './progress.mjs';
@@ -43,7 +44,7 @@ export const PARTY_CAPACITY = MAX_PARTY_SIZE;
 export const MON_MARKINGS = Object.freeze(['circle', 'triangle', 'square', 'heart', 'star', 'diamond']);
 
 /** Parts of the save only some regions have: brought into shape when they are there, never made up. */
-const OWN_PARTS = { apricorn: normalizeApricorn, bugContest: normalizeBugContest, alphRuins: normalizeAlphRuins, pokeathlon: normalizePokeathlon, daycareSolo: normalizeDaycareSolo, kantoPuzzle: normalizeKantoPuzzle, trainerTower: normalizeTrainerTower };
+const OWN_PARTS = { apricorn: normalizeApricorn, bugContest: normalizeBugContest, alphRuins: normalizeAlphRuins, pokeathlon: normalizePokeathlon, daycareSolo: normalizeDaycareSolo, kantoPuzzle: normalizeKantoPuzzle, trainerTower: normalizeTrainerTower, gymPuzzle: normalizeGymPuzzle };
 
 /** The saves of the games played on this page, by store key. They are only here and on the server (engine/cloud.mjs), never on the device. */
 const memoryStore = new Map();

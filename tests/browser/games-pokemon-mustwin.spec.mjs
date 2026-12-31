@@ -477,6 +477,7 @@ for (const [name, size] of [['pc', { width: 1280, height: 800 }], ['phone', { wi
     const gym = db.story.stages.find((s) => s.type === 'gym' && T.mustExtras(s).length);
     const inside = arrive(db, gym.id, { party });
     inside.stageProgress.trainerIdx = gym.trainers.length;
+    inside.gymPuzzle = { boards: {}, solved: [gym.id], skipped: [gym.id] }; // its floor was passed for points: they step up one by one
     const all = T.mustCount(db, inside, gym).total;
     await mountGame(page, inside);
     const next = page.locator('[data-pk-opens="trainer"], [data-pk-opens="boss"]');

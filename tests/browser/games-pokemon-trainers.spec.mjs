@@ -604,7 +604,7 @@ for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]])
 test('화면: 체육관 안과 끝난 체육관, 마을에서도 더 만난다', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   const gym = 'ch07_pastoria_gym';
-  await mountGame(page, save(gym, { completedStages: before(gym), stageProgress: { dialogueIdx: 100, trainerIdx: 0 }, metTrainers: {} }));
+  await mountGame(page, save(gym, { completedStages: before(gym), stageProgress: { dialogueIdx: 100, trainerIdx: 0 }, metTrainers: {}, gymPuzzle: { solved: [gym], skipped: [gym] } })); // its floor was passed for points
   // One button for everybody inside, and one number.
   const all = mustOf(gym);
   const next = page.locator('[data-pk-opens="trainer"], [data-pk-opens="boss"]');

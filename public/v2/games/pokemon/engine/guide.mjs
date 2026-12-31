@@ -235,6 +235,7 @@ function battleAim(db, rs, summary) {
   }
   if (stage.type === 'gym') {
     if (b.kind === 'boss') return `관장 ${beat(who)} 이기면 ${beat(gymPrize(db, stage))} 받아요`;
+    if (b.gymPuzzle) return `${place} 체육관 · 이기면 이 자리에서 관장 ${stage.boss.nameKo}에게 가는 길을 이어 가요`;
     return left > 1 ? `${place} 체육관 · ${left}명을 이기면 관장 ${stage.boss.nameKo}에게 도전할 수 있어요`
       : `이 트레이너를 이기면 관장 ${stage.boss.nameKo}에게 도전할 수 있어요`;
   }

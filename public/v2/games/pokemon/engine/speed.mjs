@@ -8,6 +8,7 @@
 import { ownOf, regionOf } from './region.mjs';
 import { battleItemBlock, busyWithMove, canEscapeOrSwitch, createBattle, estimateMoveDamage, stepBattle, usableMoves } from './battle.mjs';
 import { tickDaycareProgress } from './daycare.mjs';
+import { GYM_PUZZLE_KO, gymPuzzleOpen } from './gym_puzzle.mjs';
 import { catchMon } from './looks.mjs';
 import {
   createMon,
@@ -576,6 +577,8 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     const { stage, phase } = summary;
     if (!stage) { out.reason = 'story_complete'; break; }
 
+    // The floor of a Gym is walked by hand, whoever stands on it.
+    if (gymPuzzleOpen(db, rs)) { out.reason = 'by_hand'; out.holdKo = GYM_PUZZLE_KO; break; }
     // The lines come first: someone in them may look after the party.
     const hold = storyHoldReason(db, rs);
     if (hold) { out.reason = hold; break; }
