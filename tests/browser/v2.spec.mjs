@@ -1188,7 +1188,7 @@ test('card navigator offers a way back to where studying had got to',async({page
 });
 test('앞 카드를 보는 중에 다음은 한 장씩 가고, 하던 카드 버튼(D)이 풀던 카드로 돌아간다 (2026-12-30)',async({page})=>{
  await page.setViewportSize({width:1280,height:820});await open(page);const cards=Array.from({length:7},(_,i)=>plainCard('c'+(i+1),'a','문제 '+(i+1)));await seedState(page,{decks:[plainDeck('a','덱')],cards,ratings:Object.fromEntries(['c1','c2','c3','c4'].map(k=>[k,'known']))});
- const pos=page.locator('.study-position'),back=page.locator('[data-action="study-resume"]'),cell=i=>page.locator('.cs-cell').nth(i).evaluate(e=>e.click()),at=n=>expect(pos).toHaveText(n+' / 7');await page.locator('.decktile:not([data-recent]) [data-action="study"][data-mode="continue"]').evaluate(e=>{e.click();setTimeout(()=>e.parentElement.querySelector('.study-how [data-as=""]')?.click(),300)});await at(5);await expect(back).toHaveCount(0);
+ const pos=page.locator('.study-position'),back=page.locator('[data-action="study-resume"]'),cell=i=>page.evaluate(i=>document.querySelectorAll('.cs-cell')[i].click(),i)/* found and pressed in one go: a redraw in between left the old square in hand (GitHub, Release 538) */,at=n=>expect(pos).toHaveText(n+' / 7');await page.locator('.decktile:not([data-recent]) [data-action="study"][data-mode="continue"]').evaluate(e=>{e.click();setTimeout(()=>e.parentElement.querySelector('.study-how [data-as=""]')?.click(),300)});await at(5);await expect(back).toHaveCount(0);
  const next=page.locator('.nav-arrow:is([data-action="study-next"],[data-action="study-skip"])'),left=async()=>Math.round((await next.boundingBox()).x);await page.waitForTimeout(700);const x=await left();for(const n of [4,3,2]){await page.keyboard.press('q');await at(n)}await expect(back).toHaveText('하던 카드');expect(await left()).toBe(x);
  // the learned cards are no longer jumped over; a card answered again on the way does not end the looking back
  await page.keyboard.press('t');await at(3);await page.keyboard.press('w');await expect(page.locator('.study-middle.is-rated')).toBeVisible();await page.waitForTimeout(400);await page.keyboard.press('r');await at(4);await expect(back).toBeVisible();
@@ -3185,6 +3185,24 @@ test('전체 점검: AI로 만들기 — one card without an answer opens the ed
  await last.locator('[data-cr-correct]').first().click();await page.locator('[data-action="bulk-save"]').click();await expect(page.locator('.cardrow')).toHaveCount(3);await expect(page.locator('#workName')).toHaveValue('소흡 3/4주차');
 });
 
+test('게임 화면: a page the phone opened again goes back to the game, 뒤로 가기 asks the game first, 로그아웃 waits for its last save (2026-12-31)',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/games/index.mjs*',r=>r.fulfill({contentType:'text/javascript',body:"export const GAMES=[{id:'t',name:'Test game',entry:'./t.mjs'}]"}));
+ await page.route('**/games/t.mjs*',r=>r.fulfill({contentType:'text/javascript',body:"export function mount(host){const g=window.__g={mounts:(window.__g?.mounts||0)+1,steps:2,saved:false};host.innerHTML='<p id=\"gBox\">game</p>';return{back(){if(!g.steps)return false;g.steps--;return true},unmount(){return new Promise(r=>setTimeout(()=>{g.saved=true;r()},window.__slow||300))}}}"}));
+ await open(page);await page.evaluate(()=>localStorage.setItem('dc-game-mode','1'));await page.reload();const box=page.locator('.game-host #gBox'),h1=page.locator('#main h1').first(),reload=async()=>{await page.waitForTimeout(400);await page.reload()};
+ await expect(h1).toHaveText('홈');await navTo(page,'game');await expect(box).toBeVisible();await reload();await expect(box).toBeVisible();await expect(h1).toHaveText('게임');
+ // one step back is the game's as long as it has one; then the site's
+ const back=()=>page.evaluate(()=>history.back());await page.waitForTimeout(300);await back();await expect.poll(()=>page.evaluate(()=>window.__g.steps)).toBe(1);await expect(box).toBeVisible();await page.waitForTimeout(700);await back();await expect.poll(()=>page.evaluate(()=>window.__g.steps)).toBe(0);await expect(box).toBeVisible();await page.waitForTimeout(700);await back();await expect(h1).toHaveText('홈');
+ // left on purpose: 홈 stays 홈
+ await reload();await expect(h1).toHaveText('홈');await page.waitForTimeout(500);await expect(box).toHaveCount(0);
+ // a page that keeps going down right after the game opens is not sent there for ever
+ await navTo(page,'game');await expect(box).toBeVisible();for(let i=0;i<2;i++){await reload();await expect(box).toBeVisible()}await page.evaluate(()=>{const o=JSON.parse(sessionStorage.getItem('dc-in-game'));sessionStorage.setItem('dc-in-game',JSON.stringify({...o,n:3}))});await reload();await expect(h1).toHaveText('홈');await page.waitForTimeout(500);await expect(box).toHaveCount(0);
+ // 로그아웃: the game is closed first and its last save waited for, but never for long; nothing opens it again meanwhile
+ await navTo(page,'game');await expect(box).toBeVisible();
+ expect(await page.evaluate(async()=>{const h=await import(new URL('./games-host.mjs',location.href).href),g=window.__g;const done=h.closeGame();await h.showGame();const again=!!document.querySelector('.game-host');await done;return{saved:g.saved,again}})).toEqual({saved:true,again:false});
+ expect(await page.evaluate(async()=>{const h=await import(new URL('./games-host.mjs',location.href).href);h.setGameAccount('v2:guest');await h.showGame();window.__slow=60000;const t=Date.now();await h.closeGame(200);return{ms:Date.now()-t<1500,mounts:window.__g.mounts}})).toEqual({ms:true,mounts:2});
+ expect(errors).toEqual([]);
+});
 test('뒤로 가기: the browser\'s back is one step inside the site — window, selection, study, folder, 홈 — and only 홈 leaves it (2026-12-25)',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(url.replace(/v2\/.*$/,'v2/manifest.webmanifest'));await open(page);
  await seedState(page,{folders:[{id:'f',name:'해부',parentId:null},{id:'g',name:'상지',parentId:'f'}],decks:[{...plainDeck('d','팔'),folderId:'g'}],cards:[1,2,3].map(i=>({...plainCard('c'+i,'d','문제 '+i),back:'답 '+i})),settings:{sort:'manual',layout:'list',theme:'system',gradingIndividual:true}});

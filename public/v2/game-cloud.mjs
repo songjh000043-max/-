@@ -19,7 +19,8 @@ export function makeGameCloud(api,fs,uid,game,{wait=WAIT}={}){
  return{
   /** `{rev,savedAt,data}`, or null when this account never saved this game. Head and pieces are read in one transaction, so they belong together. */
   async load(){
-   const got=await run(async tx=>{const d=await tx.get(top);if(!d.exists())return null;const h=d.data(),parts=[];for(let i=0;i<h.chunks;i++){const p=await tx.get(chunk(i));if(!p.exists())throw Error('game cloud: a piece is missing');parts.push(p.data().payload)}return{h,data:parts.join('')}});
+   // the head and the first piece are asked for together (게임 방 요청 12-27): a packed save is nearly always that one piece, so opening the game waits for the server once less
+   const got=await run(async tx=>{const [d,first]=await Promise.all([tx.get(top),tx.get(chunk(0))]);if(!d.exists())return null;const h=d.data(),parts=[first,...await Promise.all(Array.from({length:h.chunks-1},(_,i)=>tx.get(chunk(i+1))))];if(parts.some(p=>!p.exists()))throw Error('game cloud: a piece is missing');return{h,data:parts.map(p=>p.data().payload).join('')}});
    if(!got)return null;
    if(await hash(got.data)!==got.h.hash)throw Error('game cloud: damaged');
    return{rev:got.h.revision,savedAt:got.h.savedAt,data:got.data}
