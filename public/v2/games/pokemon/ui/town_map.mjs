@@ -4,12 +4,11 @@
 
 import { costTag } from '../engine/points.mjs';
 import { assetOf, configOf, loadMapInfo, pageOf, playerArt, regionOf, textOf } from '../engine/region.mjs';
-import { createLockSvg } from './assets.mjs';
+import { assetUrl, createLockSvg } from './assets.mjs';
 import { scrollChildIntoView } from './menu_kit.mjs';
 import { ptTabs } from './pt_fac.mjs';
 import { fallbackFlyKey } from './pt_fly.mjs';
 
-const ASSETS_BASE = new URL('../assets/', import.meta.url);
 
 const KIND_KO = {
   route: '도로',
@@ -148,7 +147,7 @@ export function createUnseen() {
       node.hidden = !places.length;
       node.dataset.pkUnseen = places.map((e) => e.id).join(' ');
       if (!places.length) return;
-      const src = new URL(image.src, ASSETS_BASE).href;
+      const src = assetUrl(image.src);
       if (img.src !== src) img.src = src;
       // One pixel over the edge: a cell of the map seldom ends on a whole pixel, and a red line stayed. Back to 0 0 after each: one shape of many.
       const at = (v, total, px) => `calc(${pct(v, total)} ${px} 1px)`;
@@ -275,7 +274,7 @@ export function createTownMapView({
     const ico = h('span', 'pk-tmap-banner-ico');
     ico.setAttribute('aria-hidden', 'true');
     const bird = document.createElement('img');
-    bird.src = new URL(`pokemon/box/${fallbackFlyKey(db)}.png`, ASSETS_BASE).href;
+    bird.src = assetUrl(`pokemon/box/${fallbackFlyKey(db)}.png`);
     bird.alt = '';
     ico.append(bird);
     banner.append(ico, h('span', '', devMode
@@ -387,7 +386,7 @@ export function createTownMapView({
 
   function layout(image) {
     cropTownMap(frame, canvas, image);
-    const src = new URL(image.src, ASSETS_BASE).href;
+    const src = assetUrl(image.src);
     if (img.src !== src) img.src = src;
   }
 
@@ -579,7 +578,7 @@ export function createTownMapView({
     if (!entry) return;
     const [x, y] = centerOf(entry);
     const gender = playerGender === 'female' ? 'female' : 'male';
-    const src = new URL(playerArt(db, gender, 'head'), ASSETS_BASE).href;
+    const src = assetUrl(playerArt(db, gender, 'head'));
     if (headImg.src !== src) headImg.src = src;
     playerEl.dataset.pkMapPlayer = entry.id;
     playerEl.dataset.gender = gender;
@@ -601,7 +600,7 @@ export function createTownMapView({
       const mates = running.filter((l) => l.mapId === lead.mapId);
       const node = document.createElement('img');
       node.className = 'pk-px';
-      node.src = new URL(assetOf(db, `roam${lead.roamKey}`), ASSETS_BASE).href;
+      node.src = assetUrl(assetOf(db, `roam${lead.roamKey}`));
       node.alt = lead.hintKo;
       node.decoding = 'async';
       node.draggable = false;

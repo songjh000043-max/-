@@ -3,7 +3,7 @@
 
 import { assetUrl, el } from './menu_kit.mjs';
 import { configOf } from '../engine/region.mjs';
-import { getPokemonSprite } from './assets.mjs';
+import { getPokemonSprite, loadImage } from './assets.mjs';
 import { pickFieldMon, playShow, SHOW_MS } from './stage_show.mjs';
 
 const H = 160;
@@ -334,7 +334,6 @@ export const SCENES = Object.freeze({
 /** Who does it: a party Pokémon that knows the move, else the one everybody takes along for it in this region (`config.fieldMons`). */
 export const pickMoveMon = (db, rs, hm) => pickFieldMon(db, rs, hm, String(configOf(db).fieldMons?.[hm] || rs?.party?.[0]?.key || '400'));
 
-const load = (src) => Object.assign(new Image(), { src });
 /** The rows and columns of a picture that are not empty. */
 function boundsOf(img) {
   const { naturalWidth: w, naturalHeight: h } = img;
@@ -438,10 +437,10 @@ export function playFieldMove(stageEl, { hm, mon, species, nameKo = '', moveKo =
   const cave = /cave|tunnel|chamber|seafoam|mt_moon|victory_road|hole/.test(bg);
   const place = !bg || /indoors|gym/.test(bg) ? 'bg/plain_day.png' : bg; // a way out of a building is still outside
   const canvas = el('canvas', { className: 'pk-move-scene', hidden: true });
-  const art = Object.fromEntries((scene?.pics || []).map((name) => [name, load(assetUrl(`ui/move/${name}.png`))]));
-  const back0 = load(assetUrl(scene?.bg?.(cave) || place));
-  const body = load(species ? getPokemonSprite(species, 'front', mon?.shiny === true) : '');
-  const seat = load(assetUrl(ride));
+  const art = Object.fromEntries((scene?.pics || []).map((name) => [name, loadImage(assetUrl(`ui/move/${name}.png`))]));
+  const back0 = loadImage(assetUrl(scene?.bg?.(cave) || place));
+  const body = loadImage(species ? getPokemonSprite(species, 'front', mon?.shiny === true) : '');
+  const seat = loadImage(assetUrl(ride));
 
   async function full({ root, cover, band, caption, phase, play, wait, cutIn, goDark, finish, over }) {
     const box = stageEl.getBoundingClientRect();

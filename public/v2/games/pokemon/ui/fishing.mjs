@@ -5,11 +5,12 @@
 import { castRod } from '../engine/fishing.mjs';
 import { timedArt } from '../engine/clock.mjs';
 import { costTag } from '../engine/points.mjs';
+import { assetUrl, loadImage } from './assets.mjs';
 import { backInView, createNotice, el, getItem, isOpen, itemImg, nextFrame } from './menu_kit.mjs';
 import { facModal } from './pt_fac.mjs';
 import { ptButton, ptSay } from './pt_kit.mjs';
 
-const SHEET = new URL('../assets/ui/resort/pond.png', import.meta.url).href;
+const SHEET = assetUrl('ui/resort/pond.png');
 const STYLE_ID = 'pk-fishing-style';
 const G = '.game-host[data-game="pokemon"]';
 /** The anglers' row of the sheet, 32 × 32 each: rod out, rod down, half up, up. */
@@ -53,8 +54,7 @@ let sheetLoad = null;
 /** The pond and the anglers, loaded once (a failed load is tried again next time). */
 function loadSheet() {
   if (!sheetLoad) {
-    const img = new Image();
-    img.src = SHEET;
+    const img = loadImage(SHEET);
     sheetLoad = img.decode().then(() => img).catch((err) => { sheetLoad = null; throw err; });
   }
   return sheetLoad;

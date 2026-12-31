@@ -9,6 +9,7 @@ import {
   todaysGuests, toggleFurniture, useSpa,
 } from '../engine/resort.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { assetUrl, loadImage } from './assets.mjs';
 import { keepScroll } from './battle_controls.mjs';
 import { createFishing } from './fishing.mjs';
 import { createNotice, el, facilityPartyPicker, formatMoney, makeImg, monName, monSprite } from './menus.mjs';
@@ -16,7 +17,6 @@ import { facCounter, facModal, ptCoin } from './pt_fac.mjs';
 import { ptButton } from './pt_kit.mjs';
 import { REST_FIRST_KO } from './wild.mjs';
 
-const ART = new URL('../assets/ui/resort/', import.meta.url).href;
 const STYLE_ID = 'pk-resort-style';
 const G = '.game-host[data-game="pokemon"]';
 
@@ -103,8 +103,7 @@ const sheets = new Map();
 /** A picture of this folder, loaded once (a failed load is tried again next time). */
 function sheet(name) {
   if (!sheets.has(name)) {
-    const img = new Image();
-    img.src = `${ART}${name}.png`;
+    const img = loadImage(assetUrl(`ui/resort/${name}.png`));
     sheets.set(name, img.decode().then(() => img).catch((err) => { sheets.delete(name); throw err; }));
   }
   return sheets.get(name);
@@ -469,7 +468,7 @@ export function createResortFeature(ctx) {
 
     /** The battle sprite with its feet under water. */
     async function putInBath(mon) {
-      const img = monSprite(db, mon, 'front', 80);
+      const img = loadImage(monSprite(db, mon, 'front', 80).src);
       await img.decode();
       const probe = document.createElement('canvas');
       probe.width = img.naturalWidth;

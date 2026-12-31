@@ -6,7 +6,7 @@ import { withJosa } from '../engine/josa.mjs';
 import { lookOf } from '../engine/looks.mjs';
 import { configOf, regionById, regionOf } from '../engine/region.mjs';
 import { EV_STAT_MAX, EV_TOTAL_MAX, isHoldable } from '../engine/state.mjs';
-import { getPokemonSprite, glueDots, hasShinySprite, withLook } from './assets.mjs';
+import { assetUrl, getPokemonSprite, glueDots, hasShinySprite, withLook } from './assets.mjs';
 import { PT_FLY_CSS } from './pt_fly_style.mjs';
 import { PT_KIT_CSS } from './pt_kit_style.mjs';
 import { PT_PARTY_CSS } from './pt_party_style.mjs';
@@ -19,7 +19,6 @@ import { PT_HUB_CSS } from './pt_hub_style.mjs';
 import { PT_WINDOWS_CSS } from './pt_windows_style.mjs';
 import { PT_FAC_CSS } from './pt_fac_style.mjs';
 
-const ASSETS_BASE = new URL('../assets/', import.meta.url).href;
 const STYLE_ID = 'pk-menus-style';
 
 export const TYPE_COLORS = {
@@ -529,7 +528,7 @@ const MENU_CSS = `
   .game-host[data-game="pokemon"] .pk-modal-backdrop .pk-modal-head { min-height: 48px; padding-block: 3px; }
 }
 .game-host[data-game="pokemon"] .pk-ribbon {
-  display: inline-block; flex: none; width: 24px; height: 24px; background: url("${ASSETS_BASE}ui/resort/ribbons.png") 0 0 / 312px 24px no-repeat;
+  display: inline-block; flex: none; width: 24px; height: 24px; background: url("${assetUrl('ui/resort/ribbons.png')}") 0 0 / 312px 24px no-repeat;
 }
 .game-host[data-game="pokemon"] .pk-ribbons { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
 `;
@@ -552,11 +551,7 @@ export function removeMenuStyles() {
 // DOM & asset helpers (strictly safe textContent / createElementNS only)
 // ---------------------------------------------------------------------------
 
-export function assetUrl(rel) {
-  if (!rel) return '';
-  if (/^https?:\/\//i.test(rel)) return rel;
-  return new URL(String(rel).replace(/^\/+/, ''), ASSETS_BASE).href;
-}
+export { assetUrl };
 
 export function el(tag, props, children) {
   const node = document.createElement(tag);

@@ -1,6 +1,14 @@
 import { readJson, regionOf } from '../engine/region.mjs';
 
-const ASSETS_BASE = new URL('../assets/', import.meta.url).href;
+/**
+ * Where the pictures come from: on the live site a CDN of their own (Cloudflare Pages; `deploy.sh game` brings it up to date before a
+ * release), everywhere else the `assets/` folder beside the code. No other file may name either place: `assetUrl`, and `loadImage` for a canvas.
+ */
+const LIVE_HOSTS = new Set(['f-flash.web.app', 'f-flash.firebaseapp.com', 'daily-cards-8fe0b.web.app', 'daily-cards-8fe0b.firebaseapp.com']);
+export const CDN_ASSETS_BASE = 'https://flash-game-assets.pages.dev/assets/';
+export const LOCAL_ASSETS_BASE = new URL('../assets/', import.meta.url).href;
+export const assetsBaseFor = (hostname) => (LIVE_HOSTS.has(hostname) ? CDN_ASSETS_BASE : LOCAL_ASSETS_BASE);
+const ASSETS_BASE = assetsBaseFor(globalThis.location?.hostname);
 
 const BALL_SPRITE_MAP = {
   'poke-ball': 'ui/ball_throws/poke_ball.png',
@@ -65,6 +73,9 @@ export function assetUrl(rel) {
   const clean = str.replace(/^\.?\//, '');
   return ASSETS_BASE + clean;
 }
+
+/** A picture to be drawn on a canvas: asked for with CORS, or the canvas could not be read once it comes from the CDN. */
+export const loadImage = (src) => Object.assign(new Image(), { crossOrigin: 'anonymous', src }); // in this order
 
 // Bundled front/back pairs. Form filenames use underscores instead of dex key hyphens.
 const SHINY_SPRITE_KEYS = new Set(`
@@ -206,10 +217,11 @@ export function loadSpriteMetrics() {
 }
 
 /** `https://…/assets/pokemon/front/387.png?v=1` → `pokemon/front/387.png`; `roark` → `trainers/roark.png`. */
-function normalizeAssetRel(relOrUrl) {
+export function normalizeAssetRel(relOrUrl) {
   if (!relOrUrl) return '';
   let str = String(relOrUrl).split(/[?#]/)[0];
-  if (str.startsWith(ASSETS_BASE)) str = str.slice(ASSETS_BASE.length);
+  const base = [CDN_ASSETS_BASE, LOCAL_ASSETS_BASE].find((b) => str.startsWith(b));
+  if (base) str = str.slice(base.length);
   else {
     const at = str.lastIndexOf('/assets/');
     if (at >= 0) str = str.slice(at + '/assets/'.length);

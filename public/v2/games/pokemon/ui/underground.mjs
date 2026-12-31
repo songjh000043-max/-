@@ -13,12 +13,13 @@ import {
 import { withJosa } from '../engine/josa.mjs';
 import { costTag } from '../engine/points.mjs';
 import { regionShortKo } from '../engine/region.mjs';
+import { assetUrl } from './assets.mjs';
 import { createNotice, el, facilityShell, getItem, itemImg, makeImg } from './menus.mjs';
 import { tapOnce } from './menu_kit.mjs';
 import { facModal } from './pt_fac.mjs';
 import { presentLabel, takePresent } from './present.mjs';
 
-const SHEET_URL = new URL('../assets/ui/underground/sheet.png', import.meta.url).href;
+const SHEET_URL = assetUrl('ui/underground/sheet.png');
 const SHEET_COLS = 10;
 const SHEET_ROWS = 9;
 /** Cells along a slot: a buried thing's cell is 16 px, the rest of the pictures fill their 96 px. */

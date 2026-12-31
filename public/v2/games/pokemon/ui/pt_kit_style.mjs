@@ -7,6 +7,13 @@ const art = (rel) => `url("${assetUrl(rel)}")`;
 export const RING = '1px 0 0 #292929, -1px 0 0 #292929, 0 1px 0 #292929, 0 -1px 0 #292929, 1px 1px 0 #292929, -1px 1px 0 #292929, 1px -1px 0 #292929, -1px -1px 0 #292929';
 
 export const PT_KIT_CSS = String.raw`
+/* The pictures of style.css, which cannot ask assetUrl itself */
+.game-host[data-game="pokemon"] {
+  --pk-art-field: ${art('ui/hub/standard_field.png')};
+  --pk-art-cursor: ${art('ui/start_menu/cursor.png')};
+  --pk-art-ball: ${art('ui/ball_throws/poke_ball.png')};
+  --pk-art-message: ${art('ui/hub/message_box_00.png')};
+}
 .game-host[data-game="pokemon"] .pk-pt {
   --pt-line: #182c38;
   --pt-ink: #283038;
