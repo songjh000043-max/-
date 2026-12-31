@@ -1,7 +1,12 @@
 /** Hoenn, Wave 2-B: 154 stages of talk, the two sides of the story, the Delta Episode and the people who hand things over. */
 import { test, expect } from '@playwright/test';
 import { existsSync } from 'node:fs';
-import { gameData } from './games-kit.mjs';
+import { gameData, openJohto } from './games-kit.mjs';
+import { openWalk } from './games-walk-kit.mjs';
+import { useRegion } from '../../public/v2/games/pokemon/engine/region.mjs';
+import * as P from '../../public/v2/games/pokemon/engine/people.mjs';
+import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
+import { trickSolved, TRICK_ROOMS } from '../../public/v2/games/pokemon/engine/region_hoenn.mjs';
 
 const story = gameData('hoenn_story');
 const world = gameData('hoenn_world');
@@ -21,6 +26,9 @@ const MUST = `hn01_pokedex hn02_devon_president hn03_wally_mauville hn04_rival_s
   hn06_orb_theft hn06_submarine hn07_steven_dive hn08_primal_legend hn08_eon_flute`.split(/\s+/);
 const DELTA = ['tickets', 'petalburg', 'devon_meeting', 'granite_zinnia', 'space_plan', 'meteor_elder', 'link_cable', 'space_battle', 'hideout_return', 'sootopolis_wallace', 'rt131_wallace', 'sky_pillar', 'rayquaza',
   'zinnia_final', 'deoxys', 'epilogue'].map((n) => `hn_de_${n}`);
+
+// `openWalk` plays in Hoenn: whatever runs next in this worker starts from the first region again.
+test.afterAll(() => useRegion(null));
 
 test('154스테이지의 말은 한 줄 56자 안이고, 비었거나 채우지 못한 칸이 없다', () => {
   expect([stages.length, new Set(stages.map((s) => s.id)).size]).toEqual([154, 154]);
@@ -117,4 +125,94 @@ test('대단할듯한돌은 버섯꼬를 보여 주고 받아, 나발명사장�
   const by = (id) => world.people.find((p) => p.id === id);
   expect(by('verdanturf_stone')).toMatchObject({ need: { party: '285' }, items: [{ slug: 'intriguing-stone', qty: 1 }] });
   expect(by('rustboro_president_stone')).toMatchObject({ at: 'rustboro', need: { item: 'intriguing-stone' }, items: [{ slug: 'pidgeotite', qty: 1 }] });
+});
+
+/* ------------------------------------------------------------------ what Wave 2 handed over to the shared engine */
+
+test('첫 이야기를 들으면 미로마을에 서고, 라이벌은 다섯 번 모두 고른 성별의 그림과 이름으로 나온다', async () => {
+  const w = await openWalk('hoenn');
+  for (const [gender, sprite] of [['male', 'trainers/hoenn/may.png'], ['female', 'trainers/hoenn/brendan.png']]) {
+    const rs = w.newGame({ gender });
+    w.follow(rs, { until: 'hn01_littleroot_intro' });
+    expect(rs.stageId).toBe('hn_tw_littleroot');
+    const rivals = stages.filter((s) => s.starterRival);
+    expect(rivals).toHaveLength(5);
+    for (const s of rivals) {
+      const foe = w.S.withNamesSaid(w.db, rs, w.S.getStageRival(w.stage(s.id, rs), rs));
+      expect(foe.sprite, s.id).toBe(sprite);
+      expect([foe.intro, foe.outro, foe.rematchLineKo].join(), s.id).not.toContain('{');
+    }
+  }
+});
+
+test('소금 4개와 껍질 4개: 하나라도 모자라면 가져가지 않고, 꼭 맞으면 여덟 개를 받고 방울을 준다', async () => {
+  const { db, newGame } = await openWalk('hoenn');
+  const bell = world.people.find((p) => p.id === 'shoal_shell_bell');
+  const rs = newGame();
+  for (const bag of [{}, { 'shoal-salt': 4, 'shoal-shell': 3 }, { 'shoal-salt': 3, 'shoal-shell': 9 }]) {
+    rs.bag = { ...bag };
+    expect(P.personState(rs, bell, undefined, db)).toBe('wait');
+    expect(P.meetGiver(rs, bell, { db })).toMatchObject({ ok: false, lineKo: bell.waitKo });
+    expect(rs.bag).toEqual(bag);
+  }
+  rs.bag = { 'shoal-salt': 4, 'shoal-shell': 5 };
+  expect(P.meetGiver(rs, bell, { db }).ok).toBe(true);
+  expect(rs.bag['shoal-salt'] || 0).toBe(0);
+  expect(rs.bag).toMatchObject({ 'shoal-shell': 1, 'shell-bell': 1, slowbronite: 1 });
+});
+
+test('트레이너를 모두 이겨야 주는 일곱 사람과 트릭하우스: 전에는 기다리고, 뒤에는 준다. 마을 사람은 마을 안을 모두 센다', async () => {
+  const { db, newGame } = await openWalk('hoenn');
+  const guarded = world.people.filter((p) => p.allTrainers === true);
+  expect(guarded).toHaveLength(7);
+  for (const p of guarded) {
+    const town = world.towns.find((t) => t.id === p.at);
+    const places = town?.stageIds || [p.at];
+    const rs = newGame();
+    expect(P.guardsLeft(db, rs, p), p.id).toBeGreaterThan(0);
+    expect(P.meetGiver(rs, p, { db }).ok, p.id).toBe(false);
+    // Over is not enough: whoever stays on the road still has to be beaten.
+    rs.completedStages.push(...places);
+    for (const t of places.flatMap((id) => [...(stage(id).trainers || []), ...(stage(id).extraTrainers || [])])) rs.trainerWins[t.id] = 0;
+    expect(P.guardsLeft(db, rs, p), p.id).toBe(0);
+    expect(P.meetGiver(rs, p, { db }).ok, p.id).toBe(true);
+    for (const { slug, qty } of p.items) expect(rs.bag[slug], `${p.id} ${slug}`).toBeGreaterThanOrEqual(qty);
+  }
+  const trick = world.people.find((p) => p.id === 'trick_house_reward');
+  const rs = newGame();
+  rs.hoenn = { trick: TRICK_ROOMS.slice(1) };
+  expect([trickSolved(db, rs), P.meetGiver(rs, trick, { db }).ok]).toEqual([false, false]);
+  rs.hoenn = { trick: [...TRICK_ROOMS] };
+  expect([trickSolved(db, rs), P.meetGiver(rs, trick, { db }).ok]).toEqual([true, true]);
+});
+
+test('114번도로의 메가스톤은 1,500원이다: 얻는 곳에도 같은 값이 적히고, 다른 가게의 값은 그대로다', async () => {
+  const { db } = await openWalk('hoenn');
+  for (const [id, slug] of [['route114_sceptilite', 'sceptilite'], ['route114_blazikenite', 'blazikenite'], ['route114_swampertite', 'swampertite']]) {
+    const p = world.people.find((x) => x.id === id);
+    expect(P.priceAt(db, p, slug)).toBe(1500);
+    expect(db.items[slug].buyPrice || 0).toBe(0);
+    expect(itemSources(db, slug).join('\n')).toContain('1,500원');
+  }
+  expect(P.priceAt(db, {}, 'potion')).toBe(db.items.potion.buyPrice);
+});
+
+test('화면: 114번도로 돌 장수에게서 메가스톤을 사면 1,500원이 줄고, 모자라면 살 수 없다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { errors, at, region } = await openJohto(page, { key: 'dc-game:pokemon:hoenn-stones' });
+  const starter = { starterKey: '258', starterSlug: 'mudkip', hms: [], party: [['260', 60]] };
+  const visit = async (money) => {
+    await at('hn_rt114', { ...starter, money }, 'hoenn');
+    await page.locator('[data-pk-facility="people"]').click();
+    await page.locator('[data-pk-destination="route114_sceptilite"]').click();
+    await page.locator('[data-pk-fac-item="sceptilite"]').click();
+    await expect(page.locator('.pk-shopx-detail:visible')).toContainText('1,500');
+  };
+  await visit(1499);
+  await expect(page.locator('[data-pk-fac-buy="sceptilite"]')).toBeDisabled();
+  await visit(1600);
+  await page.locator('[data-pk-fac-buy="sceptilite"]').click();
+  await expect.poll(async () => (await region('hoenn')).bag.sceptilite).toBe(1);
+  expect((await region('hoenn')).money).toBe(100);
+  expect(errors).toEqual([]);
 });

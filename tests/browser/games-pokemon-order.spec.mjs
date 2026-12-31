@@ -58,6 +58,7 @@ function openRegion(id) {
 const johto = openRegion('johto');
 const sinnoh = openRegion('sinnoh');
 const kanto = openRegion('kanto');
+const hoenn = openRegion('hoenn');
 
 /**
  * Walks everywhere the doors allow at every point of the story, playing what is off the story and the roads with `storyAfter` at once:
@@ -66,7 +67,7 @@ const kanto = openRegion('kanto');
 function ahead({ db, world, chain, stage, upTo, save }) {
   const roads = new Set();
   const skips = new Map();
-  for (const last of chain.slice(chain.indexOf(db.region.id === 'sinnoh' ? 'ch01_starter_pick' : 'jh01_elm_lab'))) {
+  for (const last of chain.slice(chain.indexOf({ sinnoh: 'ch01_starter_pick', johto: 'jh01_elm_lab', hoenn: 'hn01_birch_lab' }[db.region.id]))) {
     if (stage(last).type === 'league' && last !== db.region.leagueStageIds.at(-1)) continue; // nobody walks out of there
     const rs = save(upTo(last));
     if (db.region.id === 'johto' && rs.completedStages.includes('jh08_radio_tower_top')) rs.johto.cover = '249';
@@ -99,6 +100,10 @@ test('성도: 이야기를 앞질러 갈 수 있는 문은 제때가 정해진 �
 test('신오: 이야기를 앞질러 갈 수 있는 문은 제때가 정해진 도로(storyAfter)뿐이다', () => {
   // Route 204 up to the Ravaged Path lies open from Jubilife City before the first badge, like in the original.
   expect(ahead(sinnoh)).toEqual({ roads: ['ch03_route_204_south', 'rt_route_205'], skips: [] });
+});
+
+test('호연: 이야기를 앞질러 갈 수 있는 문은 제때가 정해진 도로(storyAfter)뿐이다', () => {
+  expect(ahead(hoenn)).toEqual({ roads: [], skips: [] });
 });
 
 test('배지 4 직후 42번도로를 먼저 끝내도 이야기는 38번도로에서 이어져 배지 8까지 간다', () => {
@@ -158,7 +163,7 @@ for (const [name, last, extra, stageId, over = {}] of OLD) {
 }
 
 test('배지 없이 지나친 체육관은 이야기를 붙잡고, 개발자 모드로 뛰어넘은 곳은 붙잡지 않는다', () => {
-  for (const { db, chain, save } of [johto, sinnoh, kanto]) {
+  for (const { db, chain, save } of [johto, sinnoh, kanto, hoenn]) {
     const gyms = chain.filter((id) => story.getStage(db, id).unlockBadge != null);
     for (const gym of gyms) {
       const at = chain.indexOf(gym);
@@ -178,7 +183,7 @@ test('배지 없이 지나친 체육관은 이야기를 붙잡고, 개발자 모
 
 test('once the story of a town is told, its own doors open there: nobody has to walk out and come back', () => {
   let doors = 0;
-  for (const id of ['sinnoh', 'johto', 'kanto']) {
+  for (const id of ['sinnoh', 'johto', 'kanto', 'hoenn']) {
     const { db, world, stage, chain, save } = openRegion(id);
     for (const [at, list] of Object.entries(world.gates)) {
       if (!chain.includes(at) || chain.indexOf(at) < 1 || stage(at).type !== 'town') continue;
@@ -196,7 +201,7 @@ test('once the story of a town is told, its own doors open there: nobody has to 
 });
 
 test('whoever loses in the League finds the door back to the very room, in every region', () => {
-  for (const id of ['sinnoh', 'johto', 'kanto']) {
+  for (const id of ['sinnoh', 'johto', 'kanto', 'hoenn']) {
     const { db, world, chain, save, go, finish } = openRegion(id);
     const lobby = chain[chain.indexOf(db.region.leagueStageIds[0]) - 1];
     for (const room of db.region.leagueStageIds) {
@@ -229,7 +234,7 @@ test('관동: 리그에서 진 뒤의 안내와 문은 석영고원을 지나 �
 });
 
 test('안내 문장은 장소 이름을 한 번만 말한다: `○○에서 ○○를 둘러보고`가 없다', () => {
-  for (const region of [sinnoh, johto, kanto]) {
+  for (const region of [sinnoh, johto, kanto, hoenn]) {
     const { db, stage, guide } = region;
     const ids = db.story.stages.map((s) => s.id);
     const names = [...new Set(db.story.stages.flatMap((s) => [s.locationKo, s.nameKo]).filter(Boolean).flatMap((n) => n.split(' · ')))]

@@ -5,6 +5,8 @@
  *   placeId          a stage, or a town (its id in `world.towns`)
  *   labelKo          the part of the place it lies in
  *   hm               HMs it takes to get there
+ *   bike             the bicycle it takes: `mach` | `acro` (`mach-bike` / `acro-bike` in the bag); `requireItem` = a key item (or the other bicycle as well)
+ *   after            stage that has to be over before it can be found
  *   afterTrainerIdx  road: found on the way past that trainer
  *   allTrainers      true: only once every trainer of its stage is beaten (`trainersLeft`), handed over with the last win
  *   for              somebody's lost thing (`world.people` id): nothing left to find once that person has been helped
@@ -59,18 +61,27 @@ function findsOf(world, rs, placeId) {
 
 const missingHm = (rs, entry) => (rs?.devMode === true ? null : (entry.hm || []).find((id) => !hasHM(rs, id)) || null);
 
+/** The bicycle or the key item it takes to get there and that is not in the bag yet, or null. */
+const missingItem = (rs, entry) => (rs?.devMode === true ? null
+  : [entry.bike && `${entry.bike}-bike`, entry.requireItem].find((slug) => slug && !(Number(rs?.bag?.[slug]) > 0)) || null);
+/** The story has not come far enough for it (`after`). */
+const isTooEarly = (rs, entry) => Boolean(entry.after) && rs?.devMode !== true && !isOver(rs, entry.after);
+
 const COINS = 'coins';
 /** Coins need the case, and room in it. */
 const noRoom = (rs, entry) => entry.item === COINS && !(rs?.bag?.[COIN_CASE] > 0 && canAddCoins(rs, entry.qty || 1));
 /** Something nobody gets past the trainers of its place for. */
 const isGuarded = (db, rs, entry) => Boolean(entry.allTrainers && db) && trainersLeft(db, rs, entry.place) > 0;
-const outOfReach = (db, rs, entry) => Boolean(missingHm(rs, entry)) || noRoom(rs, entry) || isGuarded(db, rs, entry);
+const outOfReach = (db, rs, entry) => Boolean(missingHm(rs, entry) || missingItem(rs, entry)) || isTooEarly(rs, entry) || noRoom(rs, entry) || isGuarded(db, rs, entry);
 
 function lockKo(db, rs, entry) {
   if (noRoom(rs, entry)) return rs?.bag?.[COIN_CASE] > 0 ? '코인케이스에 자리가 있으면 주울 수 있어요' : '코인케이스가 있으면 주울 수 있어요';
   const hm = missingHm(rs, entry);
   const badge = hm && hmBadgeLockKo(db, rs, hm);
   if (badge) return badge;
+  if (!hm && isTooEarly(rs, entry)) return '이야기가 더 나아가면 얻을 수 있어요';
+  const item = !hm && missingItem(rs, entry);
+  if (item) return (item === `${entry.bike}-bike` && db?.world?.config?.finds?.bikeLockKo) || `${withJosa(nameOf(db, item), '이', '가')} 있으면 닿을 수 있어요`;
   if (!hm && isGuarded(db, rs, entry)) return '트레이너를 모두 이기면 얻을 수 있어요';
   const ko = hm && (db?.rules?.hms?.find((h) => h.id === hm)?.nameKo || hm);
   return ko ? `${withJosa(ko, '이', '가')} 있으면 닿을 수 있어요` : '';

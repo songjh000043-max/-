@@ -82,8 +82,9 @@ export function textOf(db, key) {
   return TEXTS[key]?.(region) || region.nameKo;
 }
 
-/** What a region brings along beside its data (region_<id>.mjs): `{ choices, onClear, rules, disguise, assets, roam, onLeagueWin, onBattleEnd }`,
- * each of them optional. `onBattleEnd(db, rs, battle, outcome)` runs once per battle, when the party has its own values back; it may return a
+/** What a region brings along beside its data (region_<id>.mjs): `{ choices, onClear, rules, disguise, assets, roam, leaguePrizes, onLeagueWin,
+ * onBattleEnd }`, each of them optional. `onLeagueWin(rs, { champion, stronger })` may return what it hands over beside the usual prize (`[{ slug, qty }]`,
+ * named in `leaguePrizes`). `onBattleEnd(db, rs, battle, outcome)` runs once per battle, when the party has its own values back; it may return a
  * line to say. */
 const OWN = Object.freeze({ johto, kanto, hoenn });
 const ownById = (id) => (Object.hasOwn(OWN, id) ? OWN[id] : {});

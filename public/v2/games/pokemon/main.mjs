@@ -90,6 +90,7 @@ import {
   settleLoss,
   getLossMoney,
   whiteoutToCenter,
+  withNamesSaid,
   makeWildBoss,
   settleChoice,
   settleRoamerTurn,
@@ -1783,7 +1784,7 @@ async function startGame(host, api, server) {
     }
 
     if (summary.phase === 'boss') {
-      const trainer = getBossBattle(rs, summary)?.enemyTrainer;
+      const trainer = withNamesSaid(db, rs, getBossBattle(rs, summary)?.enemyTrainer);
       stageUI.showSpeaker({
         sprite: trainer?.sprite || '',
         nameKo: trainerLabel(trainer, stage.nameKo),
@@ -2232,7 +2233,7 @@ async function startGame(host, api, server) {
       toast(REST_FIRST_KO);
       return;
     }
-    const line = (again && tr.rematchLineKo) || tr.intro || '한 번 더 승부다!';
+    const line = formatStoryText((again && tr.rematchLineKo) || tr.intro || '한 번 더 승부다!', rs, db);
     const meeting = trainerIdx == null ? meetOptions(db, rs, tr, place, { again }) : null;
     if (!(await stepUp(tr, line, meeting))) return;
     if (meeting) {
@@ -2387,6 +2388,7 @@ async function startGame(host, api, server) {
       }
       const battle = prebuilt || createBattle(db, {
         ...opts,
+        enemyTrainer: withNamesSaid(db, rs, opts.enemyTrainer),
         regionState: rs,
         devMode: devOn(),
       });

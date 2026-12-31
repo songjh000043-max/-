@@ -6147,8 +6147,9 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
     const enemyChoice = chooseEnemyAction(db, battle);
     const eForced = forcedMoveOf(battle, 'enemy');
     // The foe's potion or its next Pokémon comes before any Mega Evolution, so its turn is taken below and ours waits until then.
+    // Only Pursuit strikes before the one that leaves, never before a potion.
     const foeFirst = Boolean(enemyChoice.healItem || enemyChoice.switchTo != null);
-    if (!foeFirst || pSlug === 'pursuit') megaStep(db, battle, regionState, enemyChoice, events);
+    if (!foeFirst || (enemyChoice.switchTo != null && pSlug === 'pursuit')) megaStep(db, battle, regionState, enemyChoice, events);
     const ts = turnState(battle);
     ts.choice.player = pSlug;
     ts.choice.enemy = enemyChoice.moveSlug || null;

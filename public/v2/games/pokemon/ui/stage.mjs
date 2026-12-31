@@ -6,6 +6,7 @@ import {
   getPokemonSprite,
   withLook,
   getSpriteBottomTrim,
+  getSpriteTopTrim,
   getSpritePose,
   getTrainerSprite as trainerSpriteFn,
   loadImage,
@@ -106,13 +107,26 @@ const XF_OVERLAP_AT = 0.55; // …starting when the old one is just past half-wa
 const XF_DECODE_CAP_MS = 400; // never wait longer than this for a sprite to decode
 const TRAINER_SPRITE_SCALE = 0.92; // `.pk-sprite.pk-is-trainer` size in style.css
 const MEGA_SPRITE_SCALE = 1.2; // pictures of 96 pixels in the box of the ones of 80: one pixel as large as the next
+/** Where the foe stands (style.css `.pk-stage`, `.pk-actor-enemy`): shares of the stage, all but the ratio of its height. */
+const FOE_BOX = { padTop: 0.29, padW: 0.48, stageRatio: 1.6, height: 0.46, air: 0.01 };
+/** So far a large one may stand forward of the middle of its pad (share of its box) before it is drawn smaller. */
+const MEGA_FORWARD = 0.05;
+/** Size and hover of a foe's large picture, kept below the top of the stage: less hover first, then a step forward, then a smaller picture. */
+function fitMegaFoe({ lift, top, bottom, pad }) {
+  const room = (FOE_BOX.padTop + (FOE_BOX.padW / (pad.w / pad.h)) * FOE_BOX.stageRatio * pad.centerYRatio - FOE_BOX.air) / FOE_BOX.height;
+  const drawn = 1 - top - bottom;
+  const wanted = lift * MEGA_SPRITE_SCALE;
+  const least = Math.min(wanted, -MEGA_FORWARD);
+  const scale = Math.min(MEGA_SPRITE_SCALE, (room - least) / drawn);
+  return { scale, lift: Math.min(wanted, room - drawn * scale) };
+}
 /** Mega Evolution and Primal Reversion: white (ms), a ring, the new picture. */
 const MEGA_SHOW_MS = { white: 350, ring: 450, reveal: 400 };
 const PRIMAL_MARKS = { water: 'α', other: 'Ω' };
 const MEGA_STYLE_ID = 'pk-mega-show-style';
 const G = '.game-host[data-game="pokemon"]';
 const MEGA_CSS = `
-${G} .pk-sprite.pk-is-mega { flex: none; width: ${MEGA_SPRITE_SCALE * 100}%; height: ${MEGA_SPRITE_SCALE * 100}%; max-width: none; max-height: none; }
+${G} .pk-sprite.pk-is-mega { flex: none; width: calc(var(--pk-mega-scale, ${MEGA_SPRITE_SCALE}) * 100%); height: calc(var(--pk-mega-scale, ${MEGA_SPRITE_SCALE}) * 100%); max-width: none; max-height: none; }
 ${G} .pk-mega-white { position: absolute; left: 50%; bottom: 0; translate: -50% 0; transition: none; filter: brightness(0) invert(1); opacity: 0; pointer-events: none; }
 ${G} .pk-mega-ring { position: absolute; left: 50%; bottom: 6%; width: 84%; aspect-ratio: 1; translate: -50% 0; box-sizing: border-box; border: 4px solid #f8d030; border-radius: 50%; box-shadow: 0 0 0 2px #fff, inset 0 0 0 2px #fff; opacity: 0; pointer-events: none; }
 ${G} .pk-mega-ring[data-ring="red"] { border-color: #e04838; }
@@ -1977,11 +1991,15 @@ export function createStageUI(host, callbacks = {}) {
     const isMega = !isTrainer && isMegaArt(lastEnemySpriteSrc);
     if (isMega) ensureMegaStyle();
     enemySprite.classList.toggle('pk-is-mega', isMega);
-    const scale = isTrainer ? TRAINER_SPRITE_SCALE : isMega ? MEGA_SPRITE_SCALE : 1;
-    enemyActor.style.setProperty('--pk-bottom-trim', String(Math.round(trim * scale * 10000) / 10000));
     // Pt pose: floaters hover above the pad by floatLift (addlY / 80), the shadow stays on the pad.
     const pose = lastEnemySpriteSrc && !isTrainer ? getSpritePose(lastEnemySpriteSrc) : null;
-    enemyActor.style.setProperty('--pk-float-lift', String(pose ? pose.floatLift * scale : 0));
+    const { scale, lift } = isMega
+      ? fitMegaFoe({ lift: pose.floatLift, top: getSpriteTopTrim(lastEnemySpriteSrc), bottom: trim, pad: getEnemyBaseMeta(lastEnemyGround) })
+      : { scale: isTrainer ? TRAINER_SPRITE_SCALE : 1, lift: pose ? pose.floatLift : 0 };
+    const share = (n) => String(Math.round(n * 10000) / 10000);
+    if (isMega) enemyActor.style.setProperty('--pk-mega-scale', share(scale));
+    enemyActor.style.setProperty('--pk-bottom-trim', share(trim * scale));
+    enemyActor.style.setProperty('--pk-float-lift', isMega ? share(lift) : String(lift));
     enemyShadow.dataset.shadow = pose ? pose.shadow : 'none';
     enemyShadow.style.setProperty('--pk-shadow-x', String(pose ? pose.shadowX : 0));
   }

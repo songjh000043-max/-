@@ -239,7 +239,7 @@ test('호연 규칙: 배지 8, 비전머신 7, 공중날기 18, 관동과 같은
 
 test('지방 목록: 호연은 값이 채워졌지만 준비 중이고, 개발자만 들어간다', () => {
   const r = region('hoenn');
-  expect(r).toMatchObject({ playable: false, status: '준비중', storyRev: 1, storyExpRate: 0.6, startStageId: 'hn01_littleroot_intro', startFlyId: 'LITTLEROOT_TOWN', starterIds: ['252', '255', '258'], rivalStarter: { 252: '255', 255: '258', 258: '252' },
+  expect(r).toMatchObject({ playable: false, status: '준비중', storyRev: 1, storyExpRate: 0.55, startStageId: 'hn01_littleroot_intro', startFlyId: 'LITTLEROOT_TOWN', starterIds: ['252', '255', '258'], rivalStarter: { 252: '255', 255: '258', 258: '252' },
     totalBadges: 8, dexId: 'hoenn', dexNameKo: '호연도감', playerNames: { m: '휘웅', f: '봄이' }, rivalNamesKo: { m: '봄이', f: '휘웅' }, professor: { nameKo: '털보박사' }, roamAfterStageId: null });
   expect(r.leagueStageIds).toHaveLength(5);
   // L-121: `mechanics` was [] in Wave 1; Wave 2 (H-1) turns Mega Evolution on.
@@ -273,7 +273,7 @@ test('storyRev는 자료와 엔진이 같은 수이고, 깨진 저장도 제 모
 
 test('갈래는 한 번만 정해지고, 호연의 규칙은 다른 지방에서 참이 되지 않는다', () => {
   const { choices, onLeagueWin } = ownOf(hoenn);
-  const rs = { variant: null };
+  const rs = { variant: null, bag: {} };
   expect([choices.variant(rs, 'emerald'), choices.variant(rs, 'ruby'), choices.variant(rs, 'sapphire'), rs.variant]).toEqual([false, true, false, 'ruby']);
   const every = (name, state) => [hoenn, kanto, johto, sinnoh].map((db) => regionRule(db, state, name));
   const goal = dexGoalOf(hoenn);
@@ -303,7 +303,7 @@ test('뼈대: 스테이지 둘이 이어지고, 이름을 묻는 줄과 지방 �
   for (const s of stages) {
     expect(s.goalKo, s.id).toBeTruthy();
     expect(stageToMapId[s.id], s.id).toBeTruthy();
-    for (const d of [...s.dialogues, ...s.afterDialogues]) expect(Boolean(d.source) && d.text.length <= 56, d.text).toBe(true);
+    for (const d of [...s.dialogues, ...s.afterDialogues]) expect(Boolean(d.source || d.adapted) && d.text.length <= 56, d.text).toBe(true);
   }
   for (const [from, list] of Object.entries(gates)) for (const g of list) expect(ids.has(from) && ids.has(g.to), `${from} → ${g.to}`).toBe(true);
   for (const t of towns) expect(own.flyLocations.find((f) => f.id === t.mapId)?.nameKo, t.id).toBe(t.nameKo);

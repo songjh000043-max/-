@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { countFinds, lookAround } from '../../public/v2/games/pokemon/engine/finds.mjs';
+import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { drawWild, spotOf, spotsOf, wildSpots } from '../../public/v2/games/pokemon/engine/wild.mjs';
 import { gameData } from './games-kit.mjs';
 
@@ -142,4 +143,24 @@ test('지나간 곳에 남은 도구: 남쪽의외딴섬과 포켓몬리그가 �
   rs.completedStages.push('hn_pg_eon_lati');
   expect(countFinds(world, rs, 'hn_southern_island', db).missing.total).toBe(1);
   expect(lookAround(db, world, rs, 'hn_southern_island')).toMatchObject({ slug: 'soul-dew' });
+});
+
+test('바닥의 도구: 이야기가 먼저인 것, 자전거나 도구가 있어야 닿는 것은 그때까지 못 줍고 까닭을 말한다', () => {
+  const at = (place, id, over = {}) => {
+    const rs = Object.assign(createEmptyRegionState('hoenn'), { completedStages: [place], ...over });
+    rs.stageId = place;
+    // What lies in a town is listed by the town.
+    const here = world.stageToTownId[place] || place;
+    const lockKo = countFinds(world, rs, here, db).items.find((x) => x.id === id).lockKo;
+    for (let i = 0; i < 60 && lookAround(db, world, rs, here); i += 1);
+    return [rs.collectedItems.includes(id), lockKo];
+  };
+  const { bikeLockKo } = world.config.finds;
+  expect(at('hn_tw_littleroot', 'hn_littleroottown_f3')).toEqual([false, '이야기가 더 나아가면 얻을 수 있어요']);
+  expect(at('hn_tw_littleroot', 'hn_littleroottown_f3', { completedStages: ['hn_tw_littleroot', 'hn08_eon_flute'] })).toEqual([true, '']);
+  expect(at('hn_granite_cave', 'hn_granitecave_f3')).toEqual([false, bikeLockKo]);
+  expect(at('hn_granite_cave', 'hn_granitecave_f3', { bag: { 'acro-bike': 1 } })).toEqual([false, bikeLockKo]);
+  expect(at('hn_granite_cave', 'hn_granitecave_f3', { bag: { 'mach-bike': 1 } })).toEqual([true, '']);
+  expect(at('hn_rt111', 'hn_route111_f9')).toEqual([false, '고고고글이 있으면 닿을 수 있어요']);
+  expect(at('hn_rt111', 'hn_route111_f9', { bag: { 'go-goggles': 1 } })).toEqual([true, '']);
 });

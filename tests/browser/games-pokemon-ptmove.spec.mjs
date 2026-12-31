@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 test.use({ actionTimeout: 8000 });
 const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, ROOT)));
-const REGIONS = [json('regions')].flatMap((d) => (Array.isArray(d) ? d : Object.values(d).find(Array.isArray))).filter((r) => r.playable).map((r) => r.id);
+const REGIONS = [json('regions')].flatMap((d) => (Array.isArray(d) ? d : Object.values(d).find(Array.isArray))).filter((r) => r.startStageId).map((r) => r.id);
 
 async function open(page, { region = 'sinnoh', stageId, hms, party, speed = false, passed = [], size = { width: 1280, height: 800 } }) {
   const errors = [];

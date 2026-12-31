@@ -4,6 +4,7 @@ import { computeDamage, createBattle, devWinBattle, estimateMoveDamage, monTypes
 import { applyMega, canMega, formOf, keepsItem, megaFormFor, megaOn, revertForms, viewMega } from '../../public/v2/games/pokemon/engine/mega.mjs';
 import { calcStats, createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { chooseSmartPlayerAction } from '../../public/v2/games/pokemon/engine/speed.mjs';
+import { getStage, makeWildBoss } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { gameData } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['moves', 'rules', 'pokedex', 'items', 'abilities'].map((name) => [name, gameData(name)]));
@@ -601,13 +602,42 @@ test('viewMega·applyMega: 어림한 배틀은 진짜를 건드리지 않고, �
   expect(f.a.stats).toEqual(f.rs.party[0].stats);
 });
 
+test('상대의 메가진화: 물러나는 쪽을 뒤쫓을 때는 먼저, 약을 쓰는 쪽에게는 약 다음에 한다', () => {
+  const start = (hp) => {
+    const rs = { party: [make(['143', ['splash'], { hp }]), make(['143'])], bag: { potion: 1 } };
+    const enemyTrainer = { id: 'b', nameKo: '암페어', boss: true, party: [{ key: '310', level: 50, moves: ['pursuit'], heldItem: 'manectite', ability: 'static', mega: true }] };
+    return { rs, b: createBattle(db, { kind: 'trainer', enemyTrainer, regionState: rs }) };
+  };
+  const away = start(200);
+  const left = stepBattle(db, away.b, { type: 'switch', partyIdx: 1 }, away.rs).events;
+  const form = (list) => list.findIndex((e) => e.type === 'form' && e.side === 'enemy');
+  expect(form(left)).toBeGreaterThanOrEqual(0);
+  expect(form(left)).toBeLessThan(left.findIndex((e) => e.type === 'switch' && e.side === 'player'));
+  const cured = start(100);
+  const healed = stepBattle(db, cured.b, { type: 'item', itemSlug: 'potion', partyIdx: 0 }, cured.rs).events;
+  const potion = healed.findIndex((e) => /상처약/.test(e.text || ''));
+  expect(potion).toBeGreaterThanOrEqual(0);
+  expect(form(healed)).toBeGreaterThan(potion);
+});
+
+test('사당의 전설은 대표 기술을 쓴다: 그란돈 단애의칼, 가이오가 근원의파동', () => {
+  const story = gameData('hoenn_story');
+  for (const id of ['hn08_primal_legend', 'hn_pg_mirror_primal']) for (const variant of ['ruby', 'sapphire']) {
+    const rs = { variant, party: [], bag: {} };
+    const stage = getStage({ ...db, story }, id, rs);
+    const mon = makeWildBoss({ ...db, story }, stage, rs);
+    expect(mon.moves.map((m) => m.slug), `${id} ${variant}`).toEqual(stage.wildBoss.moves);
+    expect(mon.moves.map((m) => m.slug), `${id} ${variant}`).toContain({ 383: 'precipice-blades', 382: 'origin-pulse' }[mon.key]);
+  }
+});
+
 /* ------------------------------------------------------------------ the switch on the page */
 
 const BASE = '/v2/games/pokemon/';
 async function mountSwitch(page, { width, pocket, regionId = 'hoenn', bracelet = true, stone = true, used = false }) {
   await page.setViewportSize({ width, height: 844 });
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}${BASE}style.css`);
-  await page.setContent(`<!doctype html><div class="game-host${pocket ? ' is-pocket' : ''}" data-game="pokemon"><div class="pk-controls"></div></div>`);
+  await page.setContent(`<!doctype html><div class="game-host" data-game="pokemon"><div class="pk-root${pocket ? ' is-pocket' : ''}"><div class="pk-controls"></div></div></div>`);
   await page.addStyleTag({ url: '/v2/style.css' });
   await page.addStyleTag({ url: `${BASE}style.css` });
   await page.evaluate(async ([base, opt]) => {
@@ -618,6 +648,8 @@ async function mountSwitch(page, { width, pocket, regionId = 'hoenn', bracelet =
     const { createMon } = await import(`${base}engine/pokemon.mjs`);
     const { createBattle } = await import(`${base}engine/battle.mjs`);
     const { renderControls } = await import(`${base}ui/battle_controls.mjs`);
+    const { ensureMenuStyles } = await import(`${base}ui/menu_kit.mjs`);
+    ensureMenuStyles(); // as main.mjs does
     const mon = createMon(data, '254', 50, { moves: ['leaf-blade', 'dragon-pulse', 'earthquake', 'protect'] });
     if (opt.stone) mon.heldItem = 'sceptilite';
     const rs = { party: [mon], bag: opt.bracelet ? { 'mega-bracelet': 1 } : {} };
@@ -657,7 +689,7 @@ for (const width of [320, 390]) {
 test('스위치: 할 수 없으면 까닭을 말하고, 이미 썼으면 `썼어요`, 규칙이 없는 지방에는 없다', async ({ page }) => {
   const off = await mountSwitch(page, { width: 390, pocket: true, stone: false });
   await expect(off).toHaveAttribute('aria-disabled', 'true');
-  await off.click();
+  await off.click({ force: true }); // it is no `disabled` button: a press says why
   expect(await page.evaluate(() => window.__said)).toEqual([NO_STONE]);
   const used = await mountSwitch(page, { width: 390, pocket: true, used: true });
   await expect(used).toHaveText('썼어요');
@@ -665,4 +697,48 @@ test('스위치: 할 수 없으면 까닭을 말하고, 이미 썼으면 `썼어
   await expect(wide.locator('.is-long')).toBeVisible();
   await expect(wide.locator('.is-short')).toBeHidden();
   for (const regionId of ['sinnoh', 'johto', 'kanto']) await expect(await mountSwitch(page, { width: 390, pocket: true, regionId })).toHaveCount(0);
+});
+
+test('무대: 상대의 메가·원시 모습 48가지는 폰에서도 넓은 화면에서도 무대 위로 잘리지 않는다', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}${BASE}style.css`);
+  await page.setContent('<!doctype html><div class="game-host" data-game="pokemon"></div>');
+  await page.addStyleTag({ url: '/v2/style.css' });
+  await page.addStyleTag({ url: `${BASE}style.css` });
+  await page.evaluate(async ([base, forms]) => {
+    window.__pkFastAnim = true;
+    const json = (name) => fetch(`${base}data/${name}.json`).then((r) => r.json());
+    const names = ['moves', 'rules', 'pokedex', 'items', 'abilities', 'sprite_metrics'];
+    const data = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await json(n)])));
+    data.region = (await json('regions')).find((r) => r.id === 'hoenn');
+    const [{ createMon }, { createBattle }, { applyMega }, { createStageUI }, { getPokemonSprite, getSpriteTopTrim, loadSpriteMetrics }] = await Promise.all(
+      ['engine/pokemon', 'engine/battle', 'engine/mega', 'ui/stage', 'ui/assets'].map((n) => import(`${base}${n}.mjs`)));
+    await loadSpriteMetrics?.();
+    const ui = createStageUI(document.querySelector('.game-host'), {});
+    /** Everything drawn above the edge of the stage, in shares of the picture. */
+    window.cutOff = async () => {
+      const out = [];
+      for (const [key, form] of forms) {
+        const mon = createMon(data, form.base, 50, { shiny: false });
+        const battle = createBattle(data, { kind: 'wild', wildMon: mon, regionState: { party: [createMon(data, '143', 50)], bag: {} } });
+        if (!applyMega(data, battle, 'enemy', key)) { out.push(`${key} 변신 못 함`); continue; }
+        // What main.mjs hands over: who stands on the field, by name.
+        const view = { ...battle, playerMon: battle.playerSide.team[0], enemyMon: battle.enemySide.team[0] };
+        const img = ui.stageEl.querySelector('.pk-sprite-enemy');
+        const file = getPokemonSprite(form, 'front', false).split('/').pop();
+        ui.updateBattleState(data, view);
+        for (let i = 0; i < 50 && !(img.src.includes(file) && img.complete); i += 1) await new Promise((done) => { setTimeout(done, 20); });
+        const [pic, box] = [img.getBoundingClientRect(), ui.stageEl.getBoundingClientRect()];
+        const trim = getSpriteTopTrim(img.src);
+        if (!img.classList.contains('pk-is-mega')) out.push(`${key} 큰 그림이 아님 ${img.src.split('/').pop()}`);
+        if (pic.top + pic.height * trim < box.top - 0.5) out.push(`${key} ${Math.round(box.top - pic.top - pic.height * trim)}px`);
+      }
+      return out;
+    };
+  }, [BASE, REAL]);
+  for (const [width, height] of [[320, 640], [1180, 600]]) {
+    await page.setViewportSize({ width, height });
+    expect(await page.evaluate(() => window.cutOff()), `${width}×${height}`).toEqual([]);
+  }
 });

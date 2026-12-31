@@ -14,8 +14,8 @@ import { createEmptyRegionState, createEmptySave, normalizeRegionState } from '.
 const ROOT = new URL('../../public/v2/games/pokemon/data/', import.meta.url);
 const json = (name) => JSON.parse(readFileSync(new URL(`${name}.json`, ROOT)));
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((name) => [name, json(name)]));
-/** Kanto is checked before it opens. */
-const regions = json('regions').filter((r) => r.playable || r.id === 'kanto');
+/** Every region with a story, also one that is checked before it opens. */
+const regions = json('regions').filter((r) => r.startStageId);
 /** The data of one region, as the game loads it. */
 const load = (region) => ({
   region, ...shared, rules: { ...json('rules'), ...json(`${region.id}_rules`) }, story: json(`${region.id}_story`), world: json(`${region.id}_world`), mapInfo: json(`${region.id}_map_info`),

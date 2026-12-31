@@ -41,8 +41,8 @@ test('네 지방의 전설·환상 35종은 주인이 하나씩이고, 도감의
   expect(OWNER.sinnoh.filter((n) => !marked.has(n))).toEqual([]);
 });
 
-test('들어갈 수 있는 지방은 자기 전설을 모두 주고, 남의 전설은 하나도 주지 않는다', () => {
-  const open = gameData('regions').filter((r) => r.playable);
+test('이야기가 있는 지방은 자기 전설을 모두 주고, 남의 전설은 하나도 주지 않는다', () => {
+  const open = gameData('regions').filter((r) => r.startStageId);
   expect(open.map((r) => r.id)).toContain('sinnoh');
   for (const region of open) {
     const got = sources(region);

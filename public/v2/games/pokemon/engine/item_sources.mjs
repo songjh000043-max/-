@@ -14,7 +14,7 @@ import { withJosa } from './josa.mjs';
 import { machineCatalog, TM_PRICE } from './machines.mjs';
 import { peopleItemLines } from './people.mjs';
 import { GUESTS, POND_TABLE, RESORT_PLACE } from './resort.mjs';
-import { configOf, firstRegionId, hasFeature, regionById, regionOf } from './region.mjs';
+import { configOf, firstRegionId, hasFeature, ownOf, regionById, regionOf } from './region.mjs';
 import { safariHabitats, safariPlace } from './safari.mjs';
 import { FREE_BERRIES, getStage, LEAGUE_PRIZE, MART_BONUS, onSale } from './story.mjs';
 import { COURSES, TOWER_KIND } from './trainer_tower.mjs';
@@ -233,6 +233,8 @@ function buildIndex(db) {
   addWildHeld(db, add);
   if (hasFeature(db, 'frontier')) for (const [slug, bp] of bpShop(db.frontier)) add(slug, `배틀프런티어 교환소 · ${bp} BP`);
   add(LEAGUE_PRIZE, '챔피언이 된 뒤 포켓몬리그에 다시 도전해서 이기면 줘요');
+  const { leaguePrizes = [] } = ownOf(db);
+  for (const slug of leaguePrizes) add(slug, '강해진 포켓몬리그를 처음 이기면 줘요');
 
   if (hasFeature(db, 'underground')) {
     for (const [slug, t] of Object.entries(TREASURES)) if (!t.sphere) add(slug, '지하통로 채굴');
@@ -255,8 +257,8 @@ function buildIndex(db) {
   }
   const hmKo = (id) => db.rules?.hms?.find((h) => h.id === id)?.nameKo || id;
   for (const { field = [], hidden = [] } of Object.values(w.routeItems || {})) {
-    const how = (e) => many(e.qty) + (e.hm ? ` · ${withJosa(e.hm.map(hmKo).join('·'), '이', '가')} 있어야 닿아요` : '') + (e.allTrainers ? ' · 그곳 트레이너를 모두 이기면 얻어요' : '');
-    for (const e of field) add(e.item, `${e.labelKo}에 떨어져 있어요${how(e)}`);
+    const how = (e) => many(e.qty) + (e.hm ? ` · ${withJosa(e.hm.map(hmKo).join('·'), '이', '가')} 있어야 닿아요` : '') + [e.bike && `${e.bike}-bike`, e.requireItem].filter(Boolean).map((slug) => ` · ${withJosa(db.items[slug].nameKo, '이', '가')} 있어야 닿아요`).join('') + (e.after ? ' · 이야기가 더 나아간 뒤' : '') + (e.allTrainers ? ' · 그곳 트레이너를 모두 이기면 얻어요' : '');
+    for (const e of field) if (!(e.story && leaguePrizes.includes(e.item))) add(e.item, `${e.labelKo}에 떨어져 있어요${how(e)}`);
     for (const e of hidden) add(e.item, `${e.labelKo}의 숨은 도구${how(e)}`);
   }
   for (const [slug, line] of berryFieldLines(db)) add(slug, line);

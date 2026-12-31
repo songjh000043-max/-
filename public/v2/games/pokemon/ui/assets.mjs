@@ -248,6 +248,14 @@ export function getSpriteBottomTrim(relPathOrUrl) {
   return Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0;
 }
 
+/** Transparent rows above the highest opaque pixel, as a share of the sprite height. Known for the pictures larger than the stage was made for. */
+export function getSpriteTopTrim(relPathOrUrl) {
+  const key = normalizeAssetRel(relPathOrUrl);
+  const table = spriteMetrics?.topTrim;
+  const num = Number(table?.[key] ?? table?.[key.replace(/_shiny(\.[a-z0-9]+)$/i, '$1')]);
+  return Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0;
+}
+
 /**
  * Pt-original float/shadow pose of a sprite: `{ bottomTrim, addlY, floatLift, shadow, shadowX }`.
  * Trainers/unknown → no shadow; front sprites missing from the `pose` map → small shadow, no lift.

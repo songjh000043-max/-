@@ -197,7 +197,7 @@ function isWildBossWaiting(stage, rs, prog) {
 /** `wildBoss.repeat`: so many of them stand here, one after another. Beaten or caught, each counts (`stageProgress.wildBossCount`). */
 const wildBossTimes = (stage) => Math.max(1, Math.floor(stage?.wildBoss?.repeat || 1));
 
-/** The Pokémon of `stage.wildBoss`, ready for its battle. `wildBoss.shiny`: always in its other colour. */
+/** The Pokémon of `stage.wildBoss`, ready for its battle. `wildBoss.shiny`: always in its other colour; `wildBoss.moves`: these instead of the last ones of its level. */
 export function makeWildBoss(db, stage, rs = null) {
   const wb = stage.wildBoss;
   const mon = createMon(db, wb.key, wb.level, {
@@ -205,6 +205,7 @@ export function makeWildBoss(db, stage, rs = null) {
     metLocation: stage.locationKo || stage.nameKo,
     metLevel: wb.level,
     ...(wb.shiny === true ? { shiny: true } : {}),
+    ...(wb.moves ? { moves: wb.moves } : {}),
   });
   if (wb.heldItem) mon.heldItem = wb.heldItem;
   if (wb.primal === true) mon.primal = true; // in its old form from the first moment, where the rules know such a thing
@@ -525,7 +526,8 @@ function rivalPhase(stage, regionState) {
 /** The rival of this stage with the team that answers the player's starter. */
 export function getStageRival(stage, regionState) {
   const teams = stage?.starterRival || stage?.rivalBranches;
-  return teams ? teams[regionState?.starterSlug] || Object.values(teams)[0] : null;
+  const team = teams ? teams[regionState?.starterSlug] || Object.values(teams)[0] : null;
+  return team?.sprite?.includes('{') ? { ...team, sprite: resolveStorySprite(team.sprite, regionState) } : team;
 }
 
 /** The first battle of all: losing it costs nothing and the story goes on. */
@@ -538,6 +540,12 @@ export const trainerScene = (stage, trainer) => {
   const { bg, enemyGround, playerGround } = trainer?.bg ? trainer : stage;
   return { bg, enemyGround, playerGround };
 };
+
+/** `trainer` with the names filled into what they say in and around their battle (`{player}`); the same one where there is none. */
+export function withNamesSaid(db, regionState, trainer) {
+  const said = ['intro', 'outro', 'rematchLineKo'].filter((key) => trainer?.[key]?.includes('{'));
+  return said.length ? { ...trainer, ...Object.fromEntries(said.map((key) => [key, formatStoryText(trainer[key], regionState, db)])) } : trainer;
+}
 
 /** `createBattle` options of the rival / boss battle waiting on this stage. */
 export function getBossBattle(regionState, summary) {
@@ -1604,9 +1612,9 @@ export function settleBattleWin(db, regionState, battle, opts = {}) {
     else {
       rs.leagueRun = null;
       addBagItem(rs, LEAGUE_PRIZE, 1);
-      ownOf(db).onLeagueWin?.(rs, { champion: battle.enemyTrainer.id, stronger: isLeagueStronger(rs, db) });
+      const extra = ownOf(db).onLeagueWin?.(rs, { champion: battle.enemyTrainer.id, stronger: isLeagueStronger(rs, db) });
       const settled = settleRuleStages(db, rs, opts.world) || emptyUnlocked(); // a stage that waited for this win
-      res.unlocked = { ...settled, hallOfFame: completeHallOfFame(db, rs), rewards: [{ slug: LEAGUE_PRIZE, qty: 1 }, ...settled.rewards] };
+      res.unlocked = { ...settled, hallOfFame: completeHallOfFame(db, rs), rewards: [{ slug: LEAGUE_PRIZE, qty: 1 }, ...(extra || []), ...settled.rewards] };
     }
   } else if (meet.daily) {
     recordDailyWin(rs, meet.daily, Math.min(Date.now(), meet.at || Infinity)); // begun before midnight = the win of that day
@@ -2887,7 +2895,7 @@ export function startTrainerRematch(db, regionState, stageId, trainerIdx) {
   const { trainer: foe, tier } = rematchTeam(db, rs, trainer);
   const battle = createBattle(db, {
     kind: 'trainer',
-    enemyTrainer: foe,
+    enemyTrainer: withNamesSaid(db, rs, foe),
     regionState: rs,
     ...trainerScene(stage, trainer),
     stageId,

@@ -259,15 +259,26 @@ export function meetOptions(db, rs, trainer, place, { again = false } = {}) {
   };
 }
 
-/* ---------------- a boss who can be challenged every day (`boss.again: 'daily'`) ---------------- */
+/* ---------------- a boss who can be challenged once more (`boss.again`): `'daily'` = once a day, `'always'` = as often as one likes ---------------- */
 
 const dayStamp = (now) => {
   const d = new Date(now);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-/** The boss waiting here once more: `{ stage, trainer, ready }`, `ready: false` = beaten today already. Null = nobody. */
+/** Whoever stays in a town (`boss.again: 'always'`) is met anywhere in it, also by those who flew there. */
+function bossInTown(db, rs) {
+  const here = db?.world?.towns?.find((t) => (rs?.currentFlyId ? t.mapId === rs.currentFlyId : t.stageIds?.includes(rs?.stageId)));
+  return (here?.stageIds || []).map((id) => stageOf(db, id)).find((s) => s?.boss?.again === 'always' && done(rs, s.id)) || null;
+}
+
+/**
+ * The boss waiting here once more: `{ stage, trainer, ready, always }`, `ready: false` = beaten today already. Null = nobody.
+ * A stronger team for it stands in `db.rematches.again[id of the boss]`.
+ */
 export function dailyBoss(db, rs, now = Date.now()) {
+  const stays = bossInTown(db, rs);
+  if (stays) return { stage: stays, trainer: { ...stays.boss, ...(db.rematches?.again?.[stays.boss.id] || {}) }, ready: true, always: true };
   const stage = rs?.currentFlyId ? null : stageOf(db, rs?.stageId);
   if (stage?.boss?.again !== 'daily' || !done(rs, stage.id)) return null;
   return { stage, trainer: stage.boss, ready: rs.devMode === true || rs.rematch?.stamps?.[stage.boss.id] !== dayStamp(now) };

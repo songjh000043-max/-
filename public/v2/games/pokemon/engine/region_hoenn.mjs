@@ -73,8 +73,11 @@ export function megaSeenAll(db, rs) {
   return forms.length > 0 && forms.every((key) => seen.has(key));
 }
 
-/** Conditions the data names (`config.cardStars[].rule`, `stage.clearRule`, `gates[].unlock.requireRule`, `leads[].need.rule`). */
-const rules = Object.freeze({ hoennDexReady, regiSealed, hoennLeagueCleared, leagueRematch: hoennLeagueCleared, megaSeenAll });
+/** Every room of the Trick House solved. */
+export const trickSolved = (_, rs) => normalizeHoenn(rs?.hoenn).trick.length === TRICK_ROOMS.length;
+
+/** Conditions the data names (`config.cardStars[].rule`, `stage.clearRule`, `gates[].unlock.requireRule`, `leads[].need.rule`, `people[].allTrainers`). */
+const rules = Object.freeze({ trickSolved, hoennDexReady, regiSealed, hoennLeagueCleared, leagueRematch: hoennLeagueCleared, megaSeenAll });
 
 /** What the end of a stage does besides its rewards (`onClear`, with `:argument`). */
 const onClear = Object.freeze({});
@@ -95,9 +98,16 @@ const assets = Object.freeze({
   partnerFemale: 'trainers/hoenn/brendan.png',
 });
 
-/** The League taken on again is won. Only the stronger teams are counted. */
+/** What the Champion hands over the first time his stronger team is beaten. */
+const STRONG_PRIZE = 'metagrossite';
+
+/** The League taken on again is won. Only the stronger teams are counted. Returns what is handed over beside the usual prize. */
 function onLeagueWin(rs, { stronger }) {
-  if (stronger) rs.leagueStrongWins = (Number(rs.leagueStrongWins) || 0) + 1;
+  if (!stronger) return [];
+  rs.leagueStrongWins = (Number(rs.leagueStrongWins) || 0) + 1;
+  if (rs.leagueStrongWins > 1) return [];
+  rs.bag[STRONG_PRIZE] = (Number(rs.bag[STRONG_PRIZE]) || 0) + 1;
+  return [{ slug: STRONG_PRIZE, qty: 1 }];
 }
 
 /** Where ash falls, what gathers it, and how it lies there after every battle won: seven heaps, now and then a large one. */
@@ -125,4 +135,4 @@ function onBattleEnd(db, rs, battle, outcome) {
   return `화산재를 ${got}g 모았다!`;
 }
 
-export default Object.freeze({ choices, onClear, rules, assets, onLeagueWin, onBattleEnd });
+export default Object.freeze({ choices, onClear, rules, assets, leaguePrizes: Object.freeze([STRONG_PRIZE]), onLeagueWin, onBattleEnd });

@@ -44,6 +44,7 @@ import {
   travelThroughGate,
   usePokemonCenter,
   whiteoutToCenter,
+  withNamesSaid,
 } from './story.mjs';
 import { markSeen } from './state.mjs';
 import { meetOptions, waitingTrainers } from './trainers.mjs';
@@ -661,7 +662,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     if (opts?.disguise) { out.reason = 'by_hand'; out.holdKo = opts.disguise.holdKo; break; }
     out.progressed = true;
     if (opts) {
-      const started = createBattle(db, { ...opts, regionState: rs, devMode: dev });
+      const started = createBattle(db, { ...opts, enemyTrainer: withNamesSaid(db, rs, opts.enemyTrainer), regionState: rs, devMode: dev });
       if (opts.meet) started.meet = opts.meet;
     } else if (phase === 'town') break;
     else {

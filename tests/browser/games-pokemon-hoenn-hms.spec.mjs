@@ -54,14 +54,15 @@ test('호연 비전 길: 기술이 없으면 막는 것을, 배지가 없으면 
     // The day before the move is taught, with nobody having been behind the door.
     const teacher = chain.indexOf(db.rules.hms.find((h) => h.id === hm).unlockStageId);
     const completedStages = all.filter((id) => id !== g.to && world.sceneOf[id] !== g.to && !(teacher >= 0 && chain.indexOf(id) >= teacher) && id !== db.rules.hms.find((h) => h.id === hm).unlockStageId);
-    const rs = (hms, badges) => save({ completedStages, stageId: g.from, championCleared: true, hms, badges });
-    const door = (hms, badges) => getStageGates(db, world, rs(hms, badges), g.from).find((x) => x.to === g.to && x.hmPath === hmPath);
+    const rs = (hms, badges, past = []) => save({ completedStages: [...completedStages, ...past], stageId: g.from, championCleared: true, hms, badges });
+    const door = (hms, badges, past) => getStageGates(db, world, rs(hms, badges, past), g.from).find((x) => x.to === g.to && x.hmPath === hmPath);
     if (isStoryPast(db, rs([], BADGES), g.to)) { known.push(at); continue; } // walked there by another way long ago: never shut again
     const none = door(Object.keys(NEED).filter((id) => id !== hm), BADGES);
     expect([none?.unlocked, none?.lockReasonKo], at).toEqual([false, world.hmPaths[hmPath].lockKo]);
     const short = door(Object.keys(NEED), BADGES.slice(0, NEED[hm] - 1));
     expect([short.unlocked, short.lockReasonKo], at).toEqual([false, hmBadgeLockKo(db, save({ hms: [hm], badges: BADGES.slice(0, NEED[hm] - 1) }), hm)]);
-    expect(door(Object.keys(NEED), BADGES), at).toMatchObject({ unlocked: true, lockReasonKo: null });
+    // (With the trainers standing here beaten: they hold whoever goes somewhere new.)
+    expect(door(Object.keys(NEED), BADGES, [g.from]), at).toMatchObject({ unlocked: true, lockReasonKo: null });
     tried.add(hmPath);
   }
   // The way home over the same water or through the same rocks: the story has been there before the move is taught.

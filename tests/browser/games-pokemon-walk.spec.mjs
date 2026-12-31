@@ -13,7 +13,7 @@ test.describe.configure({ mode: 'parallel', timeout: 240000 });
 
 /** Seeds of the random walks per region (`PK_SEEDS`: more of them, by hand). */
 const SEEDS = Number(process.env.PK_SEEDS) || 8;
-const REGIONS = { sinnoh: '신오', johto: '성도', kanto: '관동' };
+const REGIONS = { sinnoh: '신오', johto: '성도', kanto: '관동', hoenn: '호연' };
 const { FIRST } = await import(pathToFileURL(`${GAME_ROOT}/engine/migrate.mjs`).href);
 
 /** What the bot has to say while it walks: every line is something a player would trip over. */
@@ -41,10 +41,16 @@ function follow(w, rs, { until = null, ...opts } = {}) {
 }
 
 /** Rumours that begin behind a place beside the story, where the guide never leads: `kanto-complete` walks there and plays every one of them. */
-const ASIDE = { kanto: [
+const ASIDE = {};
+ASIDE.kanto = [
   'krt_zapdos 발전소 안을 모두 살펴보면 열려요', 'kpg_selphy 돌아올 수 없는 굴을 지나면 열려요', 'kpg_tanoby_key 칠보협곡을 지나면 열려요',
   'kpg_mewtwo 블루시티동굴을 살펴보면 열려요', 'kpg_mansion_journal 관동도감 150종을 잡고 강해진 포켓몬리그를 이기면 열려요', 'kpg_mew 저택의 일지 네 장을 모두 읽으면 열려요',
-] };
+];
+// Braille, the Eon Ticket and a full Pokédex: `hoenn-legends` asks for each of them.
+ASIDE.hoenn = [
+  'hn_desert_ruins 바다 밑 석실의 점자 봉인을 풀면 열려요', 'hn_island_cave 바다 밑 석실의 점자 봉인을 풀면 열려요', 'hn_ancient_tomb 바다 밑 석실의 점자 봉인을 풀면 열려요',
+  'hn_pg_eon_lati 아빠에게 무한티켓을 받으면 열려요', 'hn_pg_jirachi 운석 사건을 해결하고 호연도감의 포켓몬을 모두 잡으면 열려요',
+];
 
 /** Without a bicycle the way south is Route 12 to 15: Cycling Road (`storyAfter`) is the other way to the same town. */
 const missing = (w, rs, opts) => w.missing(rs, opts).filter((x) => rs.bag.bicycle || !['이야기 kt10_route_17', '이야기 kt10_route_18'].includes(x));
