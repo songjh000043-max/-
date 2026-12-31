@@ -51,10 +51,16 @@ export function createWildFeature(ctx) {
     return water.length ? [{ id: 'wild_surf', label: withNews('파도타기', water), sub }] : [];
   }
 
+  /** Down below the water, where Dive has a way in. */
+  function diveButton(rs, place, sub = '바닷속의 야생 포켓몬') {
+    return wildSpots(db, place, rs).some((s) => s.kind === 'dive' && s.open) ? [{ id: 'wild_dive', label: '다이빙', sub }] : [];
+  }
+
   /** The road itself is searched by `모험하기`; on a sea that is the water already. */
   const roadButtons = (rs, stage) => (canStray(db, rs, stage) ? [
     ...fishButton(rs, stage),
     ...(searchSpots(db, stage, rs).some((s) => s.kind === 'surf') ? [] : surfButton(rs, stage, '물 위의 야생 포켓몬')),
+    ...diveButton(rs, stage),
   ] : []);
 
   function townButtons(rs, town) {
@@ -64,6 +70,7 @@ export function createWildFeature(ctx) {
       ...(grassOpen(db, rs, town) ? land.map((s) => ({ id: `wild_walk_${s.id}`, label: s.nameKo, sub: '야생 포켓몬 찾기' })) : []),
       ...fishButton(rs, town, water),
       ...surfButton(rs, town, water),
+      ...diveButton(rs, town),
     ];
   }
 
@@ -103,17 +110,19 @@ export function createWildFeature(ctx) {
     if (!canFight()) return;
     const found = drawWild(db, town, ctx.rs(), { spotId });
     if (!found) return;
-    if (spotId === 'surf') await ctx.crossWith('surf');
+    if (spotId === 'surf' || found.spot.kind === 'dive') await ctx.crossWith(found.spot.hm);
     if (!ctx.isBusy()) meet(found);
   }
 
-  /** Out on the water of a road: a spray keeps them away, and the roaming legends pass by. */
-  async function surf(stage) {
+  const diveSpot = (rs, place) => wildSpots(db, place, rs).find((s) => s.kind === 'dive' && s.open);
+
+  /** Out on the water of a road, or below it: a spray keeps them away, and the roaming legends pass by. */
+  async function cross(stage, { id: spotId, hm }) {
     const rs = ctx.rs();
     if (!canFight()) return;
-    const found = findWild(db, stage, rs, { spotId: 'surf' });
+    const found = findWild(db, stage, rs, { spotId });
     if (found) {
-      await ctx.crossWith('surf', stage.bg);
+      await ctx.crossWith(hm, stage.bg);
       if (!ctx.isBusy()) meet(found, stage.id);
     } else ctx.toast(noWildKo(rs, ctx.devOn()));
   }
@@ -167,8 +176,14 @@ export function createWildFeature(ctx) {
         fish(town || stage, stage?.id ?? null);
         return;
       }
+      if (id === 'wild_dive') {
+        const below = diveSpot(rs, town || stage);
+        if (below && town) meetInTown(town, below.id);
+        else if (below) cross(stage, below);
+        return;
+      }
       if (town) meetInTown(town, id === 'wild_surf' ? 'surf' : id.slice('wild_walk_'.length));
-      else surf(stage);
+      else cross(stage, { id: 'surf', hm: 'surf' });
     },
   };
 }

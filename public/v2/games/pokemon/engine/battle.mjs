@@ -3,7 +3,7 @@
  * Zero DOM dependency; state is fully JSON-serializable for IndexedDB saves.
  */
 
-import { isVillainRole, regionOf } from './region.mjs';
+import { isVillainRole, ownOf, regionOf } from './region.mjs';
 import { arceusLock, calcStats, getNatureInfo, statIvs, statNature, createMon, expPctAt, getTypeEffectiveness, grantExpToParty, healMon, expShareOn } from './pokemon.mjs';
 import { isDarkBattle, isNight, timedScene } from './clock.mjs';
 import { fixJosa, withJosa } from './josa.mjs';
@@ -11,6 +11,7 @@ import { boostWild, settleBoost } from './exchange.mjs';
 import { wearOrbs } from './gifts.mjs';
 import { catchPokerus, hasPokerus, passPokerusDays, spreadPokerus } from './pokerus.mjs';
 import { catchMon, changeCloaks, lookOf, noteLook, seeMon } from './looks.mjs';
+import { applyMega, canMega, formOf, keepsItem, megaOn, primalOnEntry, refreshForm, revertForms, revertMon, viewMega } from './mega.mjs';
 import {
   EV_STAT_MAX,
   EV_TOTAL_MAX,
@@ -53,6 +54,12 @@ const STRUGGLE_MOVE = {
 const WEATHER_ON_KO = { sun: '햇살이 강해졌다!', rain: '비가 내리기 시작했다!', sand: '모래바람이 불기 시작했다!', snow: '눈이 내리기 시작했다!', hail: '싸라기눈이 내리기 시작했다!' };
 const WEATHER_HERE_KO = { sun: '햇살이 강하게 내리쬐고 있다!', rain: '비가 세차게 내리고 있다!', sand: '모래바람이 거세게 불고 있다!', snow: '눈이 펑펑 내리고 있다!', hail: '싸라기눈이 세차게 내리고 있다!' };
 const WEATHER_OFF_KO = { sun: '강하던 햇살이 약해졌다!', rain: '비가 그쳤다!', sand: '모래바람이 가라앉았다!', snow: '눈이 그쳤다!' };
+/** Weathers that stay for as long as the Pokémon that brought them does, by its ability. `stops`: attacks of this type come to nothing. */
+const STRONG_WEATHER = Object.freeze({
+  'desolate-land': { sky: 'sun', on: '햇살이 아주 강해졌다!', off: '아주 강한 햇살이 가라앉았다!', stops: 'water', stopKo: '강한 햇살의 영향으로 물타입 공격이 증발해 버렸다!' },
+  'primordial-sea': { sky: 'rain', on: '강한 비가 내리기 시작했다!', off: '강한 비가 그쳤다!', stops: 'fire', stopKo: '강한 비의 영향으로 불꽃타입 공격이 사라져 버렸다!' },
+  'delta-stream': { sky: 'wind', on: '수수께끼의 난기류가 비행타입을 감싸기 시작했다!', off: '수수께끼의 난기류가 멎었다!' },
+});
 
 const STAT_KO = {
   atk: '공격',
@@ -280,11 +287,14 @@ function multitype(mon) {
   return mon?.ability === 'multitype' && String(mon.key) === '493';
 }
 
+/** Types of its species, or of the Mega or Primal form it is in. */
+const ownTypes = (db, mon) => (formOf(db, mon) || getSpecies(db, mon?.key))?.types || [];
+
 export function monTypes(db, battle, sideName) {
   const mon = getActive(battle, sideName);
   if (multitype(mon)) return [db.items?.[mon.heldItem]?.numbers?.arceus_type || 'normal'];
   const side = getSide(battle, sideName);
-  const types = Array.isArray(side?.volatile?.typeOverride) && side.volatile.typeOverride.length ? side.volatile.typeOverride : getSpecies(db, mon?.key)?.types || [];
+  const types = Array.isArray(side?.volatile?.typeOverride) && side.volatile.typeOverride.length ? side.volatile.typeOverride : ownTypes(db, mon);
   if (!side?.volatile?.roosted || !types.includes('flying')) return types;
   return types.length > 1 ? types.filter((t) => t !== 'flying') : ['normal'];
 }
@@ -368,7 +378,7 @@ function calcEffectiveSpeed(battle, sideName) {
 
 export function isStatusImmune(db, target, status, typesOverride = null) {
   if (!status || target.status) return true;
-  const types = typesOverride || getSpecies(db, target.key)?.types || [];
+  const types = typesOverride || ownTypes(db, target);
   if (status === 'par' && types.includes('electric')) return true;
   if (status === 'brn' && types.includes('fire')) return true;
   if ((status === 'psn' || status === 'tox') && (types.includes('poison') || types.includes('steel'))) return true;
@@ -492,6 +502,7 @@ const healBlocked = (battle, sideName) => getSide(battle, sideName).volatile.hea
 function setWeather(battle, weatherKey, turns, events, reason = '') {
   const norm = normalizeWeather(weatherKey);
   if (!norm) return;
+  if (battle.strongWeather) return; // no ordinary weather gets past it
   if (battle.weather === norm) return;
   battle.weather = norm;
   battle.weatherTurns = turns;
@@ -500,6 +511,28 @@ function setWeather(battle, weatherKey, turns, events, reason = '') {
     value: norm,
     text: reason ? `${reason}! ${WEATHER_ON_KO[norm]}` : WEATHER_ON_KO[norm],
   });
+}
+
+/** Desolate Land, Primordial Sea, Delta Stream: over any other weather, the last one of them over the rest, without a number of turns. */
+function setStrongWeather(battle, ability, events) {
+  if (battle.strongWeather === ability) return;
+  const { sky, on } = STRONG_WEATHER[ability];
+  battle.strongWeather = ability;
+  battle.weather = sky;
+  battle.weatherTurns = 0;
+  pushEvent(events, battle, { type: 'weather', value: sky, strong: ability, text: on });
+}
+
+/** Such a weather is over the moment nobody on the field has its ability any more. `quiet`: the battle is as good as over, nothing is said. */
+function dropStrongWeather(battle, events, quiet = false) {
+  const was = battle.strongWeather;
+  if (!was || ['player', 'enemy'].some((sn) => getActive(battle, sn)?.hp > 0 && getActive(battle, sn).ability === was)) return;
+  delete battle.strongWeather;
+  battle.weather = null;
+  battle.weatherTurns = 0;
+  if (quiet || battle.outcome) return;
+  pushEvent(events, battle, { type: 'weather', value: null, text: STRONG_WEATHER[was].off });
+  if (battle.baseWeather) startBaseWeather(battle, events, true);
 }
 
 /** Weather of the place itself (`stage.weather`): on from the first turn, and back again once another weather ends. */
@@ -558,15 +591,26 @@ function loseItem(mon) {
   delete mon.itemLent;
 }
 
-// Cloud Nine suppresses effects, but the weather timer keeps running.
-function effectiveWeather(battle) {
-  if (!battle?.weather) return null;
-  for (const side of [battle.playerSide, battle.enemySide]) {
+// Cloud Nine and Air Lock suppress effects, but the weather timer keeps running.
+function skyHushed(battle) {
+  return [battle.playerSide, battle.enemySide].some((side) => {
     const mon = side?.team?.[side.activeIdx];
-    if (mon?.hp > 0 && mon.ability === 'cloud-nine') return null;
-  }
-  return battle.weather;
+    return mon?.hp > 0 && (mon.ability === 'cloud-nine' || mon.ability === 'air-lock');
+  });
 }
+
+/** The strong winds are no weather to anything that asks for one: they only guard Flying types (`strongWind`). */
+function effectiveWeather(battle) {
+  return !battle?.weather || battle.weather === 'wind' || skyHushed(battle) ? null : battle.weather;
+}
+
+const strongWind = (battle) => battle?.strongWeather === 'delta-stream' && !skyHushed(battle);
+
+/** What is said when the harsh sun or the heavy rain swallows an attack of `type`, or ''. */
+const weatherStops = (battle, move, type) => {
+  const strong = move.category !== 'status' && STRONG_WEATHER[battle?.strongWeather];
+  return strong && strong.stops === type && !skyHushed(battle) ? strong.stopKo : '';
+};
 
 /** What a berry of HP_BERRIES does for the one that eats it (its own, a stolen or a flung one). */
 function eatHpBerry(battle, sideName, slug, events) {
@@ -768,7 +812,7 @@ function forewarnPower(move) {
 /** Another look in battle (`key` null = its own again) with the types that go with it. The stage swaps the picture on this event. */
 function changeLooks(battle, sideName, key, types, shiny, events, text) {
   const mon = getActive(battle, sideName);
-  const from = mon.looksKey || mon.key;
+  const from = mon.looksKey || mon.megaKey || mon.key;
   const fromShiny = mon.looksKey ? mon.looksShiny === true : mon.shiny === true;
   if (key) {
     Object.assign(mon, { looksKey: key, looksShiny: shiny === true, types: [...types] });
@@ -781,7 +825,7 @@ function changeLooks(battle, sideName, key, types, shiny, events, text) {
     delete mon.types;
   }
   getSide(battle, sideName).volatile.typeOverride = key ? [...types] : null;
-  pushEvent(events, battle, { type: 'form', side: sideName, from, fromShiny, value: key || mon.key, shiny: key ? shiny === true : mon.shiny === true, text });
+  pushEvent(events, battle, { type: 'form', side: sideName, from, fromShiny, value: key || mon.megaKey || mon.key, shiny: key ? shiny === true : mon.shiny === true, text });
 }
 
 /**
@@ -810,10 +854,11 @@ function transformInto(db, battle, sideName, events) {
   side.volatile.focusEnergy = foeSide.volatile.focusEnergy;
   side.volatile.laserFocus = foeSide.volatile.laserFocus;
   side.volatile.choiceLock = null;
-  const key = foe.looksKey || String(foe.key);
+  const key = foe.looksKey || foe.megaKey || String(foe.key);
   changeLooks(battle, sideName, key, types, foe.looksKey ? foe.looksShiny : foe.shiny, events,
     `${withJosa(monLabel(mon, sideName), '은', '는')} ${withJosa(looksOf(db, key)?.nameKo || foe.nickname, '으로', '로')} 변신했다!`);
   mon.looksLook = foe.looksKey ? foe.looksLook : lookOf(db, foe);
+  dropStrongWeather(battle, events);
   if (mon.ability !== 'imposter') applySwitchInAbility(db, battle, sideName, events);
   return true;
 }
@@ -834,6 +879,47 @@ function syncForecast(db, battle, events) {
     const want = (mon.ability === forms.ability && forms[effectiveWeather(battle)]) || null;
     if (want === (mon.looksKey || null)) continue;
     changeLooks(battle, sn, want, looksOf(db, want || mon.key)?.types || ['normal'], mon.shiny, events, `${monLabel(mon, sn)}의 모습이 바뀌었다!`);
+  }
+}
+
+/** The line and the picture of a Mega Evolution or Primal Reversion (`done` = what `mega.mjs` did, null = nothing). */
+function showForm(db, battle, sideName, done, events) {
+  if (!done) return false;
+  const mon = getActive(battle, sideName);
+  const { key, cause, form } = done;
+  pushEvent(events, battle, { type: 'form', side: sideName, from: String(mon.key), fromShiny: mon.shiny === true, value: key, shiny: mon.shiny === true, cause,
+    text: cause === 'primal' ? `${monLabel(mon, sideName)}의 원시회귀! ${withJosa(form.nameKo, '이', '가')} 되었다!`
+      : `${withJosa(monLabel(mon, sideName), '은', '는')} ${withJosa(form.nameKo, '으로', '로')} 메가진화했다!` });
+  syncNeutralizingGas(db, battle, events);
+  dropStrongWeather(battle, events);
+  return true;
+}
+
+/** A Kyogre or Groudon that got hold of its orb while it stands there. */
+function wakePrimal(db, battle, sideName, events) {
+  if (!showForm(db, battle, sideName, primalOnEntry(db, battle, sideName), events)) return;
+  applySwitchInAbility(db, battle, sideName, events);
+  syncForecast(db, battle, events);
+}
+
+/**
+ * Mega Evolution, after both sides have decided and before the order of the moves is worked out: the faster one first (Trick Room: the
+ * slower), each with what its new ability does. `foeOnly`: the player's turn went to a switch, a ball or an item.
+ */
+function megaStep(db, battle, regionState, choice, events, { foeOnly = false } = {}) {
+  if (!megaOn(db)) return;
+  for (const sn of ['player', 'enemy']) wakePrimal(db, battle, sn, events); // the menu may have handed out an orb between two turns
+  const keyOf = (sn) => canMega(db, regionState, battle, sn).key;
+  const keys = { player: !foeOnly && battle.megaQueued ? keyOf('player') : null, enemy: choice?.moveSlug ? keyOf('enemy') : null };
+  const order = ['player', 'enemy'].filter((sn) => keys[sn]);
+  if (order.length > 1) {
+    const [mine, theirs] = order.map((sn) => calcEffectiveSpeed(battle, sn));
+    if (mine === theirs ? Math.random() < 0.5 : (mine < theirs) !== battle.trickRoomTurns > 0) order.reverse();
+  }
+  for (const sn of order) {
+    showForm(db, battle, sn, applyMega(db, battle, sn, keys[sn]), events);
+    applySwitchInAbility(db, battle, sn, events);
+    syncForecast(db, battle, events);
   }
 }
 
@@ -908,6 +994,11 @@ function applySwitchInAbility(db, battle, sideName, events) {
     case 'snow-warning':
       setWeather(battle, 'snow', weatherTurnsBy(mon, 'snow'), events, `${monLabel(mon, sideName)}의 눈퍼뜨리기`);
       break;
+    case 'desolate-land':
+    case 'primordial-sea':
+    case 'delta-stream':
+      setStrongWeather(battle, mon.ability, events);
+      break;
     case 'pressure':
       pushEvent(events, battle, {
         type: 'text',
@@ -944,7 +1035,7 @@ function syncPlayerTeamToRegion(battle, regionState) {
     target.hp = clamp(bMon.hp, 0, bMon.maxHp ?? target.maxHp);
     target.maxHp = bMon.maxHp ?? target.maxHp;
     const own = bMon.preTransform || bMon; // a transformed Ditto goes home as itself
-    target.stats = clone(own.stats ?? target.stats);
+    target.stats = clone(bMon.preMega?.stats ?? own.stats ?? target.stats); // and nobody in a Mega form
     target.status = bMon.status ?? null;
     target.sleepTurns = bMon.sleepTurns ?? 0;
     target.toxCounter = bMon.toxCounter ?? 0;
@@ -959,7 +1050,7 @@ function syncPlayerTeamToRegion(battle, regionState) {
   }
 }
 
-function pullNewStatsIntoBattleMon(regionState, battle) {
+function pullNewStatsIntoBattleMon(db, regionState, battle) {
   if (!regionState || !Array.isArray(regionState.party)) return;
   for (const bMon of battle.playerSide.team) {
     if (bMon.isEgg) continue;
@@ -973,6 +1064,7 @@ function pullNewStatsIntoBattleMon(regionState, battle) {
       bMon.stats.hp = src.stats?.hp;
     } else bMon.stats = clone(src.stats);
     if (src.evs) bMon.evs = clone(src.evs);
+    refreshForm(db, bMon);
     bMon.maxHp = src.maxHp;
     bMon.hp = src.hp;
     bMon.happiness = src.happiness;
@@ -1025,6 +1117,8 @@ function naturalGift(db, mon) {
   return type ? { type, power } : null;
 }
 
+/** Abilities that turn Normal moves into another type and make them stronger. */
+const SKINS = { pixilate: 'fairy', aerilate: 'flying', refrigerate: 'ice' };
 /** Their type is their own business: Normalize neither changes nor strengthens them. */
 const OWN_TYPE_MOVES = new Set(['struggle', 'hidden-power', 'natural-gift', 'judgment', 'weather-ball']);
 export function resolveMoveType(battle, move, db, sideName = 'player') {
@@ -1035,6 +1129,7 @@ export function resolveMoveType(battle, move, db, sideName = 'player') {
     return db?.items?.[held]?.numbers?.arceus_type || move.type;
   }
   if (!OWN_TYPE_MOVES.has(move?.slug) && getActive(battle, sideName)?.ability === 'normalize') return 'normal';
+  if (move?.type === 'normal' && !OWN_TYPE_MOVES.has(move.slug) && SKINS[getActive(battle, sideName)?.ability]) return SKINS[getActive(battle, sideName).ability];
   if (move?.slug === 'weather-ball' && battle?.weather && WEATHER_BALL_TYPE[effectiveWeather(battle)]) return WEATHER_BALL_TYPE[effectiveWeather(battle)];
   return move?.type;
 }
@@ -1050,17 +1145,18 @@ function moveEffectiveness(db, battle, defSideName, moveType, slug = null) {
   // Foresight / Scrappy: Normal and Fighting moves reach a Ghost.
   if ((side?.volatile?.foresight || getActive(battle, oppSideName(defSideName))?.ability === 'scrappy') && (moveType === 'normal' || moveType === 'fighting')) types = types.filter((t) => t !== 'ghost');
   if (side?.volatile?.miracleEye && moveType === 'psychic') types = types.filter((t) => t !== 'dark');
+  if (strongWind(battle) && types.includes('flying') && getTypeEffectiveness(moveType, ['flying'], db.rules) > 1) types = types.filter((t) => t !== 'flying');
   if (slug === 'freeze-dry' && types.includes('water')) return 2 * getTypeEffectiveness(moveType, types.filter((t) => t !== 'water'), db.rules);
   return getTypeEffectiveness(moveType, types, db.rules);
 }
 
 /** Species data of what the Pokémon looks like now (a transformed Ditto, Castform in the rain). */
 function looksOf(db, key) {
-  return db?.pokedex?.battleForms?.[key] || getSpecies(db, key);
+  return db?.pokedex?.battleForms?.[key] || db?.pokedex?.megaForms?.[key] || getSpecies(db, key);
 }
 
 function weightOf(db, mon, against = null) {
-  const kg = looksOf(db, mon?.looksKey || mon?.key)?.weightKg ?? 30;
+  const kg = looksOf(db, mon?.looksKey || mon?.megaKey || mon?.key)?.weightKg ?? 30;
   return kg * (ignoresAbility(against) ? 1 : { 'light-metal': 0.5, 'heavy-metal': 2 }[mon?.ability] || 1);
 }
 
@@ -1186,7 +1282,7 @@ function resolveMovePower(db, battle, attSideName, move) {
   if (move.slug === 'assurance' && ts.damaged?.[defSideName]) p *= 2;
   if (HITS_HARD[getSide(battle, defSideName)?.volatile.semiInvuln]?.has(move.slug)) p *= 2;
   if (move.slug === 'pursuit' && ts.leaving === defSideName) p *= 2;
-  if (move.slug === 'knock-off' && defender.heldItem && !multitype(defender)) p = Math.floor(p * 1.5);
+  if (move.slug === 'knock-off' && defender.heldItem && !multitype(defender) && !keepsItem(db, defender, defender.heldItem)) p = Math.floor(p * 1.5);
   if (move.slug === 'weather-ball' && effectiveWeather(battle)) p = 100;
   if ((move.slug === 'solar-beam' || move.slug === 'solar-blade') && effectiveWeather(battle) && effectiveWeather(battle) !== 'sun') p = Math.floor(p / 2);
   return p;
@@ -1334,6 +1430,9 @@ export function computeDamage(db, battle, attSideName, move, opts = {}) {
   if (attacker.ability === 'toxic-boost' && ['psn', 'tox'].includes(attacker.status) && isPhysical) effectivePower = Math.floor(effectivePower * 1.5);
   if (attacker.ability === 'iron-fist' && move.flags?.includes('punch')) effectivePower = Math.floor(effectivePower * 1.2);
   if (attacker.ability === 'reckless' && (move.recoil || CRASH_MOVES.has(move.slug)) && move.slug !== 'struggle') effectivePower = Math.floor(effectivePower * 1.2);
+  if (attacker.ability === 'tough-claws' && move.flags?.includes('contact')) effectivePower = Math.floor(effectivePower * 1.3);
+  if ((attacker.ability === 'mega-launcher' && move.flags?.includes('pulse')) || (attacker.ability === 'strong-jaw' && move.flags?.includes('bite'))) effectivePower = Math.floor(effectivePower * 1.5);
+  if (SKINS[attacker.ability] === moveType && !OWN_TYPE_MOVES.has(move.slug) && (getMoveData(db, move.slug)?.type ?? move.type) === 'normal') effectivePower = Math.floor(effectivePower * 1.2);
   if (attacker.ability === 'normalize' && moveType === 'normal' && !OWN_TYPE_MOVES.has(move.slug)) effectivePower = Math.floor(effectivePower * 1.2);
   if (moveType === 'fire' && battle.waterSportTurns > 0) effectivePower = Math.floor(effectivePower / 3);
   if (moveType === 'electric' && attSide.volatile.charged) effectivePower *= 2;
@@ -1381,6 +1480,7 @@ export function computeDamage(db, battle, attSideName, move, opts = {}) {
     Math.floor((Math.floor((2 * attacker.level) / 5 + 2) * effectivePower * atkStat) / Math.max(1, defStat)) / 50
   ) + 2;
 
+  if (move.bonded) dmg = Math.floor(dmg / 4); // the second strike of Parental Bond
   // Weather damage modifiers
   if (effectiveWeather(battle) === 'sun') {
     if (moveType === 'fire') dmg = Math.floor(dmg * 1.5);
@@ -1783,7 +1883,7 @@ function noOccasion(db, battle, sideName, move) {
     case 'upper-hand': return Boolean(ts.moved[foeName] || foeMove?.category === 'status' || !(movePriority(db, battle, foeName, foeSlug) > 0));
     case 'poltergeist': return !getActive(battle, foeName).heldItem;
     case 'spit-up': return !(side.volatile.stockpile > 0);
-    case 'fling': return !mon.heldItem || Boolean(multitype(mon));
+    case 'fling': return !mon.heldItem || Boolean(multitype(mon)) || keepsItem(db, mon, mon.heldItem);
     case 'natural-gift': return !naturalGift(db, mon);
     case 'snore': return mon.status !== 'slp';
     case 'last-resort': return !lastResortReady(mon, side);
@@ -2037,12 +2137,16 @@ function switchInMon(db, battle, sideName, idx, events, text, { ability = true, 
     mon.ability = null;
   }
   if (sideName === 'player') addParticipant(battle, mon.uid);
-  pushEvent(events, battle, { type: 'switch', side: sideName, value: idx, hp: mon.hp, maxHp: mon.maxHp, text });
+  pushEvent(events, battle, { type: 'switch', side: sideName, value: idx, hp: mon.hp, maxHp: mon.maxHp, ...(mon.megaKey ? { form: mon.megaKey } : {}), text });
   if (pass) pushEvent(events, battle, { type: 'text', side: sideName, text: '능력 변화가 그대로 이어졌다!' });
   syncNeutralizingGas(db, battle, events);
+  dropStrongWeather(battle, events); // of the one that left, or that the gas has reached
   resolveHealingWish(side, sideName, mon, battle, events);
   applyEntryHazards(db, battle, sideName, events);
-  if (ability) applySwitchInAbility(db, battle, sideName, events);
+  if (ability) {
+    showForm(db, battle, sideName, primalOnEntry(db, battle, sideName), events);
+    applySwitchInAbility(db, battle, sideName, events);
+  }
   syncForecast(db, battle, events);
 }
 
@@ -2278,6 +2382,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events, callOpts = 
         clearAilment(target, recipient, battle, events);
       }
       syncNeutralizingGas(db, battle, events);
+      dropStrongWeather(battle, events);
       applySwitchInAbility(db, battle, recipient, events);
       return true;
     }
@@ -2307,6 +2412,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events, callOpts = 
       defender.ability = null;
       announce(`${monLabel(defender, defSideName)}의 특성이 효과를 잃었다!`);
       syncNeutralizingGas(db, battle, events);
+      dropStrongWeather(battle, events);
       return true;
     case 'laser-focus':
       attSide.volatile.laserFocus = 2; // this turn and the next
@@ -2677,7 +2783,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events, callOpts = 
     }
     case 'heal-pulse': {
       if (vsFoe()) return true;
-      const actual = Math.min(defender.maxHp - defender.hp, Math.max(1, Math.floor(defender.maxHp / 2)));
+      const actual = Math.min(defender.maxHp - defender.hp, Math.max(1, Math.floor(defender.maxHp * (attacker.ability === 'mega-launcher' ? 0.75 : 0.5))));
       if (actual <= 0 || healBlocked(battle, defSideName)) return fail();
       defender.hp += actual;
       pushEvent(events, battle, { type: 'heal', side: defSideName, value: actual, hp: defender.hp, maxHp: defender.maxHp, text: `${D} 체력을 회복했다!` });
@@ -2713,6 +2819,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events, callOpts = 
     case 'switcheroo': {
       if (vsFoe()) return true;
       if (multitype(attacker) || multitype(defender) || (defender.ability === 'sticky-hold' && attacker.ability !== 'mold-breaker')) return fail();
+      if (keepsItem(db, attacker, attacker.heldItem) || keepsItem(db, defender, defender.heldItem)) return fail();
       if (!attacker.heldItem && !defender.heldItem) return fail();
       // A wild Pokémon keeps what the player gives away; whatever else leaves the player comes back after the battle.
       if (!isWildBattle(battle)) rememberItem(attacker, attSideName);
@@ -2721,6 +2828,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events, callOpts = 
       holdItem(attacker, ...theirs);
       holdItem(defender, ...mine);
       pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 서로의 도구를 바꿔치기했다!` });
+      for (const sn of [attSideName, defSideName]) wakePrimal(db, battle, sn, events);
       return true;
     }
     default:
@@ -2988,6 +3096,17 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
     attSide.volatile.lastMoveType = resolveMoveType(battle, move, db, attSideName);
   }
 
+  // The harsh sun and the heavy rain leave nothing of it, also when it would only be charging now.
+  const stopped = weatherStops(battle, move, resolveMoveType(battle, move, db, attSideName));
+  if (stopped) {
+    interruptMove(attSide);
+    pushEvent(events, battle, { type: 'move', side: attSideName, moveNameKo: move.nameKo, value: move.slug, text: `${monLabel(attacker, attSideName)}의 ${move.nameKo}!` });
+    if (!called) battle.lastMoveUsed = move.slug;
+    attSide.volatile.protectStreak = 0;
+    pushEvent(events, battle, { type: 'text', side: attSideName, text: stopped });
+    return;
+  }
+
   // Two-turn moves: charge now (Solar Beam skips the charge in sun).
   if (flags.includes('charge') && attSide.volatile.charging !== move.slug) {
     const sunSkip = (move.slug === 'solar-beam' || move.slug === 'solar-blade') && effectiveWeather(battle) === 'sun';
@@ -3170,7 +3289,7 @@ function runMove(db, battle, attSideName, moveSlug, moveSlot, events, callOpts) 
     if (runSpecialStatusMove(db, battle, attSideName, move, events, callOpts)) return;
     // Weather moves
     if (move.weather) {
-      if (normalizeWeather(move.weather) === battle.weather) {
+      if (battle.strongWeather || normalizeWeather(move.weather) === battle.weather) {
         pushEvent(events, battle, { type: 'text', side: attSideName, text: '하지만 실패했다!' });
         return;
       }
@@ -3426,6 +3545,10 @@ function lastRevenge(battle, attSideName, move, events) {
   }
 }
 
+/** Parental Bond: the child strikes as well, with a quarter of the power. Not after a move that hits several times or takes two turns. */
+const bondsTwice = (mon, move) => mon?.ability === 'parental-bond' && move.category !== 'status' && !move.multihit && !move.ohko
+  && !FUTURE_MOVES.has(move.slug) && !['charge', 'noparentalbond'].some((flag) => move.flags?.includes(flag));
+
 function executeDamagingMove(db, battle, attSideName, move, events) {
   const defSideName = oppSideName(attSideName);
   const attSide = getSide(battle, attSideName);
@@ -3519,6 +3642,8 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
   const gang = move.slug === 'beat-up' ? attSide.team.filter((m) => m === attacker || (canBattle(m) && !m.status)) : null;
   if (gang) hits = gang.length;
   if (hits > 1 && attacker.ability === 'skill-link') hits = Array.isArray(move.multihit) ? move.multihit[1] : hits;
+  const bond = bondsTwice(attacker, move);
+  if (bond) hits = 2;
   let totalDamage = 0;
   let hitsLanded = 0;
   let hitEffText = '';
@@ -3532,6 +3657,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
       move = { ...move, kick: h + 1 };
     }
     if (gang) move = { ...move, member: gang[h].key };
+    if (bond && h > 0) move = { ...move, bonded: true };
     const crit = !(defSide.screens.luckyChant > 0) && rollCrit(db, move, attacker, attSide, defender);
     const calc = computeDamage(db, battle, attSideName, move, {
       crit,
@@ -3695,6 +3821,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
     defSide.volatile.spikyShield = false;
     pushEvent(events, battle, { type: 'text', side: defSideName, text: `${monLabel(defender, defSideName)}의 방어를 깨뜨렸다!` });
   }
+  if (bond && hitsLanded > 1 && Array.isArray(move.secondaries)) move = { ...move, secondaries: [...move.secondaries, ...move.secondaries] };
   if (sheer) move = { ...move, secondaries: [] };
 
   lastRevenge(battle, attSideName, move, events);
@@ -3715,7 +3842,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
 
   /** Pickpocket: whoever touches it loses its item to it, before a Life Orb or a Shell Bell does its part. */
   const picks = () => typeHit && !sheer && defender.ability === 'pickpocket' && defender.hp > 0 && flags.includes('contact') && !defender.heldItem && attacker.heldItem
-    && !multitype(attacker) && attacker.ability !== 'sticky-hold' && !isDevPlayer(battle, attSideName);
+    && !multitype(attacker) && !keepsItem(db, attacker, attacker.heldItem) && attacker.ability !== 'sticky-hold' && !isDevPlayer(battle, attSideName);
   const lifted = picks() && !DRAGS_OUT.has(move.slug) && !TAKES_ITEM.has(move.slug);
   if (totalDamage > 0) {
     // Drain (Dream Eater heals half too)
@@ -3788,6 +3915,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
       applyStatStage(battle, attSideName, 'def', -1, events, false);
       applyStatStage(battle, attSideName, 'spe', 1, events, false);
     }
+    if (move.slug === 'diamond-storm' && attacker.hp > 0 && Math.random() < 0.5) applyStatStage(battle, attSideName, 'def', 2, events, false);
     if (!sheer && RAISED_TARGET[move.slug] && ts.raised?.[defSideName]) move = { ...move, secondaries: [RAISED_TARGET[move.slug]] };
     if (!sheer && move.slug === 'tri-attack') move = { ...move, secondaries: [{ chance: 20, status: TRI_ATTACK[Math.floor(Math.random() * 3)] }] };
 
@@ -3870,7 +3998,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
       }
     }
     // Thief and Covet take the item even from a target they knock out.
-    if (!hitSub && (move.slug === 'thief' || move.slug === 'covet' || (move.slug === 'knock-off' && defender.hp > 0)) && defender.heldItem && !multitype(defender) && (defender.ability !== 'sticky-hold' || attacker.ability === 'mold-breaker') && !isDevPlayer(battle, defSideName)) {
+    if (!hitSub && (move.slug === 'thief' || move.slug === 'covet' || (move.slug === 'knock-off' && defender.hp > 0)) && defender.heldItem && !multitype(defender) && !keepsItem(db, defender, defender.heldItem) && (defender.ability !== 'sticky-hold' || attacker.ability === 'mold-breaker') && !isDevPlayer(battle, defSideName)) {
       const itemKo = db?.items?.[defender.heldItem]?.nameKo || defender.heldItem;
       rememberItem(defender, defSideName);
       if (move.slug === 'knock-off') {
@@ -3880,6 +4008,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
         takeItem(battle, attSideName, defender.heldItem, defender.itemLent);
         loseItem(defender);
         pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(attacker, attSideName), '은', '는')} ${monLabel(defender, defSideName)}에게서 ${withJosa(itemKo, '을', '를')} 빼앗았다!` });
+        wakePrimal(db, battle, attSideName, events);
       }
     }
     if (!hitSub && move.slug === 'clear-smog' && defender.hp > 0) {
@@ -4105,7 +4234,7 @@ function awardEnemyFaintExp(db, battle, defeatedEnemy, regionState, events, caug
   const sharing = party.filter((m) => m?.isEgg !== true && !(caughtUid && m?.uid === caughtUid));
   const expView = sharing.length < party.length ? { ...regionState, party: sharing } : regionState;
   const expRes = grantExpToParty(db, expView, defeatedEnemy, battle.participants);
-  pullNewStatsIntoBattleMon(regionState, battle);
+  pullNewStatsIntoBattleMon(db, regionState, battle);
   battle.expGains.push(...expRes.gains);
   const bench = expRes.gains.filter((g) => g.bench && g.expGained > 0);
   // A single one waiting is told by name, like the fighters.
@@ -4198,6 +4327,12 @@ export function askSwitchLine(battle) {
   return `${withJosa(trainerLabel(battle.enemyTrainer), '은', '는')} ${withJosa(next.nickname, '을', '를')} 내보내려 하고 있다. 포켓몬을 교체하시겠습니까?`;
 }
 
+/** `mon` fell: it is its ordinary self again, and the weather that hung on it is over. */
+function leaveForm(battle, mon, events) {
+  revertMon(mon);
+  dropStrongWeather(battle, events, [battle.playerSide, battle.enemySide].some((side) => !side.team.some(canBattle)));
+}
+
 function checkFaintsAndOutcome(db, battle, regionState, events) {
   if (battle.outcome) return true;
 
@@ -4218,6 +4353,7 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
       maxHp: eActive.maxHp,
       text: `${withJosa(monLabel(eActive, 'enemy'), '은', '는')} 쓰러졌다!`,
     });
+    leaveForm(battle, eActive, events);
     awardEnemyFaintExp(db, battle, eActive, regionState, events);
 
     const nextE = findNextHealthyIndex(battle.enemySide.team, battle.enemySide.activeIdx);
@@ -4269,6 +4405,7 @@ function checkFaintsAndOutcome(db, battle, regionState, events) {
       maxHp: pActive.maxHp,
       text: `${withJosa(monLabel(pActive, 'player'), '은', '는')} 쓰러졌다!`,
     });
+    leaveForm(battle, pActive, events);
     const nextP = findNextHealthyIndex(battle.playerSide.team, battle.playerSide.activeIdx);
     if (nextP !== -1) {
       battle.forcedSwitch = true;
@@ -4363,7 +4500,7 @@ function runEndOfTurn(db, battle, events) {
 
   // 1. The weather: on the turn it ends it does nothing any more. (Gen 9: snow hurts nobody.) The place's own (Route 228's sandstorm) never runs out.
   let blowing = Boolean(battle.weather);
-  if (battle.weather && battle.weather !== battle.baseWeather) {
+  if (battle.weather && !battle.strongWeather && battle.weather !== battle.baseWeather) {
     battle.weatherTurns = Math.max(0, (battle.weatherTurns || 1) - 1);
     if (battle.weatherTurns === 0) {
       const gone = WEATHER_OFF_KO[battle.weather] || '';
@@ -4625,7 +4762,7 @@ export function enemyAiTier(battle) {
     const maxLv = Math.max(0, ...(battle.enemySide?.team || []).map((m) => m?.level || 0));
     return maxLv >= 40 ? 3 : 2;
   }
-  if (isVillainRole(role)) return /boss|cyrus/.test(String(t.id || '')) ? 3 : 2;
+  if (isVillainRole(role)) return t.boss === true || /boss|cyrus/.test(String(t.id || '')) ? 3 : 2;
   if (battle.kind === 'boss') return 2;
   return 1;
 }
@@ -4647,6 +4784,7 @@ export function estimateMoveDamage(db, battle, sideName, move) {
   const type = resolveMoveType(battle, move, db, sideName);
   if (type !== move.type) move = { ...move, type };
   if (!target || (getActive(battle, sideName)?.ability !== 'mold-breaker' && abilityBlocksMove(target, move, isGrounded(db, battle, oppSideName(sideName))))) return { damage: 0, eff: 0 };
+  if (weatherStops(battle, move, move.type)) return { damage: 0, eff: 0 };
   if (wonderGuarded(db, battle, sideName, move)) return { damage: 0, eff: 0 };
   if (terrainGuards(db, battle, sideName, move) || (move.slug === 'poltergeist' && !target.heldItem)) return { damage: 0, eff: 0 };
   // Upper Hand is a guess: worth something only against a Pokémon that has an attack to go first with.
@@ -4660,7 +4798,8 @@ export function estimateMoveDamage(db, battle, sideName, move) {
     const mh = move.multihit;
     if (Array.isArray(mh)) dmg *= mh[0] === 2 && mh[1] === 5 ? 3 : (mh[0] + mh[1]) / 2;
     else if (typeof mh === 'number') dmg *= mh;
-  }
+    else if (bondsTwice(getActive(battle, sideName), move)) dmg *= 1.25;
+  } else if (bondsTwice(getActive(battle, sideName), move)) dmg *= 2;
   return { damage: Math.floor(dmg * guess), eff: calc.fixed ? 1 : calc.eff };
 }
 
@@ -4761,7 +4900,7 @@ function statusMoveUseless(db, battle, m) {
   if (m.volatileStatus === 'confusion' && m.boosts) return pv.confusion > 0 || pS.screens.safeguard > 0;
   if (m.volatileStatus === 'aquaring') return eS.volatile.aquaRing;
   if (m.volatileStatus === 'ingrain') return eS.volatile.ingrain;
-  if (m.weather) return normalizeWeather(m.weather) === battle.weather;
+  if (m.weather) return Boolean(battle.strongWeather) || normalizeWeather(m.weather) === battle.weather;
   if (SCREEN_MOVES.has(m.slug)) {
     const key = { reflect: 'reflect', 'light-screen': 'lightScreen', 'aurora-veil': 'auroraVeil', mist: 'mist', tailwind: 'tailwind' }[m.slug];
     return eS.screens[key] > 0 || (m.slug === 'aurora-veil' && !isSnowy(effectiveWeather(battle)));
@@ -4918,7 +5057,7 @@ function pickEnemySwitchTarget(db, battle, any = false, mustHurt = false) {
   let bestScore = -Infinity;
   side.team.forEach((m, i) => {
     if (i === side.activeIdx || !canBattle(m) || (mustHurt && !m.moves.some((s) => hurts(db, battle, i, s)))) return;
-    const types = getSpecies(db, m.key)?.types || [];
+    const types = ownTypes(db, m);
     const threat = bestMoveEffAgainst(db, player, types);
     if (!any && threat >= 2) return;
     const offense = bestMoveEffAgainst(db, m, playerTypes);
@@ -4942,6 +5081,16 @@ const ENEMY_HEAL_AMOUNTS = Object.freeze({
  * or a switch-out for Gym Leaders and stronger when the matchup is clearly bad.
  */
 function chooseEnemyAction(db, battle) {
+  const { ok, key } = canMega(db, null, battle, 'enemy');
+  if (!ok) return pickEnemyAction(db, battle);
+  // It weighs its moves as what it is about to become.
+  const view = viewMega(db, battle, 'enemy', key);
+  const choice = pickEnemyAction(db, view);
+  battle.enemySide.volatile.statusStreak = view.enemySide.volatile.statusStreak;
+  return choice;
+}
+
+function pickEnemyAction(db, battle) {
   const enemy = getActive(battle, 'enemy');
   const player = getActive(battle, 'player');
   const tier = enemyAiTier(battle);
@@ -4978,7 +5127,7 @@ function chooseEnemyAction(db, battle) {
       }
       const threat = bestMoveEffAgainst(db, player, myTypes);
       const offense = bestMoveEffAgainst(db, enemy, monTypes(db, battle, 'player'));
-      if (threat >= 2 && offense <= 1 && Math.random() < (tier >= 4 ? 0.6 : 0.45)) {
+      if (threat >= 2 && offense <= 1 && !(enemy.megaKey && battle.megaUsed?.enemy) && Math.random() < (tier >= 4 ? 0.6 : 0.45)) {
         const idx = pickEnemySwitchTarget(db, battle, false);
         if (idx !== -1) return { switchTo: idx, moveIdx: -1, moveSlug: null, slot: null };
       }
@@ -5203,6 +5352,8 @@ function tryCatchBall(db, battle, itemSlug, regionState, events) {
   if (caught) {
     const caughtMon = clone(target);
     restoreTemporaryChanges(caughtMon);
+    revertMon(caughtMon);
+    delete caughtMon.primal;
     if (caughtMon.itemLent) loseItem(caughtMon); // back to its owner
     delete caughtMon.consumedLent;
     delete caughtMon.magicRoom;
@@ -5252,7 +5403,7 @@ export function battleItemKind(item) {
   if (item.statBoost || item.critBoost) return 'boost';
   if (item.mist) return 'side';
   if (item.revivePct) return 'revive';
-  if (item.healHp || item.healPct || item.cures) return 'heal';
+  if (item.healHp || item.healPct || item.cures || curesLove(item)) return 'heal';
   if (item.ppRestore) return 'pp';
   return null;
 }
@@ -5268,6 +5419,8 @@ export function isBattleItem(battle, item) {
 /** Items used on one party member of the player's choice. */
 export const isTargetedBattleItem = (item) => ['revive', 'heal', 'pp'].includes(battleItemKind(item));
 
+/** The red flute: nothing but a charmed heart. */
+const curesLove = (item) => item?.numbers?.cure_status?.includes('attract') === true;
 const curesStatus = (item, status) => Boolean(status && item.cures && (item.cures.includes('all') || item.cures.includes(status)));
 
 /** Why nothing else can be chosen while the active one is in the middle of a move. */
@@ -5302,7 +5455,8 @@ export function battleItemBlock(db, battle, itemSlug, partyIdx = null) {
   if (kind === 'heal') {
     const hurt = Boolean((item.healHp || item.healPct) && mon.hp < mon.maxHp);
     const dizzy = idx === active && Boolean(item.cures?.includes('all') || item.cures?.includes('confusion')) && battle.playerSide.volatile?.confusion > 0;
-    if (hurt || dizzy || curesStatus(item, mon.status)) return '';
+    const charmed = idx === active && curesLove(item) && Boolean(battle.playerSide.volatile?.attract);
+    if (hurt || dizzy || charmed || curesStatus(item, mon.status)) return '';
     return item.healHp || item.healPct ? `${name}의 체력은 이미 가득해요.` : `${name}에게 써도 효과가 없어요.`;
   }
   return mon.moves.some((m) => m.pp < m.maxPp) ? '' : `${name}의 PP는 이미 가득해요.`;
@@ -5340,8 +5494,8 @@ export function battleItemPlan(db, battle, itemSlug) {
   return { ask: true };
 }
 
-/** Played, not used up: the glass flute that clears a confused head. */
-const LASTING_ITEMS = new Set(['yellow-flute']);
+/** Played, not used up: the glass flutes that clear a confused head, wake a sleeper or cool a charmed heart. */
+const LASTING_ITEMS = new Set(['yellow-flute', 'blue-flute', 'red-flute']);
 
 function useBattleItem(db, battle, action, regionState, events) {
   const { itemSlug } = action;
@@ -5440,6 +5594,10 @@ function useBattleItem(db, battle, action, regionState, events) {
       battle.playerSide.volatile.confusion = 0;
       pushEvent(events, battle, { type: 'text', side: 'player', text: `${mon.nickname}의 혼란이 풀렸다!` });
     }
+    if (!where.bench && curesLove(item) && battle.playerSide.volatile.attract) {
+      battle.playerSide.volatile.attract = false;
+      pushEvent(events, battle, { type: 'text', side: 'player', text: `${withJosa(mon.nickname, '은', '는')} 헤롱헤롱 상태에서 깨어났다!` });
+    }
     return { invalid: false };
   }
 
@@ -5477,13 +5635,18 @@ function finalizeResult(db, battle, events, outcome, turnCost, regionState) {
       expGains: battle.expGains || [],
     };
   }
+  // The switch stays on for whoever came in only if it can do something with it.
+  if (battle.megaQueued && (outcome || (getActive(battle, 'player')?.hp > 0 && !canMega(db, regionState, battle, 'player').ok))) battle.megaQueued = false;
   if (regionState) {
     if (battle.devMode === true) {
       normalizeDevPlayerSide(battle);
       refillDevBag(db, regionState);
     }
+    if (outcome) revertForms(battle);
     syncPlayerTeamToRegion(battle, regionState);
     if (outcome) {
+      const said = ownOf(db).onBattleEnd?.(db, regionState, battle, outcome);
+      if (said) pushEvent(events, battle, { type: 'text', side: 'player', text: said });
       keepTaken(battle, regionState);
       for (const slug of battle.loot || []) regionState.bag[slug] = (regionState.bag[slug] || 0) + 1;
       delete battle.loot;
@@ -5633,6 +5796,9 @@ export function createBattle(db, opts = {}) {
         if (custom.length > 0) m.moves = custom;
       } else armTrainerMon(db, m);
       if (p.look) m.look = p.look;
+      if (p.ability && db.abilities?.[p.ability]) m.ability = p.ability;
+      if (megaOn(db) && p.mega === true) m.megaPlan = true;
+      if (megaOn(db) && p.primal === true) m.primal = true;
       if (regionState) seeMon(db, regionState, m);
       return m;
     });
@@ -5708,6 +5874,7 @@ export function createBattle(db, opts = {}) {
   const eSpe = calcEffectiveSpeed(battle, 'enemy');
   const order = pSpe >= eSpe ? ['player', 'enemy'] : ['enemy', 'player'];
   for (const s of order) {
+    showForm(db, battle, s, primalOnEntry(db, battle, s), introEvents);
     applySwitchInAbility(db, battle, s, introEvents);
   }
   syncForecast(db, battle, introEvents);
@@ -5782,7 +5949,10 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
     battle.enemySide.volatile.enteredTurn = battle.turn - 1;
     if (nextMon) battle.playerSide.volatile.enteredTurn = battle.turn - 1;
     // Our newcomer's ability meets the new opponent, not the one that fell.
-    if (nextMon) applySwitchInAbility(db, battle, 'player', events);
+    if (nextMon) {
+      showForm(db, battle, 'player', primalOnEntry(db, battle, 'player'), events);
+      applySwitchInAbility(db, battle, 'player', events);
+    }
     checkFaintsAndOutcome(db, battle, regionState, events);
     return finalizeResult(db, battle, events, battle.outcome, 0, regionState);
   }
@@ -5870,6 +6040,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
     ts.moved.player = true;
     if (getActive(battle, 'enemy').moves.some((m) => m.slug === 'pursuit' && m.pp > 0) && chooseEnemyAction(db, battle).moveSlug === 'pursuit') {
       ts.ask = false;
+      megaStep(db, battle, regionState, { moveSlug: 'pursuit' }, events, { foeOnly: true });
       chase(db, battle, 'player', events);
       if (checkFaintsAndOutcome(db, battle, regionState, events) || battle.forcedSwitch) {
         endTurn(db, battle, regionState, events);
@@ -5884,7 +6055,11 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       return finalizeResult(db, battle, events, battle.outcome, turnPrice(db), regionState);
     }
 
-    if (!ts.chased) runEnemyAction(db, battle, chooseEnemyAction(db, battle), events);
+    if (!ts.chased) {
+      const enemyChoice = chooseEnemyAction(db, battle);
+      megaStep(db, battle, regionState, enemyChoice, events, { foeOnly: true });
+      runEnemyAction(db, battle, enemyChoice, events);
+    }
     checkFaintsAndOutcome(db, battle, regionState, events);
     endTurn(db, battle, regionState, events);
     if (!battle.outcome) battle.turn += 1;
@@ -5901,6 +6076,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
     }
     if (!ballRes.caught) {
       const enemyChoice = chooseEnemyAction(db, battle);
+      megaStep(db, battle, regionState, enemyChoice, events, { foeOnly: true });
       runEnemyAction(db, battle, enemyChoice, events);
       checkFaintsAndOutcome(db, battle, regionState, events);
       endTurn(db, battle, regionState, events);
@@ -5919,6 +6095,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
     if (!itemRes.fled) {
       turnState(battle).moved.player = true;
       const enemyChoice = chooseEnemyAction(db, battle);
+      megaStep(db, battle, regionState, enemyChoice, events, { foeOnly: true });
       runEnemyAction(db, battle, enemyChoice, events);
       checkFaintsAndOutcome(db, battle, regionState, events);
       endTurn(db, battle, regionState, events);
@@ -5936,6 +6113,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
       battle.turn += 1;
       return finalizeResult(db, battle, events, null, 0, regionState);
     }
+    if (megaOn(db) && typeof action.mega === 'boolean') battle.megaQueued = action.mega;
     let pSlug = 'struggle';
     let pSlot = null;
     const pForced = forcedMoveOf(battle, 'player', db);
@@ -5968,6 +6146,9 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
 
     const enemyChoice = chooseEnemyAction(db, battle);
     const eForced = forcedMoveOf(battle, 'enemy');
+    // The foe's potion or its next Pokémon comes before any Mega Evolution, so its turn is taken below and ours waits until then.
+    const foeFirst = Boolean(enemyChoice.healItem || enemyChoice.switchTo != null);
+    if (!foeFirst || pSlug === 'pursuit') megaStep(db, battle, regionState, enemyChoice, events);
     const ts = turnState(battle);
     ts.choice.player = pSlug;
     ts.choice.enemy = enemyChoice.moveSlug || null;
@@ -6025,6 +6206,7 @@ export function stepBattle(db, battle, action, regionState, opts = {}) {
     const secondActive = getActive(battle, second);
     runSide(first);
     const endedAfterFirst = checkFaintsAndOutcome(db, battle, regionState, events);
+    if (foeFirst && first === 'enemy' && !endedAfterFirst) megaStep(db, battle, regionState, null, events);
     // The rest of the turn waits until the player has picked who comes in.
     const waitForPivot = (foe) => {
       const { pivot } = battle;

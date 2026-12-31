@@ -6,6 +6,7 @@
 import { configOf, regionOf } from './region.mjs';
 import { hourNow, isNight } from './clock.mjs';
 import { lookTarget } from './looks.mjs';
+import { withJosa } from './josa.mjs';
 
 const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
 const IV_MAX = 31;
@@ -641,6 +642,7 @@ export function getUsableEvoTargets(db, mon, itemSlug, context) {
   const targets = [];
   for (const evo of species.evolutions) {
     if (evo.trigger !== 'use-item' || evo.item !== itemSlug || !matchesTime(evo, hour)) continue;
+    if (evo.heldItem && evo.heldItem !== mon.heldItem) continue; // Clamperl: what it holds decides which one it becomes
     if (evo.gender != null) {
       const req = normalizeGenderReq(evo.gender);
       if (req && mon.gender !== req) continue;
@@ -653,14 +655,24 @@ export function getUsableEvoTargets(db, mon, itemSlug, context) {
       trigger: evo.trigger,
       item: evo.item,
       gender: evo.gender ?? null,
+      ...(evo.heldItem ? { heldItem: evo.heldItem } : {}),
     });
   }
   return targets;
 }
 
+/** Why `itemSlug` does nothing yet for a Pokémon that has to hold something as well ('' = that is not it). */
+function heldNeedKo(db, mon, itemSlug) {
+  const held = (getSpecies(db, mon?.key)?.evolutions || []).filter((e) => e.trigger === 'use-item' && e.item === itemSlug && e.heldItem).map((e) => db?.items?.[e.heldItem]?.nameKo).filter(Boolean);
+  const list = held.map((name, i) => (i < held.length - 1 ? withJosa(name, '이나', '나') : withJosa(name, '을', '를'))).join(' ');
+  return list && !mon.isEgg ? `${list} 지니고 있어야 진화할 수 있어요.` : '';
+}
+
 export function applyEvoItem(db, mon, itemSlug, targetKey, context) {
   const targets = getUsableEvoTargets(db, mon, itemSlug, context);
   if (targets.length === 0) {
+    const need = heldNeedKo(db, mon, itemSlug);
+    if (need) return { ok: false, reason: need };
     return { ok: false, reason: '이 포켓몬에게는 사용할 수 없는 도구예요.' };
   }
   const chosen =
@@ -669,6 +681,7 @@ export function applyEvoItem(db, mon, itemSlug, targetKey, context) {
     return { ok: false, reason: '선택한 진화 대상을 찾을 수 없어요.' };
   }
   const res = evolveMon(db, mon, chosen.toKey, { usedItem: itemSlug });
+  if (res.ok && chosen.heldItem) mon.heldItem = null; // used up with the other one
   return { ...res, usedItem: itemSlug };
 }
 

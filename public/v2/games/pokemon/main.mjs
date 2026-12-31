@@ -1421,21 +1421,25 @@ async function startGame(host, api, server) {
     processPostBattleQueue(onDone);
   }
 
-  /** A harbour with several ships (`world.ferries`) has one button for all of them: it asks where to (ui/ferry.mjs). */
+  /** A harbour with several ways over the water (`world.ferries`) has one button for each ship: it asks where to (ui/ferry.mjs). */
   function shipsTogether(gates, onTravelGate) {
-    const { nameKo, ways, rest } = ferryWays(world().ferries, gates);
-    if (!ways.length) return { gates };
-    const open = ways.filter((way) => way.unlocked);
-    const lead = open.find((way) => way.gate.isStoryNext) || open[0] || ways[0];
-    const ship = { ...lead.gate, to: 'ferries', labelKo: nameKo, subKo: lead.gate.isStoryNext ? '' : '배편 고르기', cleared: false, visited: false, direction: 'forward' };
+    const { nameKo, ways, rest, ships = [{ nameKo, ways }] } = ferryWays(world().ferries, gates);
+    const boats = ships.filter((boat) => boat.ways.length).map((boat, i) => {
+      const open = boat.ways.filter((way) => way.unlocked);
+      const lead = open.find((way) => way.gate.isStoryNext) || open[0] || boat.ways[0];
+      const gate = { ...lead.gate, to: i ? `ferries-${i}` : 'ferries', labelKo: boat.nameKo, subKo: lead.gate.isStoryNext ? '' : '배편 고르기', cleared: false, visited: false, direction: 'forward' };
+      return { ...boat, gate };
+    });
+    if (!boats.length) return { gates: rest };
     let menu = null;
     return {
-      gates: [...rest, ship],
+      gates: [...rest, ...boats.map((boat) => boat.gate)],
       onTravelGate: (id) => {
-        if (id !== ship.to) { onTravelGate(id); return; }
+        const boat = boats.find((x) => x.gate.to === id);
+        if (!boat) { onTravelGate(id); return; }
         if (busy || advancing || menu) return;
-        const anchor = stageUI.controlsSlot.querySelector(`[data-pk-gate="${ship.to}"]`);
-        menu = openFerryMenu({ host: stageUI.controlsSlot.closest('.pk-root'), anchor, nameKo, ways, onPick: (gate) => onTravelGate(gate.to), onClose: () => { menu = null; } });
+        const anchor = stageUI.controlsSlot.querySelector(`[data-pk-gate="${id}"]`);
+        menu = openFerryMenu({ host: stageUI.controlsSlot.closest('.pk-root'), anchor, nameKo: boat.nameKo, ways: boat.ways, onPick: (gate) => onTravelGate(gate.to), onClose: () => { menu = null; } });
       },
     };
   }
@@ -1462,6 +1466,12 @@ async function startGame(host, api, server) {
       lastBall: rs.lastBall,
       battleItem,
       onSay: (text) => sayInBattle(text || battlePromptText(rs.activeBattle)),
+      onToggleMega: () => {
+        if (busy || !rs.activeBattle || rs.activeBattle.outcome) return;
+        rs.activeBattle.megaQueued = rs.activeBattle.megaQueued !== true;
+        saveBehind();
+        repaintControls();
+      },
       party: viewBattle?.playerParty || rs.party,
       activeIndex: viewBattle?.playerIndex ?? 0,
       forcedSwitch: Boolean(rs.activeBattle?.forcedSwitch),
@@ -3216,7 +3226,7 @@ async function startGame(host, api, server) {
     // Map battle_controls.mjs action shape -> battle.mjs stepBattle action shape
     let engineAction;
     if (uiAction.type === 'move') {
-      engineAction = { type: 'move', moveIdx: uiAction.index ?? uiAction.moveIdx ?? 0 };
+      engineAction = { type: 'move', moveIdx: uiAction.index ?? uiAction.moveIdx ?? 0, ...(battle.megaQueued ? { mega: true } : {}) };
     } else if (uiAction.type === 'switch') {
       engineAction = { type: 'switch', partyIdx: uiAction.index ?? uiAction.partyIdx ?? 0 };
     } else if (uiAction.type === 'item') {

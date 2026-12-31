@@ -36,13 +36,15 @@ test('배틀 가방 목록: 있으면 반드시 쓸 수 있고, 쓸 수 있는�
   for (const [slug, def] of Object.entries(db.items)) {
     for (const kind of ['wild', 'trainer']) {
       // Somebody hurt, ailing, out of PP and fainted: every item that works in a battle finds a taker.
-      const works = [null, 'psn', 'tox', 'brn', 'par', 'slp', 'frz', 'confused'].some((state) => [0, 1].some((partyIdx) => {
-        const status = state === 'confused' ? null : state;
+      // L-121: a charmed one too, since the red flute cools a charmed heart (Hoenn, Wave 2).
+      const works = [null, 'psn', 'tox', 'brn', 'par', 'slp', 'frz', 'confused', 'charmed'].some((state) => [0, 1].some((partyIdx) => {
+        const status = ['confused', 'charmed'].includes(state) ? null : state;
         const hurt = mon('392', 40, { status, hp: 20 });
         hurt.moves[0].pp = 0;
         const rs = region([hurt, mon('398', 40, { hp: 0 })], { bag: { [slug]: 1 } });
         const battle = (kind === 'wild' ? wild : trainer)(rs);
         if (state === 'confused') battle.playerSide.volatile.confusion = 3;
+        if (state === 'charmed') battle.playerSide.volatile.attract = true;
         const res = engine.stepBattle(db, battle, { type: def.pocket === 'balls' ? 'ball' : 'item', itemSlug: slug, partyIdx }, rs);
         return !res.events[0]?.invalid;
       }));

@@ -242,7 +242,8 @@ test('지방 목록: 호연은 값이 채워졌지만 준비 중이고, 개발�
   expect(r).toMatchObject({ playable: false, status: '준비중', storyRev: 1, storyExpRate: 0.6, startStageId: 'hn01_littleroot_intro', startFlyId: 'LITTLEROOT_TOWN', starterIds: ['252', '255', '258'], rivalStarter: { 252: '255', 255: '258', 258: '252' },
     totalBadges: 8, dexId: 'hoenn', dexNameKo: '호연도감', playerNames: { m: '휘웅', f: '봄이' }, rivalNamesKo: { m: '봄이', f: '휘웅' }, professor: { nameKo: '털보박사' }, roamAfterStageId: null });
   expect(r.leagueStageIds).toHaveLength(5);
-  expect([r.files, r.mechanics, r.features]).toEqual([[], [], ['trainers', 'wild', 'people', 'finds', 'rematch', 'berries']]); // what the four basic files are enough for
+  // L-121: `mechanics` was [] in Wave 1; Wave 2 (H-1) turns Mega Evolution on.
+  expect([r.files, r.mechanics, r.features]).toEqual([[], ['mega'], ['trainers', 'wild', 'people', 'finds', 'rematch', 'berries']]); // what the four basic files are enough for
   expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([false, true]);
   expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh', 'kanto', 'johto']);
 });

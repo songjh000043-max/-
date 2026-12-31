@@ -211,8 +211,10 @@ export function playFerry(stageEl, outbound, label) {
  * The ships of a region with several harbours (`world.ferries` = `{ nameKo, ports: [{ at, labelKo }] }`), taken out of the ways of a place:
  * `{ nameKo, ways: [{ to, labelKo, unlocked, lockReasonKo, gate }], rest }`, `ways` in the order of the harbours and `rest` = every other way.
  * Without such a list, or with a single ship to take, `ways` is empty and each ship stays a way of its own in `rest`.
+ * A region with several ships (`ferries.lines`) gets all of them as `ships`, one a name: `{ nameKo, ways, rest, ships: [{ nameKo, ways }] }`.
  */
 export function ferryWays(ferries, gates) {
+  if (ferries?.lines) return shipsOf(ferries.lines, gates);
   const ports = ferries?.ports || [];
   const sails = (g) => g.kind === 'ferry' && ports.some((p) => p.at === g.to);
   if (gates.filter(sails).length < 2) return { nameKo: '', ways: [], rest: [...gates] };
@@ -221,6 +223,24 @@ export function ferryWays(ferries, gates) {
     return gate ? [{ to: at, labelKo, unlocked: gate.unlocked, lockReasonKo: gate.lockReasonKo, gate }] : [];
   });
   return { nameKo: ferries.nameKo, ways, rest: gates.filter((g) => !sails(g)) };
+}
+
+/** Lines of the same name are one ship. What flies (`ride: 'sky'`) is no ship, and a ship with a single harbour to go to keeps its own button. */
+function shipsOf(lines, gates) {
+  const ships = [];
+  const sky = lines.filter((l) => l.ride === 'sky').flatMap((l) => l.ports.map((p) => p.at));
+  let rest = gates.filter((g) => !(g.kind === 'sky' && sky.includes(g.to))); // the flight up has a screen of its own
+  for (const nameKo of new Set(lines.filter((l) => l.ride !== 'sky').map((l) => l.nameKo))) {
+    const ports = new Map(lines.filter((l) => l.ride !== 'sky' && l.nameKo === nameKo).flatMap((l) => [...l.ports.map((p) => [p.at, p.labelKo]), ...(l.cabin ? [[l.cabin.at, '선실']] : [])]));
+    const own = [...ports].flatMap(([to, labelKo]) => {
+      const gate = rest.find((g) => g.kind === 'ferry' && g.to === to);
+      return gate ? [{ to, labelKo, unlocked: gate.unlocked, lockReasonKo: gate.lockReasonKo, gate }] : [];
+    });
+    if (own.length < 2) continue;
+    ships.push({ nameKo, ways: own });
+    rest = rest.filter((g) => !own.some((way) => way.gate === g));
+  }
+  return { nameKo: ships[0]?.nameKo || '', ways: ships[0]?.ways || [], rest, ships };
 }
 
 /** Where to? The harbours of `ferryWays` beside the pressed button `anchor`; one without its pass says so and cannot be picked. */

@@ -1,4 +1,5 @@
 import { el, getItemIcon } from './assets.mjs';
+import { canMega, viewMega } from '../engine/mega.mjs';
 import { estimateMoveDamage, isBattleItem, pickBlockReason, resolveMoveType, usableMoves } from '../engine/battle.mjs';
 import { costTag } from '../engine/points.mjs';
 import { professorKo, regionOf } from '../engine/region.mjs';
@@ -781,16 +782,62 @@ function renderBattleRoot(ctx, isWild) {
   return devRow ? el('div', { class: 'pk-dev-stack' }, [pad, devRow]) : pad;
 }
 
+const MEGA_STYLE_ID = 'pk-mega-btn-style';
+const G = '.game-host[data-game="pokemon"]';
+const HEAD = `${G} .pk-subctrl > .pk-pt-head`;
+const POCKET_HEAD = `${G} .is-pocket .pk-subctrl.has-moves > .pk-pt-head`;
+/** On a phone the switch shares the column of `뒤로`: 58 + 4 + 54 = the 116 px the column has always had. */
+const MEGA_CSS = `
+${HEAD} > .pk-pt-switch.pk-mega-btn { justify-content: center; gap: 6px; padding: 0 10px; border: 2px solid #292929; background: #f8f8f8; color: #283038; font-size: 14px; text-shadow: none; }
+${HEAD} > .pk-pt-switch.pk-mega-btn > i { width: 10px; height: 10px; border: 0; border-radius: 50%; background: #98a4ac; box-shadow: none; }
+${HEAD} > .pk-pt-switch.pk-mega-btn > i::after { content: none; }
+${HEAD} > .pk-pt-switch.pk-mega-btn.is-on { border-color: #d8a010; box-shadow: inset 0 0 0 1px #f8d030; }
+${HEAD} > .pk-pt-switch.pk-mega-btn.is-on > i { background: #d8a010; box-shadow: none; }
+${HEAD} > .pk-pt-switch.pk-mega-btn[aria-disabled="true"] { color: #6c7880; cursor: default; }
+${HEAD} > .pk-pt-switch.pk-mega-btn.is-used { font-size: 12px; }
+${HEAD} > .pk-pt-switch.pk-mega-btn .is-short { display: none; }
+${POCKET_HEAD} > :not(.pk-pt-back, .pk-mega-btn) { display: none; }
+${POCKET_HEAD}:has(> .pk-mega-btn) { flex-direction: column; gap: 4px; }
+${POCKET_HEAD}:has(> .pk-mega-btn) > :is(.pk-pt-back, .pk-mega-btn)::after { inset: 0; }
+${POCKET_HEAD} > .pk-pt-switch.pk-mega-btn { display: inline-flex; flex: 0 0 58px; flex-direction: column; gap: 5px; width: 42px; min-width: 0; min-height: 0; margin: 0; padding: 0; font-size: 13px; }
+${POCKET_HEAD} > .pk-pt-switch.pk-mega-btn.is-used { font-size: 12px; }
+${POCKET_HEAD} > .pk-pt-switch.pk-mega-btn .is-long { display: none; }
+${POCKET_HEAD} > .pk-pt-switch.pk-mega-btn .is-short { display: inline; }
+`;
+
+/** The Mega Evolution switch beside `뒤로`: always in the same place once the Mega Bracelet is there, with a word on why it does nothing. */
+function megaSwitch(ctx, can) {
+  if (can.hidden || !ctx.onToggleMega) return null;
+  if (!document.getElementById(MEGA_STYLE_ID)) document.head.append(el('style', { id: MEGA_STYLE_ID }, [MEGA_CSS]));
+  const on = can.ok && ctx.battle.megaQueued === true;
+  const label = can.used ? [el('span', {}, ['썼어요'])] : [el('span', { class: 'is-long' }, ['메가진화']), el('span', { class: 'is-short' }, ['메가'])];
+  return el('button', {
+    type: 'button',
+    role: 'switch',
+    class: `pk-pt-switch pk-mega-btn${on ? ' is-on' : ''}${can.used ? ' is-used' : ''}`,
+    'aria-checked': String(on),
+    'aria-disabled': can.ok ? null : 'true',
+    'aria-label': can.ok ? '메가진화' : `메가진화 · ${can.why}`,
+    title: can.why,
+    disabled: Boolean(ctx.busy),
+    dataset: { pkMega: can.used ? 'used' : !can.ok ? 'off' : on ? 'on' : 'ready' },
+    onClick: () => (can.ok ? ctx.onToggleMega() : ctx.onSay?.(can.why)),
+  }, [...label, can.used ? null : el('i', { 'aria-hidden': 'true' })]);
+}
+
 function renderBattleMoves(ctx) {
   const pMon = resolvePlayerMon(ctx);
   const enemyTypes = resolveEnemyTypes(ctx);
   const rawMoves = Array.isArray(pMon?.moves) ? pMon.moves : [];
   const moves = rawMoves.map((m) => lookupMove(ctx.db, m)).filter(Boolean);
   const live = ctx.battle?.playerSide && ctx.battle?.enemySide;
+  const mega = live ? canMega(ctx.db, ctx, ctx.battle, 'player') : { hidden: true };
+  // What the moves would do once it has mega evolved, while the switch is on.
+  const asMega = mega.ok && ctx.battle.megaQueued ? viewMega(ctx.db, ctx.battle, 'player', mega.key) : ctx.battle;
   const reasons = moves.map(m => live && !ctx.devMode ? pickBlockReason(ctx.db, ctx.battle, 'player', m.slug) : null);
   const allEmpty = moves.length > 0 && (live && !ctx.devMode ? !usableMoves(ctx.db, ctx.battle, 'player').length : moves.every((m) => Number(m.pp) <= 0));
   const disabled = Boolean(ctx.busy || ctx.lowPointsMsg);
-  const header = ptHead('싸우기', { note: ctx.devMode ? 'DEV · 0 P · 원킬' : isVeiled(ctx) ? '0 P' : '1 P 사용', onBack: () => ctx.onSetSubView?.('root') });
+  const header = ptHead('싸우기', { note: ctx.devMode ? 'DEV · 0 P · 원킬' : isVeiled(ctx) ? '0 P' : '1 P 사용', extra: megaSwitch(ctx, mega), onBack: () => ctx.onSetSubView?.('root') });
 
   if (!moves.length || allEmpty) {
     return el('div', { class: 'pk-subctrl pk-pt' }, [
@@ -809,9 +856,9 @@ function renderBattleMoves(ctx) {
     moves.slice(0, 4).map((m, idx) => {
       const pp = Math.max(0, Number(m.pp ?? 0));
       const maxPp = Math.max(1, Number(m.maxPp ?? m.pp ?? 1));
-      const typeKey = (live ? resolveMoveType(ctx.battle, m, ctx.db) : m.type) || 'normal';
+      const typeKey = (live ? resolveMoveType(asMega, m, ctx.db) : m.type) || 'normal';
       const isDamaging = m.category !== 'status' && Number(m.power || 0) > 0;
-      const mult = live && isDamaging ? estimateMoveDamage(ctx.db, ctx.battle, 'player', m).eff
+      const mult = live && isDamaging ? estimateMoveDamage(ctx.db, asMega, 'player', m).eff
         : typeof m.effectiveness === 'number'
         ? m.effectiveness
         : typeof ctx.getEffectiveness === 'function'

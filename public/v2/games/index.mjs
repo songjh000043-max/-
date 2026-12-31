@@ -7,7 +7,7 @@ export const GAMES=[{id:'pokemon', name:'포켓몬', entry:'./index.mjs'}];
 /** Every module of the game. Asked for at once instead of file by file as each names the next. `games-pokemon-open.spec.mjs` keeps it true. */
 export const POKEMON_MODULES = {
   engine: 'adventure alph_ruins amity apricorn bag_order battle battleground battlezone berries bug_contest charms clock cloud daycare '
-    + 'device_save exchange finds fishing frontier game_corner gifts guide gym_locks gym_machines gym_puzzle gym_route headbutt honey item_sources josa kanto_puzzle looks machines '
+    + 'device_save exchange finds fishing frontier game_corner gifts guide gym_locks gym_machines gym_puzzle gym_route headbutt honey item_sources josa kanto_puzzle looks machines mega '
     + 'migrate migrate_hoenn migrate_johto migrate_kanto migrate_sinnoh people poffin points pokeathlon pokemon pokerus progress radar region '
     + 'region_hoenn region_johto region_kanto resort roam rocket_trap safari speed state story town_services trainer_tower trainers underground wild',
   ui: 'alph_ruins alph_ruins_style amity apricorn apricorn_style assets battle_controls battleground battlezone berries bridge_scene '

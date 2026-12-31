@@ -10,6 +10,7 @@ import { battleItemBlock, busyWithMove, canEscapeOrSwitch, createBattle, estimat
 import { tickDaycareProgress } from './daycare.mjs';
 import { GYM_PUZZLE_KO, gymPuzzleOpen } from './gym_puzzle.mjs';
 import { catchMon } from './looks.mjs';
+import { canMega, formOf, viewMega } from './mega.mjs';
 import {
   createMon,
   evolveMon,
@@ -71,7 +72,7 @@ const ABILITY_IMMUNITY = {
 };
 
 const speciesOf = (db, mon) => db?.pokedex?.species?.[String(mon?.key)] || null;
-const typesOf = (db, mon) => speciesOf(db, mon)?.types || [];
+const typesOf = (db, mon) => (formOf(db, mon) || speciesOf(db, mon))?.types || [];
 const hpRatio = (mon) => (mon?.hp > 0 ? mon.hp / Math.max(1, mon.maxHp || 1) : 0);
 /** Eggs never battle (and never count as party health). */
 const isFighter = (mon) => Boolean(mon) && mon.isEgg !== true;
@@ -171,8 +172,19 @@ function costOfMove(battle, side, active, move, fit) {
   return 1;
 }
 
-/** Picks the next `stepBattle` action for the player's side. Never mutates the battle. */
+/**
+ * Picks the next `stepBattle` action for the player's side. Never mutates the battle.
+ * Mega Evolution is the player's to switch on (`battle.megaQueued`) and never decided here: once it is on, the moves are weighed as that
+ * form and the next one goes out with it.
+ */
 export function chooseSmartPlayerAction(db, battle, regionState) {
+  const { ok, key } = battle.megaQueued && !battle.askSwitch && !battle.forcedSwitch ? canMega(db, regionState, battle, 'player') : {};
+  if (!ok) return chooseAction(db, battle, regionState);
+  const action = chooseAction(db, viewMega(db, battle, 'player', key), regionState);
+  return action.type === 'move' ? { ...action, mega: true } : action;
+}
+
+function chooseAction(db, battle, regionState) {
   const side = battle.playerSide;
   const active = side.team[side.activeIdx];
   const enemy = battle.enemySide.team[battle.nextFoe ?? battle.enemySide.activeIdx];

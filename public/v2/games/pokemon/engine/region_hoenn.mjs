@@ -100,4 +100,29 @@ function onLeagueWin(rs, { stronger }) {
   if (stronger) rs.leagueStrongWins = (Number(rs.leagueStrongWins) || 0) + 1;
 }
 
-export default Object.freeze({ choices, onClear, rules, assets, onLeagueWin });
+/** Where ash falls, what gathers it, and how it lies there after every battle won: seven heaps, now and then a large one. */
+const ASH = Object.freeze({ stageId: 'hn_rt113', sack: 'soot-sack', heaps: 7, max: 9999, bigOdds: 0.15, small: [5, 15], big: [20, 100] });
+
+/** Volcanic ash swept up after a battle, in grams. */
+export function rollSoot(random = Math.random) {
+  let grams = 0;
+  for (let i = 0; i < ASH.heaps; i += 1) {
+    const [low, high] = random() < ASH.bigOdds ? ASH.big : ASH.small;
+    grams += low + Math.floor(random() * (high - low + 1));
+  }
+  return grams;
+}
+
+/** After every battle: the Mega and Primal forms that showed themselves, and the ash of Route 113. Returns a line to say, or ''. */
+function onBattleEnd(db, rs, battle, outcome) {
+  const own = rs?.hoenn;
+  if (!own) return ''; // a facility's own view of the save
+  if (battle.megaMet?.length) own.megaSeen = [...new Set([...(own.megaSeen || []), ...battle.megaMet])];
+  if (!['win', 'caught'].includes(outcome) || battle.devMode || battle.noGain || battle.stageId !== ASH.stageId || !(rs.bag?.[ASH.sack] > 0)) return '';
+  const got = Math.min(rollSoot(), ASH.max - (own.soot || 0));
+  if (!(got > 0)) return '';
+  own.soot = (own.soot || 0) + got;
+  return `화산재를 ${got}g 모았다!`;
+}
+
+export default Object.freeze({ choices, onClear, rules, assets, onLeagueWin, onBattleEnd });

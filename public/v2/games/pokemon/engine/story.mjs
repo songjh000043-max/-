@@ -38,6 +38,7 @@ import {
   PARTY_CAPACITY,
   recordMetTrainer,
   REPEL_TRAINER_COUNTS,
+  rivalNameOf as ownRivalName,
   storeMonInPC,
 } from './state.mjs';
 import { fitsWhen, savedAt } from './people.mjs';
@@ -89,7 +90,7 @@ function consumeBagItem(regionState, itemSlug, qty = 1) {
 /* Names in the texts                                                  */
 /* ------------------------------------------------------------------ */
 
-const rivalNameOf = (db) => regionOf(db).rivalNameKo || DEFAULT_RIVAL_NAME;
+const rivalNameOf = (db, regionState) => ownRivalName({ rivalNameKo: DEFAULT_RIVAL_NAME, ...regionOf(db) }, regionState?.playerGender);
 const namedTexts = new WeakMap();
 
 /** Every `{ holder, key, text }` of `root` whose text names the rival or the professor's assistant (who waits for `formatStoryText` in a spoken line). */
@@ -113,7 +114,7 @@ function findNamedTexts(root) {
  * another gender or another save is filled in again.
  */
 export function syncRivalName(db, regionState) {
-  const name = regionState?.rivalName || rivalNameOf(db);
+  const name = regionState?.rivalName || rivalNameOf(db, regionState);
   const names = { rival: name, assistant: assistantNameOf(db, regionState) };
   const now = `${names.rival}|${names.assistant}`;
   for (const root of [db?.story, db?.world, db?.mapInfo]) {
@@ -206,6 +207,7 @@ export function makeWildBoss(db, stage, rs = null) {
     ...(wb.shiny === true ? { shiny: true } : {}),
   });
   if (wb.heldItem) mon.heldItem = wb.heldItem;
+  if (wb.primal === true) mon.primal = true; // in its old form from the first moment, where the rules know such a thing
   return giveWildItem(db, mon, rs); // what its species carries, unless it has something already
 }
 
@@ -656,6 +658,7 @@ export function pickStarter(db, regionState, starterKey, playerName, playerGende
 
   regionState.playerName = String(playerName || regionState.playerName || '트레이너').trim() || '트레이너';
   regionState.playerGender = playerGender || regionState.playerGender || 'male';
+  followRival(db, regionState);
   regionState.starterKey = key;
   regionState.starterSlug = slug;
   regionState.started = true;
@@ -1127,7 +1130,7 @@ function cleanName(value) {
 
 /** Name offered in the field of an `ask` line. */
 export function getAskDefault(regionState, ask, db = null) {
-  if (ask === 'rivalName') return regionState?.rivalName || rivalNameOf(db);
+  if (ask === 'rivalName') return regionState?.rivalName || rivalNameOf(db, regionState);
   const own = regionState?.playerName;
   const { boy, girl } = heroNames(db);
   if (own && !['트레이너', boy, girl].includes(own)) return own;
@@ -1140,13 +1143,21 @@ function heroNames(db) {
   return { boy: m, girl: f };
 }
 
+/** The rival is the hero who was not picked: another gender, another rival. A name the player gave stays. */
+function followRival(db, regionState) {
+  const own = Object.values(regionOf(db).rivalNamesKo || {});
+  if (own.includes(regionState.rivalName)) regionState.rivalName = rivalNameOf(db, regionState);
+}
+
 /** Answers the question on screen (`ask`: `gender` | `playerName` | `rivalName`) and goes to the next line. */
 export function answerStoryAsk(db, regionState, value) {
   const summary = getStageProgressSummary(db, regionState);
   const ask = summary.lines?.[summary.current]?.ask;
   if (!ask) return { ok: false, reason: '지금은 물어본 것이 없어요.', summary };
-  if (ask === 'gender') regionState.playerGender = value === 'female' ? 'female' : 'male';
-  else regionState[ask] = cleanName(value) || (ask === 'rivalName' ? rivalNameOf(db) : heroNames(db)[isFemalePlayer(regionState) ? 'girl' : 'boy']);
+  if (ask === 'gender') {
+    regionState.playerGender = value === 'female' ? 'female' : 'male';
+    followRival(db, regionState);
+  } else regionState[ask] = cleanName(value) || (ask === 'rivalName' ? rivalNameOf(db, regionState) : heroNames(db)[isFemalePlayer(regionState) ? 'girl' : 'boy']);
   setTalkLine(regionState, summary, summary.current + 1);
   return { ok: true, ask, summary: getStageProgressSummary(db, regionState) };
 }
@@ -1252,7 +1263,7 @@ export function formatStoryText(text, regionState, db, values = null) {
   const starterKey = regionState?.starterKey != null ? String(regionState.starterKey) : '';
   const starter = getSpecies(db, starterKey)?.nameKo || '파트너';
   const rivalStarter = getSpecies(db, regionOf(db).rivalStarter?.[starterKey])?.nameKo || '파트너';
-  const rival = regionState?.rivalName || rivalNameOf(db);
+  const rival = regionState?.rivalName || rivalNameOf(db, regionState);
   const names = { player, assistant, starter, rivalStarter, rival, assistantSprite: resolveStorySprite('{assistantSprite}', regionState) };
   return fillNames(str, values ? { ...names, ...toldValues(db, values) } : names);
 }
@@ -2277,6 +2288,31 @@ function exitsOf(w, id, place = placeOf(w, id)) {
   return [...back, ...list];
 }
 
+/**
+ * Ways that belong to a line of `world.ferries.lines` and to no gate: the cabin of a ship (`cabin`, from each of its ports) and the flight
+ * from every town (`ride: 'sky'`, kind `sky`: its own screen opens it). Both lead back to where the player got on (`rs.boarded`).
+ */
+function rideExits(w, rs, id) {
+  const out = [];
+  for (const line of w?.ferries?.lines || []) {
+    const sky = line.ride === 'sky';
+    const deck = sky ? line.ports[0].at : line.cabin?.at;
+    if (!deck) continue;
+    const lands = sky
+      ? w.towns.map((t) => ({ at: t.stageIds.find((x) => !w.sceneOf?.[x]), labelKo: t.nameKo })).filter((x) => x.at)
+      : line.ports.map((p) => ({ at: p.at, labelKo: `${p.labelKo}에 내리기` }));
+    const kind = sky ? 'sky' : 'ferry';
+    if (id === deck) {
+      const on = lands.find((x) => x.at === rs?.boarded?.[deck]);
+      const down = on || !sky ? on : lands.find((x) => x.at === rs?.lastCenterStageId) || lands[0]; // never up there for good
+      for (const { at, labelKo } of down ? [down] : lands) out.push({ to: at, labelKo, direction: 'back', kind, unlock: null });
+    } else if (lands.some((x) => x.at === id)) {
+      out.push({ to: deck, labelKo: sky ? line.ports[0].labelKo : `${line.nameKo} 선실`, direction: 'forward', kind, unlock: line.unlock, after: line.cabin?.after || line.unlock?.requireStageCleared });
+    }
+  }
+  return out;
+}
+
 const TRAINERS_LOCK_KO = '트레이너를 모두 이기면 열려요';
 
 /** Trainers of these places (a scene and the spot it is told at) who still stand in the way of somewhere new. A place off the way (`side`) holds nobody. */
@@ -2291,7 +2327,7 @@ const errandsOf = new WeakMap();
 /** `getStageGates` without the story mark. `assume`: a stage taken as finished (looking ahead). */
 function listGates(db, w, regionState, stageId, dev, assume = null, past = makePast(db, regionState, assume)) {
   const id = placeIn(db, w, regionState, stageId);
-  let list = exitsOf(w, stageId, id);
+  let list = [...exitsOf(w, stageId, id), ...rideExits(w, regionState, id)];
   const ferry = ferryStoryOf(db);
   const scene = ferry && (regionState?.libraryPending || (assume === ferry.at && !isCompleted(regionState, assume)));
   // The first return continues the story. Later trips land at the pier, including legacy saves.
@@ -2381,7 +2417,7 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
     const told = (u.requireCurrentCleared && needs.length && missing < 0) || (bare && reasons.length === 1) || (reasons.length === 1 && reasons[0] === TRAINERS_LOCK_KO) ? null : u.lockReasonKo;
     const door = {
       to: gate.to,
-      labelKo: gate.labelKo || getStage(db, gate.to)?.locationKo || gate.to,
+      labelKo: gate.labelKo || getStage(db, gate.to, regionState)?.locationKo || gate.to,
       direction: gate.direction || 'forward',
       kind: gate.kind || 'route',
       unlocked,
@@ -2618,6 +2654,12 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
   if (entered.fly && !unlocked.fly) unlocked.fly = entered.fly;
   if (!entered.cleared && resolveWorld(db, world)?.gates?.[targetStageId]?.some((g) => g.unlock?.requireClearedUnlessFrom)) {
     rs.stageProgress.enteredFrom = from;
+  }
+  // On board of a ship, or up in the sky: this is where it goes back to.
+  const w = resolveWorld(db, world);
+  if (['ferry', 'sky'].includes(gate.kind) && gate.direction !== 'back' && rideExits(w, null, targetStageId).length) {
+    const port = placeIn(db, w, rs, from);
+    if (rideExits(w, null, port).some((g) => g.to === targetStageId)) rs.boarded = { ...rs.boarded, [targetStageId]: port };
   }
   // The obstacle on this way is cleared once, with the move that does it (a developer without it just walks by).
   let hmPass = null;

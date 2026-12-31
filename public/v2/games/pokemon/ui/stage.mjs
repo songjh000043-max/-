@@ -8,6 +8,7 @@ import {
   getSpriteBottomTrim,
   getSpritePose,
   getTrainerSprite as trainerSpriteFn,
+  loadImage,
   STATUS_LABELS,
 } from './assets.mjs';
 import { timedScene } from '../engine/clock.mjs';
@@ -32,6 +33,9 @@ const WEATHER_LABELS = {
   hail: '싸라기눈',
   snow: '눈',
 };
+
+/** Kept up by an ability, for as long as its owner stays: no turns to tell. */
+const STRONG_WEATHER_LABELS = { sun: '아주 강한 햇살', rain: '아주 강한 비', wind: '난기류' };
 
 const TERRAIN_LABELS = {
   electric: '일렉트릭필드',
@@ -101,6 +105,30 @@ const XF_IN_MS = 140; // …and the new one fades in once its images are decoded
 const XF_OVERLAP_AT = 0.55; // …starting when the old one is just past half-way (≈ 66 + 140 ms in all)
 const XF_DECODE_CAP_MS = 400; // never wait longer than this for a sprite to decode
 const TRAINER_SPRITE_SCALE = 0.92; // `.pk-sprite.pk-is-trainer` size in style.css
+const MEGA_SPRITE_SCALE = 1.2; // pictures of 96 pixels in the box of the ones of 80: one pixel as large as the next
+/** Mega Evolution and Primal Reversion: white (ms), a ring, the new picture. */
+const MEGA_SHOW_MS = { white: 350, ring: 450, reveal: 400 };
+const PRIMAL_MARKS = { water: 'α', other: 'Ω' };
+const MEGA_STYLE_ID = 'pk-mega-show-style';
+const G = '.game-host[data-game="pokemon"]';
+const MEGA_CSS = `
+${G} .pk-sprite.pk-is-mega { flex: none; width: ${MEGA_SPRITE_SCALE * 100}%; height: ${MEGA_SPRITE_SCALE * 100}%; max-width: none; max-height: none; }
+${G} .pk-mega-white { position: absolute; left: 50%; bottom: 0; translate: -50% 0; transition: none; filter: brightness(0) invert(1); opacity: 0; pointer-events: none; }
+${G} .pk-mega-ring { position: absolute; left: 50%; bottom: 6%; width: 84%; aspect-ratio: 1; translate: -50% 0; box-sizing: border-box; border: 4px solid #f8d030; border-radius: 50%; box-shadow: 0 0 0 2px #fff, inset 0 0 0 2px #fff; opacity: 0; pointer-events: none; }
+${G} .pk-mega-ring[data-ring="red"] { border-color: #e04838; }
+${G} .pk-mega-ring[data-ring="blue"] { border-color: #3080e8; }
+${G} .pk-hud-mega { flex: none; width: 14px; height: 14px; border-radius: 50%; background: #705810; color: #f8d030; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center; }
+${G} .pk-hud-mega[hidden] { display: none; }
+${G} .pk-hud-mega[data-mark="red"] { background: #b83020; color: #fff; }
+${G} .pk-hud-mega[data-mark="blue"] { background: #2060b8; color: #fff; }
+`;
+function ensureMegaStyle() {
+  if (document.getElementById(MEGA_STYLE_ID)) return;
+  document.head.append(el('style', { id: MEGA_STYLE_ID }, [MEGA_CSS]));
+}
+/** What a Mega or Primal form is told by: 'red' | 'blue' for the two primal ones, else 'gold'. */
+const megaColour = (form) => (!form?.orb ? 'gold' : form.types.includes('water') ? 'blue' : 'red');
+const isMegaArt = (src) => /_(?:mega|primal)[a-z_]*\.png/.test(src);
 
 
 /**
@@ -180,8 +208,16 @@ const DISGUISE_ART = {
 };
 const disguiseSrc = (battle) => DISGUISE_ART[battle?.disguise?.as] || '';
 
-/** What a Pokémon looks like in battle now: `{ species, shiny }` (Transform, Castform's weather forms), else itself. */
-function battleLooks(db, mon, key = mon?.looksKey, shiny = mon?.looksShiny) {
+/** The entry of a Mega or Primal form (`254-mega`), as a species would be, or null. */
+function megaLooks(db, key) {
+  const form = db?.pokedex?.megaForms?.[key];
+  return form ? { ...form, key } : null;
+}
+
+/** What a Pokémon looks like in battle now: `{ species, shiny }` (Transform, Castform's weather forms, Mega Evolution), else itself. */
+function battleLooks(db, mon, key = mon?.looksKey || mon?.megaKey, shiny = mon?.looksKey ? mon.looksShiny : mon?.shiny) {
+  const mega = megaLooks(db, key);
+  if (mega) return { species: mega, shiny: shiny === true };
   const looks = key && key !== String(mon?.key) ? db?.pokedex?.battleForms?.[key] || getSpeciesMap(db)[key] : null;
   return looks ? { species: withLook(db, looks, mon.looksLook), shiny: shiny === true } : { species: withLook(db, lookupSpecies(db, mon), lookOf(db, mon)), shiny: mon?.shiny === true };
 }
@@ -440,9 +476,10 @@ export function createStageUI(host, callbacks = {}) {
     const name = el('span', { class: 'pk-hud-name' });
     const shiny = el('span', { class: 'pk-pt-shiny pk-hud-shiny', role: 'img', hidden: true, title: '이로치', 'aria-label': '이로치' });
     const gender = el('span', { class: 'pk-hud-gender' });
+    const mega = el('span', { class: 'pk-hud-mega', role: 'img', hidden: true });
     const lv = el('span', { class: 'pk-hud-lv' });
     const topRow = el('div', { class: 'pk-hud-top' }, [
-      el('div', { class: 'pk-hud-title' }, [name, shiny, gender]),
+      el('div', { class: 'pk-hud-title' }, [name, shiny, gender, mega]),
       lv,
     ]);
 
@@ -476,7 +513,7 @@ export function createStageUI(host, callbacks = {}) {
       [topRow, hpRow, metaRow, stagesRow, expBar, partyDots],
     );
 
-    return { card, name, shiny, gender, lv, hpFill, hpText, statusBadge, partyDots, stagesRow, expFill };
+    return { card, name, shiny, gender, mega, lv, hpFill, hpText, statusBadge, partyDots, stagesRow, expFill };
   }
 
   const enemyHud = buildHud('enemy');
@@ -1702,7 +1739,8 @@ export function createStageUI(host, callbacks = {}) {
     const left = (turns) => (turns > 0 ? `\u00a0${turns}턴` : '');
     const wRaw = typeof battle?.weather === 'object' ? battle.weather?.type : battle?.weather;
     const tRaw = typeof battle?.terrain === 'object' ? battle.terrain?.type : battle?.terrain;
-    if (wRaw && WEATHER_LABELS[String(wRaw).toLowerCase()]) {
+    if (battle?.strongWeather && STRONG_WEATHER_LABELS[wRaw]) parts.push(STRONG_WEATHER_LABELS[wRaw]);
+    else if (wRaw && WEATHER_LABELS[String(wRaw).toLowerCase()]) {
       // The weather of the place itself never ends: only its name.
       parts.push(WEATHER_LABELS[String(wRaw).toLowerCase()] + (wRaw === battle.baseWeather ? '' : left(battle.weatherTurns)));
     }
@@ -1815,6 +1853,7 @@ export function createStageUI(host, callbacks = {}) {
 
     updateStatusChip(hud.statusBadge, status);
     updateStagesRow(hud.stagesRow, mon);
+    syncMegaMark(hud, db, veiled || mon.looksKey ? null : lookNow(side, mon)?.key || mon.megaKey);
   }
 
   let shownPoints = 0;
@@ -1935,11 +1974,14 @@ export function createStageUI(host, callbacks = {}) {
   function syncEnemyFoot() {
     const trim = lastEnemySpriteSrc ? getSpriteBottomTrim(lastEnemySpriteSrc) : 0;
     const isTrainer = enemySprite.classList.contains('pk-is-trainer');
-    const scale = isTrainer ? TRAINER_SPRITE_SCALE : 1;
+    const isMega = !isTrainer && isMegaArt(lastEnemySpriteSrc);
+    if (isMega) ensureMegaStyle();
+    enemySprite.classList.toggle('pk-is-mega', isMega);
+    const scale = isTrainer ? TRAINER_SPRITE_SCALE : isMega ? MEGA_SPRITE_SCALE : 1;
     enemyActor.style.setProperty('--pk-bottom-trim', String(Math.round(trim * scale * 10000) / 10000));
     // Pt pose: floaters hover above the pad by floatLift (addlY / 80), the shadow stays on the pad.
     const pose = lastEnemySpriteSrc && !isTrainer ? getSpritePose(lastEnemySpriteSrc) : null;
-    enemyActor.style.setProperty('--pk-float-lift', String(pose ? pose.floatLift : 0));
+    enemyActor.style.setProperty('--pk-float-lift', String(pose ? pose.floatLift * scale : 0));
     enemyShadow.dataset.shadow = pose ? pose.shadow : 'none';
     enemyShadow.style.setProperty('--pk-shadow-x', String(pose ? pose.shadowX : 0));
   }
@@ -2385,7 +2427,88 @@ export function createStageUI(host, callbacks = {}) {
 
   /** Looks still to change in the lines being played: the picture waits for its `form` event. */
   const heldLooks = { player: null, enemy: null };
-  const looksNow = (db, side, mon) => (heldLooks[side] ? battleLooks(db, mon, heldLooks[side].key, heldLooks[side].shiny) : battleLooks(db, mon));
+  /** The Mega form the player saw last on a side, `{ uid, key, shiny }`: a battle that is over has taken it off already, the picture has not. */
+  const worn = { player: null, enemy: null };
+  const wearing = (side, mon, key, shiny) => { worn[side] = key ? { uid: String(mon.uid || mon.key), key, shiny: shiny === true } : null; };
+
+  /** What stands on `side` in the picture: `{ key, shiny }`, or null = as the battle has it. */
+  function lookNow(side, mon) {
+    if (heldLooks[side]) return heldLooks[side];
+    if (mon && !mon.looksKey && worn[side]) {
+      if (!mon.megaKey && worn[side].uid === String(mon.uid || mon.key)) return worn[side];
+      worn[side] = null;
+    }
+    if (mon?.megaKey && !mon.looksKey) wearing(side, mon, mon.megaKey, mon.shiny);
+    return null;
+  }
+  function looksNow(db, side, mon) {
+    const look = lookNow(side, mon);
+    return look ? battleLooks(db, mon, look.key, look.shiny) : battleLooks(db, mon);
+  }
+
+  /** The small mark beside the name of one that has mega evolved (`key` null = none). */
+  function syncMegaMark(hud, db, key) {
+    const form = megaLooks(db, key);
+    if (!form && hud.mega.hidden) return;
+    hud.mega.hidden = !form;
+    if (!form) return;
+    ensureMegaStyle();
+    const colour = megaColour(form);
+    hud.mega.dataset.mark = colour;
+    hud.mega.textContent = colour === 'gold' ? '◆' : colour === 'blue' ? PRIMAL_MARKS.water : PRIMAL_MARKS.other;
+    hud.mega.title = form.nameKo;
+    hud.mega.setAttribute('aria-label', form.nameKo);
+  }
+
+  function syncPlayerSize() {
+    const isMega = !playerSprite.classList.contains('pk-is-trainer') && isMegaArt(lastPlayerSpriteSrc);
+    if (isMega) ensureMegaStyle();
+    playerSprite.classList.toggle('pk-is-mega', isMega);
+  }
+
+  /**
+   * Mega Evolution / Primal Reversion on `side`: the Pokémon turns white, a ring runs outward, the new form is there (1.2 s; a tap
+   * goes on at once). Moves nothing but opacity and transform. Without animations only the picture changes.
+   */
+  async function playMegaShow(db, side, mon, ev, token) {
+    ensureMegaStyle();
+    const actor = side === 'enemy' ? enemyFoot : playerActor;
+    const sprite = side === 'enemy' ? enemySprite : playerSprite;
+    const reveal = () => {
+      showLooks(db, side, mon, ev.value, ev.shiny);
+      syncMegaMark(side === 'enemy' ? enemyHud : playerHud, db, ev.value);
+    };
+    finishTransition();
+    if (isFastAnim() || !canAnimateNode(actor) || !isRendered(sprite)) {
+      reveal();
+      return token === animToken;
+    }
+    const { species, shiny } = battleLooks(db, mon, ev.value, ev.shiny);
+    const next = loadImage(getPokemonSprite(species, side === 'enemy' ? 'front' : 'back', shiny));
+    const ready = next.decode?.().catch(() => {}) || Promise.resolve();
+    const white = sprite.cloneNode();
+    white.classList.add('pk-mega-white');
+    white.setAttribute('aria-hidden', 'true');
+    const ring = el('span', { class: 'pk-mega-ring', 'aria-hidden': 'true', dataset: { ring: megaColour(species) } });
+    actor.append(white, ring);
+    const { white: whiteMs, ring: ringMs, reveal: revealMs } = MEGA_SHOW_MS;
+    try {
+      white.animate([{ opacity: 0 }, { opacity: 1 }], { duration: whiteMs, easing: 'ease-in', fill: 'forwards' });
+      if (!(await wait(whiteMs, token))) return false;
+      ring.animate([{ opacity: 1, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1)', offset: .7 }, { opacity: 0, transform: 'scale(1.3)' }], { duration: ringMs, easing: 'ease-out', fill: 'forwards' });
+      if (!(await wait(ringMs, token))) return false;
+      await Promise.race([ready, wait(600, token)]);
+      if (token !== animToken) return false;
+      reveal();
+      white.src = next.src;
+      white.classList.toggle('pk-is-mega', sprite.classList.contains('pk-is-mega'));
+      white.animate([{ opacity: 1 }, { opacity: 0 }], { duration: revealMs, easing: 'ease-out', fill: 'forwards' });
+      return await wait(revealMs, token);
+    } finally {
+      white.remove();
+      ring.remove();
+    }
+  }
 
   function showLooks(db, side, mon, key, shiny) {
     const looks = battleLooks(db, mon, key, shiny);
@@ -2396,6 +2519,7 @@ export function createStageUI(host, callbacks = {}) {
     } else {
       lastPlayerSpriteSrc = looks.species ? getPokemonSprite(looks.species, 'back', looks.shiny) : '';
       setImgIfChanged(playerSprite, lastPlayerSpriteSrc);
+      syncPlayerSize();
     }
   }
 
@@ -2487,6 +2611,7 @@ export function createStageUI(host, callbacks = {}) {
       }
       playerSprite.classList.remove('pk-faint');
     }
+    syncPlayerSize();
     noteOnField('player', battle?.showPlayerTrainer ? null : pMon);
   }
 
@@ -2533,6 +2658,14 @@ export function createStageUI(host, callbacks = {}) {
     playerGenderState = playerGender === 'female' ? 'female' : 'male';
     const apply = () => {
       cancelAnimations(); // after the fade-out snapshot (see showSpeaker)
+      worn.player = worn.enemy = null;
+      // The battle opens before anybody has turned: the intro lines tell of a Primal Reversion.
+      if (battle?.showPlayerTrainer) {
+        for (const side of ['player', 'enemy']) {
+          const first = (battle.introEvents || []).find((ev) => ev?.side === side && ev.type === 'form');
+          if (first?.cause) heldLooks[side] = { key: first.from, shiny: first.fromShiny === true };
+        }
+      }
       updateBattleState(db, battle);
       const initialMsg = battle?.text || battle?.message || (Array.isArray(battle?.log) ? battle.log[battle.log.length - 1] : '') || '';
       if (initialMsg) {
@@ -2790,6 +2923,7 @@ export function createStageUI(host, callbacks = {}) {
           ...battle,
           weather: ev.weather !== undefined ? ev.weather : battle?.weather,
           terrain: ev.terrain !== undefined ? ev.terrain : battle?.terrain,
+          ...(ev.strong ? { weather: ev.value, strongWeather: ev.strong } : {}),
           // What has just begun or ended has no turns to tell yet; the ones of the board belong to another moment.
           [`${kind}Turns`]: 0,
         });
@@ -2825,6 +2959,12 @@ export function createStageUI(host, callbacks = {}) {
         if (token !== animToken) return false;
         const mon = resolveBattleMon(battle, targetSide);
         heldLooks[targetSide] = null;
+        if (ev.cause) {
+          wearing(targetSide, mon, ev.value, ev.shiny);
+          if (!(await playMegaShow(db, targetSide, mon, ev, token))) return false;
+          continue;
+        }
+        worn[targetSide] = null;
         stageTransition(targetSide === 'enemy' ? [enemyActor, enemyShadow] : [playerActor], () => showLooks(db, targetSide, mon, ev.value, ev.shiny));
         if (!(await wait(240, token))) return false;
         continue;
@@ -2839,6 +2979,8 @@ export function createStageUI(host, callbacks = {}) {
           // Sent out as itself: Imposter and Forecast change it in a later line.
           const next = list.slice(list.indexOf(ev) + 1).find((e) => e?.side === targetSide && ['form', 'switch'].includes(e.type));
           heldLooks[targetSide] = next?.type === 'form' ? { key: next.from, shiny: next.fromShiny === true } : null;
+          if (ev.form) wearing(targetSide, mon, ev.form, mon.shiny); // it was in this form when it came, whatever it is by now
+          else worn[targetSide] = null;
           const { species: sp, shiny } = looksNow(db, targetSide, mon);
           setAway(targetSide, null);
           let stars = false;
@@ -2859,6 +3001,7 @@ export function createStageUI(host, callbacks = {}) {
               const src = sp ? getPokemonSprite(sp, 'back', shiny) : '';
               lastPlayerSpriteSrc = src;
               setImgIfChanged(playerSprite, src);
+              syncPlayerSize();
               stars = noteOnField('player', mon);
             });
             renderHud(playerHud, db, mon, 'player', resolvePlayerParty(battle, mon), true);

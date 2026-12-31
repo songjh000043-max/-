@@ -268,7 +268,8 @@ export const DEFAULT_RIVAL_NAME = FIRST.region.rivalNameKo;
 
 /** `storyRev` a save of this region has when its story data is current. A region without a revision of its own is at 1. */
 const storyRevOf = (region) => region?.storyRev ?? 1;
-const rivalNameOf = (region) => region?.rivalNameKo || '라이벌';
+/** The rival's own name. Where the rival is the hero who was not picked (`rivalNamesKo`), it goes by the player's gender. */
+export const rivalNameOf = (region, gender) => region?.rivalNamesKo?.[/^f/i.test(gender || '') ? 'f' : 'm'] || region?.rivalNameKo || '라이벌';
 
 export function createEmptyRegionState(regionId = firstRegionId()) {
   const region = regionById(regionId);
@@ -409,7 +410,7 @@ function mergeRegionState(regionId, raw) {
       : {},
   };
   if (raw.askSwitchOff !== true) delete merged.askSwitchOff; // `교체할지 묻기` is on unless switched off
-  if (typeof merged.rivalName !== 'string' || !merged.rivalName.trim()) merged.rivalName = rivalNameOf(region);
+  if (typeof merged.rivalName !== 'string' || !merged.rivalName.trim()) merged.rivalName = rivalNameOf(region, merged.playerGender);
   merged.safari = normalizeSafari(raw.safari);
   merged.honeyTrees = normalizeHoney(raw.honeyTrees);
   merged.berries = normalizeBerries(raw.berries);

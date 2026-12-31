@@ -82,7 +82,9 @@ export function textOf(db, key) {
   return TEXTS[key]?.(region) || region.nameKo;
 }
 
-/** What a region brings along beside its data (region_<id>.mjs): `{ choices, onClear, rules, disguise, assets, roam }`, each of them optional. */
+/** What a region brings along beside its data (region_<id>.mjs): `{ choices, onClear, rules, disguise, assets, roam, onLeagueWin, onBattleEnd }`,
+ * each of them optional. `onBattleEnd(db, rs, battle, outcome)` runs once per battle, when the party has its own values back; it may return a
+ * line to say. */
 const OWN = Object.freeze({ johto, kanto, hoenn });
 const ownById = (id) => (Object.hasOwn(OWN, id) ? OWN[id] : {});
 export const ownOf = (db) => ownById(regionOf(db).id);
@@ -172,7 +174,7 @@ export function dexGoalOf(db) {
   return exempt.length ? order.filter((key) => !exempt.includes(key)) : order;
 }
 
-const VILLAINS = Object.freeze(['galactic', 'rocket']);
+const VILLAINS = Object.freeze(['galactic', 'rocket', 'magma', 'aqua']);
 /** `role` of a trainer of the villains' team. */
 export const isVillainRole = (role) => VILLAINS.includes(role);
 /** A stage held by the villains' team. */
