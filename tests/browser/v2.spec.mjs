@@ -3553,6 +3553,19 @@ test('게임 파일: a new release brings only the game files that changed; a pa
   turn(905,[data,'{"n":905}']);noList=true;await page.goto(at);expect((await get(data))[0]).toBe('{"n":905}');
  }finally{server.closeAllConnections?.();server.close()}
 });
+test('게임 그림 창고: a picture asked for at the outer store shows in <img> and canvas, is kept, and comes from this site when the store is down (2026-12-31)',async({page})=>{
+ const v2=new URL('../../public/v2/',import.meta.url),G='games/pokemon/',A='assets/ui/resort/pond.png',B='assets/pokemon/front/1.png',C='assets/pokemon/front/4.png',lists=gameLists(v2,f=>readFileSync(new URL(f,v2))),asked=[],serve=on=>new Promise(ok=>{const x=http.createServer(on);x.listen(0,'127.0.0.1',()=>ok(x))}),send=(a,b,t,h={})=>{a.writeHead(200,{'content-type':t,...h});a.end(b)};let down=false;
+ const store=await serve((q,a)=>{asked.push('store '+q.url.slice(1));if(down){a.writeHead(500);return a.end()}send(a,readFileSync(new URL(G+q.url.slice(1),v2)),'image/png',{'access-control-allow-origin':'*','cache-control':'public, max-age=86400'})}),cdn='http://store.localhost:'+store.address().port;
+ const site=await serve((q,a)=>{const f=new URL(q.url,'http://x').pathname.replace(/^\/v2\//,'');if(f==='')return send(a,'<!doctype html><title>t</title><!-- app.mjs?v='+JSON.parse(lists.code).release+' -->','text/html');if(f==='games-code.json')return send(a,lists.code,'application/json');if(f==='games-art.json')return send(a,lists.art,'application/json');if(f==='sw.js')return send(a,String(readFileSync(new URL(f,v2))).replace('https://flash-game-assets.pages.dev',cdn),'text/javascript');
+  if(!existsSync(new URL(f,v2))||!statSync(new URL(f,v2)).isFile()){a.writeHead(404);return a.end()}if(f.startsWith(G))asked.push('site '+f.slice(G.length));send(a,readFileSync(new URL(f,v2)),/js$/.test(f)?'text/javascript':/css$/.test(f)?'text/css':'image/png')});
+ const show=(f,cors)=>page.evaluate(([src,cors])=>new Promise(ok=>{const i=new Image;if(cors)i.crossOrigin='anonymous';i.onerror=()=>ok('error');i.onload=()=>{const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;const x=c.getContext('2d');x.drawImage(i,0,0);try{ok(x.getImageData(0,0,c.width,c.height).data.some(n=>n)?'read':'blank')}catch{ok('tainted')}};i.src=src}),[cdn+'/'+f,cors]);
+ try{
+  await page.goto('http://flash.localhost:'+site.address().port+'/v2/');await page.evaluate(()=>new Promise(ok=>{navigator.serviceWorker.addEventListener('controllerchange',ok,{once:true});navigator.serviceWorker.register('./sw.js')}));await page.reload();asked.length=0;
+  expect(await show(A,true)).toBe('read');expect(await show(B,false)).not.toBe('error');expect(asked).toEqual(['store '+A,'store '+B]);
+  await page.reload();asked.length=0;expect(await show(A,true)).toBe('read');expect(await show(B,true)).toBe('read');expect(await page.evaluate(f=>fetch(f).then(r=>r.status),'./'+G+A)).toBe(200);expect(asked).toEqual([]); // kept once for both addresses
+  down=true;expect(await show(C,true)).toBe('read');expect(asked).toEqual(['store '+C,'site '+C]);await page.reload();asked.length=0;expect(await show(C,true)).toBe('read');expect(asked).toEqual([]);
+ }finally{for(const x of [store,site]){x.closeAllConnections?.();x.close()}}
+});
 
 // 문제당 시간 제한 (2026-12-27 사용자): limit.mjs
 const limitLib=mode=>({decks:[plainDeck('L','제한 덱',{studySettings:{gradingMode:mode,random:false,shuffleChoices:false}})],cards:[{...plainCard('l1','L','첫 문제'),type:'mcq',back:'',options:['맞는 답','틀린 답'],correctIndex:0},plainCard('l2','L','둘째 문제'),plainCard('l3','L','셋째 문제')]});
