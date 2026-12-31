@@ -126,12 +126,40 @@ export function locateOnMap(info, id) {
   };
 }
 
-/** The markers of the towns not in `visited` (fly ids), in % of the whole map image; never the place `hereId` itself. Of several pages only the one of `hereId`. */
+/** Places on the page of `hereId` that can be flown to and are not in `visited` (a Set of fly ids). */
 export function unseenOnMap(info, visited, hereId = '') {
-  const page = pageOf(info, hereId);
-  const { width, height } = page.image;
-  return page.places.filter((e) => e.flyable && !visited.has(e.flyId) && e.id !== hereId).flatMap((e) => e.rects)
-    .map(([x, y, w, ht]) => ({ left: pct(x, width), top: pct(y, height), width: pct(w, width), height: pct(ht, height) }));
+  return pageOf(info, hereId).places.filter((e) => e.flyable && !visited.has(e.flyId) && e.id !== hereId);
+}
+
+/**
+ * The places nobody has been to yet, grey: `show(image, places)` lays a colourless copy of the map picture over it, cut to their markers.
+ * One picture that stands still. (A `backdrop-filter` on every marker is worked out anew for each frame of anything that moves on the page.)
+ */
+export function createUnseen() {
+  const img = document.createElement('img');
+  img.alt = '';
+  img.draggable = false;
+  const node = h('div', 'pk-map-unseen');
+  node.setAttribute('aria-hidden', 'true');
+  node.append(img);
+  return {
+    node,
+    show(image, places) {
+      node.hidden = !places.length;
+      node.dataset.pkUnseen = places.map((e) => e.id).join(' ');
+      if (!places.length) return;
+      const src = new URL(image.src, ASSETS_BASE).href;
+      if (img.src !== src) img.src = src;
+      // One pixel over the edge: a cell of the map seldom ends on a whole pixel, and a red line stayed. Back to 0 0 after each: one shape of many.
+      const at = (v, total, px) => `calc(${pct(v, total)} ${px} 1px)`;
+      const corners = places.flatMap((e) => e.rects).map(([x, y, w, ht]) => {
+        const [l, r] = [at(x, image.width, '-'), at(x + w, image.width, '+')];
+        const [t, b] = [at(y, image.height, '-'), at(y + ht, image.height, '+')];
+        return `0 0, ${l} ${t}, ${r} ${t}, ${r} ${b}, ${l} ${b}, ${l} ${t}`;
+      });
+      node.style.clipPath = `polygon(${corners.join(', ')}, 0 0)`;
+    },
+  };
 }
 
 const MARK_GAP = 19; // two 16px marks with their 1.5px rims, side by side
@@ -274,7 +302,8 @@ export function createTownMapView({
   const ringEl = h('span', 'pk-tmap-player-ring');
   ringEl.setAttribute('aria-hidden', 'true');
   playerEl.append(ringEl, headImg);
-  canvas.append(img, zonesEl, playerEl);
+  const unseen = createUnseen();
+  canvas.append(img, unseen.node, zonesEl, playerEl);
   frame.appendChild(canvas);
   if (locked) {
     // Corner badge on the map itself; the map stays fully visible and browsable.
@@ -619,6 +648,7 @@ export function createTownMapView({
     const terrain = [...info.terrain].sort((a, b) => area(b) - area(a));
     for (const e of terrain) zonesEl.appendChild(buildZone(e, info.image));
     for (const e of info.places) zonesEl.appendChild(buildZone(e, info.image));
+    unseen.show(info.image, info.places.filter((e) => stateOf(e) === 'locked'));
     placePlayer(info);
     placeRoamers(info);
 

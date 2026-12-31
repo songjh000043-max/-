@@ -353,8 +353,9 @@ test('편의: 무대 타운맵의 회색 마을이 창의 잠긴 마을과 같�
   const { errors, at, now } = await openKanto(page);
   await at('kt02_pewter_city', { until: 'kt03_route_3', visitedFlyIds: ['PALLET_TOWN', 'VIRIDIAN_CITY', 'PEWTER_CITY'], bag: { potion: 3 } });
   await mapOnStage(page);
-  await expect(page.locator('.pk-town-map .pk-town-veil').first()).toHaveCSS('backdrop-filter', /grayscale/);
-  const count = async () => page.locator('.pk-town-map .pk-town-veil').count();
+  const grey = page.locator('.pk-town-map .pk-map-unseen');
+  await expect(grey.locator('img')).toHaveCSS('filter', /grayscale/);
+  const count = async () => (await grey.getAttribute('data-pk-unseen')).split(' ').length;
   const before = await count();
   await patchState(page, (whole) => { whole.regions.kanto.visitedFlyIds.push('CERULEAN_CITY'); });
   await expect.poll(count).toBeLessThan(before);

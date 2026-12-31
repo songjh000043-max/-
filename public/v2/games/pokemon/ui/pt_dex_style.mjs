@@ -213,6 +213,8 @@ export const PT_DEX_CSS = String.raw`
   cursor: pointer;
 }
 .game-host[data-game="pokemon"] .pk-dexx-row:last-child { margin-bottom: 0; }
+/* Only the rows in sight are laid out and drawn; the chosen one has its pointer outside its box. */
+.game-host[data-game="pokemon"] .pk-dexx-row:not(.is-selected) { content-visibility: auto; contain-intrinsic-size: auto 40px; }
 /* name_tag.png is 32px tall with 6px of air above and below: 2x in a 40px row */
 .game-host[data-game="pokemon"] .pk-dexx-row::before {
   content: "";

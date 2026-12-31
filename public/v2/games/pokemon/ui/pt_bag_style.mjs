@@ -142,6 +142,8 @@ export const PT_BAG_CSS = String.raw`
   text-align: left;
   cursor: pointer;
 }
+/* Only the rows in sight are laid out and drawn: a full bag has some three hundred. */
+.game-host[data-game="pokemon"] .pk-bagx-list > .pk-bagx-row { content-visibility: auto; contain-intrinsic-size: auto 40px; }
 /* The chosen row: the same frame as in the PC */
 .game-host[data-game="pokemon"] .pk-bagx-row.is-peek::before {
   content: "";

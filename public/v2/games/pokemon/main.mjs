@@ -260,6 +260,7 @@ const SPEED_HOLD = Object.freeze({
   side_place: '이야기는 게이트 밖에서 이어져요',
   story_complete: '이야기를 모두 마쳤어요',
 });
+const LEAVE_AGAIN_MS = 3000;
 const GOT_LINE_MAX = 44; // characters in two lines of the event box at 320px
 const LOW_POINTS_MSG = '학습 포인트가 모자라요. 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
 const STALE_LOAD_FAILED_MSG = '서버에 연결하지 못했어요. 잠시 뒤에 다시 눌러 주세요.';
@@ -4063,6 +4064,57 @@ async function startGame(host, api, server) {
   const onPointerDown = () => { pointerFocus = true; };
   host.addEventListener('pointerdown', onPointerDown, true);
 
+  /** One step out of the open window. False: it needs an answer. */
+  function escapeModal() {
+    // A modal with inner layers (PC confirmations, a drag in progress) steps back through them first.
+    if (activeModal?.pkEscape?.()) return true;
+    // Go through the modal's own close button so its close handler runs (e.g. evolution, move learn).
+    // Without one the modal needs an answer (the first region choice) and stays open.
+    const close = activeModal?.querySelector?.('.pk-close-btn[data-pk-close]');
+    close?.click();
+    return Boolean(close);
+  }
+
+  /** The back of a phone (its button, a swipe from the edge of the screen) goes one step back in the game. False: there is none. */
+  function stepBack() {
+    if (modalOpen) return escapeModal();
+    if (stageUI.closeStart()) return true;
+    const battle = save.currentRegion ? getRegionState().activeBattle : null;
+    if (!battle || battle.outcome || battle.forcedSwitch || busy || battleSubView === 'root') return false;
+    battleSubView = battleSubView === 'item' || battleSubView === 'target' ? 'bag' : 'root';
+    promptBattleTurn(battle);
+    renderControlsForCurrent('battle');
+    return true;
+  }
+  /**
+   * The site answers its visitor's back by pressing the button of the page that leads back (`BACK_BUTTONS` in app.mjs), and without one it
+   * goes to its first page: a swipe in the bag or in a battle threw the player out of the game. This is that button, for nobody to see. Pressed,
+   * it goes one step back in the game. With none left it says so and is out of order for a moment: another back in that time leaves.
+   */
+  const backBtn = document.createElement('button');
+  backBtn.type = 'button';
+  backBtn.style.display = 'none';
+  /** Beside the study screen the back is the study's. */
+  const placeBack = () => {
+    if (isEmbedded()) delete backBtn.dataset.action;
+    else backBtn.dataset.action = 'home';
+  };
+  placeBack();
+  let leaveTimer = null;
+  const backInOrder = () => {
+    clearTimeout(leaveTimer);
+    backBtn.disabled = false;
+  };
+  backBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    if (disposed || stepBack()) return;
+    toast('한 번 더 뒤로 가면 게임에서 나가요.');
+    backBtn.disabled = true;
+    leaveTimer = setTimeout(backInOrder, LEAVE_AGAIN_MS);
+  });
+  host.addEventListener('pointerdown', backInOrder, true); // playing on
+  host.appendChild(backBtn);
+
   const onKeyDown = (ev) => {
     if (disposed) return;
     const key = ev.key || '';
@@ -4081,11 +4133,7 @@ async function startGame(host, api, server) {
     if ((tag === 'input' && !isToggle && !leaveInput) || tag === 'textarea' || tag === 'select' || ev.target?.isContentEditable) return;
     if (key === 'Escape' && modalOpen) {
       ev.preventDefault();
-      // A modal with inner layers (PC confirmations, a drag in progress) steps back through them first.
-      if (activeModal?.pkEscape?.()) return;
-      // Go through the modal's own close button so its close handler runs (e.g. evolution, move learn).
-      // Without one the modal needs an answer (the first region choice) and stays open.
-      activeModal?.querySelector?.('.pk-close-btn[data-pk-close]')?.click();
+      escapeModal();
       return;
     }
     if (isToggle) return;
@@ -4218,6 +4266,8 @@ async function startGame(host, api, server) {
       if (disposed) return;
       const back = paused;
       paused = false;
+      placeBack();
+      backInOrder();
       if (back) catchUp();
       document.addEventListener('keydown', onKeyDown);
       const bal = api?.points?.balance?.() ?? 0;
@@ -4238,6 +4288,8 @@ async function startGame(host, api, server) {
       stopSpeedTimer();
       if (typeof offPoints === 'function') offPoints();
       document.removeEventListener('keydown', onKeyDown);
+      host.removeEventListener('pointerdown', backInOrder, true);
+      clearTimeout(leaveTimer);
       host.removeEventListener('pointerdown', onPointerDown, true);
       host.removeEventListener('wheel', onMenuScroll);
       host.removeEventListener('touchmove', onMenuScroll);

@@ -14,7 +14,7 @@ import { timedScene } from '../engine/clock.mjs';
 import { lookOf } from '../engine/looks.mjs';
 import { playerArt, regionOf } from '../engine/region.mjs';
 import { keepScroll, nextPlate } from './battle_controls.mjs';
-import { paintSea, cropTownMap, getTownMap, loadTownMap, locateOnMap, unseenOnMap } from './town_map.mjs';
+import { paintSea, createUnseen, cropTownMap, getTownMap, loadTownMap, locateOnMap, unseenOnMap } from './town_map.mjs';
 import { playFly } from './pt_fly.mjs';
 import { playFieldMove } from './pt_move.mjs';
 import { shownGender } from './pt_kit.mjs';
@@ -523,8 +523,8 @@ export function createStageUI(host, callbacks = {}) {
   ]);
   // Same crop as the town-map modal (`image.view` of the map info; style.css holds the first region's until it is read).
   // The canvas keeps the coordinate space of the whole picture, so cursor/head percentages stay exact.
-  const townVeils = el('div', { class: 'pk-town-veils', 'aria-hidden': 'true' }); // towns not reached yet, grey as on the town map
-  const townCanvas = el('div', { class: 'pk-town-canvas' }, [townArt, townVeils, townHere, townPlayer]);
+  const townUnseen = createUnseen(); // towns not reached yet, grey as on the town map
+  const townCanvas = el('div', { class: 'pk-town-canvas' }, [townArt, townUnseen.node, townHere, townPlayer]);
   const townMap = el('div', { class: 'pk-town-map', hidden: true }, [townCanvas]);
   const townView = el('div', { class: 'pk-town-view', hidden: true }); // a place with a picture of its own instead of the map
   const townName = el('strong', { class: 'pk-town-name' });
@@ -2188,11 +2188,7 @@ export function createStageUI(host, callbacks = {}) {
       fitTownMap(info.image);
       const spot = locateOnMap(info, mapId);
       if (spot?.image) setImgIfChanged(townArt, assetUrlFn(spot.image.src)); // a map of several pages: the page of the place, also when the map is read only now
-      townVeils.replaceChildren(...(visited ? unseenOnMap(info, visited, spot?.id) : []).map((box) => {
-        const veil = el('span', { class: 'pk-town-veil' });
-        Object.assign(veil.style, box);
-        return veil;
-      }));
+      townUnseen.show(spot?.image || info.image, visited ? unseenOnMap(info, visited, spot?.id) : []);
       townHere.hidden = !spot;
       townPlayer.hidden = !spot;
       if (!spot) {
@@ -2214,7 +2210,7 @@ export function createStageUI(host, callbacks = {}) {
     }
     townHere.hidden = true;
     townPlayer.hidden = true;
-    townVeils.replaceChildren();
+    townUnseen.show(null, []);
     loadTownMap().then(put, () => {});
   }
 
