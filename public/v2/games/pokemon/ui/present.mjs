@@ -10,7 +10,7 @@ export async function takePresent(ctx, { run, notice }) {
   const res = await ctx.payFor({ cost: ctx.priceOf('gift'), reasonKo: '포켓몬 도구 받기', whatKo: '도구를 받으려면', run });
   if (!res) return null;
   if (!res.ok) {
-    notice(res.reason, true);
+    notice(res.reason || '지금은 받을 수 없어요. 다시 말을 걸어 주세요.', true); // the day may have changed behind an open window
     return null;
   }
   ctx.persist();

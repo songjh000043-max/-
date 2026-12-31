@@ -364,7 +364,7 @@ test('포인트가 모자라면 아무것도 받지 않고 이유를 듣는다. 
   expect(g.errors).toEqual([]);
 });
 
-test('레벨 할아버지와 별의조각 아저씨: 보여 주고 나서 1 P로 받는다. 그냥 닫으면 오늘 안에 다시 받을 수 있다', async ({ page }) => {
+test('레벨 할아버지: 보여 주고 나서 1 P로 받는다. 그냥 닫으면 오늘 안에 다시 받을 수 있다', async ({ page }) => {
   const stamp = P.peopleStamp();
   const at = async (id, party, extra) => {
     const g = await open(page, person(id).at, party, extra, { width: 390, height: 800 });
@@ -376,7 +376,18 @@ test('레벨 할아버지와 별의조각 아저씨: 보여 주고 나서 1 P로
     await expect(page.locator('[data-pk-people="take"]')).toBeVisible();
     await page.keyboard.press('Escape');
   }
+  // Midnight passes behind the open window: another level is asked for now, so nothing is paid and the reason is told.
   await g.meet();
+  await page.evaluate(() => {
+    const real = [Date, Math.random];
+    window.__back = () => { [window.Date, Math.random] = real; };
+    window.Date = class extends real[0] { constructor(...a) { super(...(a.length ? a : [real[0].now() + 864e5])); } };
+    Math.random = () => 0;
+  });
+  await takeGift(page);
+  await expect(page.locator('.pk-modal')).toContainText('지금은 받을 수 없어요.');
+  await page.evaluate(() => window.__back());
+  expect((await g.rs()).pointsSpent || 0).toBe(0);
   await takeGift(page);
   await expect(page.locator('[data-pk-people="items"]')).toContainText('받았다!');
   await expect(page.locator('.pk-modal')).toContainText('Lv.30');
