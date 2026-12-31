@@ -997,3 +997,69 @@ test('답을 기다리는 물음은 배틀 옆에서 묻지 않고, 저장해도
   await expect(modal).toHaveCount(0);
   await expect.poll(async () => (await onDisk(page, 'ask-wait')).pendingAsk ?? null).toBe(null);
 });
+
+test('폰의 뒤로 가기(가장자리 쓸기·뒤로 단추)는 게임 안에서 한 걸음이고, 나가려면 이어서 한 번 더', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openGame(page);
+  const inGame = () => expect(page.locator('#main h1')).toHaveText('게임');
+  const back = () => page.evaluate(() => history.back());
+  const asked = page.locator('.pk-alert', { hasText: '한 번 더 뒤로 가면 게임에서 나가요' });
+  // A window, then the menu.
+  await page.evaluate(() => window.__pkDebug.openMenu('regions'));
+  await expect(page.locator('[data-pk-modal="region-hub"]')).toBeVisible();
+  await back();
+  await expect(page.locator('[data-pk-modal]')).toHaveCount(0);
+  await inGame();
+  await page.locator('.pk-menu-btn').click();
+  await expect(page.locator('.pk-start-menu')).toBeVisible();
+  await back();
+  await expect(page.locator('.pk-start-menu')).toHaveCount(0);
+  await inGame();
+  await expect(asked).toBeHidden();
+  // A board of the battle, then the battle itself: it asks, and playing on takes the question back.
+  await page.evaluate(async () => {
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const { createBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
+    const { getState, setState, getDb } = window.__pkDebug;
+    const save = getState();
+    const rs = save.regions.sinnoh;
+    Object.assign(rs, { started: true, playerName: '빛나', starterKey: '390', party: [createMon(getDb(), '392', 40)] });
+    rs.activeBattle = createBattle(getDb(), { kind: 'wild', wildMon: createMon(getDb(), '396', 5), catchable: true, stageId: rs.stageId, regionState: rs });
+    await setState(save);
+  });
+  await page.locator('.pk-cmd-fight').click();
+  await expect(page.locator('.pk-move-btn').first()).toBeVisible();
+  await back();
+  await expect(page.locator('.pk-cmd-fight')).toBeVisible();
+  await inGame();
+  await expect(asked).toBeHidden();
+  await back();
+  await expect(asked).toBeVisible();
+  await inGame();
+  await page.locator('.pk-cmd-fight').click();
+  await back();
+  await expect(page.locator('.pk-cmd-fight')).toBeVisible();
+  await inGame();
+  // Twice in a row: out to the site, and nothing of the game is left holding the back there.
+  await back();
+  await expect(asked).toBeVisible();
+  await back();
+  await expect(page.locator('#main h1')).toHaveText('홈');
+  await navTo(page, 'game');
+  await expect(page.locator('.pk-cmd-fight')).toBeVisible();
+  await back();
+  await expect(asked).toBeVisible();
+  await inGame();
+});
+
+test('폰: 어느 창도 뒤 화면을 다시 계산하는 필터(backdrop-filter)를 쓰지 않는다', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await openGame(page);
+  for (const id of ['map', 'bag', 'party', 'pc', 'pokedex', 'cards', 'regions', 'points']) {
+    await page.evaluate((menu) => window.__pkDebug.openMenu(menu), id);
+    await expect(page.locator('[data-pk-modal]')).toHaveCount(1);
+    expect(await page.evaluate(() => [...document.querySelectorAll('.game-host *')].filter((n) => (getComputedStyle(n).backdropFilter || 'none') !== 'none').map((n) => n.className)), id).toEqual([]);
+  }
+  await context.close();
+});

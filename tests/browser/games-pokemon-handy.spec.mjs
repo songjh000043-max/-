@@ -134,17 +134,23 @@ test('무대의 타운맵: 아직 안 가 본 마을은 회색이고, 가 보면
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, { stageId: 'ch02_jubilife' });
   await mapOnStage(page);
-  const veils = page.locator('.pk-town-map .pk-town-veil');
-  const grey = () => page.evaluate(() => {
-    const [map, all] = [document.querySelector('.pk-town-canvas').getBoundingClientRect(), [...document.querySelectorAll('.pk-town-veil')]];
-    const { places, image } = window.__pkDebug.getDb().mapInfo;
-    return places.filter((p) => p.rects.every(([x, y, w, h]) => all.some((n) => {
-      const box = n.getBoundingClientRect();
-      const [cx, cy] = [map.left + (x + w / 2) / image.width * map.width, map.top + (y + h / 2) / image.height * map.height];
-      return box.left < cx && box.right > cx && box.top < cy && box.bottom > cy;
-    }))).map((p) => p.id);
-  });
-  await expect(veils.first()).toHaveCSS('backdrop-filter', /grayscale/);
+  /** The towns whose marker is without colour on the screen itself. */
+  const grey = async () => {
+    const shotOf = await page.locator('.pk-town-canvas').screenshot({ animations: 'disabled' });
+    return page.evaluate(async (data) => {
+      const { places, image } = window.__pkDebug.getDb().mapInfo;
+      const img = Object.assign(new Image(), { src: `data:image/png;base64,${data}` });
+      await img.decode();
+      const g = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+      g.drawImage(img, 0, 0);
+      const colour = ([x, y, w, h]) => {
+        const [r, gr, b] = g.getImageData(Math.floor((x + w / 2) / image.width * img.width), Math.floor((y + h / 2) / image.height * img.height), 1, 1).data;
+        return Math.max(r, gr, b) - Math.min(r, gr, b);
+      };
+      return places.filter((p) => p.flyable && p.rects.every((r) => colour(r) < 6)).map((p) => p.id);
+    }, shotOf.toString('base64'));
+  };
+  await expect(page.locator('.pk-town-map .pk-map-unseen img')).toHaveCSS('filter', /grayscale/);
   const before = await grey();
   expect(before).toContain('SNOWPOINT_CITY');
   expect(before).toContain('ETERNA_CITY');

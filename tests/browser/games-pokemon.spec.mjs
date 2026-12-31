@@ -591,8 +591,11 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   const city = mapModal.locator('[data-pk-map-zone="OREBURGH_CITY"]');
   await expect(city).toHaveClass(/is-visited/);
   const unvisited = mapModal.locator('.pk-tmap-zone.is-locked').first();
-  await expect(unvisited.locator('.pk-tmap-piece').first()).toHaveCSS('backdrop-filter', /grayscale/);
-  await expect(city.locator('.pk-tmap-piece').first()).toHaveCSS('backdrop-filter', 'none');
+  const grey = mapModal.locator('.pk-map-unseen');
+  await expect(grey.locator('img')).toHaveCSS('filter', /grayscale/);
+  const unseen = (await grey.getAttribute('data-pk-unseen')).split(' ');
+  expect(unseen).toContain(await unvisited.getAttribute('data-pk-map-zone'));
+  expect(unseen).not.toContain('OREBURGH_CITY');
   await expect(mapModal.locator('.pk-map-pin-dot')).toHaveCount(0);
   await expect(mapModal).not.toContainText('방문한 지역 빠른 선택');
   const info = mapModal.locator('.pk-tmap-info');
