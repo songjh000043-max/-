@@ -16,7 +16,7 @@ import { castLine } from '../../public/v2/games/pokemon/engine/resort.mjs';
 import { createEmptyRegionState, normalizeRegionState, STAT_KEYS } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { advanceStage, buyFacilityItem, buyItem, evaluatePokedex, getStageProgressSummary, useFieldItem } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { drawWild } from '../../public/v2/games/pokemon/engine/wild.mjs';
-import { expectNoOverflow, openJohto } from './games-kit.mjs';
+import { expectNoOverflow, openJohto, takeGift } from './games-kit.mjs';
 
 /** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
 async function openPlace(page, id) {
@@ -392,6 +392,7 @@ for (const size of [[1280, 800], [390, 800]]) {
     await page.locator('[data-pk-facility="people"]').click();
     await g.fits('people-list');
     await page.locator('[data-pk-destination="game_director"]').click();
+    await takeGift(page);
     await expect(page.locator('[data-pk-people="items"]')).toContainText('둥근부적');
     await expect(page.locator('[data-pk-people="dex-national"]')).toContainText('/ 434');
     await g.fits('director-oval');
@@ -400,6 +401,7 @@ for (const size of [[1280, 800], [390, 800]]) {
 
     await g.visit('ch07_route_214_213', [['387', 30]], { pokedexSeen: [...new Set([...SINNOH, ...NATIONAL])], pokedexCaught: [], bag: { 'oval-charm': 1 } });
     await meet();
+    await takeGift(page);
     await expect(page.locator('[data-pk-people="items"]')).toContainText('빛나는부적');
     await g.fits('director-shiny');
     expect((await g.rs()).bag).toMatchObject({ 'oval-charm': 1, 'shiny-charm': 1 });

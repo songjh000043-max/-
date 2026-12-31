@@ -541,7 +541,10 @@ test('화면: 마이스터의 집 — 선물·도감 조언·교환 확인, 좁�
   await facility(page, 'meister').click();
   const box = modal(page, 'meister');
   await expect(box.locator('[data-pk-bz-target]')).toHaveCount(3);
-  expect((await region()).bag).toMatchObject({ 'rare-candy': 3, 'luxury-ball': 5 });
+  expect((await region()).bag['rare-candy'] || 0).toBe(0); // the welcome gift waits to be taken
+  await box.locator('[data-pk-bz="welcome"]').click();
+  await expect(box.locator('[data-pk-bz="welcome"]')).toHaveCount(0);
+  expect(await region()).toMatchObject({ pointsSpent: 1, bag: { 'rare-candy': 3, 'luxury-ball': 5 } });
   await expect(box.locator('[data-pk-fac-pick="0"]')).toBeDisabled();
   await fits('[data-pk-modal="meister"] .pk-modal', 'meister');
   await box.locator('[data-pk-fac-pick="1"]').click();

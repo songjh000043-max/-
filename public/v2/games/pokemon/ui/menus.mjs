@@ -13,7 +13,7 @@ import {
 } from '../engine/story.mjs';
 import { configOf, professorKo, regionOf } from '../engine/region.mjs';
 import { collectDaycareEgg, DAYCARES, depositToDaycare, getDaycareStatus, withdrawFromDaycare } from '../engine/daycare.mjs';
-import { ROTOM_FORMS, changeRotomForm, claimGift, isRotom } from '../engine/gifts.mjs';
+import { ROTOM_FORMS, changeRotomForm, claimGift, claimGracidea, GRACIDEA, gracideaWaits, isRotom } from '../engine/gifts.mjs';
 import { costTag } from '../engine/points.mjs';
 import { TM_PRICE, buyMachine, machineBlock, machineCatalog } from '../engine/machines.mjs';
 import {
@@ -45,13 +45,14 @@ import {
   facilityTownKo,
   tapOnce,
 } from './menu_kit.mjs';
-import { deptFloors, HERB_STOCK, TM_FLOOR, deptStock, flowerStock } from '../engine/item_sources.mjs';
+import { deptFloors, HERB_STOCK, itemNameKo, TM_FLOOR, deptStock, flowerStock } from '../engine/item_sources.mjs';
 import { buildTmPocket } from './pt_bag.mjs';
 import { facCounter, facModal, facPartyPicker, ptCoin, ptTabs, shopItemRow, shopMachineRow, shopPane, storeSearch } from './pt_fac.mjs';
 import { ptButton, ptGauge, ptGender, ptMessage, ptShiny, ptType } from './pt_kit.mjs';
 import { CASE_FROM_KO, ensurePoffinStyle, poffinIcon, poffinShop } from './poffin_kit.mjs';
 import { hasCase, poffinNameKo, STORE_POFFINS } from '../engine/poffin.mjs';
 import { partyCard } from './pt_party.mjs';
+import { presentButton } from './present.mjs';
 
 // Every screen keeps being imported from here, whichever module draws it.
 export {
@@ -572,9 +573,10 @@ export function renderHerbShopModal(db, regionState, { onChange, onClose } = {})
   return shell.backdrop;
 }
 
-/** 플라워숍: one free berry a day + berry counter. */
-export function renderFlowerShopModal(db, regionState, { gracidea = false, onChange, onClose } = {}) {
+/** 플라워숍: a berry a day + berry counter. `ctx` = `{ priceOf, payFor, persist, updateHeader }` for what is handed over (ui/present.mjs). */
+export function renderFlowerShopModal(db, regionState, { ctx, onChange, onClose } = {}) {
   const rs = regionState;
+  const gracidea = gracideaWaits(rs);
   const shell = facilityShell(rs, {
     name: 'flower',
     title: '플라워숍 「꽃향기」',
@@ -592,35 +594,27 @@ export function renderFlowerShopModal(db, regionState, { gracidea = false, onCha
       shell.syncMoney();
     },
   });
-  const freeBox = el('div', { className: 'pk-fx-paper pk-fac-free' });
-  function paintFree() {
+  /** One present on its paper: what it is, and the button that takes it. */
+  const paper = (title, text, button, data) => el('div', { className: 'pk-fx-paper pk-fac-free', dataset: data }, [
+    el('div', { className: 'pk-fac-free-text' }, [el('strong', { text: title }), el('span', { text })]),
+    button,
+  ]);
+  const presents = el('div', { className: 'pk-fac-presents' });
+  function paintPresents() {
     const claimed = rs.flowerClaimedStamp === todayKey();
-    freeBox.replaceChildren(
-      el('div', { className: 'pk-fac-free-text' }, [
-        el('strong', { text: '오늘의 열매' }),
-        el('span', { text: claimed ? '오늘은 이미 받았어요. 내일 또 와 주세요.' : '하루에 한 번, 열매 하나를 그냥 받을 수 있어요.' }),
-      ]),
-      ptButton(claimed ? '받았어요' : '받는다', {
-        tone: 'main',
-        disabled: claimed,
-        dataset: { pkFlower: 'free' },
-        onClick: () => {
-          const res = claimFlowerBerry(db, rs);
-          if (!res.ok) {
-            shell.notice(res.reason, true);
-            return;
-          }
-          shell.say(`오늘의 선물이에요! ${withJosa(res.nameKo, '을', '를')} 받았다!`);
-          onChange?.();
-          paintFree();
-          stock.paint();
-        },
-      }),
-    );
+    presents.replaceChildren(...[
+      gracideaWaits(rs) ? paper(itemNameKo(db, GRACIDEA), '낮에 쉐이미에게 쓰면 모습이 바뀌어요.', presentButton(ctx, {
+        notice: shell.notice, dataset: { pkFlower: 'gracidea' }, run: (r) => ({ ok: claimGracidea(r) }),
+        got: () => { shell.say('소중히 여겨 주세요!'); shell.notice(`${withJosa(itemNameKo(db, GRACIDEA), '을', '를')} 받았다!`); paintPresents(); },
+      })) : null,
+      paper('오늘의 열매', claimed ? '오늘은 이미 받았어요. 내일 또 와 주세요.' : '하루에 한 번, 열매 하나를 받을 수 있어요.', claimed ? ptButton('받았어요', { tone: 'main', disabled: true, dataset: { pkFlower: 'free' } }) : presentButton(ctx, {
+        notice: shell.notice, dataset: { pkFlower: 'free' }, run: (r) => claimFlowerBerry(db, r),
+        got: ({ nameKo }) => { shell.say(`오늘의 선물이에요! ${withJosa(nameKo, '을', '를')} 받았다!`); paintPresents(); stock.paint(); },
+      })),
+    ].filter(Boolean));
   }
-  paintFree();
-  if (gracidea) shell.notice('그라시데아꽃을 받았다!');
-  shell.content.replaceChildren(freeBox, el('h3', { className: 'pk-fx-title', text: '파는 열매' }), stock.listEl);
+  paintPresents();
+  shell.content.replaceChildren(presents, el('h3', { className: 'pk-fx-title', text: '파는 열매' }), stock.listEl);
   return shell.backdrop;
 }
 

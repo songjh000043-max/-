@@ -16,6 +16,7 @@ import { regionShortKo } from '../engine/region.mjs';
 import { createNotice, el, facilityShell, getItem, itemImg, makeImg } from './menus.mjs';
 import { tapOnce } from './menu_kit.mjs';
 import { facModal } from './pt_fac.mjs';
+import { presentLabel, takePresent } from './present.mjs';
 
 const SHEET_URL = new URL('../assets/ui/underground/sheet.png', import.meta.url).href;
 const SHEET_COLS = 10;
@@ -228,12 +229,10 @@ export function createUndergroundFeature(ctx) {
     if (got) shell.content.replaceChildren(down());
     else {
       shell.content.replaceChildren(pic('explorer-kit', 72), el('button', {
-        type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkUg: 'kit' }, text: '탐험세트를 받는다',
-        onClick: () => {
-          if (!claimExplorerKit(ctx.rs())) return;
+        type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkUg: 'kit' }, text: presentLabel(ctx, '탐험세트를 받는다'),
+        onClick: async () => {
+          if (!await takePresent(ctx, { notice: shell.notice, run: (r) => ({ ok: claimExplorerKit(r) }) })) return;
           received = true;
-          ctx.persist();
-          ctx.updateHeader();
           shell.say('가방에서 탐험세트를 쓰면 어디서든 지하통로로 내려갈 수 있단다. 벽을 파면 보물이 나올 게야!');
           shell.notice(ctx.gotItemLine('탐험세트'));
           shell.content.replaceChildren(pic('explorer-kit', 72), down());

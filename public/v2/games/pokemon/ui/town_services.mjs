@@ -19,6 +19,7 @@ import {
 import { getMoney, getPlayerGender, getPlayerName, isEggMon, isOpen, tapOnce } from './menu_kit.mjs';
 import { facGot, ptCoin, ptTabs, shopItemRow, shopMachineRow, shopPane, storeSearch } from './pt_fac.mjs';
 import { ptButton, ptCategory, ptMenu, ptType } from './pt_kit.mjs';
+import { presentButton, presentLabel, takePresent } from './present.mjs';
 import { discIcon } from './pt_bag.mjs';
 import { playLearn } from './pt_learn.mjs';
 
@@ -304,15 +305,17 @@ export function createTownServicesFeature(ctx) {
 
   function openLucky(house) {
     const rs = ctx.rs();
-    const res = drawLottery(rs, trainerNo(getPlayerName(rs), getPlayerGender(rs)));
+    const mine = trainerNo(getPlayerName(rs), getPlayerGender(rs));
+    const res = drawLottery(rs, mine, { take: false });
     const shell = counter({ name: 'radio-tower', title: '행운의 번호', subtitle: house.title, who: house.who, money: false });
     if (res.state !== 'done') saved();
     shell.say(res.state === 'done' ? '오늘은 이미 번호를 맞춰 봤어요. 내일 또 도전해 주세요!'
       : res.state === 'won' ? `${monName(db, res.mon)}의 ID와 끝 ${res.digits}자리가 같아요! 축하합니다!` : '아쉽지만 맞는 번호가 없네요. 내일 또 도전해 주세요!');
-    shell.show(
-      el('p', { className: 'pk-svc-number', dataset: { pkLucky: res.state }, text: res.number }),
-      ...res.items.map((it) => facGot([itemImg(getItem(db, it.slug), 40)], `${withJosa(itemNameKo(db, it.slug), '을', '를')} 받았다!`)),
-    );
+    const paint = (prize) => shell.show(el('p', { className: 'pk-svc-number', dataset: { pkLucky: res.state }, text: res.number }), prize);
+    paint(res.ok ? el('div', { className: 'pk-fx-acts' }, [presentButton(ctx, {
+      run: (r) => drawLottery(r, mine), notice: shell.notice, dataset: { pkService: 'lucky-take' },
+      got: ({ items: [it] }) => paint(facGot([itemImg(getItem(db, it.slug), 40)], `${withJosa(itemNameKo(db, it.slug), '을', '를')} 받았다!`)),
+    })]) : null);
     shell.open();
   }
 
@@ -354,12 +357,11 @@ export function createTownServicesFeature(ctx) {
     const rowsNow = () => [
       house.kind === 'radio' ? ['행운의 번호를 맞춰 본다', { dataset: { pkService: 'lucky' }, onClick: () => openLucky(house) }] : null,
       house.kind === 'radio' && !quizDone(rs, house.quiz) ? ['퀴즈에 도전한다', { dataset: { pkService: 'quiz' }, onClick: () => openQuiz(house) }] : null,
-      gift ? [gift.labelKo, {
+      gift ? [presentLabel(ctx, gift.labelKo), {
         dataset: { pkService: 'gift' },
-        onClick: () => {
-          if (!houseGift(data(), rs, house) || !giveItem(rs, gift.slug)) return;
-          saved();
-          shell.show(facGot([itemImg(getItem(db, gift.slug), 40)], `${withJosa(itemNameKo(db, gift.slug), '을', '를')} 받았다!`), talk(shell, [...gift.pages, ...gift.after]));
+        onClick: async () => {
+          const res = await takePresent(ctx, { notice: shell.notice, run: (r) => ({ ok: Boolean(houseGift(data(), r, house)) && giveItem(r, gift.slug), reason: '더 이상 담을 수 없어요.' }) });
+          if (res) shell.show(facGot([itemImg(getItem(db, gift.slug), 40)], `${withJosa(itemNameKo(db, gift.slug), '을', '를')} 받았다!`), talk(shell, [...gift.pages, ...gift.after]));
         },
       }] : null,
       house.heal ? [house.heal.labelKo, {

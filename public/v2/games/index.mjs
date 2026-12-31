@@ -12,7 +12,7 @@ export const POKEMON_MODULES = {
     + 'region_johto region_kanto resort roam rocket_trap safari speed state story town_services trainer_tower trainers underground wild',
   ui: 'alph_ruins alph_ruins_style amity apricorn apricorn_style assets battle_controls battleground battlezone berries bridge_scene '
     + 'bug_contest dungeon_puzzle dungeon_puzzle_style exchange ferry field_tools finds fishing frontier game_corner gifts habitats honey '
-    + 'hub menu_kit menus people poffin poffin_kit pokeathlon pokeathlon_style pt_bag pt_bag_style pt_card pt_card_style pt_detail '
+    + 'hub menu_kit menus people poffin poffin_kit pokeathlon pokeathlon_style present pt_bag pt_bag_style pt_card pt_card_style pt_detail '
     + 'pt_detail_style pt_dex pt_dex_style pt_fac pt_fac_style pt_fly pt_fly_style pt_hub pt_hub_style pt_intro pt_intro_style pt_item_dex '
     + 'pt_kit pt_kit_style pt_learn pt_move pt_party pt_party_style pt_pc pt_pc_style pt_windows pt_windows_style radar resort road_paint road_scene rocket_trap '
     + 'safari save_gate seeker shiny_show stage stage_show start_menu town_map town_paint town_services trainer_tower trainers underground wild',

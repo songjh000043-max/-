@@ -327,6 +327,7 @@ ${X} .pk-dc-img { width: 80px; height: 80px; object-fit: contain; image-renderin
 ${X} .pk-dc-line { font-size: 13px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
 ${X} .pk-dc-slot > .pk-pt-btn { min-width: 96px; margin-top: 4px; }
 ${X} :is(.pk-dc-egg, .pk-fac-free) { display: flex; align-items: center; gap: 10px; min-width: 0; }
+${X} .pk-fac-presents { display: grid; gap: 8px; min-width: 0; }
 ${X} :is(.pk-dc-egg-text, .pk-fac-free-text) { flex: 1 1 auto; display: grid; gap: 2px; min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.4; word-break: keep-all; }
 ${X} :is(.pk-dc-egg-text, .pk-fac-free-text) > strong { font-size: 15px; }
 ${X} :is(.pk-dc-egg-text, .pk-fac-free-text) > span { color: #506070; }
