@@ -69,9 +69,10 @@ test('물 위에는 헤엄치거나 낚시하거나 잠수하는 사람만 선�
   expect(all.filter((t) => t.bg && ![t.bg, t.enemyGround, t.playerGround].every((x) => x && asset(x))).map((t) => t.id)).toEqual([]);
 });
 
-test('물·폭포·바닷속의 39명은 조건이 붙어 길을 막지 않는다', () => {
+test('물·폭포·바닷속의 43명은 조건이 붙어 길을 막지 않는다', () => {
   expect(extras.filter(([, , hm]) => !hmIds.includes(hm))).toEqual([]);
-  expect(['surf', 'waterfall', 'dive'].map((hm) => extras.filter((e) => e[2] === hm).length)).toEqual([15, 4, 20]);
+  // Surf was 15: the four on the far bank of Route 103 (Daisy, Amy and Liv, Miguel, Andrew) are only met over the water (L-121).
+  expect(['surf', 'waterfall', 'dive'].map((hm) => extras.filter((e) => e[2] === hm).length)).toEqual([19, 4, 20]);
   expect(story.stages.flatMap((s) => s.trainers).filter((t) => t.hm).map((t) => t.id), '`trainers`의 hm은 읽히지 않는다').toEqual([]);
   // In a town and at the Battle Resort nobody stands in the way: who waits there is met by choice.
   for (const id of ['hn_tw_fortree', 'hn_pg_battle_resort']) {
