@@ -6,8 +6,10 @@
  * The floor is one picture per room (and height of the water): each column of pixels runs from the back to the front, a height lifts it up and the
  * drop to what lies in front is its wall. Everything that moves is stamped on it, cut off where a higher floor stands in front.
  */
+import { isStuck } from '../engine/gym_machines.mjs';
 import { clockStage, DIRS, personAt, roomOf, tileAt } from '../engine/gym_puzzle.mjs';
 import { assetUrl, loadImage } from './assets.mjs';
+import * as MORE from './gym_paint_more.mjs';
 import { noise } from './road_paint.mjs';
 
 export const T = 16;
@@ -171,6 +173,9 @@ for (const c of 'wbfF') FLOORS.garden[c] = FLOORS.garden.g;
 for (const c of 'fbdx') FLOORS.dojo[c] = FLOORS.dojo['.'];
 for (const c of 'kqM') FLOORS.ghost[c] = FLOORS.ghost['.'];
 
+Object.assign(FLOORS.ice, MORE.FLOORS.ice);
+for (const name of ['web', 'candle', 'waterfall', 'lava']) FLOORS[name] = MORE.FLOORS[name];
+
 function flower(px, pz, tone, pale) {
   const [fx, fz] = [wrap(px + (Math.floor(pz / 8) % 2) * 5, 11) - 4, wrap(pz, 8) - 3];
   const r = Math.abs(fx) + Math.abs(fz);
@@ -194,9 +199,11 @@ const WALLS = {
   gears: (v, rest, px, { art, h }) => (art === 'v' && h < 2 ? '#24242c' : v < 3 ? '#b8c018' : px % 32 < 2 || rest < 2 ? '#8c9408' : v % 8 === 4 ? '#949c08' : '#a8b010'),
 };
 
+Object.assign(WALLS, MORE.WALLS);
+
 /** Behind the last row: `[pixels high, (px, v from the top, q) → colour]`. */
 const BACKS = {
-  ice: [18, (px, v) => (v > 15 ? '#dcf4ff' : (px + v) % 12 < 2 || wrap(px - v, 12) < 2 ? '#5c88c8' : '#3a5ea4')],
+  ice: [18, (px, v, { art }) => (art === 'W' ? FLOORS.ice.W(px & 15, v & 15, px, v) : v > 15 ? '#dcf4ff' : (px + v) % 12 < 2 || wrap(px - v, 12) < 2 ? '#5c88c8' : '#3a5ea4')],
   garden: [20, (px, v) => (v > 14 ? '#1cb858' : v > 9 && noise(px >> 3, 3) > 0.35 ? '#ffffff' : v > 6 && noise(px >> 4, 5) > 0.5 ? '#ffffff' : '#8cccf4')],
   dojo: [16, (px, v) => (v > 13 ? '#c8a878' : v > 3 && v < 11 && px % 48 > 18 && px % 48 < 32 ? (px % 48 > 20 && px % 48 < 30 && v > 4 && v < 10 ? '#fffaf0' : '#a85848') : v % 5 === 4 ? '#f0dcc0' : '#fcf0dc')],
   pool: [10, (px, v) => (v < 3 ? '#4c74dc' : px % 16 > 5 && px % 16 < 11 && v > 4 && v < 8 ? '#6c747c' : '#9c9ca8')],
@@ -204,8 +211,9 @@ const BACKS = {
   ghost: [30, (px, v) => (v > 26 ? '#302838' : v % 6 === 0 || (px + (Math.floor(v / 6) % 2) * 9) % 18 === 0 ? '#302c34' : noise(px >> 2, v >> 1) > 0.9 ? '#5c5068' : '#46444c')],
   gears: [26, (px, v) => (v > 23 ? '#5c6c58' : px % 40 === 0 || v === 0 ? '#84a07c' : px % 40 === 3 && v % 20 === 3 ? '#6c8868' : '#aecaa8')],
 };
-const VOID = { ice: '#7cc8f0', garden: '#1a9c50', dojo: '#4a2c18', pool: '#2468b0', steel: '#101216', ghost: '#07050c', gears: '#17171d' };
-/** What the mat before a leader is made of. */
+Object.assign(BACKS, MORE.BACKS);
+const VOID = { ice: '#7cc8f0', garden: '#1a9c50', dojo: '#4a2c18', pool: '#2468b0', steel: '#101216', ghost: '#07050c', gears: '#17171d', ...MORE.VOID };
+/** What the mat before a leader is made of, where one lies. */
 const MATS = { ice: ['#20c8a8', '#0c9880', '#40b8b0'], garden: ['#90fc90', '#08b808', '#f0d008'], dojo: ['#e078c0', '#8838a0', '#f8c828'], pool: ['#20b8a8', '#0c8078', '#f0c818'], steel: ['#7c848c', '#5c646c', '#e8d020'], ghost: ['#f8a858', '#a87038', '#f0d008'], gears: ['#f8e048', '#d09818', '#606878'] };
 
 /* ------------------------------------------------------------------ people */
@@ -306,6 +314,7 @@ const THINGS = {
   crown: [12, 7, (g) => { g.fillStyle = '#6c4800'; g.fillRect(0, 1, 12, 6); g.fillStyle = '#f8d030'; g.fillRect(1, 3, 10, 3); for (const x of [1, 5, 9]) g.fillRect(x, 1, 2, 3); g.fillStyle = '#e83848'; g.fillRect(5, 4, 2, 1); g.clearRect(3, 0, 2, 2); g.clearRect(7, 0, 2, 2); }],
   check: [10, 9, (g) => { g.lineWidth = 4.4; g.strokeStyle = '#ffffff'; g.beginPath(); g.moveTo(2, 4.5); g.lineTo(4.4, 7); g.lineTo(8.4, 2); g.stroke(); g.lineWidth = 2.2; g.strokeStyle = '#10a038'; g.stroke(); }],
 };
+Object.assign(THINGS, MORE.THINGS);
 const drawn = new Map();
 function thing(name) {
   if (!drawn.has(name)) {
@@ -317,7 +326,7 @@ function thing(name) {
   return drawn.get(name);
 }
 /** The things a letter of `art` stands for. */
-const STANDS = { garden: { b: 'bush', f: 'posts', w: 'daisies', F: 'nozzle' }, dojo: { f: 'rail', b: 'bench', d: 'weights', x: 'locker' }, ghost: { k: 'skull' } };
+const STANDS = { garden: { b: 'bush', f: 'posts', w: 'daisies', F: 'nozzle' }, dojo: { f: 'rail', b: 'bench', d: 'weights', x: 'locker' }, ghost: { k: 'skull' }, ...MORE.STANDS };
 
 /** The signs over the doors of a dark room and on its lit tile. */
 const SIGNS = {
@@ -353,12 +362,15 @@ export function createGymPainter(def, { people, onReady }) {
   const floors = new Map();
   const spots = new Map();
   const sheet = sheetOf(people.sheet, onReady);
+  const block = def.kind === 'ice_blocks' ? sheetOf(people.things.ice_block, onReady) : null;
+  const machines = MORE.machinesOf(def);
 
   /** The height of a tile as it is drawn: a ring is a stage, a wall stands above its floor, the bottom of a machine room lies deep. */
   function tall(room, x, z) {
     const art = letter(room, x, z);
     if (art === ' ') return null;
-    const h = room.h ? num(room.h, x, z) : 0;
+    const rows = room.look || room.h; // `look`: heights that are only seen
+    const h = rows ? num(rows, x, z) : 0;
     if (h == null) return art === 'v' ? 0 : null;
     const over = num(room.h2, x, z) ?? h;
     if (theme === 'dojo' && 'RT'.includes(art)) return Math.max(2, h);
@@ -370,15 +382,15 @@ export function createGymPainter(def, { people, onReady }) {
   }
 
   /** `{ canvas, top, w, d, depth, h(x, z), surface(px, pz) }` of a room. Every height of the water is a floor of its own: it moves by half tiles. */
-  function floorOf(room, moving) {
+  function floorOf(room, moving, on = false) {
     const level = Math.round(moving);
-    const key = `${room.id}|${def.water ? level : ''}`;
+    const key = `${room.id}|${def.water ? level : on}`;
     if (floors.has(key)) return floors.get(key);
     const [w, d] = [room.tiles[0].length * T, room.tiles.length * T];
     const cells = room.tiles.flatMap((row, z) => [...row].map((c, x) => {
       const art = letter(room, x, z);
       const h = tall(room, x, z);
-      return h == null ? null : { art, h, x, z, tile: c, up: room.up?.[z]?.[x] || '.', room: room.id, near: (dx, dz) => letter(room, x + dx, z + dz) };
+      return h == null ? null : { art, h, x, z, tile: c, up: room.up?.[z]?.[x] || '.', room: room.id, on, near: (dx, dz) => letter(room, x + dx, z + dz) };
     }));
     const W = w / T;
     const cell = (x, z) => (x < 0 || z < 0 || x >= W || z * T >= d ? null : cells[z * W + x]);
@@ -479,7 +491,16 @@ export function createGymPainter(def, { people, onReady }) {
   function decorate(g, room, floor) {
     const at = (x, z, h = floor.h(x, z)) => [x * T, z * T - h * K + floor.top];
     const { leader } = def;
-    if (leader.room === room.id) {
+    if (leader.room === room.id && theme === 'lava') {
+      const [cx, cy] = [leader.x * T + 8, at(0, leader.z)[1] + 14];
+      for (const [rad, tone] of [[27, '#a83020'], [25, '#e86848'], [22, '#1c2024'], [21, '#5cb8b0'], [17, '#c85040'], [15, '#70ccc0'], [10, '#48a49c']]) ball(g, cx, cy, rad, rad * 0.92, tone);
+    } else if (leader.room === room.id && theme === 'candle') {
+      const [cx, cy] = [leader.x * T + 8, at(0, leader.z)[1]];
+      g.save();
+      g.beginPath(); g.rect(cx - 40, cy, 80, 40); g.clip();
+      for (const [rad, tone] of [[36, '#585010'], [35, '#c8c020'], [32, '#74706c'], [22, '#94908c'], [16, '#c8b820'], [14, '#e0b8a8']]) ball(g, cx, cy, rad, rad, tone);
+      g.restore();
+    } else if (leader.room === room.id && MATS[theme]) {
       const [mx, my] = at(leader.x - 1, leader.z);
       const [pale, deep, rim] = MATS[theme];
       for (let v = 0; v < 28; v += 1) {
@@ -512,7 +533,7 @@ export function createGymPainter(def, { people, onReady }) {
     }
     if (room.exit) {
       const [sx, sy] = at(room.exit.x, room.exit.z + 1);
-      arch(g, sx + 8, sy, '#f8d820', '#20202a');
+      arch(g, sx + 8, sy, theme === 'ice' ? '#d88c28' : '#f8d820', '#20202a');
     }
     if (theme === 'dojo') for (const [x0, z0, x1, z1] of ringsOf(room)) {
       const [ax, ay] = at(x0, z0, 2);
@@ -568,6 +589,7 @@ export function createGymPainter(def, { people, onReady }) {
       if (name) out.push({ px: x * T + 8, pz: z * T + (c === 'w' ? 8 : 14), name, z });
     }));
     for (const s of def.statues) if (s.room === room.id) out.push({ px: s.x * T + 8, pz: s.z * T + 14, name: 'statue' });
+    for (const [name, x, z] of room.things || []) out.push({ px: x * T, pz: z * T, name });
     for (const [x, z, h] of room.coils || []) out.push({ px: x * T, pz: z * T, h, name: 'coil' });
     standing.set(room.id, out);
     return out;
@@ -578,7 +600,7 @@ export function createGymPainter(def, { people, onReady }) {
     const { board, beaten } = s;
     const room = roomOf(def, board.room);
     const level = s.level ?? (def.water ? def.water.levels[board.level] : 0);
-    const floor = floorOf(room, level);
+    const floor = floorOf(room, level, Boolean(def.winch) && !board.winch);
     const { top, depth, w } = floor;
     const y0 = (pz, h) => Math.round(pz - h * K) + top;
     g.drawImage(floor.canvas, 0, 0);
@@ -620,6 +642,7 @@ export function createGymPainter(def, { people, onReady }) {
       for (const i of [4, 11]) box(g, x * T + i, sy, 1, len, '#c08c34');
     }
     if (def.lifts) lifts(g, room, s, y0);
+    machines.flat(g, room, s, y0);
     if (room.gears) gears(g, room, s, y0);
     for (const b of room.buttons || def.buttons || []) button(g, b, def.water ? y0(b[1] * T, Math.max(level, floor.h(b[0], b[1]))) : y0(b[1] * T, gearH(room, b)), s);
     if (def.clock) hands(g, s, y0);
@@ -630,8 +653,9 @@ export function createGymPainter(def, { people, onReady }) {
       box(g, x * T + 1, y + 1, 14, 14, '#143a74');
       sign(g, room.doors[board.door][0], x * T + 8, y + 8, '#c8fbff', 0.9);
     }
-    const mates = def.trainers.filter((t) => t.room === board.room).map((t) => ({ t, spot: { ...personAt(def, board, t), ...(s.moved?.[t.id] || {}) }, won: beaten.has(t.id) }));
-    for (const { t, spot, won } of mates) if (!won && !s.moved?.[t.id] && def.kind !== 'dark_doors') gaze(g, spot, t.sight, (x, z) => y0(z * T, Math.max(floor.h(x, z), 0)), room);
+    const mates = def.trainers.filter((t) => t.room === board.room).map((t) => { const no = def.trainers.indexOf(t); return { t, no, spot: { ...personAt(def, board, t), ...(s.moved?.[no] || {}) }, won: beaten.has(t.id) }; });
+    // In the dark nobody's look is shown: the marks would tell where the floor is.
+    for (const { t, no, spot, won } of mates) if (!won && !s.moved?.[no] && def.kind !== 'dark_doors' && !def.falls) gaze(g, spot, t.sight, (x, z) => y0(z * T, Math.max(floor.h(x, z), 0)), room);
 
     // Everything that stands, from the back to the front.
     const all = standsOf(room).map((o) => ({ pz: o.pz, draw: () => {
@@ -652,39 +676,59 @@ export function createGymPainter(def, { people, onReady }) {
         if (c === '#') all.push({ pz: fountainZ * T + 9, draw: () => stamp(thing('jet'), x * T + 8, fountainZ * T + 10 - (s.tick % 2), 0, { alpha: 0.9 }) });
       });
     }
+    for (const [x, z, i] of def.carts?.levers || []) all.push({ pz: z * T + 13, draw: () => { g.save(); g.translate(x * T - 1, y0(z * T, floor.h(x, z)) - 3); machines.lever(g, i, ((s.flip ?? board.flip) >> i) & 1); g.restore(); } });
+    if (def.winch) {
+      const { x, z } = def.winch;
+      all.push({ pz: z * T, draw: () => { g.save(); g.translate(x * T + 8, y0((z + 1) * T, floor.h(x, z + 1)) - 11); g.rotate((s.wheel || 0) * Math.PI); g.drawImage(thing('valve'), -9, -9); g.restore(); } });
+      all.push({ pz: 5 * T, draw: () => machines.bridge(g, y0) }, { pz: def.leader.z * T + 15, draw: () => machines.water(g, s, y0) });
+    }
+    (board.blocks || []).forEach((p, i) => {
+      const [x, z] = s.blocks?.[i] || p;
+      if (block.ready) all.push({ pz: z * T + 14, draw: () => {
+        const [px, y] = [Math.round(x * T) - 8, Math.round(y0(z * T, 0)) - 15];
+        if (isStuck(board, i)) { g.globalAlpha = 0.5; box(g, px + 7, y + 13, 18, 19, '#ffffff'); g.globalAlpha = 1; }
+        g.drawImage(block.img, 0, 0, CELL, CELL, px, y, CELL, CELL); // the picture of the DS as it is
+        if (isStuck(board, i)) for (const [a, b] of [[7, 13], [22, 12], [8, 28], [23, 27]]) { box(g, px + a, y + b, 3, 1, '#ffffff'); box(g, px + a + 1, y + b - 1, 1, 3, '#ffffff'); }
+      } });
+    });
     for (const [x0, z0, x1, z1] of theme === 'dojo' ? ringsOf(room) : []) {
       for (const z of [z0 * T + 1, (z1 + 1) * T - 1]) all.push({ pz: z, draw: () => ropes(g, x0 * T, (x1 + 1) * T, y0(z, 2)) });
     }
     for (const { t, spot, won } of mates) {
       const h = heightOf(floor, room, spot, level);
-      all.push({ pz: spot.z * T + 14, draw: () => {
+      all.push({ pz: spot.z * T + 14, who: true, draw: () => {
         const [px, pz] = [spot.x * T + 8, spot.z * T + 14];
         shadow(px, pz, h);
-        person(t.art, spot.dir, spot.foot || 0, px, pz, h, { pale: won });
+        person(won && t.won ? t.won : t.art, spot.dir, spot.foot || 0, px, pz, h, { pale: won && !t.won });
         if (won) stamp(thing('check'), px + 9, pz + 1, h, { lift: tallOf(t.art) - 6, over: true });
       } });
     }
     const { leader, guide } = def;
     if (leader.room === board.room) {
       const h = floor.h(leader.x, leader.z);
-      all.push({ pz: leader.z * T + 14, draw: () => { 
+      all.push({ pz: leader.z * T + 14, who: true, draw: () => {
         const [px, pz] = [leader.x * T + 8, leader.z * T + 14];
         shadow(px, pz, h, 7);
         person(leader.art, 'd', 0, px, pz, h);
         stamp(thing('crown'), px, pz + 1, h, { lift: tallOf(leader.art) + (s.tick % 2), over: true });
       } });
     }
-    if (guide?.room === board.room) all.push({ pz: guide.z * T + 14, draw: () => { const h = floor.h(guide.x, guide.z); shadow(guide.x * T + 8, guide.z * T + 14, h); person(guide.art, s.guideDir || guide.dir, 0, guide.x * T + 8, guide.z * T + 14, h); } });
+    if (guide?.room === board.room) all.push({ pz: guide.z * T + 14, who: true, draw: () => { const h = floor.h(guide.x, guide.z); shadow(guide.x * T + 8, guide.z * T + 14, h); person(guide.art, s.guideDir || guide.dir, 0, guide.x * T + 8, guide.z * T + 14, h); } });
     const me = { px: s.x * T + 8, pz: s.z * T + 14, h: s.h };
     const own = (more) => person(people.players[s.female ? 'f' : 'm'], board.dir, s.foot || 0, me.px, me.pz, me.h, { lift: s.hop || 0, ...more });
     let hidden = false;
-    if (!s.gone) all.push({ pz: me.pz + 0.5, draw: () => { shadow(me.px, me.pz, me.h, 6, 0.34); hidden = own(); } });
-    all.sort((a, b) => a.pz - b.pz).forEach((o) => o.draw());
+    if (!s.gone) all.push({ pz: me.pz + 0.5, who: true, draw: () => { shadow(me.px, me.pz, me.h, 6, 0.34); hidden = own(); } });
+    all.sort((a, b) => a.pz - b.pz);
+    if (def.falls) { // the dark lies over the floor, but whoever stands in it is seen
+      all.filter((o) => !o.who).forEach((o) => o.draw());
+      veil(g, floor, s, mates);
+      all.filter((o) => o.who).forEach((o) => o.draw());
+    } else all.forEach((o) => o.draw());
     if (room.rail) rails(g, room, y0);
     if (hidden) own({ alpha: 0.4, over: true });
     for (const p of [...(s.spray || []), ...(s.bits || [])]) box(g, Math.round(p.x), Math.round(y0(p.z, p.h)), p.size, p.size, p.tone);
     if (def.kind === 'dark_doors' && room.doors) dark(g, floor, me, board.dir, room, s);
-    for (const { t, spot } of mates) if (s.bang === t.id) stamp(thing('bang'), spot.x * T + 8, spot.z * T + 14, heightOf(floor, room, spot, level), { lift: tallOf(t.art) + 1, over: true });
+    for (const { t, no, spot } of mates) if (s.bang === no) stamp(thing('bang'), spot.x * T + 8, spot.z * T + 14, heightOf(floor, room, spot, level), { lift: tallOf(t.art) + 1, over: true });
   }
 
   /** How high somebody stands who is no player: on the floor, on the water, on a gear. */
@@ -913,10 +957,58 @@ export function createGymPainter(def, { people, onReady }) {
     g.globalAlpha = 1;
   }
 
+  /** The dark of a floor nobody sees: the bright parts, the candles that still burn and what was stepped on are cut out of it. */
+  function veil(g, floor, s, mates) {
+    const { canvas, top } = floor;
+    if (!night || night.width !== canvas.width || night.height !== canvas.height) night = page(canvas.width, canvas.height);
+    const q = night.getContext('2d');
+    q.globalCompositeOperation = 'source-over';
+    q.clearRect(0, 0, night.width, night.height);
+    q.fillStyle = VOID[theme];
+    q.fillRect(0, 0, night.width, night.height);
+    q.globalCompositeOperation = 'destination-out';
+    q.fillStyle = 'rgba(0,0,0,.8)';
+    for (const no of s.board.lit) q.fillRect((no % 128) * T, Math.floor(no / 128) * T + top, T, T + 3);
+    q.fillStyle = '#000';
+    for (const [x0, z0, x1, z1] of def.bright) q.fillRect(x0 * T - 2, z0 * T + top - 26, (x1 - x0 + 1) * T + 4, (z1 - z0 + 1) * T + 32);
+    const glow = (cx, cy, r) => {
+      const light = q.createRadialGradient(cx, cy, 4, cx, cy, r);
+      light.addColorStop(0, 'rgba(0,0,0,.95)'); light.addColorStop(0.62, 'rgba(0,0,0,.7)'); light.addColorStop(1, 'rgba(0,0,0,0)');
+      q.fillStyle = light;
+      q.fillRect(cx - r, cy - r, r * 2, r * 2);
+    };
+    const burning = mates.filter((m) => !m.won || s.dying === m.no);
+    for (const { no, spot } of burning) glow(spot.x * T + 8, spot.z * T + 6 + top, 27 * (s.dying === no ? 1 - (s.dim || 0) : 1) + (s.tick % 2));
+    g.drawImage(night, 0, 0);
+    for (const { no, spot } of burning) {
+      const r = 25 * (s.dying === no ? 1 - (s.dim || 0) : 1);
+      if (r < 5) continue;
+      const [cx, cy] = [spot.x * T + 8, spot.z * T + 6 + top];
+      const warm = g.createRadialGradient(cx, cy, 2, cx, cy, r);
+      warm.addColorStop(0, 'rgba(255,190,90,.5)'); warm.addColorStop(1, 'rgba(255,150,40,0)');
+      g.fillStyle = warm;
+      g.fillRect(cx - r, cy - r, r * 2, r * 2);
+    }
+  }
+
+  /** The part of a long room somebody is in: a band of rows. It stays the same until they leave it. */
+  let band = { room: '', no: 0 };
+  function bandOf(room, z) {
+    const { sections } = room;
+    if (!sections) return 0;
+    const inside = (i) => z >= sections[i][0] && z <= sections[i][1];
+    if (band.room !== room.id || !sections[band.no] || !inside(band.no)) {
+      const far = (i) => Math.abs((sections[i][0] + sections[i][1]) / 2 - z) + (inside(i) ? 0 : 1000);
+      band = { room: room.id, no: sections.map((_, i) => i).sort((a, b) => far(a) - far(b))[0] };
+    }
+    return band.no;
+  }
+
   /** The part of a room's picture that matters, `[x0, y0, x1, y1]`: the floor somebody can stand on, who is there, and a little of the wall behind. */
   const frames = new Map();
-  function frameOf(room, floor) {
-    const known = frames.get(room.id);
+  function frameOf(room, floor, no) {
+    const key = `${room.id}|${no}`;
+    const known = frames.get(key);
     if (known) return known;
     const box4 = [floor.w, floor.canvas.height, 0, 0];
     const take = (x, z) => {
@@ -927,8 +1019,11 @@ export function createGymPainter(def, { people, onReady }) {
     };
     room.tiles.forEach((row, z) => [...row].forEach((c, x) => { if (c !== '#') take(x, z); }));
     for (const p of [...def.trainers, def.leader, def.guide, ...def.statues]) if (p?.room === room.id) take(p.x, p.z);
+    if (def.winch) box4[1] -= 12; // the whole wheel, and the gate over it
+    const part = room.sections?.[no];
+    if (part) { box4[1] = part[0] * T + floor.top - 14; box4[3] = (part[1] + 1) * T + floor.top + 3; }
     box4[1] = Math.max(0, box4[1]); box4[3] = Math.min(floor.canvas.height, box4[3]);
-    frames.set(room.id, box4);
+    frames.set(key, box4);
     return box4;
   }
 
@@ -977,6 +1072,7 @@ export function createGymPainter(def, { people, onReady }) {
         else if (i % 2 === 0 && i < lane.tiles.length - 1) arrow(at, lane.dir, at[2] * 0.24, '#ffffff', pulse * 0.75);
       });
       for (const [x, z] of lane.breaks) corners(tile(x, z), '#ffffff', pulse);
+      if (lane.push) { const at = tile(...lane.push); corners(at, '#ffe04a', pulse); arrow(at, lane.dir, Math.max(at[2] * 0.3, 3.4 * u), '#ffe04a', 1); }
       if (lane.tiles.length < 2) continue;
       const [x, y, side] = tile(...lane.end);
       g.beginPath(); g.ellipse(x + side / 2, y + side / 2, Math.max(side * 0.36, 3.4 * u), Math.max(side * 0.28, 2.6 * u), 0, 0, 7);
@@ -1007,15 +1103,17 @@ export function createGymPainter(def, { people, onReady }) {
   }
 
   let whole = null;
+  let shown = null; // the part of a long room on the canvas: it glides from one band to the next
   return {
+    panning: false,
     /**
      * Paints the scene on `canvas` (its own size in device pixels, `zoom` = device pixels for one of the game's, `unit` = for one of the page's). `all` = the
      * whole floor at once, as large as it fits. Remembers where things are for `at`.
      */
-    draw(canvas, s, { all = false, zoom = 2, unit = 1 } = {}) {
+    draw(canvas, s, { all = false, zoom = 2, unit = 1, still = false } = {}) {
       const room = roomOf(def, s.board.room);
       const level = s.level ?? (def.water ? def.water.levels[s.board.level] : 0);
-      const floor = floorOf(room, level);
+      const floor = floorOf(room, level, Boolean(def.winch) && !s.board.winch);
       const g = canvas.getContext('2d');
       const [W, H] = [canvas.width, canvas.height];
       const [fw, fh] = [floor.canvas.width, floor.canvas.height];
@@ -1023,8 +1121,17 @@ export function createGymPainter(def, { people, onReady }) {
       g.fillStyle = VOID[theme];
       g.fillRect(0, 0, W, H);
       let [ox, oy, k] = [0, 0, zoom];
+      this.panning = false;
       if (all) {
-        const [x0, y0, x1, y1] = frameOf(room, floor);
+        const no = bandOf(room, Math.round(s.z));
+        const wanted = frameOf(room, floor, no);
+        if (!room.sections || still || shown?.room !== room.id || s.fade) shown = { room: room.id, box: [...wanted] };
+        else {
+          shown.box = shown.box.map((v, i) => (Math.abs(wanted[i] - v) < 1 ? wanted[i] : v + (wanted[i] - v) * 0.16));
+          this.panning = shown.box.some((v, i) => v !== wanted[i]);
+        }
+        this.band = no;
+        const [x0, y0, x1, y1] = shown.box;
         k = Math.min(W / (x1 - x0), H / (y1 - y0), zoom * 1.5);
         [ox, oy] = [W / 2 - ((x0 + x1) / 2) * k, H / 2 - ((y0 + y1) / 2) * k];
         // Every pixel is drawn a whole number of times as large first and brought to size then: sharp at any size.
@@ -1062,6 +1169,8 @@ export function createGymPainter(def, { people, onReady }) {
       if (!floor) return null;
       const [px, py] = [(x - ox) / k, (y - oy) / k];
       const [ix, iy] = [Math.floor(px), Math.floor(py)];
+      // Where the floor is not seen a tap still says which way: every tile of the dark lies level.
+      if (def.falls) { const z = Math.floor((py - floor.top) / T); return { px, py, k, ...(ix < 0 || ix >= floor.w || z < 0 || z >= room.tiles.length ? {} : { x: ix >> 4, z }) }; }
       const pz = ix < 0 || iy < 0 || ix >= floor.w || iy >= floor.canvas.height ? -1 : floor.depth[iy * floor.w + ix];
       const tx = ix >> 4;
       // The bridges of the gears hang over a pit: whoever taps one means it, not the bottom below.

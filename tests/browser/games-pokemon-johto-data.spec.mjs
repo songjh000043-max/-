@@ -208,7 +208,7 @@ test('지방 목록: 성도의 값이 채워졌고 아직 열리지 않았다', 
   expect(r).toMatchObject({ playable: true, status: '플레이 가능', totalBadges: 8, starterIds: ['152', '155', '158'], rivalStarter: { 152: '155', 155: '158', 158: '152' }, dexId: 'johto', dexNameKo: '성도도감',
     playerNames: { m: '심향', f: '금선' }, rivalNameKo: '실버', professor: { nameKo: '공박사' }, storyRev: 2, nationalDexStageId: 'jpg_home', roamAfterStageId: 'jh05_burned_tower' });
   expect(r.leagueStageIds).toHaveLength(5);
-  expect(r.features).toEqual(['trainers', 'wild', 'people', 'finds', 'daycare', 'townServices', 'rocketTrap', 'fieldTools', 'apricorn', 'bugContest', 'alphRuins', 'pokeathlon', 'safari', 'gameCorner', 'frontier', 'rematch', 'phone']);
+  expect(r.features).toEqual(['trainers', 'wild', 'people', 'finds', 'daycare', 'townServices', 'rocketTrap', 'fieldTools', 'apricorn', 'bugContest', 'alphRuins', 'pokeathlon', 'safari', 'gameCorner', 'frontier', 'rematch', 'phone', 'gymPuzzle']);
   // The story has a beginning (`startStageId`): a developer gets in, nobody else does.
   expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([true, true]);
   // Wave 5: Kanto is now playable (listed between Sinnoh and Johto in regions.json).

@@ -4,12 +4,17 @@
  *
  * Kinds: `clock` (hands of a flower clock are the bridge), `dark_doors` (a lit mark on the floor names the right door), `bags_tires`
  * (punching bags on rails knock tires down), `water_levels` (three buttons, three heights of water), `moving_platforms` (lifts between
- * floors), `ice_snowballs` (ice, slopes and snowballs), `rotating_gears` (bridges on gears).
+ * floors), `ice_snowballs` (ice, slopes and snowballs), `rotating_gears` (bridges on gears), `web_carts` (carts on threads, levers change
+ * their ways), `invisible_floor` (a way in the dark with holes beside it: only what was stepped on is seen), `waterfall_winch` (the leader hears
+ * nothing before the water is stopped), `ice_blocks` (ice and blocks that slide on it), `lava_platforms` (rafts that drive and turn). The
+ * machinery of the last five is in engine/gym_machines.mjs.
  *
  * Heights are counted in half tiles. `tiles`: `#` closed, `.` floor, `i` ice, `=` / `|` a way that is closed north and south / east and west,
- * `D` floor the water can cover, `H` `M` `L` ways only for who stands at the low / middle / high water, `w` the mat at the door, `n` a doorway.
+ * `D` floor the water can cover, `H` `M` `L` ways only for who stands at the low / middle / high water, `w` the mat at the door, `n` a doorway,
+ * `N` `S` `E` `W` a rail on that side of the tile, `~` lava (only a raft on it can be walked on).
  * A board in the save: `{ room, x, z, h, dir, n }` and what its kind needs. `n` counts the presses: people look around by it.
  */
+import { cartAt, isStuck, leverAt, pushBlock, raftAt, rideCart, workRaft } from './gym_machines.mjs';
 import { isBeaten, passBeaten } from './trainers.mjs';
 
 export const GYM_SKIP_COST = 3;
@@ -21,22 +26,33 @@ export const BACK = Object.freeze({ u: 'd', d: 'u', l: 'r', r: 'l' });
 const CLIFF = 2.5;
 const MAX_SPEED = 3;
 const LEVEL_NEEDED = { H: 0, M: 4, L: 8 };
+const RAIL = { u: 'N', d: 'S', l: 'W', r: 'E' };
+/** No floor is longer or wider. */
+const FAR = 127;
 
 /* ---------------- the save ---------------- */
 
 const whole = (v, max = 1e9) => (Number.isInteger(v) && v >= 0 && v <= max ? v : null);
 const ids = (list) => [...new Set((Array.isArray(list) ? list : []).filter((id) => typeof id === 'string' && id))];
 
+/** A tile as one number of the save. */
+const tileNo = (x, z) => z * (FAR + 1) + x;
+
 function normalizeBoard(raw) {
   if (!raw || typeof raw !== 'object' || typeof raw.room !== 'string' || !DIRS[raw.dir]) return null;
-  const x = whole(raw.x, 63);
-  const z = whole(raw.z, 63);
+  const x = whole(raw.x, FAR);
+  const z = whole(raw.z, FAR);
   if (x == null || z == null) return null;
   const board = { room: raw.room, x, z, h: Number.isFinite(raw.h) ? raw.h : 0, dir: raw.dir, n: whole(raw.n) ?? 0 };
-  for (const key of ['broken', 'gone', 'lifts', 'level', 'rot', 'door']) if (whole(raw[key]) != null) board[key] = raw[key];
-  const spots = (list, size) => Array.isArray(list) && list.every((p) => Array.isArray(p) && p.length === size && p.slice(0, 2).every((v) => whole(v, 63) != null));
+  for (const key of ['broken', 'gone', 'lifts', 'level', 'rot', 'door', 'flip', 'winch', 'stuck']) if (whole(raw[key]) != null) board[key] = raw[key];
+  const spots = (list, size) => Array.isArray(list) && list.every((p) => Array.isArray(p) && p.length === size && p.slice(0, 2).every((v) => whole(v, FAR) != null));
+  const numbers = (list, max) => Array.isArray(list) && list.every((v) => whole(v, max) != null);
   if (spots(raw.bags, 2)) board.bags = raw.bags.map((p) => [...p]);
   if (spots([raw.clue], 2)) board.clue = [...raw.clue];
+  if (spots(raw.blocks, 2)) board.blocks = raw.blocks.map((p) => [...p]);
+  if (spots(raw.rafts, 3) && numbers(raw.rafts.map((p) => p[2]), 3)) board.rafts = raw.rafts.map((p) => [...p]);
+  if (numbers(raw.carts, FAR)) board.carts = [...raw.carts];
+  if (numbers(raw.lit, tileNo(FAR, FAR))) board.lit = [...new Set(raw.lit)];
   if (raw.folk && typeof raw.folk === 'object') {
     const folk = Object.entries(raw.folk).filter(([id, p]) => id && spots([p], 3) && DIRS[p[2]]);
     if (folk.length) board.folk = Object.fromEntries(folk.map(([id, p]) => [id, [...p]]));
@@ -83,8 +99,9 @@ export function gymBoard(db, rs, stageId, rng = Math.random) {
 }
 
 export function resetGymBoard(db, rs, stageId, rng = Math.random) {
-  partOf(rs).boards[stageId] = newBoard(gymPuzzleOf(db, stageId), rng);
-  return rs.gymPuzzle.boards[stageId];
+  const part = partOf(rs);
+  part.boards[stageId] = freshBoard(gymPuzzleOf(db, stageId), part.boards[stageId], rng);
+  return part.boards[stageId];
 }
 
 /** The leader was reached (`skipped`: paid instead, and the trainers of the story still step up one by one). */
@@ -121,6 +138,13 @@ export function landOn(def, board, room, x, z, h = 0) {
   return near == null ? null : { h: near, wet: false };
 }
 
+/** Is this tile a hole in the dark? */
+export const isHole = (def, x, z) => Boolean(def.falls?.some(([a, b, w, d]) => x >= a && x < a + w && z >= b && z < b + d));
+/** Can this tile of a dark way be seen for good: the bright parts of the floor, and whatever was stepped on. Everywhere else all is known. */
+export const isKnown = (def, board, x, z) => !def.falls || def.bright.some(([a, b, c, d]) => x >= a && x <= c && z >= b && z <= d) || board.lit.includes(tileNo(x, z));
+/** Does the leader hear nobody yet? */
+export const isDeaf = (def, board) => Boolean(def.winch) && !board.winch;
+
 /** How many of the clock's trainers are beaten: the hands stand accordingly. */
 export const clockStage = (def, beaten) => def.clock.order.filter((id) => beaten.has(id)).length;
 
@@ -154,6 +178,8 @@ export function shutFloor(def, board, room, x, z, h, dir, beaten) {
   if (LEVEL_NEEDED[tile] != null && h !== LEVEL_NEEDED[tile]) return true;
   if (room.shut && gearShut(room, board.rot, x, z)) return true;
   if (tile === '#' || (tile === 'D' && land.wet)) return true;
+  if (tile === '~' && !raftAt(board, x, z)) return true;
+  if (tile === RAIL[BACK[dir]] || tileAt(room, x - DIRS[dir][0], z - DIRS[dir][1]) === RAIL[dir]) return true;
   if (liftOn(def, board, room.id, x, z)?.here === false) return true;
   const side = dir === 'u' || dir === 'd' ? '=' : '|';
   const [dx, dz] = DIRS[dir];
@@ -176,7 +202,9 @@ export function thingAt(def, board, x, z, roomId = board.room) {
   const person = def.trainers.find((t) => { const p = t.room === roomId && personAt(def, board, t); return p && p.x === x && p.z === z; });
   if (person) return { kind: 'trainer', person };
   const spot = (list, gone = 0) => (list || []).findIndex(([a, b], i) => a === x && b === z && !bit(gone, i));
-  for (const [kind, i] of [['snowball', spot(def.snowballs, board.broken)], ['tire', spot(def.tires, board.gone)], ['bag', spot(board.bags)]]) if (i >= 0) return { kind, i };
+  const own = board.room === roomId ? board.blocks : null;
+  const winch = def.winch && [[def.winch.x, def.winch.z]];
+  for (const [kind, i] of [['snowball', spot(def.snowballs, board.broken)], ['tire', spot(def.tires, board.gone)], ['bag', spot(board.bags)], ['block', spot(own)], ['winch', spot(winch)], ['lever', leverAt(def, x, z)]]) if (i >= 0) return { kind, i };
   return null;
 }
 
@@ -195,7 +223,8 @@ function enterRoom(def, board, { room: id, x, z, dir, rot }, rng) {
   board.h = landOn(def, board, room, x, z, 0)?.h ?? 0;
   if (def.kind === 'rotating_gears') board.rot = rot || 0;
   delete board.folk;
-  const roamers = def.trainers.filter((t) => t.room === id && t.roam);
+  if (def.kind === 'ice_blocks') Object.assign(board, { blocks: (room.blocks || []).map((p) => [...p]), stuck: 0 });
+  const roamers = def.trainers.filter((t) => t.room === id && (t.roam || t.pace));
   if (roamers.length) board.folk = Object.fromEntries(roamers.map((t) => [t.id, [t.x, t.z, t.dirs[0]]]));
   if (def.kind === 'dark_doors') rollDoor(room, board, rng);
 }
@@ -206,18 +235,33 @@ export function newBoard(def, rng = Math.random) {
   if (def.snowballs) board.broken = 0;
   if (def.tires) Object.assign(board, { gone: 0, bags: def.bags.map((p) => [...p]) });
   if (def.lifts) board.lifts = def.lifts.reduce((mask, lift, i) => (lift.atB ? mask | (1 << i) : mask), 0);
+  if (def.carts) Object.assign(board, { carts: [...def.carts.start], flip: 0 });
+  if (def.winch) board.winch = 0;
+  if (def.falls) board.lit = [];
+  if (def.rafts) board.rafts = def.rafts.map(([x, z, rot]) => [x, z, rot]);
   enterRoom(def, board, def.start, rng);
   return board;
+}
+
+/** The board from the beginning again: where every room is a puzzle of its own, from the door of the room the player is in. */
+export function freshBoard(def, board, rng = Math.random) {
+  const room = def.kind === 'ice_blocks' && board && roomOf(def, board.room);
+  if (!room?.back) return newBoard(def, rng);
+  const next = newBoard(def, rng);
+  enterRoom(def, next, { room: room.id, x: room.back.x, z: room.back.z, dir: 'u' }, rng);
+  return next;
 }
 
 /** Can the player stand where the save says? The kind's own parts have to be there as well. */
 function fits(def, board) {
   const room = board && roomOf(def, board.room);
-  if (!room || tileAt(room, board.x, board.z) === '#') return false;
-  const own = { level: def.water, broken: def.snowballs, gone: def.tires, bags: def.tires, lifts: def.lifts, rot: room.shut, door: room.doors, clue: room.doors };
+  if (!room || tileAt(room, board.x, board.z) === '#' || (tileAt(room, board.x, board.z) === '~' && !raftAt(board, board.x, board.z))) return false;
+  const own = { level: def.water, broken: def.snowballs, gone: def.tires, bags: def.tires, lifts: def.lifts, rot: room.shut, door: room.doors, clue: room.doors,
+    carts: def.carts, flip: def.carts, winch: def.winch, lit: def.falls, rafts: def.rafts, blocks: def.kind === 'ice_blocks', stuck: def.kind === 'ice_blocks' };
   if (Object.entries(own).some(([key, wanted]) => wanted && board[key] == null)) return false;
   return (!def.water || board.level < def.water.levels.length) && (!room.shut || board.rot < 4) && (!def.tires || board.bags.length === def.bags.length)
-    && (!room.doors || board.door < room.doors.length);
+    && (!room.doors || board.door < room.doors.length) && (!def.carts || (board.flip < 4 && board.carts.length === def.carts.start.length && board.carts.every((s) => s < def.carts.stops.length)))
+    && (!def.rafts || board.rafts.length === def.rafts.length) && (def.kind !== 'ice_blocks' || board.blocks.length === (room.blocks || []).length);
 }
 
 /* ---------------- moving ---------------- */
@@ -234,6 +278,17 @@ function walkAround(def, board, beaten) {
   for (const t of def.trainers) {
     const spot = board.folk?.[t.id];
     if (!spot || t.room !== board.room) continue;
+    if (t.pace) { // to and fro, turning where the range or the floor ends
+      for (const dir of [spot[2], BACK[spot[2]]]) {
+        const [x, z] = [spot[0] + DIRS[dir][0], spot[1] + DIRS[dir][1]];
+        spot[2] = dir;
+        if (Math.abs(x - t.x) > t.pace[0] || Math.abs(z - t.z) > t.pace[1] || (x === board.x && z === board.z) || thingAt(def, board, x, z)
+          || shutFloor(def, board, room, x, z, landOn(def, board, room, spot[0], spot[1], 0)?.h ?? 0, dir, beaten)) continue;
+        [spot[0], spot[1]] = [x, z];
+        break;
+      }
+      continue;
+    }
     const roll = dice(board.n, turnOf(t.id));
     if (roll % 3 === 0) continue; // stands still for once
     const dir = 'udlr'[(roll >>> 4) % 4];
@@ -263,15 +318,15 @@ export function spottedBy(def, board, beaten) {
     const spot = personAt(def, board, t);
     const h = landOn(def, board, room, spot.x, spot.z, board.h)?.h ?? 0;
     if (Math.abs(h - board.h) >= 2) continue;
-    if (sees(spot.x, spot.z, spot.dir, t.sight, board.x, board.z, h)) return { id: t.id, dir: spot.dir };
-    if (def.spot && sees(board.x, board.z, board.dir, def.spot, spot.x, spot.z, h)) return { id: t.id, dir: BACK[board.dir] };
+    if (sees(spot.x, spot.z, spot.dir, t.sight, board.x, board.z, h)) return { id: t.id, dir: spot.dir, x: spot.x, z: spot.z };
+    if (def.spot && sees(board.x, board.z, board.dir, def.spot, spot.x, spot.z, h)) return { id: t.id, dir: BACK[board.dir], x: spot.x, z: spot.z };
   }
   return null;
 }
 
 /**
  * One press of a direction. Changes `board` and tells what happened, in order: `{ frames, meet, boss, leave }`. `frames` are `step`, `slide`,
- * `back` (the ice slid the player back), `jump`, `bump`, `break`, `bag`, `water`, `gears`, `lift`, `door`; `meet` = the trainer who wants to
+ * `back` (the ice slid the player back), `jump`, `bump`, `break`, `bag`, `water`, `gears`, `lift`, `door`, `ride`, `raft`, `push`, `fall`; `meet` = the trainer who wants to
  * battle now, `boss` = the leader was reached, `leave` = out of the Gym's door.
  */
 export function moveGym(def, board, dir, { beaten = new Set(), rng = Math.random } = {}) {
@@ -283,7 +338,11 @@ export function moveGym(def, board, dir, { beaten = new Set(), rng = Math.random
   board.n += 1;
   walkAround(def, board, beaten);
   const ahead = thingAt(def, board, board.x + dx, board.z + dz);
-  if (ahead?.kind === 'leader') return { ...res, boss: true };
+  if (ahead?.kind === 'leader') {
+    if (!isDeaf(def, board)) return { ...res, boss: true };
+    frames.push({ type: 'bump', dir, on: 'deaf' });
+    return res;
+  }
   if (ahead?.kind === 'bag') {
     frames.push(hitBag(def, board, ahead.i, dir));
     return res;
@@ -331,7 +390,13 @@ export function moveGym(def, board, dir, { beaten = new Set(), rng = Math.random
     const slope = at(here().up, board.x, board.z);
     const change = slope === dir ? -1 : slope === BACK[dir] ? 1 : 0;
     const closed = shut(dir);
-    if (closed && change >= 0) break;
+    if (closed && change >= 0) {
+      const block = thingAt(def, board, board.x + dx, board.z + dz);
+      if (block?.kind === 'block' && !isStuck(board, block.i)) {
+        frames.push(pushBlock(board, block.i, [dx, dz], { ice: (x, z) => tileAt(here(), x, z) === 'i', thing: (x, z) => thingAt(def, board, x, z) }));
+      }
+      break;
+    }
     if (closed || speed + change < 0) {
       speed = 0;
       if (!shut(BACK[dir])) go('back', BACK[dir]);
@@ -343,7 +408,7 @@ export function moveGym(def, board, dir, { beaten = new Set(), rng = Math.random
   speed = 0;
   if (res.meet) return res;
   arrive(def, board, res, rng);
-  if (!res.meet) seen();
+  seen();
   return res;
 }
 
@@ -353,9 +418,23 @@ function changeRoom(def, board, to, why, frames, rng, more = {}) {
   frames.push({ type: 'door', why, from, ...more });
 }
 
+/** Round and round on the spot, and back near the door. */
+function sendBack(board, [x, z, dir], why, frames) {
+  const from = { x: board.x, z: board.z };
+  Object.assign(board, { x, z, dir });
+  frames.push({ type: 'fall', why, from, x, z, dir });
+}
+
 /** What the tile under the player sets off. */
 function arrive(def, board, { frames }, rng) {
   const room = roomOf(def, board.room);
+  const cart = def.carts && cartAt(def, board, board.x, board.z);
+  if (cart?.route) frames.push(rideCart(def, board, cart));
+  const raft = def.rafts && raftAt(board, board.x, board.z);
+  if (raft && raft.part !== 'deck') frames.push(workRaft(def, board, raft, (x, z) => tileAt(room, x, z) === '~'));
+  if (isHole(def, board.x, board.z)) sendBack(board, def.fallTo, 'fall', frames);
+  else if (def.falls && !isKnown(def, board, board.x, board.z)) board.lit.push(tileNo(board.x, board.z));
+  if (def.pads?.some(([x, z]) => x === board.x && z === board.z)) sendBack(board, def.padTo, 'pad', frames);
   const button = room.buttons?.find(([x, z]) => x === board.x && z === board.z) || def.buttons?.find(([x, z]) => x === board.x && z === board.z);
   if (button && def.water && board.level !== button[2]) {
     const from = board.level;
@@ -419,15 +498,24 @@ export function hitBag(def, board, i, dir) {
 
 /**
  * The button to look, push or speak: what is in front of the player. `{ meet }`, `{ boss }`, `{ frames }` of a bag, or `{ look }` = what there is to
- * say about it (`trainer` with its id, `guide`, `statue`, `snowball`, `tire`, `clue`, `nothing`).
+ * say about it (`trainer` with its id, `guide`, `statue`, `snowball`, `tire`, `block`, `stuck`, `winch`, `deaf`, `clue`, `nothing`).
  */
 export function actGym(def, board, { beaten = new Set() } = {}) {
   const [dx, dz] = DIRS[board.dir];
   const [x, z] = [board.x + dx, board.z + dz];
   const thing = thingAt(def, board, x, z);
-  if (thing?.kind === 'leader') return { boss: true };
-  if (thing?.kind === 'trainer') return beaten.has(thing.person.id) ? { look: 'trainer', id: thing.person.id } : { meet: { id: thing.person.id, dir: BACK[board.dir] } };
+  if (thing?.kind === 'leader') return isDeaf(def, board) ? { look: 'deaf' } : { boss: true };
+  if (thing?.kind === 'trainer') return beaten.has(thing.person.id) ? { look: 'trainer', id: thing.person.id } : { meet: { id: thing.person.id, dir: BACK[board.dir], x, z } };
   if (thing?.kind === 'bag') return { frames: [hitBag(def, board, thing.i, board.dir)] };
+  if (thing?.kind === 'lever') {
+    board.flip ^= 1 << thing.i;
+    return { frames: [{ type: 'lever', i: thing.i, to: board.flip }] };
+  }
+  if (thing?.kind === 'winch' && !board.winch && board.dir === def.winch.dir) {
+    board.winch = 1;
+    return { frames: [{ type: 'winch' }] };
+  }
+  if (thing?.kind === 'block' && isStuck(board, thing.i)) return { look: 'stuck' };
   if (thing) return { look: thing.kind };
   if (def.statues.some((s) => s.room === board.room && s.x === x && s.z === z)) return { look: 'statue' };
   if (board.clue && [[board.x, board.z], [x, z]].some(([a, b]) => a === board.clue[0] && b === board.clue[1])) return { look: 'clue', mark: roomOf(def, board.room).doors[board.door][0] };

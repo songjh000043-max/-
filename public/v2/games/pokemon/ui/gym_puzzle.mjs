@@ -4,10 +4,11 @@
  * well. On ice one tap is one slide. Whoever sees the player battles right there. `ui/gym_paint.mjs` draws it. The keys walk tile by tile.
  */
 import {
-  actGym, BACK, DIRS, clockStage, GYM_PUZZLE_KO, GYM_SKIP_COST, gymBeaten, gymBoard, gymPuzzleOf, gymPuzzleOpen, moveGym, newBoard, resetGymBoard,
+  actGym, BACK, DIRS, clockStage, freshBoard, GYM_PUZZLE_KO, GYM_SKIP_COST, gymBeaten, gymBoard, gymPuzzleOf, gymPuzzleOpen, moveGym, newBoard, resetGymBoard,
   personAt, solveGymPuzzle, thingAt,
 } from '../engine/gym_puzzle.mjs';
-import { besideTile, floodGym, litAt, nearestTile, pathToTile, reachableTargets, slidesFrom } from '../engine/gym_route.mjs';
+import { isStuck } from '../engine/gym_machines.mjs';
+import { besideTile, floodGym, litAt, nearestTile, pathToTile, reachableTargets, slidesFrom, stepToward } from '../engine/gym_route.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { costTag } from '../engine/points.mjs';
 import { formatStoryText, trainerScene } from '../engine/story.mjs';
@@ -24,6 +25,7 @@ const ACT_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyZ']);
 const DS_W = 256;
 const STEP_MS = 150;
 const ROUTE_MS = 95; // a step on the way to a tapped tile
+const CART_MS = 62; // a cart over one tile
 const RIPPLE_MS = 340;
 const LOOK_MS = 480; // the sign over a trainer's head
 const TICK_MS = 520;
@@ -40,11 +42,17 @@ const HOW = {
   moving_platforms: '승강기를 누르면 걸어가 올라탄다. 화살표가 가리키는 쪽으로 움직인다.',
   ice_snowballs: '빛나는 얼음길을 누르면 한 번 미끄러진다. 내리막에서 속도가 붙으면 눈덩이도 부순다.',
   rotating_gears: '스위치를 누르면 걸어가 밟는다. 초록과 파랑은 반의반 바퀴, 빨강은 반 바퀴 돈다.',
+  web_carts: '거미 카트를 누르면 걸어가 올라탄다. 레버를 당기면 카트가 지나갈 줄이 바뀐다.',
+  invisible_floor: '바닥이 보이지 않는다. 어두운 곳을 누르면 그쪽으로 한 걸음씩 조심스레 나아간다.',
+  waterfall_winch: '거센 폭포 소리가 울린다. 맨 위에 있는 손잡이를 돌리면 폭포를 멈출 수 있다.',
+  ice_blocks: '빛나는 얼음길을 누르면 한 번 미끄러진다. 미끄러져 부딪힌 얼음은 그쪽으로 밀려난다.',
+  lava_platforms: '발판의 화살표를 밟으면 그쪽으로 움직이고, 가운데 단추를 밟으면 반의반 바퀴 돈다.',
 };
 /** What the row of goals says while there is none. */
-const NONE_KO = { ice_snowballs: '눈밭 끝에 서면 미끄러질 얼음길이 빛나요', slides: '빛나는 얼음길을 누르면 한 번 미끄러져요', dark_doors: '맵에서 가 볼 곳을 눌러요' };
+const NONE_KO = { ice_snowballs: '눈밭 끝에 서면 미끄러질 얼음길이 빛나요', slides: '빛나는 얼음길을 누르면 한 번 미끄러져요', dark_doors: '맵에서 가 볼 곳을 눌러요', ice_blocks: '얼음 앞에 서면 미끄러질 얼음길이 빛나요', invisible_floor: '어두운 곳을 누르면 그쪽으로 한 걸음 내디뎌요' };
 const WATER_KO = ['주황 버튼 (낮음)', '초록 버튼 (중간)', '파랑 버튼 (높음)'];
 const SWITCH_KO = { g: '초록 스위치', b: '파란 스위치', r: '빨간 스위치' };
+const LEVER_KO = ['파란 레버', '빨간 레버'];
 const MARK_KO = { circle: '동그라미', square: '네모', triangle: '세모', sun: '해', donut: '도넛', moon: '달', star: '별', heart: '하트' };
 const LEVEL_KO = ['낮아졌다', '중간이 되었다', '높아졌다'];
 const LOOK_KO = {
@@ -52,6 +60,11 @@ const LOOK_KO = {
   statue: '포켓몬 석상이다. 이 체육관에서 이긴 트레이너들의 이름이 새겨져 있다.',
   snowball: '커다란 눈덩이다. 멈춰 선 채로는 꿈쩍도 하지 않는다.',
   tire: '타이어가 높이 쌓여 있다. 샌드백을 부딪히면 무너질 것 같다.',
+  block: '커다란 얼음덩이다. 미끄러져 와서 부딪히면 밀릴 것 같다.',
+  stuck: '얼음덩이가 단단히 얼어붙어 꿈쩍도 하지 않는다.',
+  lever: '줄의 갈림길을 바꾸는 레버다.',
+  winch: '폭포를 여닫는 손잡이다. 이미 끝까지 돌아가 있다.',
+  deaf: '폭포 소리가 너무 커서 말이 들리지 않는 것 같다.',
   nothing: '특별한 것은 없다.',
 };
 const NO_FIGHTER_KO = '싸울 수 있는 포켓몬이 없어요. 체육관에서 나가 포켓몬을 쉬게 해 주세요.';
@@ -83,6 +96,7 @@ export function createGymPuzzleFeature(ctx) {
   let rippleRun = 0;
   let run = 0; // walks begun: one that is not the last any more stops
   const seenClock = new Map(); // how far the hands of a clock were when they were last looked at
+  const seenWon = new Map(); // who had been beaten when a floor of candles was last looked at
 
   const stageOf = (id) => db.story.stages.find((s) => s.id === id);
   const openId = (rs) => (practice ? practice.id : gymPuzzleOpen(db, rs) ? rs.stageId : '');
@@ -139,9 +153,10 @@ export function createGymPuzzleFeature(ctx) {
   }
   function draw() {
     if (!ui?.scene || !ui.zoom) return;
-    ui.painter.draw(ui.canvas, ui.scene, { all, zoom: ui.zoom, unit: ui.dpr });
+    ui.painter.draw(ui.canvas, ui.scene, { all, zoom: ui.zoom, unit: ui.dpr, still: still() });
+    if (ui.painter.panning && !moving) requestAnimationFrame(() => { if (!moving) draw(); });
     const { board } = ui.scene;
-    Object.assign(ui.canvas.dataset, { pkView: all ? 'all' : 'near', pkRoom: board.room, pkAt: `${board.x},${board.z}`, pkDir: board.dir, pkWalk: moving ? '1' : '', pkCorner: ui.painter.corner().join(',') });
+    Object.assign(ui.canvas.dataset, { pkView: all ? 'all' : 'near', pkRoom: board.room, pkAt: `${board.x},${board.z}`, pkDir: board.dir, pkWalk: moving ? '1' : '', pkBand: ui.painter.band || 0, pkPan: ui.painter.panning ? '1' : '', pkCorner: ui.painter.corner().join(',') });
   }
   /** Water, eyes and crowns move a little while nobody walks. Out of sight nothing is drawn. */
   function tick() {
@@ -254,6 +269,63 @@ export function createGymPuzzleFeature(ctx) {
       }
       case 'door':
         return change(after, mine);
+      case 'ride': {
+        const { cart, path, dir } = frame;
+        const on = dir === 'u' ? 0 : 1; // the tile of the cart the player stands on
+        s.cart = { i: cart, at: [...path[0]] };
+        let ok = await go(STEP_MS, { x: path[0][0], z: path[0][1] + on }, (t) => { s.foot = footAt(t, true); });
+        for (let i = 1; ok && i < path.length; i += 1) {
+          const [[ax, az], [bx, bz]] = [path[i - 1], path[i]];
+          ok = await play(CART_MS * Math.hypot(bx - ax, bz - az), (t) => { s.cart.at = [slide(ax, bx, t), slide(az, bz, t)]; [s.x, s.z] = [s.cart.at[0], s.cart.at[1] + on]; }, mine);
+        }
+        s.board.carts[cart] = frame.to;
+        s.cart = null;
+        ok = ok && await go(STEP_MS, frame, (t) => { s.foot = footAt(t, false); });
+        Object.assign(s.board, { x: frame.x, z: frame.z });
+        return ok;
+      }
+      case 'raft': {
+        const { i, from, to, act, far, bonk } = frame;
+        const [x, z] = [s.x, s.z];
+        const [dx, dz] = DIRS[frame.dir] || [0, 0];
+        const at = (k) => {
+          s.raft = { i, at: act === 'turn' ? [from[0], from[1], from[2] + k] : [from[0] + dx * k, from[1] + dz * k, from[2]] };
+          if (act === 'drive') [s.x, s.z] = [x + dx * k, z + dz * k];
+        };
+        const most = act === 'turn' ? far / 64 : far;
+        const ms = act === 'turn' ? 520 * most : 120 * most;
+        // Against something it goes as far as it can and all the way back; with no room at all it only trembles.
+        const ok = bonk
+          ? (most ? await play(ms, (t) => at(most * t), mine) && await play(ms, (t) => at(most * (1 - t)), mine) : await play(220, (t) => at(Math.sin(t * Math.PI * 4) * 0.03), mine))
+          : await play(ms, (t) => at(most * t), mine);
+        s.raft = null;
+        s.board.rafts[i] = [...to];
+        [s.x, s.z] = [frame.x, frame.z];
+        Object.assign(s.board, { x: frame.x, z: frame.z });
+        return ok;
+      }
+      case 'push': {
+        const { i, from, to, lock, mate } = frame;
+        const far = Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1]);
+        const ok = await play(far ? 80 * far : 120, (t) => { s.blocks = { [i]: far ? [slide(from[0], to[0], t), slide(from[1], to[1], t)] : [from[0] + Math.sin(t * Math.PI) * 0.08 * frame.dir[0], from[1] + Math.sin(t * Math.PI) * 0.08 * frame.dir[1]] }; }, mine);
+        s.blocks = null;
+        s.board.blocks[i] = [...to];
+        if (!ok || !lock) return ok;
+        for (const no of [i, mate]) if (no != null) s.board.stuck |= 1 << no;
+        return burst(...to, ['#ffffff', '#dcf4ff', '#a4e0fc'], mine);
+      }
+      case 'lever':
+        s.board.flip = frame.to;
+        return play(200, () => {}, mine);
+      case 'winch': {
+        const ok = await play(1100, (t) => { s.wheel = ease(t) * 2; s.stop = Math.max(0, t * 1.6 - 0.6); }, mine);
+        Object.assign(s, { wheel: 0, stop: null });
+        s.board.winch = 1;
+        return ok;
+      }
+      case 'fall': // round and round on the spot, and gone
+        if (!(await play(460, (t) => { s.board.dir = 'dlur'[Math.floor(t * 11.99) % 4]; }, mine))) return false;
+        return change(after, mine);
       case 'bump':
         if (frame.dir !== s.board.dir) s.board.dir = frame.dir;
         return play(70, () => {}, mine);
@@ -340,6 +412,12 @@ export function createGymPuzzleFeature(ctx) {
     else if (last.type === 'bag' && last.tire != null) say('샌드백이 타이어 더미를 무너뜨렸다!');
     else if (frames.some((f) => f.type === 'break')) say('눈덩이를 부수고 지나갔다!');
     else if (last.type === 'back') say('속도가 모자라 올라가지 못하고 미끄러졌다.');
+    else if (last.type === 'ride') say('거미 카트가 줄을 타고 건너편에 닿았다.');
+    else if (last.type === 'lever') say(`${withJosa(LEVER_KO[last.i], '을', '를')} 당겼다! ${['파란', '주황'][last.i]} 줄이 ${(last.to >> last.i) & 1 ? '풀렸다' : '이어졌다'}.`);
+    else if (last.type === 'winch') say('손잡이를 돌리자 폭포가 멈췄다! 이제 관장에게 말이 들릴 것 같다.');
+    else if (last.type === 'raft') say(last.bonk ? '쿵! 발판이 무언가에 부딪혀 제자리로 돌아왔다.' : last.act === 'turn' ? '발판이 반의반 바퀴 돌았다. 화살표의 방향도 바뀌었다.' : `발판이 ${DIR_KO[last.dir]} 움직였다.`);
+    else if (last.type === 'push') say(last.lock ? `얼음덩이가 부딪혀 ${last.mate == null ? '그 자리에' : '함께'} 얼어붙었다! 이제 밀리지 않는다.` : `${last.from}` === `${last.to}` ? '얼음덩이는 막혀서 더 밀리지 않는다.' : '얼음덩이가 미끄러져 갔다.');
+    else if (last.type === 'fall') say(last.why === 'pad' ? '워프 패드를 밟고 입구 앞으로 돌아왔다.' : '발밑이 푹 꺼졌다! 어느새 입구 앞으로 돌아와 있다.');
     else if (last.type === 'bump' && last.id) say(beatenNow().has(last.id) ? `${withJosa(nameOf(last.id), '은', '는')} 이미 이긴 트레이너다.` : '트레이너가 길목을 지키고 있다. 트레이너를 누르면 말을 건다.');
     else if (last.type === 'bump' && last.on) say(LOOK_KO[last.on]);
     else if (line !== HOW[ui.def.kind] && ['step', 'slide', 'jump'].includes(last.type) && !found.clue) say(HOW[ui.def.kind]);
@@ -374,7 +452,7 @@ export function createGymPuzzleFeature(ctx) {
   }
 
   /** A trainer saw the player, or was spoken to: the sign, their steps, their words, the battle. */
-  async function meet({ id, dir }) {
+  async function meet({ id, dir, x, z }) {
     const rs = ctx.rs();
     const trainer = trainerOf(id);
     if (!practice && !(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) {
@@ -385,23 +463,24 @@ export function createGymPuzzleFeature(ctx) {
     moving = true;
     const s = ui.scene;
     s.marks = null;
-    const { x, z } = ui.def.trainers.map((t) => t.id === id && { ...t, ...(s.board.folk?.[id] ? { x: s.board.folk[id][0], z: s.board.folk[id][1] } : {}) }).find(Boolean);
-    s.bang = id;
-    s.moved = { [id]: { x, z, dir } };
+    // Two who battle together have one name: it is the one of them who saw the player.
+    const no = ui.def.trainers.findIndex((t) => { const at = t.id === id && personAt(ui.def, s.board, t); return at && at.x === x && at.z === z; });
+    s.bang = no;
+    s.moved = { [no]: { x, z, dir } };
     ui.canvas.dataset.pkBang = id;
     draw();
     let ok = await play(LOOK_MS, () => {}, mine);
     const [dx, dz] = DIRS[dir];
     const far = Math.abs(s.x - x) + Math.abs(s.z - z) - 1;
     if (ok && far > 0) {
-      s.bang = '';
-      ok = await play(STEP_MS * far, (t) => { s.moved = { [id]: { x: x + dx * far * t, z: z + dz * far * t, dir, foot: footAt((far * t) % 1, Math.floor(far * t) % 2 === 0) } }; }, mine);
+      s.bang = -1;
+      ok = await play(STEP_MS * far, (t) => { s.moved = { [no]: { x: x + dx * far * t, z: z + dz * far * t, dir, foot: footAt((far * t) % 1, Math.floor(far * t) % 2 === 0) } }; }, mine);
     }
     if (mine !== run) return;
     moving = false;
     queued = '';
     delete ui.canvas.dataset.pkBang;
-    s.bang = '';
+    s.bang = -1;
     s.moved = null;
     draw();
     if (!ok) return;
@@ -409,6 +488,7 @@ export function createGymPuzzleFeature(ctx) {
       practice.beaten.add(id);
       say(`${withJosa(trainer.nameKo, '과', '와')} 마주쳤다! 연습이라 배틀 없이 이긴 것으로 친다.`);
       await turnClock();
+      await blowOut();
       survey();
       return;
     }
@@ -449,6 +529,34 @@ export function createGymPuzzleFeature(ctx) {
     survey();
   }
 
+  /** Who was beaten since the floor was last looked at, where they hold candles. */
+  function goneOut() {
+    if (!ui.def.falls) return -1;
+    const now = beatenNow();
+    const before = new Set([...(seenWon.get(ui.id) || [])].filter((id) => now.has(id)));
+    seenWon.set(ui.id, before);
+    return ui.def.trainers.findIndex((t) => now.has(t.id) && !before.has(t.id));
+  }
+  /** The candle of a trainer who was beaten goes out. */
+  async function blowOut() {
+    const no = goneOut();
+    if (no < 0) return;
+    const { id, scene, def } = ui;
+    const mine = (run += 1);
+    moving = true;
+    scene.marks = null;
+    scene.beaten = new Set([...beatenNow()].filter((b) => b !== def.trainers[no].id));
+    scene.dying = no;
+    say(`${nameOf(def.trainers[no].id)}의 촛불이 꺼졌다. 주위가 더 어두워졌다.`);
+    await play(900, (t) => { scene.dim = Math.max(0, t * 1.5 - 0.5); }, mine);
+    Object.assign(scene, { dying: null, dim: 0, beaten: new Set(beatenNow()) });
+    seenWon.set(id, new Set(beatenNow()));
+    if (mine !== run) return;
+    moving = false;
+    draw();
+    survey();
+  }
+
   async function reachLeader() {
     const { id } = ui;
     const leader = stageOf(id).boss.nameKo;
@@ -483,11 +591,13 @@ export function createGymPuzzleFeature(ctx) {
     stopRoute();
     moving = false;
     queued = '';
-    const board = practice ? (practice.board = newBoard(ui.def)) : resetGymBoard(db, ctx.rs(), ui.id);
-    Object.assign(ui.scene, sceneOf(board, beatenNow()), { bits: [], spray: [], bags: null, lift: null, turn: null, level: null, fade: 0, moved: null, bang: '', time: null, clockAt: null });
+    const board = practice ? (practice.board = freshBoard(ui.def, practice.board)) : resetGymBoard(db, ctx.rs(), ui.id);
+    Object.assign(ui.scene, sceneOf(board, beatenNow()), {
+      bits: [], spray: [], bags: null, lift: null, turn: null, level: null, fade: 0, moved: null, bang: -1, time: null, clockAt: null, cart: null, raft: null, blocks: null, wheel: 0, stop: null, dying: null, dim: 0,
+    });
     draw();
     saveSoon();
-    say('입구로 돌아와 처음부터 다시 시작했다. 이긴 트레이너는 그대로다.');
+    say(ui.def.kind === 'ice_blocks' ? '이 방의 입구로 돌아왔다. 얼음덩이도 처음 자리로 돌아갔다.' : '입구로 돌아와 처음부터 다시 시작했다. 이긴 트레이너는 그대로다.');
     lookRound(board);
     survey();
   }
@@ -525,7 +635,7 @@ export function createGymPuzzleFeature(ctx) {
 
   /* ---------------- what is in reach ---------------- */
 
-  const PEOPLE = new Set(['trainer', 'leader', 'guide']);
+  const PEOPLE = new Set(['trainer', 'leader', 'deaf', 'guide']);
   /** Who and what can be used from the board as it is, those who are only worth a word too. */
   function targetsOf(board, flood) {
     const { def } = ui;
@@ -623,7 +733,7 @@ export function createGymPuzzleFeature(ctx) {
     const spot = box.width ? ui.painter.at(((ev.clientX - box.left) / box.width) * ui.canvas.width, ((ev.clientY - box.top) / box.height) * ui.canvas.height) : null;
     return spot && { ...spot, css: (spot.k * box.width) / ui.canvas.width, mouse: ev.pointerType === 'mouse' };
   }
-  /** What a tap means: `{ target }`, `{ push }`, `{ slide }`, `{ tile }`, `{ self }`, or `{ no }` = what to say instead. */
+  /** What a tap means: `{ target }`, `{ push }`, `{ slide }`, `{ step }`, `{ tile }`, `{ self }`, or `{ no }` = what to say instead. */
   function meaning(tap) {
     const { def, sight } = ui;
     const board = boardNow();
@@ -638,30 +748,34 @@ export function createGymPuzzleFeature(ctx) {
     const { list, slides, flood } = sight;
     const rest = tap.x != null && flood.rest.has(`${tap.x},${tap.z}`);
     // What stands on the tile, then whose head is there: people are taller than their tile.
-    const hit = list.find((t) => at(t) && t.kind !== 'back') || list.find((t) => at(t, 1) && (PEOPLE.has(t.kind) || t.kind === 'bag' || t.kind === 'won'));
+    const dim = Boolean(def.falls); // nothing may tell where the floor goes on, and every step counts: a head is no person there
+    const hit = list.find((t) => at(t) && t.kind !== 'back') || (dim ? null : list.find((t) => at(t, 1) && (PEOPLE.has(t.kind) || t.kind === 'bag' || t.kind === 'won')));
     if (hit) return { target: hit };
     const lane = slides.find((l) => [...l.tiles, ...l.breaks].some(([x, z]) => at({ x, z })));
     if (lane) return { slide: lane.dir };
     if (at(board)) return { self: true };
     // A finger that missed: the nearest thing, on floor that can be walked on only what is all but touched.
-    const most = (rest ? (tap.mouse ? 0 : Math.min(FINGER, 20 * tap.css)) : FINGER) / tap.css;
+    const most = (rest ? (tap.mouse ? 0 : Math.min(FINGER, 20 * tap.css)) : dim ? 10 : FINGER) / tap.css;
     const off = ([x, y]) => Math.hypot(tap.px - x, tap.py - y);
     const close = [
-      ...list.filter((t) => !t.word && t.kind !== 'back').map((t) => ({ target: t, d: Math.min(off(ui.painter.middle(t.x, t.z)), PEOPLE.has(t.kind) || t.kind === 'bag' ? off(ui.painter.middle(t.x, t.z - 1)) : Infinity) })),
+      ...list.filter((t) => !t.word && t.kind !== 'back').map((t) => ({ target: t, d: Math.min(off(ui.painter.middle(t.x, t.z)), !dim && (PEOPLE.has(t.kind) || t.kind === 'bag') ? off(ui.painter.middle(t.x, t.z - 1)) : Infinity) })),
       ...slides.map((l) => ({ slide: l.dir, d: Math.min(...[...l.tiles, ...l.breaks].map(([x, z]) => off(ui.painter.middle(x, z)))) })),
     ].filter((o) => o.d <= most).sort((a, b) => a.d - b.d)[0];
     if (close) return close;
     const mat = list.find((t) => t.kind === 'back' && at(t));
     if (mat) return { target: mat };
     if (rest) return { tile: tap };
+    if (dim) return { step: stepToward(board, Math.floor(tap.px / 16), tap.z ?? (tap.py < 0 ? 0 : board.z + 9)) };
     if (tap.x == null) return {};
     const thing = thingAt(def, board, tap.x, tap.z);
     if (thing?.kind === 'bag') return { no: '이 샌드백은 지금 밀 수 없다. 다른 샌드백부터 밀어 보자.' };
+    if (thing?.kind === 'block' && isStuck(board, thing.i)) return { no: LOOK_KO.stuck };
+    if (thing?.kind === 'winch' && !board.winch) return { no: '아직 그쪽으로 이어진 길이 없다.' };
     if (thing && !dark && LOOK_KO[thing.kind] && thing.kind !== 'guide') return { no: LOOK_KO[thing.kind] };
     if (thing && !dark) return { no: '아직 그쪽으로 이어진 길이 없다.' };
     const near = nearestTile(flood, tap.x, tap.z, dark ? Infinity : 2.3);
     if (near && (near.x !== board.x || near.z !== board.z)) return { tile: near };
-    return { no: def.snowballs ? '얼음 위에서는 빛나는 길로만 미끄러질 수 있다.' : '아직 그쪽으로 이어진 길이 없다.' };
+    return { no: def.snowballs || def.kind === 'ice_blocks' ? '얼음 위에서는 빛나는 길로만 미끄러질 수 있다.' : '아직 그쪽으로 이어진 길이 없다.' };
   }
   function aim(tap) {
     if (!free() || !ui.sight) return;
@@ -669,6 +783,7 @@ export function createGymPuzzleFeature(ctx) {
     if (m.push) use(choice, m.push);
     else if (m.target) use(m.target);
     else if (m.slide) press(m.slide);
+    else if (m.step) press(m.step);
     else if (m.tile) goTo(m.tile.x, m.tile.z);
     else if (m.self) act();
     else {
@@ -729,7 +844,8 @@ export function createGymPuzzleFeature(ctx) {
     if (ev.pointerType !== 'mouse' || !free() || !ui.sight) return;
     const tap = pointAt(ev);
     const m = tap ? meaning(tap) : {};
-    const spot = m.target || m.tile || (m.slide || m.push || (m.self && tap) ? tap : null);
+    const board = boardNow();
+    const spot = m.target || m.tile || (m.step && { x: board.x + DIRS[m.step][0], z: board.z + DIRS[m.step][1] }) || (m.slide || m.push || (m.self && tap) ? tap : null);
     ui.canvas.style.cursor = spot ? 'pointer' : 'default';
     hover(spot);
   }
@@ -743,6 +859,13 @@ export function createGymPuzzleFeature(ctx) {
     const { def } = ui;
     if (t.kind === 'leader') return `관장 ${stageOf(ui.id).boss.nameKo}에게 도전`;
     if (t.kind === 'trainer') return `${nameOf(t.id)}에게 말 걸기`;
+    if (t.kind === 'deaf') return `${stageOf(ui.id).boss.nameKo}에게 말 걸기`;
+    if (t.kind === 'cart') return '거미 카트 타기';
+    if (t.kind === 'lever') return `${LEVER_KO[t.i]} 당기기`;
+    if (t.kind === 'winch') return '폭포 손잡이 돌리기';
+    if (t.kind === 'turn') return '발판 돌리기';
+    if (t.kind === 'drive') return `발판 ${DIR_KO[t.to]}`;
+    if (t.kind === 'pad') return '입구로 워프하기';
     if (t.kind === 'bag') return '샌드백 밀기';
     if (t.kind === 'water') return WATER_KO[t.level];
     if (t.kind === 'gears') return SWITCH_KO[t.tone];
@@ -757,8 +880,9 @@ export function createGymPuzzleFeature(ctx) {
   /** The goals nearest to the player, the leader before all; two of one name are told apart by where they are. */
   function goalsNow() {
     const board = boardNow();
-    const rank = (t) => (t.kind === 'leader' ? 0 : t.kind === 'exit' || t.kind === 'door' ? 1 : t.kind === 'back' ? 4 : t.x === board.x && t.z === board.z ? 3 : 2);
-    const list = ui.sight.targets.map((t) => ({ t, name: nameGoal(t) })).sort((a, b) => rank(a.t) - rank(b.t) || a.t.way.length - b.t.way.length).slice(0, GOALS);
+    const rank = (t) => (t.kind === 'leader' ? 0 : t.kind === 'exit' || t.kind === 'door' ? 1 : t.kind === 'winch' ? 1 : t.kind === 'pad' || t.kind === 'deaf' ? 5 : t.kind === 'back' ? 4 : t.x === board.x && t.z === board.z ? 3 : 2);
+    const nearest = (t) => !t.id || !ui.sight.targets.some((o) => o !== t && o.id === t.id && (o.way.length < t.way.length || (o.way.length === t.way.length && o.key < t.key)));
+    const list = ui.sight.targets.filter(nearest).map((t) => ({ t, name: nameGoal(t) })).sort((a, b) => rank(a.t) - rank(b.t) || a.t.way.length - b.t.way.length).slice(0, GOALS);
     for (const o of list) {
       const twins = list.filter((p) => nameGoal(p.t) === nameGoal(o.t));
       o.first = list.indexOf(twins[0]);
@@ -817,6 +941,7 @@ export function createGymPuzzleFeature(ctx) {
     practice = { id, board: newBoard(def), beaten: new Set() };
     line = '';
     seenClock.delete(id);
+    seenWon.set(id, new Set());
     ctx.renderCurrentView();
   }
 
@@ -835,6 +960,7 @@ export function createGymPuzzleFeature(ctx) {
       if (fresh) build(id);
       if (fresh || !line) line = HOW[ui.def.kind];
       if (ui.def.clock && !seenClock.has(id)) seenClock.set(id, clockStage(ui.def, beatenNow()));
+      if (ui.def.falls && !seenWon.has(id)) seenWon.set(id, new Set(beatenNow()));
       const turned = ui.def.clock && seenClock.get(id) !== clockStage(ui.def, beatenNow());
       ui.scene = sceneOf(boardNow(), beatenNow());
       if (turned) ui.scene.clockAt = seenClock.get(id);
@@ -847,6 +973,7 @@ export function createGymPuzzleFeature(ctx) {
       tick();
       survey();
       if (turned) turnClock();
+      if (goneOut() >= 0) blowOut();
       return true;
     },
     onKey(ev) {
