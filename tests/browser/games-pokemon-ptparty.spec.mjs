@@ -1,5 +1,6 @@
 /** Pt 포켓몬 선택창: 2열 지그재그 6칸, 상태별 색, 커맨드 메뉴, 순서 바꾸기, 배틀 교체창. */
 import { test, expect } from '@playwright/test';
+import { openFromMenu } from './games-kit.mjs';
 import { readFileSync } from 'node:fs';
 import { planQuickHeal, quickHeal } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { depositToCrossRegionBank, depositToPC, moveOrSwapSlot, normalizeRegionState, releasePokemon, reorderParty } from '../../public/v2/games/pokemon/engine/state.mjs';
@@ -82,7 +83,7 @@ const keys = (g) => g.region().then((rs) => rs.party.map((m) => m.key));
 const face = (card) => card.locator('.pk-ptc-plate').evaluate((n) => getComputedStyle(n).borderImageSource.match(/panel_(\w+)\.png/)[1]);
 
 async function openParty(page) {
-  await page.locator('[data-menu="party"]').click();
+  await openFromMenu(page, 'party');
   const modal = page.locator('[data-pk-modal="party"]');
   await expect(modal).toBeVisible();
   return { modal, cards: modal.locator('.pk-party-card'), say: modal.locator('.pk-ptp-say'), cmd: (id) => modal.locator(`[data-pk-party-cmd="${id}"]`) };
@@ -587,7 +588,7 @@ for (const [name, width, height] of [['desktop', 1200, 900], ['short', 1280, 600
     await modal.locator('.pk-ptp-end').click();
     // Nothing to use: the button says so.
     await setUp({ 'max-potion': 1 });
-    await page.locator('[data-menu="party"]').click();
+    await openFromMenu(page, 'party');
     await expect(heal).toHaveText('쓸 상처약이 없어요');
     await expect(heal).toBeDisabled();
     // Seven kinds at once: two by name and how many in all, in the same window.
@@ -599,7 +600,7 @@ for (const [name, width, height] of [['desktop', 1200, 900], ['short', 1280, 600
       rs.bag = { potion: 2, 'fresh-water': 2, 'soda-pop': 2, 'super-potion': 2, lemonade: 2, 'moomoo-milk': 2, 'hyper-potion': 2 };
       await window.__pkDebug.setState(save);
     });
-    await page.locator('[data-menu="party"]').click();
+    await openFromMenu(page, 'party');
     const before = await where();
     await heal.click();
     await expect(say).toHaveText('상처약 2개, 맛있는물 2개 등 모두 14개를 쓸까요? 다 채우기에는 모자라요. 기절과 상태 이상은 그대로예요.');

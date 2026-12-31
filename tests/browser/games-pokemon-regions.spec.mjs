@@ -5,12 +5,12 @@ import { loadFacilities } from '../../public/v2/games/pokemon/engine/town_servic
 import { loadSafariAreas } from '../../public/v2/games/pokemon/engine/safari.mjs';
 import { loadMapInfo, readJson } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { createEmptySave, disableDevMode, enableDevMode, keepDevBackup, normalizeRegionState, normalizeSave, refillDevBag, resetRegionSave } from '../../public/v2/games/pokemon/engine/state.mjs';
-import { TEST_REGION, expectNoOverflow, openGame, patchState, playUntil, readState, routeTestRegion, setPane } from './games-kit.mjs';
+import { expectNoOverflow, openFromMenu, openGame, patchState, playUntil, readState, routeTestRegion, setPane, TEST_REGION } from './games-kit.mjs';
 
 const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const hubOf = (page) => page.locator('[data-pk-modal="region-hub"]');
 const cardOf = (page, name) => hubOf(page).locator('.pk-region-card', { hasText: name });
-const openHub = (page) => page.locator('.pk-quick-menu button', { hasText: '지방' }).click();
+const openHub = (page) => openFromMenu(page, 'regions');
 const current = async (page) => (await readState(page)).currentRegion;
 const watch = (page) => {
   const errors = [];
@@ -107,7 +107,7 @@ for (const size of [{ width: 1200, height: 900 }, { width: 390, height: 844 }]) 
     expect(before.regions.sinnoh).toEqual(sinnoh);
 
     // The shared screens speak of this region.
-    await page.locator('.pk-quick-menu button', { hasText: '카드' }).click();
+    await openFromMenu(page, 'cards');
     const card = page.locator('[data-pk-modal="trainer-card"]');
     await expect(card).toContainText('시험지방');
     await expect(card).toContainText('1/1');

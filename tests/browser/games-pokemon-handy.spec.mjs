@@ -1,6 +1,6 @@
 /** 자잘한 편의: 가이드 스위치(크기는 그대로, 자리만), 무대의 타운맵, 기술 떠올리기, 성격 민트, 최근에 쓴 도구. */
 import { test, expect } from '@playwright/test';
-import { installServer, mapOnStage } from './games-kit.mjs';
+import { installServer, mapOnStage, openFromMenu } from './games-kit.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -97,7 +97,7 @@ const layout = (page) => page.evaluate(async () => {
   };
   const doc = document.documentElement;
   return {
-    header: box('.pk-header'), menu: box('.pk-quick-menu'), guide: box('.pk-journey'), stage: box('.pk-stage'), controls: box('.pk-controls-slot'),
+    header: box('.pk-header'), menu: box('.pk-menu-btn'), guide: box('.pk-journey'), stage: box('.pk-stage'), controls: box('.pk-controls-slot'),
     col: document.querySelector('.pk-root').style.getPropertyValue('--pk-col'),
     classes: [...document.querySelector('.pk-root').classList].filter((c) => /^is-(low|pocket|roomy)/.test(c)),
     gap: parseFloat(getComputedStyle(document.querySelector('.pk-root')).rowGap),
@@ -134,24 +134,30 @@ test('무대의 타운맵: 아직 안 가 본 마을은 회색이고, 가 보면
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, { stageId: 'ch02_jubilife' });
   await mapOnStage(page);
-  const veils = page.locator('.pk-town-map .pk-town-veil');
-  const grey = () => page.evaluate(() => {
-    const [map, all] = [document.querySelector('.pk-town-canvas').getBoundingClientRect(), [...document.querySelectorAll('.pk-town-veil')]];
-    const { places, image } = window.__pkDebug.getDb().mapInfo;
-    return places.filter((p) => p.rects.every(([x, y, w, h]) => all.some((n) => {
-      const box = n.getBoundingClientRect();
-      const [cx, cy] = [map.left + (x + w / 2) / image.width * map.width, map.top + (y + h / 2) / image.height * map.height];
-      return box.left < cx && box.right > cx && box.top < cy && box.bottom > cy;
-    }))).map((p) => p.id);
-  });
-  await expect(veils.first()).toHaveCSS('backdrop-filter', /grayscale/);
+  /** The towns whose marker is without colour on the screen itself. */
+  const grey = async () => {
+    const shotOf = await page.locator('.pk-town-canvas').screenshot({ animations: 'disabled' });
+    return page.evaluate(async (data) => {
+      const { places, image } = window.__pkDebug.getDb().mapInfo;
+      const img = Object.assign(new Image(), { src: `data:image/png;base64,${data}` });
+      await img.decode();
+      const g = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+      g.drawImage(img, 0, 0);
+      const colour = ([x, y, w, h]) => {
+        const [r, gr, b] = g.getImageData(Math.floor((x + w / 2) / image.width * img.width), Math.floor((y + h / 2) / image.height * img.height), 1, 1).data;
+        return Math.max(r, gr, b) - Math.min(r, gr, b);
+      };
+      return places.filter((p) => p.flyable && p.rects.every((r) => colour(r) < 6)).map((p) => p.id);
+    }, shotOf.toString('base64'));
+  };
+  await expect(page.locator('.pk-town-map .pk-map-unseen img')).toHaveCSS('filter', /grayscale/);
   const before = await grey();
   expect(before).toContain('SNOWPOINT_CITY');
   expect(before).toContain('ETERNA_CITY');
   for (const id of ['TWINLEAF_TOWN', 'JUBILIFE_CITY', 'OREBURGH_CITY']) expect(before).not.toContain(id);
   await shot(page, 'town-map-grey');
   // The same towns as on the town map itself.
-  await page.locator('.pk-quick-btn[data-menu="map"]').click();
+  await openFromMenu(page, 'map');
   const locked = await page.locator('.pk-tmap-zone.is-locked').evaluateAll((all) => all.map((n) => n.dataset.pkMapZone));
   expect(before.sort()).toEqual(locked.sort());
   await page.keyboard.press('Escape');
@@ -193,7 +199,7 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     await guideSwitch.click();
     await expect(goal).toBeVisible();
     // Bag: the last used item again, without looking for it.
-    await page.locator('[data-menu="bag"]').click();
+    await openFromMenu(page, 'bag');
     const bag = page.locator('[data-pk-modal="bag"]');
     await expect(bag.locator('[data-pk-bag-recent]')).toHaveCount(0);
     await bag.locator('[data-pk-bag-peek="item:rare-candy"]').click();
@@ -211,7 +217,7 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     await expect.poll(async () => (await region(page)).bag['rare-candy']).toBe(3);
     await page.locator('[data-pk-close]').first().click();
     // PC: a forgotten move comes back for a Heart Scale.
-    await page.locator('[data-menu="pc"]').click();
+    await openFromMenu(page, 'pc');
     const pc = page.locator('[data-pk-modal="pc-box"]');
     await pc.locator('[data-pk-drop-area="party"]').first().click();
     await pc.locator('[data-pk-pc-menu="detail"]').click();
@@ -232,7 +238,7 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
 
 test('민트 매장과 공중날기 표시, 배틀 가방의 최근 도구', async ({ page }) => {
   await open(page, { stageId: 'ch02_jubilife', bag: { potion: 3, 'jolly-mint': 1 }, recentBattleItem: 'potion' });
-  await page.locator('[data-menu="map"]').click();
+  await openFromMenu(page, 'map');
   await expect(page.locator('[data-pk-fly-banner="open"] img')).toBeVisible();
   await expect(page.locator('.pk-tmap')).not.toContainText('✈');
   await shot(page, 'fly');
@@ -293,7 +299,7 @@ test('가이드 움직임: 그림은 크기 그대로 미끄러지고, 안내 �
       const [stage, card, slot, line] = ['.pk-stage', '.pk-viewport-card', '.pk-controls-slot', '.pk-journey'].map((s) => q(s).getBoundingClientRect());
       const cut = parseFloat(getComputedStyle(q('.pk-journey')).clipPath.match(/inset\(([\d.]+)px/)?.[1] || 0);
       return { y: stage.top, size: [stage.width, stage.height, slot.height].map((v) => Math.round(v * 10) / 10), line: line.top + cut, tall: line.height, gap: card.top - line.bottom,
-        under: slot.top - card.bottom, menu: Math.max(...[...document.querySelectorAll('.pk-quick-btn')].map((b) => b.getBoundingClientRect().bottom)) };
+        under: slot.top - card.bottom, menu: q('.pk-top').getBoundingClientRect().bottom };
     };
     /** Presses the switch and holds everything still at these moments. */
     window.__slide = (times) => {
@@ -311,7 +317,7 @@ test('가이드 움직임: 그림은 크기 그대로 미끄러지고, 안내 �
     for (const now of seen) {
       expect(now.size, at).toEqual(before.size);
       expect(now.tall, at).toBeCloseTo(before.tall, 1);
-      expect(now.line, `${at}: never over the menu`).toBeGreaterThanOrEqual(now.menu);
+      expect(now.line, `${at}: never over the header`).toBeGreaterThanOrEqual(now.menu);
       expect(Math.abs(now.gap - on.gap), `${at}: on the edge of the picture`).toBeLessThan(1);
       expect(Math.abs(now.under - before.under), `${at}: the buttons come along`).toBeLessThan(1);
     }

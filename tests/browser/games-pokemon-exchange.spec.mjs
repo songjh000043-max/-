@@ -1,4 +1,4 @@
-/** 포인트 상점: 오늘의 도구, 오늘의 포켓몬(30 P), 이로치 부스트(100 P), 새로고침(10 P). 메뉴 줄의 마지막 단추. */
+/** 포인트 상점: 오늘의 도구, 오늘의 포켓몬(30 P), 이로치 부스트(100 P), 새로고침(10 P). 메뉴의 한 줄. */
 import { test, expect } from '@playwright/test';
 import { isDeepStrictEqual } from 'node:util';
 import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
@@ -12,7 +12,7 @@ import { runSpeedMode, speedHoldReason } from '../../public/v2/games/pokemon/eng
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { callWild, drawWild, TREE_SPOTS, wildBattleOpts, wildFolk, wildPool } from '../../public/v2/games/pokemon/engine/wild.mjs';
 import { noCallKo } from '../../public/v2/games/pokemon/ui/wild.mjs';
-import { expectNoOverflow, gameData, openGame, openJohto, patchState } from './games-kit.mjs';
+import { expectNoOverflow, gameData, openFromMenu, openGame, openJohto, patchState } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items', 'rules'].map((name) => [name, gameData(name)]));
 const load = (r) => ({
@@ -357,13 +357,13 @@ const region = (page) => page.evaluate(() => { const s = window.__pkDebug.getSta
 const paid = (page) => page.evaluate(() => window.__paid);
 const tapTwice = (locator) => locator.evaluate((n) => { n.click(); n.click(); });
 const pill = (page) => page.locator('.pk-points-pill');
-const openShop = (page) => page.locator('.pk-quick-btn[data-menu="points"]').click();
+const openShop = (page) => openFromMenu(page, 'points');
 const win = (page) => page.locator('[data-pk-modal="exchange"]');
 const asked = (page) => page.locator('[data-pk-modal="exchange-ask"]');
 const tab = (page, id) => win(page).locator(`[data-pk-exchange-tab="${id}"]`);
 const say = (page) => win(page).locator('.pk-notice');
 
-test('화면: 메뉴 줄의 포인트 상점을 누르면 세 탭이 열리고, 본 탭을 기억하며, 카드 학습은 창 안의 단추로 간다', async ({ page }) => {
+test('화면: 메뉴의 포인트 상점을 누르면 세 탭이 열리고, 본 탭을 기억하며, 카드 학습은 창 안의 단추로 간다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, stand(sinnoh, ROAD, { ...player, pokedexSeen: [] }), 1234);
   await page.evaluate(() => {

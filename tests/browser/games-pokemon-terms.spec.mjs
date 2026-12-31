@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openFromMenu } from './games-kit.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -147,7 +148,7 @@ for (const width of [1280, 390]) {
     if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/terms-road-${width}.png` });
 
     await page.keyboard.press('Escape');
-    await page.locator('[data-menu="bag"]').click();
+    await openFromMenu(page, 'bag');
     const bag = page.locator('[data-pk-modal="bag"]');
     const pocket = bag.getByRole('button', { name: /비전머신/ });
     await expect(pocket).toHaveCount(1);

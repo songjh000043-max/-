@@ -1,5 +1,6 @@
 /** 도구·상점·도감·학습장치: 개수 입력, 학습장치 경험치, 순백떡, 못 만난 종 찾기, 도구 도감, 상호교류광장. */
 import { test, expect } from '@playwright/test';
+import { openFromMenu } from './games-kit.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import {
   createEmptyRegionState, createEmptySave, depositToCrossRegionBank, depositToPC, normalizeRegionState, normalizeSave, withdrawFromCrossRegionBank,
@@ -638,7 +639,7 @@ test('화면: 특성패치는 누가 어떤 특성이 되는지 보여 주고, �
   await expect.poll(async () => (await region()).party[0].ability).toBe('lightning-rod');
   await page.setViewportSize({ width: 1280, height: 800 });
   for (let i = 0; i < 3 && await page.locator('.pk-modal').first().isVisible(); i += 1) await page.keyboard.press('Escape');
-  await page.locator('[data-menu="party"]').click();
+  await openFromMenu(page, 'party');
   await page.locator('[data-pk-modal="party"] .pk-party-card').first().click();
   await page.locator('[data-pk-party-detail]').click();
   await expect(page.locator('.pk-pkd-layer [data-pk-detail="ability"]')).toContainText('숨겨진 특성피뢰침');

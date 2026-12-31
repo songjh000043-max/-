@@ -1,6 +1,6 @@
 /** 재효의 PC(Pt 화면): 미리보기 | 6×5 박스, 늘 보이는 지닌 포켓몬, 메뉴 창, 끌어 옮기기, 지닌 물건 정리, 벽지 없음, 좁은 창. */
 import { test, expect } from '@playwright/test';
-import { heldOnPage, openJohto, patchState, setPane } from './games-kit.mjs';
+import { heldOnPage, openFromMenu, openJohto, patchState, setPane } from './games-kit.mjs';
 import {
   createEmptyRegionState, createEmptySave, depositManyToBank, depositToPC, giveHeldItem, moveOrSwapSlot, normalizeRegionState, releasePokemon, sortAllBoxes, sortBox, swapHeldItems, takeHeldItem,
   takeHeldItems,  withdrawManyFromBank,
@@ -71,7 +71,7 @@ async function open(page, over = {}, bank = []) {
     save.crossRegionBank = bank.map(([key, level]) => mk(key, level));
     await debug.setState(save);
   }, [over, bank]);
-  await page.locator('[data-menu="pc"]').first().click();
+  await openFromMenu(page, 'pc');
 }
 const region = (page) => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
 const saved = async (page) => JSON.stringify(await heldOnPage(page, 'dc-game:pokemon:ptpc-test'));
@@ -426,7 +426,7 @@ test('지닌 포켓몬: 여는 버튼 없이 박스 옆에 늘 보이고, 2×3�
     save.regions.sinnoh.boxes[0][5] = structuredClone(save.regions.sinnoh.party[1]);
     await window.__pkDebug.setState(save);
   });
-  if (!(await pc.isVisible())) await page.locator('[data-menu="pc"]').first().click();
+  if (!(await pc.isVisible())) await openFromMenu(page, 'pc');
   await box(5).click();
   await expect(pc.locator('[data-pk-pc-menu="lift"]')).toBeVisible();
   await expect(pc.locator('[data-pk-pc-menu="withdraw"]')).toHaveCount(0);
@@ -589,7 +589,7 @@ test('박스에 맡긴다: 연 박스가 가득 차면 자리가 있는 다음 �
       for (let b = 0; b < n; b += 1) boxes[b] = boxes[b].map((mon, i) => mon || { ...structuredClone(seed), uid: `full_${b}_${i}` });
       await window.__pkDebug.setState(save);
     }, count);
-    if (!(await pc.isVisible())) await page.locator('[data-menu="pc"]').first().click();
+    if (!(await pc.isVisible())) await openFromMenu(page, 'pc');
   };
   await fill(2);
   await party(1).click();
@@ -737,7 +737,7 @@ for (const width of [320, 390, 514]) {
     if (pane) {
       await page.keyboard.press('Escape');
       await setPane(page, width);
-      await page.locator('[data-menu="pc"]').first().click();
+      await openFromMenu(page, 'pc');
     }
     const { pc, panel, tool, bag, box } = parts(page);
     await tool('items').click();
@@ -961,7 +961,7 @@ for (const [width, height] of [[1280, 800], [700, 800], [390, 844], [320, 640]])
       boxes[17][29] = mk('1', 30, { heldItem: 'leftovers' });
       await debug.setState(save);
     });
-    if (!await page.locator('[data-pk-modal="pc-box"]').count()) await page.locator('[data-menu="pc"]').first().click();
+    if (!await page.locator('[data-pk-modal="pc-box"]').count()) await openFromMenu(page, 'pc');
     const { pc, tool, box, menu } = parts(page);
     const keys = async () => (await region(page)).boxes.map((b) => b.map((m) => m?.key || '').join()).join('/').replace(/,{2,}/g, ',');
     const first = async () => (await region(page)).boxes[0].slice(0, 6).map((m) => m?.key || null);

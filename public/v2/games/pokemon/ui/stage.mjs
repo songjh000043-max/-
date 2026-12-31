@@ -14,22 +14,13 @@ import { timedScene } from '../engine/clock.mjs';
 import { lookOf } from '../engine/looks.mjs';
 import { playerArt, regionOf } from '../engine/region.mjs';
 import { keepScroll, nextPlate } from './battle_controls.mjs';
-import { paintSea, cropTownMap, getTownMap, loadTownMap, locateOnMap, unseenOnMap } from './town_map.mjs';
+import { paintSea, createUnseen, cropTownMap, getTownMap, loadTownMap, locateOnMap, unseenOnMap } from './town_map.mjs';
 import { playFly } from './pt_fly.mjs';
 import { playFieldMove } from './pt_move.mjs';
 import { shownGender } from './pt_kit.mjs';
+import { openStartMenu } from './start_menu.mjs';
 import { playShiny, SHINY_BURST_MS } from './shiny_show.mjs';
 
-const QUICK_MENUS = [
-  { id: 'map', label: '타운맵' },
-  { id: 'bag', label: '가방' },
-  { id: 'party', label: '포켓몬' },
-  { id: 'pc', label: 'PC' },
-  { id: 'pokedex', label: '도감' },
-  { id: 'cards', label: '트레이너 카드', short: '카드' },
-  { id: 'regions', label: '지방' },
-  { id: 'points', label: '포인트 상점', short: '포인트' },
-];
 
 const WEATHER_LABELS = {
   sun: '쾌청',
@@ -303,7 +294,7 @@ export function createStageUI(host, callbacks = {}) {
     locationEl.replaceChildren(el('span', {}, at > 3 ? [el('span', { class: 'pk-location-town' }, [text.slice(0, at)]), text.slice(at)] : [text]));
   };
 
-  /** Only a number: the shop is the last button of the menu line. */
+  /** Only a number: the shop is in the menu. */
   const pointsEl = el('span', { class: 'pk-stat-pill pk-points-pill', title: '가진 학습 포인트' }, ['0 P']);
   const moneyEl = el('span', { class: 'pk-stat-pill pk-money-pill' }, ['0원']);
   const badgeEl = el('span', { class: 'pk-stat-pill pk-badge-pill', hidden: true }, ['']);
@@ -358,28 +349,31 @@ export function createStageUI(host, callbacks = {}) {
 
   const headerBar = el('div', { class: `pk-header${devCtl ? ' has-dev' : ''}` }, [headerLeft, headerRight]);
 
-  // Quick Menu strip
-  const quickButtons = new Map();
-  const quickStrip = el(
-    'nav',
-    { class: 'pk-quick-menu', 'aria-label': '게임 메뉴' },
-    QUICK_MENUS.map((m) => {
-      const btn = el('button', {
-        type: 'button',
-        class: 'pk-quick-btn',
-        dataset: { menu: m.id },
-        // A narrow game window hides the long part ('트레이너 ', ' 상점') so all the buttons fit one row.
-        'aria-label': m.short ? m.label : null,
-        onClick: () => onOpenMenu(m.id),
-      }, m.short
-        ? [el('span', {}, m.label.split(m.short).flatMap((part, i) => [i ? m.short : null, part && el('span', { class: 'pk-quick-long' }, [part])]).filter(Boolean))]
-        : [m.label]);
-      quickButtons.set(m.id, btn);
-      return btn;
-    }),
-  );
+  // The menu opens below this button, over the right side of the picture (start_menu.mjs).
+  let startMenu = null;
+  const menuBtn = el('button', { type: 'button', class: 'pk-menu-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onClick: () => callbacks.onStartMenu?.() }, [el('span', {}, ['메뉴'])]);
+  const topRow = el('div', { class: 'pk-top' }, [el('div', { class: 'pk-header-box' }, [headerBar]), menuBtn]);
+  function closeStart() {
+    return startMenu?.close() || false;
+  }
+  /** `nameKo`, `at`, `onPick`: see `openStartMenu`. */
+  function openStart(options) {
+    closeStart();
+    const mine = openStartMenu({
+      ...options,
+      host: root,
+      anchor: menuBtn,
+      still: isFastAnim(),
+      onClose: () => {
+        if (startMenu === mine) startMenu = null;
+        menuBtn.setAttribute('aria-expanded', 'false');
+      },
+    });
+    startMenu = mine;
+    menuBtn.setAttribute('aria-expanded', 'true');
+  }
 
-  // The line between the menu and the picture: what to do next. Opens the story log. Its room is always kept: above the picture
+  // The line between the header and the picture: what to do next. Opens the story log. Its room is always kept: above the picture
   // while it is on (`has-guide`), below the buttons while it is off, so the switch never changes a size (style.css, `--pk-guide-h`).
   // Only while it is on are the buttons the story goes on with coloured (`is-guiding`).
   const goal = el('strong', { class: 'pk-journey-goal' });
@@ -391,7 +385,7 @@ export function createStageUI(host, callbacks = {}) {
   let guideRuns = [];
   /**
    * `flip` changes the layout at once; the picture and the buttons then slide over from where they were seen, by `transform` alone.
-   * The line comes along on the upper edge of the picture, out from under the menu (`clip-path` hides what is still above its place).
+   * The line comes along on the upper edge of the picture, out from under the header (`clip-path` hides what is still above its place).
    */
   function slideGuide(flip) {
     const movers = [viewRow, controlsArea];
@@ -529,8 +523,8 @@ export function createStageUI(host, callbacks = {}) {
   ]);
   // Same crop as the town-map modal (`image.view` of the map info; style.css holds the first region's until it is read).
   // The canvas keeps the coordinate space of the whole picture, so cursor/head percentages stay exact.
-  const townVeils = el('div', { class: 'pk-town-veils', 'aria-hidden': 'true' }); // towns not reached yet, grey as on the town map
-  const townCanvas = el('div', { class: 'pk-town-canvas' }, [townArt, townVeils, townHere, townPlayer]);
+  const townUnseen = createUnseen(); // towns not reached yet, grey as on the town map
+  const townCanvas = el('div', { class: 'pk-town-canvas' }, [townArt, townUnseen.node, townHere, townPlayer]);
   const townMap = el('div', { class: 'pk-town-map', hidden: true }, [townCanvas]);
   const townView = el('div', { class: 'pk-town-view', hidden: true }); // a place with a picture of its own instead of the map
   const townName = el('strong', { class: 'pk-town-name' });
@@ -755,8 +749,7 @@ export function createStageUI(host, callbacks = {}) {
   }
 
   const root = el('div', { class: 'pk-root' }, [
-    headerBar,
-    quickStrip,
+    topRow,
     guide,
     viewRow,
     controlsArea,
@@ -838,7 +831,7 @@ export function createStageUI(host, callbacks = {}) {
     if (evtCurrent) placeEvtLine();
     return true;
   }
-  // One column, as in the study pane: the header, the menu and the buttons are as wide as the picture. What does not fit is
+  // One column, as in the study pane: the header and the buttons are as wide as the picture. What does not fit is
   // first drawn tighter (`is-low`), then a narrow column loses a row above the picture (`is-lower`). Decided with the reserved
   // height of the buttons, never with the board that happens to stand there: nothing moves when a board changes. The answer
   // hangs on the window and the lines on screen alone, never on the last answer, or two sizes take turns for ever.
@@ -2195,11 +2188,7 @@ export function createStageUI(host, callbacks = {}) {
       fitTownMap(info.image);
       const spot = locateOnMap(info, mapId);
       if (spot?.image) setImgIfChanged(townArt, assetUrlFn(spot.image.src)); // a map of several pages: the page of the place, also when the map is read only now
-      townVeils.replaceChildren(...(visited ? unseenOnMap(info, visited, spot?.id) : []).map((box) => {
-        const veil = el('span', { class: 'pk-town-veil' });
-        Object.assign(veil.style, box);
-        return veil;
-      }));
+      townUnseen.show(spot?.image || info.image, visited ? unseenOnMap(info, visited, spot?.id) : []);
       townHere.hidden = !spot;
       townPlayer.hidden = !spot;
       if (!spot) {
@@ -2221,7 +2210,7 @@ export function createStageUI(host, callbacks = {}) {
     }
     townHere.hidden = true;
     townPlayer.hidden = true;
-    townVeils.replaceChildren();
+    townUnseen.show(null, []);
     loadTownMap().then(put, () => {});
   }
 
@@ -2963,6 +2952,8 @@ export function createStageUI(host, callbacks = {}) {
     stageEl,
     controlsSlot,
     fitNow: syncFit,
+    openStart,
+    closeStart,
     /** Lines are playing: the `다음 ▶` plate covers the buttons until this is called with false. */
     setPlaying,
     updateHeader,

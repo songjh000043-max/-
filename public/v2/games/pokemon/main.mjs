@@ -260,6 +260,7 @@ const SPEED_HOLD = Object.freeze({
   side_place: '이야기는 게이트 밖에서 이어져요',
   story_complete: '이야기를 모두 마쳤어요',
 });
+const LEAVE_AGAIN_MS = 3000;
 const GOT_LINE_MAX = 44; // characters in two lines of the event box at 320px
 const LOW_POINTS_MSG = '학습 포인트가 모자라요. 카드 학습으로 포인트를 모으면 바로 이어서 싸울 수 있어요!';
 const STALE_LOAD_FAILED_MSG = '서버에 연결하지 못했어요. 잠시 뒤에 다시 눌러 주세요.';
@@ -1026,15 +1027,46 @@ async function startGame(host, api, server) {
       });
   }
 
-  /** The windows the menu line opens, and the counters: from one of them a press on the line goes straight to the next menu. */
+  /** The windows of the menu, and the counters: from one of them a press on the menu button beside it goes straight to the menu. */
   const LINE_WINDOWS = new Set(['pokedex', 'party', 'bag', 'pc-box', 'town-map', 'trainer-card', 'region-hub', 'center', 'shop', 'dept-store', 'exchange']);
-  /** The button of the menu line under the pointer, whatever lies over it. */
-  const menuUnder = ({ clientX, clientY }) => document.elementsFromPoint(clientX, clientY)
-    .find((n) => n.matches('.pk-quick-btn[data-menu]') && host.contains(n))?.dataset.menu;
+  /** Is the menu button under the pointer, whatever lies over it? */
+  const onMenuButton = ({ clientX, clientY }) => document.elementsFromPoint(clientX, clientY).some((n) => n.matches('.pk-menu-btn') && host.contains(n));
+
+  // As in the original, a window opened from the menu leads back to it by its own way out (×, Escape), and to nothing when it is left for
+  // something it did (a flight). There the menu does not open in a battle or a talk: here it does, but it does not come back over them.
+  // The frame waits on the command used last.
+  let lastPick = '';
+  let fromMenu = false;
+  let leavingByClose = false;
+  function openStart() {
+    if (disposed || staleModal || activeModal) return;
+    const rs = save.currentRegion ? getRegionState() : null;
+    stageUI.openStart({
+      nameKo: rs?.playerName || '',
+      at: lastPick,
+      onPick: (id) => {
+        lastPick = id;
+        openMenu(id);
+        fromMenu = Boolean(activeModal);
+      },
+    });
+  }
+
+  /** Nobody is talking or fighting: the player just stands there. */
+  function atEase() {
+    if (busy || whiteoutMode || !save.currentRegion) return false;
+    const rs = getRegionState();
+    if (rs.activeBattle && !rs.activeBattle.outcome) return false;
+    return Boolean(rs.currentFlyId) || !getDialogueContext(rs, getStageProgressSummary(db, rs));
+  }
 
   function closeModal() {
+    if (!leavingByClose) fromMenu = false;
     if (!activeModal || activeModal === staleModal) return;
     keepScroll(host, () => removeModal({ fade: true }));
+    if (!fromMenu) return;
+    fromMenu = false;
+    if (atEase()) openStart();
   }
 
   function openModal(node) {
@@ -1044,6 +1076,7 @@ async function startGame(host, api, server) {
       return;
     }
     const fresh = !activeModal && !leavingModal;
+    stageUI.closeStart();
     keepScroll(host, () => {
       removeModal();
       dropLeavingModal();
@@ -1061,17 +1094,22 @@ async function startGame(host, api, server) {
       card?.animate?.([{ transform: 'translateY(6px)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
     }
     node.addEventListener('click', (ev) => {
+      if (!ev.target.closest?.('[data-pk-close]')) return;
+      leavingByClose = true;
+      setTimeout(() => { leavingByClose = false; }, 0);
+    }, true);
+    node.addEventListener('click', (ev) => {
       // The modal's own close handler may already have opened the next modal — never close that one.
       if (activeModal === node && ev.target.closest?.('[data-pk-close]')) closeModal();
-      // A press beside a window does nothing, but the menu line still shows there: its buttons go straight to their menu,
+      // A press beside a window does nothing, but the menu button still shows there: it goes straight to the menu,
       // by the window's own way out (every inner step, then ×).
       const beside = ev.target === node || ev.target.matches?.('.pk-pkd-layer');
       if (!beside || activeModal !== node || busy || !LINE_WINDOWS.has(node.dataset.pkModal)) return;
-      const menu = menuUnder(ev);
-      if (!menu) return;
+      if (!onMenuButton(ev)) return;
+      fromMenu = false; // once is enough
       for (let i = 0; i < 8 && node.pkEscape?.(); i += 1);
       node.querySelector('.pk-close-btn[data-pk-close]')?.click();
-      if (!activeModal) openMenu(menu);
+      if (!activeModal) openStart();
     });
   }
 
@@ -3921,6 +3959,7 @@ async function startGame(host, api, server) {
     onToggleSpeed: (next) => { handleToggleSpeed(next); },
     onToggleDev: (next) => { handleDevToggle(next, { reopenPanel: false }); },
     onOpenMenu: (id) => openMenu(id),
+    onStartMenu: openStart,
     onUnsaved: openSaveInfo,
     onToggleGuide: () => {
       const rs = getRegionState();
@@ -4025,6 +4064,57 @@ async function startGame(host, api, server) {
   const onPointerDown = () => { pointerFocus = true; };
   host.addEventListener('pointerdown', onPointerDown, true);
 
+  /** One step out of the open window. False: it needs an answer. */
+  function escapeModal() {
+    // A modal with inner layers (PC confirmations, a drag in progress) steps back through them first.
+    if (activeModal?.pkEscape?.()) return true;
+    // Go through the modal's own close button so its close handler runs (e.g. evolution, move learn).
+    // Without one the modal needs an answer (the first region choice) and stays open.
+    const close = activeModal?.querySelector?.('.pk-close-btn[data-pk-close]');
+    close?.click();
+    return Boolean(close);
+  }
+
+  /** The back of a phone (its button, a swipe from the edge of the screen) goes one step back in the game. False: there is none. */
+  function stepBack() {
+    if (modalOpen) return escapeModal();
+    if (stageUI.closeStart()) return true;
+    const battle = save.currentRegion ? getRegionState().activeBattle : null;
+    if (!battle || battle.outcome || battle.forcedSwitch || busy || battleSubView === 'root') return false;
+    battleSubView = battleSubView === 'item' || battleSubView === 'target' ? 'bag' : 'root';
+    promptBattleTurn(battle);
+    renderControlsForCurrent('battle');
+    return true;
+  }
+  /**
+   * The site answers its visitor's back by pressing the button of the page that leads back (`BACK_BUTTONS` in app.mjs), and without one it
+   * goes to its first page: a swipe in the bag or in a battle threw the player out of the game. This is that button, for nobody to see. Pressed,
+   * it goes one step back in the game. With none left it says so and is out of order for a moment: another back in that time leaves.
+   */
+  const backBtn = document.createElement('button');
+  backBtn.type = 'button';
+  backBtn.style.display = 'none';
+  /** Beside the study screen the back is the study's. */
+  const placeBack = () => {
+    if (isEmbedded()) delete backBtn.dataset.action;
+    else backBtn.dataset.action = 'home';
+  };
+  placeBack();
+  let leaveTimer = null;
+  const backInOrder = () => {
+    clearTimeout(leaveTimer);
+    backBtn.disabled = false;
+  };
+  backBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    if (disposed || stepBack()) return;
+    toast('한 번 더 뒤로 가면 게임에서 나가요.');
+    backBtn.disabled = true;
+    leaveTimer = setTimeout(backInOrder, LEAVE_AGAIN_MS);
+  });
+  host.addEventListener('pointerdown', backInOrder, true); // playing on
+  host.appendChild(backBtn);
+
   const onKeyDown = (ev) => {
     if (disposed) return;
     const key = ev.key || '';
@@ -4043,11 +4133,7 @@ async function startGame(host, api, server) {
     if ((tag === 'input' && !isToggle && !leaveInput) || tag === 'textarea' || tag === 'select' || ev.target?.isContentEditable) return;
     if (key === 'Escape' && modalOpen) {
       ev.preventDefault();
-      // A modal with inner layers (PC confirmations, a drag in progress) steps back through them first.
-      if (activeModal?.pkEscape?.()) return;
-      // Go through the modal's own close button so its close handler runs (e.g. evolution, move learn).
-      // Without one the modal needs an answer (the first region choice) and stays open.
-      activeModal?.querySelector?.('.pk-close-btn[data-pk-close]')?.click();
+      escapeModal();
       return;
     }
     if (isToggle) return;
@@ -4081,6 +4167,7 @@ async function startGame(host, api, server) {
     if (scrollKey) ev.preventDefault();
     if (!advanceKey || ev.repeat) return;
     if (handleDialogueAdvance()) ev.preventDefault();
+    else if (ev.code === 'KeyX') openStart();
   };
   document.addEventListener('keydown', onKeyDown);
 
@@ -4179,6 +4266,8 @@ async function startGame(host, api, server) {
       if (disposed) return;
       const back = paused;
       paused = false;
+      placeBack();
+      backInOrder();
       if (back) catchUp();
       document.addEventListener('keydown', onKeyDown);
       const bal = api?.points?.balance?.() ?? 0;
@@ -4199,6 +4288,8 @@ async function startGame(host, api, server) {
       stopSpeedTimer();
       if (typeof offPoints === 'function') offPoints();
       document.removeEventListener('keydown', onKeyDown);
+      host.removeEventListener('pointerdown', backInOrder, true);
+      clearTimeout(leaveTimer);
       host.removeEventListener('pointerdown', onPointerDown, true);
       host.removeEventListener('wheel', onMenuScroll);
       host.removeEventListener('touchmove', onMenuScroll);

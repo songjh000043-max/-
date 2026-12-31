@@ -1,5 +1,6 @@
 // 메뉴 창의 제목·× 바 통일, Pt 도감, 스프레이 스위치, 서 있는 트레이너의 대사.
 import { test, expect } from '@playwright/test';
+import { openFromMenu } from './games-kit.mjs';
 
 test.use({ actionTimeout: 8000 });
 
@@ -47,7 +48,7 @@ const shot = (page, name) => (process.env.PK_SHOTS_DIR
   ? page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/menubar-${name}.png` }) : null);
 
 const MENUS = ['map', 'bag', 'party', 'pc', 'pokedex', 'cards', 'regions', 'points'];
-const opener = (id) => `.pk-quick-btn[data-menu="${id}"]`;
+const menuList = (page) => page.locator('.pk-start-menu');
 
 for (const [width, height, theme] of [[1280, 800, 'light'], [390, 844, 'dark'], [320, 640, 'light']]) {
   test(`${width}px ${theme}: 모든 메뉴와 포켓몬 상세의 제목·× 바가 똑같다`, async ({ page }) => {
@@ -126,14 +127,14 @@ for (const [width, height, theme] of [[1280, 800, 'light'], [390, 844, 'dark'], 
 test('도감을 도구 쪽에서 닫아도 다음에 그대로 다시 열린다', async ({ page }) => {
   const g = await open(page);
   const dex = page.locator('[data-pk-modal="pokedex"]');
-  const openDex = () => page.locator('.pk-quick-btn[data-menu="pokedex"]').click();
+  const openDex = () => openFromMenu(page, 'pokedex');
   await openDex();
   await dex.locator('[data-pk-dex-kind="item"]').click();
   await expect(dex.locator('.pk-modal-title')).toHaveText('도구 도감');
   await dex.locator('[data-pk-close]').click();
   await expect(dex).toHaveCount(0);
   // By way of the PC, as it was reported.
-  await page.locator('.pk-quick-btn[data-menu="pc"]').click();
+  await openFromMenu(page, 'pc');
   await page.locator('[data-pk-modal="pc-box"] .pk-close-btn').click();
   await openDex();
   await expect(dex.locator('.pk-modal-title')).toHaveText('도구 도감');
@@ -143,11 +144,17 @@ test('도감을 도구 쪽에서 닫아도 다음에 그대로 다시 열린다'
   expect(g.errors).toEqual([]);
 });
 
-test('큰 화면: 열린 창 뒤로 보이는 메뉴 줄을 누르면 한 번에 그 메뉴로 넘어간다', async ({ page }) => {
+const pressMenuButton = async (page) => {
+  const b = await page.locator('.pk-menu-btn').boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+};
+
+test('큰 화면: 열린 창 뒤로 보이는 메뉴 단추를 누르면 한 번에 메뉴로 넘어간다', async ({ page }) => {
   const g = await open(page, { width: 1920, height: 1080 });
   const press = async (id) => {
-    const b = await page.locator(`.pk-quick-btn[data-menu="${id}"]`).boundingBox();
-    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    if (!await menuList(page).count()) await pressMenuButton(page);
+    await expect(menuList(page)).toHaveCount(1);
+    await page.locator(`.pk-start-row[data-menu="${id}"]`).click();
   };
   const shown = () => page.evaluate(() => [...document.querySelectorAll('[data-pk-modal]')].map((n) => n.dataset.pkModal).join());
   const name = {};
@@ -163,6 +170,8 @@ test('큰 화면: 열린 창 뒤로 보이는 메뉴 줄을 누르면 한 번에
     if (from === to) continue;
     await press(from);
     await expect.poll(shown, `${from}`).toBe(name[from]);
+    await pressMenuButton(page);
+    await expect.poll(shown, `${from}: closed`).toBe('');
     await press(to);
     await expect.poll(shown, `${from} -> ${to}`).toBe(name[to]);
   }
@@ -177,7 +186,7 @@ test('창 바깥을 눌러도 창이 닫히지 않는다: 메뉴, 그 안의 능
     await page.waitForTimeout(60);
   };
   for (const id of MENUS) {
-    await page.locator(opener(id)).click();
+    await openFromMenu(page, id);
     await expect.poll(shown).not.toBe('');
     const name = await shown();
     await outside();
@@ -185,15 +194,17 @@ test('창 바깥을 눌러도 창이 닫히지 않는다: 메뉴, 그 안의 능
     await page.keyboard.press('Escape');
     await expect.poll(shown).toBe('');
   }
-  // The detail window inside the party stays too; a press on the menu line still leaves for the next menu at once.
-  await page.locator('.pk-quick-btn[data-menu="party"]').click();
+  // The detail window inside the party stays too; a press on the menu button still leaves for the menu at once.
+  await openFromMenu(page, 'party');
   await page.locator('[data-pk-modal="party"] .pk-party-card').first().click();
   await page.locator('[data-pk-modal="party"]').getByRole('button', { name: '능력치를 본다' }).click();
   await expect(page.locator('.pk-pkd-layer')).toBeVisible();
   await outside();
   await expect(page.locator('.pk-pkd-layer')).toBeVisible();
-  const dex = await page.locator('.pk-quick-btn[data-menu="pokedex"]').boundingBox();
-  await page.mouse.click(dex.x + dex.width / 2, dex.y + dex.height / 2);
+  await pressMenuButton(page);
+  await expect(page.locator('.pk-start-row.is-at')).toHaveText('포켓몬');
+  expect(await shown()).toBe('');
+  await openFromMenu(page, 'pokedex');
   await expect.poll(shown).toBe('pokedex');
   // Escape in an empty search box closes the window like anywhere else in it.
   const search = page.getByLabel('도감 검색');
@@ -203,7 +214,7 @@ test('창 바깥을 눌러도 창이 닫히지 않는다: 메뉴, 그 안의 능
   await search.fill('');
   await search.press('Escape');
   await expect.poll(shown).toBe('');
-  // Windows that wait for an answer: not even the menu line closes them.
+  // Windows that wait for an answer: not even the menu button closes them.
   await page.evaluate(async () => {
     const debug = window.__pkDebug, db = debug.getDb();
     const { createMon } = await import('../engine/pokemon.mjs');
@@ -221,7 +232,7 @@ test('창 바깥을 눌러도 창이 닫히지 않는다: 메뉴, 그 안의 능
   await candy(1);
   await expect.poll(shown).toBe('evolution');
   await outside();
-  await page.mouse.click(dex.x + dex.width / 2, dex.y + dex.height / 2);
+  await pressMenuButton(page);
   expect(await shown()).toBe('evolution');
   await expect(page.locator('[data-pk-evo="confirm"]')).toBeVisible();
   await page.locator('[data-pk-evo="confirm"]').click();
@@ -230,12 +241,88 @@ test('창 바깥을 눌러도 창이 닫히지 않는다: 메뉴, 그 안의 능
   await page.locator('.pk-target-card').nth(0).click(); // one candy is left: its choice is open again
   await expect.poll(shown).toBe('move-learn');
   await outside();
-  await page.mouse.click(dex.x + dex.width / 2, dex.y + dex.height / 2);
+  await pressMenuButton(page);
   expect(await shown()).toBe('move-learn');
   await expect(page.locator('[data-pk-learn-skip]')).toHaveCount(0);
   await shot(page, 'learn-stays');
   await page.locator('[data-pk-modal="move-learn"] .is-pick').first().click();
   await expect.poll(async () => (await g.region()).party[0].moves[0].slug).toBe('taunt');
+  expect(g.errors).toEqual([]);
+});
+
+test('메뉴: 원작 순서로 오른쪽에 뜨고, 커서만 색이 있으며, 창을 닫으면 쓰던 자리로 돌아온다', async ({ page }) => {
+  const g = await open(page, { width: 390, height: 664 });
+  const list = menuList(page);
+  const at = page.locator('.pk-start-row.is-at');
+  const button = page.locator('.pk-menu-btn');
+  // The coloured half of the sheet; both sheets are there.
+  const hue = (id) => page.locator(`.pk-start-row[data-menu="${id}"] .pk-start-icon`).evaluate((n) => parseFloat(getComputedStyle(n).backgroundPositionX) < 0);
+  await page.evaluate(() => window.__road('ch01_route_202', {}, { playerName: '빛나리' }));
+  await expect(page.locator('.pk-start-row')).toHaveCount(0);
+  await button.click();
+  await expect(page.locator('.pk-start-row')).toHaveText(['도감', '포켓몬', '가방', '빛나리', '타운맵', 'PC', '지방', '포인트 상점', '닫는다']);
+  await expect(page.getByRole('button', { name: '트레이너 카드 (빛나리)' })).toBeVisible();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await expect(at).toHaveText('도감');
+  expect([await hue('pokedex'), await hue('party')]).toEqual([true, false]);
+  const art = await page.evaluate(() => Promise.all(['.pk-start-icon', '.pk-start-menu', '.is-at::after'].map(async (what) => {
+    const [css, part] = what.split('::');
+    const style = getComputedStyle(document.querySelector(css), part ? `::${part}` : null);
+    const img = new Image();
+    img.src = (part || css === '.pk-start-menu' ? style.borderImageSource : style.backgroundImage).slice(5, -2);
+    await img.decode();
+    return `${img.src.split('/').slice(-2).join('/')} ${img.naturalWidth}x${img.naturalHeight}`;
+  })));
+  expect(art).toEqual(['start_menu/icons.png 64x288', 'hub/standard_field.png 24x24', 'start_menu/cursor.png 92x26']);
+  await shot(page, 'start-390');
+  // Round and round with the arrows; Escape and X close it.
+  await page.keyboard.press('ArrowUp');
+  await expect(at).toHaveText('닫는다');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(at).toHaveText('포켓몬');
+  expect([await hue('pokedex'), await hue('party')]).toEqual([false, true]);
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('x');
+  await expect(list).toHaveCount(1);
+  await page.keyboard.press('x');
+  await expect(list).toHaveCount(0);
+  // The button, a press beside it and the last line close it as well.
+  for (const shut of [() => button.click(), () => page.mouse.click(40, 200), () => page.locator('.pk-start-row[data-menu="close"]').click()]) {
+    await button.click();
+    await expect(list).toHaveCount(1);
+    await shut();
+    await expect(list).toHaveCount(0);
+  }
+  // Back from a window: the menu again, on the same command.
+  await openFromMenu(page, 'bag');
+  await expect(page.locator('[data-pk-modal="bag"]')).toBeVisible();
+  await expect(list).toHaveCount(0);
+  await page.locator('[data-pk-modal="bag"] .pk-close-btn').click();
+  await expect(at).toHaveText('가방');
+  await page.keyboard.press('Escape');
+  // A window opened elsewhere closes to where the player stands.
+  await page.evaluate(() => window.__pkDebug.openMenu('party'));
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-pk-modal]')).toHaveCount(0);
+  await page.waitForTimeout(50);
+  await expect(list).toHaveCount(0);
+  // All of it is within the window, whatever its size, and every line is a thumb high.
+  for (const [width, height, row] of [[1280, 800, 48], [391, 700, 48], [320, 568, 48], [844, 390, 32]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(80);
+    await button.click();
+    const fit = await list.evaluate((n) => {
+      const r = n.getBoundingClientRect();
+      return { in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight, scrolls: getComputedStyle(n).overflowY !== 'visible' || n.lastElementChild.getBoundingClientRect().bottom > r.bottom,
+        rows: [...n.children].map((b) => Math.round(b.getBoundingClientRect().height)), cut: [...n.querySelectorAll('.pk-ptp-what')].filter((s) => s.scrollWidth > s.clientWidth).length };
+    });
+    expect(fit, `${width}×${height}`).toEqual({ in: true, scrolls: false, rows: Array(9).fill(row), cut: 0 });
+    await shot(page, `start-${width}`);
+    await page.keyboard.press('Escape');
+  }
   expect(g.errors).toEqual([]);
 });
 

@@ -1,5 +1,6 @@
 /** 배틀존 순환 도로망: 새 스테이지 9곳, 지도·공중날기, 상시 모래바람, 마이스터의 집, 궁극기 전수자의 집, 하얀 바위. */
 import { test, expect } from '@playwright/test';
+import { openFromMenu } from './games-kit.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { createEmptyRegionState, disableDevMode, enableDevMode, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -485,7 +486,7 @@ test('화면: 타운맵은 배틀존 마을을 칠하고, 소문 표시와 공�
   const { errors, visit, region, shot } = await boot(page);
   await visit('bz_route_224', { visitedFlyIds: ['FIGHT_AREA', 'SURVIVAL_AREA', 'RESORT_AREA'], bag: { 'oaks-letter': 1 },
     completedStages: [...upToChampion, 'pg_fight_area', 'pg_cynthia_rematch', 'bz_route_224', 'bz_survival_area', 'bz_resort_area'] });
-  const openMap = () => page.locator('.pk-quick-menu button', { hasText: '타운맵' }).click();
+  const openMap = () => openFromMenu(page, 'map');
   const zone = (id) => modal(page, 'town-map').locator(`[data-pk-map-zone="${id}"]`);
   await openMap();
   for (const id of ['FIGHT_AREA', 'SURVIVAL_AREA', 'RESORT_AREA']) await expect(zone(id)).toHaveClass(/is-visited/);

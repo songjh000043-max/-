@@ -1,7 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { mapOnStage, pressAway, sentSave, SITE_KEY, withServer } from './games-kit.mjs';
+import { mapOnStage, openFromMenu, pressAway, sentSave, SITE_KEY, withServer } from './games-kit.mjs';
 
 /** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
 async function openPlace(page, id) {
@@ -140,6 +140,9 @@ async function assertNoBrokenImages(page, label) {
     .filter((img) => {
       const st = window.getComputedStyle(img);
       if (img.hidden || st.display === 'none' || st.visibility === 'hidden' || !img.getAttribute('src')) return false;
+      // A row of a long list far from sight (one met by chance, thousands of pixels away) is not asked for until it comes near.
+      const at = img.getBoundingClientRect();
+      if (img.loading === 'lazy' && (at.bottom < -innerHeight || at.top > innerHeight * 2)) return false;
       return !img.complete || img.naturalWidth === 0;
     })
     .map((img) => img.getAttribute('src'))), { message: `Broken images at ${label}`, timeout: 10000, intervals: [50, 100, 250, 500] }).toEqual([]);
@@ -217,13 +220,16 @@ async function assertMobileLayout(page, label) {
 
 async function clickInViewport(page, locator) {
   await expect(locator).toBeVisible();
-  const point = await locator.evaluate((el) => {
-    const { left, right, top, bottom } = el.getBoundingClientRect();
-    const x = (left + right) / 2;
-    const y = (Math.max(0, top) + Math.min(innerHeight, bottom)) / 2;
-    return { x, y, hit: el.contains(document.elementFromPoint(x, y)) };
-  });
-  expect(point.hit, `Control must be reachable without scrolling at (${point.x}, ${point.y})`).toBe(true);
+  let point;
+  await expect(async () => { // a window may still be unrolling
+    point = await locator.evaluate((el) => {
+      const { left, right, top, bottom } = el.getBoundingClientRect();
+      const x = (left + right) / 2;
+      const y = (Math.max(0, top) + Math.min(innerHeight, bottom)) / 2;
+      return { x, y, hit: el.contains(document.elementFromPoint(x, y)) };
+    });
+    expect(point.hit, `Control must be reachable without scrolling at (${point.x}, ${point.y})`).toBe(true);
+  }).toPass({ timeout: 2000 });
   await page.mouse.click(point.x, point.y);
 }
 
@@ -375,7 +381,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   const playerTray = page.locator('[data-pk-tray="player"]');
   await expect(playerTray).toBeVisible();
   await expect(playerTray.locator('[data-state]')).toHaveCount(6);
-  await expect(page.getByRole('button', { name: '트레이너 카드', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '메뉴', exact: true })).toBeVisible();
   await snap(page, '05_battle_both_trays.png', LEGACY_SHOT_DIR);
   await expect(tray).toHaveAttribute('aria-label', '남은 포켓몬 1/1');
   await expect(tray.locator('[data-state="alive"]')).toHaveCount(1);
@@ -431,7 +437,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   expect((await embedded.boundingBox()).width).toBeLessThanOrEqual(400);
   await assertHeaderFits(page);
   await assertNoBrokenImages(page, 'narrow split');
-  await embedded.getByRole('button', { name: 'PC', exact: true }).click();
+  await openFromMenu(page, 'pc');
   const splitPC = page.locator('#studyGameSlot [data-pk-modal="pc-box"]');
   await expect(splitPC).toBeVisible();
   await splitPC.locator('.pk-pcx-pslot.is-filled').first().click();
@@ -578,15 +584,18 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(shopModal).not.toBeVisible();
 
   // Town Map
-  await page.locator('.pk-quick-menu button', { hasText: '타운맵' }).click();
+  await openFromMenu(page, 'map');
   const mapModal = page.locator('.pk-modal-backdrop[data-pk-modal="town-map"]');
   await expect(mapModal).toBeVisible();
   await assertNoBrokenImages(page, 'town-map');
   const city = mapModal.locator('[data-pk-map-zone="OREBURGH_CITY"]');
   await expect(city).toHaveClass(/is-visited/);
   const unvisited = mapModal.locator('.pk-tmap-zone.is-locked').first();
-  await expect(unvisited.locator('.pk-tmap-piece').first()).toHaveCSS('backdrop-filter', /grayscale/);
-  await expect(city.locator('.pk-tmap-piece').first()).toHaveCSS('backdrop-filter', 'none');
+  const grey = mapModal.locator('.pk-map-unseen');
+  await expect(grey.locator('img')).toHaveCSS('filter', /grayscale/);
+  const unseen = (await grey.getAttribute('data-pk-unseen')).split(' ');
+  expect(unseen).toContain(await unvisited.getAttribute('data-pk-map-zone'));
+  expect(unseen).not.toContain('OREBURGH_CITY');
   await expect(mapModal.locator('.pk-map-pin-dot')).toHaveCount(0);
   await expect(mapModal).not.toContainText('방문한 지역 빠른 선택');
   const info = mapModal.locator('.pk-tmap-info');
@@ -605,20 +614,20 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(mapModal).toBeHidden();
   await expect(page.locator('.pk-header')).toContainText('무쇠시티');
   expect((await region()).stageId).toBe('ch02_jubilife');
-  await page.locator('.pk-quick-menu button', { hasText: '타운맵' }).click();
+  await openFromMenu(page, 'map');
   await expect(city).toHaveClass(/is-current/);
   await expect(mapModal.locator('.pk-tmap-player-head')).toBeVisible();
   await snap(page, '07_town_map_player_head.png');
   await page.keyboard.press('Escape');
   // The way back to the story is the player's own, by the same map.
   await expect(controls.locator('[data-pk-action="next"]')).toHaveCount(0);
-  await page.locator('.pk-quick-menu button', { hasText: '타운맵' }).click();
+  await openFromMenu(page, 'map');
   await mapModal.locator('[data-pk-map-zone="JUBILIFE_CITY"] .pk-tmap-piece').first().click();
   await expect(mapModal).toBeHidden();
   await expect(page.locator('.pk-header')).toContainText('축복시티');
 
   // Bag + HM Field Skills tab
-  await page.locator('.pk-quick-menu button', { hasText: '가방' }).click();
+  await openFromMenu(page, 'bag');
   const bagModal = page.locator('.pk-modal-backdrop[data-pk-modal="bag"]');
   await expect(bagModal).toBeVisible();
   await expect(bagModal.locator('.pk-bagx-sprite')).toHaveCSS('background-image', /bag_sprite_(male|female)\.png/);
@@ -630,7 +639,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await page.keyboard.press('Escape');
 
   // Party + Summary
-  await page.locator('.pk-quick-menu button', { hasText: '포켓몬' }).click();
+  await openFromMenu(page, 'party');
   const partyModal = page.locator('.pk-modal-backdrop[data-pk-modal="party"]');
   await expect(partyModal).toBeVisible();
   await expect(partyModal.locator('.pk-party-card')).toHaveCount(6);
@@ -648,7 +657,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await page.keyboard.press('Escape');
 
   // Pokédex
-  await page.locator('.pk-quick-menu button', { hasText: '도감' }).click();
+  await openFromMenu(page, 'pokedex');
   const dexModal = page.locator('.pk-modal-backdrop[data-pk-modal="pokedex"]');
   await expect(dexModal).toBeVisible();
   await expect(dexModal).toContainText('신오도감');
@@ -670,7 +679,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     st.regions.sinnoh.championCleared = false;
     await window.__pkDebug.setState(st);
   });
-  await page.locator('.pk-quick-menu button', { hasText: 'PC' }).click();
+  await openFromMenu(page, 'pc');
   const pcModal = page.locator('.pk-modal-backdrop[data-pk-modal="pc-box"]');
   await expect(pcModal).toBeVisible();
   await expect(pcModal.locator('.pk-pcx-slot')).toHaveCount(30);
@@ -690,13 +699,13 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     rs.hallOfFame = [{ clearedAt: Date.now(), party: [{ key: '390', nameKo: '불꽃숭이', level: 5 }] }];
     await window.__pkDebug.setState(st);
   });
-  await page.locator('.pk-quick-menu button', { hasText: 'PC' }).click();
+  await openFromMenu(page, 'pc');
   await expect(page.locator('.pk-modal-backdrop[data-pk-modal="pc-box"]')).toBeVisible();
   await page.locator('.pk-modal-backdrop[data-pk-modal="pc-box"]').locator('[data-pk-pc-mode="bank"]').click();
   await expect(page.locator('.pk-modal-backdrop[data-pk-modal="pc-box"]')).toContainText('불꽃숭이');
   await page.keyboard.press('Escape');
 
-  await page.locator('.pk-quick-menu button', { hasText: '트레이너 카드' }).click();
+  await openFromMenu(page, 'cards');
   const cardModal = page.locator('.pk-modal-backdrop[data-pk-modal="trainer-card"]');
   await expect(cardModal).toBeVisible();
   await expect(cardModal).toContainText('챔피언');
@@ -716,7 +725,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     await debug.setState(save);
   });
   await expect.poll(async () => (await region()).completedStages).toContain('pg_fight_area');
-  await page.getByRole('button', { name: '도감', exact: true }).click();
+  await openFromMenu(page, 'pokedex');
   await expect(dexModal.getByRole('button', { name: '신오도감' })).toBeVisible();
   await dexModal.getByRole('button', { name: '전국도감' }).click();
   await expect(dexModal.locator('.pk-dexx-row')).toHaveCount(474); // 445 + 성도 Wave 1의 29종
@@ -724,6 +733,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   expect(dexIds).toEqual([...dexIds].sort((a, b) => a - b));
   await snap(page, '08_pokedex_national_unlocked.png', LEGACY_SHOT_DIR);
   await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape'); // and the menu it was opened from
 
   // Boss AI uses one potion before our status move and updates the enemy HUD.
   await page.evaluate(async () => {
@@ -878,7 +888,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   const waiting = page.locator('.pk-evt-line');
   while (await waiting.isVisible()) await waiting.click();
   const mobileShots = process.env.PK_MOBILE_SHOTS_DIR || '';
-  const quick = (name) => page.locator('.pk-quick-menu').getByRole('button', { name, exact: true });
+  const MENU_IDS = { 타운맵: 'map', 가방: 'bag', 도감: 'pokedex', 포켓몬: 'party', PC: 'pc' };
   const close = (modal) => modal.getByRole('button', { name: '닫기', exact: true }).first();
   await page.setViewportSize({ width: 390, height: 844 });
   await setStage('ch01_route_202', 1);
@@ -892,7 +902,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     await window.__pkDebug.setState(save);
   }, ['poke-ball', 'great-ball', 'repel', ...Object.keys(items).filter((slug) =>
     !['poke-ball', 'great-ball', 'repel'].includes(slug)).slice(0, 20)]);
-  await quick('타운맵').click();
+  await openFromMenu(page, 'map');
   const lockedCity = mapModal.locator('[data-pk-map-zone="SUNYSHORE_CITY"]');
   await expect(lockedCity).toHaveClass(/is-locked/);
   await expect(city).toHaveClass(/is-visited/);
@@ -933,10 +943,10 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     footer.id = 'pk-test-scroll-space';
     footer.style.cssText = 'position:absolute; top:840px; height:1px; width:1px; pointer-events:none';
     document.body.append(footer);
-    window.scrollTo(0, 100); // the menu row of the game still stands below the head of the site
+    window.scrollTo(0, 60); // the menu button of the game still stands below the head of the site
   });
   const initialY = await page.evaluate(() => window.scrollY);
-  expect(initialY).toBeGreaterThanOrEqual(100);
+  expect(initialY).toBeGreaterThanOrEqual(60);
   const checkScroll = (label) => assertScrollPosition(page, initialY, label);
   await clickInViewport(page, dialogue);
   await expect(dialogue).toContainText('포켓몬은 건강한 상태면');
@@ -971,7 +981,8 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     ['포켓몬', partyModal, partyModal.getByRole('button', { name: '능력치를 본다' }), '종족값'],
     ['PC', pcModal, pcModal.getByRole('button', { name: '다음 박스' }), '박스 2'],
   ]) {
-    await clickInViewport(page, quick(name));
+    if (!await page.locator('.pk-start-menu').count()) await clickInViewport(page, page.locator('.pk-menu-btn'));
+    await clickInViewport(page, page.locator(`.pk-start-row[data-menu="${MENU_IDS[name]}"]`));
     await expect(modal).toBeVisible();
     await checkScroll(`open ${name}`);
     if (name === 'PC') {
@@ -1012,7 +1023,8 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
 
   await page.locator('#pk-test-scroll-space').evaluate((el) => el.remove());
   await page.setViewportSize({ width: 390, height: 844 });
-  await quick('PC').click();
+  await openFromMenu(page, 'pc');
+
   await expect(pcModal).toContainText('재효의 PC');
   await pcModal.locator('.pk-pcx-pslot:not(.is-empty)').first().click();
   for (const selector of ['.pk-pcx-mark', '.pk-pcx-nav']) {
@@ -1036,7 +1048,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   }
   await close(pcModal).click();
 
-  await page.locator('.pk-quick-menu button', { hasText: '지방' }).click();
+  await openFromMenu(page, 'regions');
   await expect(page.locator('.pk-modal-backdrop[data-pk-modal="region-hub"]')).toBeVisible();
   const mobileOverflowHub = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   expect(mobileOverflowHub, 'Mobile region hub should not overflow horizontally').toBe(true);
@@ -1051,7 +1063,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await page.locator('[data-action="study-rate"][data-rating="known"]').click();
   await navTo(page, 'game');
   await expect(resetPoints).toHaveText(oneMore);
-  await page.locator('.pk-quick-menu button', { hasText: '지방' }).click();
+  await openFromMenu(page, 'regions');
   await hub.getByRole('button', { name: '현재 지방 초기화' }).click();
   await expect(hub.getByRole('button', { name: '초기화하기' })).toHaveCount(0);
   await hub.getByRole('button', { name: '계속', exact: true }).click();
@@ -1132,7 +1144,7 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await expect(panel).toBeHidden();
   await expect.poll(async () => (await region()).party.length).toBe(1);
   const map = page.locator('[data-pk-modal="town-map"]');
-  const openMap = () => page.locator('.pk-quick-menu button', { hasText: '타운맵' }).click();
+  const openMap = () => openFromMenu(page, 'map');
   const zone = (id) => map.locator(`[data-pk-map-zone="${id}"] .pk-tmap-piece`).first();
   await openMap();
   await expect(map.locator('.pk-tmap-zone.is-available')).toHaveCount(61);
@@ -1201,18 +1213,18 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   });
   expect((await region()).visitedFlyIds).toEqual(original.visitedFlyIds);
   expect((await region()).hms).toEqual(original.hms);
-  await page.getByRole('button', { name: 'PC', exact: true }).click();
+  await openFromMenu(page, 'pc');
   const pc = page.locator('[data-pk-modal="pc-box"]');
   await pc.locator('[data-pk-pc-mode="bank"]').click();
   await expect(pc).toContainText('개발자 모드에서는 전국 PC가 잠겨요');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: '도감', exact: true }).click();
+  await openFromMenu(page, 'pokedex');
   const dex = page.locator('[data-pk-modal="pokedex"]');
   await expect(dex.getByRole('button', { name: '신오도감' })).toBeVisible();
   await dex.getByRole('button', { name: '전국도감' }).click();
   await expect(dex.locator('.pk-dexx-row')).toHaveCount(474); // 445 + 성도 Wave 1의 29종
   await page.keyboard.press('Escape');
-  await page.locator('.pk-quick-menu').getByRole('button', { name: '포켓몬', exact: true }).click();
+  await openFromMenu(page, 'party');
   await expect(page.locator('[data-pk-modal="party"] .pk-party-card:not(.is-empty)')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await gear.click();
@@ -1385,7 +1397,7 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
     await debug.setState(save);
   });
 
-  const openPC = () => page.locator('.pk-quick-menu').getByRole('button', { name: 'PC', exact: true }).click();
+  const openPC = () => openFromMenu(page, 'pc');
   await openPC();
   const pc = page.locator('[data-pk-modal="pc-box"]');
   const tool = (id) => pc.locator(`[data-pk-pc="${id}"]`);
@@ -1519,7 +1531,7 @@ test('Pokémon PC: 18 boxes, pointer dragging, tools and persistent customizatio
   await pc.locator('.pk-close-btn').click();
   await expect(pc).toBeHidden();
 
-  await page.locator('.pk-quick-menu').getByRole('button', { name: '포켓몬', exact: true }).click();
+  await openFromMenu(page, 'party');
   const cards = page.locator('[data-pk-modal="party"] .pk-party-card');
   await dragSlot(page, cards.nth(1), cards.nth(0));
   await expect.poll(async () => (await region()).party.map(({ key }) => key)).toEqual(['390', '393']);
@@ -2080,7 +2092,7 @@ test('Pokémon UX 3: one screen without scrolling, event lines with item art, in
       const bottom = box ? box.getBoundingClientRect().bottom : innerHeight;
       const root = box ? box.querySelector('.pk-root') : document.querySelector('.pk-root');
       const nodes = [root.querySelector('.pk-viewport-card'),
-        ...root.querySelectorAll('.pk-controls-slot button, .pk-quick-menu button')].filter((n) => n && n.offsetParent);
+        ...root.querySelectorAll('.pk-controls-slot button, .pk-menu-btn')].filter((n) => n && n.offsetParent);
       return {
         scroll: box ? box.scrollTop : scrollY,
         over: nodes.map((n) => n.getBoundingClientRect().bottom - bottom).filter((d) => d > 1),
@@ -2409,11 +2421,14 @@ test('Pokémon narrow window: no text below 11px, no cut-off labels, all quick m
         const b = e.getBoundingClientRect();
         return b.right > box.right + 1 || b.left < box.left - 1;
       }).map(name);
-      const strip = pkRoot.querySelector('.pk-quick-menu').getBoundingClientRect();
+      const strip = pkRoot.querySelector('.pk-top').getBoundingClientRect();
       const quickOut = root === pkRoot
-        ? [...pkRoot.querySelectorAll('.pk-quick-btn')].filter((b) => {
+        ? [...pkRoot.querySelectorAll('.pk-menu-btn')].filter((b) => {
           const q = b.getBoundingClientRect();
-          return q.width < 20 || q.left < strip.left - 1 || q.right > strip.right + 1 || b.scrollWidth > b.clientWidth + 1;
+          const range = document.createRange(); // the words themselves: the invisible edge of the button reaches out of it
+          range.selectNodeContents(b);
+          const words = range.getBoundingClientRect();
+          return q.width < 20 || q.left < strip.left - 1 || q.right > strip.right + 1 || words.left < q.left + 2 || words.right > q.right - 2;
         }).map((b) => b.textContent)
         : [];
       return { width: Math.round(box.width), tiny, clipped, outside, quickOut };
@@ -2421,7 +2436,7 @@ test('Pokémon narrow window: no text below 11px, no cut-off labels, all quick m
     expect(r.tiny, `${label} (${r.width}px): text below 11px`).toEqual([]);
     expect(r.clipped, `${label}: cut-off text`).toEqual([]);
     expect(r.outside, `${label}: text outside its box`).toEqual([]);
-    expect(r.quickOut, `${label}: quick menu buttons cut`).toEqual([]);
+    expect(r.quickOut, `${label}: menu button cut`).toEqual([]);
   };
   const close = async (scope) => {
     for (let i = 0; i < 3; i++) {
@@ -2438,7 +2453,8 @@ test('Pokémon narrow window: no text below 11px, no cut-off labels, all quick m
     await assertReadable(`${label} road`, scope);
     await snap(page, `40_narrow_${label}_road.png`);
     for (const [menu, ready] of [['bag', '[data-pk-modal="bag"]'], ['pc', '[data-pk-modal="pc-box"]'], ['pokedex', '[data-pk-modal="pokedex"]'], ['party', '[data-pk-modal="party"]']]) {
-      await S(`.pk-quick-btn[data-menu="${menu}"]`).click();
+      if (!await S('.pk-start-menu').count()) await S('.pk-menu-btn').click();
+      await S(`.pk-start-row[data-menu="${menu}"]`).click();
       await expect(S(ready)).toBeVisible();
       await assertReadable(`${label} ${menu}`, scope);
       if (menu === 'pc') {
@@ -2455,6 +2471,8 @@ test('Pokémon narrow window: no text below 11px, no cut-off labels, all quick m
       await snap(page, `41_narrow_${label}_${menu}.png`);
       await close(scope);
     }
+    await page.keyboard.press('Escape');
+    await expect(S('.pk-start-menu')).toHaveCount(0);
     await S('[data-pk-action="wild"][data-pk-opens="trainer"]').click();
     await expect(S('.pk-dialogue')).toContainText('무엇을 할까?', { timeout: 15000 });
     await assertReadable(`${label} battle`, scope);
@@ -3030,7 +3048,7 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
     rs.activeBattle = null;
     await debug.setState(save);
   }, [champion, fullDex]);
-  const openMap = () => page.locator('.pk-quick-menu button', { hasText: '타운맵' }).click();
+  const openMap = () => openFromMenu(page, 'map');
   await setUp(false);
   await openMap();
   const map = page.locator('[data-pk-modal="town-map"]');
@@ -3147,7 +3165,7 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
   await page.keyboard.press('Escape');
 
   // Key items sit in the bag with a description.
-  await page.locator('.pk-quick-menu button', { hasText: '가방' }).click();
+  await openFromMenu(page, 'bag');
   const bag = page.locator('[data-pk-modal="bag"]');
   await bag.locator('[data-pk-bag-tab="key"]').click();
   await expect(bag.locator('.pk-bagx-row')).toHaveCount(7);

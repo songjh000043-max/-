@@ -104,6 +104,8 @@ const MENU_CSS = `
   backdrop-filter: blur(2px);
   box-sizing: border-box;
 }
+/* A phone's browser would blur the whole screen again for every frame of whatever moves behind the window. */
+@media (pointer: coarse) { .game-host[data-game="pokemon"] .pk-modal-backdrop { backdrop-filter: none; } }
 .game-host[data-game="pokemon"] .pk-modal-backdrop *,
 .game-host[data-game="pokemon"] .pk-modal-backdrop *::before,
 .game-host[data-game="pokemon"] .pk-modal-backdrop *::after {

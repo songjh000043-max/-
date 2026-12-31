@@ -1,5 +1,6 @@
 /** 모습: 암수 그림, 도롱충이의 도롱이, 깝질무의 바다, 안농의 글자, 아르세우스의 플레이트, 체리꼬의 포지폼, 도감의 '모습' 칸. */
 import { test, expect } from '@playwright/test';
+import { openFromMenu } from './games-kit.mjs';
 import { existsSync, readFileSync, mkdirSync } from 'node:fs';
 import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { collectDaycareEgg, getBaseFormKey, tickDaycareProgress } from '../../public/v2/games/pokemon/engine/daycare.mjs';
@@ -220,7 +221,7 @@ test('화면: 도감의 모습 칸 — 본 모습만 고를 수 있고, 도롱�
   await page.setViewportSize({ width: 1280, height: 860 });
   await open(page, { party: [['25', 20, { gender: 'f' }]], pokedexSeen: ['25', '412', '413', '422', '201', '413-trash'], pokedexCaught: ['413', '413-trash'],
     looksSeen: { 412: ['', 'sandy'], 413: ['', '413-trash'], 422: ['east'], 201: ['', 'b', 'c', 'z', 'exc'] } });
-  await page.locator('.pk-quick-btn[data-menu="pokedex"]').click();
+  await openFromMenu(page, 'pokedex');
   const pick = async (key) => { await page.locator(`[data-pk-dex-key="${key}"]`).click(); };
   const big = page.locator('.pk-dexx-portrait .pk-dexx-big');
   await pick('412');
@@ -263,7 +264,7 @@ test('화면: 배틀·파티·상세에 그 모습의 그림이 나온다', asyn
   await expect.poll(shown).toEqual(expect.arrayContaining(['front/423_east_shiny.png', 'back/25_female.png']));
   await snap(page, 'battle');
   await page.evaluate(async () => { const s = window.__pkDebug.getState(); s.regions.sinnoh.activeBattle = null; await window.__pkDebug.setState(s); });
-  await page.locator('.pk-quick-btn[data-menu="party"]').click();
+  await openFromMenu(page, 'party');
   const icons = () => page.evaluate(() => [...document.querySelectorAll('.pk-modal img')].map((i) => i.src).filter((s) => /pokemon\/box/.test(s)).map((s) => s.replace(/^.*\/box\//, '').replace(/\?.*$/, '')));
   await expect.poll(icons).toEqual(expect.arrayContaining(['422_east.png', '201_que.png', 'wormadam_sandy.png']));
   await snap(page, 'party');
