@@ -242,9 +242,8 @@ test('글꼴: α와 Ω를 게임의 글꼴이 그린다', async ({ page }) => {
 });
 
 test('자료와 그림: 호연의 새 종·폼·도구·배지가 이 그림을 부르고, 공중날기 자리가 지도와 같다', () => {
-  // The region has a bare `준비 중` entry until its data comes in.
   const { species, megaForms } = json('pokedex');
-  test.skip(!species['252'] || !megaForms, '호연 자료(pokedex.json의 새 종과 megaForms)가 아직 없다');
+  expect(Object.keys(megaForms || {}).length).toBeGreaterThan(0);
   expect(SPECIES.map((k) => species[k]?.sprites.front)).toEqual(SPECIES.map((k) => `pokemon/front/${k}.png`));
   const drawn = JSON.stringify(megaForms).match(/pokemon\/(?:front|back|box)\/[^"]+\.png/g) || [];
   expect(drawn.filter((rel) => !PICTURES.has(rel) && !/\/(531|719)_/.test(rel) && !existsSync(new URL(`assets/${rel}`, ROOT)))).toEqual([]);

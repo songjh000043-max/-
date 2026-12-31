@@ -644,7 +644,7 @@ test('화면: 새 종의 앞·뒤·아이콘이 모두 그려지고 전국도감
     return { bad, rows, ms, name: host.querySelector('.pk-dexx-name').textContent, desc: host.querySelector('.pk-dexx-desc').textContent };
   }, keys);
   expect(out.bad).toEqual([]);
-  expect(out.rows).toBe(474); // 445 + 성도 Wave 1의 29종. 다른 모습은 한 줄 안의 '모습' 칸에 모인다
+  expect(out.rows).toBe(493); // 445 + 성도 Wave 1의 29종 + 호연 Wave 1의 19종(L-121). 다른 모습은 한 줄 안의 '모습' 칸에 모인다
   expect(out.name).toBe('킹드라');
   expect(out.desc).toBe(species[230].flavorKo);
   expect(out.ms).toBeLessThan(1500);
