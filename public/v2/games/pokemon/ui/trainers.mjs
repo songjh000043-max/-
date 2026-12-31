@@ -76,9 +76,9 @@ export function createTrainersFeature(ctx) {
     const rs = ctx.rs();
     if (ctx.isBusy()) return;
     if (rs.activeBattle && !rs.activeBattle.outcome) return ctx.toast('배틀 중에는 쓸 수 없어요.');
-    if (ctx.screenTaken()) return ctx.toast('지금 하던 일을 마친 뒤에 쓸 수 있어요.');
     const stage = rs.currentFlyId ? null : getStage(db, rs.stageId);
     if (rs.leagueRun || (NO_SEEKER.includes(stage?.type) && !where(rs)?.town)) return ctx.toast('여기에서는 배틀서처를 쓸 수 없어요.');
+    if (ctx.screenTaken()) return ctx.toast('지금 하던 일을 마친 뒤에 쓸 수 있어요.');
     T.dropSeekerElsewhere(rs);
     openSeekerWindow({
       rs,

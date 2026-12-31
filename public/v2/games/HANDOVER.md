@@ -186,6 +186,10 @@
 - 백화점 찾기(467, `pt_fac.mjs` `storeSearch`): 장막·금빛·무지개백화점이 함께 쓴다. 모든 층에서 지금 살 수 있는 것과 기술머신을 찾아 그 자리에서 산다. 찾는 동안 층 탭은 모두 꺼지고(`tabs.set(null)`), 새 층·매장은 `goods()`에 넣으면 저절로 찾아진다(목록이 따로인 매장은 `links`). 찾기 칸은 줄을 새로 차지하지 않는다: 넓은 창은 층 탭 오른쪽, 폰은 돈 왼쪽. 이름 비교는 가방·도구 도감과 같은 `wordsMatch`/`itemMatches` 하나.
 - 가게 창의 높이(476, `pt_fac_style.mjs`): `산다`는 스크롤 없이 보여야 한다. 층 탭은 좁은 창에서 늘 한 줄로 나눠 서고, 목록만 줄어든다(`--shop-list`, `--shop-less`, 기술머신 목록 `--tm-list`). 기술머신 칸의 찾기·거르기는 넓은 창 한 줄, 폰 두 줄. 높이 700px 아래의 폰에서만 기술머신 `산다`를 보려면 한 번 민다(층 위의 찾기 칸으로 사면 바로 보인다).
 - 걷는 퍼즐 판(476, `dungeon_puzzle_style.mjs`): 넓은 창(560px 이상)에서는 바위 방과 화살표 바닥 모두 단추가 판 옆에 선다. 화살표 바닥의 칸은 창에 층 전체가 들어가는 가장 큰 정수 px(8~16)이고, 캔버스는 그 크기에 맞춰 다시 그린다(`drawFloor`).
+- **체육관 퍼즐**(`features: gymPuzzle`, 자료 `data/<region>_gym_puzzles.json`): 규칙은 `engine/gym_puzzle.mjs`(DOM 없음), 무대·버튼은 `ui/gym_puzzle.mjs`, 그림은 `ui/gym_paint.mjs`. 새 지방은 자료 파일만 만들면 되고(`kind` 일곱 가지, `theme`은 그림), 체육관마다 새 화면을 만들지 않는다. 자료의 칸·높이·사람 자리는 원작에서 뽑은 것이라 손으로 고치지 않는다.
+  - 저장 `rs.gymPuzzle = { boards, solved, skipped }`. 관장 앞에 서면 `solved`와 `stageProgress.puzzleReachedBoss`가 켜져 남은 트레이너 없이 관장전이다. 건너뛰기(3 P)는 `solved`·`skipped`뿐이라 트레이너가 차례로 나온다.
+  - 퍼즐 속 배틀은 `battle.gymPuzzle = { stageId, trainerId }`이고 `special`이 아니다(상금·경험치·패배가 여느 체육관과 같다). 이긴 사람은 이름으로 남고(`trainerWins`) 이야기 순서는 `passBeaten`이 건너뛴다.
+  - 체육관을 지나는 스펙이 트레이너 버튼을 바로 봐야 하면 `gymPuzzle: { solved: [id], skipped: [id] }`를 넣는다.
 - 끝난 배틀의 정산(476): 배틀을 끝낸 턴은 지갑이 거절하거나 던져도, 장면이 끊겨도 정산하고 한 번에 저장한다(`payTurn(…, { over })`, `sceneLost`). 끝나지 않은 턴의 거절은 그 자리에서 멈춘다.
 - 긴 목록의 그림(478): 가방·배틀 가방·가게·도구 도감·PC의 도구 줄은 `itemImg(item, size, { lazy: true })`로 만든다. 보이는 줄의 그림만 받는다(도구를 다 가진 가방 381장 → 80장). 새 긴 목록도 같은 옵션을 쓴다.
 - 병뚜껑(424): 은색(고른 능력 하나, 20,000원)·금색(모든 능력, 60,000원). 장막 백화점 4층에서 챔피언이 된 뒤부터(`item.afterChampion` → `onSale(item, rs)`), 어느 레벨에서나 가방에서 바로 쓴다. `mon.ivs`는 태어난 그대로 두고 `mon.hyper`에 특훈한 능력을 적는다. **능력치를 셈하는 곳은 `mon.ivs`가 아니라 `statIvs(mon)`**, 알에게는 태어난 개체값이 이어진다.

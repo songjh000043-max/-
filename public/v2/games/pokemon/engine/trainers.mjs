@@ -44,6 +44,12 @@ export function recordTrainerWin(rs, trainer, tier = 0) {
   if (rs.seeker) rs.seeker.ready = rs.seeker.ready.filter((id) => id !== trainer?.id);
 }
 
+/** The story's own trainers are counted one by one: whoever was beaten already does not step up again. */
+export function passBeaten(stage, rs) {
+  const prog = rs.stageProgress;
+  while (isBeaten(rs, stage.trainers[prog.trainerIdx || 0])) prog.trainerIdx = (prog.trainerIdx || 0) + 1;
+}
+
 /* ---------------- who has to be beaten ---------------- */
 
 /** What has to be true to find somebody: whoever is not always there never stands in the way. */
@@ -68,7 +74,7 @@ export function mustExtras(place) {
 const progressOf = (rs, stage) => (rs?.stageId === stage.id ? rs.stageProgress : rs?.stageProgressMemo?.[stage.id]) || {};
 
 /** What comes after the trainers has begun (a save from before they all had to be beaten): nobody steps up any more. In a town they come last. */
-const isBehindTrainers = (stage, prog) => stage.type !== 'town' && Boolean(prog.bossDone || prog.wildBossDone || prog.afterDialogueIdx > 0
+const isBehindTrainers = (stage, prog) => stage.type !== 'town' && Boolean(prog.bossDone || prog.wildBossDone || prog.puzzleReachedBoss || prog.afterDialogueIdx > 0
   || (prog.rivalDone && stage.starterRival && !stage.rivalFirst && stage.type !== 'starter'));
 
 /** The town of `stage`, while its first story is not over: until then it asks for the trainers in its streets. */
@@ -89,7 +95,8 @@ export function mustCount(db, rs, stage) {
   if (!stage || done(rs, stage.id)) return { total, beaten: total, left: 0, rest: [] };
   const prog = progressOf(rs, stage);
   const rest = [
-    ...own.slice(prog.trainerIdx || 0).map((trainer) => ({ trainer, place: stage, extra: false })),
+    // In a Gym they are met in the order of its floor.
+    ...own.slice(prog.trainerIdx || 0).filter((trainer) => stage.type !== 'gym' || !isBeaten(rs, trainer)).map((trainer) => ({ trainer, place: stage, extra: false })),
     ...(isBehindTrainers(stage, prog) ? [] : extras.filter(({ trainer }) => !isBeaten(rs, trainer))),
   ];
   return { total, beaten: total - rest.length, left: rest.length, rest };

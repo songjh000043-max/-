@@ -140,6 +140,7 @@ import { createExchangeFeature } from './ui/exchange.mjs';
 import { pickFlyMon } from './ui/pt_fly.mjs';
 import { pickMoveMon, SCENES as MOVE_SCENES } from './ui/pt_move.mjs';
 import { createSafariFeature } from './ui/safari.mjs';
+import { createGymPuzzleFeature } from './ui/gym_puzzle.mjs';
 import { createDungeonPuzzleFeature } from './ui/dungeon_puzzle.mjs';
 import { createTrainerTowerFeature } from './ui/trainer_tower.mjs';
 import { createHoneyFeature } from './ui/honey.mjs';
@@ -213,7 +214,7 @@ const FEATURES = [
   ['finds', createFindsFeature], ['townServices', createTownServicesFeature], ['rocketTrap', createRocketTrapFeature], ['bugContest', createBugContestFeature],
   ['alphRuins', createAlphRuinsFeature], ['apricorn', createApricornFeature], ['fieldTools', createFieldToolsFeature],
   ['pokeathlon', createPokeathlonFeature], ['rematch', createBattlegroundFeature], ['people', createPeopleFeature], ['gameCorner', createGameCornerFeature], ['poffin', createPoffinFeature],
-  ['dungeonPuzzle', createDungeonPuzzleFeature], ['trainerTower', createTrainerTowerFeature],
+  ['dungeonPuzzle', createDungeonPuzzleFeature], ['trainerTower', createTrainerTowerFeature], ['gymPuzzle', createGymPuzzleFeature],
 ];
 
 /**
@@ -721,6 +722,8 @@ async function startGame(host, api, server) {
    *   onView(rs)        after every redraw of the header (each view, battle turn): keep an own layer on the stage in step
    *   battleEnd(rs, n)  n battles were fought to the end (won, lost or caught; running away does not count)
    *   blocksSpeed(rs)   reason text while speed mode must not run
+   *   onKey(ev)         a key while the feature owns the screen, true = it was used; the lines of the story wait meanwhile
+   *   gymExtra(gym)     one more line `{ titleKo, noteKo, run }` in the window of a Gym already won
    *   onForfeit()       the command pad's `도망` becomes `기권` (battles with `special.noBag`)
    */
   const features = [];
@@ -1873,15 +1876,19 @@ async function startGame(host, api, server) {
         if (done) {
           const extra = trainers.gym(rs, gym.id);
           const opponents = [...gym.trainers, ...extra.beaten.map((f) => f.trainer), gym.boss];
+          const extras = features.map((f) => f.gymExtra?.(gym)).filter(Boolean);
           openModal(renderArrivalChoices([
             ...(extra.waiting.length ? [{ stageId: 'more', titleKo: `아직 겨루지 않은 트레이너 · ${extra.waiting.length}명` }] : []),
             ...opponents.map((tr, i) => ({
               stageId: String(i), titleKo: (tr === gym.boss ? '관장 ' : '트레이너 ') + tr.nameKo,
             })),
+            ...extras.map((x, i) => ({ stageId: `extra${i}`, titleKo: x.titleKo, noteKo: x.noteKo })),
           ], { title: gym.locationKo + ' 체육관 · 재대결', onClose: closeModal, onPick: index => {
             if (busy || disposed || rs.activeBattle) return;
             const tr = opponents[index];
             closeModal();
+            const own = extras.find((x, i) => index === `extra${i}`);
+            if (own) return own.run();
             if (!tr) return faceTrainer(extra.waiting[0]);
             if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) return toast(REST_FIRST_KO);
             startBattle(meetOptions(db, rs, tr, gym, { again: true }));
@@ -2374,6 +2381,7 @@ async function startGame(host, api, server) {
         devMode: devOn(),
       });
       if (opts.meet) battle.meet = opts.meet;
+      if (opts.gymPuzzle) battle.gymPuzzle = opts.gymPuzzle;
       saveBehind(); // before the scene plays: whoever was met is still there after a reload
       // A trainer's own words were heard on the road / in the gym already: the battle opens with the challenge.
       const introLine = introText
@@ -2624,7 +2632,7 @@ async function startGame(host, api, server) {
       return true;
     }
     const rs = getRegionState();
-    if (rs.currentFlyId || (rs.activeBattle && !rs.activeBattle.outcome)) return false;
+    if (rs.currentFlyId || (rs.activeBattle && !rs.activeBattle.outcome) || viewOwner()?.onKey) return false;
     const dc = getDialogueContext(rs, getStageProgressSummary(db, rs));
     if (!dc) return false;
     if (stageUI.isTyping()) {
@@ -3992,6 +4000,8 @@ async function startGame(host, api, server) {
     reopenIfOpen,
     openMenu,
     openFacility: (id) => handleOpenFacility(id),
+    /** Out of the Gym's door, into its town. */
+    leaveGym,
     updateHeader,
     /** Price of a deed (`pointCosts` key), 0 in developer mode; `payFor({ cost, reasonKo, whatKo, run })` and `payItem(slug, run)` take it. Both give null for a tap that came too soon. */
     priceOf,
@@ -4162,8 +4172,10 @@ async function startGame(host, api, server) {
     if (isEnterSpace && focusedControl) return;
     // From here the key is the game's, whether or not a line moves on (typing, busy, held key, cut…).
     if (scrollKey) ev.preventDefault();
-    if (!advanceKey || ev.repeat) return;
-    if (handleDialogueAdvance()) ev.preventDefault();
+    if (!advanceKey) return;
+    if (!ev.repeat && handleDialogueAdvance()) ev.preventDefault();
+    else if (!busy && viewOwner()?.onKey?.(ev)) ev.preventDefault();
+    else if (ev.repeat) return;
     else if (ev.code === 'KeyX') openStart();
   };
   document.addEventListener('keydown', onKeyDown);

@@ -41,7 +41,7 @@ import {
   storeMonInPC,
 } from './state.mjs';
 import { fitsWhen, savedAt } from './people.mjs';
-import { bossFor, isBeaten, isLeagueStronger, leagueRooms, meetOptions, mustCount, recordDailyWin, recordTrainerWin, rematchTeam } from './trainers.mjs';
+import { bossFor, isBeaten, isLeagueStronger, leagueRooms, meetOptions, mustCount, passBeaten, recordDailyWin, recordTrainerWin, rematchTeam } from './trainers.mjs';
 import { configOf, dexGoalOf, hasHM, hasHmBadge, hmBadgeLockKo, isVillainStage, ownOf, playerArt, professorKo, regionOf, regionRule, roamOf, textOf } from './region.mjs';
 import { moveRoamers, roamerNews, roamersOf, rollRoamer, settleRoamerTurn, startRoamer } from './roam.mjs';
 import { drawWild, wildPool, wildSpots } from './wild.mjs';
@@ -970,9 +970,9 @@ export function advanceStage(db, regionState, eventType = null, opts = {}) {
     prog.trainerIdx = idx + 1;
     if (stage.trainersStay) {
       recordTrainerWin(regionState, stage.trainers[idx]);
-      // Whoever was beaten out of turn (a save from before this place had its own stage) does not step up again.
-      while (isBeaten(regionState, stage.trainers[prog.trainerIdx])) prog.trainerIdx += 1;
     }
+    // Whoever was beaten out of turn (a save from before this place had its own stage, the floor of a Gym) does not step up again.
+    if (stage.trainersStay || stage.type === 'gym') passBeaten(stage, regionState);
     prog.wildSteps = 0;
     if (idx >= stage.partner?.fromTrainer && partnerTalk(stage, idx + 1)?.length) prog.afterScene = `partner:${idx + 1}`;
     else if (prog.trainerIdx >= stage.trainers.length) partnerGoesOn(stage, regionState);
@@ -1571,11 +1571,19 @@ export const LEAGUE_PRIZE = 'ability-patch';
 
 /**
  * Settles a won battle. A chosen trainer, a rematch or a League room taken on again (`battle.meet`) is written down and the
- * story stands still; the last League room is one more entry in the Hall of Fame. Everything else is `advanceStage`.
+ * story stands still; the last League room is one more entry in the Hall of Fame. So is one met on the floor of a Gym (`battle.gymPuzzle`).
+ * Everything else is `advanceStage`.
  */
 export function settleBattleWin(db, regionState, battle, opts = {}) {
   const rs = regionState;
-  const { meet } = battle || {};
+  const { meet, gymPuzzle } = battle || {};
+  if (gymPuzzle) {
+    // Met on the floor of a Gym: written down by name, and the player goes on from the same tile.
+    recordTrainerWin(rs, battle.enemyTrainer, 0);
+    if (rs.stageProgress) delete rs.stageProgress.lastBattle;
+    if (rs.stageId === gymPuzzle.stageId) passBeaten(getStage(db, rs.stageId), rs);
+    return { ok: true, action: 'trainer', trainerIdx: battle.trainerIdx ?? null, stageCompleted: false, summary: getStageProgressSummary(db, rs) };
+  }
   if (!meet) return advanceStage(db, rs, null, opts);
   if (rs.stageProgress) delete rs.stageProgress.lastBattle;
   const res = { ok: true, action: 'rematch', rematch: true, trainerIdx: battle.trainerIdx ?? null, stageCompleted: false };
