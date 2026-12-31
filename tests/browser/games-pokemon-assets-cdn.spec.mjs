@@ -89,14 +89,13 @@ test('운영 주소에서: 모든 그림이 CDN에서 오고, 스파·비전기�
   await openPlace(page, 'ribbon_syndicate');
   await page.locator('[data-pk-floor="spa"]').click();
   await page.locator('[data-pk-fac-pick="0"]').click();
-  await page.waitForTimeout(700); // in the bath
-  expect(await inked('.pk-rs canvas')).toBe(true);
+  await expect.poll(() => inked('.pk-rs canvas')).toBe(true);
   await expect(page.locator('.pk-fac-line')).toContainText('보송보송');
   await page.locator('.pk-close-btn').click();
 
   await openPlace(page, 'resort_pond');
   await expect(page.locator('.pk-rs-pond canvas')).toHaveAttribute('data-ready', '1');
-  expect(await inked('.pk-rs-pond canvas')).toBe(true);
+  await expect.poll(() => inked('.pk-rs-pond canvas')).toBe(true); // drawn a frame after it is ready
   await page.locator('.pk-close-btn').click();
 
   await page.evaluate(async () => {
