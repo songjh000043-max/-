@@ -2677,12 +2677,9 @@ html.file-drop main#main::after{content:'놓으면 새 덱이 돼요 · 수정�
 @media(max-width:850px){.library-list .foldertile .progress-percent{font-size:10px}}
 /* numbers inside the bar take the colour that reads on their own segment, light and dark theme alike */
 .compact-progress .progress-known .progress-percent{color:var(--surface);text-shadow:none}
-.compact-progress .progress-fresh .progress-percent,.pct-out{color:color-mix(in srgb,var(--ink) 72%,var(--fresh));text-shadow:none}
-/* a number needs ~7px of air on each side (2026-12-24 user: '20% 너무 빡빡해보여'): under 38px the part goes without it, and 암기 완료 is written on the grey part instead.
-   --k = known ÷ fresh, so k × 100cqw (the grey part's width) is the width of the dark part */
-@container (max-width:38px){.compact-progress .progress-percent,.pct-out{visibility:hidden}}
-.pct-out{font-size:10px;font-style:normal;font-weight:800;line-height:1;white-space:nowrap;overflow:hidden;max-width:clamp(0px,calc((38px - var(--k)*100cqw)*999),60px)}
-.compact-progress>.progress-fresh{justify-content:flex-start!important}.compact-progress>.progress-fresh>*{padding-left:8px}
+/* a number needs ~7px of air on each side (2026-12-24 user: '20% 너무 빡빡해보여'): a part under 38px goes without it. The grey part never carries one —
+   a number floating beside its own colour looked out of place (2026-12-31 user); the row says how many cards anyway */
+@container (max-width:38px){.compact-progress .progress-percent{visibility:hidden}}
 @media(max-width:850px){.library-list :is(.decktile,.foldertile) .compact-progress.compact-progress{height:16px}}
 
 /* boot progress 0–100 % (2026-12-19) */
