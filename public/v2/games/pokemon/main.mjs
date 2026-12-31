@@ -127,7 +127,7 @@ import { POKE_RADAR } from './engine/radar.mjs';
 import { countFinds, dowsingAt } from './engine/finds.mjs';
 import { createBridgeScene } from './ui/bridge_scene.mjs';
 import { createRoadScene } from './ui/road_scene.mjs';
-import { claimGracidea, claimStageGifts, endSkyForme, giftOffer } from './engine/gifts.mjs';
+import { claimStageGifts, endSkyForme, giftOffer } from './engine/gifts.mjs';
 import { dayPart, setClockHour, skyOf } from './engine/clock.mjs';
 import { askSwitchLine, battleItemPlan, openingEvents } from './engine/battle.mjs';
 import { meetOptions } from './engine/trainers.mjs';
@@ -2278,12 +2278,9 @@ async function startGame(host, api, server) {
       case 'fossil':
         openModal(renderFossilModal(db, rs, { ...base, cost: priceOf('field'), pay: payFor }));
         return;
-      case 'flower': {
-        const gracidea = claimGracidea(rs);
-        if (gracidea) changed();
-        openModal(renderFlowerShopModal(db, rs, { ...base, gracidea }));
+      case 'flower':
+        openModal(renderFlowerShopModal(db, rs, { ...base, ctx: featureCtx }));
         return;
-      }
       case 'bebe':
       case 'porygon_house':
         openModal(renderGiftModal(db, rs, giftOffer(db, world(), rs, id), base));

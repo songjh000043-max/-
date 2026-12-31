@@ -1,12 +1,14 @@
 /** Battle Zone roads: the Meister's house (Route 226), the ultimate-move house (Route 228), the white stone (Route 224) and the sandstorm on the stage (facility contract: `features` in main.mjs). */
 import { isOpen, tapOnce } from './menu_kit.mjs';
 import {
-  checkMeisterTrade, checkUltimate, claimMeisterGift, MEISTER_TRADE, nextDexTargets, teachUltimate, tradeWithMeister,
+  checkMeisterTrade, checkUltimate, claimMeisterGift, MEISTER_TRADE, meisterWaits, nextDexTargets, teachUltimate, tradeWithMeister,
 } from '../engine/battlezone.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { getLegendLeads, getStage, travelToLead } from '../engine/story.mjs';
 import { habitatLines } from './habitats.mjs';
 import { el, facilityPartyPicker, facilityShell, itemImg, monName, monSprite, renderMoveLearnModal } from './menus.mjs';
+import { presentButton } from './present.mjs';
+import { facGot } from './pt_fac.mjs';
 import { ptButton } from './pt_kit.mjs';
 import { playLearn } from './pt_learn.mjs';
 
@@ -80,26 +82,30 @@ export function createBattlezoneFeature(ctx) {
 
   function openMeister() {
     const rs = ctx.rs();
-    const gift = claimMeisterGift(rs);
     const shell = house(rs, {
       name: 'meister',
       title: '마이스터의 집',
       subtitle: '226번수로',
-      line: gift.length
+      line: meisterWaits(rs)
         ? 'Willkommen! 먼 길을 왔으니 선물부터 받게나.'
         : 'Willkommen! 도감에 관해서라면 뭐든 물어보게.',
     }, ['trainers/gentleman.png', '마이스터']);
     let pick = -1;
+    let got = null; // the welcome gift, just handed over
 
     function paint() {
       const targets = nextDexTargets(db, rs, (key) => habitatLines(db, rs, key));
-      const parts = [el('section', { className: 'pk-bz-block' }, [
+      const welcome = got ? facGot(got.map((g) => itemImg(db.items[g.slug], 40)), `${withJosa(got.map((g) => `${db.items[g.slug].nameKo} ${g.qty}개`).join(', '), '을', '를')} 받았다!`)
+        : meisterWaits(rs) ? el('div', { className: 'pk-bz-actions' }, [presentButton(ctx, {
+          notice: shell.notice, dataset: { pkBz: 'welcome' }, run: (r) => { const gift = claimMeisterGift(r); return { ok: gift.length > 0, gift }; }, got: (res) => { got = res.gift; paint(); },
+        })]) : null;
+      const parts = [welcome, el('section', { className: 'pk-bz-block' }, [
         el('span', { className: 'pk-bz-title pk-fx-title', text: '다음에 찾아볼 포켓몬' }),
         ...(targets.length ? targets.map((t) => el('div', { className: 'pk-bz-row', dataset: { pkBzTarget: t.key } }, [
           monSprite(db, { key: t.key, level: 1 }, 'box', 40),
           el('div', {}, [el('strong', { text: t.nameKo }), el('span', { text: t.line })]),
         ])) : [el('div', { className: 'pk-bz-row' }, [el('div', {}, [el('strong', { text: '도감을 모두 채웠군! 정말 훌륭하네.' })])])]),
-      ])];
+      ])].filter(Boolean);
 
       const trade = el('section', { className: 'pk-bz-block' }, [el('span', { className: 'pk-bz-title pk-fx-title', text: '포켓몬 교환' })]);
       const mon = rs.party[pick];
@@ -149,10 +155,6 @@ export function createBattlezoneFeature(ctx) {
 
     paint();
     ctx.openModal(shell.backdrop);
-    if (gift.length) {
-      shell.notice(`${withJosa(gift.map((g) => `${db.items[g.slug].nameKo} ${g.qty}개`).join(', '), '을', '를')} 받았다!`);
-      ctx.persist();
-    }
   }
 
   function openTutor(said = '') {

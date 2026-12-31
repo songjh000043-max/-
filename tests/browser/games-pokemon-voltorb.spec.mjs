@@ -1,5 +1,6 @@
 /** 장막게임코너: 찌리리공 뒤집기(하트골드·소울실버의 규칙), 코인케이스, 경품 교환과 창. */
 import { test, expect } from '@playwright/test';
+import { takeGift } from './games-kit.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { existsSync, readFileSync } from 'node:fs';
 import * as G from '../../public/v2/games/pokemon/engine/game_corner.mjs';
@@ -483,10 +484,12 @@ test('코인케이스가 없으면 어디서 받는지 알려 주고, 광대에�
   await shot(page, 'clown');
   await page.evaluate(() => { Math.random = () => 0.9; });
   await page.locator('[data-pk-people="left"]').click();
+  await takeGift(page);
   await expect(page.locator('[data-pk-people="items"]')).toContainText('코인케이스를 받았다!');
   await page.evaluate(() => { Math.random = window.__random; });
   await page.keyboard.press('Escape');
   await meet('corner_happy_man');
+  await takeGift(page);
   await expect(page.locator('[data-pk-people="coins"]')).toHaveText('코인 50개를 받았다!');
   await expect(page.locator('.pk-modal')).toContainText('가진 코인 50개');
   await page.keyboard.press('Escape');

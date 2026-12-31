@@ -204,9 +204,10 @@ export const leaveDistortion = (db, rs) => [...(rs?.party || []), ...(rs?.boxes 
 
 export const GRACIDEA = 'gracidea';
 
-/** The flower shop hands over the Gracidea to a trainer who brings Shaymin along. */
+/** The flower shop has a Gracidea for a trainer who brings Shaymin along. */
+export const gracideaWaits = (rs) => !(rs?.bag?.[GRACIDEA] > 0) && (rs?.party || []).some(isShaymin);
 export function claimGracidea(rs) {
-  if (rs?.bag?.[GRACIDEA] > 0 || !(rs?.party || []).some(isShaymin)) return false;
+  if (!gracideaWaits(rs)) return false;
   rs.bag = { ...(rs.bag || {}), [GRACIDEA]: 1 };
   return true;
 }

@@ -219,15 +219,28 @@ test('시설: 같은 말을 알림과 대사로 두 번 하지 않고, 창 높�
   await show(page, ({ M, db, rs }) => { rs.bag['skull-fossil'] = 1; return M.renderFossilModal(db, rs, {}); });
   await modal.locator('[data-pk-fossil-restore="skull-fossil"]').click();
   await alone('두개도스');
-  await show(page, ({ M, db, rs }) => { rs.flowerClaimedStamp = ''; return M.renderFlowerShopModal(db, rs, {}); });
+  await show(page, ({ M, db, rs }) => { rs.flowerClaimedStamp = ''; const ctx = { priceOf: () => 1, payFor: async ({ run }) => run(rs), persist() {}, updateHeader() {} }; return M.renderFlowerShopModal(db, rs, { ctx }); });
   await modal.locator('[data-pk-flower="free"]').click();
   await alone('받았다!');
   await show(page, ({ M, db, rs }) => {
     const [d, two] = [new Date(), (n) => String(n).padStart(2, '0')];
     rs.flowerClaimedStamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-    return M.renderFlowerShopModal(db, rs, {});
+    return M.renderFlowerShopModal(db, rs, { ctx: { priceOf: () => 1 } });
   });
   await expect(line).toHaveText('어서 오세요! 천천히 둘러보세요.');
+  // A second present, for a trainer with Shaymin: it waits on its own paper until it is taken.
+  await show(page, ({ M, db, rs }) => {
+    delete rs.bag.gracidea;
+    rs.party[0] = { ...rs.party[0], key: '492' };
+    return M.renderFlowerShopModal(db, rs, { ctx: { priceOf: () => 1, payFor: async ({ run }) => run(rs), persist() {}, updateHeader() {} } });
+  });
+  await expect(line).toContainText('그라시데아꽃을 드릴게요');
+  const flower = modal.locator('[data-pk-flower="gracidea"]');
+  await expect(flower).toHaveText('받는다 · 1 P');
+  if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/flower-390.png` });
+  await flower.click();
+  await expect(modal).toContainText('그라시데아꽃을 받았다!');
+  await expect(flower).toHaveCount(0);
 
   await show(page, ({ M, db, rs }) => M.renderDaycareModal(db, rs, {}));
   await modal.locator('[data-pk-dc="deposit"]').first().click();

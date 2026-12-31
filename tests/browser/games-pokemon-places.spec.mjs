@@ -208,6 +208,7 @@ test('화면: 꽃밭·대습초원·이벤트 배틀·선물·로토무의 방·
   await page.setViewportSize({ width: 1280, height: 800 });
   await visit('ch03_floaroma_town', { party: ['399', '492'] });
   await openPlace(page, 'flower');
+  await page.locator('[data-pk-flower="gracidea"]').click();
   await expect.poll(async () => (await region()).bag.gracidea).toBe(1);
   await shot('places-flower');
   await close();

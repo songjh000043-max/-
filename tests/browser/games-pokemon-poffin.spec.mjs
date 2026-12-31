@@ -1,5 +1,6 @@
 /** 포핀: 굽기 계산·냄비·케이스·먹이기·밀로틱, 연고시티 애호가 클럽과 포핀하우스, 장막 백화점 지하 1층. 콘테스트는 이 게임에 없다. */
 import { test, expect } from '@playwright/test';
+import { takeGift } from './games-kit.mjs';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import * as F from '../../public/v2/games/pokemon/engine/poffin.mjs';
 import * as P from '../../public/v2/games/pokemon/engine/people.mjs';
@@ -223,7 +224,7 @@ async function open(page, stageId, party, extra = {}, { width = 1280, height = 8
     window.__pkFastAnim = o.fast;
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
     const { mount } = await import('/v2/games/pokemon/main.mjs');
-    await mount(document.querySelector('.game-host'), { store: { key: 'dc-game:pokemon:poffin', set() {} }, points: { balance: () => 0 } });
+    await mount(document.querySelector('.game-host'), { store: { key: 'dc-game:pokemon:poffin', set() {} }, points: { balance: () => 50, spend: () => true } });
     const d = window.__pkDebug;
     const { createEmptySave } = await import('/v2/games/pokemon/engine/state.mjs');
     const { createMon: make } = await import('/v2/games/pokemon/engine/pokemon.mjs');
@@ -272,6 +273,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
 
     await page.locator('[data-pk-facility="people"]').click();
     await page.locator('[data-pk-destination="fan_chairman"]').click();
+    await takeGift(page);
     await expect(page.locator('[data-pk-people="items"]')).toHaveText(/포핀케이스를 받았다!/);
     await fits(page);
     await shot(page, `club-${width}`);

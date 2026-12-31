@@ -249,3 +249,11 @@ export const brokenImages = (page) => page.evaluate(async () => {
   await Promise.all(all.map((i) => (i.complete ? null : new Promise((done) => { i.addEventListener('load', done, { once: true }); i.addEventListener('error', done, { once: true }); setTimeout(done, 4000); }))));
   return all.filter((i) => i.complete && !i.naturalWidth).map((i) => i.getAttribute('src'));
 });
+
+/** Takes what a person hands over, at the pace of a hand: a press on the spot of the one just before is a double tap (`tapOnce`) and does nothing. */
+export async function takeGift(page) {
+  const button = page.locator('[data-pk-people="take"]');
+  await expect(button).toBeVisible();
+  await page.waitForTimeout(450);
+  await button.click();
+}

@@ -25,6 +25,9 @@ const stateOf = (rs) => {
   return rs.battlezone;
 };
 
+/** Is the Meister's welcome gift still there? */
+export const meisterWaits = (rs) => !stateOf(rs).meisterGift;
+
 /** The Meister's welcome gift: `[{ slug, qty }]` the first time, empty afterwards. */
 export function claimMeisterGift(rs) {
   const state = stateOf(rs);

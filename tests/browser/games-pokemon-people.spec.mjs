@@ -1,5 +1,6 @@
 /** 주민: 원작에서 도구를 주거나, 포켓몬을 바꾸거나, 매일 부탁을 하는 사람들. 자리·조건·보상과 창. */
 import { test, expect } from '@playwright/test';
+import { takeGift } from './games-kit.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { createMon, grantExpToParty } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
@@ -212,6 +213,45 @@ test('리본: 줄리아는 요일마다 다른 리본을, 발자국 박사는 �
   expect(ribbonsOf(rs, rs.party[0])).toHaveLength(8);
 });
 
+test('말만 걸어서는 아무것도 바뀌지 않는다: 도구를 주는 모든 사람은 보여 준 뒤에 따로 준다', () => {
+  const look = { take: false, stamp: '2026-12-24', rng: () => 0 };
+  const of = (kind) => people.filter((p) => p.kind === kind);
+  for (const p of [...of('gift').filter((x) => !x.need), ...of('daily').filter((x) => !x.need), ...of('shards')]) {
+    const rs = save([mon('387')]);
+    const before = structuredClone(rs.bag);
+    expect(P.meetGiver(rs, p, look), p.id).toEqual({ ok: true, items: [], lineKo: p.lineKo });
+    expect(P.meetGiver(rs, p, look).ok, p.id).toBe(true);
+    expect(rs.bag, p.id).toEqual(before);
+    expect(P.meetGiver(rs, p, { ...look, take: true }).ok, p.id).toBe(true);
+    expect(P.meetGiver(rs, p, look).ok, p.id).toBe(false);
+  }
+  const rs = save([mon('387', 2)]);
+  rs.pokedexSeen = ['387'];
+  P.meetPress(db, rs, look);
+  const clown = of('hand')[0];
+  const [man, fish] = [of('level')[0], of('size')[0]];
+  const bag = structuredClone(rs.bag);
+  expect(P.meetPress(db, rs, look)).toMatchObject({ ok: true, state: 'paid', items: [] });
+  expect(P.meetLevelMan(rs, man, look)).toMatchObject({ ok: true, state: 'paid', items: [] });
+  expect(P.guessHand(rs, clown, { take: false, rng: () => 0.9 })).toEqual({ ok: true, won: true, items: [] });
+  expect(rs.bag).toEqual(bag);
+  // A prize of the lottery waits for the whole day; a blank is a blank at once.
+  const mine = String(P.normalizePeople(rs.people).day.lottery).padStart(5, '0');
+  expect(P.drawLottery(rs, mine, look)).toMatchObject({ ok: true, state: 'won', digits: 5, items: [] });
+  expect(P.drawLottery(rs, mine, { ...look, take: true }).items).toEqual([{ slug: 'master-ball', qty: 1 }]);
+  expect(P.drawLottery(rs, mine, look).state).toBe('done');
+  const lost = save([mon('387')]);
+  expect([P.drawLottery(lost, '99999', look).state, P.drawLottery(lost, '99999', look).state]).toEqual(['lost', 'done']);
+  // The record of the size contest moves only with the prize.
+  const water = save([mon(fish.key)]);
+  const all = Array.from({ length: 200 }, () => mon(fish.key));
+  water.party = [all.sort((a, b) => P.sizeMm(fish.dm || 6, b) - P.sizeMm(fish.dm || 6, a))[0]];
+  const record = P.sizeRecord(water, fish);
+  expect(P.measure(water, fish, 0, { take: false })).toMatchObject({ state: 'bigger', items: [] });
+  expect(P.sizeRecord(water, fish)).toBe(record);
+  expect(P.measure(water, fish, 0).items).toEqual(fish.items);
+});
+
 /* ------------------------------------------------------------------ 화면 */
 
 const HUB = { dialogueIdx: 100, afterDialogueIdx: 100, wildSteps: 100, wildWins: 100, trainerIdx: 100, bossDone: true, rivalDone: true };
@@ -223,9 +263,10 @@ async function open(page, stageId, party, extra = {}, viewport = { width: 1200, 
   await page.addStyleTag({ url: '/v2/style.css' });
   await page.evaluate(async (o) => {
     window.__pkFastAnim = true;
+    window.__points = 50;
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
     const { mount } = await import('/v2/games/pokemon/main.mjs');
-    await mount(document.querySelector('.game-host'), { store: { key: 'dc-game:pokemon:people', set() {} }, points: { balance: () => 0 } });
+    await mount(document.querySelector('.game-host'), { store: { key: 'dc-game:pokemon:people', set() {} }, points: { balance: () => window.__points, spend: (n) => { if (window.__points < n) return false; window.__points -= n; return true; } } });
     const d = window.__pkDebug;
     const { createEmptySave } = await import('/v2/games/pokemon/engine/state.mjs');
     const { createMon: make } = await import('/v2/games/pokemon/engine/pokemon.mjs');
@@ -269,9 +310,18 @@ for (const [w, h] of [[1280, 800], [390, 800]]) {
     const who = await page.locator('[data-pk-destination="oreburgh_dusk"] strong').textContent();
     await page.locator('[data-pk-destination="oreburgh_dusk"]').click();
     await expect(page.locator('.pk-modal-title')).toHaveText(who); // the window is named after the person
+    // Talking is free; what is handed over costs a point, once, however fast it is pressed.
+    const take = page.locator('[data-pk-people="take"]');
+    await expect(take).toHaveText('받는다 · 1 P');
+    expect(await fits(page)).toBe(true);
+    await shot(page, `people-offer-${w}`);
+    expect([(await g.rs()).bag['dusk-ball'] || 0, (await g.rs()).pointsSpent || 0]).toEqual([0, 0]);
+    await page.waitForTimeout(450);
+    await take.dblclick();
     await expect(page.locator('[data-pk-people="items"]')).toHaveText(/다크볼을 받았다!/);
     await shot(page, `people-gift-${w}`);
-    expect((await g.rs()).bag['dusk-ball']).toBe(1);
+    expect(await g.rs()).toMatchObject({ pointsSpent: 1, bag: { 'dusk-ball': 1 } });
+    expect(await page.evaluate(() => window.__points)).toBe(49);
     await page.keyboard.press('Escape');
 
     await people_.click();
@@ -290,6 +340,60 @@ for (const [w, h] of [[1280, 800], [390, 800]]) {
     expect(g.errors).toEqual([]);
   });
 }
+
+test('포인트가 모자라면 아무것도 받지 않고 이유를 듣는다. 다시 와서 받을 수 있다', async ({ page }) => {
+  const g = await open(page, 'ch02_oreburgh_gym', [['387', 30]], {}, { width: 390, height: 800 });
+  const meet = async () => { await page.locator('[data-pk-facility="people"]').click(); await page.locator('[data-pk-destination="oreburgh_dusk"]').click(); };
+  await page.evaluate(() => { window.__points = 0; });
+  await meet();
+  await takeGift(page);
+  await expect(page.locator('.pk-modal')).toContainText('도구를 받으려면 학습 포인트 1 P가 있어야 해요.');
+  await expect(page.locator('[data-pk-people="items"]')).toHaveCount(0);
+  expect([(await g.rs()).bag['dusk-ball'] || 0, (await g.rs()).people?.done || []]).toEqual([0, []]);
+  await shot(page, 'people-no-points');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { window.__points = 1; });
+  await meet();
+  await takeGift(page);
+  await expect(page.locator('[data-pk-people="items"]')).toHaveText(/다크볼을 받았다!/);
+  await page.keyboard.press('Escape');
+  await meet();
+  await expect(page.locator('.pk-modal')).toBeVisible();
+  await expect(page.locator('[data-pk-people="take"]')).toHaveCount(0); // once
+  expect(await g.rs()).toMatchObject({ pointsSpent: 1, bag: { 'dusk-ball': 1 } });
+  expect(g.errors).toEqual([]);
+});
+
+test('레벨 할아버지: 보여 주고 나서 1 P로 받는다. 그냥 닫으면 오늘 안에 다시 받을 수 있다', async ({ page }) => {
+  const stamp = P.peopleStamp();
+  const at = async (id, party, extra) => {
+    const g = await open(page, person(id).at, party, extra, { width: 390, height: 800 });
+    return { ...g, meet: async () => { await page.locator('[data-pk-facility="people"]').click(); await page.locator(`[data-pk-destination="${id}"]`).click(); } };
+  };
+  let g = await at('level_man', [['387', 30]], { people: { day: { stamp, level: 30, lottery: 1 } } });
+  for (const _ of [1, 2]) {
+    await g.meet();
+    await expect(page.locator('[data-pk-people="take"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
+  // Midnight passes behind the open window: another level is asked for now, so nothing is paid and the reason is told.
+  await g.meet();
+  await page.evaluate(() => {
+    const real = [Date, Math.random];
+    window.__back = () => { [window.Date, Math.random] = real; };
+    window.Date = class extends real[0] { constructor(...a) { super(...(a.length ? a : [real[0].now() + 864e5])); } };
+    Math.random = () => 0;
+  });
+  await takeGift(page);
+  await expect(page.locator('.pk-modal')).toContainText('지금은 받을 수 없어요.');
+  await page.evaluate(() => window.__back());
+  expect((await g.rs()).pointsSpent || 0).toBe(0);
+  await takeGift(page);
+  await expect(page.locator('[data-pk-people="items"]')).toContainText('받았다!');
+  await expect(page.locator('.pk-modal')).toContainText('Lv.30');
+  expect(await g.rs()).toMatchObject({ pointsSpent: 1, people: { belts: 1, daily: { level_man: stamp } } });
+  expect(g.errors).toEqual([]);
+});
 
 test('길에서도 사람을 골라 만나고, 발자국 박사가 리본을 달아 준다', async ({ page }) => {
   const g = await open(page, 'ch07_route_214_213', [['387', 30, { happiness: 255 }]], {}, { width: 390, height: 800 });

@@ -1,5 +1,6 @@
 /** 열매 밭: 플라티나의 부드러운 흙 118곳. 자리·처음 열매·성장·비료·저장과 창. */
 import { test, expect } from '@playwright/test';
+import { takeGift } from './games-kit.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import * as B from '../../public/v2/games/pokemon/engine/berries.mjs';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
@@ -220,7 +221,7 @@ async function open(page, stageId, extra = {}, viewport = { width: 1280, height:
     window.__pkFastAnim = true;
     document.body.innerHTML = '<div class="game-host"></div><div id="toast" hidden></div>';
     const { mount } = await import('/v2/games/pokemon/main.mjs');
-    await mount(document.querySelector('.game-host'), { store: { key: 'dc-game:pokemon:berries', set() {} }, points: { balance: () => 0 } });
+    await mount(document.querySelector('.game-host'), { store: { key: 'dc-game:pokemon:berries', set() {} }, points: { balance: () => 50, spend: () => true } });
     const d = window.__pkDebug;
     const { createEmptySave: empty } = await import('/v2/games/pokemon/engine/state.mjs');
     const { createMon: make } = await import('/v2/games/pokemon/engine/pokemon.mjs');
@@ -323,6 +324,7 @@ test('열매 할아버지의 집에서 서처를 받고 비료를 산다', async
   const g = await open(page, 'rt_route_208', {}, { width: 390, height: 844 });
   await page.locator('[data-pk-facility="people"]').click();
   await page.locator('[data-pk-destination="berry_searcher"]').click();
+  await takeGift(page);
   await expect(page.locator('.pk-modal')).toContainText('나무열매서처를 받았다!');
   await expect(page.locator('.pk-bry-board')).toContainText('208번도로');
   await page.keyboard.press('Escape');

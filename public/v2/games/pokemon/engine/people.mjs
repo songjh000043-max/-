@@ -141,12 +141,18 @@ export function spendOne(rs, slug) {
   else delete rs.bag[slug];
 }
 
-/** Talks to a `gift` / `daily` person: `{ ok, items, lineKo }`; `ok` = something was handed over. */
-export function meetGiver(rs, p, { stamp = peopleStamp(), rng = Math.random } = {}) {
+/*
+ * Everything below that hands something over has `take`: false = only the talk. The answer is the same (`ok`, `state`, the line), but
+ * `items` is empty and the present stays where it is, until it is taken for a point (ui/present.mjs).
+ */
+
+/** Talks to a `gift` / `daily` person: `{ ok, items, lineKo }`; `ok` = there is something to hand over. */
+export function meetGiver(rs, p, { stamp = peopleStamp(), rng = Math.random, take = true } = {}) {
   const s = stateOf(rs);
   const had = p.kind === 'daily' ? s.daily[p.id] === stamp : s.done.includes(p.id) || owned(rs, p);
   if (had) return { ok: false, items: [], lineKo: p.afterKo };
   if (!needMet(rs, p)) return { ok: false, items: [], lineKo: p.waitKo };
+  if (!take) return { ok: true, items: [], lineKo: p.lineKo };
   if (p.need?.item) spendOne(rs, p.need.item);
   const items = give(rs, p.kind === 'daily' ? [{ slug: pick(p.pool, rng), qty: p.qty }] : p.items);
   if (p.kind === 'daily') s.daily[p.id] = stamp;
@@ -157,8 +163,9 @@ export function meetGiver(rs, p, { stamp = peopleStamp(), rng = Math.random } = 
 /** What the game director waits for now; null = everything was handed over. */
 const dexStep = (rs, p) => p.steps.find((step) => !hasCharm(rs, step.slug)) || null;
 
-/** Shows the Pokédex to the game director: `{ items, lineKo, step }`; `step` = what is still to be shown, with `seen` / `total`. */
-export function showDex(db, rs, p) {
+/** Shows the Pokédex to the game director: `{ ok, items, lineKo, step }`; `step` = what is still to be shown, with `seen` / `total`. */
+export function showDex(db, rs, p, { take = true } = {}) {
+  if (!take) return { ...showDex(db, { ...rs, bag: { ...rs.bag } }, p), items: [] };
   const items = [];
   let lineKo = '';
   for (let step = dexStep(rs, p); step && dexSeen(db, rs, step.dex).full; step = dexStep(rs, p)) {
@@ -166,24 +173,26 @@ export function showDex(db, rs, p) {
     lineKo = step.lineKo;
   }
   const step = dexStep(rs, p);
-  return { items, lineKo: lineKo || step?.waitKo || p.afterKo, step: step && { ...step, ...dexSeen(db, rs, step.dex) } };
+  return { ok: items.length > 0, items, lineKo: lineKo || step?.waitKo || p.afterKo, step: step && { ...step, ...dexSeen(db, rs, step.dex) } };
 }
 
 /** The clown of Veilstone: whichever hand is named, the coin is in it half of the time; the winner gets the prize. */
-export function guessHand(rs, p, { rng = Math.random } = {}) {
+export function guessHand(rs, p, { rng = Math.random, take = true } = {}) {
   const s = stateOf(rs);
   if (s.done.includes(p.id)) return { ok: false, won: false, items: [] };
   if (rng() < 0.5) return { ok: true, won: false, items: [] };
+  if (!take) return { ok: true, won: true, items: [] };
   s.done.push(p.id);
   return { ok: true, won: true, items: give(rs, p.items) };
 }
 
 /** Coins from a player of the Game Corner: once, with a Coin Case that has room for all of them. */
-export function takeCoins(rs, p) {
+export function takeCoins(rs, p, { take = true } = {}) {
   const s = stateOf(rs);
   if (s.done.includes(p.id)) return { ok: false, lineKo: p.afterKo };
   if (!(rs?.bag?.['coin-case'] > 0)) return { ok: false, lineKo: p.waitKo };
   if (!canAddCoins(rs, p.coins)) return { ok: false, lineKo: p.afterKo };
+  if (!take) return { ok: true, lineKo: p.lineKo };
   s.done.push(p.id);
   addCoins(rs, p.coins);
   return { ok: true, lineKo: p.lineKo };
@@ -254,7 +263,7 @@ function dayOf(s, stamp, rng) {
 const PRESS_BALLS = Object.freeze(['ultra-ball', 'great-ball', 'poke-ball', 'net-ball', 'dive-ball', 'nest-ball', 'repeat-ball', 'timer-ball', 'luxury-ball', 'dusk-ball', 'heal-ball', 'quick-ball']);
 
 /** Pokémon News Press: today's wanted species (one the player has seen); bringing it pays three Balls and a Heart Scale. */
-export function meetPress(db, rs, { stamp = peopleStamp(), rng = Math.random } = {}) {
+export function meetPress(db, rs, { stamp = peopleStamp(), rng = Math.random, take = true } = {}) {
   const s = stateOf(rs);
   if (s.daily.press === stamp) return { state: 'done', key: null, items: [] };
   const fresh = !s.press || s.press.stamp !== stamp;
@@ -266,22 +275,24 @@ export function meetPress(db, rs, { stamp = peopleStamp(), rng = Math.random } =
   }
   if (!fit(rs).some((m) => String(m.key) === s.press.key)) return { state: 'wait', key: s.press.key, items: [] };
   const { key } = s.press;
+  if (!take) return { ok: true, state: 'paid', key, items: [] };
   s.press = null;
   s.daily.press = stamp;
-  return { state: 'paid', key, items: give(rs, [{ slug: pick(PRESS_BALLS, rng), qty: 3 }, { slug: 'heart-scale', qty: 1 }]) };
+  return { ok: true, state: 'paid', key, items: give(rs, [{ slug: pick(PRESS_BALLS, rng), qty: 3 }, { slug: 'heart-scale', qty: 1 }]) };
 }
 
 /** Route 221: a Pokémon of exactly the level of the day earns the next of the three prizes. */
-export function meetLevelMan(rs, p, { stamp = peopleStamp(), rng = Math.random } = {}) {
+export function meetLevelMan(rs, p, { stamp = peopleStamp(), rng = Math.random, take = true } = {}) {
   const s = stateOf(rs);
   const { level } = dayOf(s, stamp, rng);
   if (s.daily[p.id] === stamp) return { state: 'done', level, items: [] };
   const mon = fit(rs).find((m) => m.level === level);
   if (!mon) return { state: 'wait', level, items: [] };
+  if (!take) return { ok: true, state: 'paid', level, mon, items: [] };
   const slug = p.rewards[s.belts % p.rewards.length];
   s.belts = (s.belts + 1) % p.rewards.length;
   s.daily[p.id] = stamp;
-  return { state: 'paid', level, mon, items: give(rs, [{ slug, qty: 1 }]) };
+  return { ok: true, state: 'paid', level, mon, items: give(rs, [{ slug, qty: 1 }]) };
 }
 
 /** The save has no trainer ID, so a fixed five-digit one comes from the name and gender. */
@@ -300,12 +311,11 @@ function sameDigits(a, b) {
   return n;
 }
 
-/** Jubilife TV: today's number against the ID of every Pokémon of the party and the PC. */
-export function drawLottery(rs, playerNo, { stamp = peopleStamp(), rng = Math.random } = {}) {
+/** Jubilife TV: today's number against the ID of every Pokémon of the party and the PC. A prize that is not taken yet can still be fetched today. */
+export function drawLottery(rs, playerNo, { stamp = peopleStamp(), rng = Math.random, take = true } = {}) {
   const s = stateOf(rs);
   const number = String(dayOf(s, stamp, rng).lottery).padStart(5, '0');
   if (s.daily.lottery === stamp) return { state: 'done', number, digits: 0, items: [] };
-  s.daily.lottery = stamp;
   let best = { digits: 0, mon: null, inBox: false };
   const all = [...fit(rs).map((mon) => [mon, false]), ...(rs.boxes || []).flat().filter((m) => m && !m.isEgg).map((mon) => [mon, true])];
   for (const [mon, inBox] of all) {
@@ -313,7 +323,9 @@ export function drawLottery(rs, playerNo, { stamp = peopleStamp(), rng = Math.ra
     if (digits > best.digits) best = { digits, mon, inBox };
   }
   const slug = LOTTERY_PRIZES[best.digits];
-  return { state: slug ? 'won' : 'lost', number, ...best, items: slug ? give(rs, [{ slug, qty: 1 }]) : [] };
+  if (slug && !take) return { ok: true, state: 'won', number, ...best, items: [] };
+  s.daily.lottery = stamp;
+  return { ok: Boolean(slug), state: slug ? 'won' : 'lost', number, ...best, items: slug ? give(rs, [{ slug, qty: 1 }]) : [] };
 }
 
 /* ------------------------------------------------------------------ */
@@ -341,13 +353,14 @@ const recordMm = (s, p) => (p?.dm ? s.sizes?.[p.id] : s.size) || heightOf(p) * 1
 export const sizeRecord = (rs, p = null) => recordMm(normalizePeople(rs?.people), p);
 
 /** Shows one of the species: a bigger one than ever before earns `items`. */
-export function measure(rs, p, idx) {
+export function measure(rs, p, idx, { take = true } = {}) {
   const mon = rs?.party?.[idx];
   if (!mon || mon.isEgg || String(mon.key) !== p.key) return { ok: false, reason: '다른 포켓몬이에요.' };
   const s = stateOf(rs);
   const mm = sizeMm(heightOf(p), mon);
   const before = recordMm(s, p);
   if (mm <= before) return { ok: true, state: mm === before ? 'same' : 'smaller', mm, before, mon, items: [] };
+  if (!take) return { ok: true, state: 'bigger', mm, before, mon, items: [] };
   if (p.dm) s.sizes = { ...s.sizes, [p.id]: mm };
   else s.size = mm;
   return { ok: true, state: 'bigger', mm, before, mon, items: give(rs, p.items) };

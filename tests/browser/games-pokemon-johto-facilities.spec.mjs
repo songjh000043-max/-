@@ -238,7 +238,7 @@ test('담청시티: 리그 뒤 대단한낚싯대를 받는다. 황토마을: �
   await hearOut(page);
   await page.locator('[data-pk-service="gift"]').click();
   await hearOut(page);
-  expect((await region(page)).bag['super-rod']).toBe(1);
+  expect(await region(page)).toMatchObject({ pointsSpent: 1, bag: { 'super-rod': 1 } });
   await patchState(page, (save, rs) => { save.regions.johto = rs; }, atTown('mahogany'));
   await openPlace(page, 'souvenir');
   await page.locator('[data-pk-fac-buy="rage-candy-bar"]').click();
