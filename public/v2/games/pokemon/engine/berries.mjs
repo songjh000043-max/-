@@ -9,9 +9,11 @@
  *   soils[no]   = 0–4 for empty soil (the mulch on it), else [item id, stage, left, moistureLeft, replants, count, moisture, rating, mulch, minute]
  */
 import { withJosa } from './josa.mjs';
-import { hasHM, hmBadgeLockKo } from './region.mjs';
+import { configOf, hasHM, hmBadgeLockKo } from './region.mjs';
 
 export const SPRAYDUCK = 'sprayduck';
+/** What the region waters its berries with (`config.berryPail`). */
+export const berryPail = (db) => configOf(db)?.berryPail || SPRAYDUCK;
 /** In save order: the index is the number of the mulch, 0 = none. */
 export const MULCHES = Object.freeze([null, 'growth-mulch', 'damp-mulch', 'stable-mulch', 'gooey-mulch']);
 export const STAGE = Object.freeze({ EMPTY: 0, PLANTED: 1, SPROUTED: 2, GROWING: 3, BLOOMING: 4, FRUIT: 5 });
@@ -262,7 +264,7 @@ export function plant(db, rs, nos, slug, now = Date.now()) {
 
 /** Waters what grows in `nos`. Returns how many soils. */
 export function water(db, rs, nos, now = Date.now()) {
-  if (!held(rs, SPRAYDUCK)) return 0;
+  if (!held(rs, berryPail(db))) return 0;
   const soils = soilsFor(db, rs, nos, now, canWater);
   for (const soil of soils) writeSoil(db, rs, { ...soil, moisture: MAX_MOISTURE }, now);
   return soils.length;

@@ -1,0 +1,97 @@
+{
+ "gates": {"steven": "hn_lg_steven", "epilogue": "hn_de_epilogue"},
+ "departmentStore": {
+  "ownedBy": "townServices",
+  "town": "lilycove",
+  "placeKo": "해안백화점",
+  "who": ["trainers/hoenn/lady.png", "백화점 안내원"],
+  "floors": [
+   {"id": "1F", "labelKo": "안내", "lineKo": "어서 오세요! 해안백화점입니다. 2층 도구, 3층 배틀 도구, 4층 기술머신이에요."},
+   {"id": "2F", "labelKo": "도구", "items": ["poke-ball", "great-ball", "ultra-ball", "heal-ball", "net-ball", "nest-ball", "dive-ball", "dusk-ball", "quick-ball", "repeat-ball", "timer-ball", "luxury-ball", "potion", "super-potion", "hyper-potion", "max-potion", "revive", "antidote", "paralyze-heal", "awakening", "burn-heal", "ice-heal", "full-heal", "repel", "super-repel", "max-repel", "escape-rope"]},
+   {"id": "3F", "labelKo": "배틀 도구 · 영양제", "items": ["x-attack", "x-defense", "x-speed", "x-sp-atk", "x-sp-def", "x-accuracy", "dire-hit", "guard-spec", "hp-up", "protein", "iron", "calcium", "zinc", "carbos"]},
+   {"id": "4F", "labelKo": "기술머신", "tms": ["tm-flamethrower", "tm-thunder", "tm-blizzard", "tm-focus-blast", "tm-stone-edge", "tm-hyper-beam", "tm-giga-impact", "tm-protect", "tm-safeguard", "tm-reflect", "tm-light-screen"]},
+   {"id": "5F", "labelKo": "선물 · 진화", "items": ["poke-doll", "poke-toy", "fire-stone", "water-stone", "thunder-stone", "leaf-stone", "linking-cord", "prism-scale"], "later": {"gate": "steven", "items": ["moon-stone", "dawn-stone"]}},
+   {"id": "옥상", "labelKo": "자동판매기 · 특별 판매", "lineKo": "휴식의 장이에요. 음료와 함께 특별 판매도 언제나 열려 있어요.", "items": ["fresh-water", "soda-pop", "lemonade", "potion", "super-potion", "hyper-potion", "x-attack", "x-defense", "x-speed", "x-sp-atk", "x-sp-def", "x-accuracy", "dire-hit"]}
+  ]
+ },
+ "houses": [
+  {"id": "herb_shop", "town": "lavaridge", "label": "한방약국", "sub": "한방약", "title": "용암마을 한방약국", "who": ["trainers/hoenn/expert.png", "한방약국 주인"], "kind": "shop", "lines": [{"pages": ["어서 오세요!", "싸고 효과 좋은 한방약국입니다"]}], "items": ["heal-powder", "energy-powder", "energy-root", "revival-herb", "moomoo-milk"], "bought": "또 오세요", "source": "oras_ko:128:117·128:118"},
+  {"id": "hot_spring", "town": "lavaridge", "label": "용암마을 온천", "sub": "몸 녹이기", "title": "용암마을 온천", "who": ["trainers/hoenn/expertf.png", "온천 손님"], "kind": "talk", "lines": [{"pages": ["온천에 들어가기 전에!", "들어갔다 나온 후에도! 튼튼밀크 한잔 어때요?"]}], "heal": {"labelKo": "온천에 들어간다", "pages": ["{player}와 포켓몬은 온천에 몸을 담갔다...", "모두 완전히 기운을 되찾았다!"]}, "books": [{"labelKo": "온천 이야기를 듣는다", "pages": ["이 온천은... 신경통과 근육통", "그리고 연애운이랑 재물운에도 효과적이라고 하더라고..."]}], "source": "oras_ko:45:3·49:35"},
+  {"id": "market", "town": "slateport", "label": "잿빛도시 시장", "sub": "영양제 · 향로", "title": "잿빛도시 시장", "who": ["trainers/hoenn/aromalady.png", "시장 상인"], "kind": "shop", "lines": [{"pages": ["나는 노력가! 열심히 노력해서 여러 가지를 팔지요!", "향기가 좋은 향로는 어떠세요?"]}], "items": ["hp-up", "protein", "iron", "calcium", "zinc", "carbos", "sea-incense", "lax-incense", "rose-incense", "pure-incense", "rock-incense", "odd-incense", "luck-incense", "full-incense", "wave-incense"], "bought": "네 네 여기 있습니다 열심히 노력해요!", "source": "oras_ko:128:90·128:99·128:105"},
+  {"id": "food_court", "town": "mauville", "label": "보라키친", "sub": "푸드코트", "title": "보라시티 푸드코트", "who": ["trainers/hoenn/delinquent.png", "보라키친 단골"], "kind": "talk", "lines": [{"pages": ["안녕! 트레이너님! 모처럼이네!", "여기에는 3가지 메뉴가 있으니까 맘에 드는 것을 주문해 줘!"]}], "books": [{"labelKo": "빌리지샌드세트를 본다", "pages": ["나무열매샌드위치와 프라이드나무열매가 모두 포함된 알찬 구성!", "최근에 하나지방에서 처음 건너온 가게라고!"]}, {"labelKo": "코일야키를 본다", "pages": ["코일야키라는 것은 반죽을 코일처럼 둥근 모양으로 구워 낸 음식!", "성도지방 특산물인 달콤새콤매콤소스를 바른 보라시티 명물이야!"]}, {"labelKo": "보라짬뽕을 본다", "pages": ["푸린의 뺨이라 칭송받는 부드러운 면 우레와 같은 황금색 국물", "굴뚝산을 본떠 수북~이 쌓아 올린 건더기...", "보라짬뽕은 말이지 보라키친의 먹는 전설이야..."]}], "source": "oras_ko:572:1·572:4·572:5·572:8·572:16·572:36"},
+  {"id": "move_maniac", "town": "fallarbor", "label": "기술마니아의 집", "sub": "기술 떠올리기", "title": "기술마니아의 집", "who": ["trainers/hoenn/pokemaniac.png", "기술마니아"], "kind": "remind", "lines": [{"pages": ["난 포켓몬 기술마니아", "포켓몬이 성장해서 배우는 기술을 모두 알고 있어서 포켓몬에게 가르쳐줄 수 있어!", "지금 내가 모으고 있는 하트비늘을 주면 알고 있는 기술을 가르쳐줄게!"]}], "say": {"scale": "오오! 그건 바로 하트비늘!", "ask": "어느 포켓몬에게 할 거야?", "move": "어느 기술을 떠올리게 할까?", "poor": "포켓몬에게 떠올리게 하고 싶은 기술이 있으면 하트비늘을 가지고 오렴!", "none": "미안해... 내가 그 포켓몬에게 가르쳐줄 수 있는 기술은 없는 것 같아"}, "source": "oras_ko:233:20·233:31~36"},
+  {"id": "move_deleter", "town": "lilycove", "label": "기술잊기 할아버지의 집", "sub": "기술 잊기", "title": "기술잊기 할아버지의 집", "who": ["trainers/hoenn/expert.png", "깜빡할아버지"], "kind": "forget", "lines": [{"pages": ["그러니까... 그렇지 나는 깜빡할아버지", "포켓몬의 기술을 잊게 만들 수 있다네!", "자네 포켓몬의 기술을 잊게 하기 위해 온 게로군?"]}], "say": {"ask": "어느 포켓몬으로 할 겐가?", "move": "어느 기술을 잊게 하려는 게냐?", "sure": "{move|을|를} 잊게 해도 괜찮겠는가?", "done": "대성공이군! 자네의 포켓몬은 {move|을|를} 잊어버린 것 같구먼!", "no": "잊게 하고 싶은 기술이 있다면 또 오게!"}, "source": "oras_ko:233:0~8·534:85"},
+  {"id": "seashore_house", "town": "slateport", "at": "hn_rt109", "label": "바다의 집", "sub": "미네랄사이다", "title": "109번수로 바다의 집", "who": ["trainers/hoenn/sailor.png", "바다의 집 아저씨"], "kind": "shop", "lines": [{"pages": ["난 바다의 집 아저씨! 사람들은 바다아저씨라고 부르지!", "포켓몬도 정말 좋아하는 미네랄사이다! 한 병에 300원이야~"]}], "items": ["soda-pop"], "bought": "자 여기", "source": "oras_ko:212:0·212:6·212:7"},
+  {"id": "old_couple", "town": "mauville", "at": "hn_rt111", "label": "노부부의 집", "sub": "쉬어 가기", "title": "111번도로 노부부의 집", "who": ["trainers/hoenn/oldcouple.png", "할아버지"], "kind": "talk", "lines": [{"pages": ["아니 아니 자네의 포켓몬 지쳐 있는 것 같구먼", "괜찮으면 쉬었다가 가시게나! 그래! 쉴 땐 쉬어야지!"]}], "heal": {"labelKo": "쉬었다 간다", "pages": ["그래그래 여기서 푹 쉬고 가시게!", "{player}와 포켓몬은 완전히 기운을 되찾았다!"]}, "source": "oras_ko:190:0·190:1"},
+  {"id": "lab_lounge", "town": "fortree", "at": "hn_rt119", "label": "연구소 휴게실", "sub": "쉬어 가기", "title": "119번도로 연구소 휴게실", "who": ["trainers/hoenn/scientist.png", "휴게실의 연구원"], "kind": "talk", "lines": [{"pages": ["너 엄청 지쳐 보인다~", "포켓몬이랑 같이 잠깐 쉬었다 가렴"]}], "heal": {"labelKo": "침대에서 쉰다", "pages": ["침대가 있다... 좀 쉬었다 가자", "{player}와 포켓몬은 완전히 기운을 되찾았다!"]}, "source": "oras_ko:167:2·169:14"}
+ ],
+ "tutors": [
+  {"id": "tutor_grass_pledge", "at": "mauville", "move": "grass-pledge", "gate": null, "need": null, "npc": ["trainers/hoenn/blackbelt.png", "도장의 사범"], "label": "맹세의 도장 · 풀", "title": "기술 가르침 도장 맹세", "say": {"teach": ["안녕하십니까! 기술 가르침 도장에 어서 오십쇼!", "박사님에게 받은 포켓몬이라면 어떤 진화형이라도 오케입니다", "특별한 기술... 합체 기술을 배우겠습니까?"], "no": "그렇습니까... 그럼 다음에 또 오십쇼", "ask": "그럼 어느 포켓몬에게 기술을 배우게 하겠습니까?", "done": ["그 녀석들에게 합체 기술을 가르칠 수 있는 건 호연에서는 이 도장뿐입니다!"]}, "who": ["1", "2", "3", "152", "153", "154", "252", "253", "254", "387", "388", "389"], "source": "oras_ko:232:0~10·585:87"},
+  {"id": "tutor_fire_pledge", "at": "mauville", "move": "fire-pledge", "gate": null, "need": null, "npc": ["trainers/hoenn/blackbelt.png", "도장의 사범"], "label": "맹세의 도장 · 불꽃", "title": "기술 가르침 도장 맹세", "say": {"teach": ["안녕하십니까! 기술 가르침 도장에 어서 오십쇼!", "박사님에게 받은 포켓몬이라면 어떤 진화형이라도 오케입니다", "특별한 기술... 합체 기술을 배우겠습니까?"], "no": "그렇습니까... 그럼 다음에 또 오십쇼", "ask": "그럼 어느 포켓몬에게 기술을 배우게 하겠습니까?", "done": ["그 녀석들에게 합체 기술을 가르칠 수 있는 건 호연에서는 이 도장뿐입니다!"]}, "who": ["4", "5", "6", "155", "156", "157", "255", "256", "257", "390", "391", "392"], "source": "oras_ko:232:0~10·585:87"},
+  {"id": "tutor_water_pledge", "at": "mauville", "move": "water-pledge", "gate": null, "need": null, "npc": ["trainers/hoenn/blackbelt.png", "도장의 사범"], "label": "맹세의 도장 · 물", "title": "기술 가르침 도장 맹세", "say": {"teach": ["안녕하십니까! 기술 가르침 도장에 어서 오십쇼!", "박사님에게 받은 포켓몬이라면 어떤 진화형이라도 오케입니다", "특별한 기술... 합체 기술을 배우겠습니까?"], "no": "그렇습니까... 그럼 다음에 또 오십쇼", "ask": "그럼 어느 포켓몬에게 기술을 배우게 하겠습니까?", "done": ["그 녀석들에게 합체 기술을 가르칠 수 있는 건 호연에서는 이 도장뿐입니다!"]}, "who": ["7", "8", "9", "158", "159", "160", "258", "259", "260", "393", "394", "395"], "source": "oras_ko:232:0~10·585:87"},
+  {"id": "tutor_frenzy_plant", "at": "mauville", "move": "frenzy-plant", "gate": null, "need": {"lead": "254", "happiness": 255}, "npc": ["trainers/hoenn/beauty.png", "스튜디오 선생님"], "label": "기술 가르침 스튜디오", "title": "보라시티 기술 가르침 스튜디오", "group": "ultimate_studio", "who": ["254"], "source": "oras_ko:228:0~9·585:111", "say": {"hello": ["댄스로 즐겁게 기술을 가르치는 곳! 여기는 기술 가르침 스튜디오입니다~", "우리 스튜디오에서는 댄스를 통해서 궁극의 기술을 가르치고 있습니다"], "other": "아쉽네요! 손님이 맨 앞에 둔 포켓몬은 배울 수 없습니다~ 궁극의 기술의 레슨을 받을 수 있는 포켓몬은 정해져 있습니다", "teach": ["오케이! {species}와 함께 온 거군요!", "궁극의 기술 {move|을|를} {species}에게 레슨하겠습니까?"], "no": "그럼 다시 방문하길 진심으로 기다리겠습니다!", "go": ["그럼 {species}에게 {move|을|를} 가르치는 거죠?", "댄스 스타트!"], "done": ["저희 레슨은 트레이너와의 신뢰관계가 중요하답니다~", "{species}와의 신뢰관계, 정말 멋졌어요!"], "known": ["그 포켓몬은 이미 기술을 알고 있어요~"]}},
+  {"id": "tutor_blast_burn", "at": "mauville", "move": "blast-burn", "gate": null, "need": {"lead": "257", "happiness": 255}, "npc": ["trainers/hoenn/beauty.png", "스튜디오 선생님"], "label": "기술 가르침 스튜디오", "title": "보라시티 기술 가르침 스튜디오", "group": "ultimate_studio", "who": ["257"], "source": "oras_ko:228:0~9·585:111"},
+  {"id": "tutor_hydro_cannon", "at": "mauville", "move": "hydro-cannon", "gate": null, "need": {"lead": "260", "happiness": 255}, "npc": ["trainers/hoenn/beauty.png", "스튜디오 선생님"], "label": "기술 가르침 스튜디오", "title": "보라시티 기술 가르침 스튜디오", "group": "ultimate_studio", "who": ["260"], "source": "oras_ko:228:0~9·585:111"},
+  {"id": "tutor_draco_meteor", "at": "sootopolis", "move": "draco-meteor", "gate": null, "need": {"happiness": 255}, "npc": ["trainers/hoenn/expert.png", "용성군 할아버지"], "label": "용성군 할아버지", "title": "루네시티의 집", "say": {"teach": ["네가 원한다면 너의 포켓몬에게 드래곤타입 최강의 기술을 가르쳐 줄 수 있다", "자 포켓몬에게 기술을 배우게 하겠나?"], "no": "좋다 마음이 내키면 다시 와라", "ask": "그럼 어느 포켓몬에게 기술을 배우게 할 텐가?", "done": ["용성군의 위력은 엄청나지만 써버리면 자신의 특수공격도 떨어져 버린단다"]}, "who": ["147", "148", "149", "230", "329", "330", "334", "371", "372", "373", "380", "381", "384", "443", "444", "445", "483", "484", "487", "487-origin"], "source": "oras_ko:231:0~8"},
+  {"id": "tutor_dragon_ascent", "at": "hn_meteor_falls", "move": "dragon-ascent", "gate": "epilogue", "need": null, "npc": ["trainers/hoenn/expertf.png", "피아나의 할머니"], "label": "피아나의 할머니", "title": "유성의 폭포", "say": {"teach": ["화룡점정은 레쿠쟈만이 사용할 수 있는 강력한 기술", "그 위력은 일격으로 거대한 운석조차도 가루로 만든다고 하네", "흠... 화룡점정을 배우고 싶은 겐가?"], "no": "흠... 그렇군 내 힘이 필요하게 되면 언제라도 오게", "ask": "어느 포켓몬에게 기술을 배우게 할 텐가?", "done": ["뭐 자네가 제일 그 무시무시함을 잘 알고 있을 거라 생각하지만"]}, "who": ["384"], "source": "oras_ko:230:0~8"}
+ ],
+ "elsewhere": [
+  {"id": "daycare", "ownedBy": "daycare", "at": "hn_rt117"}
+ ],
+ "fossil": {"cost": 0},
+ "puzzles": {"skipCost": 3},
+ "trickHouse": {
+  "stage": "hn_trick_house",
+  "titleKo": "미궁의 대저택",
+  "hostKo": "미궁대왕",
+  "sprite": "trainers/hoenn/ruinmaniac.png",
+  "helloKo": ["이 몸이 바로 호연지방 최대의 수수께끼 인물! 미궁대왕이닷 와하하하!", "저기 있는 족자로 들어가서 도전하도록! 이 몸은 제일 안쪽 방에서 기다리겠다!"],
+  "allKo": ["인정하고 싶진 않지만 자네한테는 졌다...!", "이 몸은 이제부터 새로운 아이디어를 찾으러 여행을 떠날까 해... 자네도 나중에 또 여기 와서 놀다 가도록 해!"],
+  "giftKo": "좋아 자네에게 선물을 주지!",
+  "lines": {"start": "문자가 적힌 문까지 가 보자.", "locked": "문은 열쇠로 잠겨 있다! “여기에 암호를 적어라”", "scroll": "두루마리를 발견했다! 적혀 있는 암호를 기억했다! “{password}”", "done": "암호를 문에 적었다! “{password}” 문의 자물쇠가 풀렸다!", "cut": "나무를 베었다!", "thick": "나무가 너무 굵어서 벨 수 없다.", "smash": "바위를 깨뜨렸다! 뒤에는 아무것도 없다.", "number": "바위를 깨뜨렸다! 벽에 숫자가 적혀 있다. {nth}번째 숫자는 {number}!", "numbers": "문에 숫자를 넣는 칸이 네 개 있다. 아직 모르는 숫자가 있다.", "code": "숫자 네 개를 차례대로 눌러 보자.", "badCode": "숫자가 맞지 않는다.", "lit": "등불을 켰다! 둘레가 밝아졌다.", "allLit": "등불 다섯 개를 모두 켰다! 문까지 길이 이어졌다.", "dark": "너무 어두워서 문의 글자가 보이지 않는다. 등불을 모두 켜 보자.", "burning": "등불이 환하게 타고 있다.", "push": "바위를 밀었다.", "fit": "바위가 구멍에 꼭 들어맞았다!", "hole": "커다란 구멍이 있다! 바위로 메울 수 있을 것 같다.", "stuck": "바위가 움직이지 않는다.", "ask": "꼭두각시인형이 길을 막고 있다! 달그락달그락...", "answer": "꼭두각시인형이 대답을 기다리고 있다.", "right": "축하해 정답이야! 자 그럼 안으로 가!", "wrong": "땡! 틀렸어! 와하하하하! 재도전을 기다릴게~!", "lever": "스위치를 밟았다! 화살표가 모두 반대로 돌았다.", "slide": "화살표를 타고 미끄러졌다!", "far": "거기까지는 바로 갈 수 없다.", "undo": "바위를 한 번 되돌렸다.", "noUndo": "되돌릴 것이 없다."},
+  "rooms": [
+   {"id": "room_1", "nameKo": "첫째 방", "titleKo": "나무의 방", "kind": "trees", "badges": 1, "need": "cut", "password": "미궁대왕님 사랑해요", "prizes": [["expert-belt", 1], ["lava-cookie", 1]], "hintKo": "가는 나무는 벨 수 있고 굵은 나무는 벨 수 없다.", "hostKo": ["밤을 새서 나무 심었는데...", "이 몸 다음 다음 다음 다음으로 대단하군!"], "source": "oras_ko:201:0~4·207:3", "rows": ["###########", "#K..#..T.G#", "#.#.t.#t#t#", "#.#T#.#...#", "#.t...T.#.#", "###.#t#.#.#", "#..T..t.T.#", "#.#t#.#.#.#", "#....S#...#", "###########"]},
+   {"id": "room_2", "nameKo": "둘째 방", "titleKo": "숫자의 방", "kind": "numbers", "badges": 3, "need": "rock-smash", "password": "미궁대왕님 껴안고 싶어", "prizes": [["hard-stone", 1], ["rage-candy-bar", 1]], "hintKo": "바위 뒤에 숨은 숫자 네 개를 모아 문에 맞추자.", "hostKo": ["밤을 새서 바위를 옮겨 놓았는데....", "이 몸 다음 다음 다음으로 대단하군!"], "source": "oras_ko:202:0~4·207:4", "rows": ["###########", "#..B#.B..G#", "#.#.#.#.#.#", "#K#B..#.#.#", "#...#...#.#", "###.#.###.#", "#..B.B..B.#", "#.#.#.#.#.#", "#B..#S..B.#", "###########"], "numbers": [[3, 1, 7], [8, 6, 2], [1, 8, 4], [6, 1, 9]]},
+   {"id": "room_3", "nameKo": "셋째 방", "titleKo": "어두운 방", "kind": "dark", "badges": 4, "password": "미궁대왕님 천재", "prizes": [["tm-trick-room", 1], ["lumiose-galette", 1]], "hintKo": "등불 다섯 개를 켜면 둘레가 보인다.", "hostKo": ["밤을 새서 창문 막아 방 안을 어둡게 했는데...", "이 몸 다음 다음으로 대단하군!"], "source": "oras_ko:203:0~4·207:5", "rows": ["###########", "#..#L..#.G#", "#.##.#.#.##", "#....#...L#", "#.##.###.##", "#L#..S..K.#", "#.#.###.#.#", "#...#L....#", "###L#######"]},
+   {"id": "room_4", "nameKo": "넷째 방", "titleKo": "바위의 방", "kind": "rocks", "badges": 5, "need": "strength", "password": "미궁대왕님 멋있어", "prizes": [["smoke-ball", 1], ["casteliacone", 1]], "hintKo": "바위를 밀어 구멍 세 개를 메우자.", "hostKo": ["밤을 새서 바위를 밀어 놨는데...", "이 몸 다음으로 대단하군!"], "source": "oras_ko:204:0~4·207:6", "rows": ["###########", "#....#...K#", "#.R..O.R..#", "#..S.#....#", "########O##", "####......#", "#G.O......#", "####...R..#", "####......#", "###########"]},
+   {"id": "room_5", "nameKo": "다섯째 방", "titleKo": "인형의 방", "kind": "quiz", "badges": 6, "password": "미궁대왕님 존경", "prizes": [["magnet", 1], ["old-gateau", 1]], "hintKo": "꼭두각시인형의 물음 세 개에 답하자. 틀리면 처음으로 돌아온다.", "hostKo": ["밤을 새서 인형 만들고 밤을 새서 퀴즈 생각했는데...", "이 몸과 비슷할 만큼 대단해!"], "source": "oras_ko:202:5~35·205:0~4·207:7", "rows": ["#########", "#S...Q..#", "#######.#", "#..Q....#", "#.#######", "#..Q.K..#", "#######G#", "#########"], "quiz": [{"askKo": "꼭두각시인형 1호 퀴즈! 이 중에서 풀타입이 아닌 포켓몬은 뭘까?", "options": ["토중몬", "연꽃몬", "로젤리아"], "answer": 0}, {"askKo": "꼭두각시인형 2호 퀴즈! 털보박사 가방에 가장 오른쪽에 있던 포켓몬은 뭘까?", "options": ["나무지기", "아차모", "물짱이"], "answer": 2}, {"askKo": "꼭두각시인형 2호 퀴즈! 등화숲에서 데봉 사원이 찾고 있던 포켓몬은 뭘까?", "options": ["지그제구리", "버섯꼬", "개무소"], "answer": 1}]},
+   {"id": "room_6", "nameKo": "여섯째 방", "titleKo": "화살표의 방", "kind": "arrows", "badges": 7, "password": "미궁대왕님 짱", "prizes": [["elixir", 1], ["shalour-sable", 1]], "hintKo": "화살표를 밟으면 끝까지 미끄러진다. 스위치를 밟으면 화살표가 돈다.", "hostKo": ["밤을 새서 화살표 정렬해 놨는데...", "이 몸보다 더 대단할지도...!"], "source": "oras_ko:206:0~4·207:8", "rows": ["###########", "#S.>.o.!..#", "#.#########", "#..<...o!.#", "#####v###^#", "#K...o!##G#", "###########"]}
+  ]
+ },
+ "sootGlass": {
+  "at": "hn_rt113",
+  "sack": "soot-sack",
+  "titleKo": "유리 세공 가게",
+  "placeKo": "113번도로",
+  "who": ["trainers/hoenn/kindler.png", "유리 세공사"],
+  "goods": [
+   {"slug": "blue-flute", "grams": 250, "useKo": "잠듦을 깨워요. 없어지지 않아요."},
+   {"slug": "yellow-flute", "grams": 500, "useKo": "혼란을 풀어요. 없어지지 않아요."},
+   {"slug": "red-flute", "grams": 500, "useKo": "헤롱헤롱을 풀어요. 없어지지 않아요."},
+   {"slug": "white-flute", "grams": 1000, "useKo": "야생 포켓몬을 불러요."},
+   {"slug": "black-flute", "grams": 1000, "useKo": "야생 포켓몬을 멀리해요."}
+  ],
+  "say": {"hello": "요 주변에는 온통 화산재뿐이야 콜록콜록! 화산재를 가지고 유리를 만들어서 그걸로 도구를 만들 수 있어 콜록콜록!", "noSack": "재주머니를 가지고 재가 쌓여 있는 곳에 들어가면 주머니 속에 화산재가 모일 거야 콜록콜록!", "rich": "오오! 화산재 모여 있어 콜록콜록! 유리로 된 도구 만들 수 있어 콜록콜록!", "short": "화산재가 얼마 없어 콜록콜록! 앞으로 {left}그램 있으면 {item|을|를} 만들 수 있어 콜록콜록!", "ask": "{item} 말이지 콜록콜록! 정말 이걸로 할 거지? 콜록콜록", "make": "좋아! 도구 만들게 콜록콜록! 잠깐 기다리고 있어 콜록콜록", "done": "오오 {item} 다 만들었어 자 가져가 콜록콜록", "no": "어떤 게 좋을까나 콜록콜록", "all": "비드로를 불면 즐거워! 콜록콜록! 콜록쿨럭!"},
+  "source": "oras_ko:183:0~24"
+ },
+ "regiSeal": {
+  "seal": {"rooms": ["hn_sealed_chamber", "hn_regi_seal"], "titleKo": "점자의 봉인", "placeKo": "고시의 석실", "table": [["첫소리", ["ㄱ", "ㄴ", "ㄷ", "ㄹ", "ㅁ", "ㅂ", "ㅅ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"]], ["홀소리", ["ㅏ", "ㅑ", "ㅓ", "ㅕ", "ㅗ", "ㅛ", "ㅜ", "ㅠ", "ㅡ", "ㅣ", "ㅐ", "ㅒ", "ㅔ", "ㅖ", "ㅘ", "ㅙ", "ㅚ", "ㅝ", "ㅞ", "ㅟ", "ㅢ"]], ["받침", ["ㄱ", "ㄴ", "ㄷ", "ㄹ", "ㅁ", "ㅂ", "ㅅ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"]]], "outer": ["우리들은 이 굴에서 생활하며 살아왔다", "모든 것은 포켓몬 덕분이다", "우리들은 그 포켓몬을 가뒀다", "두려웠기 때문에", "용기 있는 자여 희망에 찬 자여", "문을 열어라 거기에 영원의 포켓몬이 있다"], "wall": "여기서 구멍을 파라", "plate": "최초에 시라칸 마지막에 고래왕 모든 것이 열린다", "slots": [{"key": "369", "need": "relicanth"}, {"key": "321", "need": "wailord"}], "lines": {"start": "벽에 점으로 된 글자가 새겨져 있다. 글자표를 보며 읽어 보자.", "wall": "안쪽 벽에도 점자가 새겨져 있다.", "dug": "벽에 구멍이 뚫렸다! 안쪽에 커다란 방이 있다.", "plate": "커다란 판에 점자가 새겨져 있다.", "ready": "시라칸과 고래왕이 점자판 앞에 섰다!", "open": "어딘가 멀리 있는 문이 열리는 듯한 소리다...", "after": "봉인은 이미 풀려 있다. 세 유적의 문이 열려 있다."}, "told": ["할아버지가 자주 말씀하셨던 “6개의 점이 3개의 문을 연다”가 무슨 뜻인지 궁금했는데", "특별한 포켓몬과 만나기 위한 비밀이었구나!"], "source": "oras_ko:18:1~18·348:0"},
+  "ruins": [
+   {"stage": "hn_desert_ruins", "titleKo": "사막유적의 점자", "sign": "우 우 하 하 거기서 괴력을 써라", "kind": "steps", "need": "strength", "steps": ["right", "right", "down", "down"], "doKo": "괴력", "wrongKo": "아무 일도 일어나지 않았다. 처음 자리로 돌아왔다.", "source": "oras_ko:18:19"},
+   {"stage": "hn_island_cave", "titleKo": "작은 섬 옆굴의 점자", "sign": "이대로 움직이지 말고 두 개의 때를 기다려라", "kind": "choice", "options": [["wait", "가만히 기다린다"], ["touch", "벽을 만져 본다"], ["walk", "방을 돌아다닌다"]], "answer": "wait", "wrongKo": "아무 일도 일어나지 않았다.", "source": "oras_ko:18:20"},
+   {"stage": "hn_ancient_tomb", "titleKo": "고대의 무덤의 점자", "sign": "새로운 때를 희망과 사랑을 가지고 중심에서 하늘을 노려라", "kind": "spot", "need": "fly", "answer": "center", "doKo": "공중날기", "wrongKo": "아무 일도 일어나지 않았다.", "source": "oras_ko:18:21"}
+  ],
+  "openKo": "벽이 천천히 열렸다! 안쪽에서 무언가의 기척이 느껴진다..."
+ },
+ "soaring": {
+  "sky": "hn_soaring_sky",
+  "titleKo": "창공",
+  "riders": {"ruby": {"key": "381", "lines": ["무한의피리를 불었다!", "라티오스가 구름을 가르며 날아왔다!"]}, "sapphire": {"key": "380", "lines": ["무한의피리를 불었다!", "라티아스가 구름을 가르며 날아왔다!"]}},
+  "kinds": [
+   {"id": "forest", "stage": "hn_mi_forest", "at": [[226, 60], [184, 28], [12, 26], [160, 28], [136, 116], [12, 108], [92, 132], [78, 20]]},
+   {"id": "cave", "stage": "hn_mi_cave", "at": [[12, 64], [108, 20], [148, 116], [44, 130], [184, 28], [136, 84], [218, 126], [36, 20]]},
+   {"id": "island", "stage": "hn_mi_island", "at": [[12, 84], [92, 116], [180, 52], [14, 130], [148, 116], [132, 100], [28, 36], [222, 46]]},
+   {"id": "mountain", "stage": "hn_mi_mountain", "at": [[12, 84], [160, 28], [226, 24], [164, 116], [208, 28], [204, 108], [218, 126], [226, 60]]}
+  ]
+ }
+}

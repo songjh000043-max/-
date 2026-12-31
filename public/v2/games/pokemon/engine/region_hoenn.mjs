@@ -62,6 +62,8 @@ export function sealNeeds(db, rs) {
   };
 }
 export const regiSealed = (db, rs) => Object.values(sealNeeds(db, rs)).every(Boolean);
+/** Whether it is broken already: once and for all. */
+export const sealBroken = (_, rs) => rs?.hoenn?.regiSeal === true;
 
 /** The League beaten once more with its stronger teams (`onLeagueWin`). */
 export const hoennLeagueCleared = (_, rs) => Number(rs?.leagueStrongWins) > 0;
@@ -77,7 +79,7 @@ export function megaSeenAll(db, rs) {
 export const trickSolved = (_, rs) => normalizeHoenn(rs?.hoenn).trick.length === TRICK_ROOMS.length;
 
 /** Conditions the data names (`config.cardStars[].rule`, `stage.clearRule`, `gates[].unlock.requireRule`, `leads[].need.rule`, `people[].allTrainers`). */
-const rules = Object.freeze({ trickSolved, hoennDexReady, regiSealed, hoennLeagueCleared, leagueRematch: hoennLeagueCleared, megaSeenAll });
+const rules = Object.freeze({ trickSolved, hoennDexReady, regiSealed, sealBroken, hoennLeagueCleared, leagueRematch: hoennLeagueCleared, megaSeenAll });
 
 /** What the end of a stage does besides its rewards (`onClear`, with `:argument`). */
 const onClear = Object.freeze({});
@@ -135,4 +137,44 @@ function onBattleEnd(db, rs, battle, outcome) {
   return `화산재를 ${got}g 모았다!`;
 }
 
-export default Object.freeze({ choices, onClear, rules, assets, leaguePrizes: Object.freeze([STRONG_PRIZE]), onLeagueWin, onBattleEnd });
+/** The corner of a save, for the screens below: they never name the region. */
+const mine = (rs) => { rs.hoenn = normalizeHoenn(rs.hoenn); return rs.hoenn; };
+
+/** The seal of the Sealed Chamber (ui/regi_seal.mjs). `open` says whether it gave way. */
+const seal = Object.freeze({
+  needs: sealNeeds,
+  broken: (rs) => sealBroken(null, rs),
+  open(db, rs, dev = false) {
+    if (!dev && !regiSealed(db, rs)) return false;
+    mine(rs).regiSeal = true;
+    return true;
+  },
+});
+
+/** The ash in the Soot Sack (ui/soot_glass.mjs). `spend` takes all of it or nothing. */
+const soot = Object.freeze({
+  max: ASH.max,
+  held: (rs) => count(rs?.hoenn?.soot),
+  spend(rs, grams) {
+    if (!(grams > 0) || soot.held(rs) < grams) return false;
+    mine(rs).soot -= grams;
+    return true;
+  },
+});
+
+/** Where the player came down from the sky (ui/soaring.mjs). `land(rs, null)` forgets it. */
+const mirage = Object.freeze({
+  at: (rs) => mirageOf(rs?.hoenn?.mirage),
+  land: (rs, spot) => { mine(rs).mirage = mirageOf(spot); },
+});
+
+/** The Mirage spots: eight of each kind (`s1` to `s8`) share one stage, and only the one come down at is within reach. */
+const MIRAGE_STAGE = 'hn_mi_';
+function spotShut(rs, placeId, spot) {
+  const here = String(placeId).startsWith(MIRAGE_STAGE) && /^s\d$/.test(spot || '') && mirage.at(rs);
+  return Boolean(here) && here.kind === placeId.slice(MIRAGE_STAGE.length) && here.spot !== spot;
+}
+
+export default Object.freeze({
+  choices, onClear, rules, assets, leaguePrizes: Object.freeze([STRONG_PRIZE]), onLeagueWin, onBattleEnd, seal, soot, mirage, spotShut,
+});

@@ -1,7 +1,7 @@
 /** Berry fields of the town or road on screen (engine/berries.mjs): every soil in one window, to pick, plant, water and fertilise. */
 import {
-  canHarvest, canMulch, canPlant, canWater, countSoils, fieldsAt, harvest, minutesToFruit, MULCHES, plant, plantable, ripeFields, ripenSoils,
-  soilState, spreadMulch, SPRAYDUCK, STAGE, visitFields, water,
+  berryPail, canHarvest, canMulch, canPlant, canWater, countSoils, fieldsAt, harvest, minutesToFruit, MULCHES, plant, plantable, ripeFields, ripenSoils,
+  soilState, spreadMulch, STAGE, visitFields, water,
 } from '../engine/berries.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { playerArt } from '../engine/region.mjs';
@@ -216,7 +216,7 @@ export function createBerriesFeature(ctx) {
     function touch(soil, anchor) {
       if (canHarvest(soil)) { pick([soil.no]); return; }
       const rows = [
-        canWater(soil) && bag(SPRAYDUCK) && ['물을 준다', { dataset: { pkBerries: 'water-one' }, onClick: () => pour([soil.no]) }],
+        canWater(soil) && bag(berryPail(db)) && ['물을 준다', { dataset: { pkBerries: 'water-one' }, onClick: () => pour([soil.no]) }],
         canPlant(soil) && berries().length && ['열매를 심는다', { dataset: { pkBerries: 'plant-one' }, onClick: () => openBerries([soil.no]) }],
         canMulch(soil) && mulches().length && ['비료를 뿌린다', { dataset: { pkBerries: 'mulch-one' }, onClick: () => openMenu(anchor, '비료 고르기', mulchRows([soil.no])) }],
       ].filter(Boolean);
@@ -242,7 +242,7 @@ export function createBerriesFeature(ctx) {
 
     function lineKo(c) {
       if (c.ripe) return '열매가 탐스럽게 열려 있다! 따 볼까?';
-      if (c.thirsty) return bag(SPRAYDUCK) ? '흙이 말라 있다. 물을 주면 열매가 더 많이 열릴 것 같다.' : '흙이 말라 있다. 물을 줄 도구가 있으면 좋을 텐데…';
+      if (c.thirsty) return bag(berryPail(db)) ? '흙이 말라 있다. 물을 주면 열매가 더 많이 열릴 것 같다.' : '흙이 말라 있다. 물을 줄 도구가 있으면 좋을 텐데…';
       if (c.next != null) return `열매가 자라고 있다. 가장 빠른 열매는 ${waitKo(c.next)} 뒤에 열린다.`;
       return berries().length ? '푹신푹신하고 부드러운 흙이다. 열매를 심어 볼까?' : '푹신푹신하고 부드러운 흙이다. 심을 열매가 있으면 좋겠다.';
     }
@@ -272,7 +272,7 @@ export function createBerriesFeature(ctx) {
         ].filter(Boolean)))),
         el('div', { className: 'pk-bry-acts' }, [
           act('pick', '모두 딴다', c.ripe, () => pick(nos(canHarvest)), 'main'),
-          act('water', '모두 ^물을 준다', bag(SPRAYDUCK) && nos(canWater).length, () => pour(nos(canWater))),
+          act('water', '모두 ^물을 준다', bag(berryPail(db)) && nos(canWater).length, () => pour(nos(canWater))),
           act('plant', '모두 ^심는다', c.empty && berries().length, () => openBerries(nos(canPlant))),
           act('mulch', '비료를 뿌린다', nos(canMulch).length && mulches().length, (ev) => openMenu(ev.currentTarget, '비료 고르기', mulchRows(nos(canMulch)), { above: true })),
           act('board', '나무열매^서처', board, () => body.replaceChildren(board, el('div', { className: 'pk-bry-acts' }, [ptButton('밭을 본다', { dataset: { pkBerries: 'back' }, onClick: () => paint() })]))),
