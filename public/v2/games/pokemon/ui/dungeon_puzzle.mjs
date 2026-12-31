@@ -384,14 +384,15 @@ export function createDungeonPuzzleFeature(ctx) {
   return {
     kind: 'dungeonPuzzle',
     facilities: [ID],
-    opens: (id) => PUZZLES.includes(id) && Boolean(cfgOf(id)),
+    opens: (id) => PUZZLES.includes(id) && Boolean(cfgOf(id)?.stages.length),
     open(id) {
       const todo = id === ID ? here(ctx.rs()).find((p) => !isPuzzleSolved(ctx.rs(), p)) : id;
       if (todo) openPuzzle(todo);
     },
+    /** A puzzle without a stage of its own is played on the floor of its Gym (ui/gym_puzzle.mjs), not in a window. */
     quick(rs) {
       const town = ctx.townHere(rs)?.id;
-      return PUZZLES.filter((id) => reachable(rs, id) && ((town && cfgOf(id).town === town) || here(rs).includes(id)))
+      return PUZZLES.filter((id) => cfgOf(id).stages.length && reachable(rs, id) && ((town && cfgOf(id).town === town) || here(rs).includes(id)))
         .map((id) => ({ id, label: cfgOf(id).titleKo, sub: isPuzzleSolved(rs, id) ? '다시 풀어 보기' : '퍼즐' }));
     },
     leave() {

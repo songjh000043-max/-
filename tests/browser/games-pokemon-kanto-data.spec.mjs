@@ -229,7 +229,7 @@ test('loadRegion이 관동의 파일을 모두 읽고, 관동의 글은 신오·
     const [a, b] = [await loadRegion('sinnoh'), await loadRegion('johto')];
     expect(asked.filter((name) => name.startsWith('kanto_'))).toEqual([]);
     const db = await loadRegion('kanto');
-    expect(asked.filter((name) => name.startsWith('kanto_')).sort()).toEqual(['kanto_facilities.json', 'kanto_rematches.json', 'kanto_rules.json', 'kanto_story.json', 'kanto_world.json']);
+    expect(asked.filter((name) => name.startsWith('kanto_')).sort()).toEqual(['kanto_facilities.json', 'kanto_gym_puzzles.json', 'kanto_rematches.json', 'kanto_rules.json', 'kanto_story.json', 'kanto_world.json']);
     expect([db.region.id, db.story.stages[0].id, db.rules.badges.length]).toEqual(['kanto', 'kt01_pallet_town', 8]);
     // Only the entries a region reads in its own way are copies; everything else is the shared object.
     const own = (x) => Object.keys(x.items).filter((slug) => x.items[slug].effectKo !== items[slug].effectKo).sort();

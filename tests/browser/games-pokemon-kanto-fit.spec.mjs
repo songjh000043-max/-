@@ -87,7 +87,7 @@ async function tour(page, at, look) {
       await look('safari-game');
     }
   }
-  for (const [stage, id] of [['kt05_vermilion_gym', 'vermilion_trash'], ['kt07_rocket_hideout', 'hideout_spin'], ['kt09_silph_co', 'silph_warp'], ['kt09_saffron_gym', 'saffron_warp'], ['kpg_dotted_hole', 'dotted_hole'], ['kpg_tanoby_key', 'tanoby_key']]) {
+  for (const [stage, id] of [['kt07_rocket_hideout', 'hideout_spin'], ['kt09_silph_co', 'silph_warp'], ['kpg_dotted_hole', 'dotted_hole'], ['kpg_tanoby_key', 'tanoby_key']]) {
     await at(stage, { open: stage });
     await page.locator('.pk-puzzle-open').click();
     await windowUp(page);
