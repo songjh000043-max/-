@@ -1,7 +1,7 @@
 /** The people of a town or road (`world.people`): choose whom to talk to, one window for each (engine/people.mjs). */
 import {
   checkTrade, drawLottery, giveJuliaRibbon, guessHand, LOTTERY_PRIZES, measure, meetGiver, meetLevelMan, meetPress, peopleAt, peopleStamp,
-  personState, placeNameOf, readFootstep, showDex, sizeRecord, takeCoins, tradeFor, tradeOptions, tradeShards, tradeWantKo, tradeWith, trainerNo,
+  personState, placeNameOf, shardGuards, readFootstep, showDex, sizeRecord, takeCoins, tradeFor, tradeOptions, tradeShards, tradeWantKo, tradeWith, trainerNo,
 } from '../engine/people.mjs';
 import { coinsOf } from '../engine/game_corner.mjs';
 import { meetGift } from '../engine/gifts.mjs';
@@ -185,20 +185,22 @@ export function createPeopleFeature(ctx) {
     },
 
     shards(rs, p) {
-      const w = window_(rs, p, meetGiver(rs, p, LOOK).ok ? p.lineKo : p.askKo);
+      const w = window_(rs, p, meetGiver(rs, p, LOOK).ok ? p.lineKo : shardGuards(db, rs, p) ? p.waitKo : p.askKo);
       const paint = (got = null) => {
         const have = Number(rs.bag?.['star-piece']) || 0;
+        const left = shardGuards(db, rs, p);
         const swap = (n) => tapOnce(() => {
-          const out = tradeShards(rs, n);
+          const out = tradeShards(rs, n, { db, p });
           if (!out.ok) return;
           w.say(p.askKo);
           paint(out.items);
           ctx.persist();
         });
         w.show(got ? itemRow(got) : null, meetGiver(rs, p, LOOK).ok ? takeIt(w, (r) => meetGiver(r, p), ({ items }) => paint(items)) : null,
-          note(`별의조각 1개 ▶ 빨강·파랑·노랑·초록조각 1개씩 (가진 별의조각 ${have}개)`), el('div', { className: 'pk-ppl-act' }, [
-          ptButton('1개 바꾼다', { tone: 'main', disabled: !have, dataset: { pkPeople: 'shard' }, onClick: swap(1) }),
-          have > 1 ? ptButton(`${have}개 모두 바꾼다`, { dataset: { pkPeople: 'shard-all' }, onClick: swap(have) }) : null,
+          note(`별의조각 1개 ▶ 빨강·파랑·노랑·초록조각 1개씩 (가진 별의조각 ${have}개)`),
+          left ? note(`이곳의 트레이너를 모두 이기면 바꿀 수 있어요 · 남은 트레이너 ${left}명`) : null, el('div', { className: 'pk-ppl-act' }, [
+          ptButton('1개 바꾼다', { tone: 'main', disabled: !have || left > 0, dataset: { pkPeople: 'shard' }, onClick: swap(1) }),
+          have > 1 && !left ? ptButton(`${have}개 모두 바꾼다`, { dataset: { pkPeople: 'shard-all' }, onClick: swap(have) }) : null,
         ]));
       };
       paint();

@@ -1,5 +1,6 @@
 // 공중날기 (HM02 Fly) on the stage: cut-in → the bird lifts the player away → black → landing.
 
+import { loadImage } from './assets.mjs';
 import { assetUrl, el } from './menu_kit.mjs';
 import { configOf, playerArt } from '../engine/region.mjs';
 import { pickFieldMon, playShow } from './stage_show.mjs';
@@ -87,8 +88,7 @@ export function playFly(stageEl, { mon, species, nameKo = '', destNameKo = '', h
     if (await wait(FLY_MS.land)) finish(true);
   }
 
-  const art = new Image();
-  art.src = birdArt;
+  const art = loadImage(birdArt);
   return playShow(stageEl, {
     mon, species, text: `${nameKo}의 공중날기!`, label: destNameKo ? `공중날기로 ${destNameKo} 가는 중` : '공중날기', parts: [air], art: [head, art], short, onDark, full,
   });

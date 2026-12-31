@@ -26,6 +26,7 @@ const WEIGHTS = {
   battleui: 32,
   exchange: 31,
   fishing: 30,
+  'assets-cdn': 8,
   ptfly: 30,
   'johto-fit': 29,
   'store-search': 29,

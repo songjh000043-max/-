@@ -359,7 +359,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] {
   min-width: 50px;
   padding: 0 4px;
   border: 6px solid transparent;
-  border-image: url("assets/ui/hub/standard_field.png") 8 fill / 8px / 2px stretch; /* the window it opens */
+  border-image: var(--pk-art-field) 8 fill / 8px / 2px stretch; /* the window it opens */
   border-radius: 0;
   background: none;
   image-rendering: pixelated;
@@ -373,7 +373,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] {
   cursor: pointer;
   touch-action: manipulation;
 }
-.game-host[data-game="pokemon"] .pk-menu-btn[aria-expanded="true"] { border-image: url("assets/ui/start_menu/cursor.png") 4 / 4px stretch; background: #fff; }
+.game-host[data-game="pokemon"] .pk-menu-btn[aria-expanded="true"] { border-image: var(--pk-art-cursor) 4 / 4px stretch; background: #fff; }
 
 /* Route progress bar */
 
@@ -2448,7 +2448,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
 }
 .game-host[data-game="pokemon"] .pk-ball-tray[data-pk-tray="player"] { top: auto; bottom: calc(100% + 2px); left: auto; right: -2px; padding: 2px 4px 2px 13px; clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%); }
 .game-host[data-game="pokemon"] .pk-ball-tray[hidden] { display: none; }
-.game-host[data-game="pokemon"] .pk-ball-slot { position: relative; flex: none; width: 16px; height: 16px; background: url("assets/ui/ball_throws/poke_ball.png") 0 0 no-repeat; image-rendering: pixelated; }
+.game-host[data-game="pokemon"] .pk-ball-slot { position: relative; flex: none; width: 16px; height: 16px; background: var(--pk-art-ball) 0 0 no-repeat; image-rendering: pixelated; }
 .game-host[data-game="pokemon"] .pk-ball-slot.is-status { filter: hue-rotate(42deg) brightness(1.25); }
 .game-host[data-game="pokemon"] .pk-ball-slot.is-fnt { filter: grayscale(1) brightness(0.5); }
 .game-host[data-game="pokemon"] .pk-ball-slot.is-empty { background: none; }
@@ -2541,7 +2541,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   z-index: -1;
   border: 0 solid transparent;
   border-width: calc(var(--px) * 8px) calc(var(--px) * 24px) calc(var(--px) * 8px) calc(var(--px) * 16px);
-  border-image: url("assets/ui/hub/message_box_00.png") 8 24 8 16 fill / calc(var(--px) * 8px) calc(var(--px) * 24px) calc(var(--px) * 8px) calc(var(--px) * 16px) stretch;
+  border-image: var(--pk-art-message) 8 24 8 16 fill / calc(var(--px) * 8px) calc(var(--px) * 24px) calc(var(--px) * 8px) calc(var(--px) * 16px) stretch;
   background: #fff padding-box;
   image-rendering: pixelated;
   pointer-events: none;

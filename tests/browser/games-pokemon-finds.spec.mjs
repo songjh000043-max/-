@@ -5,7 +5,8 @@ import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
-import { advanceStage, travelThroughGate } from '../../public/v2/games/pokemon/engine/story.mjs';
+import { advanceStage, settleBattleWin, travelThroughGate } from '../../public/v2/games/pokemon/engine/story.mjs';
+import { trainersLeft } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import * as F from '../../public/v2/games/pokemon/engine/finds.mjs';
 
 /** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
@@ -92,6 +93,43 @@ test('길: 트레이너를 이길 때마다 줍고, 비전기술이 생기면 �
   expect(F.rollHiddenFind(db, w, one, 'ch01_route_202', () => 0.35)).toBeNull();
   delete one.bag[F.DOWSER];
   expect(F.rollHiddenFind(db, w, one, 'ch01_route_202', () => 0)).toBeNull();
+});
+
+test('지진과 화염방사: 그곳의 트레이너를 모두 이겨야 얻고, 마지막 한 명을 이기는 순간 받는다', () => {
+  for (const [id, slug] of [['ch05_wayward_cave', 'tm-earthquake'], ['rt_fuego_ironworks', 'tm-flamethrower']]) {
+    const place = db.story.stages.find((x) => x.id === id);
+    const extras = place.extraTrainers;
+    const tm = (rs) => F.countFinds(w, rs, id, db).items.find((x) => x.slug === slug);
+    const near = (rs) => F.inReach(w, rs, id, Infinity, db).lying.some((x) => x.item === slug);
+    // Past the place in an older save, some of its people left behind: still not there.
+    const over = save({ stageId: id, completedStages: [id], stageProgress: { dialogueIdx: 100, afterDialogueIdx: 100, trainerIdx: 100, wildSteps: 9 } });
+    expect(trainersLeft(db, over, id), id).toBe(extras.length);
+    expect([tm(over).lockKo, near(over)], id).toEqual(['트레이너를 모두 이기면 얻을 수 있어요', false]);
+    while (F.lookAround(db, w, over, id)); // everything else there
+    while (F.pickUpPassed(db, w, over, id, 99).length);
+    expect(over.bag[slug], id).toBeUndefined();
+    const won = extras.map((t) => settleBattleWin(db, over, { meet: { id: t.id, first: true, tier: 0 }, enemyTrainer: t }, { world: w }).roadItems.map((x) => x.slug));
+    expect(won, id).toEqual([...extras.slice(1).map(() => []), [slug]]);
+    expect([over.bag[slug], tm(over).collected], id).toEqual([1, true]);
+
+    // On the way through for the first time: the story's own come first, then the others.
+    const rs = save({ stageId: id, stageProgress: { dialogueIdx: 100, trainerIdx: 0, wildSteps: 9, wildNeed: 0 } });
+    const own = place.trainers || [];
+    own.forEach((t, i) => {
+      rs.stageProgress.lastBattle = { stageId: id, kind: 'trainer', trainerIdx: i, outcome: 'win' };
+      rs.stageProgress.wildNeed = 0;
+      delete rs.stageProgress.afterScene;
+      advanceStage(db, rs, 'trainer', { world: w, rng: () => 0.99 });
+      expect(rs.bag[slug], `${id} ${t.id}`).toBeUndefined();
+    });
+    expect(trainersLeft(db, rs, id), id).toBe(extras.length);
+    extras.forEach((t, i) => {
+      delete rs.stageProgress.afterScene;
+      rs.stageProgress.wildNeed = 0;
+      settleBattleWin(db, rs, { meet: { id: t.id, first: true, tier: 0 }, enemyTrainer: t }, { world: w });
+      expect(rs.bag[slug], `${id} ${t.id}`).toBe(i === extras.length - 1 ? 1 : undefined);
+    });
+  }
 });
 
 test('마을: 둘러보면 하나씩 나오고, 다녀온 아지트에 남은 도구도 여기서 찾는다', () => {

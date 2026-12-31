@@ -81,7 +81,7 @@ export function createFindsFeature(ctx) {
 
   /** What the player can do here now. */
   function look(rs, here) {
-    const reach = inReach(ctx.world(), rs, here.id, beaten(rs, here));
+    const reach = inReach(ctx.world(), rs, here.id, beaten(rs, here), db);
     return { lying: reach.lying.length, hidden: reach.hidden.length, open: reach.lying.length + (hasDowser(rs) ? reach.hidden.length : 0) };
   }
 

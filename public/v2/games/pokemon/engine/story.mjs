@@ -6,7 +6,7 @@
 
 import { createBattle, trainerLabel } from './battle.mjs';
 import { hasCharm, OVAL_CHARM } from './charms.mjs';
-import { collectTrainerFinds, dropDowsingElsewhere, pickUpPassed, rollHiddenFind } from './finds.mjs';
+import { collectGuarded, collectTrainerFinds, dropDowsingElsewhere, pickUpPassed, rollHiddenFind } from './finds.mjs';
 import { claimStageGifts, leaveDistortion, useGracidea } from './gifts.mjs';
 import { withJosa } from './josa.mjs';
 import { catchMon } from './looks.mjs';
@@ -1597,10 +1597,13 @@ export function settleBattleWin(db, regionState, battle, opts = {}) {
     // One the stage itself was waiting for: the story goes on from here.
     if (meet.first && !rs.currentFlyId && before.phase === 'trainer' && must.rest.some((x) => x.extra && x.trainer.id === meet.id)) {
       const extras = beatExtra(db, rs, stage, battle.enemyTrainer, meet.tier);
-      return settleStep(db, rs, stage, { action: 'trainer', before, world: resolveWorld(db, opts.world), extras });
+      const world = resolveWorld(db, opts.world);
+      extras.roadItems = collectGuarded(db, world, rs, stage.id);
+      return settleStep(db, rs, stage, { action: 'trainer', before, world, extras });
     }
     if (meet.first && rs.repelRemaining > 0 && isRoadStage(getStage(db, rs.stageId))) res.repelExpired = tickRepelAfterTrainer(db, rs);
     recordTrainerWin(rs, battle.enemyTrainer, meet.tier);
+    if (!rs.currentFlyId) res.roadItems = collectGuarded(db, resolveWorld(db, opts.world), rs, rs.stageId);
   }
   return { ...res, summary: getStageProgressSummary(db, rs) };
 }
