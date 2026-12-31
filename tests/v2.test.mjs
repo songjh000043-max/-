@@ -1535,6 +1535,9 @@ test('게임 진행 공유: one save per account and game, only over the version
  const pieces=()=>[...docs.keys()].filter(k=>k.startsWith('users/u/games/pokemon/chunks/'));assert.ok(pieces().length>1);
  for(const k of pieces())assert.ok(Buffer.byteLength(docs.get(k).payload)<=CHUNK_BYTES);
  await phone.save('짧음',3);assert.equal(pieces().length,1);assert.equal((await pc.load()).data,'짧음');
+ // opening the game: head and first piece are asked for at once, the other pieces of a long save after that
+ {const turns=[];let open=0;const seen={...api,runTransaction:(fs,job)=>api.runTransaction(fs,tx=>job({...tx,get:async k=>{if(!open++)turns.push(0);turns[turns.length-1]++;await new Promise(r=>setTimeout(r,5));try{return await tx.get(k)}finally{open--}}}))},slow=makeGameCloud(seen,null,'u','pokemon');
+  assert.equal((await slow.load()).data,'짧음');assert.deepEqual(turns,[2]);await pc.save(long,4);turns.length=0;assert.equal((await slow.load()).data,long);assert.equal(turns.length,2);await pc.save('짧음',5)}
  // another game and another account are apart; nothing of the study data is touched
  assert.equal(await makeGameCloud(api,null,'u','other').load(),null);assert.equal(await makeGameCloud(api,null,'v','pokemon').load(),null);assert.ok([...docs.keys()].every(k=>k.startsWith('users/u/games/pokemon')));
  // damaged or half data is an error, never progress; too big is refused before anything is written
