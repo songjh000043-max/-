@@ -64,6 +64,7 @@ const WEIGHTS = {
   'gym-puzzles': 10,
   'johto-gym-puzzles': 10,
   'johto-pokeathlon': 10,
+  'kanto-gym-puzzles': 10,
   'kanto-puzzles': 10,
   companions: 9,
   'johto-ui': 9,

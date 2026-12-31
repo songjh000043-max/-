@@ -1,4 +1,4 @@
-/** Kanto: the six puzzles in the way of the story — solved by hand for nothing, skipped for 3 P, kept over a reload, and readable without eyes. */
+/** Kanto: the puzzles in the way of the story (two Gyms play theirs on their own floor: games-pokemon-kanto-gym-puzzles.spec.mjs) — solved by hand for nothing, skipped for 3 P, kept over a reload, and readable without eyes. */
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import {
@@ -30,6 +30,7 @@ function play(id, moves, start = save()) {
   });
   return { rs, last };
 }
+const ON_FLOOR = ['vermilion_trash', 'saffron_warp'];
 const LETTER = { U: 'up', D: 'down', L: 'left', R: 'right' };
 const SPIN = 'DDDDLLLULLULLUU'; // the way down the first floor, without a single arrow
 /** Steps and pushes of the player that bring all seven boulders home, as they were found by a search. */
@@ -64,6 +65,7 @@ test('자료: 여섯 퍼즐의 스테이지·마을·열쇠가 실제로 있고,
     expect(p.stages.filter((s) => !stages.has(s)), id).toEqual([]);
     expect(p.town === null || db.world.towns.some((t) => t.id === p.town), id).toBe(true);
     expect(db.facilities.gates[p.gate], id).toBeTruthy();
+    expect(p.stages.length === 0, id).toBe(ON_FLOOR.includes(id)); // those two are played on the floor of the Gym itself
     for (const text of Object.values(p.lines).flat()) expect(text.length, text).toBeLessThanOrEqual(56);
   }
   expect(puzzles.hideout_spin.floors.map((f) => [f.id, f.rows[0].length, f.rows.length])).toEqual([['B2F', 32, 22], ['B3F', 22, 27]]);
@@ -246,16 +248,16 @@ test.describe('퍼즐 창', () => {
   }, [stageId, db.story.stages.map((s) => s.id).filter((id) => id !== stageId), db.rules.badges.map((b) => b.id), more]);
   const state = async (page) => (await readState(page)).regions.kanto.kantoPuzzle;
   const show = async (page) => { await page.locator('.pk-puzzle-open').click(); await expect(page.locator('.pk-dp')).toBeVisible(); };
-  const STAGE = { vermilion_trash: 'kt05_vermilion_gym', hideout_spin: 'kt07_rocket_hideout', silph_warp: 'kt09_silph_co', saffron_warp: 'kt09_saffron_gym', dotted_hole: 'kpg_dotted_hole', tanoby_key: 'kpg_tanoby_key' };
+  const STAGE = { hideout_spin: 'kt07_rocket_hideout', silph_warp: 'kt09_silph_co', dotted_hole: 'kpg_dotted_hole', tanoby_key: 'kpg_tanoby_key' };
 
-  test('여섯 창 모두 무대 단추로 열리고, 320·420px에서 넘치지 않으며, Escape와 ×로 닫힌다', async ({ page }) => {
+  test('던전 네 곳의 창은 모두 무대 단추로 열리고, 320·420px에서 넘치지 않으며, Escape와 ×로 닫힌다', async ({ page }) => {
     test.setTimeout(120000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await open(page);
     for (const width of [420, 320]) {
       await page.setViewportSize({ width, height: 800 });
-      for (const id of PUZZLES) {
+      for (const id of Object.keys(STAGE)) {
         await at(page, STAGE[id]);
         await show(page);
         await expect(page.locator(`[data-pk-puzzle="${id}"]`)).toBeVisible();
@@ -269,7 +271,7 @@ test.describe('퍼즐 창', () => {
     expect(errors).toEqual([]);
   });
 
-  test('워프: 실프 패널은 좌표 없이 번호로, 체육관은 지금 방을 말하고 패널을 누르는 자리가 이웃과 겹치지 않는다', async ({ page }) => {
+  test('워프: 실프 패널은 좌표 없이 번호로 나온다', async ({ page }) => {
     await open(page);
     await page.setViewportSize({ width: 320, height: 800 });
     await at(page, STAGE.silph_warp);
@@ -279,52 +281,24 @@ test.describe('퍼즐 창', () => {
     const names = await page.locator('[data-pk-warp] strong').allTextContents();
     expect(names.length).toBeGreaterThan(0);
     for (const name of names) expect(name).toMatch(/^워프 패널 \d+$/);
-    await page.keyboard.press('Escape');
-    await at(page, STAGE.saffron_warp);
-    await show(page);
-    await expect(page.locator('.pk-dp-info').first()).toHaveText('지금 8번 방');
-    const read = () => page.locator('.pk-dp-rooms').evaluate((root) => {
-      const hit = [...root.querySelectorAll('.is-here > button')].map((b) => {
-        b.scrollIntoView({ block: 'center' }); // the last rooms lie below the edge of a small screen
-        const r = b.getBoundingClientRect();
-        const on = (x, y) => document.elementFromPoint(x, y) === b;
-        return { square: Math.abs(r.width - r.height) < 1, wide: [[r.left - 1, r.top + 9], [r.right + 1, r.top + 9], [r.left + 9, r.top - 1], [r.left + 9, r.bottom + 1]].every(([x, y]) => on(x, y)) };
-      });
-      const plates = [...root.querySelectorAll('.pk-dp-room > b')].map((b) => [b.textContent, getComputedStyle(b).backgroundColor === getComputedStyle(b.parentElement).backgroundColor]);
-      return { hit, plates };
-    });
-    const rooms = ['1', '2', '3', '4', '관장', '6', '7', '8', '9'];
-    const first = await read();
-    expect(first.hit).toEqual([{ square: true, wide: true }]); // the way in has one panel
-    expect(first.plates).toEqual(rooms.filter((text) => text !== '8').map((text) => [text, true]));
-    // The next room has several, side by side: each takes a press beyond its border, and none takes its neighbour's.
-    await page.locator('.is-here > button').first().click();
-    await expect(page.locator('.pk-dp-info').first()).toHaveText(/^지금 \d번 방\s· 지나온 길 8 → \d$/);
-    const now = (await page.locator('.pk-dp-info').first().textContent()).match(/\d/)[0];
-    const next = await read();
-    expect(next.hit.length).toBeGreaterThan(1);
-    expect(next.hit.every((b) => b.square && b.wide), JSON.stringify(next.hit)).toBe(true);
-    expect(next.plates).toEqual(rooms.filter((text) => text !== now).map((text) => [text, true]));
-    if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/kanto-warp-rooms-320.png` });
   });
 
-  test('쓰레기통을 눌러 풀면 0 P, 새로고침해도 풀린 채이고, 다시 풀어 보기는 연습이다', async ({ page }) => {
+  test('직접 풀면 0 P, 새로고침해도 풀린 채이고, 다시 풀어 보기는 연습이다', async ({ page }) => {
     await open(page);
-    await at(page, STAGE.vermilion_trash);
+    // One push before the last boulder is home.
+    const { rs } = play('tanoby_key', [...ROCKS].slice(0, -1).map((c) => ({ dir: LETTER[c] })));
+    await at(page, STAGE.tanoby_key, { kantoPuzzle: rs.kantoPuzzle });
     await show(page);
-    const { first, second } = (await state(page)).boards.vermilion_trash;
-    await expect(page.locator('[data-pk-can="7"]')).toHaveAttribute('aria-label', /^2행 3열 쓰레기통/);
-    await page.locator(`[data-pk-can="${first}"]`).click();
-    await expect(page.locator(`[data-pk-can="${second}"]`)).toHaveAttribute('aria-label', /첫 번째 스위치 옆/);
-    await page.locator(`[data-pk-can="${second}"]`).click();
-    await expect(page.locator('[data-pk-puzzle-say]')).toContainText('완전히 열렸다');
-    expect(await state(page)).toEqual({ boards: {}, solved: ['vermilion_trash'], skipped: [] });
+    await page.locator(`[data-pk-dir="${LETTER[ROCKS.at(-1)]}"]`).click();
+    await expect(page.locator('button[data-pk-puzzle="again"]')).toBeVisible();
+    expect(await state(page)).toEqual({ boards: {}, solved: ['tanoby_key'], skipped: [] });
+    await expect(page.locator('.game-host')).toContainText('10 P');
     await page.locator('button[data-pk-puzzle="again"]').click();
-    await page.locator('[data-pk-can="0"]').click();
+    await page.locator('[data-pk-dir="up"]').click();
     expect((await state(page)).boards).toEqual({});
     await page.evaluate(() => window.__pkDebug.saveNow());
     await open(page);
-    expect((await state(page)).solved).toEqual(['vermilion_trash']);
+    expect((await state(page)).solved).toEqual(['tanoby_key']);
     await expect(page.locator('.pk-puzzle-open')).toHaveCount(0);
   });
 

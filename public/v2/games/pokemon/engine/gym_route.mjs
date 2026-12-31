@@ -4,7 +4,8 @@
  * changes a board: every way is a list of the same presses `moveGym` takes, and a slide is one press, never a chain of them.
  */
 import { cartAt, raftAt, raftWay } from './gym_machines.mjs';
-import { clockStage, DIRS, hitBag, isDeaf, isKnown, landOn, liftOn, moveGym, personAt, roomOf, shutFloor, thingAt, tileAt } from './gym_puzzle.mjs';
+import { ARROWS, isGateOpen } from './gym_locks.mjs';
+import { clockStage, DIRS, hitBag, isDeaf, isKnown, isSeen, landOn, liftOn, moveGym, personAt, roomOf, shutFloor, thingAt, tileAt } from './gym_puzzle.mjs';
 
 const ALL = Object.keys(DIRS);
 const spotKey = (x, z) => `${x},${z}`;
@@ -23,6 +24,10 @@ function triggerOn(def, board, room, x, z) {
   const raft = def.rafts && raftAt(board, x, z);
   if (raft && raft.part !== 'deck') return raft.part === 'turn' ? { kind: 'turn', i: raft.i } : { kind: 'drive', i: raft.i, to: raftWay(board, raft.i, raft.part) };
   if (def.pads?.some(here)) return { kind: 'pad' };
+  const warp = def.warps?.find(here);
+  if (warp) return { kind: 'warp', to: [warp[2], warp[3]], known: isSeen(board, x, z) };
+  const arrow = ARROWS[tileAt(room, x, z)];
+  if (arrow) return { kind: 'spin', arrow };
   const button = room.gears && room.buttons?.find(here);
   if (button) return { kind: 'gears', turn: button[2], tone: button[3] };
   const lift = def.lifts && liftOn(def, board, room.id, x, z);
@@ -46,7 +51,8 @@ function wayOf(step) {
 /**
  * All the floor in reach by plain steps: `{ rest, ends }`, both by `x,z`. `rest` = tiles to stand on, `ends` = tiles that set something off
  * (never walked over on the way to somewhere else). Ice is left out: nobody stops on it where they like. In the dark only what is known counts:
- * the way that was not found yet is no way. Whoever walks about does not close a way for good: what lies behind them counts too, found last.
+ * the way that was not found yet is no way. A wall nobody sees is the other way round: until somebody walked into it, it looks like floor. Whoever walks about does not close a way for good: what lies behind them counts too, found last.
+ * `def.stride` = the most steps one tap leads: the way through a maze of arrows is for the player to find.
  */
 export function floodGym(def, board, { beaten = new Set() } = {}) {
   const room = roomOf(def, board.room);
@@ -58,13 +64,14 @@ export function floodGym(def, board, { beaten = new Set() } = {}) {
   const row = [start];
   const behind = []; // the tiles somebody who walks about stands on just now
   for (const at of row) {
-    for (const dir of ALL) {
+    for (const dir of def.stride && at.far >= def.stride ? [] : ALL) {
       let [x, z] = [at.x + DIRS[dir][0], at.z + DIRS[dir][1]];
       const over = jump && jump[0] === x && jump[1] === z && jump[2].includes(dir);
       if (over) [x, z] = [x + DIRS[dir][0], z + DIRS[dir][1]];
       const thing = thingAt(def, board, x, z);
       const walker = Boolean(thing?.person && board.folk?.[thing.person.id]);
-      if (!over && ((thing && !walker) || shutFloor(def, board, room, x, z, at.h, dir, beaten) || tileAt(room, x, z) === 'i' || !isKnown(def, board, x, z))) continue;
+      const fooled = tileAt(room, x, z) === 'x' && !isSeen(board, x, z);
+      if (!over && ((thing && !walker) || (!fooled && shutFloor(def, board, room, x, z, at.h, dir, beaten)) || tileAt(room, x, z) === 'i' || !isKnown(def, board, x, z))) continue;
       const step = { x, z, h: landOn(def, board, room, x, z, at.h)?.h ?? at.h, back: at, dir, far: at.far + 1 };
       const key = spotKey(x, z);
       if (triggerOn(def, board, room, x, z)) { if (!ends.has(key)) ends.set(key, step); continue; }
@@ -109,7 +116,7 @@ export function besideTile({ rest }, x, z, h = null) {
 /**
  * What can be done by walking there from here: `{ key, kind, x, z, way, … }`. `kind`: `leader`, `deaf` (a leader who hears nobody yet),
  * `trainer` (not beaten yet; two who battle together are two targets of one `id`), `bag`, `lever`, `winch`, `water`, `gears`, `lift`, `cart`, `drive`, `turn`,
- * `pad`, `door`, `exit`, `back` (to the room before). Where the last thing is to turn to it and press on, `dir` says which way. A bag has `pushes` =
+ * `pad`, `door`, `exit`, `back` (to the room before), `can`, `tree`, `quiz`, `photo`, `warp`, `spin` (with the `tiles` the arrows lead over). Where the last thing is to turn to it and press on, `dir` says which way. A bag has `pushes` =
  * `[{ dir, way }]`, one for each side it can be pushed from so that it moves.
  */
 export function reachableTargets(def, board, { beaten = new Set() } = {}, flood = floodGym(def, board, { beaten })) {
@@ -133,6 +140,17 @@ export function reachableTargets(def, board, { beaten = new Set() } = {}, flood 
     const step = flood.rest.get(spotKey(x - DIRS[dir][0], z - DIRS[dir][1]));
     if (step) out.push({ key: 'winch', kind: 'winch', x, z, way: wayOf(step), dir });
   }
+  const offer = (kind, i, x, z) => { const to = besideTile(flood, x, z); if (to) out.push({ key: `${kind}:${i}`, kind, i, x, z, ...to }); };
+  if (def.cans && board.locks < 2) def.cans.forEach(([x, z], i) => offer('can', i, x, z));
+  (def.cut || []).forEach(([x, z], i) => { if (!((board.cut >> i) & 1)) offer('tree', i, x, z); });
+  const below = (x, z) => flood.rest.get(spotKey(x, z + 1));
+  (def.quiz || []).forEach((q, i) => {
+    if (isGateOpen(def, board, i, beaten)) return;
+    const [x, step] = q.x.map((a) => [a, below(a, q.z)]).filter(([, s]) => s).sort((a, b) => a[1].far - b[1].far)[0] || [];
+    if (step) out.push({ key: `quiz:${i}`, kind: 'quiz', i, x, z: q.z, way: wayOf(step), dir: 'u' });
+  });
+  const photo = def.photo && below(def.photo.x, def.photo.z);
+  if (photo) out.push({ key: 'photo', kind: 'photo', x: def.photo.x, z: def.photo.z, way: wayOf(photo), dir: 'u' });
   (board.bags || []).forEach(([x, z], i) => {
     const pushes = ALL.flatMap((dir) => {
       const s = flood.rest.get(spotKey(x - DIRS[dir][0], z - DIRS[dir][1]));
@@ -143,11 +161,27 @@ export function reachableTargets(def, board, { beaten = new Set() } = {}, flood 
   });
   for (const step of flood.ends.values()) {
     out.push({ key: `spot:${step.x},${step.z}`, x: step.x, z: step.z, way: wayOf(step), ...triggerOn(def, board, room, step.x, step.z) });
+    if (out.at(-1).kind === 'spin') out.at(-1).tiles = spinFrom(def, board, step.x, step.z);
   }
   const { back } = room;
   const mat = back && flood.rest.get(spotKey(back.x, back.z));
   if (mat) out.push({ key: 'back', kind: 'back', x: back.x, z: back.z, way: wayOf(mat), dir: 'd' });
   return out;
+}
+
+/** The tiles the arrow on this one leads over, itself first and the end last. */
+export function spinFrom(def, board, x, z) {
+  const room = roomOf(def, board.room);
+  const none = new Set(def.trainers.map((t) => t.id)); // whoever stops the player on the way is a surprise
+  const tiles = [[x, z]];
+  for (let way = ARROWS[tileAt(room, x, z)]; way && tiles.length < 200;) {
+    [x, z] = [x + DIRS[way][0], z + DIRS[way][1]];
+    if (thingAt(def, board, x, z) || shutFloor(def, board, room, x, z, 0, way, none)) break;
+    tiles.push([x, z]);
+    if (tileAt(room, x, z) === 'o') break;
+    way = ARROWS[tileAt(room, x, z)] || way;
+  }
+  return tiles;
 }
 
 /** The one careful step towards a tile somebody points at in the dark: its longer side first. Nothing is told about the way there. */
