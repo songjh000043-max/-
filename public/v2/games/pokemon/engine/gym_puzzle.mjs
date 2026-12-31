@@ -136,7 +136,7 @@ const gearShut = (room, rot, px, pz) => room.shut[rot].some((i) => {
 });
 
 /** The end of a lift on this tile: `{ i, here }`. */
-function liftOn(def, board, roomId, x, z) {
+export function liftOn(def, board, roomId, x, z) {
   for (const [i, lift] of (def.lifts || []).entries()) {
     for (const [side, end] of [[false, lift.a], [true, lift.b]]) {
       if (end[0] === roomId && end[1] === x && end[2] === z) return { i, here: bit(board.lifts, i) === side };
@@ -146,7 +146,7 @@ function liftOn(def, board, roomId, x, z) {
 }
 
 /** Closed by the floor itself for somebody at height `h` who comes in direction `dir`. */
-function shutFloor(def, board, room, x, z, h, dir, beaten) {
+export function shutFloor(def, board, room, x, z, h, dir, beaten) {
   const tile = tileAt(room, x, z);
   const land = landOn(def, board, room, x, z, h);
   if (!land || Math.abs(land.h - h) >= CLIFF) return true;
@@ -386,7 +386,7 @@ function arrive(def, board, { frames }, rng) {
 }
 
 /** A punching bag, hit in direction `dir`: it runs along its rail to the end, a pause or a stack of tires, which it knocks down. */
-function hitBag(def, board, i, dir) {
+export function hitBag(def, board, i, dir) {
   const room = roomOf(def, board.room);
   const [dx, dz] = DIRS[dir];
   const rail = (x, z) => at(room.rail, x, z) ?? '.';

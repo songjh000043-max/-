@@ -1,24 +1,16 @@
-// Styles of the floor of a Gym on the stage and of its pad (see gym_puzzle.mjs).
+// Styles of the floor of a Gym on the stage and of the two rows of buttons below it (see gym_puzzle.mjs).
 
-/** `--key` is the side of a direction button: 44px on the smallest phone, more where the column is wide. */
 export const GYM_PUZZLE_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-gym-view { position: absolute; inset: 0; overflow: hidden; background: #101216; }
-.game-host[data-game="pokemon"] .pk-gym-canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; cursor: pointer; touch-action: manipulation; }
-.game-host[data-game="pokemon"] .pk-gym-ctrl { --key: 44px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; min-width: 0; }
-.game-host[data-game="pokemon"] .pk-gym-pad { display: grid; grid-template-columns: repeat(3, calc(var(--key) + 6px)); grid-template-rows: repeat(2, var(--key)); gap: 4px; }
-.game-host[data-game="pokemon"] .pk-gym-ctrl button.pk-pt-btn { min-width: 0; min-height: 40px; height: 100%; padding: 2px 4px; font-size: 13px; line-height: 1.2; word-break: keep-all; touch-action: manipulation; }
-.game-host[data-game="pokemon"] .pk-gym-pad > button.pk-gym-dir { min-height: 44px; padding: 0; font-size: 18px; touch-action: none; -webkit-touch-callout: none; }
-.game-host[data-game="pokemon"] .pk-gym-pad > .is-u { grid-area: 1 / 2; }
-.game-host[data-game="pokemon"] .pk-gym-pad > .is-l { grid-area: 2 / 1; }
-.game-host[data-game="pokemon"] .pk-gym-pad > .is-d { grid-area: 2 / 2; }
-.game-host[data-game="pokemon"] .pk-gym-pad > .is-r { grid-area: 2 / 3; }
-.game-host[data-game="pokemon"] .pk-gym-pad > .pk-gym-all { grid-area: 1 / 1; }
-.game-host[data-game="pokemon"] .pk-gym-pad > .pk-gym-act { grid-area: 1 / 3; }
-.game-host[data-game="pokemon"] .pk-gym-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: var(--key); gap: 4px; min-width: 0; }
-.game-host[data-game="pokemon"] .pk-gym-side > .is-wide { grid-column: 1 / -1; }
-@container pk-ctrl (min-width: 460px) {
-  .game-host[data-game="pokemon"] .pk-gym-ctrl { --key: 52px; justify-content: center; grid-template-columns: auto minmax(0, 300px); gap: 20px; }
-  .game-host[data-game="pokemon"] .pk-gym-ctrl button.pk-pt-btn { font-size: 14px; }
-  .game-host[data-game="pokemon"] .pk-gym-pad { grid-template-columns: repeat(3, calc(var(--key) + 16px)); }
+.game-host[data-game="pokemon"] .pk-gym-canvas { display: block; width: 100%; height: 100%; cursor: pointer; touch-action: manipulation; }
+.game-host[data-game="pokemon"] .pk-gym-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+.game-host[data-game="pokemon"] .pk-gym-goals { min-height: 52px; }
+.game-host[data-game="pokemon"] .pk-gym-goals > .pk-ctrl-hint { align-self: center; text-align: center; }
+.game-host[data-game="pokemon"] .pk-controls-slot .pk-gym-row > .pk-btn { min-height: 44px; padding: 4px 6px; }
+.game-host[data-game="pokemon"] .pk-gym-goals > .pk-btn[data-pk-gym-kind="leader"] { --f: #ffcd62; --h: #fff0b0; --d: #d89038; color: #402008; }
+.game-host[data-game="pokemon"] .pk-gym-goals > .pk-btn[data-pk-gym-kind="trainer"] { --f: #f4c0b8; --h: #fff0ec; --d: #c88478; color: #481c18; }
+@container pk-ctrl (max-width: 459px) {
+  .game-host[data-game="pokemon"] .pk-gym-row { gap: 4px; }
+  .game-host[data-game="pokemon"] .pk-controls-slot .pk-gym-row > .pk-btn { padding: 3px 2px; font-size: 12.5px; line-height: 1.25; letter-spacing: -.3px; }
 }
 `;

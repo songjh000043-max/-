@@ -345,6 +345,9 @@ const letter = (room, x, z) => room.art[z]?.[x] ?? ' ';
 const num = (rows, x, z) => { const c = rows?.[z]?.[x]; return c == null || c === '-' ? null : parseInt(c, 36); };
 
 /** `people` = who is on the sheet of this region, and which of them the hero is. `onReady()` = the people can be drawn now. */
+/** How far from the middle of a bag the arrow lies that pushes it, in pixels of the page (at least a tile). */
+export const ARROW_FAR = 22;
+
 export function createGymPainter(def, { people, onReady }) {
   const { theme } = def;
   const floors = new Map();
@@ -910,10 +913,106 @@ export function createGymPainter(def, { people, onReady }) {
     g.globalAlpha = 1;
   }
 
+  /** The part of a room's picture that matters, `[x0, y0, x1, y1]`: the floor somebody can stand on, who is there, and a little of the wall behind. */
+  const frames = new Map();
+  function frameOf(room, floor) {
+    const known = frames.get(room.id);
+    if (known) return known;
+    const box4 = [floor.w, floor.canvas.height, 0, 0];
+    const take = (x, z) => {
+      const h = Math.max(0, floor.h(x, z));
+      const y = z * T - h * K + floor.top;
+      box4[0] = Math.min(box4[0], x * T); box4[1] = Math.min(box4[1], y - 15);
+      box4[2] = Math.max(box4[2], x * T + T); box4[3] = Math.max(box4[3], y + T + 3);
+    };
+    room.tiles.forEach((row, z) => [...row].forEach((c, x) => { if (c !== '#') take(x, z); }));
+    for (const p of [...def.trainers, def.leader, def.guide, ...def.statues]) if (p?.room === room.id) take(p.x, p.z);
+    box4[1] = Math.max(0, box4[1]); box4[3] = Math.min(floor.canvas.height, box4[3]);
+    frames.set(room.id, box4);
+    return box4;
+  }
+
+  /* ---------------- what can be pressed: drawn over the picture in the pixels of the screen, as fine on the whole floor as close by ---------------- */
+
+  const TONES = { leader: '#ffc04a', trainer: '#ff8c7c', lane: '#7ce8ff', hover: '#ffffff' };
+  /** `u` = device pixels for one of the page's. */
+  function marks(g, s, view, u, level) {
+    const { ox, oy, k, floor, room } = view;
+    const pulse = 0.78 + 0.22 * (s.tick % 2);
+    const high = (x, z) => heightOf(floor, room, { x, z }, level);
+    /** The square of a tile on the screen, `[left, top, side]`. */
+    const tile = (x, z, h = Math.max(0, floor.surface(x * T + 8, z * T + 8), high(x, z))) => [ox + x * T * k, oy + (z * T - h * K + floor.top) * k, T * k];
+    /** Four corners round a tile, or round somebody who stands on it. */
+    const corners = ([x, y, side], tone, alpha, tall = 0) => {
+      const grow = Math.max(0, 14 * u - side) / 2 + 0.5 * u;
+      const [l, t, r, b] = [x - grow, y - grow - tall * k, x + side + grow, y + side + grow];
+      const arm = (r - l) * 0.34;
+      g.globalAlpha = alpha * 0.2; g.fillStyle = tone; g.fillRect(l, t, r - l, b - t);
+      g.beginPath();
+      for (const [cx, cy, a, c] of [[l, t, 1, 1], [r, t, -1, 1], [l, b, 1, -1], [r, b, -1, -1]]) { g.moveTo(cx + a * arm, cy); g.lineTo(cx, cy); g.lineTo(cx, cy + c * arm); }
+      g.globalAlpha = alpha * 0.85; g.lineWidth = 4.2 * u; g.strokeStyle = '#182030'; g.stroke();
+      g.globalAlpha = alpha; g.lineWidth = 2.1 * u; g.strokeStyle = tone; g.stroke();
+      g.globalAlpha = 1;
+    };
+    const arrow = ([x, y, side], dir, size, tone, alpha) => {
+      const [dx, dz] = DIRS[dir];
+      const [cx, cy, a] = [x + side / 2, y + side / 2, Math.max(size, 3 * u)];
+      g.beginPath();
+      g.moveTo(cx - dx * a * 0.6 + dz * a, cy - dz * a * 0.6 + dx * a);
+      g.lineTo(cx + dx * a * 0.7, cy + dz * a * 0.7);
+      g.lineTo(cx - dx * a * 0.6 - dz * a, cy - dz * a * 0.6 - dx * a);
+      g.globalAlpha = alpha * 0.8; g.lineWidth = 4 * u; g.strokeStyle = '#0c4878'; g.stroke();
+      g.globalAlpha = alpha; g.lineWidth = 2 * u; g.strokeStyle = tone; g.stroke();
+      g.globalAlpha = 1;
+    };
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const lane of s.marks?.slides || []) {
+      lane.tiles.forEach(([x, z], i) => {
+        const at = tile(x, z);
+        g.globalAlpha = 0.34 + 0.1 * (s.tick % 2);
+        g.fillStyle = TONES.lane;
+        g.fillRect(at[0], at[1], at[2] + 0.5, at[2] + 0.5);
+        g.globalAlpha = 1;
+        if (i === 0) arrow(at, lane.dir, Math.max(at[2] * 0.36, 4 * u), '#ffffff', 1);
+        else if (i % 2 === 0 && i < lane.tiles.length - 1) arrow(at, lane.dir, at[2] * 0.24, '#ffffff', pulse * 0.75);
+      });
+      for (const [x, z] of lane.breaks) corners(tile(x, z), '#ffffff', pulse);
+      if (lane.tiles.length < 2) continue;
+      const [x, y, side] = tile(...lane.end);
+      g.beginPath(); g.ellipse(x + side / 2, y + side / 2, Math.max(side * 0.36, 3.4 * u), Math.max(side * 0.28, 2.6 * u), 0, 0, 7);
+      g.globalAlpha = 0.6; g.lineWidth = 3.6 * u; g.strokeStyle = '#0c4878'; g.stroke();
+      g.globalAlpha = 0.95; g.lineWidth = 1.8 * u; g.strokeStyle = '#ffffff'; g.stroke();
+      g.globalAlpha = 1;
+    }
+    const TALL = { leader: 8, trainer: 8, guide: 8, won: 8, statue: 8, bag: 12 };
+    for (const t of s.marks?.targets || []) corners(tile(t.x, t.z), TONES[t.kind] || '#ffee58', pulse, TALL[t.kind] || 0);
+    const { choice } = s.marks || {};
+    if (s.hover && (s.hover.x !== s.board.x || s.hover.z !== s.board.z)) corners(tile(s.hover.x, s.hover.z), TONES.hover, 1, TALL[s.hover.kind] || 0);
+    for (const { dir } of choice?.pushes || []) { // clear of the frame round the bag, however small a tile is
+      const [x, y, side] = tile(choice.x, choice.z);
+      const far = Math.max(side, ARROW_FAR * u);
+      const [cx, cy, a] = [x + side / 2 + DIRS[dir][0] * far, y + side / 2 + DIRS[dir][1] * far, Math.max(side * 0.42, 5.5 * u)];
+      g.beginPath(); g.arc(cx, cy, a * 1.5, 0, 7);
+      g.globalAlpha = 0.92; g.fillStyle = '#d83828'; g.fill();
+      g.lineWidth = 1.6 * u; g.strokeStyle = '#ffffff'; g.stroke();
+      arrow([cx - side / 2, cy - side / 2, side], dir, a * 0.72, '#ffffff', 0.8 + 0.2 * (s.tick % 2));
+    }
+    if (s.ripple) {
+      const [x, y, side] = tile(s.ripple.x, s.ripple.z);
+      const r = Math.max(side, 12 * u) * (0.35 + s.ripple.t * 0.75);
+      g.beginPath(); g.ellipse(x + side / 2, y + side / 2, r, r * 0.8, 0, 0, 7);
+      g.globalAlpha = 0.9 * (1 - s.ripple.t); g.lineWidth = 2.4 * u; g.strokeStyle = '#ffffff'; g.stroke();
+      g.globalAlpha = 1;
+    }
+  }
+
   let whole = null;
   return {
-    /** Paints the scene on `canvas` (its own size in device pixels, `zoom` = device pixels for one of the game's). `all` = the whole room at once. Remembers where things are for `pick`. */
-    draw(canvas, s, { all = false, zoom = 2 } = {}) {
+    /**
+     * Paints the scene on `canvas` (its own size in device pixels, `zoom` = device pixels for one of the game's, `unit` = for one of the page's). `all` = the
+     * whole floor at once, as large as it fits. Remembers where things are for `at`.
+     */
+    draw(canvas, s, { all = false, zoom = 2, unit = 1 } = {}) {
       const room = roomOf(def, s.board.room);
       const level = s.level ?? (def.water ? def.water.levels[s.board.level] : 0);
       const floor = floorOf(room, level);
@@ -925,38 +1024,55 @@ export function createGymPainter(def, { people, onReady }) {
       g.fillRect(0, 0, W, H);
       let [ox, oy, k] = [0, 0, zoom];
       if (all) {
-        if (!whole || whole.width !== fw || whole.height !== fh) whole = page(fw, fh);
+        const [x0, y0, x1, y1] = frameOf(room, floor);
+        k = Math.min(W / (x1 - x0), H / (y1 - y0), zoom * 1.5);
+        [ox, oy] = [W / 2 - ((x0 + x1) / 2) * k, H / 2 - ((y0 + y1) / 2) * k];
+        // Every pixel is drawn a whole number of times as large first and brought to size then: sharp at any size.
+        const n = Math.max(1, Math.ceil(k - 0.02));
+        const [a, b] = [Math.max(0, Math.floor(-ox / k)), Math.max(0, Math.floor(-oy / k))];
+        const [w, h] = [Math.min(fw, Math.ceil((W - ox) / k)) - a, Math.min(fh, Math.ceil((H - oy) / k)) - b];
+        if (!whole || whole.width !== w * n || whole.height !== h * n) whole = page(w * n, h * n);
         const q = whole.getContext('2d');
+        q.setTransform(1, 0, 0, 1, 0, 0);
         q.fillStyle = VOID[theme];
-        q.fillRect(0, 0, fw, fh);
+        q.fillRect(0, 0, w * n, h * n);
+        q.imageSmoothingEnabled = false;
+        q.setTransform(n, 0, 0, n, -a * n, -b * n);
         paint(q, s);
-        k = Math.min(W / (fw - 24), H / (fh - 6));
-        [ox, oy] = [(W - fw * k) / 2, (H - fh * k) / 2];
         g.imageSmoothingEnabled = true;
         g.imageSmoothingQuality = 'high';
-        g.drawImage(whole, ox, oy, fw * k, fh * k);
+        g.drawImage(whole, ox + a * k, oy + b * k, w * k, h * k);
       } else {
         const [vw, vh] = [W / k, H / k];
         const [cx, cy] = [s.x * T + 8, s.z * T + 6 - s.h * K + floor.top];
         const hold = (c, size, view) => (size <= view ? (view - size) / 2 : Math.round(Math.max(view - size, Math.min(0, view / 2 - c))));
-        [ox, oy] = [Math.round(hold(cx, fw - 16, vw)) , Math.round(hold(cy, fh, vh))];
+        [ox, oy] = [Math.round(hold(cx, fw - 16, vw)) * k, Math.round(hold(cy, fh, vh)) * k];
         g.imageSmoothingEnabled = false;
-        g.setTransform(k, 0, 0, k, ox * k, oy * k);
+        g.setTransform(k, 0, 0, k, ox, oy);
         paint(g, s);
         g.setTransform(1, 0, 0, 1, 0, 0);
-        [ox, oy] = [ox * k, oy * k];
       }
+      this.view = { ox, oy, k, floor, room, level };
+      if (!s.fade) marks(g, s, this.view, unit, level);
       if (s.fade) { g.globalAlpha = Math.min(1, s.fade); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
-      this.view = { ox, oy, k, floor, room };
     },
-    /** The tile under a point of the canvas (device pixels): the one in front where a floor hides another. */
-    pick(x, y) {
-      const { ox, oy, k, floor } = this.view || {};
+    /** What lies under a point of the canvas (device pixels): `{ px, py, k }` in the pixels of the floor, and the tile `x`, `z` in front there (none beside the floor). */
+    at(x, y) {
+      const { ox, oy, k, floor, room } = this.view || {};
       if (!floor) return null;
-      const [px, py] = [Math.floor((x - ox) / k), Math.floor((y - oy) / k)];
-      if (px < 0 || py < 0 || px >= floor.w || py >= floor.canvas.height) return null;
-      const pz = floor.depth[py * floor.w + px];
-      return pz < 0 ? null : { x: px >> 4, z: pz >> 4 };
+      const [px, py] = [(x - ox) / k, (y - oy) / k];
+      const [ix, iy] = [Math.floor(px), Math.floor(py)];
+      const pz = ix < 0 || iy < 0 || ix >= floor.w || iy >= floor.canvas.height ? -1 : floor.depth[iy * floor.w + ix];
+      const tx = ix >> 4;
+      // The bridges of the gears hang over a pit: whoever taps one means it, not the bottom below.
+      const over = theme === 'gears' ? room.tiles.findIndex((_, z) => letter(room, tx, z) === 'v' && Math.floor((py - floor.top + gearH(room, [tx, z]) * K) / T) === z) : -1;
+      if (over >= 0 && (pz < 0 || letter(room, tx, pz >> 4) === 'v' || pz >> 4 < over)) return { px, py, k, x: tx, z: over };
+      return { px, py, k, ...(pz < 0 ? {} : { x: tx, z: pz >> 4 }) };
+    },
+    /** The middle of a tile in the pixels of the floor, as `at` counts them. */
+    middle(x, z) {
+      const { floor, room, level } = this.view;
+      return [x * T + 8, z * T + 8 - Math.max(0, heightOf(floor, room, { x, z }, level)) * K + floor.top];
     },
     /** Where the corner of the floor is on the canvas, and how large one of the game's pixels: `[x, y, k]`. */
     corner() { const { ox, oy, k, floor } = this.view; return [ox, oy + floor.top * k, k]; },
