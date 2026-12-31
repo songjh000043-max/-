@@ -74,7 +74,7 @@ test('다른 상점도 똑같이 말한다: 백화점은 점원답게, 한방약
     window.showOne = (name) => {
       document.querySelector('.probe')?.remove();
       const box = Object.assign(document.createElement('div'), { className: 'probe' });
-      box.append(m[name](getDb(), getState().regions.sinnoh, {}));
+      box.append(m[name](getDb(), getState().regions.sinnoh, { ctx: { priceOf: () => 1 } }));
       document.querySelector('.game-host').append(box);
     };
   });
