@@ -1,5 +1,6 @@
 /** The floors inside the Gyms: every one of them can be walked to its leader, its machinery works as in the originals, and the walk, the battles on it, the save and the price of skipping go together. */
 import { test, expect } from '@playwright/test';
+import { existsSync, readFileSync } from 'node:fs';
 import {
   actGym, clockStage, DIRS, GYM_PUZZLE_KO, GYM_SKIP_COST, gymBeaten, gymBoard, gymPuzzleOpen, isGymPuzzleSolved, landOn, moveGym, newBoard, normalizeGymPuzzle,
   personAt, resetGymBoard, roomOf, solveGymPuzzle, spottedBy, thingAt,
@@ -163,6 +164,24 @@ for (const [id, def] of Object.entries(gyms)) {
 }
 
 /* ---------------- the machinery ---------------- */
+
+test('자료: 바닥 위의 모든 사람이 원작 그림 한 줄씩이고, 코드로 그린 사람은 없다', () => {
+  const game = new URL('../../public/v2/games/pokemon/', import.meta.url);
+  const { sheet, players, rows } = db.gym_puzzles.people;
+  const file = new URL(`assets/${sheet}`, game);
+  expect(existsSync(file)).toBe(true);
+  const png = readFileSync(file);
+  // Up, down, left, right × standing and both feet, 32 × 32 each.
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([12 * 32, Object.keys(rows).length * 32]);
+  expect(Object.values(rows).map(([row]) => row)).toEqual(Object.keys(rows).map((_, i) => i));
+  const arts = Object.values(gyms).flatMap((def) => [...def.trainers, def.leader, ...(def.guide ? [def.guide] : [])].map((p) => p.art));
+  for (const art of [...arts, ...Object.values(players)]) expect(rows[art], art).toBeTruthy();
+  expect(new Set([...arts, ...Object.values(players)]).size).toBe(Object.keys(rows).length);
+  expect(Object.values(gyms).map((def) => def.leader.art)).toEqual(['gardenia', 'fantina', 'maylene', 'crasher_wake', 'byron', 'candice', 'volkner']);
+  expect(players).toEqual({ m: 'player_m', f: 'player_f' });
+  expect(gyms[GEARS].trainers.find((t) => t.id === 'poke_kid_meghan').art).toBe('pikachu');
+  expect(readFileSync(new URL('ui/gym_paint.mjs', game), 'utf8')).not.toMatch(/const (?:BODY|HEAD|LEGS|LOOKS)\b/);
+});
 
 test('빙판: 내리막에서 빨라지고 오르막에서 느려지며, 모자라면 되돌아온다. 눈덩이는 달려야만 부서진다', () => {
   const def = gyms[ICE];
@@ -463,6 +482,54 @@ test('무대: 부딪히면 말을 걸라고 알려 주고, 말을 걸어 이기�
   await expect(canvas(page)).toBeVisible();
   expect(await spot(page)).toBe('main 13,22 r');
   expect((await regionOf(page)).stageProgress.trainerIdx).toBe(1);
+});
+
+/** How much of a picture of the sheet stands on the canvas, pixel by pixel, with its soles on a tile: 1 = all of it. */
+const seen = (page, art, dir, [x, z], h = 0) => canvas(page).evaluate(async (c, [src, line, col, tx, tz, height]) => {
+  const { assetUrl, loadImage } = await import('/v2/games/pokemon/ui/assets.mjs');
+  const img = loadImage(`${assetUrl(src)}?check`);
+  await img.decode();
+  const cell = Object.assign(document.createElement('canvas'), { width: 32, height: 32 }).getContext('2d');
+  cell.drawImage(img, col * 32, line * 32, 32, 32, 0, 0, 32, 32);
+  const want = cell.getImageData(0, 0, 32, 32).data;
+  const [ox, oy, k] = c.dataset.pkCorner.split(',').map(Number);
+  const got = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let [all, same] = [0, 0];
+  for (let i = 0; i < 32 * 32; i += 1) {
+    if (!want[i * 4 + 3]) continue;
+    const X = Math.floor(ox + (tx * 16 - 8 + (i % 32) + 0.5) * k);
+    const Y = Math.floor(oy + (tz * 16 - 15 - height * 5 + Math.floor(i / 32) + 0.5) * k);
+    if (X < 0 || Y < 0 || X >= c.width || Y >= c.height) continue;
+    all += 1;
+    const at = (Y * c.width + X) * 4;
+    if ([0, 1, 2].every((j) => Math.abs(got[at + j] - want[i * 4 + j]) <= 1)) same += 1;
+  }
+  return all ? same / all : 0;
+}, [db.gym_puzzles.people.sheet, db.gym_puzzles.people.rows[art][0], 'udlr'.indexOf(dir) * 3, x, z, h]);
+
+test('무대: 광휘와 빛나가 네 방향 모두 원작 그림 그대로 서고, 그림이 늦게 와도 저절로 나타난다', async ({ page }) => {
+  let release;
+  const held = new Promise((done) => { release = done; });
+  await page.route('**/gym_sprites/sinnoh.png', async (route) => { await held; await route.continue(); });
+  const def = gyms[CLOCK];
+  const at = [12, 24];
+  await enter(page, CLOCK, boards(CLOCK, board(def, { x: at[0], z: at[1], dir: 'd' })));
+  expect(await canvas(page).evaluate((c) => c.width > 0 && Boolean(c.dataset.pkCorner))).toBe(true);
+  release(); // nothing is pressed from here on
+  await expect.poll(() => seen(page, 'player_m', 'd', at)).toBe(1);
+  expect(await seen(page, 'gym_guide', 'd', [def.guide.x, def.guide.z])).toBe(1);
+  await shot(page, 'gym-hero-m');
+  for (const [art, playerGender] of [['player_m', 'male'], ['player_f', 'female']]) {
+    for (const dir of 'udlr') {
+      await stand(page, CLOCK, { playerGender, ...boards(CLOCK, board(def, { x: at[0], z: at[1], dir })) });
+      await expect.poll(() => seen(page, art, dir, at), `${art} ${dir}`).toBe(1);
+    }
+  }
+  await shot(page, 'gym-hero-f');
+  // The guide turns to whoever speaks to them.
+  await stand(page, CLOCK, boards(CLOCK, board(def, { x: def.guide.x + 1, z: def.guide.z, dir: 'l' })));
+  await act(page, 'act').click();
+  await expect.poll(() => seen(page, 'gym_guide', 'r', [def.guide.x, def.guide.z])).toBeGreaterThan(0.9);
 });
 
 test('무대: 눈이 마주치면 느낌표가 뜨고 걸어와 싸운다. 지면 센터로 가고 푼 만큼은 남는다', async ({ page }) => {

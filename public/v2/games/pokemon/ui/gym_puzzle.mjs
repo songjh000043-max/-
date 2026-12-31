@@ -3,7 +3,7 @@
  * pad, the keys or by tapping a tile; whoever sees them battles right there and the walk goes on from the same tile. `ui/gym_paint.mjs` draws it.
  */
 import {
-  actGym, DIRS, clockStage, GYM_PUZZLE_KO, GYM_SKIP_COST, gymBeaten, gymBoard, gymPuzzleOf, gymPuzzleOpen, moveGym, newBoard, resetGymBoard,
+  actGym, BACK, DIRS, clockStage, GYM_PUZZLE_KO, GYM_SKIP_COST, gymBeaten, gymBoard, gymPuzzleOf, gymPuzzleOpen, moveGym, newBoard, resetGymBoard,
   solveGymPuzzle, thingAt,
 } from '../engine/gym_puzzle.mjs';
 import { withJosa } from '../engine/josa.mjs';
@@ -92,18 +92,17 @@ export function createGymPuzzleFeature(ctx) {
   /* ---------------- the picture ---------------- */
 
   function sceneOf(board, beaten) {
-    return { board: structuredClone(board), beaten: new Set(beaten), x: board.x, z: board.z, h: board.h, foot: 0, tick: 0, female: ctx.rs().playerGender === 'female' };
+    return { board: structuredClone(board), beaten: new Set(beaten), x: board.x, z: board.z, h: board.h, foot: 0, guideDir: '', tick: 0, female: ctx.rs().playerGender === 'female' };
   }
 
   function build(id) {
     ensureStyle();
     const def = gymPuzzleOf(db, id);
-    const look = new Map(folkOf(stageOf(id)).map((t) => [t.id, String(t.sprite || '').replace(/^.*\/|\.png$/g, '')]));
     const canvas = el('canvas', { className: 'pk-gym-canvas', role: 'img', dataset: { pkGymCanvas: id } });
     const frame = el('div', { className: 'pk-gym-view' }, [canvas]);
     canvas.addEventListener('click', onTap);
     ui?.watch?.disconnect();
-    ui = { id, def, painter: createGymPainter(def, { players: db.gym_puzzles.players, lookOf: (who) => look.get(who) }), frame, canvas, scene: null };
+    ui = { id, def, painter: createGymPainter(def, { people: db.gym_puzzles.people, onReady: () => draw() }), frame, canvas, scene: null };
     if (globalThis.ResizeObserver) {
       ui.watch = new ResizeObserver(() => fit());
       ui.watch.observe(frame);
@@ -166,6 +165,8 @@ export function createGymPuzzleFeature(ctx) {
   }
 
   const slide = (from, to, t) => from + (to - from) * t;
+  /** The picture of somebody on their way over a tile, as on the DS: they stand for half of it, then put a foot forward, in turns. */
+  const footAt = (t, odd) => (t < 0.5 || t >= 1 ? 0 : odd ? 1 : 2);
   /** Shows one thing that happened. `after` = the board as it is at the end of the press. */
   async function show(frame, after, mine) {
     const s = ui.scene;
@@ -182,7 +183,7 @@ export function createGymPuzzleFeature(ctx) {
         ui.odd = !ui.odd;
         const ms = frame.type === 'jump' ? 300 : icy ? [130, 95, 72, 56][frame.speed] ?? 95 : STEP_MS;
         const ok = await go(ms, frame, (t) => {
-          s.foot = icy || t >= 1 || t < 0.25 ? 0 : ui.odd ? 1 : 2;
+          s.foot = icy ? 0 : footAt(t, ui.odd);
           s.hop = frame.type === 'jump' ? Math.sin(t * Math.PI) * 14 : 0;
           if (icy && frame.speed > 1) s.spray = [...(s.spray || []).slice(-10), { x: s.x * 16 + 4 + Math.random() * 8, z: s.z * 16 + 13, h: s.h, size: 2, tone: '#f4fcff' }];
         });
@@ -335,6 +336,7 @@ export function createGymPuzzleFeature(ctx) {
     else if (res.look === 'clue') say('바닥에서 무늬가 파랗게 빛나고 있다. 같은 무늬의 문을 찾자.');
     else if (res.look === 'nothing' && line !== HOW[ui.def.kind]) say(HOW[ui.def.kind]);
     else say(LOOK_KO[res.look] || LOOK_KO.nothing);
+    if (res.look === 'guide') { ui.scene.guideDir = BACK[board.dir]; draw(); } // turns to whoever speaks
   }
 
   /** A trainer saw the player, or was spoken to: the sign, their steps, their words, the battle. */
@@ -358,7 +360,7 @@ export function createGymPuzzleFeature(ctx) {
     const far = Math.abs(s.x - x) + Math.abs(s.z - z) - 1;
     if (ok && far > 0) {
       s.bang = '';
-      ok = await play(STEP_MS * far, (t) => { s.moved = { [id]: { x: x + dx * far * t, z: z + dz * far * t, dir } }; }, mine);
+      ok = await play(STEP_MS * far, (t) => { s.moved = { [id]: { x: x + dx * far * t, z: z + dz * far * t, dir, foot: footAt((far * t) % 1, Math.floor(far * t) % 2 === 0) } }; }, mine);
     }
     if (mine !== run) return;
     moving = false;

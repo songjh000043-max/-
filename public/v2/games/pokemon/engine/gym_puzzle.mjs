@@ -16,7 +16,7 @@ export const GYM_SKIP_COST = 3;
 /** Why speed mode waits. */
 export const GYM_PUZZLE_KO = '체육관 퍼즐을 풀면 이어서 나아가요';
 export const DIRS = Object.freeze({ u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] });
-const BACK = Object.freeze({ u: 'd', d: 'u', l: 'r', r: 'l' });
+export const BACK = Object.freeze({ u: 'd', d: 'u', l: 'r', r: 'l' });
 /** From this difference on (1.25 tiles) nobody gets up or down. */
 const CLIFF = 2.5;
 const MAX_SPEED = 3;

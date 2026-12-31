@@ -1,9 +1,39 @@
 {
- "rev": 1,
- "source": "pret/pokeplatinum e57ce1b: src/overlay008/gym_features.c, res/field/maps/*_gym*/events.json, terrain of the same maps",
- "players": {
-  "m": ["#d83848", "#303858", 0, "#3060a8", "#e04848", "#404870", "#d04848"],
-  "f": ["#f8f8f8", "#303858", 1, "#e85890", "#f8f8f8", "#e85890", "#a04878"]
+ "rev": 2,
+ "source": "pret/pokeplatinum e57ce1b: src/overlay008/gym_features.c, res/field/maps/*_gym*/events.json, terrain of the same maps; people: res/graphics/field_sprites",
+ "people": {
+  "sheet": "ui/gym_sprites/sinnoh.png",
+  "players": { "m": "player_m", "f": "player_f" },
+  "rows": {
+   "player_m": [0, 23, 9],
+   "player_f": [1, 24, 11],
+   "gardenia": [2, 23, 10],
+   "fantina": [3, 26, 12],
+   "maylene": [4, 23, 11],
+   "crasher_wake": [5, 25, 11],
+   "byron": [6, 28, 12],
+   "candice": [7, 23, 13],
+   "volkner": [8, 25, 10],
+   "gym_guide": [9, 25, 10],
+   "lass": [10, 23, 11],
+   "pokemon_breeder_f": [11, 24, 10],
+   "beauty": [12, 24, 10],
+   "youngster": [13, 23, 11],
+   "school_kid_m": [14, 23, 10],
+   "school_kid_f": [15, 23, 10],
+   "ace_trainer_m": [16, 24, 10],
+   "ace_trainer_f": [17, 24, 9],
+   "ace_trainer_snow_m": [18, 25, 10],
+   "ace_trainer_snow_f": [19, 24, 9],
+   "black_belt": [20, 24, 11],
+   "sailor": [21, 25, 11],
+   "fisherman": [22, 24, 9],
+   "tuber_m": [23, 19, 8],
+   "tuber_f": [24, 19, 9],
+   "worker": [25, 24, 9],
+   "guitarist": [26, 24, 9],
+   "pikachu": [27, 18, 12]
+  }
  },
  "gyms": {
   "ch04_eterna_gym": {
@@ -140,18 +170,13 @@
     }
    ],
    "trainers": [
-    { "id": "lass_caroline", "room": "main", "x": 14, "z": 22, "dirs": "l", "sight": 0 },
-    { "id": "aroma_lady_jenna", "room": "main", "x": 20, "z": 17, "dirs": "u", "sight": 0 },
-    { "id": "aroma_lady_angela", "room": "main", "x": 2, "z": 7, "dirs": "d", "sight": 0 },
-    { "id": "beauty_lindsay", "room": "main", "x": 9, "z": 4, "dirs": "r", "sight": 0 }
+    { "id": "lass_caroline", "art": "lass", "room": "main", "x": 14, "z": 22, "dirs": "l", "sight": 0 },
+    { "id": "aroma_lady_jenna", "art": "pokemon_breeder_f", "room": "main", "x": 20, "z": 17, "dirs": "u", "sight": 0 },
+    { "id": "aroma_lady_angela", "art": "pokemon_breeder_f", "room": "main", "x": 2, "z": 7, "dirs": "d", "sight": 0 },
+    { "id": "beauty_lindsay", "art": "beauty", "room": "main", "x": 9, "z": 4, "dirs": "r", "sight": 0 }
    ],
-   "leader": {
-    "room": "main",
-    "x": 11,
-    "z": 3,
-    "look": ["", "#e88838", 0, "#38a048", "#f0d8b0", "#c87838", "#785028"]
-   },
-   "guide": { "room": "main", "x": 9, "z": 25 },
+   "leader": { "art": "gardenia", "room": "main", "x": 11, "z": 3 },
+   "guide": { "art": "gym_guide", "room": "main", "x": 9, "z": 25, "dir": "d" },
    "statues": [
     { "room": "main", "x": 8, "z": 25 },
     { "room": "main", "x": 14, "z": 25 }
@@ -331,6 +356,7 @@
    "trainers": [
     {
      "id": "youngster_donny",
+     "art": "youngster",
      "room": "one",
      "x": 12,
      "z": 7,
@@ -340,6 +366,7 @@
     },
     {
      "id": "lass_molly",
+     "art": "lass",
      "room": "one",
      "x": 4,
      "z": 7,
@@ -349,6 +376,7 @@
     },
     {
      "id": "school_kid_mackenzie",
+     "art": "school_kid_f",
      "room": "two",
      "x": 4,
      "z": 15,
@@ -358,6 +386,7 @@
     },
     {
      "id": "ace_trainer_allen",
+     "art": "ace_trainer_m",
      "room": "two",
      "x": 18,
      "z": 7,
@@ -367,6 +396,7 @@
     },
     {
      "id": "school_kid_chance",
+     "art": "school_kid_m",
      "room": "two",
      "x": 21,
      "z": 17,
@@ -376,6 +406,7 @@
     },
     {
      "id": "ace_trainer_catherine",
+     "art": "ace_trainer_f",
      "room": "two",
      "x": 11,
      "z": 9,
@@ -384,12 +415,7 @@
      "roam": [0, 3]
     }
    ],
-   "leader": {
-    "room": "boss",
-    "x": 4,
-    "z": 10,
-    "look": ["", "#b088d8", 1, "#7048a8", "#b088d8", "#583088", "#483070"]
-   },
+   "leader": { "art": "fantina", "room": "boss", "x": 4, "z": 10 },
    "guide": null,
    "statues": [],
    "spot": 2
@@ -574,18 +600,13 @@
     }
    ],
    "trainers": [
-    { "id": "black_belt_colby", "room": "main", "x": 15, "z": 23, "dirs": "ur", "sight": 3 },
-    { "id": "black_belt_darren", "room": "main", "x": 16, "z": 14, "dirs": "udlr", "sight": 2 },
-    { "id": "black_belt_jeffery", "room": "main", "x": 2, "z": 9, "dirs": "dl", "sight": 2 },
-    { "id": "black_belt_rafael", "room": "main", "x": 11, "z": 13, "dirs": "d", "sight": 4 }
+    { "id": "black_belt_colby", "art": "black_belt", "room": "main", "x": 15, "z": 23, "dirs": "ur", "sight": 3 },
+    { "id": "black_belt_darren", "art": "black_belt", "room": "main", "x": 16, "z": 14, "dirs": "udlr", "sight": 2 },
+    { "id": "black_belt_jeffery", "art": "black_belt", "room": "main", "x": 2, "z": 9, "dirs": "dl", "sight": 2 },
+    { "id": "black_belt_rafael", "art": "black_belt", "room": "main", "x": 11, "z": 13, "dirs": "d", "sight": 4 }
    ],
-   "leader": {
-    "room": "main",
-    "x": 12,
-    "z": 4,
-    "look": ["", "#f090b0", 0, "#f0f0f8", "#4878c0", "#4878c0", "#f0c8a0"]
-   },
-   "guide": { "room": "main", "x": 13, "z": 29 },
+   "leader": { "art": "maylene", "room": "main", "x": 12, "z": 4 },
+   "guide": { "art": "gym_guide", "room": "main", "x": 13, "z": 29, "dir": "d" },
    "statues": [
     { "room": "main", "x": 10, "z": 29 },
     { "room": "main", "x": 14, "z": 29 }
@@ -855,20 +876,15 @@
     }
    ],
    "trainers": [
-    { "id": "tuber_jacky", "room": "main", "x": 11, "z": 33, "dirs": "d", "sight": 2 },
-    { "id": "sailor_damian", "room": "main", "x": 7, "z": 22, "dirs": "d", "sight": 2 },
-    { "id": "tuber_caitlyn", "room": "main", "x": 21, "z": 33, "dirs": "l", "sight": 2 },
-    { "id": "sailor_samson", "room": "main", "x": 5, "z": 8, "dirs": "l", "sight": 2 },
-    { "id": "fisherman_erick", "room": "main", "x": 19, "z": 18, "dirs": "l", "sight": 0 },
-    { "id": "fisherman_walter", "room": "main", "x": 9, "z": 11, "dirs": "d", "sight": 0 }
+    { "id": "tuber_jacky", "art": "tuber_m", "room": "main", "x": 11, "z": 33, "dirs": "d", "sight": 2 },
+    { "id": "sailor_damian", "art": "sailor", "room": "main", "x": 7, "z": 22, "dirs": "d", "sight": 2 },
+    { "id": "tuber_caitlyn", "art": "tuber_f", "room": "main", "x": 21, "z": 33, "dirs": "l", "sight": 2 },
+    { "id": "sailor_samson", "art": "sailor", "room": "main", "x": 5, "z": 8, "dirs": "l", "sight": 2 },
+    { "id": "fisherman_erick", "art": "fisherman", "room": "main", "x": 19, "z": 18, "dirs": "l", "sight": 0 },
+    { "id": "fisherman_walter", "art": "fisherman", "room": "main", "x": 9, "z": 11, "dirs": "d", "sight": 0 }
    ],
-   "leader": {
-    "room": "main",
-    "x": 13,
-    "z": 4,
-    "look": ["#3068c8", "#3068c8", 0, "#f0c090", "#3068c8", "#3068c8", "#f0f0f0"]
-   },
-   "guide": { "room": "main", "x": 15, "z": 40 },
+   "leader": { "art": "crasher_wake", "room": "main", "x": 13, "z": 4 },
+   "guide": { "art": "gym_guide", "room": "main", "x": 15, "z": 40, "dir": "d" },
    "statues": [
     { "room": "main", "x": 11, "z": 38 },
     { "room": "main", "x": 15, "z": 38 }
@@ -1177,21 +1193,16 @@
     }
    ],
    "trainers": [
-    { "id": "black_belt_david", "room": "f3", "x": 24, "z": 3, "dirs": "d", "sight": 1 },
-    { "id": "worker_jackson", "room": "f2", "x": 14, "z": 3, "dirs": "d", "sight": 2 },
-    { "id": "worker_gary", "room": "f1", "x": 22, "z": 16, "dirs": "ud", "sight": 4 },
-    { "id": "black_belt_ricky", "room": "f1", "x": 9, "z": 17, "dirs": "l", "sight": 3 },
-    { "id": "ace_trainer_cesar", "room": "f1", "x": 27, "z": 25, "dirs": "d", "sight": 2 },
-    { "id": "worker_gerardo", "room": "f3", "x": 8, "z": 3, "dirs": "d", "sight": 1 },
-    { "id": "ace_trainer_breanna", "room": "f2", "x": 27, "z": 5, "dirs": "r", "sight": 3 }
+    { "id": "black_belt_david", "art": "black_belt", "room": "f3", "x": 24, "z": 3, "dirs": "d", "sight": 1 },
+    { "id": "worker_jackson", "art": "worker", "room": "f2", "x": 14, "z": 3, "dirs": "d", "sight": 2 },
+    { "id": "worker_gary", "art": "worker", "room": "f1", "x": 22, "z": 16, "dirs": "ud", "sight": 4 },
+    { "id": "black_belt_ricky", "art": "black_belt", "room": "f1", "x": 9, "z": 17, "dirs": "l", "sight": 3 },
+    { "id": "ace_trainer_cesar", "art": "ace_trainer_m", "room": "f1", "x": 27, "z": 25, "dirs": "d", "sight": 2 },
+    { "id": "worker_gerardo", "art": "worker", "room": "f3", "x": 8, "z": 3, "dirs": "d", "sight": 1 },
+    { "id": "ace_trainer_breanna", "art": "ace_trainer_f", "room": "f2", "x": 27, "z": 5, "dirs": "r", "sight": 3 }
    ],
-   "leader": {
-    "room": "f4",
-    "x": 16,
-    "z": 3,
-    "look": ["", "#885030", 0, "#a0a0a8", "#885030", "#686870", "#484850"]
-   },
-   "guide": { "room": "f1", "x": 15, "z": 25 },
+   "leader": { "art": "byron", "room": "f4", "x": 16, "z": 3 },
+   "guide": { "art": "gym_guide", "room": "f1", "x": 15, "z": 25, "dir": "d" },
    "statues": [
     { "room": "f1", "x": 14, "z": 25 },
     { "room": "f1", "x": 18, "z": 25 }
@@ -1481,20 +1492,15 @@
     }
    ],
    "trainers": [
-    { "id": "ace_trainer_anton", "room": "main", "x": 17, "z": 3, "dirs": "dr", "sight": 1 },
-    { "id": "ace_trainer_savannah", "room": "main", "x": 21, "z": 9, "dirs": "udl", "sight": 1 },
-    { "id": "ace_trainer_alicia", "room": "main", "x": 3, "z": 6, "dirs": "r", "sight": 1 },
-    { "id": "ace_trainer_isaiah", "room": "main", "x": 18, "z": 15, "dirs": "d", "sight": 1 },
-    { "id": "ace_trainer_brenna", "room": "main", "x": 5, "z": 16, "dirs": "u", "sight": 1 },
-    { "id": "ace_trainer_sergio", "room": "main", "x": 2, "z": 13, "dirs": "d", "sight": 1 }
+    { "id": "ace_trainer_anton", "art": "ace_trainer_snow_m", "room": "main", "x": 17, "z": 3, "dirs": "dr", "sight": 1 },
+    { "id": "ace_trainer_savannah", "art": "ace_trainer_snow_f", "room": "main", "x": 21, "z": 9, "dirs": "udl", "sight": 1 },
+    { "id": "ace_trainer_alicia", "art": "ace_trainer_snow_f", "room": "main", "x": 3, "z": 6, "dirs": "r", "sight": 1 },
+    { "id": "ace_trainer_isaiah", "art": "ace_trainer_snow_m", "room": "main", "x": 18, "z": 15, "dirs": "d", "sight": 1 },
+    { "id": "ace_trainer_brenna", "art": "ace_trainer_snow_f", "room": "main", "x": 5, "z": 16, "dirs": "u", "sight": 1 },
+    { "id": "ace_trainer_sergio", "art": "ace_trainer_snow_m", "room": "main", "x": 2, "z": 13, "dirs": "d", "sight": 1 }
    ],
-   "leader": {
-    "room": "main",
-    "x": 11,
-    "z": 3,
-    "look": ["", "#303848", 1, "#f0f8ff", "#88b8e8", "#d8e8f8", "#785848"]
-   },
-   "guide": { "room": "main", "x": 12, "z": 27 },
+   "leader": { "art": "candice", "room": "main", "x": 11, "z": 3 },
+   "guide": { "art": "gym_guide", "room": "main", "x": 12, "z": 27, "dir": "d" },
    "statues": [
     { "room": "main", "x": 9, "z": 27 },
     { "room": "main", "x": 13, "z": 27 }
@@ -1986,22 +1992,17 @@
     }
    ],
    "trainers": [
-    { "id": "school_kid_tiera", "room": "r1", "x": 6, "z": 4, "dirs": "r", "sight": 4 },
-    { "id": "school_kid_forrest", "room": "r2", "x": 4, "z": 5, "dirs": "u", "sight": 3 },
-    { "id": "guitarist_jerry", "room": "r2", "x": 14, "z": 11, "dirs": "d", "sight": 2 },
-    { "id": "poke_kid_meghan", "room": "r2", "x": 12, "z": 4, "dirs": "ud", "sight": 1 },
-    { "id": "ace_trainer_destiny", "room": "r3", "x": 4, "z": 23, "dirs": "r", "sight": 3 },
-    { "id": "guitarist_preston", "room": "r3", "x": 3, "z": 3, "dirs": "d", "sight": 2 },
-    { "id": "guitarist_lonnie", "room": "r3", "x": 16, "z": 23, "dirs": "ud", "sight": 2 },
-    { "id": "ace_trainer_zachery", "room": "r3", "x": 21, "z": 10, "dirs": "l", "sight": 1 }
+    { "id": "school_kid_tiera", "art": "school_kid_f", "room": "r1", "x": 6, "z": 4, "dirs": "r", "sight": 4 },
+    { "id": "school_kid_forrest", "art": "school_kid_m", "room": "r2", "x": 4, "z": 5, "dirs": "u", "sight": 3 },
+    { "id": "guitarist_jerry", "art": "guitarist", "room": "r2", "x": 14, "z": 11, "dirs": "d", "sight": 2 },
+    { "id": "poke_kid_meghan", "art": "pikachu", "room": "r2", "x": 12, "z": 4, "dirs": "ud", "sight": 1 },
+    { "id": "ace_trainer_destiny", "art": "ace_trainer_f", "room": "r3", "x": 4, "z": 23, "dirs": "r", "sight": 3 },
+    { "id": "guitarist_preston", "art": "guitarist", "room": "r3", "x": 3, "z": 3, "dirs": "d", "sight": 2 },
+    { "id": "guitarist_lonnie", "art": "guitarist", "room": "r3", "x": 16, "z": 23, "dirs": "ud", "sight": 2 },
+    { "id": "ace_trainer_zachery", "art": "ace_trainer_m", "room": "r3", "x": 21, "z": 10, "dirs": "l", "sight": 1 }
    ],
-   "leader": {
-    "room": "r3",
-    "x": 11,
-    "z": 3,
-    "look": ["", "#f0d048", 0, "#3868b0", "#f0f0f0", "#303848", "#484858"]
-   },
-   "guide": { "room": "r1", "x": 11, "z": 13 },
+   "leader": { "art": "volkner", "room": "r3", "x": 11, "z": 3 },
+   "guide": { "art": "gym_guide", "room": "r1", "x": 11, "z": 13, "dir": "d" },
    "statues": [
     { "room": "r1", "x": 6, "z": 12 },
     { "room": "r1", "x": 10, "z": 12 }

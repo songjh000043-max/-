@@ -1,11 +1,13 @@
 /**
  * The painter of the puzzles inside the Gyms (engine/gym_puzzle.mjs): the floor, its machinery and the people on it in the 16-pixel tiles of
- * the DS, seen from above and a little from the south. Every picture is drawn here from code; how a floor looks was laid beside the originals.
+ * the DS, seen from above and a little from the south. The floor and its machinery are drawn here from code, laid beside the originals;
+ * the people are the pictures of the DS (`people` of the region's data).
  *
  * The floor is one picture per room (and height of the water): each column of pixels runs from the back to the front, a height lifts it up and the
  * drop to what lies in front is its wall. Everything that moves is stamped on it, cut off where a higher floor stands in front.
  */
 import { clockStage, DIRS, personAt, roomOf, tileAt } from '../engine/gym_puzzle.mjs';
+import { assetUrl, loadImage } from './assets.mjs';
 import { noise } from './road_paint.mjs';
 
 export const T = 16;
@@ -208,53 +210,48 @@ const MATS = { ice: ['#20c8a8', '#0c9880', '#40b8b0'], garden: ['#90fc90', '#08b
 
 /* ------------------------------------------------------------------ people */
 
-/** 14 × 19: `t` head (`T` its shade), `r` its edge, `h` hair, `l` long hair, `s` skin, `c` top, `a` sleeve, `p` legs, `b` shoes, `o` ink. */
-const HEAD = ['....oooooo....', '..oottttttoo..', '.otttttttttTo.', '.otttttttttTo.'];
-const LEGS = {
-  front: [['...opppppPo...', '...oppooPPo...', '...obboobbo...', '....oo..oo....'], ['...opppppPo...', '...obboPPPo...', '....oo.obbo...', '........oo....'], ['...opppppPo...', '...oPPPobbo...', '...obbo.oo....', '....oo........']],
-  side: [['....opppPo....', '....oppPPo....', '...obbbbbo....', '....ooooo.....'], ['...opppPPPo...', '..obbPooPbbo..', '...oo....ooo..', '..............'], ['....opppPo....', '....oppPPo....', '...obbbbbo....', '....ooooo.....']],
-};
-const BODY = {
-  d: [...HEAD, '.orrrrrrrrrro.', '.ohhsssssshho.', '.ohsesssseSho.', '.ohsesssseSho.', '..osssssssSo..', '.llooccccooll.', '..occccccCCo..', '.ocaccccccaCo.', '.osccccccccSo.', '..ooccccccoo..', '...oppppppo...'],
-  u: [...HEAD, '.orrrrrrrrrro.', '.ohhhhhhhhhho.', '.ohhhhhhhhhho.', '.ohhhhhhhhhho.', '..ohhhhhhhho..', '.llohhhhhholl.', '..occccccCCo..', '.ocaccccccaCo.', '.osccccccccSo.', '..ooccccccoo..', '...oppppppo...'],
-  l: [...HEAD, '.orrrrrrrttTo.', '.osssshhhhhho.', '.oseSsshhhhho.', '.oseSsshhhhho.', '..ossssshhoo..', '...occccolll..', '...occcccCo...', '...occaacCo...', '...occssccCo..', '...ooccccoo...', '....oppppo....'],
-};
-/** `[hat, hair, long, top, sleeves, legs, shoes]` by the picture of a trainer; whoever is not here is dressed by `DEFAULT`. */
-const LOOKS = {
-  lass: ['', '#8c5028', 1, '#f0f0f8', '#4868b8', '#4868b8', '#604028'], aroma_lady: ['#f0e8b8', '#a0c058', 1, '#58b868', '#f0f8e0', '#388848', '#785838'], beauty: ['', '#c85838', 1, '#e84868', '#f8c8d0', '#e84868', '#c03050'],
-  youngster: ['#e8c038', '#684020', 0, '#f0e078', '#f0e078', '#4878c0', '#584838'], school_kid_male: ['', '#483828', 0, '#4868a8', '#f0f0f0', '#707078', '#403830'], school_kid_female: ['', '#885838', 1, '#4868a8', '#f0f0f0', '#a84858', '#403830'],
-  ace_trainer_male: ['', '#3858a0', 0, '#383848', '#c84048', '#383848', '#c84048'], ace_trainer_female: ['', '#c86848', 1, '#383848', '#c84048', '#f0f0f0', '#c84048'],
-  ace_trainer_snow_male: ['', '#5888c0', 0, '#d0e4f4', '#6890c8', '#485878', '#704838'], ace_trainer_snow_female: ['', '#c06850', 1, '#f8f0f8', '#d878a0', '#784868', '#704838'],
-  black_belt: ['', '#303030', 0, '#f4f4f0', '#f4f4f0', '#f4f4f0', '#e8b890', '#d83838'], sailor: ['#f8f8f8', '#685038', 0, '#f8f8f8', '#4878c8', '#4878c8', '#403830'], fisherman: ['#789048', '#685038', 0, '#98a860', '#c8b078', '#786048', '#504030'],
-  tuber_male: ['', '#3868b0', 0, '#e8a880', '#f05858', '#3888d8', '#e8b088'], tuber_female: ['#f8f0a8', '#a05830', 1, '#f86888', '#f8c0a0', '#f86888', '#e8b088'], worker: ['#f8d030', '#503828', 0, '#4888a8', '#f0f0f0', '#4888a8', '#705030'],
-  guitarist: ['', '#f0d040', 0, '#38303c', '#d84848', '#484058', '#282028'], poke_kid: ['#f8e048', '#f8e048', 0, '#f8e048', '#f8e048', '#e0b830', '#a86830'],
-};
-const DEFAULT = ['', '#605040', 0, '#6888a8', '#d8e0e8', '#485868', '#403830'];
-const GUIDE = ['', '#504848', 0, '#e8e8e8', '#e87838', '#505868', '#383030'];
-
-const people = new Map();
-function dressed(look, dir, frame, grey) {
-  const key = `${look}|${dir}|${frame}|${grey}`;
-  let out = people.get(key);
+/** The sheet of a region: a row for everybody, in it up, down, left, right × `[standing, one foot, the other foot]`, 32 × 32 each. */
+const CELL = 32;
+/** The row of pixels the soles stand on, in every picture of the DS. */
+const SOLE = 29;
+const SHEET_TRIES = 5;
+const sheets = new Map();
+/** `{ img, ready }` of a sheet, asked for once. `onReady` is called when it comes later; a load that fails is tried again a few times, then by the next painter. */
+function sheetOf(src, onReady) {
+  let sheet = sheets.get(src);
+  if (!sheet) {
+    sheet = { img: null, ready: false, figures: new Map(), waiting: new Set() };
+    sheets.set(src, sheet);
+    const ask = (left) => {
+      const img = loadImage(assetUrl(src));
+      img.onload = () => { Object.assign(sheet, { img, ready: true }); sheet.waiting.forEach((tell) => tell()); sheet.waiting.clear(); };
+      img.onerror = () => { if (left > 1) setTimeout(() => ask(left - 1), 3000); else sheets.delete(src); };
+    };
+    ask(SHEET_TRIES);
+  }
+  if (!sheet.ready) sheet.waiting.add(onReady);
+  return sheet;
+}
+/** One picture of somebody: from the top of the head to a pixel below the soles (a foot put forward). `row` = `[row, tall, half the width]`. */
+function figure(sheet, row, dir, foot, pale) {
+  const key = `${row[0]}|${dir}|${foot}|${pale}`;
+  let out = sheet.figures.get(key);
   if (out) return out;
-  const [hat, hair, long, top, sleeve, legs, shoes, band] = look;
-  const side = dir === 'l' || dir === 'r';
-  const rows = [...BODY[side ? 'l' : dir], ...LEGS[side ? 'side' : 'front'][frame]];
-  const tones = { o: INK, t: hat || hair, h: hair, l: long ? hair : '', s: '#f8cca4', S: '#f8cca4', e: '#202028', c: top, C: top, a: sleeve, p: legs, P: legs, b: shoes, r: band || hat || hair };
-  tones.T = tones.t;
-  out = page(14, 19);
+  const [line, tall, half] = row;
+  out = page(half * 2, tall + 2);
   const g = out.getContext('2d');
-  const data = g.createImageData(14, 19);
-  const px = new Uint32Array(data.data.buffer);
-  rows.forEach((row, y) => [...row].forEach((c, x) => {
-    const tone = tones[c];
-    if (!tone) return;
-    let v = ink(tone, 'TSCP'.includes(c) ? 0.8 : c === 'r' && !band ? 0.78 : 1);
-    if (grey) { const m = (((v & 255) + ((v >> 8) & 255) + ((v >> 16) & 255)) / 3) | 0; v = mix(v, (255 << 24) | (m << 16) | (m << 8) | m, 0.65); }
-    px[y * 14 + (dir === 'r' ? 13 - x : x)] = v;
-  }));
-  g.putImageData(data, 0, 0);
-  people.set(key, out);
+  const stamp = () => g.drawImage(sheet.img, ('udlr'.indexOf(dir) * 3 + foot) * CELL + CELL / 2 - half, line * CELL + SOLE - tall, half * 2, tall + 2, 0, 0, half * 2, tall + 2);
+  stamp();
+  if (pale) { // less colour, the same shape
+    g.globalCompositeOperation = 'saturation';
+    g.globalAlpha = 0.65;
+    g.fillStyle = '#808080';
+    g.fillRect(0, 0, out.width, out.height);
+    g.globalCompositeOperation = 'destination-in';
+    g.globalAlpha = 1;
+    stamp();
+  }
+  sheet.figures.set(key, out);
   return out;
 }
 
@@ -307,7 +304,7 @@ const THINGS = {
   coil: [16, 28, (g) => { for (let x = 0; x < 16; x += 1) for (let y = 23; y < 28; y += 1) box(g, x, y, 1, 1, (x + y) % 6 < 3 ? '#f8d820' : '#20202a'); box(g, 1, 20, 14, 3, '#9ca4b0'); for (let y = 8; y < 21; y += 1) { const w = 5 + (y - 8) * 0.55; box(g, 8 - w, y, w * 2, 1, y % 3 === 0 ? '#5c6470' : y % 3 === 1 ? '#f4f8fc' : '#b4bcc8'); } ball(g, 8, 5, 4.6, 4.4, '#80640c'); ball(g, 8, 4.6, 3.8, 3.6, '#f8c828'); ball(g, 6.8, 3.4, 1.4, 1.2, '#fff8c0'); }],
   bang: [16, 18, (g) => { ball(g, 8, 7.5, 8, 7.5, INK); g.fillStyle = INK; g.beginPath(); g.moveTo(5, 13); g.lineTo(8, 18); g.lineTo(11, 13); g.fill(); ball(g, 8, 7.5, 7, 6.5, '#fff'); box(g, 7, 3, 3, 6, '#e01828'); box(g, 7, 10, 3, 2, '#e01828'); }],
   crown: [12, 7, (g) => { g.fillStyle = '#6c4800'; g.fillRect(0, 1, 12, 6); g.fillStyle = '#f8d030'; g.fillRect(1, 3, 10, 3); for (const x of [1, 5, 9]) g.fillRect(x, 1, 2, 3); g.fillStyle = '#e83848'; g.fillRect(5, 4, 2, 1); g.clearRect(3, 0, 2, 2); g.clearRect(7, 0, 2, 2); }],
-  check: [10, 9, (g) => { g.lineWidth = 4; g.strokeStyle = '#0c4c20'; g.beginPath(); g.moveTo(2, 4.5); g.lineTo(4.4, 7); g.lineTo(8.4, 2); g.stroke(); g.lineWidth = 2; g.strokeStyle = '#64e870'; g.stroke(); }],
+  check: [10, 9, (g) => { g.lineWidth = 4.4; g.strokeStyle = '#ffffff'; g.beginPath(); g.moveTo(2, 4.5); g.lineTo(4.4, 7); g.lineTo(8.4, 2); g.stroke(); g.lineWidth = 2.2; g.strokeStyle = '#10a038'; g.stroke(); }],
 };
 const drawn = new Map();
 function thing(name) {
@@ -324,7 +321,7 @@ const STANDS = { garden: { b: 'bush', f: 'posts', w: 'daisies', F: 'nozzle' }, d
 
 /** The signs over the doors of a dark room and on its lit tile. */
 const SIGNS = {
-  circle: (g) => { g.arc(0, 0, 5, 0, 7); }, square: (g) => { g.rect(-5, -5, 10, 10); }, triangle: (g) => { g.moveTo(0, -6); g.lineTo(6, 5); g.lineTo(-6, 5); },
+  circle: (g) => { g.arc(0, 0, 5, 0, 7); }, square: (g) => { g.rect(-4.4, -4.4, 8.8, 8.8); }, triangle: (g) => { g.moveTo(0, -6); g.lineTo(6, 5); g.lineTo(-6, 5); },
   sun: (g) => { g.arc(0, 0, 3.4, 0, 7); for (let i = 0; i < 8; i += 1) { const a = (i * Math.PI) / 4; g.moveTo(Math.cos(a - 0.2) * 4.6, Math.sin(a - 0.2) * 4.6); g.lineTo(Math.cos(a) * 7, Math.sin(a) * 7); g.lineTo(Math.cos(a + 0.2) * 4.6, Math.sin(a + 0.2) * 4.6); } },
   donut: (g) => { g.arc(0, 0, 6, 0, 7); g.moveTo(2.6, 0); g.arc(0, 0, 2.6, 0, 7, true); },
   moon: (g) => { g.arc(0, 0, 6, 0.75, 5.5); g.arc(2.6, 0, 4.6, 5.0, 1.25, true); },
@@ -347,11 +344,12 @@ function sign(g, name, x, y, tone, size = 1) {
 const letter = (room, x, z) => room.art[z]?.[x] ?? ' ';
 const num = (rows, x, z) => { const c = rows?.[z]?.[x]; return c == null || c === '-' ? null : parseInt(c, 36); };
 
-/** `players` = the looks `m` / `f` of this region's hero. `lookOf(id)` = the picture of a trainer. */
-export function createGymPainter(def, { players, lookOf }) {
+/** `people` = who is on the sheet of this region, and which of them the hero is. `onReady()` = the people can be drawn now. */
+export function createGymPainter(def, { people, onReady }) {
   const { theme } = def;
   const floors = new Map();
   const spots = new Map();
+  const sheet = sheetOf(people.sheet, onReady);
 
   /** The height of a tile as it is drawn: a ring is a stage, a wall stands above its floor, the bottom of a machine room lies deep. */
   function tall(room, x, z) {
@@ -605,6 +603,10 @@ export function createGymPainter(def, { players, lookOf }) {
       g.globalAlpha = 1;
       return cut;
     };
+    /** Somebody whose soles are on `(px, pz)`. Returns whether something was hidden. */
+    const person = (art, dir, foot, px, pz, h, { lift = 0, pale = false, ...more } = {}) => (
+      sheet.ready && stamp(figure(sheet, people.rows[art], dir, foot, pale), px, pz + 1, h, { ...more, lift: lift - 1 }));
+    const tallOf = (art) => people.rows[art][1];
     const shadow = (px, pz, h, rx = 6, k = 0.28) => { g.globalAlpha = k; ball(g, px, y0(pz, h) - 1, rx, rx * 0.4, '#081018'); g.globalAlpha = 1; };
 
     // Flat on the floor: water boards, buttons, lifts, gears, the hands of the clock, the lit tile, the looks of the trainers.
@@ -621,9 +623,9 @@ export function createGymPainter(def, { players, lookOf }) {
     if (board.clue && room.doors) {
       const [x, z] = board.clue;
       const y = y0(z * T, 0);
-      box(g, x * T, y, 16, 16, '#183c70');
-      box(g, x * T + 1, y + 1, 14, 14, '#2468c0');
-      sign(g, room.doors[board.door][0], x * T + 8, y + 8, '#a8f0ff', 1);
+      box(g, x * T, y, 16, 16, '#0a1c38');
+      box(g, x * T + 1, y + 1, 14, 14, '#143a74');
+      sign(g, room.doors[board.door][0], x * T + 8, y + 8, '#c8fbff', 0.9);
     }
     const mates = def.trainers.filter((t) => t.room === board.room).map((t) => ({ t, spot: { ...personAt(def, board, t), ...(s.moved?.[t.id] || {}) }, won: beaten.has(t.id) }));
     for (const { t, spot, won } of mates) if (!won && !s.moved?.[t.id] && def.kind !== 'dark_doors') gaze(g, spot, t.sight, (x, z) => y0(z * T, Math.max(floor.h(x, z), 0)), room);
@@ -655,26 +657,31 @@ export function createGymPainter(def, { players, lookOf }) {
       all.push({ pz: spot.z * T + 14, draw: () => {
         const [px, pz] = [spot.x * T + 8, spot.z * T + 14];
         shadow(px, pz, h);
-        stamp(dressed(LOOKS[lookOf(t.id)] || DEFAULT, spot.dir, 0, won), px, pz + 1, h, { alpha: won ? 0.62 : 1 });
-        if (won) stamp(thing('check'), px + 5, pz + 1, h, { lift: 14, over: true });
+        person(t.art, spot.dir, spot.foot || 0, px, pz, h, { pale: won });
+        if (won) stamp(thing('check'), px + 9, pz + 1, h, { lift: tallOf(t.art) - 6, over: true });
       } });
     }
     const { leader, guide } = def;
     if (leader.room === board.room) {
       const h = floor.h(leader.x, leader.z);
-      all.push({ pz: leader.z * T + 14, draw: () => { shadow(leader.x * T + 8, leader.z * T + 14, h, 7); stamp(dressed(leader.look, 'd', 0), leader.x * T + 8, leader.z * T + 15, h); stamp(thing('crown'), leader.x * T + 8, leader.z * T + 15, h, { lift: 19 + (s.tick % 2), over: true }); } });
+      all.push({ pz: leader.z * T + 14, draw: () => { 
+        const [px, pz] = [leader.x * T + 8, leader.z * T + 14];
+        shadow(px, pz, h, 7);
+        person(leader.art, 'd', 0, px, pz, h);
+        stamp(thing('crown'), px, pz + 1, h, { lift: tallOf(leader.art) + (s.tick % 2), over: true });
+      } });
     }
-    if (guide?.room === board.room) all.push({ pz: guide.z * T + 14, draw: () => { const h = floor.h(guide.x, guide.z); shadow(guide.x * T + 8, guide.z * T + 14, h); stamp(dressed(GUIDE, guide.x > def.start.x ? 'l' : 'r', 0), guide.x * T + 8, guide.z * T + 15, h); } });
+    if (guide?.room === board.room) all.push({ pz: guide.z * T + 14, draw: () => { const h = floor.h(guide.x, guide.z); shadow(guide.x * T + 8, guide.z * T + 14, h); person(guide.art, s.guideDir || guide.dir, 0, guide.x * T + 8, guide.z * T + 14, h); } });
     const me = { px: s.x * T + 8, pz: s.z * T + 14, h: s.h };
-    const own = dressed(players[s.female ? 'f' : 'm'], board.dir, s.foot || 0);
+    const own = (more) => person(people.players[s.female ? 'f' : 'm'], board.dir, s.foot || 0, me.px, me.pz, me.h, { lift: s.hop || 0, ...more });
     let hidden = false;
-    if (!s.gone) all.push({ pz: me.pz + 0.5, draw: () => { shadow(me.px, me.pz, me.h, 6, 0.34); hidden = stamp(own, me.px, me.pz + 1, me.h, { lift: s.hop || 0 }); } });
+    if (!s.gone) all.push({ pz: me.pz + 0.5, draw: () => { shadow(me.px, me.pz, me.h, 6, 0.34); hidden = own(); } });
     all.sort((a, b) => a.pz - b.pz).forEach((o) => o.draw());
     if (room.rail) rails(g, room, y0);
-    if (hidden) stamp(own, me.px, me.pz + 1, me.h, { alpha: 0.4, over: true, lift: s.hop || 0 });
+    if (hidden) own({ alpha: 0.4, over: true });
     for (const p of [...(s.spray || []), ...(s.bits || [])]) box(g, Math.round(p.x), Math.round(y0(p.z, p.h)), p.size, p.size, p.tone);
     if (def.kind === 'dark_doors' && room.doors) dark(g, floor, me, board.dir, room, s);
-    for (const { t, spot } of mates) if (s.bang === t.id) stamp(thing('bang'), spot.x * T + 8, spot.z * T + 14, heightOf(floor, room, spot, level), { lift: 20, over: true });
+    for (const { t, spot } of mates) if (s.bang === t.id) stamp(thing('bang'), spot.x * T + 8, spot.z * T + 14, heightOf(floor, room, spot, level), { lift: tallOf(t.art) + 1, over: true });
   }
 
   /** How high somebody stands who is no player: on the floor, on the water, on a gear. */
