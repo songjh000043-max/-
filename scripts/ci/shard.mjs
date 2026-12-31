@@ -62,6 +62,7 @@ const WEIGHTS = {
   charms: 11,
   finds: 10,
   'gym-puzzles': 10,
+  'johto-gym-puzzles': 10,
   'johto-pokeathlon': 10,
   'kanto-puzzles': 10,
   companions: 9,
