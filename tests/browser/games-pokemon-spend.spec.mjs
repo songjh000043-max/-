@@ -14,7 +14,8 @@ import { gameData, openGame, openJohto, openPlace, patchState } from './games-ki
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items', 'rules'].map((name) => [name, gameData(name)]));
 const load = (id) => ({ ...shared, region: gameData('regions').find((r) => r.id === id), rules: { ...shared.rules, ...gameData(`${id}_rules`) }, story: gameData(`${id}_story`), world: gameData(`${id}_world`) });
 /** Every region with a story to play. */
-const REGIONS = gameData('regions').filter((r) => r.startStageId).map((r) => [r.shortKo || r.nameKo, load(r.id)]);
+const REGIONS = gameData('regions').filter((r) => r.startStageId).map((r) => [r.shortKo || r.nameKo, load(r.id)])
+  .filter(([, db]) => db.story.stages.length > 2); // 뼈대만 있는 지방(호연 Wave 1)은 이야기가 들어오면 저절로 들어온다
 const [sinnoh, johto] = ['sinnoh', 'johto'].map((id) => REGIONS.find(([, db]) => db.region.id === id)[1]);
 
 /** A purse of `left` points that remembers what was paid. */

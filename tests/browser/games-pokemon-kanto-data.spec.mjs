@@ -33,17 +33,17 @@ test('관동도감 151칸: 전국번호 순서, 완성은 뮤를 뺀 150종', ()
   expect(dexSeen(kanto, { pokedexSeen: span(1, 150) }, 'region')).toEqual({ seen: 150, total: 150, full: true });
 });
 
-test('신오와 성도의 도감은 그대로: 210·256칸, 종 483, 시작의 방 225종', () => {
-  expect(Object.keys(pokedex.dexes)).toEqual(['sinnoh', 'johto', 'kanto']);
-  expect([dexOrderOf(sinnoh).length, dexOrderOf(johto).length, Object.keys(pokedex.species).length]).toEqual([210, 256, 483]);
-  expect([pokedex.arceusExempt.length, new Set(pokedex.arceusExempt).size]).toEqual([248, 248]);
+test('신오와 성도의 도감은 그대로: 210·256칸, 종 502, 시작의 방 225종', () => {
+  expect(Object.keys(pokedex.dexes)).toEqual(['sinnoh', 'johto', 'kanto', 'hoenn']); // 호연도감 211칸은 hoenn-data.spec이 센다
+  expect([dexOrderOf(sinnoh).length, dexOrderOf(johto).length, Object.keys(pokedex.species).length]).toEqual([210, 256, 502]); // 483 + 호연 Wave 1의 새 종 19(L-121)
+  expect([pokedex.arceusExempt.length, new Set(pokedex.arceusExempt).size]).toEqual([267, 267]); // 248 + 같은 19종
   expect(arceusLock(sinnoh, { pokedexCaught: [] })).toContain('(0/225종)');
 });
 
-test('1~9는 관동에서도 제 고향이다: 전국 분모 신오 434·성도 460·관동 447, 표 35줄은 그대로', () => {
+test('1~9는 관동에서도 제 고향이다: 전국 분모 신오 434·성도 460·관동 447, 표는 54줄', () => {
   const total = (db) => dexSeen(db, {}, 'national').total;
   expect([total(sinnoh), total(johto), total(kanto)]).toEqual([434, 460, 447]);
-  expect(Object.values(pokedex.otherRegionKo).reduce((n, ko) => ({ ...n, [ko]: (n[ko] || 0) + 1 }), {})).toEqual({ 관동지방: 5, 호연지방: 3, 성도지방: 27 });
+  expect(Object.values(pokedex.otherRegionKo).reduce((n, ko) => ({ ...n, [ko]: (n[ko] || 0) + 1 }), {})).toEqual({ 관동지방: 5, 호연지방: 22, 성도지방: 27 }); // 호연 3 → 22: 호연 신규 19줄(Planner 결정 2). 까닭 있는 개수 변경이라 정확한 값으로 고침(L-121)
   expect([sinnoh, johto, kanto].map((db) => db.world.config.homeToo)).toEqual([undefined, undefined, span(1, 9)]);
   const homes = (db, keys) => [...new Set(keys.map((key) => otherHomeKo(db, key)))];
   expect([sinnoh, johto, kanto].map((db) => homes(db, span(1, 9)))).toEqual([['성도지방'], [''], ['']]);
@@ -58,12 +58,13 @@ const KEY_ITEMS = `secret-key 비밀의열쇠|silph-scope 실프스코프|lift-k
   |rainbow-pass 레인보우패스|ss-ticket 승선티켓|bike-voucher 교환권|oaks-parcel 전해줄물건`.split('|').map((r) => r.trim().split(' '));
 const NEW = [...KEY_ITEMS.map(([slug]) => slug), 'yellow-flute'];
 
-test('도구 381 = 366 + 관동 15: 이름·번호·주머니·그림 자리', () => {
-  expect(Object.keys(items)).toHaveLength(381);
+test('도구 464 = 366 + 관동 15 + 호연 83: 이름·번호·주머니·그림 자리', () => {
+  expect(Object.keys(items)).toHaveLength(464); // 381 + 호연 Wave 1의 83개(L-121)
   expect(Object.values(items).filter((i) => i.regionKo === '관동지방').map((i) => i.slug)).toEqual(NEW);
   const fields = ['slug', 'id', 'nameKo', 'nameEn', 'pocket', 'category', 'buyPrice', 'sellPrice', 'effectKo', 'numbers', 'icon', 'regionKo'];
   KEY_ITEMS.forEach(([slug, nameKo], i) => {
-    expect(Object.keys(items[slug]), slug).toEqual(fields);
+    // The two that Hoenn hands out as well have words of their own there (`effectKoBy`).
+    expect(Object.keys(items[slug]), slug).toEqual(['ss-ticket', 'meteorite'].includes(slug) ? [...fields, 'effectKoBy'] : fields);
     expect(items[slug], slug).toMatchObject({ slug, id: 90025 + i, nameKo, pocket: 'key', category: '이벤트 도구', buyPrice: 0, sellPrice: 0, icon: `items/${slug}.png` });
     expect(items[slug].effectKo.length, slug).toBeGreaterThan(10);
   });
@@ -86,6 +87,7 @@ test('공용 도구의 글에는 지방 이름이 없다: 지방마다 다른 �
   const local = Object.values(items).filter((i) => i.effectKoBy);
   expect(Object.fromEntries(local.map((i) => [i.slug, Object.keys(i.effectKoBy)]))).toEqual({
     bicycle: ['sinnoh', 'kanto'], 'old-rod': ['sinnoh', 'kanto'], 'good-rod': ['sinnoh', 'kanto'], 'super-rod': ['sinnoh'], 'card-key': ['johto', 'kanto'],
+    'basement-key': ['johto', 'hoenn'], meteorite: ['kanto', 'hoenn'], 'ss-ticket': ['kanto', 'hoenn'], // 호연에서도 쓰는 도구 셋
   });
   const PLACES = /신오|성도|관동|축복|연고|영원|파이트|갈색|연분홍|라디오|실프|미라클/;
   for (const item of local) {
@@ -235,8 +237,8 @@ test('loadRegion이 관동의 파일을 모두 읽고, 관동의 글은 신오·
     const own = (x) => Object.keys(x.items).filter((slug) => x.items[slug].effectKo !== items[slug].effectKo).sort();
     expect([a, b, db].map(own)).toEqual([
       ['bicycle', 'good-rod', 'old-rod', 'oval-charm', 'shiny-charm', 'super-rod', 'town-map'],
-      ['card-key', 'oval-charm', 'shiny-charm', 'town-map'],
-      ['bicycle', 'card-key', 'good-rod', 'old-rod', 'oval-charm', 'shiny-charm', 'town-map'],
+      ['basement-key', 'card-key', 'oval-charm', 'shiny-charm', 'town-map'],
+      ['bicycle', 'card-key', 'good-rod', 'meteorite', 'old-rod', 'oval-charm', 'shiny-charm', 'ss-ticket', 'town-map'],
     ]);
     expect(Object.keys(a.items).filter((slug) => a.items[slug] !== b.items[slug]).sort()).toEqual([...new Set([...own(a), ...own(b)])].sort());
     expect([a, b, db].flatMap((x) => Object.values(x.items)).filter((i) => i.effectKo.includes('{region}'))).toEqual([]);

@@ -1,0 +1,103 @@
+/**
+ * What only this region needs from the engine: its own corner of the save (`rs.hoenn`), the side of the story that is taken once and for all
+ * (`rs.variant`) and the rules its data asks for by name. region.mjs hands these out by the id of the region; nothing here runs for another
+ * one. A leaf: no imports, no DOM.
+ */
+
+const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const strings = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === 'string' && x))] : []);
+const count = (v) => Math.max(0, Math.floor(Number(v)) || 0);
+
+/** The two sides of the story. The screens never name them. */
+export const VARIANTS = Object.freeze(['ruby', 'sapphire']);
+/** `rs.variant` as it may stand in a save: null until the story asks. */
+export const variantOf = (raw) => (VARIANTS.includes(raw) ? raw : null);
+
+/** The rooms of the Trick House, in the order they are solved. */
+export const TRICK_ROOMS = Object.freeze(['room_1', 'room_2', 'room_3', 'room_4', 'room_5', 'room_6']);
+
+/** Where the player stands after soaring down: `{ kind, spot }`, null = nowhere of that sort. */
+const mirageOf = (v) => (isObject(v) && typeof v.kind === 'string' && v.kind && ['string', 'number'].includes(typeof v.spot) && v.spot !== '' ? { kind: v.kind, spot: v.spot } : null);
+
+/** Always a new, detached object; safe with missing or broken values. */
+export function normalizeHoenn(raw) {
+  const src = isObject(raw) ? raw : {};
+  const solved = strings(src.trick);
+  return {
+    soot: count(src.soot), // volcanic ash in the Soot Sack
+    regiSeal: src.regiSeal === true, // the seal of the Sealed Chamber is broken
+    trick: TRICK_ROOMS.filter((id) => solved.includes(id)),
+    tutors: strings(src.tutors), // moves taught by the tutors of the region
+    megaSeen: strings(src.megaSeen), // Mega and Primal forms met (keys of `pokedex.megaForms`)
+    mirage: mirageOf(src.mirage),
+  };
+}
+
+/** The first answer stays. */
+const pickOnce = (key, values) => (rs, value) => {
+  if (values.includes(rs[key]) || !values.includes(value)) return false;
+  rs[key] = value;
+  return true;
+};
+
+/** What a story choice may write (`choices[].set.path`), once and for all. */
+const choices = Object.freeze({ variant: pickOnce('variant', VARIANTS) });
+
+/** Every species of the regional Pokédex but the two given out later (`config.dexCompleteExempt`) caught. The shared rule counts the ones met. */
+export function hoennDexReady(db, rs) {
+  const spared = new Set((db?.world?.config?.dexCompleteExempt || ['385', '386']).map(String));
+  const goal = (db?.pokedex?.dexes?.hoenn || []).map(String).filter((key) => !spared.has(key));
+  const caught = new Set((rs?.pokedexCaught || []).map(String));
+  return goal.length > 0 && goal.every((key) => caught.has(key));
+}
+
+/** What the seal asks for, one by one: Relicanth and Wailord in the party (fainted or not, no Eggs), Dive at hand. */
+export function sealNeeds(db, rs) {
+  const held = (key) => (rs?.party || []).some((mon) => mon && !mon.isEgg && String(mon.key) === key);
+  const dive = db?.rules?.hms?.find((hm) => hm.id === 'dive');
+  return {
+    relicanth: held('369'),
+    wailord: held('321'),
+    dive: Boolean(rs?.hms?.includes('dive')) && (rs?.badges?.length || 0) >= (dive?.needBadge ?? 7),
+  };
+}
+export const regiSealed = (db, rs) => Object.values(sealNeeds(db, rs)).every(Boolean);
+
+/** The League beaten once more with its stronger teams (`onLeagueWin`). */
+export const hoennLeagueCleared = (_, rs) => Number(rs?.leagueStrongWins) > 0;
+
+/** Every Mega and Primal form met whose species is in the game. */
+export function megaSeenAll(db, rs) {
+  const forms = Object.entries(db?.pokedex?.megaForms || {}).filter(([, form]) => db.pokedex.species?.[form.base]).map(([key]) => key);
+  const seen = new Set(rs?.hoenn?.megaSeen || []);
+  return forms.length > 0 && forms.every((key) => seen.has(key));
+}
+
+/** Conditions the data names (`config.cardStars[].rule`, `stage.clearRule`, `gates[].unlock.requireRule`, `leads[].need.rule`). */
+const rules = Object.freeze({ hoennDexReady, regiSealed, hoennLeagueCleared, leagueRematch: hoennLeagueCleared, megaSeenAll });
+
+/** What the end of a stage does besides its rewards (`onClear`, with `:argument`). */
+const onClear = Object.freeze({});
+
+/** Pictures for `assetOf` that `config.assets` does not list. */
+const assets = Object.freeze({
+  headMale: 'ui/hoenn/head_male.png',
+  headFemale: 'ui/hoenn/head_female.png',
+  rideMale: 'ui/hoenn/ride_male.png',
+  rideFemale: 'ui/hoenn/ride_female.png',
+  frontMale: 'trainers/hoenn/brendan.png',
+  frontFemale: 'trainers/hoenn/may.png',
+  backMale: 'trainers/hoenn/player_male_back.png',
+  backFemale: 'trainers/hoenn/player_female_back.png',
+  cardMale: 'trainers/hoenn/brendan.png',
+  cardFemale: 'trainers/hoenn/may.png',
+  partnerMale: 'trainers/hoenn/may.png',
+  partnerFemale: 'trainers/hoenn/brendan.png',
+});
+
+/** The League taken on again is won. Only the stronger teams are counted. */
+function onLeagueWin(rs, { stronger }) {
+  if (stronger) rs.leagueStrongWins = (Number(rs.leagueStrongWins) || 0) + 1;
+}
+
+export default Object.freeze({ choices, onClear, rules, assets, onLeagueWin });

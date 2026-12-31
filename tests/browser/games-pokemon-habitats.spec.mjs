@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('신오 획득처 483종과 계정별 떠돌이 상태', async ({ page }) => {
+test('신오 획득처 502종과 계정별 떠돌이 상태', async ({ page }) => {
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   const result = await page.evaluate(async () => {
     const root = '/v2/games/pokemon/';
@@ -18,7 +18,7 @@ test('신오 획득처 483종과 계정별 떠돌이 상태', async ({ page }) =
     return { dex, active, caught, found };
   });
   const { dex, active, caught, found } = result;
-  expect(Object.keys(dex)).toHaveLength(483); // 454 + 성도 Wave 1의 29종: 신오에는 사는 곳이 없어 사는 지방을 알린다
+  expect(Object.keys(dex)).toHaveLength(502); // 454 + 성도 Wave 1의 29종 + 호연 Wave 1의 새 종 19(L-121): 신오에는 사는 곳이 없어 사는 지방을 알린다
   for (const rows of Object.values(dex)) {
     expect(rows.length).toBeGreaterThan(0);
     expect(new Set(rows).size).toBe(rows.length);

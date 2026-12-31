@@ -35,13 +35,15 @@ const DUAL = `캐터피 단데기 버터플 뿔충이 딱충이 독침붕 아보
 // 성도 Wave 1: 관동·성도 스타팅 계열, 뮤츠·뮤, 성도 전설 6종, 톱치 계열. 신오에서는 얻을 수 없다(games-pokemon-johto-data.spec.mjs).
 const JOHTO = `이상해씨 이상해풀 이상해꽃 파이리 리자드 리자몽 꼬부기 어니부기 거북왕 뮤츠 뮤 치코리타 베이리프 메가니움 브케인 마그케인 블레이범 리아코 엘리게이 장크로다일
   라이코 앤테이 스이쿤 루기아 칠색조 세레비 톱치 비브라바 플라이곤`.split(/\s+/);
-const ADDED = [...NEW, ...RADAR, ...MARSH, ...LEGENDS, ...FOSSIL, ...DUAL, ...JOHTO];
+// 호연 Wave 1의 19종: 호연 스타팅 계열 9, 진주몽 계열 3, 호연 전설 7
+const HOENN = `나무지기 나무돌이 나무킹 아차모 영치코 번치코 물짱이 늪짱이 대짱이 진주몽 헌테일 분홍장이 라티아스 라티오스 가이오가 그란돈 레쿠쟈 지라치 테오키스`.split(' ');
+const ADDED = [...NEW, ...RADAR, ...MARSH, ...LEGENDS, ...FOSSIL, ...DUAL, ...JOHTO, ...HOENN];
 const byName = Object.fromEntries(Object.values(species).map((sp) => [sp.nameKo, sp]));
 
 test('새 종은 모두 데이터가 빠짐없고 기존 종과 같은 칸을 쓴다', () => {
   expect([NEW.length, RADAR.length]).toEqual([70, 93]);
   expect(ADDED.filter((n) => !byName[n])).toEqual([]);
-  expect(Object.keys(species)).toHaveLength(483); // 454 + 성도 Wave 1의 29종(새 레코드 26, trainerSpecies에서 승격 3)
+  expect(Object.keys(species)).toHaveLength(502); // 454 + 성도 Wave 1의 29종(새 레코드 26, trainerSpecies에서 승격 3) + 호연 Wave 1의 새 종 19(L-121)
   expect(db.pokedex.sinnohOrder).toHaveLength(210);
   // Only some species hold something in the wild or have a Platinum tutor move.
   const OWN = ['heldItems', 'ptTutor', 'eggMoves'];
@@ -85,7 +87,7 @@ test('기본 친밀도: 이어롤과 신오의 전설은 0에서 시작한다', 
   expect(species[387].baseHappiness).toBeGreaterThan(0);
 });
 
-test('노력치: 모든 종이 원작 값을 갖고, 종족값 어림과 다른 201종도 원작대로다', () => {
+test('노력치: 모든 종이 원작 값을 갖고, 종족값 어림과 다른 207종도 원작대로다', () => {
   const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
   const all = Object.values(species);
   const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
@@ -98,8 +100,8 @@ test('노력치: 모든 종이 원작 값을 갖고, 종족값 어림과 다른 
     return Object.fromEntries(STATS.filter((k) => b[k] === top).map((k) => [k, total >= 530 ? 3 : total >= 450 ? 2 : 1]));
   };
   const same = (a, b) => STATS.every((k) => (a[k] || 0) === (b[k] || 0));
-  expect(all.filter((sp) => !same(sp.evYield, guess(sp)))).toHaveLength(201);
-  expect(Object.fromEntries(STATS.map((k) => [k, all.reduce((n, sp) => n + (sp.evYield[k] || 0), 0)]))).toEqual({ hp: 135, atk: 199, def: 125, spa: 157, spd: 117, spe: 141 });
+  expect(all.filter((sp) => !same(sp.evYield, guess(sp)))).toHaveLength(207); // 201 + 호연 Wave 1의 나무돌이·늪짱이·헌테일·레쿠쟈·지라치·테오키스(L-121)
+  expect(Object.fromEntries(STATS.map((k) => [k, all.reduce((n, sp) => n + (sp.evYield[k] || 0), 0)]))).toEqual({ hp: 138, atk: 216, def: 127, spa: 169, spd: 120, spe: 148 });
   const KNOWN = { 세레비: { hp: 3 }, 뮤: { hp: 3 }, 아르세우스: { hp: 3 }, 잠만보: { hp: 2 }, 피카츄: { spe: 2 }, 후딘: { spa: 3 }, 킹드라: { atk: 1, spa: 1, spd: 1 }, 얼루기: { spa: 1 }, 이상해꽃: { spa: 2, spd: 1 } };
   for (const [name, evs] of Object.entries(KNOWN)) expect(byName[name].evYield, name).toEqual(evs);
 });

@@ -11,6 +11,7 @@
  */
 import { withJosa } from './josa.mjs';
 import { FIRST } from './migrate.mjs';
+import hoenn from './region_hoenn.mjs';
 import johto from './region_johto.mjs';
 import kanto from './region_kanto.mjs';
 
@@ -82,7 +83,7 @@ export function textOf(db, key) {
 }
 
 /** What a region brings along beside its data (region_<id>.mjs): `{ choices, onClear, rules, disguise, assets, roam }`, each of them optional. */
-const OWN = Object.freeze({ johto, kanto });
+const OWN = Object.freeze({ johto, kanto, hoenn });
 const ownById = (id) => (Object.hasOwn(OWN, id) ? OWN[id] : {});
 export const ownOf = (db) => ownById(regionOf(db).id);
 

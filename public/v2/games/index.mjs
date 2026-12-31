@@ -8,8 +8,8 @@ export const GAMES=[{id:'pokemon', name:'포켓몬', entry:'./index.mjs'}];
 export const POKEMON_MODULES = {
   engine: 'adventure alph_ruins amity apricorn bag_order battle battleground battlezone berries bug_contest charms clock cloud daycare '
     + 'device_save exchange finds fishing frontier game_corner gifts guide gym_locks gym_machines gym_puzzle gym_route headbutt honey item_sources josa kanto_puzzle looks machines '
-    + 'migrate migrate_johto migrate_kanto migrate_sinnoh people poffin points pokeathlon pokemon pokerus progress radar region '
-    + 'region_johto region_kanto resort roam rocket_trap safari speed state story town_services trainer_tower trainers underground wild',
+    + 'migrate migrate_hoenn migrate_johto migrate_kanto migrate_sinnoh people poffin points pokeathlon pokemon pokerus progress radar region '
+    + 'region_hoenn region_johto region_kanto resort roam rocket_trap safari speed state story town_services trainer_tower trainers underground wild',
   ui: 'alph_ruins alph_ruins_style amity apricorn apricorn_style assets battle_controls battleground battlezone berries bridge_scene '
     + 'bug_contest dungeon_puzzle dungeon_puzzle_style exchange ferry field_tools finds fishing frontier game_corner gifts gym_paint gym_paint_flat gym_paint_more gym_puzzle gym_puzzle_style habitats honey '
     + 'hub menu_kit menus people poffin poffin_kit pokeathlon pokeathlon_style present pt_bag pt_bag_style pt_card pt_card_style pt_detail '
