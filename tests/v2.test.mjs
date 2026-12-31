@@ -746,6 +746,34 @@ test('index.html preloads exactly the files app.mjs statically imports, and sw.j
  assert.ok(need.length>=20,'the import scan found the app files');assert.ok(!have.some(h=>/\?/.test(h)||/app\.mjs/.test(h)),'no version in a preload address: release.mjs rewrites the first app.mjs?v= it meets, and an address with ?v= would not match the import');
  assert.ok(html.indexOf('rel="modulepreload"')>html.indexOf('rel="stylesheet"'),'the style sheet is asked for first');
  const app=fs.readFileSync(root+'sw.js','utf8').match(/APP=\[([^\]]+)\]/)[1];for(const f of need)assert.ok(app.includes("'"+f+"'"),f+' is in the offline list')});
+test('sw.js: game pictures from the outer store share the kept files, are checked by hash, and come from this site when the store fails (2026-12-31)',async()=>{
+ const fs=await import('node:fs'),vm=await import('node:vm'),{createHash}=await import('node:crypto');const code=fs.readFileSync(new URL('../public/v2/sw.js',import.meta.url),'utf8');
+ const sh=t=>createHash('sha256').update(t).digest().subarray(0,6).toString('base64url'),SITE='https://f-flash.web.app',CDN='https://flash-game-assets.pages.dev',PIC='assets/pokemon/front/1.png',KEY=SITE+'/v2/games/pokemon/'+PIC;
+ const world=({list={[PIC]:sh('new')},cdn=()=>new Response('new',{headers:{'content-type':'image/png'}}),own=()=>new Response('new',{headers:{'content-type':'image/png'}}),host='f-flash.web.app'}={})=>{
+  const stores=new Map(),at=k=>new URL(typeof k==='string'?k:k.url,SITE+'/v2/').href,asked=[],on={},store=n=>{if(!stores.has(n))stores.set(n,new Map());const m=stores.get(n);return{match:async k=>m.get(at(k))?.clone(),put:async(k,x)=>{m.set(at(k),x.clone())},delete:async k=>m.delete(at(k)),keys:async()=>[...m.keys()].map(url=>({url})),addAll:async()=>{}}};
+  const art=JSON.stringify(list),me={cdn,own},fetch=async(r,o={})=>{const url=at(r);if(url.endsWith('games-code.json'))return new Response(JSON.stringify({release:code.match(/dc2-release-(\d+)/)[1],art:sh(art),files:{}}));if(url.endsWith('games-art.json'))return new Response(art);asked.push([url.startsWith(CDN)?'cdn':url===KEY?'own':url,o.cache,o.mode]);return url.startsWith(CDN)?me.cdn(o):me.own(o)};
+  const box={self:null,caches:{open:async n=>store(n),match:async()=>undefined,keys:async()=>[...stores.keys()],delete:async()=>{}},clients:{matchAll:async()=>[],claim(){}},location:{origin:SITE,hostname:host},fetch,crypto,Response,Headers,URL,TextEncoder,AbortSignal,btoa,Date,setTimeout:(...a)=>setTimeout(...a).unref(),Promise,console};box.self={addEventListener:(n,f)=>{on[n]=f},skipWaiting(){}};vm.runInNewContext(code,box);
+  const wait=[],go=async(url,{method='GET',headers={},clientId='p1'}={})=>{let got;on.fetch({request:{url,method,headers:new Headers(headers),mode:'no-cors'},clientId,respondWith:p=>{got=p},waitUntil:p=>wait.push(p)});if(!got)return null;const x=await got;await Promise.all(wait);return x};
+  return{go,asked,me,kept:()=>store('dckeep-games-1').match(KEY),put:(t,h=sh(t))=>store('dckeep-games-1').put(KEY,new Response(t,{headers:{'content-type':'image/png','x-hash':h}}))}},url=CDN+'/'+PIC;
+ // first time: from the store, readable (CORS), kept under this site's own path; the second time nothing is asked for
+ {const w=world(),x=await w.go(url);assert.equal(await x.text(),'new');assert.equal(x.headers.get('access-control-allow-origin'),'*');assert.deepEqual(w.asked,[['cdn','default','cors']]);const k=await w.kept();assert.equal(k.headers.get('x-hash'),sh('new'));assert.equal(k.headers.get('access-control-allow-origin'),'*');
+  const y=await w.go(url);assert.equal(await y.text(),'new');assert.equal(y.headers.get('content-type'),'image/png');assert.equal(y.headers.get('access-control-allow-origin'),'*');assert.equal(w.asked.length,1)}
+ // a picture kept from this site before there was a store is used as it is
+ {const w=world();await w.put('new');const x=await w.go(url);assert.equal(await x.text(),'new');assert.equal(x.headers.get('access-control-allow-origin'),'*');assert.deepEqual(w.asked,[])}
+ // another picture in this release: past the caches on the way, and the kept one is replaced
+ {const w=world();await w.put('old');assert.equal(await(await w.go(url)).text(),'new');assert.deepEqual(w.asked,[['cdn','no-cache','cors']]);assert.equal(await(await w.kept()).text(),'new')}
+ {const w=world({cdn:o=>new Response(o.cache==='no-cache'?'new':'old')});assert.equal(await(await w.go(url)).text(),'new');assert.deepEqual(w.asked.map(x=>x[1]),['default','no-cache'])}
+ // the store does not have the new picture yet, says 500 or 404, or does not answer: this site's own
+ for(const cdn of [()=>new Response('old'),()=>new Response('x',{status:500}),()=>new Response('',{status:404}),()=>{throw TypeError('Failed to fetch')}]){const w=world({cdn}),x=await w.go(url);assert.equal(await x.text(),'new');assert.equal(w.asked.at(-1)[0],'own');assert.equal(await(await w.kept()).text(),'new')}
+ {const w=world({list:{},cdn:()=>{throw TypeError('Failed to fetch')}});await w.go(url);await w.go(url);assert.deepEqual(w.asked.map(x=>x[0]),['cdn','own','own'])} // …and is left alone for a while
+ // neither: an older picture will do; without one it is an error, never a hang
+ {const no=()=>{throw TypeError('Failed to fetch')},w=world({cdn:no,own:no});assert.equal((await w.go(url)).type,'error');await w.put('old');assert.equal(await(await w.go(url)).text(),'old')}
+ // a picture that is not what the list says is shown when there is nothing better, but not kept
+ {const w=world({cdn:()=>new Response('odd'),own:()=>new Response('odd')});assert.equal(await(await w.go(url)).text(),'odd');assert.equal(await w.kept(),undefined)}
+ // everything else from elsewhere is none of its business
+ for(const [u,o] of [['https://flash-media-worker.flash-media-worker-deploy.workers.dev/media/a'],[CDN+'/other.png'],['https://example.com/assets/x.png'],[url,{method:'POST'}],[url,{headers:{range:'bytes=0-1'}}],[url,{clientId:''}]]){const w=world();assert.equal(await w.go(u,o),null,u);assert.deepEqual(w.asked,[])}
+ assert.equal(await world({host:'localhost'}).go(url),null);
+});
 test('release stamp is the same in sw.js, index.html, style.css and app.mjs',async()=>{const fs=await import('node:fs');const rd=f=>fs.readFileSync(new URL('../public/v2/'+f,import.meta.url),'utf8');
  const n=rd('sw.js').match(/dc2-release-(\d+)/)[1];assert.match(rd('index.html'),new RegExp('style\\.css\\?v='+n+'"'));assert.match(rd('index.html'),new RegExp('app\\.mjs\\?v='+n+'"'));assert.match(rd('style.css'),new RegExp('--dc-css-release:'+n+'[;}]'));assert.match(rd('app.mjs'),new RegExp('RELEASE='+n+';'))});
 
