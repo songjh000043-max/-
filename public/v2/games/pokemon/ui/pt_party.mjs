@@ -91,15 +91,15 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
   const status = egg ? null : ptStatus(monStatus(mon));
   const name = slotName(db, mon);
   const label = el('strong', {}, egg ? [name] : nameParts(db, mon, name));
-  // Kyurem with a dragon in it: which one, under its name.
+  // Kyurem with a dragon in it: which one, under its name (outside <strong> so the name text stays pure).
   const within = egg ? null : getSpecies(db, dragonIn(mon.key));
-  if (within) label.append(el('small', { className: 'pk-ptc-fused', text: `${withJosa(within.nameKo, '과', '와')} 합체함` }));
+  const fused = within ? el('small', { className: 'pk-ptc-fused', text: `${withJosa(within.nameKo, '과', '와')} 합체함` }) : null;
   label.style.setProperty('--fit', String(nameFit(name)));
   label.style.setProperty('--len', String(nameLen(name)));
   return el(tag, {
-    'aria-label': [name, egg ? null : `${lvText(mon)}, HP ${cur} / ${max}`, status?.textContent, out ? '배틀 중' : null, mega ? '메가진화할 수 있어요' : null].filter(Boolean).join(', '),
+    'aria-label': [name, fused?.textContent, egg ? null : `${lvText(mon)}, HP ${cur} / ${max}`, status?.textContent, out ? '배틀 중' : null, mega ? '메가진화할 수 있어요' : null].filter(Boolean).join(', '),
     ...props,
-    className: `pk-ptc ${shape} ${fainted ? 'is-fainted' : ''} ${egg ? 'is-egg' : ''} ${open ? 'is-open' : ''} ${out ? 'is-out' : ''} ${cls}`,
+    className: `pk-ptc ${shape} ${fainted ? 'is-fainted' : ''} ${egg ? 'is-egg' : ''} ${open ? 'is-open' : ''} ${out ? 'is-out' : ''} ${within ? 'is-fused' : ''} ${cls}`,
   }, [
     plate,
     el('span', {
@@ -112,6 +112,7 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
       egg ? null : ptGender(mon),
       egg ? null : ptShiny(mon),
     ]),
+    fused,
     // As in the original, a status badge takes the place of the level.
     status || (egg ? el('span', { className: 'pk-ptc-egg' }, eggHatchLine(mon).split(/(?<=[!?.] )/).map((text) => el('span', { text }))) : el('span', { className: 'pk-ptc-lv', text: lvText(mon) })),
     ...(egg ? [] : hpGauge(mon)),
