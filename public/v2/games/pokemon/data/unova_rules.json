@@ -98,7 +98,7 @@
    "fieldEffectKo": "큰 바위를 밀어서 움직여요.",
    "unlockStageId": "un03_sewers_plasma",
    "needBadge": 2,
-   "fromKo": "구름하수도에서 휴이에게 받아요"
+   "fromKo": "구름하수도에서 {rival}에게 받아요"
   },
   {
    "id": "fly",
@@ -134,7 +134,7 @@
    "fieldEffectKo": "바닷속 깊은 곳으로 들어가요.",
    "unlockStageId": "un_pg_hugh_undella",
    "needBadge": 8,
-   "fromKo": "물결마을에서 휴이에게 받아요"
+   "fromKo": "물결마을에서 {rival}에게 받아요"
   }
  ],
  "martCommon": [

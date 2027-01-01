@@ -491,6 +491,14 @@ export function grantExpToParty(db, regionState, defeatedMon, participants = nul
   return { gains };
 }
 
+const KELDEO = Object.freeze({ plain: '647', resolute: '647-resolute', move: 'secret-sword' });
+/** Forms that follow from what `mon` knows: Keldeo is resolute as long as it knows its own move. Nothing but the pictures differs. */
+export function settleForms(mon) {
+  const key = String(mon?.key ?? '');
+  if (key !== KELDEO.plain && key !== KELDEO.resolute) return;
+  mon.key = mon.moves?.some((m) => m.slug === KELDEO.move) ? KELDEO.resolute : KELDEO.plain;
+}
+
 export function learnOrReplaceMove(db, mon, newMoveSlug, replaceIdx) {
   const move = db?.moves?.[newMoveSlug];
   if (!move) {
@@ -503,11 +511,13 @@ export function learnOrReplaceMove(db, mon, newMoveSlug, replaceIdx) {
   const slot = buildMoveSlot(db, newMoveSlug);
   if (mon.moves.length < 4 && (replaceIdx == null || replaceIdx < 0)) {
     mon.moves.push(slot);
+    settleForms(mon);
     return { ok: true, learned: newMoveSlug, replaced: null };
   }
   if (replaceIdx != null && replaceIdx >= 0 && replaceIdx < mon.moves.length) {
     const replaced = mon.moves[replaceIdx].slug;
     mon.moves[replaceIdx] = slot;
+    settleForms(mon);
     return { ok: true, learned: newMoveSlug, replaced };
   }
   return { ok: false, reason: '잊을 기술을 골라 주세요.' };

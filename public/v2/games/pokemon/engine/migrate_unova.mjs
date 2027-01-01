@@ -7,12 +7,41 @@ import { normalizeUnova, variantOf } from './region_unova.mjs';
 
 const STORY_REV = 1;
 
+/** Two saves of two devices can leave one half of a fused Kyurem. Which dragon is in which, by key: no species data is read yet. */
+const DRAGON_IN = Object.freeze({ '646-white': '643', '646-black': '644' });
+const BOXES = 18;
+const SLOTS = 30;
+
+/** Every list of the save somebody can be in, as it was read. */
+const everyone = (merged, raw) => [
+  merged.party, ...(merged.boxes || []), raw.pcOverflow || merged.pcOverflow, (merged.daycare?.slots || []).map((slot) => slot?.mon), [merged.daycareSolo?.mon],
+].flatMap((list) => (Array.isArray(list) ? list : [])).filter((mon) => mon && !mon.isEgg);
+
+/**
+ * A dragon without its Kyurem goes to the first free place of the PC; with none free it stays where it is, and the next load tries again.
+ * A Kyurem without its dragon is only marked here: `settleFusion` (form_change.mjs) knows the numbers it goes back to.
+ */
+function matchFusion(merged, raw) {
+  const { fusion } = merged.unova;
+  const fused = everyone(merged, raw).filter((mon) => DRAGON_IN[mon.key]);
+  const paired = Boolean(fusion) && fused.some((mon) => DRAGON_IN[mon.key] === String(fusion.key));
+  if (fused.length > (paired ? 1 : 0)) merged.unova.fusionDirty = true;
+  if (!fusion || paired) return;
+  const boxes = merged.boxes || [];
+  if (boxes.length !== BOXES || boxes.some((box) => !Array.isArray(box) || box.length !== SLOTS)) return;
+  const box = boxes.find((list) => list.some((cell) => !cell));
+  if (!box) return;
+  box[box.findIndex((cell) => !cell)] = fusion;
+  merged.unova.fusion = null;
+}
+
 function migrate(merged, raw) {
   merged.storyRev = Math.max(STORY_REV, Number(raw.storyRev) || 1); // a save of a newer version keeps its own
   const variant = variantOf(raw.variant);
   if (variant) merged.variant = variant;
   else delete merged.variant; // not written before the story asks
   merged.unova = normalizeUnova(raw.unova);
+  matchFusion(merged, raw);
 }
 
 const needsStory = () => false;

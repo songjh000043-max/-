@@ -8,12 +8,12 @@
  */
 
 import { LEGACY_ORIGIN } from './migrate.mjs';
-import { regionOf } from './region.mjs';
+import { regionOf, seasonNow } from './region.mjs';
 import { hasCharm, OVAL_CHARM, shinyRolls } from './charms.mjs';
 import { applyLevelUpStatsAndMoves, createMon, expForLevel, isHiddenAbility, learnOrReplaceMove } from './pokemon.mjs';
 import { withJosa } from './josa.mjs';
-import { catchMon } from './looks.mjs';
-import { createEmptyDaycare, PARTY_CAPACITY, STAT_KEYS, storeMonInPC } from './state.mjs';
+import { catchMon, turnLook } from './looks.mjs';
+import { contestHoldKo, createEmptyDaycare, PARTY_CAPACITY, STAT_KEYS, storeMonInPC } from './state.mjs';
 
 export const DAYCARE_BASE_FEE = 100;
 export const DAYCARE_FEE_PER_LEVEL = 100;
@@ -113,6 +113,8 @@ export function depositToDaycare(db, rs, partyIdx, { devMode = false, ...house }
   if (!party.some((m, i) => i !== partyIdx && canBattle(m))) {
     return { ok: false, reason: '싸울 수 있는 포켓몬이 파티에 1마리는 남아 있어야 해요.' };
   }
+  const held = contestHoldKo(rs, mon);
+  if (held) return { ok: false, reason: held };
   party.splice(partyIdx, 1);
   put(slotIdx, {
     mon,
@@ -422,6 +424,7 @@ function hatchEgg(db, rs, egg, makeMon) {
     learnOrReplaceMove(db, mon, slug, null);
   }
   mon.hatched = true;
+  turnLook(db, mon, seasonNow(db, rs));
   if (egg.look) mon.look = egg.look;
   if (egg.ball) mon.ball = egg.ball;
   if (egg.pokerus) mon.pokerus = egg.pokerus;

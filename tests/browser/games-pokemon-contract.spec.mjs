@@ -365,6 +365,27 @@ test('계절: 달마다 봄·여름·가을·겨울이 돌고, 정하면 그대�
   expect(getSeason()).toBe(SEASONS[new Date().getMonth() % 4]);
 });
 
+test('계절 훅: 계절이 있는 지방만 계절을 알고, 고른 계절 → 달력 차례이며 시험의 계절이 맨 먼저다', () => {
+  const jan = new Date(2027, 0, 5, 12);
+  expect([getSeason(jan, 'winter'), getSeason(jan, null), getSeason(jan, undefined), getSeason(jan, 'fall')]).toEqual(['winter', 'spring', 'spring', 'spring']);
+  expect(HOOKS.season).toBe('fn');
+  for (const [id, db] of each) {
+    const has = (db.region.features || []).includes('seasons');
+    const fresh = createEmptyRegionState(id);
+    expect(SEASONS.includes(R.seasonNow(db, fresh)), id).toBe(has);
+    if (!has) expect([R.seasonNow(db, fresh), R.ownOf(db).season], id).toEqual([null, undefined]);
+    setSeason('winter');
+    expect([R.seasonNow(db, fresh), R.seasonNow(db, null)], id).toEqual(has ? ['winter', 'winter'] : [null, null]);
+    setSeason(null);
+  }
+  expect(hookErrors({ season: 'spring' })).toHaveLength(1);
+  expect(hookErrors({ season: () => null })).toEqual([]);
+  // Nobody but the region's own question may look at the calendar: an older region would start to have seasons of its own.
+  // (The picker itself says what the calendar has.)
+  const askers = CODE.filter(([path, text]) => !['engine/clock.mjs', 'ui/seasons.mjs'].includes(path) && /\bgetSeason\(/.test(text)).map(([path]) => path);
+  expect(askers).toEqual(['engine/region.mjs']);
+});
+
 /* ------------------------------------------------------------------ files */
 
 test('data·engine·ui 아래에는 폴더가 없다', () => {

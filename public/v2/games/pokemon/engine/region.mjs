@@ -9,6 +9,7 @@
  * Everything asks `regionOf(db)` / `configOf(db)` / `textOf(db, key)` / `assetOf(db, key)`. A caller without `db` gets the region
  * being played (`useRegion`), before that the first one of the list.
  */
+import { getSeason } from './clock.mjs';
 import { withJosa } from './josa.mjs';
 import { FIRST } from './migrate.mjs';
 import hoenn from './region_hoenn.mjs';
@@ -163,6 +164,13 @@ export const hasFeature = (db, id) => {
   return !Array.isArray(list) || list.includes(id);
 };
 
+/** The season it is in this region; null where there are none, and nobody else may look at the calendar for one. */
+export const seasonNow = (db, rs) => (hasFeature(db, 'seasons') ? getSeason(undefined, ownOf(db).season?.(rs) ?? null) : null);
+
+/** Rows of the data marked `variant`: whether they are on the side this save is on. Before a choice, and with one nobody knows, it is the first side. */
+const SIDES = Object.freeze(['black2', 'white2']);
+export const onSide = (rs, { variant } = {}) => !variant || variant === (SIDES.includes(rs?.variant) ? rs.variant : SIDES[0]);
+
 /** Species of the regional Pokédex, in its order (`pokedex.dexes[dexId]`). */
 export function dexOrderOf(db) {
   const { dexId } = regionOf(db);
@@ -176,7 +184,7 @@ export function dexGoalOf(db) {
   return exempt.length ? order.filter((key) => !exempt.includes(key)) : order;
 }
 
-const VILLAINS = Object.freeze(['galactic', 'rocket', 'magma', 'aqua']);
+const VILLAINS = Object.freeze(['galactic', 'rocket', 'magma', 'aqua', 'plasma']);
 /** `role` of a trainer of the villains' team. */
 export const isVillainRole = (role) => VILLAINS.includes(role);
 /** A stage held by the villains' team. */

@@ -7,7 +7,7 @@
 import { coinsOf, hasCoinCase } from './game_corner.mjs';
 import { catchMon } from './looks.mjs';
 import { withJosa } from './josa.mjs';
-import { createMon, gainFriendship, healParty, learnOrReplaceMove } from './pokemon.mjs';
+import { createMon, gainFriendship, healParty, learnOrReplaceMove, settleForms } from './pokemon.mjs';
 import { ownOf, readJson, regionOf } from './region.mjs';
 import { safariDateStamp } from './safari.mjs';
 import { hasNationalDex, PARTY_CAPACITY, PC_BOX_CAPACITY, PC_BOX_COUNT, storeMonInPC } from './state.mjs';
@@ -215,6 +215,7 @@ export function forgetMove(rs, partyIdx, moveSlug) {
   const at = mon.moves.findIndex((m) => m.slug === moveSlug);
   if (at < 0) return { ok: false, reason: '모르는 기술이에요.' };
   mon.moves.splice(at, 1);
+  settleForms(mon);
   return { ok: true, mon, forgot: moveSlug };
 }
 

@@ -111,6 +111,15 @@ test('이브이는 낮에 에브이, 밤에 블래키가 되고, 스카이폼 �
   expect(useGracidea(db, rs, shaymin)).toEqual({ ok: false, msg: '낮(06~18시)에만 쓸 수 있어요' });
 });
 
+test('계절을 고르지 않으면 달력 그대로고, 시각을 정해도 계절은 그대로다', () => {
+  const days = Array.from({ length: 12 }, (_, m) => new Date(2027, m, 15, 12));
+  const plain = days.map((d) => clock.getSeason(d));
+  expect(plain).toEqual([...clock.SEASONS, ...clock.SEASONS, ...clock.SEASONS]);
+  for (const none of [undefined, null, '', 'fall']) expect(days.map((d) => clock.getSeason(d, none)), String(none)).toEqual(plain);
+  clock.setClockHour(23);
+  expect(days.map((d) => clock.getSeason(d))).toEqual(plain);
+});
+
 test('대습초원: 밤에만 부우부·야부엉이 나오고 트로피우스는 낮에만 나온다', () => {
   const rs = save({ money: 5000 });
   safari.enterSafari(rs);

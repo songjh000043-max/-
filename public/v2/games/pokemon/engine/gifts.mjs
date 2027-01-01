@@ -9,11 +9,12 @@
 
 import { DAYTIME_KO, hourNow, isNight } from './clock.mjs';
 import { makeGiftEgg } from './daycare.mjs';
+import { changeForm } from './form_change.mjs';
 import { withJosa } from './josa.mjs';
-import { catchMon } from './looks.mjs';
+import { catchMon, turnLook } from './looks.mjs';
 import { fitsWhen, needMet, spendOne } from './people.mjs';
-import { calcStats, carryAbility, createMon, learnOrReplaceMove, statIvs, statNature } from './pokemon.mjs';
-import { ownOf, regionOf } from './region.mjs';
+import { createMon, learnOrReplaceMove } from './pokemon.mjs';
+import { ownOf, regionOf, seasonNow } from './region.mjs';
 import { PARTY_CAPACITY, storeMonInPC } from './state.mjs';
 
 const speciesOf = (db, key) => db?.pokedex?.species?.[String(key)] || null;
@@ -56,7 +57,8 @@ export function claimGift(db, rs, gift) {
   if (gift.need?.item) spendOne(rs, gift.need.item);
   const mon = gift.egg
     ? makeGiftEgg(db, gift.key, `${gift.placeKo}에서 받은 알`)
-    : createMon(db, gift.key, gift.level, { originRegion: regionOf(db).id, metLocation: gift.placeKo, metLevel: gift.level });
+    : createMon(db, gift.key, gift.level, { originRegion: regionOf(db).id, metLocation: gift.placeKo, metLevel: gift.level, ...(gift.shiny ? { shiny: true } : {}) });
+  if (!gift.egg) turnLook(db, mon, seasonNow(db, rs)); // as it looks on the day it is received
   // `moves`: what it brings along, taught over its oldest moves, unless the save says otherwise (`movesUnless: 'corner.flag'`).
   const [corner, flag] = String(gift.movesUnless || '').split('.');
   if (!(flag && rs[corner]?.[flag])) for (const [i, slug] of (gift.moves || []).entries()) learnOrReplaceMove(db, mon, slug, mon.moves.length < 4 ? null : i);
@@ -111,22 +113,6 @@ const ROTOM_MOVES = new Set(ROTOM_FORMS.map((f) => f.move).filter(Boolean));
 
 export const isRotom = (mon) => Boolean(mon) && !mon.isEgg && ROTOM_KEYS.has(String(mon.key));
 export const isShaymin = (mon) => Boolean(mon) && !mon.isEgg && ['492', 'shaymin-sky'].includes(String(mon.key));
-
-function changeForm(db, rs, mon, toKey) {
-  const from = speciesOf(db, mon.key);
-  const to = speciesOf(db, toKey);
-  const renamed = mon.nickname && mon.nickname !== from.nameKo;
-  mon.key = String(toKey);
-  carryAbility(mon, from, to);
-  if (!renamed) mon.nickname = to.nameKo;
-  const lost = Math.max(0, (mon.maxHp || 0) - (mon.hp || 0));
-  const fainted = !(mon.hp > 0);
-  mon.stats = calcStats(to, mon.level, statIvs(mon), mon.evs, statNature(mon), db.rules);
-  mon.maxHp = mon.stats.hp;
-  mon.hp = fainted ? 0 : Math.max(1, mon.maxHp - lost);
-  catchMon(db, rs, mon);
-  return to;
-}
 
 /**
  * Rotom's room: the old form's move gives way to the new one. With four other moves `replaceIdx` picks the one

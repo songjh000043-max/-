@@ -12,6 +12,7 @@
  *   for              somebody's lost thing (`world.people` id): nothing left to find once that person has been helped
  *   item             `coins`: `qty` coins for the Coin Case (engine/game_corner.mjs), out of reach without one that has room
  *   story            handed over by the story of its stage (`rewardItems`): it never lies here for the player
+ *   when             `{ season: ['winter'] }`: only then can it be reached; `{ variant }`: it lies there on that side of the story only
  *   from             places that are over once the story has passed them: what was left there turns up here
  *
  * A road hands its lying items out after its trainers; anywhere the player looks around for what is in reach (`lookAround`).
@@ -20,7 +21,7 @@
  */
 import { addCoins, canAddCoins, COIN_CASE } from './game_corner.mjs';
 import { withJosa } from './josa.mjs';
-import { hasHM, hmBadgeLockKo, ownOf } from './region.mjs';
+import { hasHM, hmBadgeLockKo, onSide, ownOf, seasonNow } from './region.mjs';
 import { trainersLeft } from './trainers.mjs';
 
 export const DOWSER = 'dowsing-machine';
@@ -52,7 +53,7 @@ const isOver = (rs, stageId) => Boolean(rs?.completedStages?.includes(stageId));
 function findsOf(db, world, rs, placeId) {
   const read = (id, over) => {
     const entry = world?.routeItems?.[id];
-    const list = (kind) => (entry?.[kind] || []).filter((e) => e?.id && e.item && !e.story && !isReturned(rs, e) && !ownOf(db).spotShut?.(rs, id, e.spot)).map((e) => (over || e.allTrainers ? { ...e, over, place: id } : e));
+    const list = (kind) => (entry?.[kind] || []).filter((e) => e?.id && e.item && !e.story && onSide(rs, e.when) && !isReturned(rs, e) && !ownOf(db).spotShut?.(rs, id, e.spot)).map((e) => (over || e.allTrainers ? { ...e, over, place: id } : e));
     return { field: list('field'), hidden: list('hidden') };
   };
   const all = [read(placeId, false), ...(world?.routeItems?.[placeId]?.from || []).filter((id) => isOver(rs, id)).map((id) => read(id, true))];
@@ -72,7 +73,13 @@ const COINS = 'coins';
 const noRoom = (rs, entry) => entry.item === COINS && !(rs?.bag?.[COIN_CASE] > 0 && canAddCoins(rs, entry.qty || 1));
 /** Something nobody gets past the trainers of its place for. */
 const isGuarded = (db, rs, entry) => Boolean(entry.allTrainers && db) && trainersLeft(db, rs, entry.place) > 0;
-const outOfReach = (db, rs, entry) => Boolean(missingHm(rs, entry) || missingItem(rs, entry)) || isTooEarly(rs, entry) || noRoom(rs, entry) || isGuarded(db, rs, entry);
+/** The seasons it waits for, when it is another one now. */
+const SEASONS_KO = Object.freeze({ spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' });
+function outOfSeason(db, rs, { when }) {
+  const now = when?.season && rs?.devMode !== true && seasonNow(db, rs);
+  return now && !when.season.includes(now) ? when.season : null;
+}
+const outOfReach = (db, rs, entry) => Boolean(outOfSeason(db, rs, entry)) || Boolean(missingHm(rs, entry) || missingItem(rs, entry)) || isTooEarly(rs, entry) || noRoom(rs, entry) || isGuarded(db, rs, entry);
 
 function lockKo(db, rs, entry) {
   if (noRoom(rs, entry)) return rs?.bag?.[COIN_CASE] > 0 ? '코인케이스에 자리가 있으면 주울 수 있어요' : '코인케이스가 있으면 주울 수 있어요';
@@ -83,6 +90,8 @@ function lockKo(db, rs, entry) {
   const item = !hm && missingItem(rs, entry);
   if (item) return (item === `${entry.bike}-bike` && db?.world?.config?.finds?.bikeLockKo) || `${withJosa(nameOf(db, item), '이', '가')} 있으면 닿을 수 있어요`;
   if (!hm && isGuarded(db, rs, entry)) return '트레이너를 모두 이기면 얻을 수 있어요';
+  const seasons = !hm && outOfSeason(db, rs, entry);
+  if (seasons) return `${seasons.map((s) => SEASONS_KO[s]).join('·')}에 갈 수 있는 곳이에요`;
   const ko = hm && (db?.rules?.hms?.find((h) => h.id === hm)?.nameKo || hm);
   return ko ? `${withJosa(ko, '이', '가')} 있으면 닿을 수 있어요` : '';
 }
@@ -135,7 +144,7 @@ export function pickUpPassed(db, world, rs, stageId, beaten = 0) {
 /** The hidden item the story sends the player here for (`world.questItems`), while it is still to be found. */
 function questHere(world, rs, id) {
   const quest = world?.questItems?.[id];
-  return quest && isOver(rs, quest.afterStage) && !isOver(rs, quest.untilStage) && !rs.bag?.[quest.item] ? quest : null;
+  return quest && !quest.by && isOver(rs, quest.afterStage) && !isOver(rs, quest.untilStage) && !rs.bag?.[quest.item] ? quest : null;
 }
 
 function pickUpQuest(db, rs, quest) {

@@ -29,6 +29,8 @@ export const HOOKS = Object.freeze({
   onBattleEnd: 'fn',
   /** Is this spot of the place out of reach just now: `(rs, placeId, spot) → boolean` (wild Pokémon and items lying there). */
   spotShut: 'fn',
+  /** The season picked by hand, one of `SEASONS` (clock.mjs), null = the calendar's: `(rs) → id | null` (`seasonNow`). */
+  season: 'fn',
   /** Forms of one battle that were met: `(rs) → keys of pokedex.megaForms`. */
   formsMet: 'fn',
   /** How often Red was beaten: `(rs) → number`. */
