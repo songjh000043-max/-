@@ -115,7 +115,8 @@ test('벨의 질문은 한 번뿐이고, 답하기 전에는 몇 번이든 용�
 
   const w = await openWalk('unova');
   const rs = w.newGame();
-  drive(w, rs, { until: (now) => now?.lines?.[now.current]?.choices, starter: '495' });
+  // L-121: the professor asks for the two names first (Wave 4), each with a yes or no of its own.
+  drive(w, rs, { until: (now) => rs.stageId === 'un01_bianca_starter' && now?.lines?.[now.current]?.choices, starter: '495' });
   const ask = () => { const now = w.summary(rs); return now.lines[now.current]; };
   expect([rs.stageId, rs.variant ?? null]).toEqual(['un01_bianca_starter', null]);
   const press = (i) => w.screenOf(rs).acts.find((a) => a.id === `choice:${i}`).run();
