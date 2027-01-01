@@ -10,6 +10,9 @@ permissions:
 concurrency:
   group: pre-game-${{ github.ref }}
   cancel-in-progress: true
+# Two game tests at a time on one machine; the site's suites stay at one. '1' puts it back.
+env:
+  PW_GAME_WORKERS: '2'
 jobs:
   webkit_plan:
     runs-on: ubuntu-latest
@@ -89,7 +92,7 @@ jobs:
           # On its own line so that a shard.mjs failure stops the step instead of leaving an empty list.
           files=$(node scripts/ci/shard.mjs ${{ matrix.shard }} 14)
           read -r -a FILES <<< "$files"
-          ARGS=("${FILES[@]}" --reporter=line --fully-parallel --workers=1 --retries=1)
+          ARGS=("${FILES[@]}" --reporter=line --fully-parallel "--workers=${PW_GAME_WORKERS:-1}" --retries=1)
           if command -v google-chrome >/dev/null 2>&1; then
             PW_CHANNEL=chrome npx playwright test "${ARGS[@]}"
           else
