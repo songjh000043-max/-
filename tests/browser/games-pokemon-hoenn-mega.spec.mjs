@@ -5,7 +5,7 @@ import { applyMega, canMega, formOf, keepsItem, megaFormFor, megaOn, revertForms
 import { calcStats, createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { chooseSmartPlayerAction } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { getStage, makeWildBoss } from '../../public/v2/games/pokemon/engine/story.mjs';
-import { gameData } from './games-kit.mjs';
+import { gameData, othersOf, readCensus } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['moves', 'rules', 'pokedex', 'items', 'abilities'].map((name) => [name, gameData(name)]));
 const regions = gameData('regions');
@@ -70,7 +70,7 @@ function clean(rs) {
 
 test('규칙이 없는 지방: 스위치도, 메가진화도, 원시회귀도, 새 칸도 없다', () => {
   expect(regions.filter((r) => r.mechanics?.includes('mega')).map((r) => r.id)).toEqual(['hoenn']);
-  for (const id of ['sinnoh', 'johto', 'kanto']) {
+  for (const id of othersOf('hoenn')) {
     const data = regionDb(id);
     expect(megaOn(data), id).toBe(false);
     for (const mon of [SCEPTILE, ['382', ['surf'], { heldItem: 'blue-orb' }], ['384', ['dragon-ascent']]]) {
@@ -88,10 +88,10 @@ test('규칙이 없는 지방: 스위치도, 메가진화도, 원시회귀도, �
   expect(fight([SCEPTILE], [SNORLAX], { data: plain }).can().hidden).toBe(true);
 });
 
-/* ------------------------------------------------------------------ 48 forms */
+/* ------------------------------------------------------------------ every form */
 
-test('48폼: 능력치·타입·특성·무게가 폼의 것이 되고, 교체해도 이어지며, 쓰러지거나 끝나면 본디 모습이다', () => {
-  expect([Object.keys(FORMS).length, REAL.length]).toEqual([50, 48]);
+test('쓰는 폼 모두: 능력치·타입·특성·무게가 폼의 것이 되고, 교체해도 이어지며, 쓰러지거나 끝나면 본디 모습이다', () => {
+  expect([Object.keys(FORMS).length, REAL.length]).toEqual([readCensus().megaFormsTotal, readCensus().megaFormsActive]);
   for (const [key, form] of REAL) {
     const primal = Boolean(form.orb);
     const mon = [form.base, ['splash', ...(form.move ? [form.move] : [])], { heldItem: form.item || form.orb || null, ability: 'run-away', hp: 70 }];
@@ -696,10 +696,10 @@ test('스위치: 할 수 없으면 까닭을 말하고, 이미 썼으면 `썼어
   const wide = await mountSwitch(page, { width: 1200, pocket: false });
   await expect(wide.locator('.is-long')).toBeVisible();
   await expect(wide.locator('.is-short')).toBeHidden();
-  for (const regionId of ['sinnoh', 'johto', 'kanto']) await expect(await mountSwitch(page, { width: 390, pocket: true, regionId })).toHaveCount(0);
+  for (const regionId of othersOf('hoenn')) await expect(await mountSwitch(page, { width: 390, pocket: true, regionId })).toHaveCount(0);
 });
 
-test('무대: 상대의 메가·원시 모습 48가지는 폰에서도 넓은 화면에서도 무대 위로 잘리지 않는다', async ({ page }) => {
+test('무대: 상대의 메가·원시 모습은 모두 폰에서도 넓은 화면에서도 무대 위로 잘리지 않는다', async ({ page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}${BASE}style.css`);

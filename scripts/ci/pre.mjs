@@ -1,4 +1,4 @@
-// What check-fast.mjs and webkit-scope.mjs both need: which files really changed, and whether a pre-test passed on a commit.
+// What check-fast.mjs, webkit-scope.mjs and region-scope.mjs need: which files really changed, and whether a pre-test passed on a commit.
 // Nothing runs on import.
 import { execFileSync } from 'node:child_process';
 import { STAMPED, stripStamps } from './scope.mjs';
@@ -40,9 +40,10 @@ export const short = (sha) => String(sha || 'none').slice(0, 7);
 export const withParents = (rev) => git('rev-list', '--parents', '-n', '1', rev).trim().split(/\s+/);
 
 // True only when workflowFile passed on exactly this commit, from a push to a branch it accepts, within the last 24 hours.
+// DRY_PRE_OK is true, false or the kind that passed: site, game, or region:<r>, which also answers for a pre-test of any region.
 export const prePassed = async (preSha, workflowFile, branchOk, dryKind) => {
   const dry = inCi ? '' : process.env.DRY_PRE_OK;
-  if (dry) return dry === 'true' || dry === dryKind;
+  if (dry) return dry === 'true' || dry === dryKind || (dryKind === 'region' && dry.startsWith('region:'));
   const token = process.env.GH_TOKEN;
   const repo = process.env.GITHUB_REPOSITORY;
   if (!token || !repo) throw new Error('GH_TOKEN or GITHUB_REPOSITORY missing');
@@ -75,3 +76,6 @@ export const prePassed = async (preSha, workflowFile, branchOk, dryKind) => {
 
 export const SITE_PRE = { file: 'pre-site.yml', ok: (b) => b === 'pre/site' || b.startsWith('pre/site-'), kind: 'site' };
 export const GAME_PRE = { file: 'pre-game.yml', ok: (b) => b === 'pre/game' || b.startsWith('pre/pk-'), kind: 'game' };
+// A region's pre-test runs only part of the game (region-scope.mjs), so it has a workflow and branches of its own and never counts as GAME_PRE.
+export const REGION_PRE = { file: 'pre-region.yml', ok: (b) => /^pre\/rg-[a-z0-9-]+$/.test(b), kind: 'region' };
+export const regionPreFor = (r) => ({ file: 'pre-region.yml', ok: (b) => b === `pre/rg-${r}`, kind: `region:${r}` });

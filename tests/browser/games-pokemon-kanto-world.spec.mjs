@@ -7,7 +7,7 @@ import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/ga
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { regionRule } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { PT_FAC_CSS } from '../../public/v2/games/pokemon/ui/pt_fac_style.mjs';
-import { gameData } from './games-kit.mjs';
+import { gameData, othersOf } from './games-kit.mjs';
 
 const BASE = '/v2/games/pokemon/';
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((name) => [name, gameData(name)]));
@@ -308,7 +308,7 @@ test('타운맵: 아직 못 가는 섬은 쪽이 없고, 소문을 누르면 그
   await page.locator('[data-pk-lead="krt_moltres"]').click();
   await expect(tab(page, 'sevii_123')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.pk-tmap-name')).toHaveText('등불산');
-  for (const region of ['sinnoh', 'johto']) {
+  for (const region of othersOf('kanto')) {
     await mountMap(page, region, { visited: [], flyUnlocked: true });
     await expect(page.locator('.pk-tmap-frame')).toBeVisible();
     expect(await page.locator('[role="tablist"]').count(), region).toBe(0);

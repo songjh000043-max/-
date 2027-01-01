@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
+import { readCensus } from './games-kit.mjs';
 
-test('이로치 502종의 앞뒤 도트 경로와 배치가 일반 폼과 일치한다', async ({ page }) => {
+test('이로치 모든 종의 앞뒤 도트 경로와 배치가 일반 폼과 일치한다', async ({ page }) => {
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/pokedex.json`);
   const result = await page.evaluate(async () => {
     const { getPokemonSprite, hasShinySprite, assetUrl } = await import('../ui/assets.mjs');
@@ -38,5 +39,5 @@ test('이로치 502종의 앞뒤 도트 경로와 배치가 일반 폼과 일치
     const unknown = { key: 'unknown', dexId: 487, sprites: { front: 'fallback.png' } };
     return [dex.length, errors, hasShinySprite(unknown), getPokemonSprite(unknown, 'front', true) === assetUrl('fallback.png')];
   });
-  expect(result).toEqual([502, [], false, true]); // 454 + 성도 Wave 1의 29종 + 호연 Wave 1의 새 종 19(L-121)
+  expect(result).toEqual([readCensus().species, [], false, true]);
 });

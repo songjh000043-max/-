@@ -6,7 +6,7 @@ import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.m
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
 import { arceusLock, createMon, getLevelUpEvolutionCandidates } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { canEnterRegion, dexOrderOf } from '../../public/v2/games/pokemon/engine/region.mjs';
-import { gameData } from './games-kit.mjs';
+import { gameData, openRegions, readCensus } from './games-kit.mjs';
 
 const span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items', 'rules'].map((name) => [name, gameData(name)]));
@@ -26,7 +26,7 @@ const ALL = [...NEW, ...UP];
 /* ------------------------------------------------------------------ species */
 
 test('새 종 26과 승격 3: 다른 종과 같은 칸을 모두 채우고, 기술·특성·성장이 실제로 있다', () => {
-  expect([NEW.length, ALL.length, Object.keys(species).length]).toEqual([26, 29, 502]); // 483 + 호연 Wave 1의 새 종 19(L-121)
+  expect([NEW.length, ALL.length, Object.keys(species).length]).toEqual([26, 29, readCensus().species]);
   expect(pokedex.trainerSpecies).toEqual({});
   const OWN = ['heldItems', 'ptTutor', 'eggMoves'];
   const columns = (sp) => Object.keys(sp).filter((k) => !OWN.includes(k));
@@ -114,7 +114,7 @@ test('신오는 그대로: 도감 210, 시작의 방의 225종, 빛나는부적�
   expect(pokedex.sinnohOrder).toHaveLength(210);
   expect(pokedex.dexes.sinnoh).toEqual(pokedex.sinnohOrder);
   expect(ALL.filter((k) => !pokedex.arceusExempt.includes(k))).toEqual([]);
-  expect([pokedex.arceusExempt.length, new Set(pokedex.arceusExempt).size]).toEqual([267, 267]); // 248 + 호연 Wave 1의 새 종 19(L-121)
+  expect([pokedex.arceusExempt.length, new Set(pokedex.arceusExempt).size]).toEqual([readCensus().arceusExempt, readCensus().arceusExempt]);
   const before = Object.keys(species).filter((k) => !pokedex.arceusExempt.includes(k));
   expect(arceusLock(sinnoh, { pokedexCaught: before })).toBe('');
   expect(arceusLock(sinnoh, { pokedexCaught: ALL })).toContain('(0/225종)');
@@ -141,7 +141,7 @@ const ITEMS = `red-apricorn 458 빨간규토리 berries|blue-apricorn 459 파란
 
 test('성도 도구 33개: 이름·번호·주머니·그림 자리, 상점에서 사지 못하는 값', () => {
   expect(ITEMS).toHaveLength(33);
-  expect(Object.keys(items)).toHaveLength(464); // 366 + 관동 Wave 1의 15개(중요한 물건 14, 노랑비드로) + 호연 Wave 1의 83개(메가스톤 47, 핵심·지닌 도구 36). 까닭 있는 개수 변경이라 정확한 값으로 고침(L-121)
+  expect(Object.keys(items)).toHaveLength(readCensus().items);
   const fields = ['slug', 'id', 'nameKo', 'nameEn', 'pocket', 'category', 'buyPrice', 'sellPrice', 'effectKo', 'numbers', 'icon'];
   for (const [slug, id, nameKo, pocket] of ITEMS) {
     const it = items[slug];
@@ -211,8 +211,7 @@ test('지방 목록: 성도의 값이 채워졌고 아직 열리지 않았다', 
   expect(r.features).toEqual(['trainers', 'wild', 'people', 'finds', 'daycare', 'townServices', 'rocketTrap', 'fieldTools', 'apricorn', 'bugContest', 'alphRuins', 'pokeathlon', 'safari', 'gameCorner', 'frontier', 'rematch', 'phone', 'gymPuzzle']);
   // The story has a beginning (`startStageId`): a developer gets in, nobody else does.
   expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([true, true]);
-  // L-121: Hoenn Wave 5 opened Hoenn, the fourth region anybody can enter.
-  expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh', 'kanto', 'johto', 'hoenn']);
+  expect(openRegions()).toContain('johto'); // the whole list is `census`
 });
 
 /* ------------------------------------------------------------------ balls */

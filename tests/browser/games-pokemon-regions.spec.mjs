@@ -5,11 +5,13 @@ import { loadFacilities } from '../../public/v2/games/pokemon/engine/town_servic
 import { loadSafariAreas } from '../../public/v2/games/pokemon/engine/safari.mjs';
 import { loadMapInfo, readJson } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { createEmptySave, disableDevMode, enableDevMode, keepDevBackup, normalizeRegionState, normalizeSave, refillDevBag, resetRegionSave } from '../../public/v2/games/pokemon/engine/state.mjs';
-import { expectNoOverflow, openFromMenu, openGame, patchState, playUntil, readState, routeTestRegion, setPane, TEST_REGION } from './games-kit.mjs';
+import { closedRegions, expectNoOverflow, openFromMenu, openGame, patchState, playUntil, readRegions, readState, routeTestRegion, setPane, TEST_REGION } from './games-kit.mjs';
 
 const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const hubOf = (page) => page.locator('[data-pk-modal="region-hub"]');
 const cardOf = (page, name) => hubOf(page).locator('.pk-region-card', { hasText: name });
+/** Regions nobody can enter yet; none of them one day. */
+const SHUT = closedRegions().map((id) => readRegions().find((r) => r.id === id));
 const openHub = (page) => openFromMenu(page, 'regions');
 const current = async (page) => (await readState(page)).currentRegion;
 const watch = (page) => {
@@ -48,8 +50,7 @@ for (const size of [{ width: 1200, height: 900 }, { width: 390, height: 844 }]) 
 
     await openHub(page);
     await expect(cardOf(page, '시험지방')).toContainText('0/1');
-    // L-121: Hoenn is playable since its Wave 5; the next one still shut is Unova.
-    await expect(cardOf(page, '하나지방').getByRole('button')).toBeDisabled();
+    if (SHUT.length) await expect(cardOf(page, SHUT[0].nameKo).getByRole('button')).toBeDisabled();
     await expect(cardOf(page, '호연지방').getByRole('button')).toBeEnabled();
     await expect(cardOf(page, '관동지방').getByRole('button')).toBeEnabled();
     await expect(cardOf(page, '성도지방').getByRole('button')).toBeEnabled();
@@ -376,9 +377,9 @@ test('준비 중인 지방: 일반 계정은 못 들어가고, 관리자는 개�
   await dev.click();
   await expect(dev).toBeChecked();
   await openHub(page);
-  // A region without a beginning stays shut even here.
-  // Unova: Wave 1 gave Kanto, and later Hoenn, a `startStageId`, so a developer may enter those (hoenn-data.spec). L-121
-  await expect(cardOf(page, '하나지방').getByRole('button', { name: '준비 중' })).toBeDisabled();
+  // A region without a beginning stays shut even here. (One that has a `startStageId` and is not open yet lets a developer in.)
+  const blank = SHUT.find((r) => !r.startStageId);
+  if (blank) await expect(cardOf(page, blank.nameKo).getByRole('button', { name: '준비 중' })).toBeDisabled();
   expect(asked.filter((name) => name.startsWith(TEST_REGION))).toEqual([]);
   await cardOf(page, '시험지방').getByRole('button', { name: '시험 모험 시작' }).click();
   await expect.poll(() => current(page)).toBe(TEST_REGION);

@@ -14,6 +14,9 @@ on:
         default: false
 permissions:
   contents: read
+# Two game tests at a time on one machine; the site's suites stay at one. '1' puts it back.
+env:
+  PW_GAME_WORKERS: '2'
 jobs:
   # Picks the deploy path and the browser suites. Kept free of npm so that the browser jobs start within seconds.
   plan:
@@ -24,6 +27,7 @@ jobs:
       actions: read
     outputs:
       fast: ${{ steps.fast.outputs.fast }}
+      skip_game: ${{ steps.fast.outputs.skip_game }}
       scope: ${{ steps.scope.outputs.scope }}
       site_mode: ${{ steps.scope.outputs.site_mode }}
       site_shards: ${{ steps.scope.outputs.site_shards }}
@@ -43,6 +47,7 @@ jobs:
       # Fast path: compares against the LIVE deployed.json sha (never github.event.before).
       # Pushes touching rules, workflow/scripts, sw.js/index.html logic, sync/cloud, or game saves take the full path,
       # unless the exact merged tree already passed pre-site.yml or pre-game.yml on a pre/ branch (check-fast.mjs preTested).
+      # [region:<r>] pushes need a pass of pre-region.yml (preTestedRegion). skip_game is true only together with fast (skipGame).
       - name: Decide fast or full deploy
         id: fast
         env:
@@ -127,8 +132,11 @@ jobs:
           path: test-results/
 
   # Game E2E: full/game = every spec on 7/14 duration-weighted shards via scripts/ci/shard.mjs; bridge = the 3 specs that touch the site.
+  # skip_game: a [fast] push whose exact tree already passed every game spec in pre-game.yml, with no save or sync file changed.
+  # fast_deploy does not wait for this job. build_and_deploy needs its success, but runs only when fast is not true, and then skip_game is false.
   browser_game:
     needs: [plan]
+    if: needs.plan.outputs.skip_game != 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -147,12 +155,12 @@ jobs:
           GAME_TOTAL: ${{ needs.plan.outputs.game_total }}
         run: |
           if [ "$GAME_MODE" = "bridge" ]; then
-            ARGS=(games-pokemon.spec.mjs games-pokemon-input.spec.mjs games-pokemon-cloud.spec.mjs --reporter=line --fully-parallel --workers=1 --retries=1 "--shard=${{ matrix.shard }}/3")
+            ARGS=(games-pokemon.spec.mjs games-pokemon-input.spec.mjs games-pokemon-cloud.spec.mjs --reporter=line --fully-parallel "--workers=${PW_GAME_WORKERS:-1}" --retries=1 "--shard=${{ matrix.shard }}/3")
           else
             # On its own line so that a shard.mjs failure stops the step instead of leaving an empty list.
             files=$(node scripts/ci/shard.mjs ${{ matrix.shard }} "$GAME_TOTAL")
             read -r -a FILES <<< "$files"
-            ARGS=("${FILES[@]}" --reporter=line --fully-parallel --workers=1 --retries=1)
+            ARGS=("${FILES[@]}" --reporter=line --fully-parallel "--workers=${PW_GAME_WORKERS:-1}" --retries=1)
           fi
           if command -v google-chrome >/dev/null 2>&1; then
             PW_CHANNEL=chrome npx playwright test "${ARGS[@]}"
@@ -285,7 +293,7 @@ jobs:
       - name: Browser UI regression tests — game after deploy (shard ${{ matrix.shard }}/7)
         run: |
           files=$(node scripts/ci/shard.mjs ${{ matrix.shard }} 7)
-          ARGS="$files --reporter=line --fully-parallel --workers=1 --retries=1"
+          ARGS="$files --reporter=line --fully-parallel --workers=${PW_GAME_WORKERS:-1} --retries=1"
           if command -v google-chrome >/dev/null 2>&1; then
             PW_CHANNEL=chrome npx playwright test $ARGS
           else

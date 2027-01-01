@@ -20,7 +20,7 @@ const wild = (rs, scene = PLAIN) => createBattle(db, { kind: 'wild', regionState
 
 test.afterEach(() => clock.setClockHour(null));
 
-test('시간대 경계: 아침 06시, 낮 10시, 노을 17시, 밤 18시', async ({ page }) => {
+test('시간대 경계: 아침 06시, 낮 10시, 노을 17시, 밤 18시', { tag: '@clock' }, async ({ page }) => {
   const at = {
     '05:59': ['밤', 'night'], '06:00': ['아침', 'day'], '09:59': ['아침', 'day'], '10:00': ['낮', 'day'],
     '16:59': ['낮', 'day'], '17:00': ['낮', 'evening'], '17:59': ['낮', 'evening'], '18:00': ['밤', 'night'],
@@ -154,7 +154,7 @@ const region = (page) => page.evaluate(() => { const s = window.__pkDebug.getSta
 const shown = (page) => page.evaluate(() => ['.pk-bg', '.pk-ground-enemy', '.pk-ground-player']
   .map((q) => document.querySelector(q)?.getAttribute('src')?.split('/assets/')[1]));
 
-test('화면: 배틀 중에 밤이 되어도 그림은 그대로고, 배틀이 끝나면 밤 배경이 된다', async ({ page }) => {
+test('화면: 배틀 중에 밤이 되어도 그림은 그대로고, 배틀이 끝나면 밤 배경이 된다', { tag: '@clock' }, async ({ page }) => {
   const errors = await boot(page, { time: '17:59' });
   const rs = save();
   clock.setClockHour(17);
@@ -178,7 +178,7 @@ test('화면: 배틀 중에 밤이 되어도 그림은 그대로고, 배틀이 �
   expect(errors).toEqual([]);
 });
 
-test('화면: 밤이 되면 쉐이미가 한마디와 함께 랜드폼으로 돌아온다', async ({ page }) => {
+test('화면: 밤이 되면 쉐이미가 한마디와 함께 랜드폼으로 돌아온다', { tag: '@clock' }, async ({ page }) => {
   const party = [createMon(db, '387', 50), createMon(db, 'shaymin-sky', 30)];
   const errors = await boot(page, { over: { party }, time: '17:59' });
   expect((await region(page)).party[1].key).toBe('shaymin-sky');
@@ -191,7 +191,7 @@ test('화면: 밤이 되면 쉐이미가 한마디와 함께 랜드폼으로 돌
 });
 
 for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) {
-  test(`개발자 시간(${size.width}): 아침·낮·밤을 고르고, 개발자 모드를 끄면 실제 시각이다`, async ({ page }) => {
+  test(`개발자 시간(${size.width}): 아침·낮·밤을 고르고, 개발자 모드를 끄면 실제 시각이다`, { tag: '@clock' }, async ({ page }) => {
     const errors = await boot(page, { admin: true, size, over: { party: [createMon(db, '387', 50)] } });
     await page.evaluate(() => window.__pkDebug.openMenu('dev'));
     await expect(page.locator('[data-pk-dev-hour]')).toHaveCount(0); // only with dev mode on

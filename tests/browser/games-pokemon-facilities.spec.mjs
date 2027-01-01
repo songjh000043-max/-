@@ -420,7 +420,7 @@ async function boot(page, { admin = false } = {}) {
 }
 const act = (page, id) => page.locator(`[data-pk-safari="${id}"]`);
 
-test('화면: 대습초원 — 입장·망원경·구역·배틀·새로고침·종료', async ({ page }) => {
+test('화면: 대습초원 — 입장·망원경·구역·배틀·새로고침·종료', { tag: '@clock' }, async ({ page }) => {
   const { errors, visit, region, patch, fits } = await boot(page);
   await visit('ch07_pastoria_gym');
   await page.locator('[data-pk-facility="safari"]').click();

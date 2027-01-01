@@ -1,6 +1,6 @@
 /** 배틀존 순환 도로망: 새 스테이지 9곳, 지도·공중날기, 상시 모래바람, 마이스터의 집, 궁극기 전수자의 집, 하얀 바위. */
 import { test, expect } from '@playwright/test';
-import { openFromMenu } from './games-kit.mjs';
+import { openFromMenu, readCensus } from './games-kit.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { createEmptyRegionState, disableDevMode, enableDevMode, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -318,7 +318,7 @@ test('마이스터: 선물·교환은 한 번씩이고, 알·엉뚱한 종·마�
   expect(bz.nextDexTargets(db, rs, (key) => habitatLines(db, rs, key))).toEqual([]);
   // The species of other regions are never recommended: with only them left, the list is empty.
   const elsewhere = Object.keys(db.pokedex.otherRegionKo);
-  expect(elsewhere).toHaveLength(54); // 전설 6 + 성도 Wave 1의 29종 + 호연 Wave 1의 새 종 19(L-121)
+  expect(elsewhere).toHaveLength(readCensus().otherRegionKoTotal);
   Object.assign(rs, { nationalDex: true, pokedexSeen: elsewhere, pokedexCaught: Object.keys(db.pokedex.species).filter((k) => !elsewhere.includes(k)) });
   expect(bz.nextDexTargets(db, rs, (key) => habitatLines(db, rs, key))).toEqual([]);
   rs.pokedexCaught = rs.pokedexCaught.filter((k) => k !== '450');

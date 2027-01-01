@@ -251,7 +251,7 @@ async function mountGame(page, rs, points = 500) {
 }
 const state = (page) => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh);
 
-test('화면: 포켓트레로 풀숲을 골라 싸우고, 이기면 풀숲이 다시 흔들린다', async ({ page }) => {
+test('화면: 포켓트레로 풀숲을 골라 싸우고, 이기면 풀숲이 다시 흔들린다', { tag: '@clock' }, async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   const rs = save('ch03_route_204');
@@ -327,7 +327,7 @@ for (const [height, size] of [[844, 32], [600, 24]]) {
   });
 }
 
-test('화면: 연쇄가 몇 마리인지, 언제 왜 끊어졌는지 보인다', async ({ page }) => {
+test('화면: 연쇄가 몇 마리인지, 언제 왜 끊어졌는지 보인다', { tag: '@clock' }, async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   const patches = (go) => [0, 1, 2, 3].map((i) => ({ x: i, y: 4 - (i % 2), hard: false, go, shiny: false }));
@@ -382,7 +382,7 @@ test('화면: 연쇄가 몇 마리인지, 언제 왜 끊어졌는지 보인다',
   expect(errors).toEqual([]);
 });
 
-test('화면: 잔모래마을에서 오늘의 대량발생을 듣고, 타운맵과 그 길에도 나온다', async ({ page }) => {
+test('화면: 잔모래마을에서 오늘의 대량발생을 듣고, 타운맵과 그 길에도 나온다', { tag: '@clock' }, async ({ page }) => {
   await page.clock.setFixedTime(new Date(2026, 11, 24, 12));
   const rs = save('ch01_sandgem_lab');
   const today = swarmToday(db, rs, NOON);

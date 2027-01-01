@@ -9,6 +9,7 @@ import { createMon, evolveMon, isHiddenAbility } from '../../public/v2/games/pok
 import { settleBattleWin, useFieldItem } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { LEAGUE_ROOMS } from '../../public/v2/games/pokemon/engine/trainers.mjs';
+import { readCensus } from './games-kit.mjs';
 
 const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, ROOT)));
@@ -59,7 +60,7 @@ function times(slug, { mine = 'run-away', foe = 'run-away', prepare = () => {} }
 
 test('종마다 9세대의 숨겨진 특성이 있고, 야생·선물·트레이너의 포켓몬은 갖고 나오지 않는다', () => {
   const hidden = Object.keys(species).filter((k) => species[k].hiddenAbility);
-  expect(hidden).toHaveLength(448); // 411 + 성도 Wave 1의 25종(뮤·세레비·비브라바·플라이곤은 숨겨진 특성이 없다) + 호연 Wave 1의 12종(전설 7종은 없다)(L-121)
+  expect(hidden).toHaveLength(readCensus().hiddenAbilities);
   for (const k of hidden) {
     const { hiddenAbility, abilities, nameKo } = species[k];
     expect(abilities, nameKo).not.toContain(hiddenAbility);

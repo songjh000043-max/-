@@ -17,11 +17,13 @@ import {
   createEmptyRegionState, createEmptySave, depositToCrossRegionBank, disableDevMode, enableDevMode, normalizeRegionState, normalizeSave, withdrawFromCrossRegionBank,
 } from '../../public/v2/games/pokemon/engine/state.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
-import { brokenImages, expectNoOverflow, gameData, openGame, patchState, playUntil, readState } from './games-kit.mjs';
+import { brokenImages, expectNoOverflow, gameData, openGame, othersOf, patchState, playUntil, readState, startedRegions } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((name) => [name, gameData(name)]));
 const REGIONS = gameData('regions');
-const IDS = ['sinnoh', 'johto', 'kanto', 'hoenn'];
+const IDS = startedRegions();
+/** Which one it is, from 1: `rich` makes every number of a region from it. */
+const nth = (id) => IDS.indexOf(id) + 1;
 const load = (id) => ({
   ...shared, region: REGIONS.find((r) => r.id === id), rules: { ...gameData('rules'), ...gameData(`${id}_rules`) }, story: gameData(`${id}_story`), world: gameData(`${id}_world`),
   rematches: gameData(`${id}_rematches`), mapInfo: gameData(`${id}_map_info`), gym_puzzles: gameData(`${id}_gym_puzzles`), ...(id !== 'sinnoh' && { facilities: gameData(`${id}_facilities`) }),
@@ -71,7 +73,7 @@ function rich(id, n, variant) {
   else rs.frontier = { ...rs.frontier, streaks: { tower: n * 6 }, best: { tower: n * 6 }, bp: n * 5 };
   return normalizeRegionState(plain(rs), id);
 }
-const fourRegions = (variant = 'ruby') => normalizeSave({ ...createEmptySave(), currentRegion: 'hoenn', regions: Object.fromEntries(IDS.map((id, i) => [id, rich(id, i + 1, variant)])) });
+const fourRegions = (variant = 'ruby') => normalizeSave({ ...createEmptySave(), currentRegion: 'hoenn', regions: Object.fromEntries(IDS.map((id) => [id, rich(id, nth(id), variant)])) });
 /** What must not leak from one region into another. */
 const partsOf = (whole) => Object.fromEntries(Object.entries(whole.regions).map(([id, rs]) => [id, plain({
   money: rs.money, bag: rs.bag, boxes: rs.boxes, badges: rs.badges, party: rs.party, streaks: rs.frontier?.streaks, best: rs.frontier?.best, bp: rs.frontier?.bp, coins: rs.coins, done: rs.completedStages, at: rs.stageId,
@@ -84,10 +86,10 @@ for (const variant of SIDES) {
   test(`격리(${variant}): 네 지방을 열 번 오가며 저마다 벌고 사도 다른 지방의 돈·가방·PC·배지·연승·갈래는 그대로다`, () => {
     let whole = fourRegions(variant);
     const first = partsOf(whole);
-    expect(IDS.map((id) => first[id].money)).toEqual([1001, 2002, 3003, 4004]);
-    expect(IDS.map((id) => first[id].badges.length)).toEqual([1, 2, 3, 4]);
-    expect([first.sinnoh.streaks.tower, first.johto.streaks.tower, first.hoenn.streaks.maison_super, first.hoenn.best.maison]).toEqual([6, 12, 9, 24]);
-    expect(IDS.map((id) => first[id].own[0])).toEqual([null, null, null, variant]);
+    expect(IDS.map((id) => first[id].money)).toEqual(IDS.map((id) => 1001 * nth(id)));
+    expect(IDS.map((id) => first[id].badges.length)).toEqual(IDS.map(nth));
+    expect([first.sinnoh.streaks.tower, first.johto.streaks.tower, first.hoenn.streaks.maison_super, first.hoenn.best.maison]).toEqual([6 * nth('sinnoh'), 6 * nth('johto'), 9, 24]);
+    expect(IDS.map((id) => first[id].own[0])).toEqual(IDS.map((id) => (id === 'hoenn' ? variant : null)));
     expect(first.hoenn.own[1]).toEqual(own(variant).hoenn);
     try {
       for (let i = 1; i <= 10; i += 1) for (const id of IDS) {
@@ -159,7 +161,7 @@ test('저장: 옛·빈·깨진 호연 저장이 열리고, 두 번 열어도 같
   const { hoenn: __, ...others } = plain(whole.regions);
   for (const [name, raw] of Object.entries(list)) {
     const read = normalizeSave({ ...plain(whole), regions: { ...plain(whole.regions), hoenn: raw } });
-    for (const id of ['sinnoh', 'johto', 'kanto']) expect(plain(read.regions[id]), `${name} ${id}`).toEqual(others[id]);
+    for (const id of othersOf('hoenn')) expect(plain(read.regions[id]), `${name} ${id}`).toEqual(others[id]);
     const rs = normalizeRegionState(plain(read.regions.hoenn), 'hoenn');
     expect([Array.isArray(rs.badges), Array.isArray(rs.completedStages), Array.isArray(rs.party), Array.isArray(rs.boxes)], name).toEqual([true, true, true, true]);
     expect(plain(normalizeRegionState(plain(rs), 'hoenn')), name).toEqual(plain(rs));
@@ -167,10 +169,10 @@ test('저장: 옛·빈·깨진 호연 저장이 열리고, 두 번 열어도 같
     for (const rule of ['megaSeenAll', 'maison50', 'trickSolved', 'hoennLeagueCleared', 'sealBroken', 'hoennDexReady']) expect(regionRule(db, rs, rule), `${name} ${rule}`).toBe(false);
     expect([rs.variant, rs.hoenn], name).toEqual(name === 'torn' ? ['ruby', { ...NEW_CORNER, megaSeen: ['254-mega'] }] : [null, NEW_CORNER]);
   }
-  expect(normalizeSave({ ...plain(whole), regions: { ...plain(whole.regions), hoenn: list.old } }).regions.hoenn).toMatchObject({ money: 4004, badges: whole.regions.hoenn.badges, completedStages: whole.regions.hoenn.completedStages });
+  expect(normalizeSave({ ...plain(whole), regions: { ...plain(whole.regions), hoenn: list.old } }).regions.hoenn).toMatchObject({ money: 1001 * nth('hoenn'), badges: whole.regions.hoenn.badges, completedStages: whole.regions.hoenn.completedStages });
   // A save that has never heard of Hoenn does not get one until the player goes there.
   const never = normalizeSave({ ...plain(whole), currentRegion: 'sinnoh', regions: others });
-  expect([Object.keys(never.regions).sort(), never.currentRegion]).toEqual([['johto', 'kanto', 'sinnoh'], 'sinnoh']);
+  expect([Object.keys(never.regions).sort(), never.currentRegion]).toEqual([othersOf('hoenn').sort(), 'sinnoh']);
 });
 
 test('새 게임: 한 번도 다시 열지 않은 저장에도 화산재와 만난 메가 모습이 적힌다', () => {
@@ -405,7 +407,7 @@ test('화면: 신오 ↔ 성도 ↔ 관동 ↔ 호연을 열 번 오가도 돈·
   await put(page, fourRegions('sapphire'));
   const parts = async () => partsOf(await readState(page));
   const first = await parts();
-  expect(IDS.map((id) => [first[id].money, first[id].own[0]])).toEqual([[1001, null], [2002, null], [3003, null], [4004, 'sapphire']]);
+  expect(IDS.map((id) => [first[id].money, first[id].own[0]])).toEqual(IDS.map((id) => [1001 * nth(id), id === 'hoenn' ? 'sapphire' : null]));
   const hub = page.locator('[data-pk-modal="region-hub"]');
   for (let i = 0; i < 10; i += 1) {
     for (const id of IDS) {
@@ -435,7 +437,7 @@ test('화면: 옛·빈·깨진 호연 저장으로 게임을 열어도 오류 �
     await openGame(page, { key });
     await expect.poll(() => page.evaluate(() => Boolean(window.__pkDebug)), name).toBe(true);
     const now = await readState(page);
-    expect([now.regions.sinnoh.money, now.regions.johto.money, now.regions.kanto.money], name).toEqual([1001, 2002, 3003]);
+    expect(othersOf('hoenn').map((id) => now.regions[id].money), name).toEqual(othersOf('hoenn').map((id) => 1001 * nth(id)));
     await expect(page.locator('.pk-root'), name).toBeVisible();
     expect(await brokenImages(page), name).toEqual([]);
     expect(errors, name).toEqual([]);

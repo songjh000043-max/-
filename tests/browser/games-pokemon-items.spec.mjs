@@ -1,6 +1,6 @@
 /** 도구·상점·도감·학습장치: 개수 입력, 학습장치 경험치, 순백떡, 못 만난 종 찾기, 도구 도감, 상호교류광장. */
 import { test, expect } from '@playwright/test';
-import { openFromMenu } from './games-kit.mjs';
+import { openFromMenu, readCensus } from './games-kit.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import {
   createEmptyRegionState, createEmptySave, depositToCrossRegionBank, depositToPC, normalizeRegionState, normalizeSave, withdrawFromCrossRegionBank,
@@ -350,7 +350,7 @@ test('도구 그림: 도구마다 제 그림이 있고, 다른 도구의 그림�
   const isPng = (path) => existsSync(art(path)) && readFileSync(art(path)).subarray(0, 8).equals(Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'));
   const owner = {};
   const wrong = [];
-  expect(Object.keys(db.items)).toHaveLength(464); // 366 + 관동 Wave 1의 15개(중요한 물건 14, 노랑비드로) + 호연 Wave 1의 83개(메가스톤 47, 핵심·지닌 도구 36). 까닭 있는 개수 변경이라 정확한 값으로 고침(L-121)
+  expect(Object.keys(db.items)).toHaveLength(readCensus().items);
   for (const [slug, { icon }] of Object.entries(db.items)) {
     if (!icon) { wrong.push(`${slug}: icon 비어 있음`); continue; }
     if (!isPng(icon)) wrong.push(`${slug}: ${icon} 없음`);
