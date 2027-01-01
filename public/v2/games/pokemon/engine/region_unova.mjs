@@ -39,15 +39,16 @@ export function normalizeUnova(raw) {
     seasonOverride: SEASON_CHOICES.includes(src.seasonOverride) ? src.seasonOverride : null,
     keys: { blackCity: keys.blackCity === true, whiteForest: keys.whiteForest === true }, // the cities that are open
     hiddenHollows: Object.fromEntries(Object.entries(part('hiddenHollows')).filter(([, v]) => isObject(v)).map(([id, v]) => [id, copy(v)])),
-    joinAvenue: { nameKo: text(avenue.nameKo), rank: count(avenue.rank), popularity: count(avenue.popularity), shops: copies(avenue.shops), visits: count(avenue.visits) },
+    joinAvenue: { nameKo: text(avenue.nameKo), rank: count(avenue.rank), popularity: count(avenue.popularity), shops: copies(avenue.shops), visits: count(avenue.visits), beats: count(avenue.beats), waiting: copies(avenue.waiting) },
     medals: strings(src.medals),
     medalCounts: counts(src.medalCounts),
-    pwt: { firstDone: pwt.firstDone === true, wins: counts(pwt.wins), run: copy(pwt.run) },
-    frigate: { seed: count(frigate.seed), card: frigate.card === true, switches: strings(frigate.switches), solved: strings(frigate.solved) },
+    pwt: { firstDone: pwt.firstDone === true, wins: counts(pwt.wins), run: copy(pwt.run), offer: copy(pwt.offer) }, // `offer`: the rentals laid out to choose from
+    frigate: { seed: count(frigate.seed), card: frigate.card === true, hints: strings(frigate.hints), switches: strings(frigate.switches), solved: strings(frigate.solved), run: copy(frigate.run) },
     tower: { black: count(tower.black), white: count(tower.white), run: copy(tower.run) }, // the highest floor reached of each
     abyssal: { read: abyssal.read === true, floors: strings(abyssal.floors), run: copy(abyssal.run) },
     pokestarDone: src.pokestarDone === true,
     memoryLink: { scenes: strings(memory.scenes), nMons: strings(memory.nMons) },
+    tutors: strings(src.tutors), // the moves paid for, as in every region
     unovaDexReady: src.unovaDexReady === true,
     fossil: FOSSILS.includes(src.fossil) ? src.fossil : null, // one of FOSSILS, once and for all
     fusion: copy(src.fusion), // the dragon that waits inside the other one
@@ -75,7 +76,12 @@ const choices = Object.freeze({
 
 const cleared = (rs, id) => Boolean(rs?.completedStages?.includes(id));
 const pwtChampion = (_, rs) => PWT_TOP.some((id) => normalizeUnova(rs?.unova).pwt.wins[id] > 0);
-const bengaBeaten = (_, rs) => cleared(rs, 'un_pg_benga_black') || cleared(rs, 'un_pg_benga_white');
+/** Benga waits at the top of either tower: in the story of that side, or in its tenth area. */
+const TOWER_TOP = 10;
+const bengaBeaten = (_, rs) => {
+  const { tower } = normalizeUnova(rs?.unova);
+  return cleared(rs, 'un_pg_benga_black') || cleared(rs, 'un_pg_benga_white') || tower.black >= TOWER_TOP || tower.white >= TOWER_TOP;
+};
 const medalHalf = (_, rs) => normalizeUnova(rs?.unova).medals.length >= MEDALS_HALF;
 
 /** The city of each side of the story, with its tower. A save without the key has it shut. */
@@ -102,6 +108,13 @@ const unovaLeagueCleared = (_, rs) => Number(rs?.leagueStrongWins) > 0;
 /** The 49th battle of the Super Single train won, where the boss of the Subway waits. */
 const subway49 = (_, rs) => (rs?.frontier?.best?.subway_super || 0) >= 49;
 
+/** Every trainer of one list of `db.rematches` beaten, as far as the list is open now. */
+const listCleared = (name) => (db, rs) => {
+  const parts = [db?.rematches?.[name] || []].flat().filter((part) => !part.after || cleared(rs, part.after));
+  const ids = parts.flatMap((part) => (part.teams || []).map((t) => t.id));
+  return ids.length > 0 && ids.every((id) => rs?.trainerWins?.[id] != null);
+};
+
 /** Conditions the data names (`config.cardStars[].rule`, `stage.clearRule`, `gates[].unlock.requireRule`, `leads[].need.rule`). */
 const rules = Object.freeze({
   blackCityOpen: cityOpen('blackCity'),
@@ -109,6 +122,8 @@ const rules = Object.freeze({
   swordsCaught: caughtAll('638', '639', '640'),
   kamiTwoCaught: caughtAll('641', '642'),
   unovaDexReady, unovaLeagueCleared, subway49, medalHalf, pwtChampion, bengaBeaten,
+  domeCleared: listCleared('dome'),
+  cruiseCleared: listCleared('cruise'),
 });
 
 /** What the end of a stage does besides its rewards (`onClear`, with `:argument`). */
@@ -131,8 +146,71 @@ const onClear = Object.freeze({
   },
 });
 
-/** Nothing wild and nothing lying about in a city whose gate is still shut. */
-const spotShut = (rs, placeId) => Object.hasOwn(CITY_OF_PLACE, placeId) && rs?.devMode !== true && !cityOpen(CITY_OF_PLACE[placeId])(null, rs);
+/** The sea ruins: what lies in their rooms is found there, room by room (sunken_ruins.mjs), until the last one was reached. */
+const RUINS = Object.freeze({ place: 'un_abyssal_ruins', last: '4' });
+const ruinsShut = (rs, placeId, spot) => placeId === RUINS.place && spot === undefined && !rs?.unova?.abyssal?.floors?.includes(RUINS.last);
+
+/** Nothing wild and nothing lying about in a city whose gate is still shut, and nothing to pick up in ruins nobody has walked. */
+const spotShut = (rs, placeId, spot) => rs?.devMode !== true
+  && ((Object.hasOwn(CITY_OF_PLACE, placeId) && !cityOpen(CITY_OF_PLACE[placeId])(null, rs)) || ruinsShut(rs, placeId, spot));
+
+/** The Champion beaten again with the stronger team. */
+function onLeagueWin(rs, { stronger } = {}) {
+  if (stronger) rs.leagueStrongWins = (Number(rs.leagueStrongWins) || 0) + 1;
+}
+
+/* ---------------- the friends of N ---------------- */
+
+const FRIEND = 'N';
+/** Those who wait at a place: `db.facilities.memoryLink.friends` once the scenes were seen, but for the ones already caught. */
+export function friendsAt(db, rs, placeId) {
+  const link = db?.facilities?.memoryLink;
+  if (!link || !(rs?.devMode === true || cleared(rs, link.stage))) return [];
+  const met = new Set(normalizeUnova(rs.unova).memoryLink.nMons);
+  return link.friends.filter((f) => f.placeId === placeId && !met.has(f.key));
+}
+/** Looking around may bring one of them out (`chance` in a hundred). `null`, or the species, the level and the options of its `createMon`. */
+export function drawFriend(db, rs, placeId, rng) {
+  const here = friendsAt(db, rs, placeId);
+  if (!here.length || rng() * 100 >= db.facilities.memoryLink.chance) return null;
+  const { key, level, ability, nature } = here[Math.floor(rng() * here.length)];
+  const ivs = Object.fromEntries(['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map((stat) => [stat, 30]));
+  return { key, level, opts: { ability, nature, ivs, gender: 'male', shiny: false }, ot: { name: db.facilities.memoryLink.otKo, no: '00002' } };
+}
+
+/* ---------------- what the medals count ---------------- */
+
+const FISHED = Object.freeze(['surf', 'rod', 'dive']);
+const MOVE_LINE = /의 (.+)!$/;
+/** Battles nobody else remembers, counted in `medalCounts`: the lines of the last turns tell what the own side did. */
+function countBattle(own, battle) {
+  const add = (key, n = 1) => { if (n > 0) own.medalCounts[key] = count(own.medalCounts[key]) + n; };
+  if (battle.kind === 'wild') {
+    for (const key of ['wild', 'look', 'walk']) add(key);
+    if (FISHED.includes(battle.spotKind)) add('fish');
+  }
+  let ours = false;
+  for (const line of battle.log || []) {
+    const [, move] = MOVE_LINE.exec(line) || [];
+    if (move) {
+      ours = !line.startsWith('상대 ');
+      if (ours && move === '튀어오르기') add('splash');
+      if (ours && move === '발버둥') add('struggle');
+    } else if (ours && line === '효과가 굉장했다!') add('super');
+    else if (ours && /효과가 없(었다|는 것 같다)/.test(line)) add('noeffect');
+  }
+}
+
+/** After every battle. Says nothing. */
+function onBattleEnd(db, rs, battle, outcome) {
+  const own = isObject(rs?.unova) ? rs.unova : rs?.started ? mine(rs) : null; // a facility's own view of the save has no corner
+  if (!own || battle.devMode || battle.noGain) return '';
+  own.medalCounts = counts(own.medalCounts);
+  countBattle(own, battle);
+  const foe = battle.enemySide?.team?.[0];
+  if (outcome === 'caught' && foe?.ot?.name === FRIEND) own.memoryLink = { ...normalizeUnova(own).memoryLink, nMons: strings([...normalizeUnova(own).memoryLink.nMons, String(foe.key)]) };
+  return '';
+}
 
 /** The season picked on the Town Map. */
 const season = (rs) => rs?.unova?.seasonOverride ?? null;
@@ -153,4 +231,4 @@ const assets = Object.freeze({
   partnerFemale: 'trainers/unova/nate.png',
 });
 
-export default defineRegion({ choices, rules, onClear, assets, spotShut, season });
+export default defineRegion({ choices, rules, onClear, assets, spotShut, season, onLeagueWin, onBattleEnd });

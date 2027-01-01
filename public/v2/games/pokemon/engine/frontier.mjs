@@ -3,7 +3,8 @@
  * Pure functions, no DOM. Everything lives in `rs.frontier`; battles run on copies (`run.arena`), so the
  * real party, items, HP and PP are never touched. `data` = data/frontier.json (sets, brains, tutor table), laid over by
  * the file of the region. A region with facilities of its own names them in `data.facilities`; `placeKo`, `classes`, `intros`,
- * `moreSets` and `recordKo` are then its own words, people and teams.
+ * `moreSets` and `recordKo` are then its own words, people and teams. `data.trains[id]` is a facility whose every person and team
+ * is listed there: `cars` (which people stand in which car of a set), `people`, `pools` and `setRows`.
  */
 import { calcStats, statIvs, statNature, createMon, expForLevel, learnOrReplaceMove } from './pokemon.mjs';
 import { createBattle, isStatusImmune } from './battle.mjs';
@@ -55,7 +56,8 @@ const maisonBrain = (intro) => ({ nameKo: '라뉴이', titleKo: '배틀샤틀레
 /**
  * Facilities only some regions have. `brainAt` with null = no such Brain there; `noLegends`: Legendary and Mythical Pokémon stay out;
  * `needs`: the best streak elsewhere that opens it; `megaFrom`: opponents bring a Mega Stone from that win on;
- * `headStart`: opponents are as strong as after so many wins.
+ * `headStart`: opponents are as strong as after so many wins; `barItems`: items that stay outside; `setBp`: BP for the first, second …
+ * set in a row (the last one repeats); `brainBp`: what the Brain pays.
  */
 const MORE_FACILITIES = Object.freeze({
   maison: {
@@ -68,6 +70,17 @@ const MORE_FACILITIES = Object.freeze({
     needs: { of: 'maison', best: 20 },
     ruleKo: '처음부터 강한 상대가 나오는 승부',
     brain: maisonBrain('에헤헷! 난 라뉴이야! 나는 챔피언님을 아~주 보고 싶었어! 어서 시작하자고! 각오해~! 이얍!!'),
+  },
+  subway: {
+    id: 'subway', nameKo: '싱글 트레인', pick: 3, round: 7, brainAt: [21, null], noLegends: true, barItems: ['soul-dew'], setBp: [3], brainBp: 0, ...place('tower'),
+    ruleKo: '달리는 지하철에서 이어지는 1대1 승부',
+    brain: { nameKo: '상행', titleKo: '서브웨이마스터', sprite: 'trainers/unova/subway_boss_ingo.png', intro: '' },
+  },
+  subway_super: {
+    id: 'subway_super', nameKo: '슈퍼싱글 트레인', pick: 3, round: 7, brainAt: [null, 49], noLegends: true, barItems: ['soul-dew'], setBp: [5, 6, 7, 8, 9, 10], brainBp: 0, ...place('tower'),
+    needs: { of: 'subway', best: 21 },
+    ruleKo: '처음부터 강한 상대가 타는 지하철',
+    brain: { nameKo: '상행', titleKo: '서브웨이마스터', sprite: 'trainers/unova/subway_boss_ingo.png', intro: '' },
   },
 });
 /** One facility, of whichever region. Undefined = there is no such place. */
@@ -172,6 +185,8 @@ function cleanRun(raw) {
   if (run.phase === 'rent' && run.rentals != null && !Array.isArray(run.rentals)) return null;
   const okNext = isObj(run.next) && isObj(run.next.trainer) && Array.isArray(run.next.team) && run.next.team.length > 0;
   if (!okNext) run.next = null;
+  // The set is already won when the encore waits: without its opponent the round simply ends.
+  if (run.encore && (!okNext || !isObj(run.encore))) endEncore(run);
   if (run.facility === 'arcade' && (!isObj(run.roulette) || !Array.isArray(run.roulette.cells)
     || !ROULETTE[run.roulette.cells[run.roulette.hit]])) run.roulette = null;
   // Without a usable opponent the lobby rolls a new one (`prepareNext`).
@@ -248,8 +263,11 @@ export function streakKey(facility, level = LEVEL_CAP, partner = null) {
   return facility === 'factory' ? `factory${level === 100 ? 100 : 50}` : facility;
 }
 
-export function lockReason(rs, devMode = false) {
-  return devMode || rs?.championCleared ? '' : '챔피언을 이기면 열려요';
+/** Why the whole place is closed ('' = open). `data.opens` = the stage of the story that opens it, where that is not the League. */
+export function lockReason(rs, devMode = false, data = null) {
+  const { stage, ko } = data?.opens || {};
+  if (devMode || (stage ? rs?.completedStages?.includes(stage) : rs?.championCleared)) return '';
+  return ko || '챔피언을 이기면 열려요';
 }
 
 /** Best streak and print of a facility, also one never played. */
@@ -360,6 +378,8 @@ export function checkEntry(db, rs, facility, picks, devMode = false, partner = n
   if (new Set(picks).size !== picks.length || picks.length > need) return fail(`${need}마리만 고를 수 있어요.`);
   const barred = facilityOf(facility).noLegends && mons.find((m) => isLegend(db, m));
   if (barred) return fail(`${withJosa(barred.nickname || speciesOf(db, barred.key)?.nameKo || '이 포켓몬', '은', '는')} 여기에 참가할 수 없어요. 전설의 포켓몬은 나갈 수 없어요.`);
+  const shut = mons.find((m) => facilityOf(facility).barItems?.includes(m.heldItem));
+  if (shut) return fail(`${withJosa(itemKo(db, shut.heldItem), '은', '는')} 여기에 가지고 들어갈 수 없어요. 도구를 바꿔 주세요.`);
   const dup = duplicateReason(db, mons);
   if (dup) return fail(dup);
   if (picks.length < need && !(devMode && picks.length)) return fail(`포켓몬 ${need}마리를 골라 주세요. (${picks.length}/${need})`);
@@ -382,7 +402,7 @@ export function partnerTeam(db, data, id, mine, uid, rng = Math.random) {
 const PARTNER_ITEMS = ['expert-belt', 'lum-berry', 'quick-claw', 'shell-bell', 'silk-scarf'];
 
 export function startRun(db, data, rs, { facility, picks = [], level = LEVEL_CAP, partner = null, devMode = false, now = Date.now() } = {}, rng = Math.random) {
-  const lock = lockReason(rs, devMode);
+  const lock = lockReason(rs, devMode, data);
   if (lock) return fail(lock);
   const f = box(rs);
   if (f.run && f.run.phase !== 'over') return fail('이미 진행 중인 도전이 있어요.');
@@ -416,13 +436,39 @@ const EV_SPREADS = {
   hc: { hp: 252, spa: 252, spd: 4 }, hb: { hp: 252, def: 252, spd: 4 }, hd: { hp: 252, spd: 252, def: 4 },
 };
 
+const EV_LETTERS = { h: 'hp', a: 'atk', b: 'def', c: 'spa', d: 'spd', s: 'spe' };
+/** The EVs of a set: a spread from above, or 510 shared out among the letters that are there ('' = none). */
+function evsOf(code) {
+  if (EV_SPREADS[code]) return EV_SPREADS[code];
+  const stats = [...(code || '')].map((c) => EV_LETTERS[c]).filter(Boolean);
+  const each = stats.length ? Math.min(252, Math.floor(510 / stats.length / 4) * 4) : 0;
+  return Object.fromEntries(stats.map((s) => [s, each]));
+}
+
+/** A set written in one short row: `[species, EVs, nature, item, ...moves]`. */
+export const setOfRow = ([key, ev, nature, item, ...moves]) => ({ key, ev, nature, item, moves });
+
+/** `count` sets that share no species and no item with each other or with `taken`; the item rule gives way before a place stays empty. */
+export function drawSets(db, sets, count, taken = [], rng = Math.random) {
+  const out = [];
+  for (const strict of [true, false]) {
+    for (const s of shuffled(sets, rng)) {
+      if (out.length >= count) return out;
+      const rest = [...taken, ...out];
+      if (rest.some((o) => dexOf(db, o) === dexOf(db, s) || (strict && s.item && (o.item || o.heldItem) === s.item))) continue;
+      out.push(s);
+    }
+  }
+  return out;
+}
+
 /** `effort` scales the set's EVs (1 = the full 252 / 252 / 4). */
 export function buildSetMon(db, set, level, iv, rng = Math.random, effort = 1, metLocation = '배틀프런티어') {
   const sp = speciesOf(db, set.key);
   const rate = sp.genderRate;
   const ivs = Object.fromEntries(['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map((s) => [s, iv]));
   const mon = createMon(db, set.key, level, {
-    ivs, evs: Object.fromEntries(Object.entries(EV_SPREADS[set.ev]).map(([k, v]) => [k, Math.floor(v * effort)])), nature: set.nature, heldItem: set.item, moves: set.moves, shiny: false,
+    ivs, evs: Object.fromEntries(Object.entries(evsOf(set.ev)).map(([k, v]) => [k, Math.floor(v * effort)])), nature: set.nature, heldItem: set.item || null, moves: set.moves, shiny: false,
     ability: set.ability || (sp.abilities?.length ? pickOne(sp.abilities, rng) : null),
     gender: rate == null || rate < 0 ? 'genderless' : rate === 0 ? 'm' : rate >= 8 ? 'f' : rng() * 8 < rate ? 'f' : 'm',
     metLocation,
@@ -496,7 +542,39 @@ function megaStar(db, data, def, n, rng) {
   return megas.length && rng() < 0.35 ? pickOne(megas, rng) : null;
 }
 
+/** Whoever stands in the next car. The one who follows the Brain (`after`) is rolled together with him. */
+function rollCar(db, data, run, train, rng) {
+  const n = run.streak + 1;
+  const { round } = facilityOf(run.facility);
+  const brain = brainNumber(run.facility, n);
+  const built = (rows, iv) => rows.map((s) => buildSetMon(db, s, LEVEL_CAP, iv, rng, 1, placeKo(data)));
+  const masters = (who, id) => ({
+    trainer: { ...who, team: undefined, id, role: 'champion', isBoss: true, prizeMult: 0, party: [] },
+    team: built(shuffled(who.team.map((i) => setOfRow(data.setRows[i])), rng), 31),
+  });
+  if (brain && train.brains?.[brain]) {
+    const { trainer, team } = masters(train.brains[brain], `frontier_${run.facility}`);
+    const after = train.after?.[brain] ? masters(train.after[brain], `frontier_${run.facility}_after`) : null;
+    return { n, brain, trainer, team, hint: teamHint(db, team), ...(after ? { after } : {}) };
+  }
+  const car = train.cars[Math.min(train.cars.length - 1, Math.floor(run.streak / round))][n % round === 0 ? 1 : 0];
+  let no = car[0];
+  for (let i = 0; i < 12; i += 1) {
+    no = Math.min(car[1], car[0] + Math.floor(rng() * (car[1] - car[0] + 1)));
+    if (!(run.met || []).includes(no)) break;
+  }
+  run.met = [...(run.met || []), no].slice(-20);
+  const [nameKo, titleKo, sprite, pool, intro, outro] = data.people[no];
+  const iv = data.ivs.find(([upTo]) => no < upTo)?.[1] ?? 31;
+  const team = built(drawSets(db, data.pools[pool].map((i) => setOfRow(data.setRows[i])), 3, [], rng), iv);
+  return {
+    n, brain: 0, team, hint: teamHint(db, team),
+    trainer: { id: 'frontier', nameKo, titleKo, sprite, intro, outro, role: n > 14 ? 'leader' : n > 7 ? 'rival' : '', prizeMult: 0, party: [] },
+  };
+}
+
 function rollOpponent(db, data, run, rng, { type = null, rank = 1 } = {}) {
+  if (data.trains?.[run.facility]) return rollCar(db, data, run, data.trains[run.facility], rng);
   const n = run.streak + 1;
   const def = facilityOf(run.facility);
   const might = n + (def.headStart || 0);
@@ -896,7 +974,7 @@ function advance(f, run, { won = false } = {}) {
   if (!run.partner) f.best[facility] = Math.max(bestOf(f, facility), run.streak);
   const reward = { bp: 0, brainBp: 0, print: '' };
   if (brain) {
-    reward.brainBp = BRAIN_BP;
+    reward.brainBp = def.brainBp ?? BRAIN_BP;
     const print = brain === 2 ? 'gold' : 'silver';
     // Prints belong to the singles record; with a partner the Brain pays BP only.
     if (!run.partner && f.prints[facility] !== 'gold' && f.prints[facility] !== print) {
@@ -914,11 +992,13 @@ function advance(f, run, { won = false } = {}) {
     // Also right after a developer jump: nobody has fewer wins than the best streak.
     t.singleWins = Math.max(t.singleWins, f.best.tower);
   }
+  const after = won ? run.next?.after : null;
   delete run.arena;
   delete run.lastCp;
   run.roulette = null;
   if (run.wins >= def.round) {
-    reward.bp = Math.min(7, 2 + Math.max(1, Math.floor(run.streak / def.round)));
+    const sets = Math.max(1, Math.floor(run.streak / def.round));
+    reward.bp = def.setBp ? def.setBp[Math.min(sets, def.setBp.length) - 1] : Math.min(7, 2 + sets);
     run.phase = 'round';
     run.next = null;
   } else if (facility === 'factory') {
@@ -930,6 +1010,22 @@ function advance(f, run, { won = false } = {}) {
   if (reward.bp || brain) run.reward = reward;
   else delete run.reward;
   f.bp = Math.min(9999, f.bp + reward.bp + reward.brainBp);
+  if (after && run.phase === 'round') {
+    // Everything is already won and written down; one more battle follows that no record counts.
+    run.encore = run.reward;
+    delete run.reward;
+    run.next = { n: run.streak + 1, brain: 0, extra: true, trainer: after.trainer, team: after.team, hint: '' };
+    run.phase = 'ready';
+  }
+}
+
+/** The battle after the Brain is over, won or lost: the set ends with the reward it had already brought. */
+function endEncore(run) {
+  if (isObj(run.encore)) run.reward = run.encore;
+  delete run.encore;
+  delete run.arena;
+  run.next = null;
+  run.phase = 'round';
 }
 
 function endStreak(f, run) {
@@ -950,6 +1046,11 @@ export function finishBattle(db, rs, outcome) {
   const run = f.run;
   if (run?.phase !== 'battle') return false;
   if (run.facility === 'tower') countUsed(f.towerStats, run.team);
+  if (run.encore) {
+    run.encoreWon = outcome === 'win' ? run.next.trainer.nameKo : '';
+    endEncore(run);
+    return true;
+  }
   if (outcome !== 'win') {
     endStreak(f, run);
     return true;
@@ -987,6 +1088,7 @@ export function nextRound(rs) {
   run.wins = 0;
   delete run.reward;
   delete run.lastCp;
+  delete run.encoreWon;
   run.next = null;
   if (run.facility === 'factory') {
     run.team = [];
@@ -1011,7 +1113,8 @@ export function leaveRun(rs) {
 export function forfeitRun(rs) {
   const f = box(rs);
   if (!f.run || ['round', 'over'].includes(f.run.phase)) return false;
-  endStreak(f, f.run);
+  if (f.run.encore) endEncore(f.run);
+  else endStreak(f, f.run);
   return true;
 }
 
@@ -1019,7 +1122,7 @@ export function forfeitRun(rs) {
 export function jumpBeforeBrain(rs) {
   const f = box(rs);
   const run = f.run;
-  if (!run || !['rent', 'type', 'roulette', 'ready'].includes(run.phase)) return fail('배틀을 고르는 화면에서 쓸 수 있어요.');
+  if (!run || run.encore || !['rent', 'type', 'roulette', 'ready'].includes(run.phase)) return fail('배틀을 고르는 화면에서 쓸 수 있어요.');
   const [first, second] = facilityOf(run.facility).brainAt;
   const at = first && (run.streak + 1 < first || !second) ? first : second;
   run.streak = at - 1;
@@ -1047,8 +1150,8 @@ export const BP_SHOP = Object.freeze([
   ['lansat-berry', 32], ['starf-berry', 32], ['soul-dew', 48],
 ]);
 
-/** The shelf of a region: everything above and what only it has (`data.extraShop`, the machines there are `tm-<move>`). */
-export const bpShop = (data) => [...BP_SHOP, ...(data?.extraShop || [])];
+/** The shelf of a region: its own (`data.bpShop`), or everything above and what only it has (`data.extraShop`). Machines are `tm-<move>`. */
+export const bpShop = (data) => data?.bpShop || [...BP_SHOP, ...(data?.extraShop || [])];
 
 export function buyWithBp(db, rs, slug, data = null) {
   const f = box(rs);

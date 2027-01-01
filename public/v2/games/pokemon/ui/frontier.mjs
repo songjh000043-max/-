@@ -3,6 +3,7 @@ import { backInView, isOpen, tapOnce } from './menu_kit.mjs';
 import * as F from '../engine/frontier.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { loadFrontier, regionOf } from '../engine/region.mjs';
+import { standsAt } from '../engine/town_services.mjs';
 import { keepScroll } from './battle_controls.mjs';
 import { createNotice, el, facilityPartyPicker, getItem, getMove, getSpecies, getTypeKo, hpBar, makeImg, monName, monSprite, printMedal, renderMoveLearnModal, shinyStar } from './menus.mjs';
 import { discIcon } from './pt_bag.mjs';
@@ -229,6 +230,8 @@ export function createFrontierFeature(ctx) {
   const own = () => data || db.frontier || null;
   const placeKo = () => F.placeKo(own());
   const shopKo = () => own()?.shopKo || 'BP 교환소';
+  const atDoor = (rs) => standsAt(rs, ctx.townHere(rs), own()?.where);
+  const counters = (rs) => (ctx.townHere(rs)?.facilities?.includes('bp_exchange') || atDoor(rs) ? Object.entries(COUNTERS).filter(([, c]) => c.tab !== 'tutor' || !own()?.noTutor) : []);
   const hasTower = () => F.frontierPlaces(own()).some((d) => d.id === 'tower');
   const still = () => Boolean(window.__pkFastAnim || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
   const open = () => isOpen(modal?.backdrop);
@@ -303,14 +306,14 @@ export function createFrontierFeature(ctx) {
   function head() {
     modal.bp.textContent = bpKo(frontier().bp);
     modal.bp.dataset.frBp = frontier().bp;
-    return [el('div', { className: 'pk-fr-head' }, [el('div', { className: 'pk-tabs', role: 'tablist' }, TABS.map(([id, label]) => el('button', {
+    return [el('div', { className: 'pk-fr-head' }, [el('div', { className: 'pk-tabs', role: 'tablist' }, TABS.filter(([id]) => id !== 'tutor' || !own()?.noTutor).map(([id, label]) => el('button', {
       type: 'button', className: `pk-tab ${ui.tab === id ? 'is-active' : ''}`, role: 'tab', 'aria-selected': String(ui.tab === id),
       dataset: { frTab: id }, text: id === 'shop' ? shopKo() : label, onClick: () => { ui = freshUi(id); paint(); },
     }))), modal.bp])];
   }
 
   function tabView() {
-    const lock = F.lockReason(ctx.rs(), ctx.devOn());
+    const lock = F.lockReason(ctx.rs(), ctx.devOn(), own());
     if (lock && ui.tab !== 'records') {
       return [el('div', { className: 'pk-note', dataset: { frLock: '1' }, text: `${lock}.` }), ui.tab === 'run' ? facilityList(true) : null];
     }
@@ -576,7 +579,7 @@ export function createFrontierFeature(ctx) {
     // The second tap has to land on the other button, so a double tap never ends a run.
     if (ui.giveUp) {
       return [keep, el('div', { className: 'pk-fr-acts is-stuck is-even' }, [
-        el('p', { className: 'pk-fr-small', role: 'status', text: `정말 기권할까요? ${run.streak ? `${run.streak}연승이` : '이번 도전이'} 여기서 끝나요.` }),
+        el('p', { className: 'pk-fr-small', role: 'status', text: run.encore ? '이 한 판을 그만둘까요? 연승과 받은 BP는 그대로예요.' : `정말 기권할까요? ${run.streak ? `${run.streak}연승이` : '이번 도전이'} 여기서 끝나요.` }),
         btn('기권한다', () => {
           F.forfeitRun(ctx.rs());
           save();
@@ -636,11 +639,11 @@ export function createFrontierFeature(ctx) {
   }
 
   function foeCard(run, { team = false } = {}) {
-    const { trainer, brain, n } = run.next;
-    return el('div', { className: 'pk-card-sub pk-fr-foe', dataset: { frFoe: brain ? 'brain' : 'trainer' } }, [
+    const { trainer, brain, n, extra } = run.next;
+    return el('div', { className: 'pk-card-sub pk-fr-foe', dataset: { frFoe: brain ? 'brain' : extra ? 'extra' : 'trainer' } }, [
       makeImg(trainer.sprite, '', { size: 64 }),
       el('span', { className: 'pk-fr-text' }, [
-        small(brain ? `${n}번째 배틀 · ${F.brainKo(own())}` : `${n}번째 배틀`),
+        small(extra ? '바로 이어지는 한 판 · 져도 연승은 그대로예요' : brain ? `${n}번째 배틀 · ${F.brainKo(own())}` : `${n}번째 배틀`),
         el('strong', { text: `${trainer.titleKo} ${trainer.nameKo}` }),
         run.facility === 'factory' ? small(run.next.hint) : null,
         run.next.type ? small(`${getTypeKo(db, run.next.type)} 타입 · 랭크 ${run.next.rank} · Lv.${run.next.team[0].level}`) : null,
@@ -796,6 +799,7 @@ export function createFrontierFeature(ctx) {
       r.brainBp ? el('span', { text: `${brain.titleKo} ${withJosa(brain.nameKo, '을', '를')} 이겼어요! +${r.brainBp} BP` }) : null,
       r.print ? printMedal(r.print) : null,
       r.bp ? el('span', { text: `라운드 완주 +${r.bp} BP` }) : null,
+      run.encoreWon ? el('span', { text: `이어서 ${run.encoreWon}도 이겼어요!` }) : null,
     ];
   }
 
@@ -827,10 +831,10 @@ export function createFrontierFeature(ctx) {
     const run = frontier().run;
     if (starting || ctx.isBusy() || !run?.next) return;
     starting = true;
-    const { trainer, brain } = run.next;
+    const { trainer, brain, extra } = run.next;
     try {
       ctx.closeModal();
-      if (brain) {
+      if (brain || extra) {
         const slot = ctx.stageUI.controlsSlot;
         slot.classList.add('pk-ctrl-wait');
         let go;
@@ -863,7 +867,7 @@ export function createFrontierFeature(ctx) {
       name: 'frontier-forfeit', title: '기권할까요?', size: 'pk-modal-sm', onClose: ctx.closeModal,
       bodyChildren: [
         el('div', { className: 'pk-fr-body' }, [
-          el('p', { text: `지금 그만두면 ${frontier().run?.streak || 0}연승이 여기서 끝나요. 쉬었다 하려면 그냥 나가도 배틀이 저장돼요.` }),
+          el('p', { text: `${frontier().run?.encore ? '지금 그만둬도 연승은 그대로예요.' : `지금 그만두면 ${frontier().run?.streak || 0}연승이 여기서 끝나요.`} 쉬었다 하려면 그냥 나가도 배틀이 저장돼요.` }),
           el('div', { className: 'pk-fr-acts is-even' }, [
             btn('계속 싸운다', ctx.closeModal, { primary: true }),
             btn('기권한다', () => {
@@ -887,12 +891,13 @@ export function createFrontierFeature(ctx) {
     facilities: ['frontier'],
     ownsLoss: true,
     // A town may name the two counters of its own Frontier; elsewhere `move_tutor` is somebody else's house.
-    opens: (id) => Boolean(COUNTERS[id]) && Boolean(ctx.townHere(ctx.rs())?.facilities?.includes('bp_exchange')),
-    quick: (rs) => (ctx.townHere(rs)?.facilities?.includes('bp_exchange') ? [
-      // A place with a name of its own brings its button along; the others are named by their town.
-      ...(own()?.placeKo ? [{ id: 'frontier', label: placeKo(), sub: '연승에 도전하기', feature: true }] : []),
-      ...Object.entries(COUNTERS).map(([id, c]) => ({ id, label: c.tab === 'shop' ? shopKo() : c.label, sub: c.sub })),
-    ] : []),
+    opens: (id) => Boolean(COUNTERS[id]) && counters(ctx.rs()).some(([key]) => key === id),
+    quick: (rs) => [
+      // A place with a name of its own brings its button along, to its doors (`where`) or to its counters; the others are named by their town.
+      ...(own()?.placeKo && (own().where ? atDoor(rs) && !F.lockReason(rs, ctx.devOn(), own()) : counters(rs).length)
+        ? [{ id: 'frontier', label: placeKo(), sub: '연승에 도전하기', feature: true }] : []),
+      ...counters(rs).map(([id, c]) => ({ id, label: c.tab === 'shop' ? shopKo() : c.label, sub: c.sub })),
+    ],
     open: (id) => { openHub(COUNTERS[id]?.tab); },
     battleState: F.arenaOf,
     afterBattle: (outcome) => { F.finishBattle(db, ctx.rs(), outcome); },
