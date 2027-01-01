@@ -601,7 +601,7 @@ for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]])
   });
 }
 
-test('화면: 체육관 안과 끝난 체육관, 마을에서도 더 만난다', { tag: '@clock' }, async ({ page }) => {
+test('화면: 체육관 안과 마을에서 더 만나고, 끝난 체육관에서는 싸우지 않는다', { tag: '@clock' }, async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   const gym = 'ch07_pastoria_gym';
   await mountGame(page, save(gym, { completedStages: before(gym), stageProgress: { dialogueIdx: 100, trainerIdx: 0 }, metTrainers: {}, gymPuzzle: { solved: [gym], skipped: [gym] } })); // its floor was passed for points
@@ -619,12 +619,10 @@ test('화면: 체육관 안과 끝난 체육관, 마을에서도 더 만난다',
   expect(Object.keys((await state(page)).trainerWins)).toHaveLength(4);
   await mountGame(page, save(gym, { trainerWins: { tuber_jacky: 0 } }));
   await page.locator('[data-pk-facility="gym"]').click();
-  const list = page.locator('[data-pk-modal="arrival"]');
-  await expect(list).toContainText('아직 겨루지 않은 트레이너 · 3명');
-  await expect(list).toContainText('태섭');
-  await list.getByText('아직 겨루지 않은 트레이너').click();
-  await winAndRead(page);
-  expect(Object.keys((await state(page)).trainerWins)).toEqual(['tuber_jacky', 'tuber_caitlyn']);
+  // Won already: its floor, without a window and without a battle, also for those who were never fought.
+  await expect(page.locator('.pk-gym-canvas')).toBeVisible();
+  await expect(page.locator('.pk-modal-backdrop')).toHaveCount(0);
+  expect(Object.keys((await state(page)).trainerWins)).toEqual(['tuber_jacky']);
   await mountGame(page, save('ch02_jubilife', { bag: {} }));
   await expect(page.locator('[data-pk-more], [data-pk-hub-holds~="more-trainers"]')).toBeVisible();
   expect(await wide(page)).toBeLessThanOrEqual(0);

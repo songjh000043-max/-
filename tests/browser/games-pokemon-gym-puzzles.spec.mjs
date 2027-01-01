@@ -576,6 +576,13 @@ const pointOf = (page, [x, z], h = 0) => canvas(page).evaluate((c, [tx, tz, up])
   return [box.x + ((ox + (tx * 16 + 8) * k) * box.width) / c.width, box.y + ((oy + (tz * 16 + 8 - up * 5) * k) * box.height) / c.height];
 }, [x, z, h]);
 const settled = (page) => expect(canvas(page)).toHaveAttribute('data-pk-walk', '');
+/** A pinch on a trackpad round the point `[x, y]` of the page, `n` small steps in (or out, below 0). */
+const pinch = (page, n, [x, y]) => canvas(page).evaluate(async (c, [steps, clientX, clientY]) => {
+  for (let i = 0; i < Math.abs(steps); i += 1) {
+    c.dispatchEvent(new WheelEvent('wheel', { deltaY: steps > 0 ? -30 : 30, ctrlKey: true, clientX, clientY, bubbles: true, cancelable: true }));
+    await new Promise((done) => { requestAnimationFrame(done); });
+  }
+}, [n, x, y]);
 async function tap(page, at, h = 0) {
   await page.mouse.click(...await pointOf(page, at, h));
 }
@@ -619,7 +626,7 @@ test('무대: 부딪히면 말을 걸라고 알려 주고, 말을 걸어 이기�
   expect(await spot(page)).toBe('main 13,22 r');
   await expect(line(page)).toContainText('꽃시계');
   await tap(page, [14, 22]);
-  await expect(line(page)).toContainText('좋은 승부였어');
+  await expect(line(page)).toContainText(stageOf(CLOCK).trainers[0].talkKo);
   await shot(page, 'gym-clock-won');
   await page.evaluate(() => window.__pkDebug.saveNow());
   await openGame(page);
@@ -658,7 +665,7 @@ test('무대: 광휘와 빛나가 네 방향 모두 원작 그림 그대로 서�
   const def = gyms[CLOCK];
   const at = [12, 24];
   await enter(page, CLOCK, boards(CLOCK, board(def, { x: at[0], z: at[1], dir: 'd' })));
-  await act(page, 'all').click(); // close by, where every pixel of the picture is a whole number of the screen's
+  await pinch(page, 30, await pointOf(page, at)); // as close as it goes, where every pixel of the picture is a whole number of the screen's
   expect(await canvas(page).evaluate((c) => c.width > 0 && Boolean(c.dataset.pkCorner))).toBe(true);
   release(); // nothing is pressed from here on
   await expect.poll(() => seen(page, 'player_m', 'd', at)).toBe(1);
@@ -762,7 +769,7 @@ test('무대: 처음부터는 0 P, 건너뛰기는 3 P이고 개발자는 0 P다
 test('무대: 바닥을 누르면 그리로 걷고, 가는 길에 다른 곳을 누르면 바꾸며, 트레이너를 누르면 다가가 말을 건다', async ({ page }) => {
   await enter(page, CLOCK);
   await expect(page.locator('[data-pk-gym-dir], .pk-gym-pad')).toHaveCount(0);
-  await expect(page.locator('.pk-gym-tools button')).toHaveText(['가까이 보기', '처음부터', `건너뛰기 · ${GYM_SKIP_COST} P`, '나가기']);
+  await expect(page.locator('.pk-gym-tools button')).toHaveText(['처음부터', `건너뛰기 · ${GYM_SKIP_COST} P`, '나가기']);
   await expect(canvas(page)).toHaveAttribute('data-pk-view', 'all');
   await tap(page, [12, 24]);
   await expect.poll(() => spot(page)).toMatch(/^main 12,24/);
@@ -774,8 +781,8 @@ test('무대: 바닥을 누르면 그리로 걷고, 가는 길에 다른 곳을 
   await page.evaluate(() => { window.__pkFastAnim = true; });
   await settled(page);
   // Close by it works the same.
-  await act(page, 'all').click();
-  await expect(act(page, 'all')).toHaveText('전체 보기');
+  await pinch(page, 6, await pointOf(page, [14, 22]));
+  await expect(canvas(page)).toHaveAttribute('data-pk-view', 'near');
   await tap(page, [14, 22]);
   await expect.poll(async () => (await regionOf(page)).activeBattle?.gymPuzzle?.trainerId).toBe(gyms[CLOCK].clock.order[0]);
 });
@@ -903,7 +910,7 @@ test('무대: 얼음 위는 한 번에 한 줄만 미끄러지고, 먼 얼음을
   expect((await boardOf(page, ICE)).broken.toString(2).replaceAll('0', '').length).toBe(up.breaks.length);
 });
 
-test('연습: 이긴 체육관의 재대결 창에서 다시 풀 수 있고, 저장도 포인트도 그대로다', async ({ page }) => {
+test('이긴 체육관: 들어가면 바로 퍼즐이고, 모두 말만 하며, 저장도 포인트도 그대로다', async ({ page }) => {
   await enter(page, ICE);
   await patchState(page, (save, id) => {
     const rs = save.regions[save.currentRegion];
@@ -912,11 +919,12 @@ test('연습: 이긴 체육관의 재대결 창에서 다시 풀 수 있고, 저
     rs.badges = window.__pkDebug.getDb().rules.badges.slice(0, 7).map((x) => x.id);
   }, ICE);
   await page.locator('.pk-controls-slot button, .pk-hub-card').filter({ hasText: '체육관' }).first().click();
-  const before = JSON.stringify((await regionOf(page)).gymPuzzle);
-  await page.locator('.pk-modal-backdrop button').filter({ hasText: '퍼즐 다시 풀어 보기' }).click();
+  const kept = async () => { const rs = await regionOf(page); return JSON.stringify([rs.gymPuzzle, rs.trainerWins, rs.money, rs.party, rs.completedStages, rs.stageProgress, rs.activeBattle]); };
   await expect(canvas(page)).toBeVisible();
+  await expect(page.locator('.pk-modal-backdrop')).toHaveCount(0);
+  const before = await kept();
   await expect(act(page, 'skip')).toHaveCount(0);
-  await expect(page.locator('.pk-gym-tools button')).toHaveText(['가까이 보기', '처음부터', '연습 그만하기']);
+  await expect(page.locator('.pk-gym-tools button')).toHaveText(['처음부터', '나가기']);
   const { way } = playThrough(gyms[ICE]);
   const b = newBoard(gyms[ICE], steady);
   const beaten = new Set();
@@ -924,12 +932,21 @@ test('연습: 이긴 체육관의 재대결 창에서 다시 풀 수 있고, 저
     const { meet } = moveGym(gyms[ICE], b, dir, { beaten });
     if (meet) beaten.add(meet.id);
     await keys(page, dir);
+    await expect(canvas(page)).toBeVisible();
     expect(await spot(page)).toBe(`main ${b.x},${b.z} ${b.dir}`);
   }
-  await goal(page, '에게 도전').click();
+  await goal(page, stageOf(ICE).boss.nameKo).click();
+  await expect(line(page)).toContainText(stageOf(ICE).boss.talkKo);
+  await expect(canvas(page)).toBeVisible();
+  for (const [width, height] of [[1280, 800], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await expectNoOverflow(page);
+    await shot(page, `gym-leader-talks-${width}`);
+  }
+  expect(await kept()).toBe(before);
+  await act(page, 'leave').click();
   await expect(canvas(page)).toBeHidden();
-  const rs = await regionOf(page);
-  expect([JSON.stringify(rs.gymPuzzle), rs.activeBattle]).toEqual([before, null]);
+  expect(await kept()).toBe(before);
   await expect(page.locator('.game-host')).toContainText('500 P');
 });
 

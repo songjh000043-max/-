@@ -203,10 +203,5 @@ export function createTrainersFeature(ctx) {
     openSeeker,
     /** A chosen trainer of this place by id. */
     find: (rs, id) => rematches(rs).find(({ trainer }) => trainer.id === id) || null,
-    /** A finished gym: whoever has not been met in it, and those who have. */
-    gym(rs, gymId) {
-      const at = { stage: getStage(db, gymId) };
-      return { waiting: waiting(rs, at), beaten: beaten(rs, at) };
-    },
   };
 }

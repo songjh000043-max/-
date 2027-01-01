@@ -740,7 +740,7 @@ async function startGame(host, api, server) {
    *   battleEnd(rs, n)  n battles were fought to the end (won, lost or caught; running away does not count)
    *   blocksSpeed(rs)   reason text while speed mode must not run
    *   onKey(ev)         a key while the feature owns the screen, true = it was used; the lines of the story wait meanwhile
-   *   gymExtra(gym)     one more line `{ titleKo, noteKo, run }` in the window of a Gym already won
+   *   visitGym(gym)     goes into a Gym already won; true = it has the screen (else its leader only says a word)
    *   onForfeit()       the command pad's `도망` becomes `기권` (battles with `special.noBag`)
    */
   const features = [];
@@ -1900,28 +1900,11 @@ async function startGame(host, api, server) {
     const leader = gym.boss.nameKo;
     visits.push({
       label: '체육관', gym: true, done, locked,
-      subtitle: done ? leader + ' · 재대결' : locked ? (gymGate?.lockReasonKo || '마을 이야기를 마치면 열려요') : '관장 ' + leader,
+      subtitle: locked ? (gymGate?.lockReasonKo || '마을 이야기를 마치면 열려요') : '관장 ' + leader,
       action: () => {
         if (done) {
-          const extra = trainers.gym(rs, gym.id);
-          const opponents = [...gym.trainers, ...extra.beaten.map((f) => f.trainer), gym.boss];
-          const extras = features.map((f) => f.gymExtra?.(gym)).filter(Boolean);
-          openModal(renderArrivalChoices([
-            ...(extra.waiting.length ? [{ stageId: 'more', titleKo: `아직 겨루지 않은 트레이너 · ${extra.waiting.length}명` }] : []),
-            ...opponents.map((tr, i) => ({
-              stageId: String(i), titleKo: (tr === gym.boss ? '관장 ' : '트레이너 ') + tr.nameKo,
-            })),
-            ...extras.map((x, i) => ({ stageId: `extra${i}`, titleKo: x.titleKo, noteKo: x.noteKo })),
-          ], { title: gym.locationKo + ' 체육관 · 재대결', onClose: closeModal, onPick: index => {
-            if (busy || disposed || rs.activeBattle) return;
-            const tr = opponents[index];
-            closeModal();
-            const own = extras.find((x, i) => index === `extra${i}`);
-            if (own) return own.run();
-            if (!tr) return faceTrainer(extra.waiting[0]);
-            if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) return toast(REST_FIRST_KO);
-            startBattle(meetOptions(db, rs, tr, gym, { again: true }));
-          } }));
+          if (busy || disposed || modalOpen || rs.activeBattle || stageUI.dismissOverlay()) return;
+          if (!features.some((f) => f.visitGym?.(gym))) greetIn(gym);
         } else if (visit?.gym) go(() => enterVisit(db, rs));
         else if (flyResume) go(() => resumeGym(db, rs, gym.id));
         else if (gate) handleTravelGate(gym.id, true);
@@ -2252,6 +2235,11 @@ async function startGame(host, api, server) {
     } finally {
       busy = false;
     }
+  }
+  /** A Gym already won without a puzzle: its leader has a word, then the town is back. */
+  async function greetIn(gym) {
+    const rs = getRegionState();
+    if (await stepUp(gym.boss, formatStoryText(gym.boss.talkKo, rs, db), meetOptions(db, rs, gym.boss, gym))) renderCurrentView({ instant: true });
   }
   /** The first line of a battle whose trainer has already spoken. */
   const challengeKo = (tr) => `${withJosa(trainerLabel(tr), '이', '가')} 승부를 걸어왔다!`;

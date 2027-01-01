@@ -1,6 +1,6 @@
 /**
  * The floor of a Gym on the stage itself (engine/gym_puzzle.mjs): it owns the screen from the Gym's door to its leader. The whole floor is in
- * sight; a tap says where to go or what to use (engine/gym_route.mjs finds the way), and what can be done from here is on the buttons below as
+ * sight, fingers and the wheel zoom it (`watchView`); a Gym already won is open for a visit: whoever is spoken to only talks (`talkKo`). A tap says where to go or what to use (engine/gym_route.mjs finds the way), and what can be done from here is on the buttons below as
  * well. On ice one tap is one slide. Whoever sees the player battles right there. `ui/gym_paint.mjs` draws it. The keys walk tile by tile.
  */
 import {
@@ -46,6 +46,13 @@ const GLIDE_MOST_MS = 900;
 const GATE_MS = 200; // a turnstile by a quarter: what is pressed meanwhile is dropped
 /** Narrower than this a floor of many tiles begins close by (`near` of the data). */
 const NARROW = 600;
+/** So far (page pixels) a mouse or a finger goes before it is no tap any more but moves the view. */
+const DRAG = { mouse: 6, touch: 8 };
+const WHEEL_ZOOM = 0.01; // for a unit of a pinch on a trackpad
+const WHEEL_MOST = 30; // a notch of a mouse wheel is a large one
+const LINE_PX = 16; // wheels that count in lines
+const GRIP_MS = 400; // a pinch that rests longer begins anew
+const LATCH_MS = 250; // the wheel that came to the edge of the floor does not run on into the page
 
 const HOW = {
   clock: '트레이너를 누르면 걸어가 승부한다. 이길 때마다 꽃시계 바늘이 돌아 다리가 된다.',
@@ -112,7 +119,9 @@ const LOOK_KO = {
 /** The rooms of a floor of three by three, and the corners of one. */
 const ROOM_KO = ['왼쪽 위', '가운데 위', '오른쪽 위', '왼쪽', '한가운데', '오른쪽', '왼쪽 아래', '가운데 아래', '오른쪽 아래'];
 const NO_FIGHTER_KO = '싸울 수 있는 포켓몬이 없어요. 체육관에서 나가 포켓몬을 쉬게 해 주세요.';
-const WON_KO = '좋은 승부였어! 관장은 만만치 않으니 조심해.';
+/** In a Gym already won nobody battles: what is said of battles there, and what instead. */
+const VISIT_KO = [['걸어가 승부한다. 이길 때마다', '걸어가 말을 건다. 한 명씩 만날 때마다'], ['트레이너를 이기면', '트레이너에게 말을 걸면'], ['이긴 트레이너 둘레', '말을 건 트레이너 둘레'], ['모델을 이길 때마다', '모델에게 말을 걸 때마다'],
+  ['맞히면 문이 열리고, 틀리면 트레이너와 싸운다', '맞히거나 트레이너에게 말을 걸면 문이 열린다'], ['트레이너의 눈길을 피하면 그냥 지나갈 수 있다', '트레이너에게 말을 걸어 볼 수도 있다'], ['누르면 승부할 수', '누르면 말을 걸 수']];
 
 function ensureStyle() {
   if (document.getElementById('pk-gym-puzzle-style')) return;
@@ -120,16 +129,108 @@ function ensureStyle() {
 }
 
 const still = () => Boolean(globalThis.__pkFastAnim) || Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+/**
+ * Fingers, the wheel and the mouse on the picture. `move({ x, y, dx, dy, f })` = the point now at `x`, `y` came by `dx`, `dy` and everything is `f` times as
+ * large round it; `canMove(dx, dy)` = whether the view can go there (any way without them); `dragged()` = this was no tap. Ends with `signal`.
+ */
+function watchView(canvas, { move, canMove, dragged, signal }) {
+  const on = (type, run, passive = true) => canvas.addEventListener(type, run, { passive, signal });
+  const point = ({ clientX, clientY }) => { const box = canvas.getBoundingClientRect(); return { x: clientX - box.left, y: clientY - box.top }; };
+  const spread = ([a, b]) => { const [p, q] = [point(a), point(b)]; return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, far: Math.max(1, Math.hypot(p.x - q.x, p.y - q.y)) }; };
+  const stop = (ev) => { if (ev.cancelable) ev.preventDefault(); };
+  let sum = null; // what came since the last picture
+  const soon = (more) => {
+    if (sum) { sum = { ...more, dx: sum.dx + more.dx, dy: sum.dy + more.dy, f: sum.f * more.f }; return; }
+    sum = more;
+    requestAnimationFrame(() => { const all = sum; sum = null; if (!signal.aborted) move(all); });
+  };
+  let one = null; // the finger or the mouse that may drag: where it was last
+  let two = null; // the two that pinch
+  let wheeled = -LATCH_MS;
+  let scale = 0; // of Safari's own pinch on a trackpad
+  /** One of them went on: past the first few pixels the view goes along. True = it did. */
+  const drag = (at, least) => {
+    const [dx, dy] = [at.x - one.x, at.y - one.y];
+    if (!one.far) {
+      if (Math.hypot(dx, dy) < least || !canMove()) return false;
+      one = { ...at, far: true };
+      dragged();
+      return true;
+    }
+    one = { ...at, far: true };
+    soon({ ...at, dx, dy, f: 1 });
+    return true;
+  };
+  on('pointerdown', (ev) => {
+    if (!ev.isPrimary) return;
+    dragged(false);
+    if (ev.pointerType === 'mouse') one = ev.button === 0 ? point(ev) : null;
+  });
+  on('pointermove', (ev) => {
+    if (ev.pointerType !== 'mouse' || !one || !(ev.buttons & 1)) return;
+    if (drag(point(ev), DRAG.mouse) && !canvas.hasPointerCapture(ev.pointerId)) canvas.setPointerCapture(ev.pointerId);
+  });
+  for (const type of ['pointerup', 'pointercancel']) on(type, (ev) => { if (ev.pointerType === 'mouse') one = null; });
+  on('touchstart', (ev) => {
+    const touches = ev.targetTouches;
+    one = touches.length === 1 ? point(touches[0]) : null;
+    two = touches.length === 2 ? spread(touches) : null;
+    if (!two) return;
+    dragged();
+    stop(ev);
+  }, false);
+  on('touchmove', (ev) => {
+    const touches = ev.targetTouches;
+    if (two && touches.length === 2) {
+      const now = spread(touches);
+      soon({ x: now.x, y: now.y, dx: now.x - two.x, dy: now.y - two.y, f: now.far / two.far });
+      two = now;
+      stop(ev);
+    } else if (one && touches.length === 1 && drag(point(touches[0]), DRAG.touch)) stop(ev);
+  }, false);
+  for (const type of ['touchend', 'touchcancel']) {
+    on(type, (ev) => {
+      const touches = ev.targetTouches;
+      if (two || one?.far) stop(ev); // no click of it
+      two = null;
+      one = touches.length === 1 ? { ...point(touches[0]), far: true } : null; // the finger that is left goes on moving the view
+    }, false);
+  }
+  on('wheel', (ev) => {
+    const unit = ev.deltaMode === 1 ? LINE_PX : ev.deltaMode === 2 ? canvas.clientHeight : 1;
+    if (ev.ctrlKey) { // a pinch on a trackpad
+      stop(ev);
+      if (!scale) soon({ ...point(ev), dx: 0, dy: 0, f: Math.exp(-Math.max(-WHEEL_MOST, Math.min(WHEEL_MOST, ev.deltaY * unit)) * WHEEL_ZOOM) });
+      return;
+    }
+    const [dx, dy] = [-ev.deltaX * unit, -ev.deltaY * unit];
+    const moves = canMove(dx, dy);
+    if (!moves && ev.timeStamp - wheeled > LATCH_MS) return; // the page scrolls
+    wheeled = ev.timeStamp;
+    stop(ev);
+    if (moves) soon({ ...point(ev), dx, dy, f: 1 });
+  }, false);
+  on('gesturestart', (ev) => { stop(ev); scale = 1; }, false);
+  on('gesturechange', (ev) => {
+    stop(ev);
+    if (!two && scale) soon({ ...point(ev), dx: 0, dy: 0, f: ev.scale / scale });
+    scale = ev.scale;
+  }, false);
+  on('gestureend', (ev) => { stop(ev); scale = 0; }, false);
+}
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t));
 
 export function createGymPuzzleFeature(ctx) {
   const { db } = ctx;
-  let practice = null; // `{ id, board, beaten }`: a Gym already won, played once more. It is nowhere in the save.
+  let visit = null; // `{ id, at, board, beaten }`: inside a Gym already won, `beaten` = who was spoken to. It is nowhere in the save.
   let ui = null; // `{ id, def, painter, frame, canvas, scene }` of the Gym on screen
   let moving = false;
   let queued = '';
-  let all = true;
-  let closeBy = false; // the Gym before this one began close by of itself
+  let scale = 0; // how close the view is: 0 = the whole floor, else so many times `ui.zoom`
+  let look = null; // where on the floor the view was moved to, null = it goes with the player
+  let held = false; // fingers moved it since the last picture
+  let grip = null; // the point of the floor under the fingers of the pinch: `{ x, y, spot, time }`
   let line = '';
   let saveTimer = null;
   let tickTimer = null;
@@ -145,32 +246,40 @@ export function createGymPuzzleFeature(ctx) {
   const seenWon = new Map(); // who had been beaten when a floor of candles was last looked at
 
   const stageOf = (id) => db.story.stages.find((s) => s.id === id);
-  const openId = (rs) => (practice ? practice.id : gymPuzzleOpen(db, rs) ? rs.stageId : '');
+  const placeNow = (rs) => `${rs.stageId}|${rs.currentFlyId || ''}`;
+  const openId = (rs) => {
+    if (visit && visit.at !== placeNow(rs)) visit = null; // flew away meanwhile
+    return visit ? visit.id : gymPuzzleOpen(db, rs) ? rs.stageId : '';
+  };
   const folkOf = (stage) => [...stage.trainers, ...(stage.extraTrainers || [])];
   const trainerOf = (id) => folkOf(stageOf(ui.id)).find((t) => t.id === id);
-  const beatenNow = () => practice?.beaten || gymBeaten(stageOf(ui.id), ctx.rs());
-  const boardNow = () => practice?.board || gymBoard(db, ctx.rs(), ui.id);
+  const beatenNow = () => visit?.beaten || gymBeaten(stageOf(ui.id), ctx.rs());
+  const boardNow = () => visit?.board || gymBoard(db, ctx.rs(), ui.id);
+  /** Words about the floor; in a Gym already won without the battles. */
+  const calmKo = (text) => (visit && text ? VISIT_KO.reduce((t, [a, b]) => t.replace(a, b), text) : text);
+  /** What somebody says who is not out for a battle (any more). */
+  const talkOf = (person) => formatStoryText(person.talkKo, ctx.rs(), db);
   /** What a kind with a handler of its own (engine/gym_registry.mjs) says here, '' = nothing: the shared words follow. */
-  const ownKo = (method) => gymKindOf(ui.def.kind)?.[method]?.(ui.def, boardNow()) || '';
+  const ownKo = (method) => calmKo(gymKindOf(ui.def.kind)?.[method]?.(ui.def, boardNow()) || '');
   /** How the floor on screen is played; where fences are, what the next press on a switch does. */
-  const howKo = () => ownKo('howKo') || (ui.def.fences ? `스위치를 밟으면 ${withJosa(FENCE_KO[shutTone(boardNow())], '이', '가')} 열리고 ${withJosa(FENCE_KO[shutTone({ flip: boardNow().flip ? 0 : 1 })], '이', '가')} 닫혀요.` : HOW[ui.def.theme] || HOW[ui.def.kind]);
+  const howKo = () => ownKo('howKo') || (ui.def.fences ? `스위치를 밟으면 ${withJosa(FENCE_KO[shutTone(boardNow())], '이', '가')} 열리고 ${withJosa(FENCE_KO[shutTone({ flip: boardNow().flip ? 0 : 1 })], '이', '가')} 닫혀요.` : calmKo(HOW[ui.def.theme] || HOW[ui.def.kind]));
   const placeKo = (id) => `${stageOf(id).locationKo} 체육관`;
 
   function saveSoon() {
-    if (practice) return;
+    if (visit) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(saveNow, SAVE_MS);
   }
   function saveNow() {
     clearTimeout(saveTimer);
     saveTimer = null;
-    return practice ? null : ctx.persist();
+    return visit ? null : ctx.persist();
   }
 
   /* ---------------- the picture ---------------- */
 
   function sceneOf(board, beaten) {
-    return { board: structuredClone(board), beaten: new Set(beaten), x: board.x, z: board.z, h: board.h, foot: 0, guideDir: '', tick: 0, female: ctx.rs().playerGender === 'female' };
+    return { board: structuredClone(board), beaten: new Set(beaten), x: board.x, z: board.z, h: board.h, foot: 0, calm: Boolean(visit), guideDir: '', tick: 0, female: ctx.rs().playerGender === 'female' };
   }
 
   function build(id) {
@@ -178,15 +287,24 @@ export function createGymPuzzleFeature(ctx) {
     const def = gymPuzzleOf(db, id);
     const canvas = el('canvas', { className: 'pk-gym-canvas', role: 'img', dataset: { pkGymCanvas: id } });
     const frame = el('div', { className: 'pk-gym-view' }, [canvas]);
-    canvas.addEventListener('click', onTap);
-    canvas.addEventListener('pointermove', onHover);
-    canvas.addEventListener('pointerleave', () => hover(null));
-    ui?.watch?.disconnect();
-    ui = { id, def, painter: createGymPainter(def, { people: db.gym_puzzles.people, onReady: () => draw() }), frame, canvas, scene: null, goals: null, sight: null, past: [], undo: null };
+    dropView();
+    const off = new AbortController();
+    const { signal } = off;
+    canvas.addEventListener('click', onTap, { signal });
+    canvas.addEventListener('pointermove', onHover, { signal });
+    canvas.addEventListener('pointerleave', () => hover(null), { signal });
+    watchView(canvas, { move: moveView, canMove, dragged: (yes = true) => { ui.dragged = yes; }, signal });
+    ui = { id, def, painter: createGymPainter(def, { people: db.gym_puzzles.people, onReady: () => draw() }), frame, canvas, scene: null, goals: null, sight: null, past: [], undo: null, off, dragged: false };
     if (globalThis.ResizeObserver) {
       ui.watch = new ResizeObserver(() => fit());
       ui.watch.observe(frame);
     }
+  }
+
+  /** Nothing listens to the picture any more. */
+  function dropView() {
+    ui?.watch?.disconnect();
+    ui?.off.abort();
   }
 
   /** The canvas in the pixels of the screen, and how many of them make one of the game's. */
@@ -203,10 +321,42 @@ export function createGymPuzzleFeature(ctx) {
   }
   function draw() {
     if (!ui?.scene || !ui.zoom) return;
-    ui.painter.draw(ui.canvas, ui.scene, { all, zoom: ui.zoom, unit: ui.dpr, still: still() });
+    ui.painter.draw(ui.canvas, ui.scene, { close: scale * ui.zoom, look, held, zoom: ui.zoom, unit: ui.dpr, still: still() });
+    held = false;
+    const { free: room, k } = ui.painter.view;
+    const [across, along] = [room[0] + room[1] >= 1, room[2] + room[3] >= 1];
+    const touch = across ? (along ? 'none' : 'pan-y') : along ? 'pan-x' : 'pan-x pan-y'; // what the view does not need itself scrolls the page
+    if (ui.canvas.style.touchAction !== touch) ui.canvas.style.touchAction = touch;
     if (ui.painter.panning && !moving) requestAnimationFrame(() => { if (!moving) draw(); });
     const { board } = ui.scene;
-    Object.assign(ui.canvas.dataset, { pkView: all ? 'all' : 'near', pkRoom: board.room, pkAt: `${board.x},${board.z}`, pkDir: board.dir, pkWalk: moving ? '1' : '', pkBand: ui.painter.band || 0, pkPan: ui.painter.panning ? '1' : '', pkPeek: ui.painter.peek ?? '', pkLeft: ui.def.ice ? iceLeft(ui.def, board) : '', pkCorner: ui.painter.corner().join(',') });
+    Object.assign(ui.canvas.dataset, { pkView: scale ? 'near' : 'all', pkZoom: (k / ui.zoom).toFixed(3), pkRoom: board.room, pkAt: `${board.x},${board.z}`, pkDir: board.dir, pkWalk: moving ? '1' : '', pkBand: ui.painter.band || 0, pkPan: ui.painter.panning ? '1' : '', pkPeek: ui.painter.peek ?? '', pkLeft: ui.def.ice ? iceLeft(ui.def, board) : '', pkCorner: ui.painter.corner().join(',') });
+  }
+  /** Whether the view can go by `dx`, `dy`; without them, whether it can go anywhere. */
+  function canMove(dx, dy) {
+    const room = ui?.painter.view?.free;
+    if (!room) return false;
+    const [right, left, down, up] = room.map((n) => n >= 1); // less than a pixel is the edge
+    if (dx == null) return right || left || down || up;
+    return (dx > 0 && right) || (dx < 0 && left) || (dy > 0 && down) || (dy < 0 && up);
+  }
+  /** Fingers or the wheel (`watchView`): what lies under them stays there. Out far enough it is the whole floor again. */
+  function moveView({ x, y, dx, dy, f }) {
+    const v = ui?.painter.view;
+    if (!ui?.scene || !v) return;
+    const k = Math.max(v.least, Math.min(v.most, v.k * f));
+    const whole = !v.split && f <= 1 && k <= v.least * 1.01;
+    if (whole && !scale && ui.painter.peek == null && !ui.scene.wide) return;
+    // What the pinch began on is its middle all along, also where the edge of the floor held the view off it for a while.
+    const now = performance.now();
+    const on = grip && now - grip.time < GRIP_MS && Math.hypot(x - dx - grip.x, y - dy - grip.y) < 2;
+    const spot = on ? grip.spot : [(x - dx) * ui.dpr - v.ox, (y - dy) * ui.dpr - v.oy].map((n) => n / v.k);
+    grip = f === 1 ? null : { x, y, spot, time: now };
+    look = whole ? null : [spot[0] + (v.V / 2 - x * ui.dpr) / k, spot[1] + (v.H / 2 - y * ui.dpr) / k];
+    scale = whole ? 0 : k / ui.zoom;
+    held = true;
+    ui.painter.peek = null;
+    Object.assign(ui.scene, { wide: false, hover: null });
+    draw();
   }
   /** Water, eyes and crowns move a little while nobody walks. Out of sight nothing is drawn. */
   function tick() {
@@ -504,7 +654,7 @@ export function createGymPuzzleFeature(ctx) {
     if (!free() || !ui.past.length) return;
     stopRoute();
     const board = ui.past.pop();
-    if (practice) practice.board = board; else ctx.rs().gymPuzzle.boards[ui.id] = board;
+    if (visit) visit.board = board; else ctx.rs().gymPuzzle.boards[ui.id] = board;
     Object.assign(ui.scene, sceneOf(board, beatenNow()), { tick: ui.scene.tick, wide: false });
     ui.painter.peek = null;
     saveSoon();
@@ -517,7 +667,8 @@ export function createGymPuzzleFeature(ctx) {
     moving = true;
     const s = ui.scene;
     ui.painter.peek = null;
-    Object.assign(s, sceneOf(before, s.beaten), { tick: s.tick, bits: [], spray: [], marks: null, wide: false });
+    look = null;
+    Object.assign(s, sceneOf(before, s.beaten), { tick: s.tick, bits: [], spray: [], marks: null, moved: null, wide: false });
     Object.assign(s.board, { dir: board.dir, n: board.n, ...(board.room === before.room && board.folk ? { folk: structuredClone(board.folk) } : {}) });
     draw();
     let ok = true;
@@ -564,7 +715,7 @@ export function createGymPuzzleFeature(ctx) {
     else if (last.type === 'spin') say('화살표를 따라 빙글빙글 돌며 옮겨졌다.');
     else if (last.type === 'fall' && last.why === 'warp') say(`워프 패널이 ${ROOM_KO[roomNo(last)]} 방으로 이어졌다.`);
     else if (last.type === 'fall') say(last.why === 'pad' ? '워프 패드를 밟고 입구 앞으로 돌아왔다.' : '발밑이 푹 꺼졌다! 어느새 입구 앞으로 돌아와 있다.');
-    else if (last.type === 'bump' && last.id) say(beatenNow().has(last.id) ? `${withJosa(nameOf(last.id), '은', '는')} 이미 이긴 트레이너다.` : '트레이너가 길목을 지키고 있다. 트레이너를 누르면 말을 건다.');
+    else if (last.type === 'bump' && last.id) say(visit ? `${nameOf(last.id)}에게 말을 걸어 보자.` : beatenNow().has(last.id) ? `${withJosa(nameOf(last.id), '은', '는')} 이미 이긴 트레이너다.` : '트레이너가 길목을 지키고 있다. 트레이너를 누르면 말을 건다.');
     else if (last.type === 'bump' && last.fresh) say('쿵! 보이지 않는 벽에 부딪혔다. 벽이 있는 자리를 표시해 두었다.');
     else if (last.type === 'bump' && last.on) say(LOOK_KO[last.on]);
     else if (line !== howKo() && ['step', 'slide', 'jump'].includes(last.type) && !found.clue) say(howKo());
@@ -617,13 +768,13 @@ export function createGymPuzzleFeature(ctx) {
     if (res.frames) { await walk(before, board, { frames: res.frames, ...(res.meet ? { meet: res.meet } : {}) }); survey(); return; }
     if (res.quiz != null) { ask(res.quiz); return; }
     const own = gymKindOf(ui.def.kind)?.lookKo?.(res, ui.def, board);
-    if (own) { say(own); saveSoon(); survey(); return; }
+    if (own) { say(calmKo(own)); saveSoon(); survey(); return; }
     if (res.look === 'photo') { say(ui.def.photo.lookKo); return; }
     if (res.look === 'exhibit') { say(ui.def.exhibits[res.i].textKo); return; }
     if (res.look === 'chat') { say(`“${ui.def.chats[res.i].sayKo}”`); return; }
     if (res.look === 'can' && board.locks === 2) { say('장벽은 이미 모두 꺼졌다. 더 뒤질 필요가 없다.'); return; }
     if (res.look === 'can') { ui.scene.board.tried = board.tried; saveSoon(); survey(); }
-    if (res.look === 'trainer') say(`${nameOf(res.id)}: “${WON_KO}”`);
+    if (res.look === 'trainer') await talk(res.id, board);
     else if (res.look === 'clue') say(`바닥에서 ${MARK_KO[res.mark]} 무늬가 파랗게 빛나고 있다. 같은 무늬의 문을 찾자.`);
     else if (res.look === 'nothing' && line !== howKo()) say(howKo());
     else say(LOOK_KO[res.look] || LOOK_KO.nothing);
@@ -644,15 +795,30 @@ export function createGymPuzzleFeature(ctx) {
     const res = answerQuiz(ui.def, board, quiz, yes);
     quiz = -1;
     if (res.right) { await walk(before, board, res); survey(); return; }
+    if (visit) { say('땡! 틀렸다. 다시 한번 생각해 보자.'); survey(); return; }
     say(`땡! 틀렸다. ${withJosa(nameOf(res.meet.id), '이', '가')} 승부하러 다가온다!`);
     await meet(res.meet);
   }
 
+  /** Somebody who does not battle (any more) turns to the player and says a word. In a Gym already won that counts like a battle for what waits for one. */
+  async function talk(id, board) {
+    const [x, z] = [board.x + DIRS[board.dir][0], board.z + DIRS[board.dir][1]];
+    const no = ui.def.trainers.findIndex((t) => { const at = t.id === id && personAt(ui.def, board, t); return at && at.x === x && at.z === z; });
+    if (no >= 0) ui.scene.moved = { [no]: { x, z, dir: BACK[board.dir] } };
+    say(`${nameOf(id)}: “${talkOf(trainerOf(id))}”`);
+    if (!visit || visit.beaten.has(id)) { draw(); return; }
+    visit.beaten.add(id);
+    await turnClock();
+    await blowOut();
+    survey();
+  }
+
   /** A trainer saw the player, or was spoken to: the sign, their steps, their words, the battle. `come` = their steps where they are not straight on. */
   async function meet({ id, dir, x, z, come }) {
+    if (visit) { await talk(id, boardNow()); return; }
     const rs = ctx.rs();
     const trainer = trainerOf(id);
-    if (!practice && !(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) {
+    if (!(rs.party || []).some((m) => m && !m.isEgg && m.hp > 0)) {
       say(NO_FIGHTER_KO);
       return;
     }
@@ -686,14 +852,6 @@ export function createGymPuzzleFeature(ctx) {
     s.moved = null;
     draw();
     if (!ok) return;
-    if (practice) {
-      practice.beaten.add(id);
-      say(`${withJosa(trainer.nameKo, '과', '와')} 마주쳤다! 연습이라 배틀 없이 이긴 것으로 친다.`);
-      await turnClock();
-      await blowOut();
-      survey();
-      return;
-    }
     saveNow();
     const stage = stageOf(ui.id);
     const idx = stage.trainers.indexOf(trainer);
@@ -712,7 +870,7 @@ export function createGymPuzzleFeature(ctx) {
     seenClock.set(id, now);
     if (was === now) { scene.beaten = new Set(beatenNow()); return; }
     scene.marks = null;
-    say(now >= def.clock.order.length ? '꽃시계가 열두 시를 가리키자 분수가 멈췄다! 관장에게 가는 길이 열렸다.' : '꽃시계 바늘이 돌아가 새로운 길을 이었다!');
+    if (!visit) say(now >= def.clock.order.length ? '꽃시계가 열두 시를 가리키자 분수가 멈췄다! 관장에게 가는 길이 열렸다.' : '꽃시계 바늘이 돌아가 새로운 길을 이었다!');
     const mine = (run += 1);
     moving = true;
     const [a, b] = [def.clock.times[was], def.clock.times[now]];
@@ -751,7 +909,7 @@ export function createGymPuzzleFeature(ctx) {
     scene.marks = null;
     scene.beaten = new Set([...beatenNow()].filter((b) => b !== def.trainers[no].id));
     if (door < 0) scene.dying = no;
-    say(door < 0 ? `${nameOf(def.trainers[no].id)}의 촛불이 꺼졌다. 주위가 더 어두워졌다.` : `${withJosa(nameOf(def.trainers[no].id), '을', '를')} 이기자 문이 열렸다!`);
+    if (!visit) say(door < 0 ? `${nameOf(def.trainers[no].id)}의 촛불이 꺼졌다. 주위가 더 어두워졌다.` : `${withJosa(nameOf(def.trainers[no].id), '을', '를')} 이기자 문이 열렸다!`);
     await play(900, (t) => { if (door < 0) scene.dim = Math.max(0, t * 1.5 - 0.5); else scene.gate = { i: door, t: ease(t) }; }, mine);
     Object.assign(scene, { dying: null, dim: 0, gate: null, beaten: new Set(beatenNow()) });
     seenWon.set(id, new Set(beatenNow()));
@@ -763,10 +921,10 @@ export function createGymPuzzleFeature(ctx) {
 
   async function reachLeader() {
     const { id } = ui;
-    const leader = stageOf(id).boss.nameKo;
-    if (practice) {
-      endPractice();
-      ctx.toast(`관장 ${leader} 앞에 도착했어요. 퍼즐을 다시 풀었어요!`);
+    if (visit) { // two who battle together both have a word
+      const { boss, trainers } = stageOf(id);
+      say([...(ui.def.partner ? [trainers.at(-1)] : []), boss].map((p) => `${p.nameKo}: “${talkOf(p)}”`).join('\n'));
+      survey();
       return;
     }
     solveGymPuzzle(db, ctx.rs(), id);
@@ -774,15 +932,15 @@ export function createGymPuzzleFeature(ctx) {
     ctx.renderCurrentView();
   }
 
-  function endPractice() {
-    practice = null;
+  function endVisit() {
+    visit = null;
     run += 1;
     moving = false;
     ctx.renderCurrentView();
   }
   function leave() {
     if (ctx.isBusy()) return;
-    if (practice) { endPractice(); return; }
+    if (visit) { endVisit(); return; }
     run += 1;
     moving = false;
     clearTimeout(saveTimer);
@@ -797,8 +955,10 @@ export function createGymPuzzleFeature(ctx) {
     moving = false;
     queued = '';
     quiz = -1;
-    const board = practice ? (practice.board = freshBoard(ui.def, practice.board)) : resetGymBoard(db, ctx.rs(), ui.id);
+    if (visit) newVisit(ui.id, freshBoard(ui.def, visit.board));
+    const board = visit ? visit.board : resetGymBoard(db, ctx.rs(), ui.id);
     ui.past = [];
+    look = null;
     Object.assign(ui.scene, sceneOf(board, beatenNow()), {
       bits: [], spray: [], bags: null, lift: null, turn: null, level: null, fade: 0, moved: null, bang: -1, time: null, clockAt: null, cart: null, raft: null, blocks: null, wheel: 0, stop: null, dying: null, dim: 0,
       gate: null, beam: null, glass: null, cutting: null, turnstile: null, fence: null, stairs: null, ride: null, wind: null, pads: null, wide: false,
@@ -806,7 +966,7 @@ export function createGymPuzzleFeature(ctx) {
     ui.painter.peek = null;
     draw();
     saveSoon();
-    say(ui.def.kind === 'ice_blocks' ? '이 방의 입구로 돌아왔다. 얼음덩이도 처음 자리로 돌아갔다.' : '입구로 돌아와 처음부터 다시 시작했다. 이긴 트레이너는 그대로다.');
+    say(ui.def.kind === 'ice_blocks' ? '이 방의 입구로 돌아왔다. 얼음덩이도 처음 자리로 돌아갔다.' : `입구로 돌아와 처음부터 다시 시작했다.${visit ? '' : ' 이긴 트레이너는 그대로다.'}`);
     lookRound(board);
     survey();
   }
@@ -814,7 +974,7 @@ export function createGymPuzzleFeature(ctx) {
   const skipCost = () => (ctx.devOn() ? 0 : GYM_SKIP_COST);
   let asking = false;
   function askSkip() {
-    if (!free() || practice) return;
+    if (!free() || visit) return;
     const { id } = ui;
     const cost = skipCost();
     const back = () => { ctx.closeModal(); };
@@ -957,10 +1117,10 @@ export function createGymPuzzleFeature(ctx) {
   function shutKo(board, { x, z }) {
     const { def } = ui;
     const own = gymKindOf(def.kind)?.shutKo?.(def, board, { x, z });
-    if (own) return own;
+    if (own) return calmKo(own);
     const room = roomOf(def, board.room);
     const way = room.ways?.find((w) => w.x === x && z <= w.z);
-    if (way) return `${withJosa(way.signKo, '으로', '로')} 가는 문이다. 이 방의 트레이너를 이기면 열린다.`;
+    if (way) return `${withJosa(way.signKo, '으로', '로')} 가는 문이다. 이 방의 트레이너${visit ? '에게 말을 걸면' : '를 이기면'} 열린다.`;
     if (def.fences && isFenced(def, board, x, z)) return `${withJosa(FENCE_KO[shutTone(board)], '이', '가')} 길을 막고 있다. 스위치를 밟으면 열린다.`;
     return def.ice && tileAt(room, x, z) === 'y' ? '얼음이 계단을 막고 있다. 아래쪽 방의 얼음을 모두 한 번씩만 밟으면 열린다.' : '';
   }
@@ -1034,7 +1194,7 @@ export function createGymPuzzleFeature(ctx) {
   }
   function onTap(ev) {
     ev.stopPropagation();
-    if (!ui?.scene || ctx.isBusy()) return;
+    if (!ui?.scene || ui.dragged || ctx.isBusy()) return;
     const tap = pointAt(ev);
     if (!tap || ui.scene.turnstile) return;
     if (tap.part != null) { // the chart shows another part of the floor; the player stays where they are
@@ -1088,7 +1248,7 @@ export function createGymPuzzleFeature(ctx) {
     if (!moving) draw();
   }
   function onHover(ev) {
-    if (ev.pointerType !== 'mouse' || !free() || !ui.sight) return;
+    if (ev.pointerType !== 'mouse' || ev.buttons || !free() || !ui.sight) return;
     const tap = pointAt(ev);
     const m = tap && tap.part == null ? meaning(tap) : {};
     const board = boardNow();
@@ -1120,7 +1280,7 @@ export function createGymPuzzleFeature(ctx) {
     const { def } = ui;
     const own = gymKindOf(def.kind)?.nameGoal?.(t, def, boardNow());
     if (own) return own;
-    if (t.kind === 'leader') return `${LEADER_KO} ${bossKo()}에게 도전`;
+    if (t.kind === 'leader') return `${LEADER_KO} ${bossKo()}에게 ${visit ? '말 걸기' : '도전'}`;
     if (t.kind === 'light') return '스위치 밟기';
     if (t.kind === 'fence') return `${FENCE_KO[t.opens]} 열기`;
     if (t.kind === 'hole') return t.known ? `${t.i + 1}번 ${t.up ? '김으로 올라가기' : '구멍으로 내려가기'}` : t.up ? '위층으로 올라가기' : '아래층으로 내려가기';
@@ -1208,31 +1368,34 @@ export function createGymPuzzleFeature(ctx) {
 
   function controls() {
     const tool = (name, text, onClick, more = {}) => el('button', { type: 'button', className: 'pk-btn', text, dataset: { pkGymAct: name }, onClick, ...more });
-    const wideKo = () => (all ? '가까이 보기' : '전체 보기');
-    const wide = tool('all', wideKo(), () => { all = !all; ui.painter.peek = null; if (ui.scene) ui.scene.wide = false; wide.textContent = wideKo(); draw(); });
     ui.undo = ui.def.undo ? tool('undo', '되돌리기', undo, { disabled: !ui.past.length, 'aria-label': '마지막 움직임 되돌리기' }) : null;
     ui.goals = el('div', { className: 'pk-gym-row pk-gym-goals', role: 'group', 'aria-label': '지금 할 수 있는 것' });
     return el('div', { className: 'pk-ctrl-panel pk-gym-ctrl' }, [
       ui.goals,
       el('div', { className: 'pk-gym-row pk-gym-tools', role: 'group', 'aria-label': '체육관 메뉴' }, [
-        wide,
         ui.undo,
         tool('reset', '처음부터', restart),
-        practice ? null : tool('skip', whole(`건너뛰기${costTag(skipCost())}`), askSkip, { 'aria-label': `퍼즐 건너뛰기${costTag(skipCost())}` }),
-        tool('leave', practice ? '연습 그만하기' : '나가기', leave, { 'aria-label': practice ? '연습 그만하기' : '체육관 나가기' }),
+        visit ? null : tool('skip', whole(`건너뛰기${costTag(skipCost())}`), askSkip, { 'aria-label': `퍼즐 건너뛰기${costTag(skipCost())}` }),
+        tool('leave', '나가기', leave, { 'aria-label': '체육관 나가기' }),
       ]),
     ]);
   }
 
-  function startPractice(id) {
-    if (ctx.isBusy()) return;
-    const def = gymPuzzleOf(db, id);
-    practice = { id, board: newBoard(def), beaten: new Set() };
-    line = '';
-    seenClock.delete(id);
+  /** Inside a Gym already won, with the puzzle as on the first day. Nobody looks out for the player (`calm`). */
+  function newVisit(id, board) {
+    visit = { id, at: placeNow(ctx.rs()), board, beaten: Object.assign(new Set(), { calm: true }) };
+    seenClock.set(id, 0);
     seenWon.set(id, new Set());
     quiz = -1;
+  }
+  function visitGym({ id }) {
+    const def = gymPuzzleOf(db, id);
+    if (!def) return false;
+    if (ui?.id === id) { dropView(); ui = null; } // as on coming in
+    newVisit(id, newBoard(def));
+    line = '';
     ctx.renderCurrentView();
+    return true;
   }
 
   return {
@@ -1248,11 +1411,9 @@ export function createGymPuzzleFeature(ctx) {
       queued = '';
       const fresh = ui?.id !== id;
       if (fresh) build(id);
-      if (fresh && (ui.def.near || closeBy)) {
-        closeBy = Boolean(ui.def.near) && globalThis.innerWidth < NARROW;
-        all = !closeBy;
-      }
-      if (fresh || !line) line = ui.def.kind === 'museum_paths' && !practice && !boardNow().n ? FIRST_KO : howKo();
+      if (fresh) scale = ui.def.near && globalThis.innerWidth < NARROW ? 1 : 0;
+      look = null;
+      if (fresh || !line) line = ui.def.kind === 'museum_paths' && !visit && !boardNow().n ? FIRST_KO : howKo();
       if (ui.def.clock && !seenClock.has(id)) seenClock.set(id, clockStage(ui.def, beatenNow()));
       if ((ui.def.falls || ui.def.quiz) && !seenWon.has(id)) seenWon.set(id, new Set(beatenNow()));
       const turned = ui.def.clock && seenClock.get(id) !== clockStage(ui.def, beatenNow());
@@ -1288,22 +1449,22 @@ export function createGymPuzzleFeature(ctx) {
     guideKo(rs) {
       const id = openId(rs);
       if (!id) return '';
-      if (practice) return '퍼즐을 다시 풀어 보고 있어요. 배틀도 포인트도 없어요';
+      if (visit) return '체육관 안을 둘러보고 있어요. 트레이너나 관장에게 말을 걸어 보세요';
       const stage = stageOf(id);
       const { partner } = gymPuzzleOf(db, id);
       const bossKo = partner ? `${withJosa(stage.trainers.at(-1).nameKo, '과', '와')} ${stage.boss.nameKo}` : stage.boss.nameKo;
       return `${placeKo(id)}의 퍼즐을 풀고 관장 ${bossKo}에게 도전하세요 · 트레이너 ${gymBeaten(stage, rs).size}/${folkOf(stage).length}`;
     },
-    onView: (rs) => { if (!practice) pairAgain(db, rs); },
+    onView: (rs) => { if (!visit) pairAgain(db, rs); },
     blocksSpeed: (rs) => (openId(rs) ? GYM_PUZZLE_KO : ''),
-    gymExtra: (gym) => (gymPuzzleOf(db, gym.id) ? { titleKo: '퍼즐 다시 풀어 보기', noteKo: '연습 · 0 P', run: () => startPractice(gym.id) } : null),
+    visitGym,
     leave() {
       run += 1;
       stopRoute();
-      practice = null;
+      visit = null;
       clearTimeout(tickTimer);
       clearTimeout(saveTimer);
-      ui?.watch?.disconnect();
+      dropView();
       ui = null;
     },
   };

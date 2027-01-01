@@ -400,7 +400,7 @@ for (const [id, def] of Object.entries(gyms)) {
     const start = newBoard(def, steady);
     const errors = await enter(page, id, { ...alone(id), ...boards(id, start) });
     await expect(page.locator('[data-pk-gym-dir], .pk-gym-pad')).toHaveCount(0);
-    await expect(page.locator('.pk-gym-tools button')).toHaveText(['가까이 보기', '처음부터', `건너뛰기 · ${GYM_SKIP_COST} P`, '나가기']);
+    await expect(page.locator('.pk-gym-tools button')).toHaveText(['처음부터', `건너뛰기 · ${GYM_SKIP_COST} P`, '나가기']);
     const taps = tapsOf(def, start, plan(def, structuredClone(start)));
     const kinds = new Set(taps.map((t) => t.kind).filter(Boolean));
     let pressed = 0;
@@ -439,7 +439,7 @@ test('무대: 쌍둥이 한쪽을 누르면 한 번 싸우고, 이기면 둘 다
   await expect(page.locator(`[data-pk-gym-goal^="trainer:${one.id}"]`)).toHaveCount(0);
   for (const t of [one, two]) {
     await tap(page, [t.x, t.z]);
-    await expect(line(page)).toContainText('좋은 승부였어');
+    await expect(line(page)).toContainText(stageOf(WEB).trainers.find((p) => p.id === t.id).talkKo);
     await settled(page);
   }
   expect((await regionOf(page)).activeBattle).toBeNull();

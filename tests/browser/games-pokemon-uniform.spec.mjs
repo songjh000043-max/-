@@ -122,7 +122,7 @@ const WINDOWS = [
   ['save-choice', built(() => modal(M.renderSaveChoiceModal(db, ['이 기기', '다른 기기'].map((titleKo, i) =>
     ({ id: String(i), titleKo, save: window.__pkDebug.getState(), at: Date.now() - i * 9e6 })), { onPick() {}, onClose() {} })))],
   ['arrival', built(() => modal(M.renderArrivalChoices([{ stageId: '1', titleKo: '트레이너 준호' }, { stageId: '2', titleKo: '관장 강석' }],
-    { title: '무쇠시티 체육관 · 재대결', onPick() {}, onClose() {} })))],
+    { title: '무쇠시티 체육관', onPick() {}, onClose() {} })))],
   ['spray-picker', built(() => modal(M.renderSprayPickerModal(db, [{ slug: 'repel', nameKo: '벌레회피스프레이', trainers: 3, qty: 2 }],
     { onPick() {}, onClose() {} })))],
   ['spray-expire', built(() => modal(M.renderSprayExpireModal(db, { slug: 'repel', nameKo: '벌레회피스프레이', remainingInBag: 2 }, { onYes() {}, onNo() {} })))],

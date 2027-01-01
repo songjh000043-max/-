@@ -3348,10 +3348,11 @@ test('Pokémon gym visits, saved trainer wins, story log and guide settings', as
   await skip.click();
   await expect(gym).toBeEnabled();
   await setup(first, true);
+  await page.evaluate(() => { window.__pkFastAnim = false; }); // the line stays long enough to be read
   await gym.click();
-  await expect(page.locator('[data-pk-destination]')).toHaveCount(3);
-  await page.locator('[data-pk-destination="2"]').click();
-  const vs = page.locator('.pk-vs-banner');
-  if (await vs.isVisible()) await vs.click();
-  await expect.poll(() => page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.activeBattle?.rematch)).toBe(true);
+  // A Gym already won, without a puzzle: its leader has a word, no list of rematches, no battle, then the town.
+  await expect(page.locator('.pk-dialogue')).toContainText('잘 캐낸 화석');
+  await expect(page.locator('[data-pk-destination]')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.activeBattle)).toBeNull();
+  await expect(gym).toBeVisible();
 });
