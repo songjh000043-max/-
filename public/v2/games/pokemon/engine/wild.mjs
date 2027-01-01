@@ -1,15 +1,17 @@
 /**
  * Wild Pokémon of a place: its grass or cave, the spots beside it, the water (surfing and the three rods).
- * Data: `place.encounters = { targetWins?, landKo?, spots?: [{ id, nameKo, kind, bg?, enemyGround?, playerGround?, hm?, letters?, tablets? }],
+ * Data: `place.encounters = { targetWins?, landKo?, spots?: [{ id, nameKo, kind, bg?, enemyGround?, playerGround?, hm?, item?, letters?, tablets?, callOnly? }],
  * pool: [{ key, minLv, maxLv, rate, spot?, looks?, championOnly?, daily?, guest? }], swarms?: [{ key, spot, pool }], radar?: { [spot]: pool } }`
  * on a stage or a town. `rate` is one number, or `[morning, day, night]`. An entry without `spot` lives in the place itself;
  * of the `daily` ones a single species is there each day. `swarms[].pool` and `radar[spot]` are what a mass outbreak and a
  * shaking patch of the Poké Radar change: new rows, and rows with a minus rate for what they push out. `targetWins` makes
  * the place a road (wild Pokémon step in between its trainers); without it they are only met by looking for them.
+ * A spot of `kind: 'dive'` is below the water: it has a way down of its own (`다이빙`) and is never searched on foot. Who lives at a
+ * `callOnly` spot is not met there at all, only called by name at the point exchange, once the National Pokédex is there.
  * `guest` = came with a GBA cartridge in the DS: on top of the original 100%, and never at the cost of an outbreak or a patch.
  * Pure ES module, no DOM.
  */
-import { hasHM, regionOf } from './region.mjs';
+import { configOf, hasHM, regionOf, ownOf } from './region.mjs';
 import { shinyRolls } from './charms.mjs';
 import { dayNumber, dayPartIndex } from './clock.mjs';
 import { withJosa } from './josa.mjs';
@@ -135,7 +137,7 @@ function dailyOf(list, now) {
   return daily[dayNumber(now) % daily.length] || null;
 }
 
-/** Every spot of a place by its data: `{ id, nameKo, kind: 'walk' | 'surf' | 'rod' | 'headbutt', bg, enemyGround, playerGround }`. */
+/** Every spot of a place by its data: `{ id, nameKo, kind: 'walk' | 'surf' | 'rod' | 'dive' | 'headbutt', bg, enemyGround, playerGround }`. */
 export function spotsOf(place) {
   const ids = [...new Set(wildPool(place).map(spotOf))];
   const named = new Map((place?.encounters?.spots || []).map((s) => [s.id, s]));
@@ -146,19 +148,19 @@ export function spotsOf(place) {
   return ids.sort((a, b) => order.indexOf(a) - order.indexOf(b)).map((id) => {
     if (WATER_SPOTS[id]) return { ...water, ...WATER_SPOTS[id] };
     const given = named.get(id);
-    return { ...own, id, nameKo: place?.encounters?.landKo || place?.locationKo || place?.nameKo || '', ...given, kind: TREE_SPOTS.includes(id) ? 'headbutt' : 'walk' };
+    return { ...own, id, nameKo: place?.encounters?.landKo || place?.locationKo || place?.nameKo || '', ...given, kind: TREE_SPOTS.includes(id) ? 'headbutt' : given?.kind === 'dive' ? 'dive' : 'walk' };
   });
 }
 
 /** The way into a spot is open. The last room of the Maniac Tunnel: the digger gets there once all 26 letters of Unown were met. */
-const spotOpen = (db, rs, s) => rs?.devMode === true || ((!s.hm || hasHM(rs, s.hm, db)) && (!s.fieldMove || Boolean(rs?.fieldMoves?.includes(s.fieldMove)))
+const spotOpen = (db, rs, s) => rs?.devMode === true || ((!s.callOnly || hasNationalDex(rs)) && (!s.hm || hasHM(rs, s.hm, db)) && (!s.fieldMove || Boolean(rs?.fieldMoves?.includes(s.fieldMove)))
   && (!s.letters || lettersMet(db, rs) >= s.letters) && (!s.tablets || (rs?.alphRuins?.solved?.length || 0) >= s.tablets));
 
 /** The spots of a place for this save, `open` or not yet. Rods not owned yet are left out, and so are the rarer trees (`trees`). */
 export function wildSpots(db, place, rs, { trees = false } = {}) {
   const list = entriesNow(db, place, rs);
   const live = new Set(list.map(spotOf));
-  return spotsOf(place).filter((s) => live.has(s.id) && (trees || !TREE_SPOTS.slice(1).includes(s.id)) && (!s.item || rs?.devMode === true || rs?.bag?.[s.item] > 0)).map((s) => {
+  return spotsOf(place).filter((s) => live.has(s.id) && !ownOf(db).spotShut?.(rs, place.id, s.id) && !s.callOnly && (trees || !TREE_SPOTS.slice(1).includes(s.id)) && (!s.item || rs?.devMode === true || rs?.bag?.[s.item] > 0)).map((s) => {
     const open = spotOpen(db, rs, s);
     const today = list.find((e) => e.daily && spotOf(e) === s.id);
     const swarm = swarmAt(db, place, rs, Date.now());
@@ -177,7 +179,7 @@ export const rodSpots = (db, place, rs) => wildSpots(db, place, rs).filter((s) =
 export function searchSpots(db, place, rs) {
   const spots = wildSpots(db, place, rs).filter((s) => s.open);
   const land = spots.filter((s) => s.kind === 'walk');
-  return land.length || spotsOf(place).some((s) => s.kind === 'walk' && !s.hm) ? land : spots.filter((s) => s.kind === 'surf');
+  return land.length || spotsOf(place).some((s) => s.kind === 'walk' && !s.hm && !s.callOnly) ? land : spots.filter((s) => s.kind === 'surf');
 }
 
 const pickBy = (list, weight, rng) => {
@@ -262,14 +264,30 @@ export function wildFolk(db, places, rs) {
 /** So many IVs of a called Pokémon are 31 for sure ("3V"). */
 export const callIvs = (db) => db.rules.pointShop?.callIvs ?? 3;
 
+/** With `config.navCall`, a species caught before answers the call this far above the strongest one of its spot. */
+const NAV_LEVELS = 3;
+
+/** One of its egg moves in the last slot, drawn from those it does not know yet. */
+function giveEggMove(db, mon, rng) {
+  const known = mon.moves.map((m) => m.slug);
+  const eggs = (db.pokedex.species[mon.key]?.eggMoves || []).filter((slug) => db.moves?.[slug] && !known.includes(slug));
+  if (!eggs.length) return;
+  const slug = eggs[Math.floor(rng() * eggs.length)];
+  const pp = db.moves[slug].pp ?? 5;
+  mon.moves[Math.min(3, mon.moves.length)] = { slug, pp, maxPp: pp };
+}
+
 /** The Pokémon that answers the call: `{ mon, spot }` for a row of `wildFolk`, with its hidden ability where the species has one. */
 export function callWild(db, rs, { key, place, spot, entries }, rng = Math.random) {
   const ability = db.pokedex.species[key]?.hiddenAbility;
   const stats = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
   const best = Array.from({ length: callIvs(db) }, () => stats.splice(Math.floor(rng() * stats.length), 1)[0]);
-  const mon = wildMon(db, place, rs, spot, key, drawEntry(entries, rng).level, {
+  const nav = configOf(db).navCall === true;
+  const top = nav && rs?.pokedexCaught?.includes(String(key)) ? Math.min(100, Math.max(...entries.map((e) => e.maxLv ?? e.minLv ?? 2)) + NAV_LEVELS) : null;
+  const mon = wildMon(db, place, rs, spot, key, top ?? drawEntry(entries, rng).level, {
     ivs: Object.fromEntries(best.map((s) => [s, 31])), ...(ability ? { ability } : {}),
   });
+  if (nav) giveEggMove(db, mon, rng);
   return { mon, spot };
 }
 

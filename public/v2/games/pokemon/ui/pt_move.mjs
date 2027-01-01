@@ -235,6 +235,46 @@ export const SCENES = Object.freeze({
       swim(g, t, lerp(-70, g.W + 70, t), SEA);
     },
   },
+  dive: {
+    ms: 1800,
+    cross: true,
+    pics: ['splash'],
+    bg: (cave) => (cave ? 'bg/cave_1_day.png' : 'bg/water_day.png'),
+    draw(g, t) {
+      const p = g.back ? 1 - t : t; // coming up again is the same way the other way round
+      const x = g.W / 2;
+      const top = Math.round(lerp(H, -6, ease(part(p, 0.46, 0.64))));
+      if (top > 0) {
+        sea(g, t, g.cave);
+        const sink = part(p, 0.32, 0.5);
+        if (sink <= 0) swim(g, t, lerp(-70, x, ease(part(p, 0, 0.32))), SEA);
+        else {
+          g.rider(x, SEA + 14 + ease(sink) * 84, { below: SEA + 6 });
+          if (sink < 0.8) wake(g, t, x, SEA + 6);
+          burst(g, part(p, 0.34, 0.54), x, SEA, [FOAM, '#a8e0f8', '#58b0e0'], 14, 54);
+        }
+      }
+      if (top >= H) return;
+      // The picture follows them down: the water line rises out of it.
+      const deep = g.cave ? ['#385c98', '#2c4a80', '#223a68', '#182c50'] : ['#3890d0', '#2c78b8', '#205c98', '#184878'];
+      deep.forEach((color, i) => g.rect(0, top + (i * H) / 4, g.W, H, color));
+      for (let i = 0; i < 5; i += 1) {
+        g.alpha(0.12);
+        for (let k = 0; k < 9; k += 1) g.rect((i + 0.4) * (g.W / 5) + k * 5 + Math.sin(t * 5 + i) * 6, top + k * 12, 16 + k, 12, '#d8f4ff');
+      }
+      g.alpha(1);
+      for (let i = 0; i < g.W / 6; i += 1) g.rect(i * 6, top - 2 + Math.sin(i * 1.3 + t * 30) * 2, 6, 4, i % 3 ? FOAM : '#a8e0f8');
+      const down = part(p, 0.56, 1);
+      const y = lerp(-6, H + 64, down);
+      g.rider(x + Math.sin(down * 6) * 8, y, { tilt: g.back ? -0.2 : 0.2 });
+      for (let i = 0; i < 22; i += 1) {
+        const rise = (scatter(i) + t * 1.6) % 1;
+        const size = 2 + (i % 3);
+        const by = y - 10 - rise * 90;
+        if (by > top + 4) g.rect(x + (scatter(i, 1) - 0.5) * 64 + Math.sin(rise * 9 + i) * 3, by, size, size, i % 2 ? '#c8f0ff' : FOAM);
+      }
+    },
+  },
   whirlpool: {
     ms: 1700,
     cross: true,

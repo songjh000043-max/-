@@ -187,7 +187,7 @@ test('골풀무제철소: 트레이너를 모두 이긴 뒤에만 조각을 바�
   expect(P.personState(rs, fuego, '2026-12-24', db)).toBe('new');
   expect(P.meetGiver(rs, fuego).ok).toBe(true);
   for (const [i, id] of crew.entries()) {
-    expect(P.shardGuards(db, rs, fuego)).toBe(3 - i);
+    expect(P.guardsLeft(db, rs, fuego)).toBe(3 - i);
     expect(P.personState(rs, fuego, '2026-12-24', db)).toBe('wait');
     expect(P.tradeShards(rs, 1, { db, p: fuego })).toEqual({ ok: false, reason: fuego.waitKo });
     rs.trainerWins = { ...rs.trainerWins, [id]: 0 };

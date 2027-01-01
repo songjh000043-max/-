@@ -4,7 +4,7 @@
  */
 import { berryFieldLines } from './berries.mjs';
 import { MEISTER_GIFT, MEISTER_TRADE } from './battlezone.mjs';
-import { bpShop } from './frontier.mjs';
+import { bpShop, placeKo } from './frontier.mjs';
 import { goodsEver } from './exchange.mjs';
 import { BONUS_HIDDEN_ITEMS } from './finds.mjs';
 import { gameCornerLines } from './game_corner.mjs';
@@ -14,7 +14,7 @@ import { withJosa } from './josa.mjs';
 import { machineCatalog, TM_PRICE } from './machines.mjs';
 import { peopleItemLines } from './people.mjs';
 import { GUESTS, POND_TABLE, RESORT_PLACE } from './resort.mjs';
-import { configOf, firstRegionId, hasFeature, regionById, regionOf } from './region.mjs';
+import { configOf, firstRegionId, hasFeature, ownOf, regionById, regionOf } from './region.mjs';
 import { safariHabitats, safariPlace } from './safari.mjs';
 import { FREE_BERRIES, getStage, LEAGUE_PRIZE, MART_BONUS, onSale } from './story.mjs';
 import { COURSES, TOWER_KIND } from './trainer_tower.mjs';
@@ -66,10 +66,11 @@ export function itemNameKo(db, slug) {
 
 /** Everything the item dex lists: the items, the TMs (`tm-<move>`) and the HMs (`hm-<id>`). */
 export function allDexItems(db) {
+  // `distributionOnly`: known to the rules, handed out nowhere, so nobody is told of it.
   const tms = [...machineCatalog(db)].map((slug) => ({ slug: `tm-${slug}`, nameKo: db.moves[slug].nameKo, pocket: 'tms', move: db.moves[slug] }))
     .sort((a, b) => a.nameKo.localeCompare(b.nameKo, 'ko'));
   const hms = (db.rules?.hms || []).map((hm) => ({ slug: `hm-${hm.id}`, nameKo: hm.nameKo, pocket: 'hms', effectKo: hm.fieldEffectKo, move: db.moves[hm.id] || null }));
-  return [...Object.values(db.items), ...tms, ...hms];
+  return [...Object.values(db.items).filter((item) => !item.distributionOnly), ...tms, ...hms];
 }
 
 /* ------------------------------------------------------------------ */
@@ -156,7 +157,7 @@ const laterKo = (gate) => (gate ? LATER[gate] || '이야기를 더 진행한 뒤
 
 /** The shops of a region with a facilities file: store, underground passage, houses, prizes and the counters of the Pokéathlon Dome. */
 function addFacilities(db, add) {
-  const { departmentStore: store, undergroundPath: under, gameCorner, houses = [], apricorn, bugContest: contest, alphRuins: ruins } = db.facilities;
+  const { departmentStore: store, undergroundPath: under, gameCorner, houses = [], apricorn, bugContest: contest, alphRuins: ruins, sootGlass: glass, trickHouse: maze } = db.facilities;
   const line = (...parts) => parts.filter(Boolean).join(' · ');
   const townKo = (id) => Object.values(db.world?.towns || {}).find((t) => t.id === id)?.nameKo || '';
   const priceOf = (slug) => (slug.startsWith('tm-') ? TM_PRICE : db.items[slug]?.buyPrice);
@@ -171,6 +172,8 @@ function addFacilities(db, add) {
     for (const slug of h.items || []) add(slug, line(h.title, won(h.prices?.[slug] ?? priceOf(slug))));
     if (h.gift) add(h.gift.slug, line(`${townKo(h.town)} ${h.label}에서 받아요`, laterKo(h.gift.gate)));
   }
+  for (const g of glass?.goods || []) add(g.slug, line(`${glass.placeKo} ${glass.titleKo}`, `화산재 ${g.grams.toLocaleString('ko-KR')}g`));
+  for (const room of maze?.rooms || []) for (const [slug] of room.prizes) add(slug, `${maze.titleKo} ${withJosa(room.nameKo, '을', '를')} 풀면 받아요`);
   for (const p of gameCorner?.prizes || []) if (p.kind === 'item' && p.gate) add(p.slug, line('게임코너 경품', laterKo(p.gate), `${p.coins.toLocaleString('ko-KR')}코인`));
   const ap = (n) => `${n.toLocaleString('ko-KR')}포인트`;
   for (const r of db.pokeathlon?.shop || []) add(r.slug, line('포켓슬론돔 슬론숍', r.national ? LATER.nationalDex : '', ap(r.ap), r.daily ? `하루에 ${r.daily}개` : ''));
@@ -231,8 +234,10 @@ function buildIndex(db) {
   add('honey', '꿀모으기 특성의 포켓몬이 배틀 뒤에 가끔 모아 와요');
   addPickup(db, add);
   addWildHeld(db, add);
-  if (hasFeature(db, 'frontier')) for (const [slug, bp] of bpShop(db.frontier)) add(slug, `배틀프런티어 교환소 · ${bp} BP`);
+  if (hasFeature(db, 'frontier')) for (const [slug, bp] of bpShop(db.frontier)) add(slug, `${placeKo(db.frontier)} 교환소 · ${bp} BP`);
   add(LEAGUE_PRIZE, '챔피언이 된 뒤 포켓몬리그에 다시 도전해서 이기면 줘요');
+  const { leaguePrizes = [] } = ownOf(db);
+  for (const slug of leaguePrizes) add(slug, '강해진 포켓몬리그를 처음 이기면 줘요');
 
   if (hasFeature(db, 'underground')) {
     for (const [slug, t] of Object.entries(TREASURES)) if (!t.sphere) add(slug, '지하통로 채굴');
@@ -241,7 +246,12 @@ function buildIndex(db) {
   for (const slug of BONUS_HIDDEN_ITEMS) add(slug, '숨은 도구를 다 찾은 도로에서 야생 포켓몬을 이기면 다우징머신이 가끔 찾아내요');
 
   for (const stage of db.story?.stages || []) {
-    for (const f of everyForm(stage)) for (const r of f.rewardItems || []) add(r.slug, stageLine(f, false) + many(r.qty) + (f.rewardItems !== stage.rewardItems ? ' · 앞의 선택에 따라 달라요' : ''));
+    for (const f of everyForm(stage)) for (const r of f.rewardItems || []) {
+      // Handed over whatever was chosen: said once, by the stage itself.
+      const chosen = f.rewardItems !== stage.rewardItems;
+      if (chosen && stage.rewardItems?.some((own) => own.slug === r.slug && own.qty === r.qty)) continue;
+      add(r.slug, stageLine(f, false) + many(r.qty) + (chosen ? ' · 앞의 선택에 따라 달라요' : ''));
+    }
     for (const r of stage.clearRewards || []) add(r.slug, stageLine(stage, true) + many(r.qty));
     if (stage.unlockHm) {
       const place = placeOf(stage.id);
@@ -255,8 +265,8 @@ function buildIndex(db) {
   }
   const hmKo = (id) => db.rules?.hms?.find((h) => h.id === id)?.nameKo || id;
   for (const { field = [], hidden = [] } of Object.values(w.routeItems || {})) {
-    const how = (e) => many(e.qty) + (e.hm ? ` · ${withJosa(e.hm.map(hmKo).join('·'), '이', '가')} 있어야 닿아요` : '') + (e.allTrainers ? ' · 그곳 트레이너를 모두 이기면 얻어요' : '');
-    for (const e of field) add(e.item, `${e.labelKo}에 떨어져 있어요${how(e)}`);
+    const how = (e) => many(e.qty) + (e.hm ? ` · ${withJosa(e.hm.map(hmKo).join('·'), '이', '가')} 있어야 닿아요` : '') + [e.bike && `${e.bike}-bike`, e.requireItem].filter(Boolean).map((slug) => ` · ${withJosa(db.items[slug].nameKo, '이', '가')} 있어야 닿아요`).join('') + (e.after ? ' · 이야기가 더 나아간 뒤' : '') + (e.allTrainers ? ' · 그곳 트레이너를 모두 이기면 얻어요' : '');
+    for (const e of field) if (!(e.story && leaguePrizes.includes(e.item))) add(e.item, `${e.labelKo}에 떨어져 있어요${how(e)}`);
     for (const e of hidden) add(e.item, `${e.labelKo}의 숨은 도구${how(e)}`);
   }
   for (const [slug, line] of berryFieldLines(db)) add(slug, line);

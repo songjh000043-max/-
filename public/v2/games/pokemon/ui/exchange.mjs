@@ -3,6 +3,7 @@ import { createBattle } from '../engine/battle.mjs';
 import { bagRoom, boostKo, boostLeft, boostMeets, canRefresh, goodsToday, monsToday, refreshShelf, startBoost, takeGoods, takeMon } from '../engine/exchange.mjs';
 import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
+import { configOf } from '../engine/region.mjs';
 import { callIvs, callWild, wildBattleOpts } from '../engine/wild.mjs';
 import { createNotice, el, getItem, getSpecies, makeImg, tapOnce } from './menu_kit.mjs';
 import { facAsk, facModal, ptCoin, ptTabs, shopItemRow, shopPane } from './pt_fac.mjs';
@@ -120,6 +121,12 @@ export function createExchangeFeature(ctx) {
     return [`${hiddenAbility ? '숨겨진 특성' : '특성'} ${known.map((a) => a.nameKo).join(' 또는 ')}`, known.map((a) => a.descKo).join(' ')];
   }
 
+  /** With `config.navCall` (engine/wild.mjs `callWild`): one more thing they bring, and how strong those caught before come. */
+  const NAV_LEVELS = 3;
+  const navOn = () => configOf(db).navCall === true;
+  const lvKo = (row) => (navOn() && ctx.rs().pokedexCaught?.includes(String(row.key)) ? `Lv.${Math.min(100, row.maxLv + NAV_LEVELS)}` : lvRange(row));
+  const navPerks = (species) => (navOn() && species.eggMoves?.some((slug) => db.moves[slug]) ? ['유전기술 하나를 알고 있어요.'] : []);
+
   /** Why nobody can come now, '' = somebody can. */
   function whyNot() {
     const rs = ctx.rs();
@@ -142,7 +149,7 @@ export function createExchangeFeature(ctx) {
           makeImg(species.sprites?.front, '', { size: 64, pixel: true }),
           el('span', { className: 'pk-fx-mon-name' }, [
             el('strong', { text: species.nameKo }),
-            el('small', { text: lvRange(row) }),
+            el('small', { text: lvKo(row) }),
             el('small', { dataset: { pkCallLeft: row.left }, text: row.left ? `남은 수 ${row.left}` : '오늘은 끝' }),
           ]),
           el('span', { className: 'pk-fx-mon-gifts' }, [
@@ -168,10 +175,11 @@ export function createExchangeFeature(ctx) {
       say: `${withJosa(species.nameKo, '을', '를')} 만날까요?`,
       extra: [el('div', { className: 'pk-fx-show' }, [
         makeImg(species.sprites?.front, '', { size: 80, pixel: true }),
-        el('strong', { text: `${species.nameKo} ${lvRange(row)}` }),
+        el('strong', { text: `${species.nameKo} ${lvKo(row)}` }),
         el('ul', { className: 'pk-fx-perks', dataset: { pkCallPerks: key } }, [
           abilityOf(species).join(': '),
           ivsKo()[1],
+          ...navPerks(species),
         ].map((text) => el('li', { text }))),
       ])],
       yesKo: '만난다',

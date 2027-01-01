@@ -12,5 +12,6 @@ export const GYM_PUZZLE_CSS = String.raw`
 @container pk-ctrl (max-width: 459px) {
   .game-host[data-game="pokemon"] .pk-gym-row { gap: 4px; }
   .game-host[data-game="pokemon"] .pk-controls-slot .pk-gym-row > .pk-btn { padding: 3px 2px; font-size: 12.5px; line-height: 1.25; letter-spacing: -.3px; }
+  .game-host[data-game="pokemon"] .pk-gym-goals > .pk-btn:nth-last-child(4) > .pk-gym-job { display: none; }
 }
 `;

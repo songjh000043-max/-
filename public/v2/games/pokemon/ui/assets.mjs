@@ -104,6 +104,11 @@ const SHINY_SPRITE_KEYS = new Set(`
   455 456 457 458 459 460 461 462 463 464 465 466 467 468 469 470 471 472
   473 474 475 476 477 478 479 480 481 482 483 484 485 486 487 487_origin 488 489
   490 491 492 493
+  252 253 254 255 256 257 258 259 260 366 367 368 380 381 382 383 384 385 386
+  3_mega 6_mega_x 6_mega_y 9_mega 15_mega 18_mega 65_mega 80_mega 94_mega 115_mega 127_mega 130_mega
+  142_mega 150_mega_x 150_mega_y 181_mega 208_mega 212_mega 214_mega 229_mega 248_mega 254_mega 257_mega 260_mega
+  282_mega 302_mega 303_mega 306_mega 308_mega 310_mega 319_mega 323_mega 334_mega 354_mega 359_mega 362_mega
+  373_mega 376_mega 380_mega 381_mega 382_primal 383_primal 384_mega 428_mega 445_mega 448_mega 460_mega 475_mega
 `.trim().split(/\s+/));
 
 function shinySpriteKey(species) {
@@ -240,6 +245,14 @@ export function getSpriteBottomTrim(relPathOrUrl) {
   let val = table[key];
   if (val === undefined) val = table[key.replace(/_shiny(\.[a-z0-9]+)$/i, '$1')];
   const num = Number(val);
+  return Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0;
+}
+
+/** Transparent rows above the highest opaque pixel, as a share of the sprite height. Known for the pictures larger than the stage was made for. */
+export function getSpriteTopTrim(relPathOrUrl) {
+  const key = normalizeAssetRel(relPathOrUrl);
+  const table = spriteMetrics?.topTrim;
+  const num = Number(table?.[key] ?? table?.[key.replace(/_shiny(\.[a-z0-9]+)$/i, '$1')]);
   return Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0;
 }
 

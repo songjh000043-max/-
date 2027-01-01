@@ -230,8 +230,8 @@ const middle = (rects) => {
   const [x1, y1] = [0, 1].map((i) => Math.max(...rects.map((r) => r[i] + r[i + 2])));
   return [(x0 + x1) / 2, (y0 + y1) / 2];
 };
-/** Of every open region with outbreaks: the place whose `!` comes closest to a `?` — `{ region, road, near }`. */
-const TIGHT = gameData('regions').filter((r) => r.playable).flatMap(({ id }) => {
+/** Of every region with outbreaks: the place whose `!` comes closest to a `?` — `{ region, road, near }`. */
+const TIGHT = gameData('regions').filter((r) => r.startStageId).flatMap(({ id }) => {
   const [info, world, { stages }] = ['map_info', 'world', 'story'].map((kind) => gameData(`${id}_${kind}`));
   const rumours = new Set((world.leads || []).map((l) => world.stageToMapId[l.stageId] || l.mapId));
   const swarms = new Set(stages.filter((s) => s.encounters?.swarms).map((s) => world.stageToMapId[s.id]));
@@ -247,7 +247,7 @@ test('대량발생의 !: 소문의 ?와 겹치면 가장 가까운 빈자리로 
   expect(stepAside([50, 50], [[40, 50]], null, [200, 200])).toEqual([10, 0]); // to the right first
   expect(stepAside([50, 50], [[50, 50], [70, 50], [30, 50], [50, 70], [50, 30], [64, 64], [36, 36], [64, 36], [36, 64], [90, 50], [10, 50], [50, 90], [50, 10]], null, [100, 100])).toEqual([0, 0]);
   const moved = {};
-  for (const { id } of gameData('regions').filter((r) => r.playable)) {
+  for (const { id } of gameData('regions').filter((r) => r.startStageId)) {
     const [info, world, { stages }] = ['map_info', 'world', 'story'].map((kind) => gameData(`${id}_${kind}`));
     const rumours = new Set((world.leads || []).map((l) => world.stageToMapId[l.stageId] || l.mapId));
     const swarms = new Set(stages.filter((s) => s.encounters?.swarms).map((s) => world.stageToMapId[s.id]));

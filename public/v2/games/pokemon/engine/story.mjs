@@ -38,6 +38,7 @@ import {
   PARTY_CAPACITY,
   recordMetTrainer,
   REPEL_TRAINER_COUNTS,
+  rivalNameOf as ownRivalName,
   storeMonInPC,
 } from './state.mjs';
 import { fitsWhen, savedAt } from './people.mjs';
@@ -89,7 +90,7 @@ function consumeBagItem(regionState, itemSlug, qty = 1) {
 /* Names in the texts                                                  */
 /* ------------------------------------------------------------------ */
 
-const rivalNameOf = (db) => regionOf(db).rivalNameKo || DEFAULT_RIVAL_NAME;
+const rivalNameOf = (db, regionState) => ownRivalName({ rivalNameKo: DEFAULT_RIVAL_NAME, ...regionOf(db) }, regionState?.playerGender);
 const namedTexts = new WeakMap();
 
 /** Every `{ holder, key, text }` of `root` whose text names the rival or the professor's assistant (who waits for `formatStoryText` in a spoken line). */
@@ -113,7 +114,7 @@ function findNamedTexts(root) {
  * another gender or another save is filled in again.
  */
 export function syncRivalName(db, regionState) {
-  const name = regionState?.rivalName || rivalNameOf(db);
+  const name = regionState?.rivalName || rivalNameOf(db, regionState);
   const names = { rival: name, assistant: assistantNameOf(db, regionState) };
   const now = `${names.rival}|${names.assistant}`;
   for (const root of [db?.story, db?.world, db?.mapInfo]) {
@@ -196,7 +197,7 @@ function isWildBossWaiting(stage, rs, prog) {
 /** `wildBoss.repeat`: so many of them stand here, one after another. Beaten or caught, each counts (`stageProgress.wildBossCount`). */
 const wildBossTimes = (stage) => Math.max(1, Math.floor(stage?.wildBoss?.repeat || 1));
 
-/** The Pokémon of `stage.wildBoss`, ready for its battle. `wildBoss.shiny`: always in its other colour. */
+/** The Pokémon of `stage.wildBoss`, ready for its battle. `wildBoss.shiny`: always in its other colour; `wildBoss.moves`: these instead of the last ones of its level. */
 export function makeWildBoss(db, stage, rs = null) {
   const wb = stage.wildBoss;
   const mon = createMon(db, wb.key, wb.level, {
@@ -204,8 +205,10 @@ export function makeWildBoss(db, stage, rs = null) {
     metLocation: stage.locationKo || stage.nameKo,
     metLevel: wb.level,
     ...(wb.shiny === true ? { shiny: true } : {}),
+    ...(wb.moves ? { moves: wb.moves } : {}),
   });
   if (wb.heldItem) mon.heldItem = wb.heldItem;
+  if (wb.primal === true) mon.primal = true; // in its old form from the first moment, where the rules know such a thing
   return giveWildItem(db, mon, rs); // what its species carries, unless it has something already
 }
 
@@ -523,7 +526,8 @@ function rivalPhase(stage, regionState) {
 /** The rival of this stage with the team that answers the player's starter. */
 export function getStageRival(stage, regionState) {
   const teams = stage?.starterRival || stage?.rivalBranches;
-  return teams ? teams[regionState?.starterSlug] || Object.values(teams)[0] : null;
+  const team = teams ? teams[regionState?.starterSlug] || Object.values(teams)[0] : null;
+  return team?.sprite?.includes('{') ? { ...team, sprite: resolveStorySprite(team.sprite, regionState) } : team;
 }
 
 /** The first battle of all: losing it costs nothing and the story goes on. */
@@ -536,6 +540,12 @@ export const trainerScene = (stage, trainer) => {
   const { bg, enemyGround, playerGround } = trainer?.bg ? trainer : stage;
   return { bg, enemyGround, playerGround };
 };
+
+/** `trainer` with the names filled into what they say in and around their battle (`{player}`); the same one where there is none. */
+export function withNamesSaid(db, regionState, trainer) {
+  const said = ['intro', 'outro', 'rematchLineKo'].filter((key) => trainer?.[key]?.includes('{'));
+  return said.length ? { ...trainer, ...Object.fromEntries(said.map((key) => [key, formatStoryText(trainer[key], regionState, db)])) } : trainer;
+}
 
 /** `createBattle` options of the rival / boss battle waiting on this stage. */
 export function getBossBattle(regionState, summary) {
@@ -656,6 +666,7 @@ export function pickStarter(db, regionState, starterKey, playerName, playerGende
 
   regionState.playerName = String(playerName || regionState.playerName || '트레이너').trim() || '트레이너';
   regionState.playerGender = playerGender || regionState.playerGender || 'male';
+  followRival(db, regionState);
   regionState.starterKey = key;
   regionState.starterSlug = slug;
   regionState.started = true;
@@ -1127,7 +1138,7 @@ function cleanName(value) {
 
 /** Name offered in the field of an `ask` line. */
 export function getAskDefault(regionState, ask, db = null) {
-  if (ask === 'rivalName') return regionState?.rivalName || rivalNameOf(db);
+  if (ask === 'rivalName') return regionState?.rivalName || rivalNameOf(db, regionState);
   const own = regionState?.playerName;
   const { boy, girl } = heroNames(db);
   if (own && !['트레이너', boy, girl].includes(own)) return own;
@@ -1140,13 +1151,21 @@ function heroNames(db) {
   return { boy: m, girl: f };
 }
 
+/** The rival is the hero who was not picked: another gender, another rival. A name the player gave stays. */
+function followRival(db, regionState) {
+  const own = Object.values(regionOf(db).rivalNamesKo || {});
+  if (own.includes(regionState.rivalName)) regionState.rivalName = rivalNameOf(db, regionState);
+}
+
 /** Answers the question on screen (`ask`: `gender` | `playerName` | `rivalName`) and goes to the next line. */
 export function answerStoryAsk(db, regionState, value) {
   const summary = getStageProgressSummary(db, regionState);
   const ask = summary.lines?.[summary.current]?.ask;
   if (!ask) return { ok: false, reason: '지금은 물어본 것이 없어요.', summary };
-  if (ask === 'gender') regionState.playerGender = value === 'female' ? 'female' : 'male';
-  else regionState[ask] = cleanName(value) || (ask === 'rivalName' ? rivalNameOf(db) : heroNames(db)[isFemalePlayer(regionState) ? 'girl' : 'boy']);
+  if (ask === 'gender') {
+    regionState.playerGender = value === 'female' ? 'female' : 'male';
+    followRival(db, regionState);
+  } else regionState[ask] = cleanName(value) || (ask === 'rivalName' ? rivalNameOf(db, regionState) : heroNames(db)[isFemalePlayer(regionState) ? 'girl' : 'boy']);
   setTalkLine(regionState, summary, summary.current + 1);
   return { ok: true, ask, summary: getStageProgressSummary(db, regionState) };
 }
@@ -1252,7 +1271,7 @@ export function formatStoryText(text, regionState, db, values = null) {
   const starterKey = regionState?.starterKey != null ? String(regionState.starterKey) : '';
   const starter = getSpecies(db, starterKey)?.nameKo || '파트너';
   const rivalStarter = getSpecies(db, regionOf(db).rivalStarter?.[starterKey])?.nameKo || '파트너';
-  const rival = regionState?.rivalName || rivalNameOf(db);
+  const rival = regionState?.rivalName || rivalNameOf(db, regionState);
   const names = { player, assistant, starter, rivalStarter, rival, assistantSprite: resolveStorySprite('{assistantSprite}', regionState) };
   return fillNames(str, values ? { ...names, ...toldValues(db, values) } : names);
 }
@@ -1593,9 +1612,9 @@ export function settleBattleWin(db, regionState, battle, opts = {}) {
     else {
       rs.leagueRun = null;
       addBagItem(rs, LEAGUE_PRIZE, 1);
-      ownOf(db).onLeagueWin?.(rs, { champion: battle.enemyTrainer.id, stronger: isLeagueStronger(rs, db) });
+      const extra = ownOf(db).onLeagueWin?.(rs, { champion: battle.enemyTrainer.id, stronger: isLeagueStronger(rs, db) });
       const settled = settleRuleStages(db, rs, opts.world) || emptyUnlocked(); // a stage that waited for this win
-      res.unlocked = { ...settled, hallOfFame: completeHallOfFame(db, rs), rewards: [{ slug: LEAGUE_PRIZE, qty: 1 }, ...settled.rewards] };
+      res.unlocked = { ...settled, hallOfFame: completeHallOfFame(db, rs), rewards: [{ slug: LEAGUE_PRIZE, qty: 1 }, ...(extra || []), ...settled.rewards] };
     }
   } else if (meet.daily) {
     recordDailyWin(rs, meet.daily, Math.min(Date.now(), meet.at || Infinity)); // begun before midnight = the win of that day
@@ -2277,6 +2296,31 @@ function exitsOf(w, id, place = placeOf(w, id)) {
   return [...back, ...list];
 }
 
+/**
+ * Ways that belong to a line of `world.ferries.lines` and to no gate: the cabin of a ship (`cabin`, from each of its ports) and the flight
+ * from every town (`ride: 'sky'`, kind `sky`: its own screen opens it). Both lead back to where the player got on (`rs.boarded`).
+ */
+function rideExits(w, rs, id) {
+  const out = [];
+  for (const line of w?.ferries?.lines || []) {
+    const sky = line.ride === 'sky';
+    const deck = sky ? line.ports[0].at : line.cabin?.at;
+    if (!deck) continue;
+    const lands = sky
+      ? w.towns.map((t) => ({ at: t.stageIds.find((x) => !w.sceneOf?.[x]), labelKo: t.nameKo })).filter((x) => x.at)
+      : line.ports.map((p) => ({ at: p.at, labelKo: `${p.labelKo}에 내리기` }));
+    const kind = sky ? 'sky' : 'ferry';
+    if (id === deck) {
+      const on = lands.find((x) => x.at === rs?.boarded?.[deck]);
+      const down = on || !sky ? on : lands.find((x) => x.at === rs?.lastCenterStageId) || lands[0]; // never up there for good
+      for (const { at, labelKo } of down ? [down] : lands) out.push({ to: at, labelKo, direction: 'back', kind, unlock: null });
+    } else if (lands.some((x) => x.at === id)) {
+      out.push({ to: deck, labelKo: sky ? line.ports[0].labelKo : `${line.nameKo} 선실`, direction: 'forward', kind, unlock: line.unlock, after: line.cabin?.after || line.unlock?.requireStageCleared });
+    }
+  }
+  return out;
+}
+
 const TRAINERS_LOCK_KO = '트레이너를 모두 이기면 열려요';
 
 /** Trainers of these places (a scene and the spot it is told at) who still stand in the way of somewhere new. A place off the way (`side`) holds nobody. */
@@ -2291,7 +2335,7 @@ const errandsOf = new WeakMap();
 /** `getStageGates` without the story mark. `assume`: a stage taken as finished (looking ahead). */
 function listGates(db, w, regionState, stageId, dev, assume = null, past = makePast(db, regionState, assume)) {
   const id = placeIn(db, w, regionState, stageId);
-  let list = exitsOf(w, stageId, id);
+  let list = [...exitsOf(w, stageId, id), ...rideExits(w, regionState, id)];
   const ferry = ferryStoryOf(db);
   const scene = ferry && (regionState?.libraryPending || (assume === ferry.at && !isCompleted(regionState, assume)));
   // The first return continues the story. Later trips land at the pier, including legacy saves.
@@ -2381,7 +2425,7 @@ function listGates(db, w, regionState, stageId, dev, assume = null, past = makeP
     const told = (u.requireCurrentCleared && needs.length && missing < 0) || (bare && reasons.length === 1) || (reasons.length === 1 && reasons[0] === TRAINERS_LOCK_KO) ? null : u.lockReasonKo;
     const door = {
       to: gate.to,
-      labelKo: gate.labelKo || getStage(db, gate.to)?.locationKo || gate.to,
+      labelKo: gate.labelKo || getStage(db, gate.to, regionState)?.locationKo || gate.to,
       direction: gate.direction || 'forward',
       kind: gate.kind || 'route',
       unlocked,
@@ -2619,6 +2663,12 @@ export function travelThroughGate(db, world, regionState, targetStageId, devMode
   if (!entered.cleared && resolveWorld(db, world)?.gates?.[targetStageId]?.some((g) => g.unlock?.requireClearedUnlessFrom)) {
     rs.stageProgress.enteredFrom = from;
   }
+  // On board of a ship, or up in the sky: this is where it goes back to.
+  const w = resolveWorld(db, world);
+  if (['ferry', 'sky'].includes(gate.kind) && gate.direction !== 'back' && rideExits(w, null, targetStageId).length) {
+    const port = placeIn(db, w, rs, from);
+    if (rideExits(w, null, port).some((g) => g.to === targetStageId)) rs.boarded = { ...rs.boarded, [targetStageId]: port };
+  }
   // The obstacle on this way is cleared once, with the move that does it (a developer without it just walks by).
   let hmPass = null;
   let move = null; // the move this way is taken with: `{ hm, door, first }`
@@ -2845,7 +2895,7 @@ export function startTrainerRematch(db, regionState, stageId, trainerIdx) {
   const { trainer: foe, tier } = rematchTeam(db, rs, trainer);
   const battle = createBattle(db, {
     kind: 'trainer',
-    enemyTrainer: foe,
+    enemyTrainer: withNamesSaid(db, rs, foe),
     regionState: rs,
     ...trainerScene(stage, trainer),
     stageId,

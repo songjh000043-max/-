@@ -8,8 +8,9 @@
 import { ownOf, regionOf } from './region.mjs';
 import { battleItemBlock, busyWithMove, canEscapeOrSwitch, createBattle, estimateMoveDamage, stepBattle, usableMoves } from './battle.mjs';
 import { tickDaycareProgress } from './daycare.mjs';
-import { GYM_PUZZLE_KO, gymPuzzleOpen } from './gym_puzzle.mjs';
+import { GYM_PUZZLE_KO, gymPuzzleOpen, pairAgain } from './gym_puzzle.mjs';
 import { catchMon } from './looks.mjs';
+import { canMega, formOf, viewMega } from './mega.mjs';
 import {
   createMon,
   evolveMon,
@@ -43,6 +44,7 @@ import {
   travelThroughGate,
   usePokemonCenter,
   whiteoutToCenter,
+  withNamesSaid,
 } from './story.mjs';
 import { markSeen } from './state.mjs';
 import { meetOptions, waitingTrainers } from './trainers.mjs';
@@ -71,7 +73,7 @@ const ABILITY_IMMUNITY = {
 };
 
 const speciesOf = (db, mon) => db?.pokedex?.species?.[String(mon?.key)] || null;
-const typesOf = (db, mon) => speciesOf(db, mon)?.types || [];
+const typesOf = (db, mon) => (formOf(db, mon) || speciesOf(db, mon))?.types || [];
 const hpRatio = (mon) => (mon?.hp > 0 ? mon.hp / Math.max(1, mon.maxHp || 1) : 0);
 /** Eggs never battle (and never count as party health). */
 const isFighter = (mon) => Boolean(mon) && mon.isEgg !== true;
@@ -171,8 +173,19 @@ function costOfMove(battle, side, active, move, fit) {
   return 1;
 }
 
-/** Picks the next `stepBattle` action for the player's side. Never mutates the battle. */
+/**
+ * Picks the next `stepBattle` action for the player's side. Never mutates the battle.
+ * Mega Evolution is the player's to switch on (`battle.megaQueued`) and never decided here: once it is on, the moves are weighed as that
+ * form and the next one goes out with it.
+ */
 export function chooseSmartPlayerAction(db, battle, regionState) {
+  const { ok, key } = battle.megaQueued && !battle.askSwitch && !battle.forcedSwitch ? canMega(db, regionState, battle, 'player') : {};
+  if (!ok) return chooseAction(db, battle, regionState);
+  const action = chooseAction(db, viewMega(db, battle, 'player', key), regionState);
+  return action.type === 'move' ? { ...action, mega: true } : action;
+}
+
+function chooseAction(db, battle, regionState) {
   const side = battle.playerSide;
   const active = side.team[side.activeIdx];
   const enemy = battle.enemySide.team[battle.nextFoe ?? battle.enemySide.activeIdx];
@@ -398,12 +411,15 @@ const BY_HAND = '이 승부는 직접 싸워 주세요';
 /** The one who waits at the end of everything (`boss.again: 'daily'`, `boss.byHand`), the first time and every time after. */
 const isLastBoss = (stage, trainer) => (stage?.boss?.again === 'daily' || stage?.boss?.byHand === true) && (!trainer || trainer.id === stage.boss.id);
 
+/** A Pokémon of the story the player meets in person: it has to be caught, or its stage says so (`wildBoss.byHand`). */
+const isOwnMeeting = (stage, rs) => mustCatch(stage, rs) || stage?.wildBoss?.byHand === true;
+
 /** Why speed mode leaves this battle to the player ('' = it plays the turns itself). */
 export function speedHoldReason(db, rs, battle) {
   if (battle.disguise) return battle.disguise.holdKo;
   if (battle.special && !WILD_SPECIALS.has(battle.special.kind)) return BY_HAND;
   if (battle.kind === 'boss' && battle.enemyTrainer && isLastBoss(getStage(db, battle.stageId, rs), battle.enemyTrainer)) return BY_HAND;
-  if (battle.kind === 'wildBoss' && mustCatch(getStage(db, battle.stageId, rs), rs)) return '여기 포켓몬은 직접 만나 보세요';
+  if (battle.kind === 'wildBoss' && isOwnMeeting(getStage(db, battle.stageId, rs), rs)) return '여기 포켓몬은 직접 만나 보세요';
   if (battle.lure === true) return '불러낸 포켓몬은 직접 만나 보세요';
   const foe = battle.enemySide?.team?.[0];
   if (battle.kind === 'wild' && foe && rs?.roamers?.[foe.key]?.uid === foe.uid) return '떠돌아다니는 포켓몬은 직접 만나 보세요';
@@ -573,6 +589,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     }
 
     rs.activeBattle = null;
+    pairAgain(db, rs); // lost to the second of two leaders: the first again, as by hand
     const summary = getStageProgressSummary(db, rs);
     const { stage, phase } = summary;
     if (!stage) { out.reason = 'story_complete'; break; }
@@ -643,13 +660,13 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
 
     // Only battles are left from here on. The opponent steps up at once: the next point is for the first turn.
     if (party.length === 0) { out.reason = 'no_party'; break; }
-    if (phase === 'wildBoss' && mustCatch(stage, rs)) { out.reason = 'legendary'; break; }
+    if (phase === 'wildBoss' && isOwnMeeting(stage, rs)) { out.reason = 'legendary'; break; }
     if (phase === 'boss' && isLastBoss(stage)) { out.reason = 'by_hand'; out.holdKo = BY_HAND; break; }
     const opts = nextBattleOptions(db, rs, summary);
     if (opts?.disguise) { out.reason = 'by_hand'; out.holdKo = opts.disguise.holdKo; break; }
     out.progressed = true;
     if (opts) {
-      const started = createBattle(db, { ...opts, regionState: rs, devMode: dev });
+      const started = createBattle(db, { ...opts, enemyTrainer: withNamesSaid(db, rs, opts.enemyTrainer), regionState: rs, devMode: dev });
       if (opts.meet) started.meet = opts.meet;
     } else if (phase === 'town') break;
     else {

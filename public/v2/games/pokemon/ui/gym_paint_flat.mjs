@@ -1,10 +1,11 @@
 /**
  * Level floors for ui/gym_paint.mjs: a power house, a garden under a roof, nine rooms in a row, a dojo of mats, a house over a volcano, a maze of low
- * walls. No tile lies higher than another here; walls are drawn as they are seen from above and a little from the south, their tops and their fronts.
+ * walls, and eight halls more (engine/gym_floors.mjs). No tile lies higher than another here; walls are drawn as they are seen from above and a little from the south, their tops and their fronts.
  * Everything is drawn from code, laid beside the originals; what stands on the floor (statues, cans, trees, machines) is a picture of theirs.
  */
+import { arrowAt, iceAt, isFenced, lightAt, shutTone, turnedBy } from '../engine/gym_floors.mjs';
 import { besideCan, isGateOpen } from '../engine/gym_locks.mjs';
-import { isSeen } from '../engine/gym_puzzle.mjs';
+import { isSeen, roomOf } from '../engine/gym_puzzle.mjs';
 import { noise } from './road_paint.mjs';
 
 const T = 16;
@@ -188,11 +189,137 @@ FLAT_FLOORS.arbor.f = FLAT_FLOORS.arbor.g;
 FLAT_FLOORS.arbor.t = FLAT_FLOORS.arbor.g;
 FLAT_FLOORS.ninja.x = FLAT_FLOORS.ninja['.'];
 
+/* ------------------------------------------------------------------ eight halls more: tops of walls and one tile of their front */
+
+/** Slabs of 16 pixels in two tones: `bright`, `dusk` = `[line, light edge, one, other]`. */
+const slabs = (bright, dusk) => (lx, lz, px, pz, q) => {
+  const [line, light, a, b] = dusky(q, lx, lz) ? dusk : bright;
+  return !lx || !lz ? line : lx === 1 || lz === 1 ? light : (q.x + q.z) % 2 ? a : b;
+};
+/** Boards from left to right, eight pixels each. */
+const boards = (bright, dusk) => (lx, lz, px, pz, q) => {
+  const [line, light, a, b] = dusky(q, lx, lz) ? dusk : bright;
+  const row = pz >> 3;
+  const u = (px + row * 13) % 40;
+  if (!(pz & 7) || !u) return line;
+  return (pz & 7) === 1 ? light : noise(row, Math.floor((px + row * 13) / 40)) > 0.5 ? a : b;
+};
+/** `top` = `[edge, rim, body, speck]`, `front` = its sixteen rows, or a painter of them. */
+const hall = ({ floor, top: [edge, pale, body, speck], front, ...more }) => ({
+  '.': floor,
+  T(lx, lz, px, pz, q) {
+    const e = rim(lx, lz, q, 'T ');
+    const far = Math.min(e.l, e.r, e.u, e.d);
+    return !far ? edge : far === 1 ? pale : noise(px >> 1, pz >> 1) > 0.93 ? speck : body;
+  },
+  F(lx, lz, px, pz, q) {
+    if ((!lx && !'FTn '.includes(q.near(-1, 0))) || (lx === 15 && !'FTn '.includes(q.near(1, 0)))) return edge;
+    return typeof front === 'function' ? front(lx, lz, px, pz, q) : front[lz];
+  },
+  ...more,
+});
+/** Steps up a wall, two tiles of them. */
+const stair = ([edge, light, a, b]) => (lx, lz) => (!lx || lx === 15 ? edge : [light, a, a, b][lz & 3]);
+/** The rail round a floor among the leaves: a rope over posts where the boards end. */
+const railed = (floor) => (lx, lz, px, pz, q) => {
+  const e = rim(lx, lz, q, '. ');
+  const far = Math.min(e.l, e.r, e.u, e.d);
+  if (far < 3) return (Math.min(e.l, e.r) < 3 && (pz & 7) > 5) || (Math.min(e.u, e.d) < 3 && (px & 7) > 5) ? '#6a4424' : ['#6a4424', '#e6c48c', '#a87444'][far];
+  return floor(lx, lz, px, pz, q);
+};
+const space = (lx, lz, px, pz, q) => {
+  const n = noise(px, pz);
+  if (n > 0.991) return '#fff6c4';
+  if (n > 0.978) return '#7c8ce0';
+  return !lx || !lz ? '#2c3470' : (q.x + q.z) % 2 ? '#20265a' : '#242b64';
+};
+/** A stone that floats among the stars, its arrow in light; `glow` = the light it has. */
+function flowStone(lx, lz, arrow, [body, dim, glow]) {
+  const e = Math.min(lx, 15 - lx, lz, 15 - lz);
+  if (!e) return '#141a44';
+  if (e === 1) return lz === 14 || lx === 14 ? '#3a4490' : '#98a8f4';
+  if (!arrow) return (lx === 7 || lx === 8) && (lz === 7 || lz === 8) ? glow : (lx + lz) % 4 ? body : dim;
+  return [body, dim, glow][chevron(...TURN[arrow](lx, lz))];
+}
+const FLOW = ['#46529c', '#a8b4ff', '#fff4b0'];
+const flowing = (lx, lz, px, pz, q) => flowStone(lx, lz, TURN[q.tile] ? q.tile : '', FLOW);
+/** A tile of ice: `thin` it is clear, `cracked` it is pale with dark lines through it, `firm` it is thick and dull. */
+const CRACKS = [[8, 1], [7, 2], [7, 3], [8, 4], [9, 5], [8, 6], [7, 7], [6, 8], [5, 9], [4, 9], [3, 10], [2, 11], [8, 8], [9, 9], [10, 9], [11, 10], [12, 11], [13, 12], [7, 9], [7, 10], [8, 11], [8, 12], [7, 13], [10, 5], [11, 4], [12, 4], [13, 3], [5, 6], [4, 5], [3, 5], [2, 4]];
+function iceTile(lx, lz, like) {
+  const e = Math.min(lx, 15 - lx, lz, 15 - lz);
+  if (like === 'firm') return !e ? '#8cb0c8' : (lx * 3 + lz * 5) % 11 ? '#d4e6ee' : '#e8f4f8';
+  if (like === 'cracked') return CRACKS.some(([x, z]) => x === lx && z === lz) ? '#1c4c88' : !e ? '#4c80b0' : '#8cbce0';
+  const s = lx + lz;
+  return !e ? '#58a8dc' : e === 1 ? '#c8f4ff' : (s > 10 && s < 13) || s === 15 ? '#ecffff' : '#84d4f8';
+}
+
+Object.assign(FLAT_FLOORS, {
+  museum: hall({
+    floor: slabs(['#a8906c', '#f4e8cc', '#dcc8a0', '#d0ba90'], ['#8c7454', '#d0bc94', '#b8a47c', '#ac9670']),
+    top: ['#483428', '#b89468', '#94704c', '#a88058'],
+    front: (lx, lz, px) => ['#483428', '#d8b484', '#c49c6c', '#b88c5c', '#8c6444', '#c49c6c', '#b88c5c', '#b88c5c', '#8c6444', '#7c5438', '#b88c5c', '#a87c50', '#8c6444', '#7c5438', '#5c3c2c', '#483428'][(lz + (noise(px >> 2, 3) > 0.6 && lz > 3 && lz < 12 ? 1 : 0)) & 15],
+  }),
+  gymnasium: hall({
+    floor: boards(['#8c5c30', '#f0c888', '#dcac68', '#d4a05c'], ['#6c4424', '#c49c64', '#b08450', '#a87c48']),
+    top: ['#28202c', '#847088', '#5c4c64', '#685870'],
+    front: key('0112222232222340', { 0: '#28202c', 1: '#c8b4c4', 2: '#9c849c', 3: '#c04848', 4: '#5c4c64' }),
+  }),
+  power: hall({
+    floor(lx, lz, px, pz, q) {
+      const [line, light, a, stud] = dusky(q, lx, lz) ? ['#8c8c6c', '#b8b88c', '#a8a87c', '#7c7c60'] : ['#acac84', '#f0f0bc', '#dcdca4', '#98986c'];
+      if (!lx || !lz) return line;
+      return (lx === 3 || lx === 13) && (lz === 3 || lz === 13) ? stud : lx === 1 || lz === 1 ? light : a;
+    },
+    top: ['#303848', '#a8b8cc', '#74869c', '#8496ac'],
+    front: (lx, lz, px) => (lz > 4 && lz < 8 ? ((px >> 2) + (lz >> 1)) % 4 < 2 ? '#f4d040' : '#303848' : key('0122200012222230', { 0: '#303848', 1: '#e4ecf4', 2: '#a8b8cc', 3: '#74869c' })[lz]),
+  }),
+  spa: hall({
+    floor(lx, lz, px, pz, q) {
+      const n = noise(px, pz);
+      const low = q.room === 'b1';
+      const [a, b, c] = low ? ['#a07c5c', '#8c6a4c', '#b48c68'] : dusky(q, lx, lz) ? ['#c8a474', '#b49064', '#d4b484'] : ['#ecd09c', '#dcbc84', '#f8e4b8'];
+      return n > 0.93 ? c : n < 0.08 || (!((pz + (px >> 4) * 3) % 8) && n < 0.4) ? b : a;
+    },
+    top: ['#4c2c24', '#c4805c', '#9c5840', '#ac684c'],
+    front: (lx, lz, px) => (lz === 0 || lz === 15 ? '#4c2c24' : lz < 3 ? '#e0a478' : lz > 12 ? '#6c3c2c' : (px & 7) === 0 ? '#8c5038' : (px & 7) === 1 ? '#dc9c70' : '#c07c58'),
+  }),
+  chambers: hall({
+    floor: slabs(['#8ca89c', '#f4faf4', '#dcecdc', '#c4dccc'], ['#70887c', '#ccdcd0', '#b0c8b8', '#a0b8a8']),
+    top: ['#304440', '#a0c0ac', '#6c9484', '#7ca494'],
+    front: key('0112233333333450', { 0: '#304440', 1: '#fffbe8', 2: '#e8dcb8', 3: '#f4ecd0', 4: '#a87848', 5: '#7c5430' }),
+  }),
+  treetop: hall({
+    floor: railed(boards(['#8c6034', '#e4bc80', '#cc9c60', '#c09054'], ['#6c4828', '#b89464', '#a47c4c', '#987044'])),
+    top: ['#1c4c2c', '#64b454', '#3c8c40', '#4ca048'],
+    front: (lx, lz, px, pz) => (!lz || lz === 15 ? '#143c24' : noise(px >> 1, pz >> 1) > 0.7 ? '#4ca048' : lz < 5 ? '#3c8c40' : '#28683a'),
+  }),
+  starlight: hall({
+    floor: space,
+    top: ['#10143c', '#c0a8f8', '#6c5cb8', '#8c7cd8'],
+    front: key('0112223333333340', { 0: '#10143c', 1: '#ece0ff', 2: '#a894e8', 3: '#7c68c8', 4: '#4c3c94' }),
+    '<': flowing, '>': flowing, '^': flowing, v: flowing, '+': flowing,
+  }),
+  thin_ice: hall({
+    floor: slabs(['#6c98b8', '#f0fcff', '#c8e4f0', '#b8d8e8'], ['#547c9c', '#c4dcec', '#a0c4d8', '#94b8d0']),
+    top: ['#24486c', '#e8fcff', '#a0d0ec', '#c0e4f8'],
+    front: (lx, lz, px) => (!lz || lz === 15 ? '#24486c' : lz === 1 ? '#f4ffff' : lz > 6 + noise(px >> 1, 7) * 7 ? '#4888b8' : (px & 7) === 2 ? '#d8f4ff' : '#88c4e8'),
+    k: (lx, lz) => iceTile(lx, lz, 'thin'),
+    y: stair(['#24486c', '#ffffff', '#c8e4f0', '#7cacc8']),
+    s: stair(['#24486c', '#d8ecf4', '#a0c4d8', '#5c8cac']),
+  }),
+});
+FLAT_FLOORS.power.p = FLAT_FLOORS.power['.'];
+FLAT_FLOORS.chambers.n = FLAT_FLOORS.chambers.F;
+/** The hall of each of those kinds. Their names in the data are those of the game. */
+const HALLS = { museum_paths: 'museum', lit_floor: 'gymnasium', colour_fences: 'power', floor_holes: 'spa', ability_doors: 'chambers', turnstiles: 'treetop', arrow_switches: 'starlight', thin_ice: 'thin_ice' };
+export const hallOf = (def) => HALLS[def.kind] || '';
+
 const NAMES = Object.keys(FLAT_FLOORS);
 const each = (value) => Object.fromEntries(NAMES.map((name) => [name, value]));
 export const FLAT_WALLS = each(() => '#16161c');
 export const FLAT_BACKS = each([0, () => '#000000']);
-export const FLAT_VOID = { electric: '#17171d', arbor: '#1d1a20', psychic: '#1b1c2a', ninja: '#201a1c', volcano: '#1d1b1f', ground: '#181b1d' };
+export const FLAT_VOID = { electric: '#17171d', arbor: '#1d1a20', psychic: '#1b1c2a', ninja: '#201a1c', volcano: '#1d1b1f', ground: '#181b1d',
+  museum: '#2c2018', gymnasium: '#141018', power: '#1c222c', spa: '#2c1814', chambers: '#1a2422', treetop: '#12301c', starlight: '#0c1030', thin_ice: '#142c44' };
 /** Letters of the floors that one of the original's things stands on. */
 export const FLAT_STANDS = { arbor: { t: 'tree', f: 'flower' } };
 export const isFlat = (theme) => NAMES.includes(theme);
@@ -292,11 +419,62 @@ const TRIMS = {
   },
 };
 /** The things on the walls, the rug of the leader and the mat at the door. `at(y)` = the row of the picture a row of the floor lies on. */
-export function trimFlat(g, def, at) {
+export function trimFlat(g, def, at, room) {
+  if (hallOf(def)) { trimHall(g, def, at, room); return; }
   TRIMS[def.theme](g, at);
   const [cx, y] = [def.start.x * T + 8, at(def.start.z * T)];
   box(g, cx - 13, y + 4, 26, 16, '#7b7b7b'); box(g, cx - 12, y + 5, 24, 14, '#dee6e6'); box(g, cx - 11, y + 6, 22, 12, '#5294c5');
   for (const v of [13, 15, 16]) box(g, cx - 11, y + v, 22, 1, '#9cd5ff');
+}
+
+const mat = (g, cx, y) => {
+  box(g, cx - 14, y + 2, 28, 14, '#40302c'); box(g, cx - 13, y + 3, 26, 12, '#f4ecdc'); box(g, cx - 12, y + 4, 24, 10, '#c84448');
+  for (let v = 0; v < 4; v += 1) box(g, cx - 4 + v, y + 7 + v, 8 - v * 2, 1, '#fff4e0');
+};
+const FOSSILS = [
+  (g) => { for (const a of [-3, 0, 3]) { box(g, 7 + a, 3, 2, 6 - Math.abs(a) / 3, '#6c5c4c'); box(g, 7 + a + Math.sign(a), 2, 1, 2, '#6c5c4c'); } ball(g, 8, 10, 4, 2.6, '#6c5c4c'); ball(g, 7.4, 9.4, 1.6, 0.8, '#b8a890'); },
+  (g) => { box(g, 7, 6, 2, 7, '#6c5c4c'); for (const [x, y] of [[4, 11], [10, 11], [3, 13], [11, 13], [5, 3], [9, 3], [7, 2]]) box(g, x, y, 2, 2, '#6c5c4c'); ball(g, 8, 6, 3.4, 2.4, '#8c7860'); },
+  (g) => { ball(g, 8, 8, 5, 5, '#6c5c4c'); ball(g, 8.6, 8.2, 3.4, 3.4, '#b8a890'); ball(g, 8.2, 8.6, 2, 2, '#6c5c4c'); box(g, 8, 8, 1, 1, '#f0e4cc'); },
+  (g) => { ball(g, 8, 7, 5.4, 4, '#6c5c4c'); ball(g, 8, 6.4, 3.8, 2.4, '#9c8870'); box(g, 7, 9, 2, 5, '#6c5c4c'); box(g, 5, 6, 1, 1, '#2c1c14'); box(g, 10, 6, 1, 1, '#2c1c14'); },
+  (g) => { ball(g, 8, 8, 4.6, 5.4, '#a85c10'); ball(g, 8, 7.6, 3.6, 4.4, '#f8b030'); ball(g, 6.8, 6, 1.4, 1.8, '#ffe890'); box(g, 8, 8, 2, 2, '#6c3408'); },
+  (g) => { ball(g, 8, 9, 5, 4, '#4c4c5c'); ball(g, 8, 8.4, 4, 3, '#8c8c9c'); box(g, 4, 4, 3, 4, '#d84848'); box(g, 9, 4, 3, 4, '#4c78d8'); box(g, 4, 3, 3, 1, '#f4f4f8'); box(g, 9, 3, 3, 1, '#f4f4f8'); },
+];
+/** The mark of the Gym on the wall behind the leader: ring, body, light. */
+const CREST = { museum: ['#483428', '#c89c5c', '#fff0c8'], gymnasium: ['#28202c', '#e87838', '#ffe0a8'], power: ['#303848', '#f4c828', '#fff8b0'], spa: ['#4c2c24', '#f05828', '#ffd880'], treetop: ['#143c24', '#78c0f0', '#f0fcff'], starlight: ['#10143c', '#f070b8', '#ffe0f4'], thin_ice: ['#24486c', '#3890e0', '#e0fcff'] };
+const RUG = { museum: ['#483428', '#d8b070', '#8c4438', '#a85448'], gymnasium: ['#28202c', '#f0b050', '#c84c38', '#dc6448'], power: ['#303848', '#f4d040', '#4c6ca4', '#6484bc'], spa: ['#4c2c24', '#f8c070', '#b83c28', '#d05438'], chambers: ['#304440', '#f0dca0', '#4c7c6c', '#5c9080'], treetop: ['#4c3018', '#e8f0a8', '#4c94c8', '#68acdc'], starlight: ['#10143c', '#f8d870', '#8c50b0', '#a868cc'], thin_ice: ['#24486c', '#f0fcff', '#4888c8', '#60a0dc'] };
+const stars = { a: [[4, 5], [8, 3], [12, 6], [9, 9], [5, 12]], b: [[3, 9], [7, 5], [11, 5], [13, 10], [8, 12]] };
+/** A door of stars: each has a sky of its own. */
+function skyDoor(g, x, y, sky, open) {
+  nest(g, x, y, 16, 16, ['#141a44', open ? '#fff0a0' : '#8890c8', '#141a44', open ? '#5438a4' : '#30386c']);
+  const list = stars[sky];
+  for (let i = 1; i < list.length; i += 1) for (let t = 0; t <= 6; t += 1) box(g, x + Math.round(list[i - 1][0] + ((list[i][0] - list[i - 1][0]) * t) / 6), y + Math.round(list[i - 1][1] + ((list[i][1] - list[i - 1][1]) * t) / 6), 1, 1, open ? '#b098f0' : '#5c68a8');
+  for (const [a, b] of list) { box(g, x + a - 1, y + b, 3, 1, '#ffffff'); box(g, x + a, y + b - 1, 1, 3, '#ffffff'); }
+}
+/** What a room of those halls has on it for good: the rug and the mark of the leader, mats, show cases, ladders. */
+function trimHall(g, def, at, room) {
+  const name = hallOf(def);
+  const { leader, partner } = def;
+  if (leader.room === room.id) {
+    const wide = partner ? 64 : 48;
+    nest(g, leader.x * T - 16, at(leader.z * T - 5), wide, 28, RUG[name]);
+    let z = leader.z;
+    while (z >= 0 && room.art[z][leader.x] !== 'F') z -= 1;
+    if (z >= 0 && CREST[name]) sign(g, leader.x * T + (partner ? 16 : 8), at(z * T + 8), CREST[name]);
+  }
+  room.tiles.forEach((row, z) => { for (let x = row.indexOf('w'); x >= 0; x = row.indexOf('w', x + 2)) mat(g, (x + 1) * T, at(z * T)); });
+  (def.exhibits || []).forEach((o, i) => {
+    if (o.room !== room.id) return;
+    const [x, y] = [o.x * T, at(o.z * T)];
+    nest(g, x, y - 1, 16, 17, ['#483428', '#f8f0dc', '#e0f0f0']);
+    g.save(); g.translate(x, y); FOSSILS[i % FOSSILS.length](g); g.restore();
+    for (let u = 0; u < 4; u += 1) box(g, x + 3 + u, y + 5 - u, 1, 1, '#ffffff');
+  });
+  if (room.exit) {
+    const [x, y] = [room.exit.x * T, at(room.exit.z * T)];
+    if (room.id === def.under) { box(g, x + 2, y - 12, 12, 27, '#24486c'); box(g, x + 4, y - 12, 8, 26, '#88b8d4'); } else nest(g, x + 1, y + 1, 14, 14, ['#24486c', '#6c98b8', '#0c2038']);
+    for (const u of [3, 11]) box(g, x + u, y - (room.id === def.under ? 14 : 1), 2, room.id === def.under ? 28 : 15, '#e0a850');
+    for (let v = room.id === def.under ? -10 : 2; v < 14; v += 4) { box(g, x + 4, y + v, 8, 2, '#f4cc78'); box(g, x + 4, y + v + 2, 8, 1, '#8c5c20'); }
+  }
 }
 
 /* ------------------------------------------------------------------ what changes */
@@ -345,6 +523,7 @@ export function flatMoves(g, def, s, yOf) {
   for (const [x, z] of def.warps || []) panel(g, x * T, yOf(z * T), isSeen(board, x, z), (s.tick + x + z) % 2);
   if (def.cans) [0, 1].forEach((i) => beam(g, yOf(i ? 115 : 107), board.locks > i ? 0 : s.beam?.i === i ? 1 - s.beam.t : 1, s.tick % 2));
   else (def.gates || []).forEach((tiles, i) => gate(g, tiles, yOf, s.gate?.i === i ? 1 - s.gate.t : isGateOpen(def, board, i, s.beaten) ? 0 : 1));
+  if (hallOf(def)) hallMoves(g, def, s, yOf);
   if (def.kind === 'invisible_walls') for (const no of board.seen) { const [x, z] = [no % 128, Math.floor(no / 128)]; pane(g, x * T, yOf(z * T), s.glass?.x === x && s.glass.z === z ? 1 - s.glass.t : 0); }
 }
 /** What stands on the floor and changes: `{ px, pz, name, look }`, `look` = the picture in its row, a light on it. */
@@ -356,4 +535,168 @@ export function flatStands(def, s) {
     ...(def.cans || []).map(([x, z], i) => ({ px: x * T + 8, pz: z * T + 14, name: 'can', dull: !board.locks && has(board.tried, i), lamp: board.locks === 2 ? board.cans.includes(i) : board.locks === 1 && board.cans[0] === i, near: near.includes(i) })),
     ...(def.cut || []).flatMap(([x, z], i) => (has(board.cut, i) && s.cutting?.i !== i ? [] : [{ px: x * T + 8, pz: z * T + 14, name: 'cut_tree', step: s.cutting?.i === i ? Math.min(3, Math.floor(s.cutting.t * 4)) : 0 }])),
   ];
+}
+
+/* ------------------------------------------------------------------ what changes in the eight halls */
+
+/** One tile of a fence. Red = two bars, blue = a row of diamonds; `k` = how far it is up: open it leaves only its sockets in the floor. */
+function fence(g, x, y, tone, along, k, tick) {
+  const [dark, main, light] = tone === 'r' ? ['#701818', '#f04840', '#ffb8a0'] : ['#183078', '#3c84f8', '#b4dcff'];
+  const put = (u, v, w, h, c) => (along ? box(g, x + u, y + v, w, h, c) : box(g, x + v, y + u, h, w, c));
+  if (k < 0.5) {
+    if (tone === 'r') for (const v of [4, 10]) for (const u of [2, 12]) put(u, v, 2, 2, dark);
+    else for (const u of [3, 11]) { put(u, 6, 2, 4, dark); put(u - 1, 7, 4, 2, dark); }
+    return;
+  }
+  g.globalAlpha = 0.3; put(0, 2, 16, 12, main); g.globalAlpha = 1;
+  if (tone === 'r') for (const v of [3, 10]) { put(0, v - 1, 16, 5, dark); put(0, v, 16, 3, main); put(0, v, 16, 1, light); }
+  else for (const c of [4, 12]) for (let d = -5; d < 5; d += 1) { const w = 4 - Math.abs(d + 0.5) + 0.5; put(c - w, 8 + d, w * 2, 1, Math.abs(d + 0.5) > 4 ? dark : d < -1 ? light : main); }
+  for (let u = 0; u < 16; u += 1) put(u, 7 + [0, 1, 2, 1, 0, -1, -2, -1][(u + tick * 3) & 7], 1, 1, '#ffffff'); // the current runs along it
+}
+/** The switch of the fences: the mark of the colour that opens. */
+function press(g, x, y, opens, down) {
+  nest(g, x + 1, y + 1, 14, 14, ['#303848', '#e4ecf4', '#a8b8cc']);
+  const [tone, light] = opens === 'r' ? ['#f04840', '#ffd0c0'] : ['#3c84f8', '#d0e8ff'];
+  if (down) box(g, x + 3, y + 3, 10, 10, '#74869c');
+  if (opens === 'r') for (const v of [5, 9]) { box(g, x + 4, y + v, 8, 2, tone); box(g, x + 4, y + v, 8, 1, light); }
+  else for (let d = -4; d < 4; d += 1) { const w = 4 - Math.abs(d + 0.5) + 0.5; box(g, x + 8 - w, y + 8 + d, w * 2, 1, d < -1 ? light : tone); }
+}
+function pole(g, x, y) {
+  ball(g, x + 8, y + 13, 6, 3, '#58604c'); box(g, x + 4, y - 2, 8, 15, '#303848'); box(g, x + 5, y - 1, 6, 13, '#a8b8cc'); box(g, x + 6, y - 1, 2, 13, '#f4f8fc');
+  ball(g, x + 8, y - 2, 5, 4, '#303848'); ball(g, x + 8, y - 2.4, 4, 3, '#f4c828'); ball(g, x + 7, y - 3.4, 1.4, 1, '#fff8c8');
+}
+/** Steam in three pictures; `far` = how high it goes. */
+function steam(g, x, y, far, step) {
+  for (let i = 0; i < 4; i += 1) {
+    const up = ((i * 3 + step) % 12) / 12;
+    g.globalAlpha = 0.75 * (1 - up);
+    ball(g, x + 8 + Math.sin(i * 2 + step) * 2, y + 7 - up * far, 2 + up * 4, 1.6 + up * 3, '#ffffff');
+  }
+  g.globalAlpha = 1;
+}
+/** A turnstile on its corner: arms `long` tiles to each side, turned by `turned` quarters. */
+function arms(g, cx, cy, long, turned) {
+  for (const [dy, dark, main, light] of [[2, 'rgba(20,32,16,.45)', null, null], [0, '#4c1c18', '#e8603c', '#ffc890']]) {
+    g.save();
+    g.translate(cx, cy + dy);
+    g.rotate((turned * Math.PI) / 2);
+    [...long].forEach((n) => {
+      const far = Number(n) * T - 2;
+      if (far > 0) {
+        box(g, -3, -far, 6, far, dark);
+        if (main) { box(g, -2, -far + 1, 4, far - 1, main); for (let v = 3; v < far; v += 6) box(g, -2, -v - 2, 4, 2, '#fff4dc'); }
+      }
+      g.rotate(Math.PI / 2);
+    });
+    g.restore();
+    if (main) { ball(g, cx, cy, 5, 5, dark); ball(g, cx, cy, 4, 4, main); ball(g, cx - 1, cy - 1, 1.8, 1.8, light); }
+  }
+}
+function starSwitch(g, x, y, on, blink) {
+  box(g, x + 2, y + 6, 12, 9, '#10143c'); box(g, x + 3, y + 6, 10, 8, '#8c7cd8'); box(g, x + 3, y + 6, 10, 2, '#d8ccff');
+  g.save(); g.translate(x + 8, y + 3);
+  for (const [r, tone] of [[8, '#10143c'], [6.4, on ? '#ffd840' : blink ? '#fff0a8' : '#b8c0f0']]) {
+    g.fillStyle = tone; g.beginPath();
+    for (let i = 0; i < 10; i += 1) { const a = -Math.PI / 2 + (i * Math.PI) / 5; const k = i % 2 ? r * 0.46 : r; g.lineTo(Math.cos(a) * k, Math.sin(a) * k); }
+    g.fill();
+  }
+  g.restore();
+}
+/** A door of a room: shut until its trainer is beaten. */
+function roomDoor(g, x, y, open) {
+  box(g, x - 2, y - 9, 20, 25, '#304440'); box(g, x - 1, y - 8, 18, 24, '#d8b060'); box(g, x + 1, y - 6, 14, 22, '#304440');
+  if (open) { box(g, x + 2, y - 5, 12, 21, '#101c20'); for (let v = 0; v < 8; v += 1) box(g, x + 2 + (v >> 1), y + 8 + v, 12 - (v >> 1) * 2, 1, v > 3 ? '#fff0b8' : '#c8b478'); return; }
+  box(g, x + 2, y - 5, 12, 20, '#a86c3c'); box(g, x + 2, y - 5, 12, 1, '#e0a868'); box(g, x + 7, y - 5, 2, 20, '#6c4020');
+  for (const u of [3, 10]) for (const v of [-3, 5]) box(g, x + u, y + v, 3, 6, '#8c5428');
+  box(g, x + 5, y + 3, 6, 5, '#f4c840'); box(g, x + 6, y + 1, 4, 2, '#c8ccd4'); box(g, x + 7, y + 5, 2, 2, '#5c3c08');
+}
+/** The rooms on a board on the wall, two rows of four: gold = its trainer is beaten, white = here, dark = still to come. The entrance is no room of it. */
+function roomBoard(g, def, s, y) {
+  const list = def.rooms.filter((r) => r.id !== def.start.room);
+  box(g, 49, y - 1, 46, 17, '#304440'); box(g, 50, y, 44, 15, '#5c7c70');
+  list.forEach((r, i) => {
+    const [x, z] = [52 + (i % 4) * 10, y + 2 + (i >> 2) * 6];
+    const own = def.trainers.find((t) => t.room === r.id);
+    box(g, x, z, 9, 5, r.id === s.board.room ? '#ffffff' : '#203430');
+    box(g, x + 1, z + 1, 7, 3, own && s.beaten.has(own.id) ? '#f8d048' : !own ? '#e86848' : r.id === s.board.room ? '#74a8f0' : '#48645c');
+  });
+}
+
+function hallMoves(g, def, s, yOf) {
+  const { board } = s;
+  const room = roomOf(def, board.room);
+  const tile = (x, z) => [x * T, yOf(z * T)];
+  if (def.lights) for (const [x, z] of def.lights) { // a switch is seen in the dark too
+    const [px, y] = tile(x, z);
+    const on = board.x === x && board.z === z;
+    ball(g, px + 8, y + 8, 7, 6, '#28202c'); ball(g, px + 8, y + 8, 6, 5, on ? '#fff0a0' : '#8c7890'); ball(g, px + 8, y + 8, 4, 3.2, on ? '#ffffff' : '#e8b048');
+  }
+  if (def.fences) {
+    room.art.forEach((row, z) => [...row].forEach((c, x) => { if (c === 'p') pole(g, ...tile(x, z)); }));
+    for (const tone of ['r', 'b']) for (const [x, z] of def.fences[tone]) {
+      const along = 'p'.includes(room.art[z][x - 1] ?? ' ') || 'p'.includes(room.art[z][x + 1] ?? ' ');
+      const up = isFenced(def, board, x, z) ? 1 : 0;
+      fence(g, ...tile(x, z), tone, along, s.fence == null ? up : up ? 1 - s.fence : s.fence, s.tick);
+    }
+    for (const [x, z] of def.presses) press(g, ...tile(x, z), shutTone(board), board.x === x && board.z === z);
+  }
+  if (def.holes) for (const [i, [above, below, up]] of def.holes.entries()) {
+    const [r, x, z] = above[0] === room.id ? above : below;
+    if (r !== room.id) continue;
+    const [px, y] = tile(x, z);
+    const down = r === above[0];
+    if (down) { ball(g, px + 8, y + 9, 7.6, 6.4, '#a87c4c'); ball(g, px + 8, y + 9, 6.4, 5.2, '#4c2c24'); ball(g, px + 8, y + 10, 5, 3.8, '#1c0c10'); } else {
+      ball(g, px + 8, y + 10, 7, 5, up ? '#5c3c2c' : '#7c5c44'); ball(g, px + 8, y + 10, up ? 5 : 3, up ? 3.4 : 1.8, up ? '#f4fcff' : '#5c3c2c');
+    }
+    if (down || up) steam(g, px, y, up ? (down ? 12 : 26) : 9, ((s.tick + i) % 3) * 4);
+  }
+  for (const way of room.ways || []) roomDoor(g, ...tile(way.x, way.z), !way.id || s.beaten.has(way.id));
+  if (def.kind === 'ability_doors') roomBoard(g, def, s, yOf(T));
+  if (def.posts) def.posts.forEach(([x, z, long], i) => arms(g, x * T, yOf(z * T), long, s.turnstile?.i === i ? s.turnstile.at : turnedBy(board, i)));
+  if (def.turns) {
+    const blink = s.tick % 2 === 1;
+    def.turns.forEach(([x, z, , sx, sz], i) => {
+      const [px, y] = tile(x, z);
+      const arrow = { u: '^', d: 'v', l: '<', r: '>' }[arrowAt(def, board, room, x, z)];
+      for (let v = 0; v < T; v += 1) for (let u = 0; u < T; u += 1) box(g, px + u, y + v, 1, 1, flowStone(u, v, arrow, blink ? ['#7c4c9c', '#f0b8f8', '#ffffff'] : ['#64408c', '#d8a0f0', '#ffe470']));
+      starSwitch(g, ...tile(sx, sz), Boolean((board.flip >> i) & 1), blink);
+    });
+    for (const [x, z] of def.pads) skyDoor(g, ...tile(x, z), 'a', true);
+    skyDoor(g, ...tile(def.padTo[0], def.padTo[1]), 'b', false);
+  }
+  if (def.ice) room.tiles.forEach((row, z) => [...row].forEach((c, x) => {
+    const [px, y] = tile(x, z);
+    const like = iceAt(def, board, room, x, z);
+    if (like && like !== 'thin') for (let v = 0; v < T; v += 1) for (let u = 0; u < T; u += 1) box(g, px + u, y + v, 1, 1, iceTile(u, v, like));
+    if (c !== 'y') return;
+    const no = def.ice.findIndex(([z0]) => z === z0 - 1 || z === z0 - 2);
+    const up = (board.open >> no) & 1 ? s.stairs?.no === no ? 1 - s.stairs.t : 0 : 1;
+    if (up <= 0) return;
+    g.globalAlpha = Math.min(1, up * 1.2);
+    box(g, px, y, 16, 16, '#3c78a8'); box(g, px + 1, y, 14, 16, '#a4dcf4');
+    for (const [a, b] of [[4, 2], [9, 5], [3, 9], [11, 11]]) { box(g, px + a, y + b, 2, 4, '#ffffff'); box(g, px + a + 1, y + b + 4, 1, 1, '#ffffff'); }
+    g.globalAlpha = 1;
+  }));
+}
+
+/** The dark over a hall in three steps, tile by tile: the picture of the floor itself in full, half and faint light. Nothing is blurred. */
+const dims = new Map();
+export function shadeHall(g, def, s, floor, page) {
+  if (!dims.has(floor.canvas)) {
+    dims.clear();
+    dims.set(floor.canvas, ['rgba(12,8,22,.8)', 'rgba(14,10,26,.5)'].map((tone) => {
+      const c = page(floor.canvas.width, floor.canvas.height);
+      const q = c.getContext('2d');
+      q.drawImage(floor.canvas, 0, 0);
+      box(q, 0, 0, c.width, c.height, tone);
+      return c;
+    }));
+  }
+  const pics = dims.get(floor.canvas);
+  const room = roomOf(def, s.board.room);
+  const board = { ...s.board, x: Math.round(s.x), z: Math.round(s.z) };
+  room.art.forEach((row, z) => [...row].forEach((c, x) => {
+    const k = c === ' ' ? 2 : lightAt(def, board, x, z, s.beaten);
+    if (k < 2) g.drawImage(pics[k], x * T, z * T + floor.top, T, T, x * T, z * T + floor.top, T, T);
+  }));
 }

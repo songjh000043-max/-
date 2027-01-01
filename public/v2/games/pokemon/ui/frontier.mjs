@@ -225,6 +225,11 @@ export function createFrontierFeature(ctx) {
   const freshUi = (tab = 'run') => ({ tab, facility: null, picks: [], level: 50, partner: null, group: 'heal', service: null, item: null, type: null, rank: 0, mine: null, theirs: null, giveUp: false, mon: -1 });
 
   const frontier = () => ctx.rs().frontier;
+  // What the file of the region changes: the name of the place, its facilities, the words around the points.
+  const own = () => data || db.frontier || null;
+  const placeKo = () => F.placeKo(own());
+  const shopKo = () => own()?.shopKo || 'BP 교환소';
+  const hasTower = () => F.frontierPlaces(own()).some((d) => d.id === 'tower');
   const still = () => Boolean(window.__pkFastAnim || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
   const open = () => isOpen(modal?.backdrop);
   const save = () => ctx.persist();
@@ -241,7 +246,7 @@ export function createFrontierFeature(ctx) {
     ui = { ...freshUi(tab), ...keep };
     painted = '';
     const content = el('div', { className: 'pk-fr-body' });
-    modal = facModal({ name: 'frontier', title: '배틀프런티어', size: 'pk-modal-md', onClose: ctx.closeModal, bodyChildren: [content] });
+    modal = facModal({ name: 'frontier', title: placeKo(), size: 'pk-modal-md', onClose: ctx.closeModal, bodyChildren: [content] });
     modal.panel.classList.add('pk-fr');
     modal.content = content;
     modal.bp = ptCoin('', { className: 'pk-fr-bp' }).node;
@@ -255,7 +260,7 @@ export function createFrontierFeature(ctx) {
       await loadData();
     } catch {
       if (mine !== modal || !open()) return;
-      content.replaceChildren(el('div', { className: 'pk-empty', text: '배틀프런티어를 불러오지 못했어요.' }),
+      content.replaceChildren(el('div', { className: 'pk-empty', text: `${withJosa(placeKo(), '을', '를')} 불러오지 못했어요.` }),
         el('div', { className: 'pk-fr-acts' }, [btn('다시 불러온다', () => openHub(tab, keep), { primary: true })]));
       return;
     }
@@ -300,7 +305,7 @@ export function createFrontierFeature(ctx) {
     modal.bp.dataset.frBp = frontier().bp;
     return [el('div', { className: 'pk-fr-head' }, [el('div', { className: 'pk-tabs', role: 'tablist' }, TABS.map(([id, label]) => el('button', {
       type: 'button', className: `pk-tab ${ui.tab === id ? 'is-active' : ''}`, role: 'tab', 'aria-selected': String(ui.tab === id),
-      dataset: { frTab: id }, text: label, onClick: () => { ui = freshUi(id); paint(); },
+      dataset: { frTab: id }, text: id === 'shop' ? shopKo() : label, onClick: () => { ui = freshUi(id); paint(); },
     }))), modal.bp])];
   }
 
@@ -314,25 +319,26 @@ export function createFrontierFeature(ctx) {
     if (ui.tab === 'tutor') return tutorView();
     const run = frontier().run;
     if (run) return runView(run);
-    return ui.facility ? entryView(F.FACILITIES[ui.facility]) : [facilityList(false)];
+    return ui.facility ? entryView(F.facilityOf(ui.facility)) : [facilityList(false)];
   }
 
   /* ---------------- lists ---------------- */
 
   function facilityList(locked) {
     const f = frontier();
-    return el('div', { className: 'pk-fr-list' }, F.FACILITY_IDS.map((id) => {
-      const def = F.FACILITIES[id];
+    return el('div', { className: 'pk-fr-list' }, F.frontierPlaces(own()).map((def) => {
+      const { id } = def;
       if (id === 'tower') return towerCard(def, locked);
       const now = Math.max(f.streaks[id] || 0, f.streaks[`${id}50`] || 0, f.streaks[`${id}100`] || 0);
+      const shut = locked ? '' : F.facilityLock(ctx.rs(), id, ctx.devOn());
       return el('button', {
-        type: 'button', className: 'pk-fr-card', disabled: locked, dataset: { frFacility: id },
+        type: 'button', className: 'pk-fr-card', disabled: locked || Boolean(shut), dataset: { frFacility: id },
         onClick: () => set({ facility: id, picks: lastPicks(id), partner: null }),
       }, [
         makeImg(def.brain.sprite, '', { size: 56 }),
         el('span', { className: 'pk-fr-text' }, [
           el('strong', { text: def.nameKo }),
-          small(def.ruleKo),
+          small(shut ? `${shut}.` : def.ruleKo),
           now ? el('span', { className: 'pk-fr-line' }, [el('span', { className: 'pk-pill', text: `${now}연승 중` })]) : null,
         ]),
       ]);
@@ -390,18 +396,18 @@ export function createFrontierFeature(ctx) {
   function recordsView() {
     const f = frontier();
     return [
-      towerBoard(),
-      el('div', { className: 'pk-fr-rows' }, F.FACILITY_IDS.map((id) => {
-        const def = F.FACILITIES[id];
+      hasTower() ? towerBoard() : null,
+      el('div', { className: 'pk-fr-rows' }, F.frontierPlaces(own()).map((def) => {
+        const { id } = def;
         return el('div', { className: 'pk-fr-row', dataset: { frRecord: id } }, [
           el('span', { className: 'pk-fr-text' }, [
             el('strong', { text: def.nameKo }),
-            small(`최고 ${f.best[id]}연승 · ${def.brain.titleKo} ${def.brain.nameKo}`),
+            small(`최고 ${F.bestOf(f, id)}연승 · ${def.brain.titleKo} ${def.brain.nameKo}`),
           ]),
-          printMedal(f.prints[id]),
+          printMedal(F.printOf(f, id)),
         ]);
       })),
-      el('p', { className: 'pk-fr-small', text: '프런티어 브레인은 21번째와 49번째 배틀에서 기다려요. 배틀스테이지는 50번째와 170번째예요.' }),
+      el('p', { className: 'pk-fr-small', text: own()?.recordKo || '프런티어 브레인은 21번째와 49번째 배틀에서 기다려요. 배틀스테이지는 50번째와 170번째예요.' }),
     ];
   }
 
@@ -483,6 +489,7 @@ export function createFrontierFeature(ctx) {
     const node = facilityPartyPicker(db, rs, {
       label: '참가할 포켓몬',
       check: (mon, i) => (mon.isEgg ? { ok: false, label: '알은 못 나가요' }
+        : F.facilityOf(ui.facility)?.noLegends && F.isLegend(db, mon) ? { ok: false, label: '전설은 못 나가요' }
         : { ok: true, label: ui.picks.includes(i) ? (pick > 1 ? `${ui.picks.indexOf(i) + 1}번째` : '나간다') : '' }),
       onPick: (i) => toggle(i, pick),
     });
@@ -506,7 +513,7 @@ export function createFrontierFeature(ctx) {
     // `ui.partner`: null = singles, '' = Partner Tower with nobody chosen yet.
     const duo = def.id === 'tower' && ui.partner != null;
     const pick = duo ? F.PARTNER_PICK : def.pick;
-    const streak = f.streaks[F.streakKey(def.id, ui.level, duo)];
+    const streak = f.streaks[F.streakKey(def.id, ui.level, duo)] || 0;
     const few = !factory && !ctx.devOn() && rs.party.filter((m) => !m.isEgg).length < pick;
     const res = factory ? { ok: true } : few ? { ok: false, reason: `파티에 포켓몬이 ${pick}마리 있어야 도전할 수 있어요.` } : duo && !ui.partner ? { ok: false, reason: '함께할 파트너를 골라 주세요.' }
       : F.checkEntry(db, rs, def.id, ui.picks, ctx.devOn(), duo ? ui.partner : null);
@@ -552,7 +559,7 @@ export function createFrontierFeature(ctx) {
   /* ---------------- run ---------------- */
 
   function runView(run) {
-    const def = F.FACILITIES[run.facility];
+    const def = F.facilityOf(run.facility);
     const bar = el('div', { className: 'pk-fr-bar', dataset: { frPhase: run.phase } }, [
       el('strong', { text: `${def.nameKo}${run.facility === 'factory' ? ` Lv.${run.level}` : ''}${run.partner ? ` · 파트너 ${F.partnersOf(data)[run.partner]?.nameKo || ''}` : ''} · ${run.streak}연승` }),
       run.phase === 'over' ? null : el('span', { className: 'pk-fr-dots', role: 'img', 'aria-label': `이번 라운드 ${run.wins}/${def.round}` },
@@ -633,7 +640,7 @@ export function createFrontierFeature(ctx) {
     return el('div', { className: 'pk-card-sub pk-fr-foe', dataset: { frFoe: brain ? 'brain' : 'trainer' } }, [
       makeImg(trainer.sprite, '', { size: 64 }),
       el('span', { className: 'pk-fr-text' }, [
-        small(brain ? `${n}번째 배틀 · 프런티어 브레인` : `${n}번째 배틀`),
+        small(brain ? `${n}번째 배틀 · ${F.brainKo(own())}` : `${n}번째 배틀`),
         el('strong', { text: `${trainer.titleKo} ${trainer.nameKo}` }),
         run.facility === 'factory' ? small(run.next.hint) : null,
         run.next.type ? small(`${getTypeKo(db, run.next.type)} 타입 · 랭크 ${run.next.rank} · Lv.${run.next.team[0].level}`) : null,
@@ -784,7 +791,7 @@ export function createFrontierFeature(ctx) {
 
   function rewardLines(run) {
     const r = run.reward || {};
-    const brain = F.FACILITIES[run.facility].brain;
+    const { brain } = F.facilityOf(run.facility);
     return [
       r.brainBp ? el('span', { text: `${brain.titleKo} ${withJosa(brain.nameKo, '을', '를')} 이겼어요! +${r.brainBp} BP` }) : null,
       r.print ? printMedal(r.print) : null,
@@ -805,7 +812,7 @@ export function createFrontierFeature(ctx) {
 
   function overView(run, def) {
     return [
-      el('div', { className: 'pk-fr-big' }, [el('strong', { text: run.streak ? `${run.streak}연승에서 끝났어요` : '이번 도전은 여기까지예요' }), small(`최고 기록 ${run.partner ? frontier().towerStats.partnerBest : frontier().best[run.facility]}연승`)]),
+      el('div', { className: 'pk-fr-big' }, [el('strong', { text: run.streak ? `${run.streak}연승에서 끝났어요` : '이번 도전은 여기까지예요' }), small(`최고 기록 ${run.partner ? frontier().towerStats.partnerBest : F.bestOf(frontier(), run.facility)}연승`)]),
       el('div', { className: 'pk-fr-acts is-even' }, [
         btn('다시 도전한다', () => { F.leaveRun(ctx.rs()); save(); set({ facility: def.id, picks: lastPicks(def.id, Boolean(run.partner)), level: run.level, partner: run.partner || null }); }, { primary: true, data: { frRetry: '1' } }),
         btn('다른 시설을 본다', () => { F.leaveRun(ctx.rs()); save(); set({ facility: null }); }, { data: { frLeave: '1' } }),
@@ -881,12 +888,16 @@ export function createFrontierFeature(ctx) {
     ownsLoss: true,
     // A town may name the two counters of its own Frontier; elsewhere `move_tutor` is somebody else's house.
     opens: (id) => Boolean(COUNTERS[id]) && Boolean(ctx.townHere(ctx.rs())?.facilities?.includes('bp_exchange')),
-    quick: (rs) => (ctx.townHere(rs)?.facilities?.includes('bp_exchange') ? Object.entries(COUNTERS).map(([id, c]) => ({ id, label: c.label, sub: c.sub })) : []),
+    quick: (rs) => (ctx.townHere(rs)?.facilities?.includes('bp_exchange') ? [
+      // A place with a name of its own brings its button along; the others are named by their town.
+      ...(own()?.placeKo ? [{ id: 'frontier', label: placeKo(), sub: '연승에 도전하기', feature: true }] : []),
+      ...Object.entries(COUNTERS).map(([id, c]) => ({ id, label: c.tab === 'shop' ? shopKo() : c.label, sub: c.sub })),
+    ] : []),
     open: (id) => { openHub(COUNTERS[id]?.tab); },
     battleState: F.arenaOf,
     afterBattle: (outcome) => { F.finishBattle(db, ctx.rs(), outcome); },
     resumeView: backToHub,
-    blocksSpeed: () => (starting ? '배틀프런티어에서 승부를 준비하고 있어요' : ''),
+    blocksSpeed: () => (starting ? `${placeKo()}에서 승부를 준비하고 있어요` : ''),
     onForfeit,
   };
 }

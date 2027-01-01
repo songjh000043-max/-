@@ -2,13 +2,14 @@
  * People of the region (`world.people`): the ones in the houses and on the roads who hand something over, swap a
  * Pokémon or have a small job every day. Pure, no DOM. What was received is kept in `rs.people`.
  *
- * kinds: `gift` (once; `appKo` = a gadget instead of items) · `shop` (sells `stock`) · `daily` (one of `pool` a day) · `trade` · `shards` (Star Pieces for the four shards; `allTrainers` = not before every trainer of the place is beaten)
+ * kinds: `gift` (once; `appKo` = a gadget instead of items; `pay` = `[{ slug, qty }]` handed over for it; `allTrainers` as below) · `shop` (sells `stock`, `prices` = its own) · `daily` (one of `pool` a day) · `trade` · `shards` (Star Pieces for the four shards; `allTrainers` = not before every trainer of the place is beaten)
  *        `press` (bring the wanted species) · `level` (bring the level of the day) · `lottery` · `size` (a bigger one of the species `key`,
  *        `dm` = its height, Remoraid without it) · `mon` (hands over the Pokémon `gift` of `world.gifts`) · `julia` (a ribbon for every weekday) · `footstep` (what a Pokémon thinks, a ribbon for a true friend)
  *        `dex` (wants to see the Pokédex full: `steps` = `{ dex: <region id> | 'national', slug, waitKo, lineKo }`, one after the other)
  *        `bond` (how the first Pokémon feels) · `hand` (guess the hand that holds the coin) · `coins` (coins for the Game Corner, once)
  * `trade`: `want` = the species, without one any Pokémon will do but those of `refuse` (forms of their own); `wantGender` = 'm' | 'f'
  *         `options` = several `{ want, give }`, whichever is brought: still one trade with this person
+ * `allTrainers`: true = not before every trainer of the place (in a town: of all its stages) is beaten; a name = not before that rule of the region holds
  * `after` = only there once that stage is over; `when` = only there after that choice (`fitsWhen`); `own` = a key item that may already have come from the story
  */
 import { dexSeen, hasCharm } from './charms.mjs';
@@ -17,7 +18,7 @@ import { withJosa } from './josa.mjs';
 import { addCoins, canAddCoins } from './game_corner.mjs';
 import { catchMon } from './looks.mjs';
 import { createMon } from './pokemon.mjs';
-import { firstRegionId, hasHM, regionOf, regionShortKo } from './region.mjs';
+import { firstRegionId, hasHM, regionOf, regionRule, regionShortKo } from './region.mjs';
 import { giveRibbon } from './resort.mjs';
 import { trainersLeft } from './trainers.mjs';
 
@@ -72,7 +73,8 @@ function give(rs, items) {
 /* ------------------------------------------------------------------ */
 
 /** Is what this person waits for here? (`need`: a hidden move or several, a lost thing that is handed back, a species, a pair of both genders, a fond lead Pokémon, so many species caught) */
-export function needMet(rs, { need = null } = {}) {
+export function needMet(rs, { need = null, pay = null } = {}) {
+  if (pay?.some(({ slug, qty }) => !((Number(rs?.bag?.[slug]) || 0) >= qty))) return false;
   if (!need) return true;
   if (need.hm && [].concat(need.hm).some((hm) => !hasHM(rs, hm))) return false;
   if (need.item && !(rs?.bag?.[need.item] > 0)) return false;
@@ -110,7 +112,7 @@ export function personState(rs, p, stamp = peopleStamp(), db = null) {
   if (p.kind === 'gift' || p.kind === 'trade') {
     if (s.done.includes(p.id) || owned(rs, p)) return 'done';
     if (p.kind === 'trade') return fit(rs).some((m) => tradeFor(p, m)) ? 'new' : 'wait';
-    return needMet(rs, p) ? 'new' : 'wait';
+    return needMet(rs, p) && !guardsLeft(db, rs, p) ? 'new' : 'wait';
   }
   if (p.kind === 'mon') return rs?.giftsClaimed?.includes(p.gift) ? 'done' : needMet(rs, p) ? 'new' : 'wait';
   if (p.kind === 'dex') {
@@ -123,7 +125,7 @@ export function personState(rs, p, stamp = peopleStamp(), db = null) {
   if (p.kind === 'bond') return 'talk';
   if (p.kind === 'daily') return today ? 'done' : needMet(rs, p) ? 'new' : 'wait';
   if (p.kind === 'lottery') return today ? 'done' : 'new';
-  if (p.kind === 'shards') return !s.done.includes(p.id) || (rs?.bag?.['star-piece'] > 0 && !shardGuards(db, rs, p)) ? 'new' : 'wait';
+  if (p.kind === 'shards') return !s.done.includes(p.id) || (rs?.bag?.['star-piece'] > 0 && !guardsLeft(db, rs, p)) ? 'new' : 'wait';
   if (p.kind === 'press') return today ? 'done' : s.press && !fit(rs).some((m) => String(m.key) === s.press.key) ? 'wait' : 'new';
   if (p.kind === 'level') return today ? 'done' : s.day?.stamp === stamp && !fit(rs).some((m) => m.level === s.day.level) ? 'wait' : 'new';
   if (p.kind === 'size') return fit(rs).some((m) => String(m.key) === p.key && sizeMm(heightOf(p), m) > recordMm(s, p)) ? 'new' : 'wait';
@@ -135,9 +137,9 @@ export function personState(rs, p, stamp = peopleStamp(), db = null) {
 /* Gifts                                                               */
 /* ------------------------------------------------------------------ */
 
-/** The one thing somebody asked for is handed over; the others of its kind stay in the bag. */
-export function spendOne(rs, slug) {
-  const left = (Number(rs?.bag?.[slug]) || 0) - 1;
+/** What somebody asked for (one of it, or `qty`) is handed over; the others of its kind stay in the bag. */
+export function spendOne(rs, slug, qty = 1) {
+  const left = (Number(rs?.bag?.[slug]) || 0) - qty;
   if (left > 0) rs.bag[slug] = left;
   else delete rs.bag[slug];
 }
@@ -147,14 +149,15 @@ export function spendOne(rs, slug) {
  * `items` is empty and the present stays where it is, until it is taken for a point (ui/present.mjs).
  */
 
-/** Talks to a `gift` / `daily` person: `{ ok, items, lineKo }`; `ok` = there is something to hand over. */
-export function meetGiver(rs, p, { stamp = peopleStamp(), rng = Math.random, take = true } = {}) {
+/** Talks to a `gift` / `daily` person: `{ ok, items, lineKo }`; `ok` = there is something to hand over. `db` knows who is still to be beaten (`allTrainers`). */
+export function meetGiver(rs, p, { stamp = peopleStamp(), rng = Math.random, take = true, db = null } = {}) {
   const s = stateOf(rs);
   const had = p.kind === 'daily' ? s.daily[p.id] === stamp : s.done.includes(p.id) || owned(rs, p);
   if (had) return { ok: false, items: [], lineKo: p.afterKo };
-  if (!needMet(rs, p)) return { ok: false, items: [], lineKo: p.waitKo };
+  if (!needMet(rs, p) || (p.kind === 'gift' && guardsLeft(db, rs, p))) return { ok: false, items: [], lineKo: p.waitKo };
   if (!take) return { ok: true, items: [], lineKo: p.lineKo };
-  if (p.need?.item) spendOne(rs, p.need.item);
+  if (p.pay) for (const { slug, qty } of p.pay) spendOne(rs, slug, qty);
+  else if (p.need?.item) spendOne(rs, p.need.item);
   const items = give(rs, p.kind === 'daily' ? [{ slug: pick(p.pool, rng), qty: p.qty }] : p.items);
   if (p.kind === 'daily') s.daily[p.id] = stamp;
   else s.done.push(p.id);
@@ -201,12 +204,17 @@ export function takeCoins(rs, p, { take = true } = {}) {
 
 const SHARDS = Object.freeze(['red-shard', 'blue-shard', 'yellow-shard', 'green-shard']);
 
-/** Trainers still to be beaten before this person swaps shards. */
-export const shardGuards = (db, rs, p) => (p?.allTrainers && db ? trainersLeft(db, rs, p.at) : 0);
+/** Trainers still to be beaten before this person hands something over or swaps shards (`allTrainers`); 1 while a rule of the region is not met. */
+export function guardsLeft(db, rs, p) {
+  if (!p?.allTrainers || !db || rs?.devMode === true) return 0;
+  if (typeof p.allTrainers === 'string') return regionRule(db, rs, p.allTrainers) ? 0 : 1;
+  const town = db.world?.towns?.find((t) => t.id === p.at);
+  return (town?.stageIds || [p.at]).reduce((sum, id) => sum + trainersLeft(db, rs, id), 0);
+}
 
 /** Fuego Ironworks: one Star Piece for one shard of each colour. */
 export function tradeShards(rs, count = 1, { db = null, p = null } = {}) {
-  if (shardGuards(db, rs, p)) return { ok: false, reason: p.waitKo };
+  if (guardsLeft(db, rs, p)) return { ok: false, reason: p.waitKo };
   const have = Number(rs?.bag?.['star-piece']) || 0;
   const n = Math.floor(count);
   if (!(n > 0) || have < n) return { ok: false, reason: '별의조각이 없어요.' };
@@ -402,6 +410,9 @@ export function readFootstep(rs, idx) {
 /* Where things come from (item dex, Pokédex)                          */
 /* ------------------------------------------------------------------ */
 
+/** What one of its `stock` costs at a `shop` person: a price of their own (`prices`) or the one of every mart. */
+export const priceAt = (db, p, slug) => p.prices?.[slug] ?? db.items[slug]?.buyPrice ?? 0;
+
 /** `[slug, line]` of everything the people hand out. */
 export function peopleItemLines(db) {
   const out = [];
@@ -411,9 +422,9 @@ export function peopleItemLines(db) {
     const at = placeNameOf(db, p);
     const where = p.placeKo.startsWith(at) ? p.placeKo : `${at} ${p.placeKo}`;
     const who = `${where}의 ${p.nameKo}`;
-    if (p.kind === 'gift' || p.kind === 'shards') for (const { slug, qty } of p.items) out.push([slug, `${withJosa(who, '이', '가')} 줘요${many(qty)}`]);
+    if (p.kind === 'gift' || p.kind === 'shards') for (const { slug, qty } of p.items) out.push([slug, `${withJosa(who, '이', '가')} 줘요${many(qty)}${p.kind === 'gift' && p.allTrainers === true ? ' · 그곳 트레이너를 모두 이긴 뒤' : ''}`]);
     if (p.kind === 'hand') for (const { slug } of p.items) out.push([slug, `${withJosa(who, '이', '가')} 동전을 쥔 손을 맞히면 줘요`]);
-    if (p.kind === 'shop') for (const slug of p.stock) out.push([slug, `${where} · ${db.items[slug].buyPrice.toLocaleString('ko-KR')}원`]);
+    if (p.kind === 'shop') for (const slug of p.stock) out.push([slug, `${where} · ${priceAt(db, p, slug).toLocaleString('ko-KR')}원`]);
     if (p.kind === 'daily') for (const slug of p.pool) out.push([slug, `${withJosa(who, '이', '가')} 매일 하나 골라 줘요${many(p.qty)}`]);
     if (p.kind === 'shards') for (const slug of SHARDS) out.push([slug, `${withJosa(who, '이', '가')} 별의조각과 바꿔 줘요${p.allTrainers ? ' · 그곳 트레이너를 모두 이긴 뒤' : ''}`]);
     if (p.kind === 'level') for (const slug of p.rewards) out.push([slug, `${who}에게 그날 말한 레벨의 포켓몬을 보여 주면 차례대로 줘요`]);

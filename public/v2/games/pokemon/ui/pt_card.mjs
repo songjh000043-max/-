@@ -1,7 +1,7 @@
 // Trainer card: front art, badge case and the record side of the card. Styles in pt_card_style.mjs.
 import { evaluatePokedex } from '../engine/story.mjs';
 import { coinsOf, hasCoinCase } from '../engine/game_corner.mjs';
-import { FACILITIES, FACILITY_IDS, PRINT_KO } from '../engine/frontier.mjs';
+import { frontierPlaces, placeKo, PRINT_KO } from '../engine/frontier.mjs';
 import { TRAINER_IDS } from '../engine/battleground.mjs';
 import { COURSES } from '../engine/trainer_tower.mjs';
 import { trainerNo } from '../engine/people.mjs';
@@ -30,8 +30,8 @@ const STAR_RULES = {
 /** A name that is not in the table above is a rule of the region itself (`rules` of its module). */
 const starDone = (db, rs, rule) => Boolean(Object.hasOwn(STAR_RULES, rule) ? STAR_RULES[rule](db, rs) : regionRule(db, rs, rule));
 
-/** One star each, as many as the card art has: [done, what to do]. */
-const cardStars = (db, rs) => (configOf(db).cardStars || []).map(({ rule, labelKo }) => [starDone(db, rs, rule), labelKo]);
+/** One star each, as many as the card art has: [done, what to do, a word of help if it has one]. */
+const cardStars = (db, rs) => (configOf(db).cardStars || []).map(({ rule, labelKo, noteKo }) => [starDone(db, rs, rule), labelKo, noteKo]);
 
 /** Middle and width of each badge on the 256×192 case; without a case of its own a region has them in rows of four. */
 const badgeSlots = (db, count) => configOf(db).badgeCase?.slots
@@ -60,9 +60,9 @@ function frontierPrints(db, regionState) {
   if (!hasFeature(db, 'frontier')) return null;
   const f = regionState?.frontier;
   if (!f?.prints || !(regionState.championCleared || Object.values(f.best || {}).some(Boolean))) return null;
-  return group('배틀프런티어 기념프린트', FACILITY_IDS.map((id) => {
+  return group(`${placeKo(db.frontier)} 기념프린트`, frontierPlaces(db.frontier).map(({ id, nameKo }) => {
     const print = f.prints[id] || 'none';
-    return row(FACILITIES[id].nameKo, printMedal(print), { pkPrint: `${id}:${print}` });
+    return row(nameKo, printMedal(print), { pkPrint: `${id}:${print}` });
   }), { pkPrints: '1' });
 }
 
@@ -176,6 +176,7 @@ export function renderTrainerCard(db, regionState, { onClose } = {}) {
       row('모은 배지', `${badgeCount}/${regionOf(db).totalBadges}`),
       row('카드의 별', `${starCount}/${stars.length}`),
       next ? row('다음 별', next[1]) : null,
+      next?.[2] ? el('p', { className: 'pk-tcx-note', text: next[2] }) : null,
       hasCoinCase(regionState) ? row('게임코너 코인', `${num(coinsOf(regionState))}개`, { pkCoins: '1' }) : null,
     ]),
     frontierPrints(db, regionState),

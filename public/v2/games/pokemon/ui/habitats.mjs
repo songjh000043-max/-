@@ -108,8 +108,10 @@ function buildIndex(db) {
   const add = (key, line) => lines.get(String(key))?.add(line);
   for (const stage of db.story.stages) {
     const place = stage.locationKo || stage.nameKo;
-    const boss = stage.wildBoss;
-    if (boss) add(boss.key, `이벤트 · ${place} (Lv.${boss.level})`);
+    // Whoever is waited for there, whichever way the story went (`variants`).
+    const waiting = new Map();
+    for (const boss of [stage.wildBoss, ...Object.values(stage.variants?.map || {}).map((v) => v.wildBoss)]) if (boss) widen(waiting, boss.key, {}, boss.level, boss.level);
+    for (const [key, { lo, hi }] of waiting) add(key, `이벤트 · ${place} ${levels(lo, hi)}`);
     if (stage.type === 'starter') {
       for (const key of Object.keys(starterSlugs(db))) add(key, `첫 파트너 · ${place}, ${textOf(db, 'starterTitleKo')} (Lv.5)`);
     }

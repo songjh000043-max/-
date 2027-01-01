@@ -280,13 +280,14 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await studyCards(page, 1);
   await enableGameAndOpen(page);
 
-  // 1. Region Hub: Sinnoh, Kanto & Johto playable + 6 others greyed '준비중'
+  // 1. Region Hub: Sinnoh, Kanto, Johto & Hoenn playable + 5 others greyed '준비중' (L-121: 6 until Hoenn Wave 5)
   const hub = page.locator('.pk-modal-backdrop[data-pk-modal="region-hub"]');
   await expect(hub).toBeVisible();
   await expect(hub).toContainText('신오지방');
   await expect(hub).toContainText('관동지방');
-  await expect(hub.getByRole('button', { name: '준비 중' })).toHaveCount(6);
+  await expect(hub.getByRole('button', { name: '준비 중' })).toHaveCount(5);
   await expect(hub).toContainText('성도지방');
+  await expect(hub).toContainText('호연지방');
   await assertNoBrokenImages(page, 'region-hub');
 
   // Enter Sinnoh -> Rowan intro
@@ -728,7 +729,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await openFromMenu(page, 'pokedex');
   await expect(dexModal.getByRole('button', { name: '신오도감' })).toBeVisible();
   await dexModal.getByRole('button', { name: '전국도감' }).click();
-  await expect(dexModal.locator('.pk-dexx-row')).toHaveCount(474); // 445 + 성도 Wave 1의 29종
+  await expect(dexModal.locator('.pk-dexx-row')).toHaveCount(493); // 445 + 성도 Wave 1의 29종 + 호연 Wave 1의 19종(L-121)
   const dexIds = (await dexModal.locator('.pk-dexx-no').allTextContents()).map(Number);
   expect(dexIds).toEqual([...dexIds].sort((a, b) => a - b));
   await snap(page, '08_pokedex_national_unlocked.png', LEGACY_SHOT_DIR);
@@ -1222,7 +1223,7 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   const dex = page.locator('[data-pk-modal="pokedex"]');
   await expect(dex.getByRole('button', { name: '신오도감' })).toBeVisible();
   await dex.getByRole('button', { name: '전국도감' }).click();
-  await expect(dex.locator('.pk-dexx-row')).toHaveCount(474); // 445 + 성도 Wave 1의 29종
+  await expect(dex.locator('.pk-dexx-row')).toHaveCount(493); // 445 + 성도 Wave 1의 29종 + 호연 Wave 1의 19종(L-121)
   await page.keyboard.press('Escape');
   await openFromMenu(page, 'party');
   await expect(page.locator('[data-pk-modal="party"] .pk-party-card:not(.is-empty)')).toHaveCount(1);

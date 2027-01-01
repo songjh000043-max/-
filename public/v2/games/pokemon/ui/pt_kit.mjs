@@ -254,7 +254,7 @@ export function ptBall(open = false) {
   });
 }
 
-/** The held item itself, small, beside its Pokémon. */
-export function ptHoldMark(item) {
-  return el('span', { className: 'pk-pt-hold', role: 'img', title: item.nameKo, 'aria-label': `지닌 물건 ${item.nameKo}` }, [itemImg(item, 24)]);
+/** The held item itself, small, beside its Pokémon. `mega`: a dot on it, for the Mega Stone of that very Pokémon. */
+export function ptHoldMark(item, { mega = false } = {}) {
+  return el('span', { className: 'pk-pt-hold', role: 'img', title: item.nameKo, 'aria-label': `지닌 물건 ${item.nameKo}` }, [itemImg(item, 24), mega ? el('i', { className: 'pk-pt-megadot', 'aria-hidden': 'true' }) : null]);
 }

@@ -12,6 +12,7 @@ const STORES = [
   { region: 'sinnoh', home: '2F', homeItem: 'max-potion', item: 'protein', floor: '4F', english: 'protein', tm: 'earthquake', tmFloor: '3F', tags: ['1F', '2F', 'B1F'] },
   { region: 'johto', home: '2F', homeItem: 'potion', item: 'old-gateau', floor: '6F', english: 'old gateau', tm: 'giga-drain', tmFloor: '5F', tags: ['2F', '옥상'] },
   { region: 'kanto', home: '5F', homeItem: 'x-attack', item: 'fire-stone', floor: '4F', english: 'FireStone', tm: 'dig', tmFloor: '2F', tags: ['2F', '5F'] },
+  { region: 'hoenn', home: '2F', homeItem: 'potion', item: 'fire-stone', floor: '5F', english: 'FireStone', tm: 'thunder', tmFloor: '4F', tags: ['2F', '3F'] },
 ];
 
 /** The store of the region on screen. `champion`: the whole story is behind the player; otherwise it goes up to the town of the store. */
@@ -48,11 +49,11 @@ const shot = async (page, name) => { if (process.env.PK_SHOTS_DIR) await page.sc
 
 const found = (query, list = [...Object.values(items), ...Object.values(moves)]) => findByWords(list, query, searchWords);
 
-test('백화점: 세 지방 모두 살 수 있는 볼을 다 판다', () => {
+test('백화점: 네 지방 모두 살 수 있는 볼을 다 판다', () => {
   const balls = Object.values(items).filter((i) => i.pocket === 'balls' && i.buyPrice > 0 && i.slug !== 'premier-ball').map((i) => i.slug); // that one is a present
   expect(balls).toHaveLength(12);
   expect(deptStock({ items, world: gameData('sinnoh_world') }, '1F')).toEqual(expect.arrayContaining(balls));
-  for (const { id: region } of gameData('regions').filter((r) => r.playable && r.files?.includes('facilities'))) {
+  for (const { id: region } of gameData('regions').filter((r) => r.startStageId && r.files?.includes('facilities'))) {
     const { floors } = gameData(`${region}_facilities`).departmentStore;
     expect(floors.flatMap((f) => f.items || []), region).toEqual(expect.arrayContaining(balls));
   }
@@ -254,7 +255,8 @@ for (const s of STORES) {
       expect(field.h).toBeGreaterThanOrEqual(40);
       expect(field.w).toBeGreaterThanOrEqual(140);
       // No row of its own: beside the floor tabs, on a phone beside the money.
-      const [at, beside] = [await find.boundingBox(), await win.locator(width > 520 ? '.pk-fac-floors' : '.pk-fac-money').boundingBox()];
+      // Both in one look: the window finds its height in the frame after it opens, and moves by half of it between two.
+      const [at, beside] = await win.evaluate((n, other) => ['[data-pk-store-search]', other].map((q) => { const { x, y, width: w, height: h } = n.querySelector(q).getBoundingClientRect(); return { x, y, width: w, height: h }; }), width > 520 ? '.pk-fac-floors' : '.pk-fac-money');
       expect(Math.abs(at.y + at.height / 2 - beside.y - beside.height / 2)).toBeLessThan(3);
       expect(width > 520 ? at.x >= beside.x + beside.width : at.x + at.width <= beside.x).toBe(true);
       const heights = [];

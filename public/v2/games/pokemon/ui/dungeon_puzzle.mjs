@@ -1,5 +1,8 @@
-/** One window for the puzzles in the way of the story (engine/kanto_puzzle.mjs): it draws the board, takes taps, arrow and number keys, and tells what happened. */
-import { isOpen } from './menu_kit.mjs';
+/**
+ * One window for the puzzles in the way of the story (engine/kanto_puzzle.mjs): it draws the board, takes taps, arrow and number keys, and tells what
+ * happened. The house of trick rooms (engine/trick_rooms.mjs) is played in the same window.
+ */
+import { isOpen, itemImg, tapOnce } from './menu_kit.mjs';
 import {
   actPuzzle, brailleLetter, brailleOf, cansBeside, DIRS, dotsKo, isPuzzleSolved, practiceOf, puzzleCfg, puzzleNeedKo, puzzleOf, PUZZLES, resetPuzzle, rockSpot,
   roomPads, skipPuzzle, spinSpot, towerView,
@@ -8,14 +11,16 @@ import { itemNameKo } from '../engine/item_sources.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { canPay, costTag } from '../engine/points.mjs';
 import { gateOpen } from '../engine/town_services.mjs';
+import { actRoom, codeOf, isLit, isRoomSolved, newRoom, nextRoom, numbersFound, questionOf, roomDef, roomLock, roomNeedKo, rowsNow, skipRoom, solveRoom, tileNow, trickHouse } from '../engine/trick_rooms.mjs';
 import { PUZZLE_CSS } from './dungeon_puzzle_style.mjs';
-import { el } from './menus.mjs';
-import { facAsk, facModal } from './pt_fac.mjs';
+import { el, getItem } from './menus.mjs';
+import { facAsk, facCounter, facGot, facModal } from './pt_fac.mjs';
 import { ptButton, ptSay } from './pt_kit.mjs';
 import { nearestTo } from './radar.mjs';
 import { facilityData } from './town_services.mjs';
 
 const ID = 'dungeon_puzzle';
+const HOUSE = 'trick_house';
 const DIR_KO = { up: '위', left: '왼쪽', down: '아래', right: '오른쪽' };
 const DIR_ICON = { up: '▲', left: '◀', down: '▼', right: '▶' };
 const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
@@ -23,11 +28,49 @@ const ROOMS_KO = ['문 앞', '1F', 'B1F', 'B2F', 'B3F', 'B4F'];
 const ROCK_REACH = 20; // a boulder is 24 pixels on a phone: a press this near to its middle still means it
 const PX = 16; // a tile of the arrow floor in the numbers of `drawFloor`; the style shows it at 8 to 16
 
-function ensureStyle() {
+/** What stands on a tile of a trick room: its class, and its name for a screen reader. */
+const TILE = {
+  '#': ['is-wall', '벽'], T: ['is-tree', '가는 나무'], t: ['is-tree is-thick', '굵은 나무'], B: ['is-crack', '금 간 바위'], R: ['is-boulder', '바위'], O: ['is-pit', '구멍'],
+  L: ['is-lamp', '등불'], Q: ['is-doll', '꼭두각시인형'], K: ['is-scroll', '두루마리'], G: ['is-door', '문'], '!': ['is-lever', '스위치'], o: ['is-stop', '멈추는 자리'],
+  '<': ['is-arrow', '왼쪽 화살표'], '>': ['is-arrow', '오른쪽 화살표'], '^': ['is-arrow', '위쪽 화살표'], v: ['is-arrow', '아래쪽 화살표'],
+};
+const TILE_ICON = { '<': '◀', '>': '▶', '^': '▲', v: '▼', '!': '●', Q: '?', G: '문', K: '≡', O: '' };
+const ROOM_CSS = String.raw`
+R .pk-dp-room-board { cursor: pointer; }
+R .pk-dp-room-board > .pk-dp-tile { display: grid; place-items: center; }
+R .pk-dp-room-board > .pk-dp-tile > b { font-size: 11px; }
+R .pk-dp-tile.is-tree::before, R .pk-dp-tile.is-lamp::before, R .pk-dp-tile.is-doll::before { content: ""; position: absolute; }
+R .pk-dp-tile.is-tree::before { inset: 3px 4px 5px; border: 2px solid #1c5024; border-radius: 50% 50% 30% 30%; background: #6cc05c; }
+R .pk-dp-tile.is-tree::after { content: ""; position: absolute; right: 42%; bottom: 1px; left: 42%; height: 6px; background: #6a4424; }
+R .pk-dp-tile.is-tree.is-thick::before { inset: 1px 1px 4px; background: #1f6a34; }
+R .pk-dp-tile.is-tree.is-thick::after { right: 28%; left: 28%; }
+R .pk-dp-tile.is-crack { background: linear-gradient(45deg, transparent 46%, #3c342c 46% 54%, transparent 54%), linear-gradient(135deg, #c8b4a0 40%, #927a62 40%); box-shadow: inset 0 0 0 2px #3c342c; }
+R .pk-dp-tile.is-boulder::before { content: ""; position: absolute; inset: 2px; border: 2px solid #3c342c; border-radius: 45% 45% 38% 38%; background: linear-gradient(135deg, #c8c0b4 40%, #928a7e 40%); }
+R .pk-dp-tile.is-pit { background: #181008; box-shadow: inset 0 0 0 3px #6a5638; }
+R .pk-dp-tile.is-lamp::before { inset: 4px 6px; border: 2px solid #3c342c; background: #6a7078; }
+R .pk-dp-tile.is-lamp.is-lit::before { background: #ffe070; box-shadow: 0 0 0 3px #f0a030; }
+R .pk-dp-tile.is-doll::before { inset: 2px 4px; border: 2px solid #5c2020; border-radius: 40% 40% 10% 10%; background: #f0b0a0; }
+R .pk-dp-tile.is-scroll { background: #fff0c0; box-shadow: inset 0 0 0 3px #b06020; }
+R .pk-dp-tile.is-door { background: #2c7c44; box-shadow: inset 0 0 0 2px #0c3c1c; }
+R .pk-dp-tile.is-door > b { color: #fff; }
+R .pk-dp-tile.is-lever { background: #d8c89c; box-shadow: inset 0 0 0 3px #b04848; }
+R .pk-dp-tile.is-lever > b { color: #b02020; }
+R .pk-dp-tile.is-stop { box-shadow: inset 0 0 0 4px #b04848; }
+R .pk-dp-tile.is-arrow { background: #2c6c8c; box-shadow: none; }
+R .pk-dp-tile.is-arrow > b { color: #fff; }
+R .pk-dp-tile.is-dark { background: #14121c; box-shadow: none; }
+R .pk-dp-keys { display: grid; grid-template-columns: repeat(5, 44px); gap: 4px; }
+R .pk-dp-keys > button { width: 44px; min-width: 0; height: 44px; padding: 0; }
+R .pk-dp-code { margin: 0; color: #fff; font-size: 20px; font-weight: 800; letter-spacing: 6px; text-shadow: 1px 1px 0 #292929; }
+R .pk-dp-asked { width: 100%; }
+`.replaceAll('R .', '.game-host[data-game="pokemon"] .');
+
+/** The style of the window, for the other screens with braille on the wall (ui/regi_seal.mjs). */
+export function ensureStyle() {
   if (document.getElementById('pk-puzzle-style')) return;
   const style = document.createElement('style');
   style.id = 'pk-puzzle-style';
-  style.textContent = PUZZLE_CSS;
+  style.textContent = PUZZLE_CSS + ROOM_CSS;
   document.head.appendChild(style);
 }
 
@@ -37,20 +80,22 @@ const sameAt = (a, b) => a[0] === b[0] && a[1] === b[1];
 
 /** One braille cell of six dots. `name` is what a screen reader says. */
 const brailleCell = (cell, name = dotsKo(cell)) => el('span', { className: 'pk-dp-cell', role: 'img', 'aria-label': name }, [1, 4, 2, 5, 3, 6].map((n) => el('i', { className: cell.includes(n) ? 'is-on' : '' })));
-const brailleSign = (text, { small = false } = {}) => el('div', { className: `pk-dp-sign ${small ? 'is-small' : ''}`, role: 'group', 'aria-label': '벽에 새겨진 점자' }, brailleOf(text)
+export const brailleSign = (text, { small = false } = {}) => el('div', { className: `pk-dp-sign ${small ? 'is-small' : ''}`, role: 'group', 'aria-label': '벽에 새겨진 점자' }, brailleOf(text)
   .map((cell) => (cell.length ? brailleCell(cell) : el('span', { className: 'pk-dp-gap' }))));
 
-const PART_OF = { 초성: 'first', 모음: 'vowel', 받침: 'last' };
+const PART_OF = { 초성: 'first', 첫소리: 'first', 모음: 'vowel', 홀소리: 'vowel', 받침: 'last' };
+/** The letters with their cells, part by part: `[[title, letters], …]`. */
+export const brailleLetters = (table) => table.map(([title, letters]) => el('section', {}, [
+  el('h4', { text: title }),
+  el('ul', { className: 'pk-dp-letters' }, letters.map((ko) => {
+    const cells = brailleLetter(PART_OF[title], ko);
+    return el('li', {}, [el('b', { 'aria-hidden': 'true', text: ko }), ...cells.map((cell, i) => brailleCell(cell, i ? dotsKo(cell) : `점자 ${ko}, ${dotsKo(cell)}`))]);
+  })),
+]));
 /** The table to read the signs with. It can be folded away. */
 const brailleTable = (cfg, open, onToggle) => el('details', { className: 'pk-dp-table', open, onToggle: (ev) => onToggle(ev.currentTarget.open) }, [
   el('summary', { text: '점자표' }),
-  ...cfg.table.map(([title, letters]) => el('section', {}, [
-    el('h4', { text: title }),
-    el('ul', { className: 'pk-dp-letters' }, letters.map((ko) => {
-      const cells = brailleLetter(PART_OF[title], ko);
-      return el('li', {}, [el('b', { 'aria-hidden': 'true', text: ko }), ...cells.map((cell, i) => brailleCell(cell, i ? dotsKo(cell) : `점자 ${ko}, ${dotsKo(cell)}`))]);
-    })),
-  ])),
+  ...brailleLetters(cfg.table),
 ]);
 
 /** The arrow floor as a picture: walls, arrows, stops, the stairs and the walker. */
@@ -317,10 +362,6 @@ export function createDungeonPuzzleFeature(ctx) {
     game.go = (dir) => WALK[id]?.(game, dir);
 
     const footer = () => {
-      const cost = costNow();
-      const poor = !canPay(ctx.api, cost);
-      const have = ctx.api?.points?.balance?.();
-      const poorKo = Number.isFinite(have) ? `건너뛰기 · ${cost - Math.max(0, Math.floor(have))} P가 모자라요` : `건너뛰기 ${cost} P · 포인트가 모자라요`;
       return [
         game.done ? ptButton('다시 풀어 보기', { dataset: { pkPuzzle: 'again', pkDp: 'again' }, onClick: () => openPuzzle(id, { practice: true }) })
           : ptButton('처음부터', { dataset: { pkPuzzle: 'reset', pkDp: 'reset' }, onClick: async () => {
@@ -330,7 +371,7 @@ export function createDungeonPuzzleFeature(ctx) {
             tell(cfg.lines.start);
             game.paint();
           } }),
-        free || game.done ? null : ptButton(poor ? poorKo : `건너뛰기${costTag(cost).replace(' ·', '')}`, { disabled: poor, dataset: { pkPuzzle: 'skip', pkDp: 'skip' }, onClick: () => askSkip(id, cost) }),
+        free || game.done ? null : skipButton((cost) => askSkip(id, cost)),
         ptButton('나가기', { dataset: { pkPuzzle: 'leave', pkDp: 'leave' }, onClick: leaveWindow }),
       ];
     };
@@ -352,47 +393,224 @@ export function createDungeonPuzzleFeature(ctx) {
     panel.focus({ preventScroll: true });
   }
 
-  /** The way around costs points, so it is asked once. */
-  function askSkip(id, cost) {
-    const cfg = cfgOf(id);
+  /** The way around costs points, so it is asked once. `back(line)` = the puzzle again, `run(rs)` = what the points buy, `done(res)` after it is saved. */
+  function askWayAround({ titleKo, cost, back, run, done }) {
     let gone = false;
     const { backdrop } = facAsk({
-      name: 'dungeon-puzzle-skip', title: '건너뛰기', say: `${cfg.titleKo} 퍼즐을 건너뛸까요?${cost ? ` ${cost} P가 들어요.` : ''}`, onClose: () => openPuzzle(id),
+      name: 'dungeon-puzzle-skip', title: '건너뛰기', say: `${titleKo} 퍼즐을 건너뛸까요?${cost ? ` ${cost} P가 들어요.` : ''}`, onClose: () => back(),
       rows: [
         ['건너뛴다', { dataset: { pkPuzzleSkip: 'yes' }, onClick: async () => {
           if (gone) return;
           gone = true;
-          const res = await ctx.payFor({ cost, reasonKo: '포켓몬 퍼즐 건너뛰기', whatKo: '퍼즐을 건너뛰려면', run: (r) => skipPuzzle(r, id) });
+          const res = await ctx.payFor({ cost, reasonKo: '포켓몬 퍼즐 건너뛰기', whatKo: '퍼즐을 건너뛰려면', run });
           gone = false;
           if (!res) return;
           if (!res.ok) {
-            openPuzzle(id, { line: res.reason });
+            back(res.reason);
             return;
           }
           await saved();
-          leaveWindow();
-          ctx.toast(`${cfg.placeKo}의 퍼즐을 건너뛰었어요.`);
+          done(res);
         } }],
-        ['직접 풀어 본다', { dataset: { pkPuzzleSkip: 'no' }, onClick: () => openPuzzle(id) }],
+        ['직접 풀어 본다', { dataset: { pkPuzzleSkip: 'no' }, onClick: () => back() }],
       ],
     });
     ctx.openModal(backdrop);
   }
+  const askSkip = (id, cost) => askWayAround({
+    titleKo: cfgOf(id).titleKo, cost, back: (line) => openPuzzle(id, { line }), run: (r) => skipPuzzle(r, id),
+    done: () => {
+      leaveWindow();
+      ctx.toast(`${cfgOf(id).placeKo}의 퍼즐을 건너뛰었어요.`);
+    },
+  });
+  /** What stands on the button to the way around: the price, or how much is missing. */
+  function skipButton(ask) {
+    const cost = costNow();
+    const poor = !canPay(ctx.api, cost);
+    const have = ctx.api?.points?.balance?.();
+    const poorKo = Number.isFinite(have) ? `건너뛰기 · ${cost - Math.max(0, Math.floor(have))} P가 모자라요` : `건너뛰기 ${cost} P · 포인트가 모자라요`;
+    return ptButton(poor ? poorKo : `건너뛰기${costTag(cost).replace(' ·', '')}`, { disabled: poor, dataset: { pkPuzzle: 'skip', pkDp: 'skip' }, onClick: () => ask(cost) });
+  }
 
-  const buttonOf = () => ctx.stageUI.stageEl?.querySelector(':scope > .pk-puzzle-open');
+  /* ---------------- the house of trick rooms ---------------- */
+
+  /** Boards left half-way: they wait as long as the page is open. */
+  const boards = new Map();
+  const house = () => (facilityData(ctx) ? trickHouse(db) : null);
+  const inHouse = (rs) => Boolean(house()) && !rs.currentFlyId && rs.stageId === house().stage;
+
+  function openHouse(line = '') {
+    const cfg = house();
+    if (!cfg || ctx.isBusy()) return;
+    ensureStyle();
+    const rs = ctx.rs();
+    const all = cfg.rooms.every((room) => isRoomSolved(db, rs, room.id));
+    const counter = facCounter({ sprite: cfg.sprite, name: cfg.hostKo, line: line || (all ? cfg.allKo : cfg.helloKo).join(' ') });
+    const { backdrop } = facModal({
+      cls: 'pk-dp', name: 'dungeon-puzzle-house', title: cfg.titleKo, subtitle: `푼 방 ${cfg.rooms.filter((room) => isRoomSolved(db, rs, room.id)).length}/${cfg.rooms.length}`, size: 'pk-modal-md', onClose: leaveWindow,
+      bodyChildren: [el('div', { className: 'pk-dp-stack' }, [counter.node, el('div', { className: 'pk-dp-ways', role: 'group', 'aria-label': '방 고르기' }, cfg.rooms.map((room) => {
+        const done = isRoomSolved(db, rs, room.id);
+        const lock = roomLock(db, rs, room.id, ctx.devOn());
+        return el('button', {
+          type: 'button', className: 'pk-dp-way', disabled: Boolean(lock), dataset: { pkRoomOpen: room.id }, onClick: () => openRoom(room.id),
+        }, [el('strong', { text: `${room.nameKo} · ${room.titleKo}` }), el('small', { text: lock || (done ? '풀었어요 · 다시 풀어 보기' : boards.has(room.id) ? '풀던 방이에요' : '들어갈 수 있어요') })]);
+      }))])],
+    });
+    ctx.openModal(backdrop);
+  }
+
+  /** The prize is handed over: what it is, what the host says to it, and where to go on. */
+  function showPrize(room, res, skipped) {
+    const cfg = house();
+    const next = nextRoom(db, ctx.rs(), ctx.devOn());
+    const names = res.prizes.map(([slug, n]) => `${itemNameKo(db, slug)}${n > 1 ? ` ${n}개` : ''}`);
+    const { backdrop } = facModal({
+      cls: 'pk-dp', name: 'dungeon-puzzle-prize', title: `${room.nameKo} · ${room.titleKo}`, size: 'pk-modal-sm', onClose: () => openHouse(),
+      bodyChildren: [el('div', { className: 'pk-dp-stack' }, [
+        facCounter({ sprite: cfg.sprite, name: cfg.hostKo, line: skipped ? cfg.giftKo : [...room.hostKo, cfg.giftKo].join(' ') }).node,
+        facGot(res.prizes.map(([slug]) => (getItem(db, slug) ? itemImg(getItem(db, slug), 32) : null)), `${withJosa(names.join(', '), '을', '를')} 받았다!`, { dataset: { pkRoomPrize: room.id } }),
+        el('div', { className: 'pk-dp-acts' }, [
+          next ? ptButton('다음 방으로 간다', { tone: 'main', dataset: { pkRoomNext: next.id }, onClick: tapOnce(() => openRoom(next.id)) }) : null,
+          ptButton('방 고르기', { dataset: { pkRoomList: '1' }, onClick: tapOnce(() => openHouse()) }),
+        ]),
+      ])],
+    });
+    ctx.openModal(backdrop);
+  }
+
+  /** The board as tiles. A press on one walks there; the arrow keys and the pad go one step. */
+  function drawRoom(game) {
+    const { room, board } = game;
+    const rows = rowsNow(room, board);
+    const doors = numbersFound(room, board);
+    const tiles = rows.flatMap((row, y) => [...row].map((_, x) => {
+      const at = [x, y];
+      const lit = isLit(room, board, at);
+      const tile = tileNow(room, board, at);
+      const me = sameAt(board.at, at);
+      const [cls, nameKo] = TILE[tile] || ['', '바닥'];
+      const burns = tile === 'L' && board.lit.includes(String(at));
+      return el('span', { className: `pk-dp-tile ${lit ? cls : 'is-dark'} ${burns ? 'is-lit' : ''} ${me ? 'is-me' : ''}`, title: lit && cls ? nameKo : null, dataset: { pkSpot: `${x},${y}` } },
+        lit && !me && TILE_ICON[tile] ? [el('b', { text: TILE_ICON[tile] })] : []);
+    }));
+    const around = Object.entries(DIR_KO).map(([dir, ko]) => {
+      const at = [board.at[0] + DIRS[dir][0], board.at[1] + DIRS[dir][1]];
+      return `${ko} ${isLit(room, board, at) ? (TILE[tileNow(room, board, at)] || ['', '바닥'])[1] : '어둠'}`;
+    });
+    const question = questionOf(room, board);
+    return [
+      info([board.scroll ? `암호 “${room.password}”` : '두루마리를 찾자',
+        room.kind === 'numbers' ? `찾은 숫자 ${doors.map((n) => n ?? '?').join(' ')}` : '',
+        room.kind === 'dark' ? `켠 등불 ${board.lit.length}/${room.rows.join('').split('L').length - 1}` : '',
+        room.kind === 'rocks' ? `메운 구멍 ${board.filled.length}/${room.rows.join('').split('O').length - 1}` : '',
+        room.kind === 'quiz' ? `맞힌 문제 ${board.met}/${room.quiz.length}` : ''].filter(Boolean).join(' · ')),
+      el('div', { className: 'pk-dp-rocks pk-dp-room-board', role: 'img', style: `--cols:${rows[0].length}`, 'aria-label': `${room.titleKo}. 지금 ${placeKo(board.at)}. ${around.join(', ')}`,
+        onClick: (ev) => {
+          const spot = ev.target.closest('[data-pk-spot]')?.dataset.pkSpot.split(',').map(Number);
+          if (spot && !game.done && !question && !board.coding) game.act({ to: spot });
+        } }, tiles),
+      question ? el('div', { className: 'pk-dp-ways pk-dp-asked', role: 'group', 'aria-label': question.askKo }, question.options.map((text, i) => el('button', {
+        type: 'button', className: 'pk-dp-way', dataset: { pkAnswer: i, pkDp: `answer-${i}`, pkPick: '1' }, onClick: tapOnce(() => game.act({ answer: i })),
+      }, [el('strong', { text })]))) : null,
+      board.coding && !game.done ? el('p', { className: 'pk-dp-code', role: 'status', text: game.typed.padEnd(codeOf(room).length, '_') }) : null,
+      board.coding && !game.done ? el('div', { className: 'pk-dp-keys', role: 'group', 'aria-label': '숫자' }, [...'1234567890'].map((n) => ptButton(n, {
+        dataset: { pkNumber: n, pkDp: `number-${n}`, pkPick: '1' }, onClick: () => game.type(n),
+      }))) : null,
+      game.done || question || board.coding ? null : pads(game, '걷기'),
+      room.kind === 'rocks' && !game.done ? ptButton(`되돌리기 ${board.past.length}`, { disabled: !board.past.length, dataset: { pkUndo: '1', pkDp: 'undo' }, onClick: () => game.act({ undo: true }) }) : null,
+    ];
+  }
+
+  function openRoom(id, line = '') {
+    const cfg = house();
+    const room = roomDef(db, id);
+    if (!room || ctx.isBusy()) return;
+    ensureStyle();
+    const rs = ctx.rs();
+    const free = isRoomSolved(db, rs, id);
+    if (free || !boards.has(id)) boards.set(id, newRoom(room));
+    const game = { room, board: boards.get(id), done: false, typed: '' };
+    const say = ptSay(line || roomNeedKo(db, rs, room) || room.hintKo, { dataset: { pkPuzzleSay: '1' }, 'aria-live': 'polite' });
+    const stage = el('div', { className: 'pk-dp-stage has-board' });
+    const acts = el('div', { className: 'pk-dp-acts' });
+    const { backdrop, panel } = facModal({
+      cls: 'pk-dp', name: 'dungeon-puzzle', title: `${room.nameKo} · ${room.titleKo}`, subtitle: `${cfg.titleKo}${free ? ' · 연습' : ''}`, size: 'pk-modal-md', onClose: () => openHouse(),
+      bodyChildren: [el('div', { className: 'pk-dp-stack' }, [say, stage, acts])],
+    });
+    panel.dataset.pkPuzzle = id;
+    const again = () => { boards.set(id, newRoom(room)); openRoom(id); };
+    const paint = () => {
+      const key = panel.contains(document.activeElement) ? document.activeElement.dataset.pkDp : null;
+      stage.replaceChildren(...drawRoom(game).filter(Boolean));
+      acts.replaceChildren(...[
+        ptButton('처음부터', { dataset: { pkPuzzle: 'reset', pkDp: 'reset' }, onClick: again }),
+        free || game.done ? null : skipButton((cost) => askWayAround({
+          titleKo: `${cfg.titleKo} ${room.nameKo}`, cost, back: (text) => openRoom(id, text), run: (r) => skipRoom(db, r, id, ctx.devOn()),
+          done: (res) => { boards.delete(id); showPrize(room, res, true); },
+        })),
+        ptButton('나가기', { dataset: { pkPuzzle: 'leave', pkDp: 'leave' }, onClick: () => openHouse() }),
+      ].filter(Boolean));
+      if (key) (panel.querySelector(`[data-pk-dp="${key}"]:not(:disabled)`) || panel).focus({ preventScroll: true });
+    };
+    game.act = async (move) => {
+      if (game.done) return;
+      const res = actRoom(db, rs, room, game.board, move);
+      game.done = res.done;
+      if (!game.board.coding || move.code !== undefined) game.typed = '';
+      const question = questionOf(room, game.board);
+      const text = question ? question.askKo : res.textKo;
+      if (text) say.firstChild.textContent = text;
+      if (!res.done || free) {
+        if (isOpen(panel)) paint();
+        return;
+      }
+      const prize = solveRoom(db, rs, id, game.board);
+      boards.delete(id);
+      await saved(); // kept before it is told
+      if (isOpen(panel) && prize.ok) showPrize(room, prize, false);
+    };
+    game.type = (n) => {
+      game.typed += n;
+      if (game.typed.length >= codeOf(room).length) game.act({ code: game.typed });
+      else paint();
+    };
+    game.go = (dir) => game.act({ dir });
+    panel.addEventListener('keydown', (ev) => {
+      if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      const dir = KEYS[ev.key];
+      const nth = /^[0-9]$/.test(ev.key) ? [...stage.querySelectorAll('[data-pk-pick]:not(:disabled)')].at(Number(ev.key) - 1) : null;
+      if (!dir && !nth) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (nth) nth.click();
+      else if (!questionOf(room, game.board) && !game.board.coding) game.go(dir);
+    });
+    ctx.openModal(backdrop);
+    paint();
+    panel.tabIndex = -1;
+    panel.focus({ preventScroll: true });
+  }
+
+  const buttonOf = () => ctx.stageUI.stageEl?.querySelector(`:scope > .pk-puzzle-open[data-pk-facility="${ID}"]`);
 
   return {
     kind: 'dungeonPuzzle',
     facilities: [ID],
-    opens: (id) => PUZZLES.includes(id) && Boolean(cfgOf(id)?.stages.length),
+    opens: (id) => (id === HOUSE ? Boolean(house()) : PUZZLES.includes(id) && Boolean(cfgOf(id)?.stages.length)),
     open(id) {
+      if (id === HOUSE || (id === ID && inHouse(ctx.rs()))) {
+        openHouse();
+        return;
+      }
       const todo = id === ID ? here(ctx.rs()).find((p) => !isPuzzleSolved(ctx.rs(), p)) : id;
       if (todo) openPuzzle(todo);
     },
     /** A puzzle without a stage of its own is played on the floor of its Gym (ui/gym_puzzle.mjs), not in a window. */
     quick(rs) {
       const town = ctx.townHere(rs)?.id;
-      return PUZZLES.filter((id) => cfgOf(id).stages.length && reachable(rs, id) && ((town && cfgOf(id).town === town) || here(rs).includes(id)))
+      if (inHouse(rs)) return [{ id: HOUSE, label: house().titleKo, sub: nextRoom(db, rs, ctx.devOn()) ? '숨겨진 장치 풀기' : '방 다시 보기' }];
+      return PUZZLES.filter((id) => cfgOf(id)?.stages.length && reachable(rs, id) && ((town && cfgOf(id).town === town) || here(rs).includes(id)))
         .map((id) => ({ id, label: cfgOf(id).titleKo, sub: isPuzzleSolved(rs, id) ? '다시 풀어 보기' : '퍼즐' }));
     },
     leave() {
@@ -401,7 +619,7 @@ export function createDungeonPuzzleFeature(ctx) {
     /** A story scene has no room for facilities in its panel, so the way to an unsolved puzzle stands on the picture. */
     onView(rs) {
       const old = buttonOf();
-      if (rs.activeBattle || !here(rs).some((id) => !isPuzzleSolved(rs, id))) {
+      if (rs.activeBattle || !(inHouse(rs) ? nextRoom(db, rs, ctx.devOn()) : here(rs).some((id) => !isPuzzleSolved(rs, id)))) {
         old?.remove();
         return;
       }

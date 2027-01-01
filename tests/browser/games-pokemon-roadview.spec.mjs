@@ -5,7 +5,7 @@ import { expectNoOverflow, gameData, mapOnStage, openGame, patchState } from './
 
 const WORDS = { ground: new Set(ROAD_WORDS.grounds), more: new Set([...ROAD_WORDS.flat, ...ROAD_WORDS.things, ...ROAD_WORDS.air]), far: new Set(ROAD_WORDS.far) };
 
-for (const { id, nameKo } of gameData('regions').filter((r) => r.playable)) {
+for (const { id, nameKo } of gameData('regions').filter((r) => r.startStageId)) {
   test(`${nameKo}: 도로와 마을마다 제 그림이 있고, 아는 낱말로만 적혀 있고, 빈 곳 없이 칠해진다`, () => {
     const { stages } = gameData(`${id}_story`);
     const { pictures, towns } = gameData(`${id}_world`);
@@ -15,10 +15,12 @@ for (const { id, nameKo } of gameData('regions').filter((r) => r.playable)) {
     expect(roads.filter((s) => !s.scenery?.picture && !s.scenery?.bridge).map((s) => s.id)).toEqual([]);
     // Every other name a place can have on the stage: of a stage, a town, a place one can fly to.
     const drawn = new Set(roads.map((s) => s.locationKo));
-    const names = new Set([...stages.map((s) => s.locationKo), ...towns.map((x) => x.nameKo), ...(info.pages || [info]).flatMap((p) => p.places).filter((p) => p.flyable).map((p) => p.nameKo)]);
+    const names = new Set([...stages.flatMap((s) => [s, ...Object.values(s.variants?.map || {})]).map((s) => s.locationKo).filter(Boolean), ...towns.map((x) => x.nameKo), ...(info.pages || [info]).flatMap((p) => p.places).filter((p) => p.flyable).map((p) => p.nameKo)]);
     expect(Object.keys(pictures).sort()).toEqual([...names].filter((x) => !drawn.has(x)).sort());
     const seen = new Map();
-    const all = [...roads.filter((s) => s.scenery.picture).map((s) => [s.id, s.locationKo, s.scenery.picture]), ...Object.entries(pictures).map(([name, picture]) => [name, name, picture])];
+    const all = [...roads.filter((s) => s.scenery.picture).map((s) => [s.id, s.locationKo, s.scenery.picture]),
+      // What a dive shows below the same water: painted from words of its own.
+      ...stages.filter((s) => s.scenery?.underPicture).map((s) => [`${s.id} 바닷속`, `${s.locationKo} 바닷속`, s.scenery.underPicture]), ...Object.entries(pictures).map(([name, picture]) => [name, name, picture])];
     for (const [at, locationKo, picture] of all) {
       const [ground, ...rest] = picture.split(/\s+/);
       expect(WORDS.ground, at).toContain(ground.split(':')[0]);

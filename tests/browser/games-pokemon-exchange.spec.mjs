@@ -19,8 +19,8 @@ const load = (r) => ({
   ...shared, region: r, rules: { ...shared.rules, ...gameData(`${r.id}_rules`) }, story: gameData(`${r.id}_story`), world: gameData(`${r.id}_world`),
   ...Object.fromEntries((r.files || []).map((kind) => [kind, gameData(`${r.id}_${kind}`)])),
 });
-/** Every region that can be played. */
-const REGIONS = gameData('regions').filter((r) => r.playable).map(load);
+/** Every region with a story, also one that is checked before it opens. */
+const REGIONS = gameData('regions').filter((r) => r.startStageId).map(load);
 const [sinnoh] = REGIONS;
 const species = shared.pokedex.species;
 const EVERYBODY = Object.keys(species);

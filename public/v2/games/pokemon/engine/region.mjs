@@ -11,6 +11,7 @@
  */
 import { withJosa } from './josa.mjs';
 import { FIRST } from './migrate.mjs';
+import hoenn from './region_hoenn.mjs';
 import johto from './region_johto.mjs';
 import kanto from './region_kanto.mjs';
 
@@ -81,8 +82,11 @@ export function textOf(db, key) {
   return TEXTS[key]?.(region) || region.nameKo;
 }
 
-/** What a region brings along beside its data (region_<id>.mjs): `{ choices, onClear, rules, disguise, assets, roam }`, each of them optional. */
-const OWN = Object.freeze({ johto, kanto });
+/** What a region brings along beside its data (region_<id>.mjs): `{ choices, onClear, rules, disguise, assets, roam, leaguePrizes, onLeagueWin,
+ * onBattleEnd }`, each of them optional. `onLeagueWin(rs, { champion, stronger })` may return what it hands over beside the usual prize (`[{ slug, qty }]`,
+ * named in `leaguePrizes`). `onBattleEnd(db, rs, battle, outcome)` runs once per battle, when the party has its own values back; it may return a
+ * line to say. */
+const OWN = Object.freeze({ johto, kanto, hoenn });
 const ownById = (id) => (Object.hasOwn(OWN, id) ? OWN[id] : {});
 export const ownOf = (db) => ownById(regionOf(db).id);
 
@@ -171,7 +175,7 @@ export function dexGoalOf(db) {
   return exempt.length ? order.filter((key) => !exempt.includes(key)) : order;
 }
 
-const VILLAINS = Object.freeze(['galactic', 'rocket']);
+const VILLAINS = Object.freeze(['galactic', 'rocket', 'magma', 'aqua']);
 /** `role` of a trainer of the villains' team. */
 export const isVillainRole = (role) => VILLAINS.includes(role);
 /** A stage held by the villains' team. */

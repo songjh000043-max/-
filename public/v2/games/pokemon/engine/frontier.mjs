@@ -1,11 +1,14 @@
 /**
  * Battle Frontier (Tower, Factory, Arcade, Castle, Hall): runs, opponents, Frontier Brains, BP shop, move tutor.
  * Pure functions, no DOM. Everything lives in `rs.frontier`; battles run on copies (`run.arena`), so the
- * real party, items, HP and PP are never touched. `data` = data/frontier.json (sets, brains, tutor table).
+ * real party, items, HP and PP are never touched. `data` = data/frontier.json (sets, brains, tutor table), laid over by
+ * the file of the region. A region with facilities of its own names them in `data.facilities`; `placeKo`, `classes`, `intros`,
+ * `moreSets` and `recordKo` are then its own words, people and teams.
  */
 import { calcStats, statIvs, statNature, createMon, expForLevel, learnOrReplaceMove } from './pokemon.mjs';
 import { createBattle, isStatusImmune } from './battle.mjs';
 import { withJosa } from './josa.mjs';
+import { megaOn } from './mega.mjs';
 import { buyLimit, fullKo } from './machines.mjs';
 
 export const FRONTIER_KIND = 'frontier';
@@ -47,6 +50,33 @@ export const FACILITIES = Object.freeze({
   },
 });
 export const FACILITY_IDS = Object.freeze(Object.keys(FACILITIES));
+
+const maisonBrain = (intro) => ({ nameKo: '라뉴이', titleKo: '배틀샤틀레느', sprite: 'trainers/hoenn/nita.png', intro });
+/**
+ * Facilities only some regions have. `brainAt` with null = no such Brain there; `noLegends`: Legendary and Mythical Pokémon stay out;
+ * `needs`: the best streak elsewhere that opens it; `megaFrom`: opponents bring a Mega Stone from that win on;
+ * `headStart`: opponents are as strong as after so many wins.
+ */
+const MORE_FACILITIES = Object.freeze({
+  maison: {
+    id: 'maison', nameKo: '배틀하우스 싱글', pick: 3, round: 10, brainAt: [20, null], noLegends: true, megaFrom: 20, ...place('tower'),
+    ruleKo: '포켓몬 3마리로 이어 가는 1대1 승부',
+    brain: maisonBrain('에헤헷! 라뉴이야! 배틀하우스에 온 것을 환영해! 각오하라고! 이얍!!'),
+  },
+  maison_super: {
+    id: 'maison_super', nameKo: '배틀하우스 슈퍼싱글', pick: 3, round: 10, brainAt: [null, 50], noLegends: true, megaFrom: 20, headStart: 14, ...place('tower'),
+    needs: { of: 'maison', best: 20 },
+    ruleKo: '처음부터 강한 상대가 나오는 승부',
+    brain: maisonBrain('에헤헷! 난 라뉴이야! 나는 챔피언님을 아~주 보고 싶었어! 어서 시작하자고! 각오해~! 이얍!!'),
+  },
+});
+/** One facility, of whichever region. Undefined = there is no such place. */
+export const facilityOf = (id) => FACILITIES[id] || MORE_FACILITIES[id];
+/** The facilities a region has, in order: those its file names, or the five of the Frontier. */
+export const frontierPlaces = (data) => (data?.facilities || FACILITY_IDS).map(facilityOf).filter(Boolean);
+export const placeKo = (data) => data?.placeKo || '배틀프런티어';
+/** What the strongest of a facility are called. */
+export const brainKo = (data) => data?.brainKo || '프런티어 브레인';
 
 /** Partner Tower: who comes along (two Pokémon each, `data.partners[id]` = two sets and one spare). */
 export const PARTNERS = Object.freeze({
@@ -135,7 +165,7 @@ function shuffled(list, rng) {
 const freshCastle = () => ({ cp: 10, ranks: { heal: 1, item: 1, info: 1 } });
 
 function cleanRun(raw) {
-  if (!isObj(raw) || !FACILITIES[raw.facility] || !PHASES.includes(raw.phase)) return null;
+  if (!isObj(raw) || !facilityOf(raw.facility) || !PHASES.includes(raw.phase)) return null;
   const run = clone(raw);
   if (!Array.isArray(run.team) || run.team.some((m) => !isObj(m) || !m.uid || !m.key || !Array.isArray(m.moves))) return null;
   if (run.phase !== 'rent' && !run.team.length) return null;
@@ -151,7 +181,7 @@ function cleanRun(raw) {
   // Partners of any region: their two Pokémon in the team carry the name.
   else if (typeof run.partner !== 'string' || !(PARTNERS[run.partner] || run.team.some((m) => m.partner === run.partner))) return null;
   run.streak = int(run.streak);
-  run.wins = int(run.wins, FACILITIES[run.facility].round);
+  run.wins = int(run.wins, facilityOf(run.facility).round);
   run.level = run.facility === 'factory' && run.level === 100 ? 100 : LEVEL_CAP;
   run.key = streakKey(run.facility, run.level, run.partner);
   if (run.arena) delete run.arena.activeBattle;
@@ -184,6 +214,12 @@ export function normalizeFrontier(raw) {
   }
   const streaks = {};
   for (const key of STREAK_KEYS) streaks[key] = int(src.streaks?.[key]);
+  // The facilities of other regions leave a trace only where they were played.
+  for (const id of Object.keys(MORE_FACILITIES)) {
+    if (['silver', 'gold'].includes(src.prints?.[id])) prints[id] = src.prints[id];
+    if (int(src.best?.[id])) best[id] = int(src.best[id]);
+    if (int(src.streaks?.[id])) streaks[id] = int(src.streaks[id]);
+  }
   const castle = freshCastle();
   if (isObj(src.castle)) {
     castle.cp = int(src.castle.cp ?? castle.cp, 9999);
@@ -214,6 +250,17 @@ export function streakKey(facility, level = LEVEL_CAP, partner = null) {
 
 export function lockReason(rs, devMode = false) {
   return devMode || rs?.championCleared ? '' : '챔피언을 이기면 열려요';
+}
+
+/** Best streak and print of a facility, also one never played. */
+export const bestOf = (f, id) => f.best[id] || 0;
+export const printOf = (f, id) => f.prints[id] || 'none';
+
+/** Why a facility is still closed although the place itself is open ('' = it is open). */
+export function facilityLock(rs, id, devMode = false) {
+  const needs = facilityOf(id)?.needs;
+  if (!needs || devMode || bestOf(box(rs), needs.of) >= needs.best) return '';
+  return `${facilityOf(needs.of).nameKo}에서 ${needs.best}연승을 하면 열려요`;
 }
 
 /** Rank 1–10 with what is still missing for the next one (`next` = null at the top). */
@@ -298,13 +345,21 @@ export function duplicateReason(db, mons) {
   return '';
 }
 
+/** Legendary and Mythical Pokémon. */
+export const isLegend = (db, mon) => {
+  const sp = speciesOf(db, mon?.key);
+  return Boolean(sp?.isLegendary || sp?.isMythical);
+};
+
 /** `picks` = party indexes in battle order. Developer mode may enter with fewer Pokémon. */
 export function checkEntry(db, rs, facility, picks, devMode = false, partner = null) {
-  const need = partner ? PARTNER_PICK : FACILITIES[facility]?.pick;
+  const need = partner ? PARTNER_PICK : facilityOf(facility)?.pick;
   if (!need) return fail('없는 시설이에요.');
   const mons = picks.map((i) => rs.party?.[i]);
   if (mons.some((m) => !m || m.isEgg)) return fail('알은 참가할 수 없어요.');
   if (new Set(picks).size !== picks.length || picks.length > need) return fail(`${need}마리만 고를 수 있어요.`);
+  const barred = facilityOf(facility).noLegends && mons.find((m) => isLegend(db, m));
+  if (barred) return fail(`${withJosa(barred.nickname || speciesOf(db, barred.key)?.nameKo || '이 포켓몬', '은', '는')} 여기에 참가할 수 없어요. 전설의 포켓몬은 나갈 수 없어요.`);
   const dup = duplicateReason(db, mons);
   if (dup) return fail(dup);
   if (picks.length < need && !(devMode && picks.length)) return fail(`포켓몬 ${need}마리를 골라 주세요. (${picks.length}/${need})`);
@@ -331,8 +386,9 @@ export function startRun(db, data, rs, { facility, picks = [], level = LEVEL_CAP
   if (lock) return fail(lock);
   const f = box(rs);
   if (f.run && f.run.phase !== 'over') return fail('이미 진행 중인 도전이 있어요.');
-  const def = FACILITIES[facility];
-  if (!def) return fail('없는 시설이에요.');
+  if (!frontierPlaces(data).some((d) => d.id === facility)) return fail('없는 시설이에요.');
+  const shut = facilityLock(rs, facility, devMode);
+  if (shut) return fail(`${shut}.`);
   if (partner && (facility !== 'tower' || !partnersOf(data)[partner])) return fail('함께할 파트너를 골라 주세요.');
   const lv = facility === 'factory' && level === 100 ? 100 : LEVEL_CAP;
   let team = [];
@@ -344,7 +400,7 @@ export function startRun(db, data, rs, { facility, picks = [], level = LEVEL_CAP
   }
   const key = streakKey(facility, lv, partner);
   f.run = {
-    facility, key, level: lv, streak: f.streaks[key], wins: 0, team, next: null, met: [],
+    facility, key, level: lv, streak: f.streaks[key] || 0, wins: 0, team, next: null, met: [],
     phase: facility === 'factory' ? 'rent' : 'ready', startedAt: now, ...(partner ? { partner } : {}),
   };
   prepareNext(db, data, rs, rng);
@@ -361,16 +417,18 @@ const EV_SPREADS = {
 };
 
 /** `effort` scales the set's EVs (1 = the full 252 / 252 / 4). */
-export function buildSetMon(db, set, level, iv, rng = Math.random, effort = 1) {
+export function buildSetMon(db, set, level, iv, rng = Math.random, effort = 1, metLocation = '배틀프런티어') {
   const sp = speciesOf(db, set.key);
   const rate = sp.genderRate;
   const ivs = Object.fromEntries(['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map((s) => [s, iv]));
-  return createMon(db, set.key, level, {
+  const mon = createMon(db, set.key, level, {
     ivs, evs: Object.fromEntries(Object.entries(EV_SPREADS[set.ev]).map(([k, v]) => [k, Math.floor(v * effort)])), nature: set.nature, heldItem: set.item, moves: set.moves, shiny: false,
     ability: set.ability || (sp.abilities?.length ? pickOne(sp.abilities, rng) : null),
     gender: rate == null || rate < 0 ? 'genderless' : rate === 0 ? 'm' : rate >= 8 ? 'f' : rng() * 8 < rate ? 'f' : 'm',
-    metLocation: '배틀프런티어',
+    metLocation,
   });
+  if (set.mega && megaOn(db)) mon.megaPlan = true;
+  return mon;
 }
 
 /** 1 (first round) … 4 (fourth round and later). */
@@ -404,7 +462,7 @@ function pickSets(db, pool, tier, count, avoid, rng) {
   return out;
 }
 
-export const brainNumber = (facility, n) => FACILITIES[facility].brainAt.indexOf(n) + 1; // 0 = no Brain
+export const brainNumber = (facility, n) => facilityOf(facility).brainAt.indexOf(n) + 1; // 0 = no Brain
 export const hallLevel = (level, rank) => Math.max(1, Math.min(100, Math.round(level * (0.7 + 0.033 * rank))));
 
 const SETUP = new Set(['swords-dance', 'nasty-plot', 'calm-mind', 'dragon-dance', 'bulk-up', 'quiver-dance', 'curse', 'agility', 'growth', 'cotton-guard', 'acid-armor', 'cosmic-power', 'defend-order']);
@@ -431,15 +489,23 @@ export function teamHint(db, team) {
   return `${typeText}. ${styleText}.`;
 }
 
+/** The teams of a region: those everybody shares and its own. The ones with a Mega Stone come one at a time (`megaStar`). */
+const poolOf = (data) => (data.moreSets ? [...data.sets, ...data.moreSets.filter((s) => !s.mega)] : data.sets);
+function megaStar(db, data, def, n, rng) {
+  const megas = n > (def.megaFrom ?? Infinity) && megaOn(db) ? (data.moreSets || []).filter((s) => s.mega) : [];
+  return megas.length && rng() < 0.35 ? pickOne(megas, rng) : null;
+}
+
 function rollOpponent(db, data, run, rng, { type = null, rank = 1 } = {}) {
   const n = run.streak + 1;
-  const def = FACILITIES[run.facility];
+  const def = facilityOf(run.facility);
+  const might = n + (def.headStart || 0);
   const brain = brainNumber(run.facility, n);
   const strongest = Math.max(...run.team.map((m) => m.level), 1);
   let level = run.facility === 'factory' ? run.level : LEVEL_CAP;
-  let tier = roundTier(n);
-  let iv = tierIv(n);
-  let effort = brain ? 1 : tierEffort(n);
+  let tier = roundTier(might);
+  let iv = tierIv(might);
+  let effort = brain ? 1 : tierEffort(might);
   let sets;
   if (run.facility === 'hall') {
     level = brain ? strongest : hallLevel(strongest, rank);
@@ -459,9 +525,11 @@ function rollOpponent(db, data, run, rng, { type = null, rank = 1 } = {}) {
     if (brain) iv = 31;
     // Factory opponents never bring what the player has rented (so every trade stays legal).
     const avoid = run.facility === 'factory' ? run.team : [];
-    sets = pickSets(db, data.sets, brain ? 4 : tier, run.partner ? 4 : 3, avoid, rng);
+    const star = megaStar(db, data, def, n, rng);
+    sets = pickSets(db, poolOf(data), brain ? 4 : tier, (run.partner ? 4 : 3) - (star ? 1 : 0), star ? [...avoid, { ...star, heldItem: star.item }] : avoid, rng);
+    if (star) sets.push(star);
   }
-  const team = sets.map((s) => buildSetMon(db, s, level, iv, rng, effort));
+  const team = sets.map((s) => buildSetMon(db, s, level, iv, rng, effort, placeKo(data)));
   let trainer;
   if (brain) {
     trainer = { ...def.brain, id: `frontier_${run.facility}`, role: 'champion', isBoss: true };
@@ -469,12 +537,12 @@ function rollOpponent(db, data, run, rng, { type = null, rank = 1 } = {}) {
     let cls;
     let nameKo;
     for (let i = 0; i < 8; i += 1) {
-      cls = pickOne(CLASSES, rng);
+      cls = pickOne(data.classes || CLASSES, rng);
       nameKo = pickOne(cls[2], rng);
       if (!(run.met || []).includes(cls[0] + nameKo)) break;
     }
     run.met = [...(run.met || []), cls[0] + nameKo].slice(-10);
-    trainer = { id: 'frontier', nameKo, titleKo: cls[0], sprite: `trainers/${cls[1]}.png`, role: n > 14 || rank > 6 ? 'leader' : n > 7 ? 'rival' : '', intro: pickOne(INTROS, rng) };
+    trainer = { id: 'frontier', nameKo, titleKo: cls[0], sprite: cls[1].includes('/') ? cls[1] : `trainers/${cls[1]}.png`, role: n > 14 || rank > 6 ? 'leader' : n > 7 ? 'rival' : '', intro: pickOne(data.intros || INTROS, rng) };
   }
   return { n, brain, trainer: { ...trainer, prizeMult: 0, party: [] }, team, hint: teamHint(db, team), ...(type && !brain ? { type, rank } : {}) };
 }
@@ -778,18 +846,21 @@ export function arenaOf(rs) {
   return arena;
 }
 
+/** Items stay outside, but the bracelet is worn: without it nobody could mega evolve in there. */
+const braceletOf = (db, rs) => (megaOn(db) && rs.bag?.['mega-bracelet'] > 0 ? { 'mega-bracelet': 1 } : {});
+
 /** Starts the prepared battle on fresh copies. The caller puts it into `rs.activeBattle`. */
 export function beginBattle(db, rs, { devMode = false } = {}) {
   const run = box(rs).run;
   if (!run || !['ready', 'battle'].includes(run.phase) || !run.next || !run.team.some(alive)) return null;
-  const def = FACILITIES[run.facility];
+  const def = facilityOf(run.facility);
   const allies = clone(run.team);
   const foes = clone(run.next.team);
   const r = run.facility === 'arcade' ? run.roulette : null;
   if (run.facility === 'arcade' && (!r?.stopped || r.cells[r.hit] === 'pass')) return null;
   const weather = r ? applyRoulette(db, r.cells[r.hit], allies, foes, r.loans) : null;
   run.arena = {
-    party: allies, bag: {}, pokedexSeen: [], pokedexCaught: [], money: 0, battlesWon: 0, playerName: rs.playerName || '트레이너',
+    party: allies, bag: braceletOf(db, rs), pokedexSeen: [], pokedexCaught: [], money: 0, battlesWon: 0, playerName: rs.playerName || '트레이너',
   };
   const battle = createBattle(db, {
     kind: run.next.brain ? 'boss' : 'trainer',
@@ -817,12 +888,12 @@ export function beginBattle(db, rs, { devMode = false } = {}) {
 /** One more battle cleared: streak, best, print, BP and the next phase. */
 function advance(f, run, { won = false } = {}) {
   const { facility } = run;
-  const def = FACILITIES[facility];
+  const def = facilityOf(facility);
   const brain = won ? run.next?.brain || 0 : 0;
   run.streak += 1;
   run.wins += 1;
   f.streaks[run.key] = run.streak;
-  if (!run.partner) f.best[facility] = Math.max(f.best[facility], run.streak);
+  if (!run.partner) f.best[facility] = Math.max(bestOf(f, facility), run.streak);
   const reward = { bp: 0, brainBp: 0, print: '' };
   if (brain) {
     reward.brainBp = BRAIN_BP;
@@ -949,10 +1020,10 @@ export function jumpBeforeBrain(rs) {
   const f = box(rs);
   const run = f.run;
   if (!run || !['rent', 'type', 'roulette', 'ready'].includes(run.phase)) return fail('배틀을 고르는 화면에서 쓸 수 있어요.');
-  const [first, second] = FACILITIES[run.facility].brainAt;
-  const at = run.streak + 1 < first ? first : second;
+  const [first, second] = facilityOf(run.facility).brainAt;
+  const at = first && (run.streak + 1 < first || !second) ? first : second;
   run.streak = at - 1;
-  run.wins = run.streak % FACILITIES[run.facility].round;
+  run.wins = run.streak % facilityOf(run.facility).round;
   f.streaks[run.key] = run.streak;
   run.next = null;
   run.roulette = null;

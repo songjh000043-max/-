@@ -1,7 +1,7 @@
 /** The people of a town or road (`world.people`): choose whom to talk to, one window for each (engine/people.mjs). */
 import {
   checkTrade, drawLottery, giveJuliaRibbon, guessHand, LOTTERY_PRIZES, measure, meetGiver, meetLevelMan, meetPress, peopleAt, peopleStamp,
-  personState, placeNameOf, shardGuards, readFootstep, showDex, sizeRecord, takeCoins, tradeFor, tradeOptions, tradeShards, tradeWantKo, tradeWith, trainerNo,
+  personState, placeNameOf, guardsLeft, priceAt, readFootstep, showDex, sizeRecord, takeCoins, tradeFor, tradeOptions, tradeShards, tradeWantKo, tradeWith, trainerNo,
 } from '../engine/people.mjs';
 import { coinsOf } from '../engine/game_corner.mjs';
 import { meetGift } from '../engine/gifts.mjs';
@@ -92,8 +92,8 @@ export function createPeopleFeature(ctx) {
   const monPlate = (dataset, boxes, text) => gotPlate(dataset, [el('div', { className: 'pk-ppl-row' }, boxes)], text);
   const itemRow = (items) => gotPlate({ pkPeople: 'items' }, items.map(({ slug }) => icon(slug)), `${withJosa(items.map(qtyKo).join(', '), '을', '를')} 받았다!`);
   const monBox = (mon, name, sub) => el('div', {}, [monSprite(db, mon, 'front', 80), el('strong', { text: name }), sub ? el('small', { text: sub }) : null]);
-  /** `받는다 · 1 P`: `run(rs, how)` is the talk again, this time for good. */
-  const takeIt = (w, run, got) => el('div', { className: 'pk-ppl-act' }, [presentButton(ctx, { run, got, notice: w.notice, dataset: { pkPeople: 'take' } })]);
+  /** `받는다 · 1 P`: `run(rs, how)` is the talk again, this time for good. A row with `take: false` hands over what the story gives: no point. */
+  const takeIt = (w, run, got, p = null) => el('div', { className: 'pk-ppl-act' }, [presentButton(ctx, { run, got, take: p?.take, notice: w.notice, dataset: { pkPeople: 'take' } })]);
   /** The same inside a window that keeps the rest of what it shows: the plate comes where the button was. */
   const handOver = (w, run) => {
     const box = takeIt(w, run, ({ items }) => box.replaceWith(itemRow(items)));
@@ -121,10 +121,10 @@ export function createPeopleFeature(ctx) {
 
   const KINDS = {
     gift(rs, p) {
-      const res = meetGiver(rs, p, LOOK);
+      const res = meetGiver(rs, p, { ...LOOK, db });
       const w = window_(rs, p, res.lineKo);
       const app = () => (p.appKo ? ripeBoard(db, rs) : null);
-      if (res.ok) w.show(takeIt(w, (r) => meetGiver(r, p), ({ items }) => w.show(items.length ? itemRow(items) : gotPlate({ pkPeople: 'app' }, [], `${withJosa(p.appKo, '을', '를')} 받았다!`), app())));
+      if (res.ok) w.show(takeIt(w, (r) => meetGiver(r, p, { db }), ({ items }) => w.show(items.length ? itemRow(items) : gotPlate({ pkPeople: 'app' }, [], `${withJosa(p.appKo, '을', '를')} 받았다!`), app()), p));
       else if (personState(rs, p) === 'done') w.show(app());
       return w;
     },
@@ -175,6 +175,7 @@ export function createPeopleFeature(ctx) {
       const w = window_(rs, p, p.lineKo, { money: true });
       w.show(facilityStockList(db, rs, p.stock, {
         notice: w.notice,
+        priceOf: p.prices ? (slug) => priceAt(db, p, slug) : undefined,
         onBought: () => {
           w.syncMoney();
           ctx.persist();
@@ -185,10 +186,10 @@ export function createPeopleFeature(ctx) {
     },
 
     shards(rs, p) {
-      const w = window_(rs, p, meetGiver(rs, p, LOOK).ok ? p.lineKo : shardGuards(db, rs, p) ? p.waitKo : p.askKo);
+      const w = window_(rs, p, meetGiver(rs, p, LOOK).ok ? p.lineKo : guardsLeft(db, rs, p) ? p.waitKo : p.askKo);
       const paint = (got = null) => {
         const have = Number(rs.bag?.['star-piece']) || 0;
-        const left = shardGuards(db, rs, p);
+        const left = guardsLeft(db, rs, p);
         const swap = (n) => tapOnce(() => {
           const out = tradeShards(rs, n, { db, p });
           if (!out.ok) return;
@@ -196,7 +197,7 @@ export function createPeopleFeature(ctx) {
           paint(out.items);
           ctx.persist();
         });
-        w.show(got ? itemRow(got) : null, meetGiver(rs, p, LOOK).ok ? takeIt(w, (r) => meetGiver(r, p), ({ items }) => paint(items)) : null,
+        w.show(got ? itemRow(got) : null, meetGiver(rs, p, LOOK).ok ? takeIt(w, (r) => meetGiver(r, p), ({ items }) => paint(items), p) : null,
           note(`별의조각 1개 ▶ 빨강·파랑·노랑·초록조각 1개씩 (가진 별의조각 ${have}개)`),
           left ? note(`이곳의 트레이너를 모두 이기면 바꿀 수 있어요 · 남은 트레이너 ${left}명`) : null, el('div', { className: 'pk-ppl-act' }, [
           ptButton('1개 바꾼다', { tone: 'main', disabled: !have || left > 0, dataset: { pkPeople: 'shard' }, onClick: swap(1) }),

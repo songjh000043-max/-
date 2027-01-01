@@ -54,7 +54,7 @@ function turn({ me = {}, foe = {}, use = 'splash', reply = 'splash', roll = 0.5,
 /* ---------------------------- data ---------------------------- */
 
 test('도구 자료: 그림·이름·설명이 있고, 지닌 도구와 기술 이름이 모두 실제로 있다', () => {
-  expect(Object.keys(db.items)).toHaveLength(381); // 366 + 관동 Wave 1의 15개(중요한 물건 14, 노랑비드로). 까닭 있는 개수 변경이라 정확한 값으로 고침(L-121)
+  expect(Object.keys(db.items)).toHaveLength(464); // 366 + 관동 Wave 1의 15개(중요한 물건 14, 노랑비드로) + 호연 Wave 1의 83개(메가스톤 47, 핵심·지닌 도구 36). 까닭 있는 개수 변경이라 정확한 값으로 고침(L-121)
   for (const [slug, item] of Object.entries(db.items)) {
     expect(Boolean(item.nameKo && item.effectKo && item.pocket && item.category), slug).toBe(true);
     if (item.icon) expect(existsSync(new URL(`assets/${item.icon}`, GAME)), slug).toBe(true);
@@ -65,7 +65,7 @@ test('도구 자료: 그림·이름·설명이 있고, 지닌 도구와 기술 �
     holders += 1;
     for (const slug of Object.values(sp.heldItems)) expect(Boolean(db.items[slug]), `${sp.nameKo} ${slug}`).toBe(true);
   }
-  expect(holders).toBe(202); // 199(도롱마담은 도롱이마다) + 성도 Wave 1의 뮤·칠색조·톱치
+  expect(holders).toBe(206); // 199(도롱마담은 도롱이마다) + 성도 Wave 1의 뮤·칠색조·톱치 + 호연 Wave 1의 진주몽·헌테일·분홍장이·지라치
   for (const slug of [...db.rules.pickup.common, ...db.rules.pickup.rare]) {
     expect(Boolean(db.items[slug] || (slug.startsWith('tm-') && machineCatalog(db).has(slug.slice(3)))), slug).toBe(true);
   }

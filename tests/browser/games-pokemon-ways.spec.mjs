@@ -278,7 +278,7 @@ test('이름 자리: 조수와 라이벌 이름이 모든 지방의 이야기·�
   const holes = (holder, at = '') => Object.entries(holder).flatMap(([k, v]) => (typeof v === 'string'
     ? (/\{rival\}/.test(v) || (/\{assistant\}/.test(v) && !('text' in holder)) ? [`${at}.${k}: ${v}`] : [])
     : v && typeof v === 'object' ? holes(v, `${at}.${k}`) : []));
-  for (const id of ['sinnoh', 'johto', 'kanto']) {
+  for (const id of ['sinnoh', 'johto', 'kanto', 'hoenn']) {
     const land = { ...db, region: json('regions').find((r) => r.id === id), story: json(`${id}_story`), world: json(`${id}_world`), mapInfo: json(`${id}_map_info`) };
     const texts = () => JSON.stringify([land.story, land.world, land.mapInfo]);
     story.syncRivalName(land, { playerGender: 'male' });

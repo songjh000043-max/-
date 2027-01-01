@@ -1,6 +1,6 @@
 /** Trainers met by choice, the Vs. Seeker and the League taken on again (facility contract: `features` in main.mjs). Rules live in engine/trainers.mjs. */
 import { withJosa } from '../engine/josa.mjs';
-import { getMetTrainers, getStage, getStageProgressSummary, getTownForStage, whiteoutToCenter } from '../engine/story.mjs';
+import { getMetTrainers, getStage, getStageProgressSummary, getTownForStage, whiteoutToCenter, withNamesSaid } from '../engine/story.mjs';
 import * as T from '../engine/trainers.mjs';
 import { renderArrivalChoices } from './menus.mjs';
 import { openSeekerWindow } from './seeker.mjs';
@@ -151,10 +151,10 @@ export function createTrainersFeature(ctx) {
     open: (id) => (id === SEEKER ? openSeeker() : id === BOSS_BUTTON ? meetBoss() : startLeague()),
     quick(rs) {
       const at = where(rs);
-      const out = !rs.leagueRun && at?.town?.id === 'league' && T.canStartLeague(rs, db)
+      const out = !rs.leagueRun && at?.town?.stageIds?.includes(T.leagueRooms(db)[0]) && T.canStartLeague(rs, db)
         ? [{ id: LEAGUE_BUTTON, label: '포켓몬리그 다시 도전', sub: '사천왕 넷과 챔피언' }] : [];
       const boss = T.dailyBoss(db, rs);
-      if (boss) out.push({ id: BOSS_BUTTON, label: `${withJosa(boss.trainer.nameKo, '과', '와')} 다시 승부${boss.ready ? '' : ' · 내일'}`, sub: '하루에 한 번' });
+      if (boss) out.push({ id: BOSS_BUTTON, label: `${withJosa(boss.trainer.nameKo, '과', '와')} 다시 승부${boss.ready ? '' : ' · 내일'}`, sub: boss.always ? '몇 번이든' : '하루에 한 번' });
       if (!at || !T.hasSeeker(rs) || !(rematches(rs).length || waiting(rs, at).length || ahead(rs, at).length)) return out;
       const n = readyHere(rs).length;
       return [...out, { id: SEEKER, label: n ? `배틀서처 · ${n}명 !!` : '배틀서처', sub: '다시 겨룰 트레이너 찾기' }];
@@ -164,7 +164,8 @@ export function createTrainersFeature(ctx) {
     ownsView: (rs) => Boolean(T.leagueRoom(db, rs)),
     renderView({ instant }) {
       const room = T.leagueRoom(db, ctx.rs());
-      const { stage, trainer, last } = room;
+      const { stage, last } = room;
+      const trainer = withNamesSaid(db, ctx.rs(), room.trainer);
       ctx.stageUI.setRoadTrainers([], { visible: false });
       ctx.stageUI.setBackdrop({ bg: stage.bg, enemyGround: stage.enemyGround, playerGround: stage.playerGround });
       ctx.stageUI.showSpeaker({ sprite: trainer.sprite, nameKo: `${last ? '챔피언' : '사천왕'} ${trainer.nameKo}`, text: trainer.intro, instant });

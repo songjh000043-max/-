@@ -318,7 +318,7 @@ test('마이스터: 선물·교환은 한 번씩이고, 알·엉뚱한 종·마�
   expect(bz.nextDexTargets(db, rs, (key) => habitatLines(db, rs, key))).toEqual([]);
   // The species of other regions are never recommended: with only them left, the list is empty.
   const elsewhere = Object.keys(db.pokedex.otherRegionKo);
-  expect(elsewhere).toHaveLength(35); // 전설 6 + 성도 Wave 1의 29종
+  expect(elsewhere).toHaveLength(54); // 전설 6 + 성도 Wave 1의 29종 + 호연 Wave 1의 새 종 19(L-121)
   Object.assign(rs, { nationalDex: true, pokedexSeen: elsewhere, pokedexCaught: Object.keys(db.pokedex.species).filter((k) => !elsewhere.includes(k)) });
   expect(bz.nextDexTargets(db, rs, (key) => habitatLines(db, rs, key))).toEqual([]);
   rs.pokedexCaught = rs.pokedexCaught.filter((k) => k !== '450');
