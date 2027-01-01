@@ -7,6 +7,7 @@ import { withJosa } from '../engine/josa.mjs';
 import { costTag, itemUseCost } from '../engine/points.mjs';
 import { settleOrbForm } from '../engine/gifts.mjs';
 import { machineFloor } from '../engine/item_sources.mjs';
+import { stoneOwner } from '../engine/mega.mjs';
 import { machineBlock, machineCatalog, machineCount } from '../engine/machines.mjs';
 import { PP_UPS_MAX, trainableStats } from '../engine/pokemon.mjs';
 import { POKE_RADAR } from '../engine/radar.mjs';
@@ -541,7 +542,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
 
   const itemRows = () => Object.keys(regionState?.bag || {})
     .map((slug) => ({ slug, item: getItem(db, slug), count: bagCount(slug) }))
-    .filter(({ item, count }) => item && count > 0 && matchesPocket(item))
+    .filter(({ item, count }) => item && !item.distributionOnly && count > 0 && matchesPocket(item))
     .map(({ slug, item, count }) => drawnLater({
       key: `item:${slug}`,
       slug,
@@ -613,6 +614,8 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
     const { slug } = item;
     const meta = [categoryKo(item)];
     if (!canUse(item) && ['balls', 'battle'].includes(item.pocket)) meta.push('배틀용');
+    const owner = stoneOwner(db, slug);
+    if (owner) meta.push(`${owner.nameKo} 전용`);
     if (Number(item.sellPrice) > 0) meta.push(`팔 때 ${formatMoney(item.sellPrice)}`);
     const acts = [];
     if (typeof onUseItem === 'function' && canUse(item)) {

@@ -18,6 +18,21 @@ const activeOf = (battle, sideName) => {
 /** Whether the rules of this region know Mega Evolution. */
 export const megaOn = (db) => db?.region?.mechanics?.includes('mega') === true;
 
+/** Whether the Mega Bracelet is in the bag. */
+export const hasKeystone = (rs) => rs?.bag?.[BRACELET] > 0;
+
+/** The species a Mega Stone or orb belongs to, or null. Known in every region: a stone keeps its name wherever it is carried. */
+export function stoneOwner(db, slug) {
+  const form = Object.values(formsOf(db)).find((f) => slug && (f.item === slug || f.orb === slug));
+  return (form && db.pokedex.species?.[form.base]) || null;
+}
+
+/** Every form the species of `mon` can take here, `[key, form]`; what it holds does not matter. */
+export const formsFor = (db, mon) => (megaOn(db) && mon ? Object.entries(formsOf(db)).filter(([, form]) => form.base === String(mon.key)) : []);
+
+/** The stats `mon` would have in `form`. */
+export const statsIn = (db, mon, form) => formStats(db, mon, form);
+
 /** The form `mon` is in right now, or null. */
 export const formOf = (db, mon) => (megaOn(db) && mon?.megaKey && formsOf(db)[mon.megaKey]) || null;
 
@@ -48,7 +63,7 @@ export function canMega(db, rs, battle, sideName) {
   const no = (why = '', more = {}) => ({ ok: false, key: null, why, ...more });
   if (!megaOn(db)) return no('', { hidden: true });
   const isPlayer = sideName === 'player';
-  if (isPlayer && !(rs?.bag?.[BRACELET] > 0)) return no('', { hidden: true });
+  if (isPlayer && !hasKeystone(rs)) return no('', { hidden: true });
   if (battle?.megaUsed?.[sideName]) return no('이번 배틀에서는 이미 메가진화했어요', { used: true });
   const mon = activeOf(battle, sideName);
   if (!(mon?.hp > 0) || mon.isEgg || mon.preTransform || mon.megaKey) return no(NOT_NOW_KO);

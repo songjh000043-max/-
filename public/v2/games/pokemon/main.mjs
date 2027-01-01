@@ -144,6 +144,9 @@ import { createSafariFeature } from './ui/safari.mjs';
 import { createGymPuzzleFeature } from './ui/gym_puzzle.mjs';
 import { createDungeonPuzzleFeature } from './ui/dungeon_puzzle.mjs';
 import { createTrainerTowerFeature } from './ui/trainer_tower.mjs';
+import { createSootGlassFeature } from './ui/soot_glass.mjs';
+import { createRegiSealFeature } from './ui/regi_seal.mjs';
+import { createSoaringFeature } from './ui/soaring.mjs';
 import { createHoneyFeature } from './ui/honey.mjs';
 import { createBerriesFeature } from './ui/berries.mjs';
 import { createUndergroundFeature } from './ui/underground.mjs';
@@ -216,6 +219,7 @@ const FEATURES = [
   ['alphRuins', createAlphRuinsFeature], ['apricorn', createApricornFeature], ['fieldTools', createFieldToolsFeature],
   ['pokeathlon', createPokeathlonFeature], ['rematch', createBattlegroundFeature], ['people', createPeopleFeature], ['gameCorner', createGameCornerFeature], ['poffin', createPoffinFeature],
   ['dungeonPuzzle', createDungeonPuzzleFeature], ['trainerTower', createTrainerTowerFeature], ['gymPuzzle', createGymPuzzleFeature],
+  ['sootGlass', createSootGlassFeature], ['regiSeal', createRegiSealFeature], ['soaring', createSoaringFeature],
 ];
 
 /**
@@ -486,6 +490,7 @@ async function startGame(host, api, server) {
 
   const world = () => db.world || null;
   let townMessageOnce = ''; // one-off line for the next town scene (Mom's heal …)
+  let below = ''; // the stage whose water the player dived into last: its picture is the one from below until something is done above again (not persisted)
   // "○○ 클리어!" belongs to the visit that cleared the road; leaving and coming back is a plain revisit.
   let roadVisit = { key: '', clearedOnArrival: false };
 
@@ -1566,6 +1571,7 @@ async function startGame(host, api, server) {
     updateHeader();
     scheduleSpeedRun(SPEED_RETRY_MS); // points kept while a story was read
     askWaiting();
+    if (rs.currentFlyId || rs.stageId !== below) below = '';
 
     if (whiteoutMode) {
       stageUI.showSpeaker({ text: whiteoutLines[0] || '눈앞이 깜깜해졌다!', dark: true, advanceHint: true });
@@ -1915,6 +1921,9 @@ async function startGame(host, api, server) {
   /** Fly ids reached so far, for the map on the stage: the other towns stand grey on it, as on the town map. Null = every place is open. */
   const placesSeen = () => (devOn() ? null : new Set(getRegionState().visitedFlyIds || []));
 
+  /** Dived, and the place has something to show down there (`scenery.underPicture`). */
+  const underWater = (stage) => Boolean(stage?.scenery?.underPicture) && below === stage.id;
+
   /**
    * The recipe of the picture of a place by its name: the stage's own, that of a road of the same name, or the one of the town or place
    * (`world.pictures`). A place looks the same whatever happens there.
@@ -1922,6 +1931,7 @@ async function startGame(host, api, server) {
   function pictureOf(nameKo) {
     const here = getStage(db, getRegionState().stageId);
     const drawn = (stage) => stage?.locationKo === nameKo && stage.scenery?.picture;
+    if (drawn(here) && underWater(here)) return here.scenery.underPicture;
     return drawn(here) || drawn(db.story.stages.find(drawn)) || world()?.pictures?.[nameKo] || '';
   }
   const roadScene = createRoadScene();
@@ -2028,7 +2038,7 @@ async function startGame(host, api, server) {
     }
     if (partner) stageUI.showSpeaker({ ...speakerPropsFromLine(partner, stage, rs), instant });
     else if (stage.scenery?.bridge) showBridge(stage, rs, text);
-    else showPlace(stage.locationKo || stage.nameKo, world().stageToMapId[stage.id], text);
+    else showPlace(stage.locationKo || stage.nameKo, world().stageToMapId[stage.id], underWater(stage) ? '물빛이 어른거리는 바닷속이에요. 모험하기를 누르면 물 위로 올라가요.' : text);
     const gates = getStageGates(db, world(), rs, stage.id, devOn());
     const mode = stage.postgame && !gates.length ? 'postgame' : 'route';
     renderControlsForCurrent(mode, {
@@ -2156,6 +2166,7 @@ async function startGame(host, api, server) {
       toast(res.reason || '지금은 갈 수 없어요.');
       return;
     }
+    below = res.move?.hm === 'dive' ? res.to : ''; // out of a cave below the water: still under it
     if (enterGym && getStageProgressSummary(db, rs).visit?.gym) enterVisit(db, rs);
     stageUI.dropEventsElsewhere(placeKey());
     greetAtHome(rs);
@@ -2294,7 +2305,7 @@ async function startGame(host, api, server) {
         openModal(renderLabEvalModal(db, rs, { onClose: closeModal }));
         return;
       case 'fossil':
-        openModal(renderFossilModal(db, rs, { ...base, cost: priceOf('field'), pay: payFor }));
+        openModal(renderFossilModal(db, rs, { ...base, cost: db.facilities?.fossil?.cost ?? priceOf('field'), pay: payFor }));
         return;
       case 'flower':
         openModal(renderFlowerShopModal(db, rs, { ...base, ctx: featureCtx }));
@@ -2716,6 +2727,7 @@ async function startGame(host, api, server) {
       return;
     }
     if (await nobodyFights(rs, summary)) return;
+    below = '';
 
     const next = nextMeeting({
       phase: search ? 'complete' : phase,
@@ -4024,7 +4036,12 @@ async function startGame(host, api, server) {
     stageUI,
     makeMon,
     /** A field move without its cut-in, before what it leads to (`showFieldMove`). Speed mode goes straight there. */
-    crossWith: async (hm, bg) => { if (save.speedMode !== true) await showFieldMove(hm, { bg, brief: true }); },
+    crossWith: async (hm, bg) => {
+      below = hm === 'dive' ? getRegionState().stageId : '';
+      if (save.speedMode !== true) await showFieldMove(hm, { bg, brief: true });
+    },
+    /** Back over the water without a word (`crossWith('dive')` went below it). */
+    comeUp: () => { below = ''; },
     /** `opts` as createBattle (add `special: { kind }`), or `prebuilt` = a battle already created. */
     /** `{ trainer, place, trainerIdx? }` steps up: a word, then the battle. `again` = a rematch. */
     faceTrainer,

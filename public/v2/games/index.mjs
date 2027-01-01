@@ -7,15 +7,15 @@ export const GAMES=[{id:'pokemon', name:'포켓몬', entry:'./index.mjs'}];
 /** Every module of the game. Asked for at once instead of file by file as each names the next. `games-pokemon-open.spec.mjs` keeps it true. */
 export const POKEMON_MODULES = {
   engine: 'adventure alph_ruins amity apricorn bag_order battle battleground battlezone berries bug_contest charms clock cloud daycare '
-    + 'device_save exchange finds fishing frontier game_corner gifts guide gym_locks gym_machines gym_puzzle gym_route headbutt honey item_sources josa kanto_puzzle looks machines mega '
+    + 'device_save exchange finds fishing frontier game_corner gifts guide gym_floors gym_locks gym_machines gym_puzzle gym_route headbutt honey item_sources josa kanto_puzzle looks machines mega '
     + 'migrate migrate_hoenn migrate_johto migrate_kanto migrate_sinnoh people poffin points pokeathlon pokemon pokerus progress radar region '
-    + 'region_hoenn region_johto region_kanto resort roam rocket_trap safari speed state story town_services trainer_tower trainers underground wild',
+    + 'region_hoenn region_johto region_kanto resort roam rocket_trap safari speed state story town_services trainer_tower trainers trick_rooms underground wild',
   ui: 'alph_ruins alph_ruins_style amity apricorn apricorn_style assets battle_controls battleground battlezone berries bridge_scene '
     + 'bug_contest dungeon_puzzle dungeon_puzzle_style exchange ferry field_tools finds fishing frontier game_corner gifts gym_paint gym_paint_flat gym_paint_more gym_puzzle gym_puzzle_style habitats honey '
     + 'hub menu_kit menus people poffin poffin_kit pokeathlon pokeathlon_style present pt_bag pt_bag_style pt_card pt_card_style pt_detail '
     + 'pt_detail_style pt_dex pt_dex_style pt_fac pt_fac_style pt_fly pt_fly_style pt_hub pt_hub_style pt_intro pt_intro_style pt_item_dex '
     + 'pt_kit pt_kit_style pt_learn pt_move pt_party pt_party_style pt_pc pt_pc_style pt_windows pt_windows_style radar resort road_paint road_scene rocket_trap '
-    + 'safari save_gate seeker shiny_show stage stage_show start_menu town_map town_paint town_services trainer_tower trainers underground wild',
+    + 'regi_seal safari save_gate seeker shiny_show soaring soot_glass stage stage_show start_menu town_map town_paint town_services trainer_tower trainers underground wild',
 };
 
 let opened = false;

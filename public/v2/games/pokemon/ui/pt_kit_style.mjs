@@ -317,6 +317,7 @@ export const PT_KIT_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-pt-ball.is-open { background-position: 0 -32px; }
 .game-host[data-game="pokemon"] .pk-pt-hold { position: relative; display: inline-block; flex: none; width: 16px; height: 16px; }
 .game-host[data-game="pokemon"] .pk-pt-hold > .pk-item-icon { position: absolute; left: 50%; top: 50%; max-width: none; translate: -50% -50%; }
+.game-host[data-game="pokemon"] .pk-pt-megadot { position: absolute; top: -3px; right: -3px; box-sizing: border-box; width: 6px; height: 6px; border: 1px solid #fff; border-radius: 50%; background: #c828a8; }
 
 /* Corner cursor ┌ ┐ └ ┘: add the class to a positioned box. */
 .game-host[data-game="pokemon"] .pk-pt-cursor::after {

@@ -95,6 +95,7 @@ export function createWildFeature(ctx) {
     }
     const rods = rodSpots(db, place, rs);
     if (!rods.length || !canFight()) return;
+    ctx.comeUp();
     fishing.open({
       placeKo: place.locationKo || place.nameKo,
       rods: rods.map((s) => ({ ...s, noteKo: s.todayKo })),

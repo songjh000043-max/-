@@ -296,7 +296,8 @@ test('기술머신은 하나만 사고, 비밀의힘을 가르칠 수 있다', (
 test('도구 도감: 미발견인 도구가 하나도 없고, 표본은 실제 데이터와 같다', () => {
   const all = allDexItems(db);
   expect(new Set(all.map((i) => i.slug)).size).toBe(all.length);
-  for (const slug of Object.keys(db.items)) expect(all.some((i) => i.slug === slug), slug).toBe(true);
+  // An event gift of the original that nobody hands out here (`distributionOnly`) is known to the rules only.
+  for (const [slug, { distributionOnly }] of Object.entries(db.items)) expect(all.some((i) => i.slug === slug), slug).toBe(!distributionOnly);
   for (const slug of machineCatalog(db).keys()) expect(all.some((i) => i.slug === `tm-${slug}`), slug).toBe(true);
   const none = [];
   for (const item of all) {

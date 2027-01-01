@@ -20,7 +20,7 @@
  */
 import { addCoins, canAddCoins, COIN_CASE } from './game_corner.mjs';
 import { withJosa } from './josa.mjs';
-import { hasHM, hmBadgeLockKo } from './region.mjs';
+import { hasHM, hmBadgeLockKo, ownOf } from './region.mjs';
 import { trainersLeft } from './trainers.mjs';
 
 export const DOWSER = 'dowsing-machine';
@@ -52,7 +52,7 @@ const isOver = (rs, stageId) => Boolean(rs?.completedStages?.includes(stageId));
 function findsOf(world, rs, placeId) {
   const read = (id, over) => {
     const entry = world?.routeItems?.[id];
-    const list = (kind) => (entry?.[kind] || []).filter((e) => e?.id && e.item && !e.story && !isReturned(rs, e)).map((e) => (over || e.allTrainers ? { ...e, over, place: id } : e));
+    const list = (kind) => (entry?.[kind] || []).filter((e) => e?.id && e.item && !e.story && !isReturned(rs, e) && !ownOf(null).spotShut?.(rs, id, e.spot)).map((e) => (over || e.allTrainers ? { ...e, over, place: id } : e));
     return { field: list('field'), hidden: list('hidden') };
   };
   const all = [read(placeId, false), ...(world?.routeItems?.[placeId]?.from || []).filter((id) => isOver(rs, id)).map((id) => read(id, true))];

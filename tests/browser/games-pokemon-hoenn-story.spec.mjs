@@ -13,7 +13,7 @@ const world = gameData('hoenn_world');
 const { stages } = story;
 const stage = (id) => stages.find((s) => s.id === id);
 const size = (t) => t.replace(/\{\w+\}/g, '가나다').length;
-const sidesOf = (s) => (s.variants ? ['ruby', 'sapphire'].map((v) => ({ ...s, ...s.variants.map[v], id: `${s.id}:${v}` })) : [s]);
+const sidesOf = (s) => (s.variants?.by === 'variant' ? ['ruby', 'sapphire'].map((v) => ({ ...s, ...s.variants.map[v], id: `${s.id}:${v}` })) : [s]);
 const every = stages.flatMap(sidesOf);
 const listsOf = (s) => [s.dialogues || [], ...Object.values(s.scenes || {}), s.afterDialogues || []];
 const linesOf = (s) => listsOf(s).flat().flatMap((l) => [l, ...(l.choices || []).flatMap((c) => c.reply || [])]);
@@ -41,7 +41,7 @@ test('154스테이지의 말은 한 줄 56자 안이고, 비었거나 채우지 
 });
 
 test('갈래 29곳은 두 쪽이 같은 부분을 갖고, 값이 없는 저장은 붉은 쪽을 읽는다', () => {
-  expect(stages.filter((s) => s.variants).map((s) => s.id).sort()).toEqual([...SPLIT].sort());
+  expect(stages.filter((s) => s.variants?.by === 'variant').map((s) => s.id).sort()).toEqual([...SPLIT].sort());
   for (const id of SPLIT) {
     const { by, map } = stage(id).variants;
     expect([by, Object.keys(map).sort()], id).toEqual(['variant', ['default', 'ruby', 'sapphire']]);

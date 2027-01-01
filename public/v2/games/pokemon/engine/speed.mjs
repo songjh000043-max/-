@@ -8,7 +8,7 @@
 import { ownOf, regionOf } from './region.mjs';
 import { battleItemBlock, busyWithMove, canEscapeOrSwitch, createBattle, estimateMoveDamage, stepBattle, usableMoves } from './battle.mjs';
 import { tickDaycareProgress } from './daycare.mjs';
-import { GYM_PUZZLE_KO, gymPuzzleOpen } from './gym_puzzle.mjs';
+import { GYM_PUZZLE_KO, gymPuzzleOpen, pairAgain } from './gym_puzzle.mjs';
 import { catchMon } from './looks.mjs';
 import { canMega, formOf, viewMega } from './mega.mjs';
 import {
@@ -586,6 +586,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     }
 
     rs.activeBattle = null;
+    pairAgain(db, rs); // lost to the second of two leaders: the first again, as by hand
     const summary = getStageProgressSummary(db, rs);
     const { stage, phase } = summary;
     if (!stage) { out.reason = 'story_complete'; break; }

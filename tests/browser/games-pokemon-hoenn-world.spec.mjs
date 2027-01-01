@@ -155,7 +155,7 @@ test('선실과 창공: 어디서 탔든 탄 곳으로 돌아오고, 저장을 �
     const rs = save([...chain], { stageId: from });
     expect(story.travelThroughGate(db, world, rs, deck).ok, `${from} → ${deck}`).toBe(true);
     const kept = Object.assign(normalizeRegionState(JSON.parse(JSON.stringify(rs)), 'hoenn'), { stageId: deck, stageProgress: { ...HUB } });
-    expect(gates(kept).filter((g) => ['ferry', 'sky'].includes(g.kind)).map((g) => [g.to, g.unlocked]), `${from} → ${deck}`).toEqual([[from, true]]);
+    expect(gates(kept).filter((g) => ['ferry', 'sky'].includes(g.kind) && g.direction !== 'down').map((g) => [g.to, g.unlocked]), `${from} → ${deck}`).toEqual([[from, true]]);
   };
   for (const port of ['hn_tw_slateport', 'hn_tw_lilycove']) ride(port, 'hn_ss_tidal');
   for (const t of world.towns) ride(t.stageIds.find((id) => !world.sceneOf[id]), 'hn_soaring_sky');
@@ -163,7 +163,7 @@ test('선실과 창공: 어디서 탔든 탄 곳으로 돌아오고, 저장을 �
   expect(gates(save(upTo('hn08_primal_legend'), { stageId: 'hn_tw_littleroot' })).some((g) => g.kind === 'sky' && g.unlocked)).toBe(false);
   const lost = save([...chain], { stageId: 'hn_soaring_sky' });
   delete lost.boarded;
-  expect(gates(lost).filter((g) => g.kind === 'sky' && g.unlocked)).toHaveLength(1);
+  expect(gates(lost).filter((g) => g.kind === 'sky' && g.direction !== 'down' && g.unlocked)).toHaveLength(1);
 });
 
 test('다른 세 지방에는 창공도 선실도 새로 생기지 않는다', () => {

@@ -243,7 +243,9 @@ test('지방 목록: 호연은 값이 채워졌지만 준비 중이고, 개발�
     totalBadges: 8, dexId: 'hoenn', dexNameKo: '호연도감', playerNames: { m: '휘웅', f: '봄이' }, rivalNamesKo: { m: '봄이', f: '휘웅' }, professor: { nameKo: '털보박사' }, roamAfterStageId: null });
   expect(r.leagueStageIds).toHaveLength(5);
   // L-121: `mechanics` was [] in Wave 1; Wave 2 (H-1) turns Mega Evolution on.
-  expect([r.files, r.mechanics, r.features]).toEqual([[], ['mega'], ['trainers', 'wild', 'people', 'finds', 'rematch', 'berries']]); // what the four basic files are enough for
+  expect([r.files, r.mechanics, r.features]).toEqual([['facilities', 'gym_puzzles', 'frontier'], ['mega'], [
+    'trainers', 'wild', 'people', 'finds', 'daycare', 'townServices', 'rematch', 'dungeonPuzzle', 'frontier', 'gymPuzzle', 'mega', 'soaring', 'dive', 'sootGlass', 'trickHouse', 'regiSeal', 'berries',
+  ]]);
   expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([false, true]);
   expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh', 'kanto', 'johto']);
 });
@@ -254,7 +256,7 @@ test('storyRev는 자료와 엔진이 같은 수이고, 깨진 저장도 제 모
   const fresh = createEmptyRegionState('hoenn');
   expect(fresh).toMatchObject({ stageId: 'hn01_littleroot_intro', rivalName: '봄이', visitedFlyIds: ['LITTLEROOT_TOWN'] });
   const once = normalizeRegionState(fresh, 'hoenn');
-  const empty = { soot: 0, regiSeal: false, trick: [], tutors: [], megaSeen: [], mirage: null };
+  const empty = { soot: 0, regiSeal: false, trick: [], tutors: [], megaSeen: [], mirage: null, fossil: null };
   expect([once.storyRev, once.variant]).toEqual([1, null]);
   expect(once.hoenn).toEqual(empty);
   expect(normalizeRegionState(once, 'hoenn')).toEqual(once);
@@ -289,6 +291,8 @@ test('갈래는 한 번만 정해지고, 호연의 규칙은 다른 지방에서
   expect(regionRule(hoenn, rs, 'leagueRematch')).toBe(true);
   const usable = Object.keys(megaForms).filter((key) => species[megaForms[key].base]);
   expect([usable, usable.slice(1)].map((megaSeen) => regionRule(hoenn, { hoenn: { megaSeen } }, 'megaSeenAll'))).toEqual([true, false]);
+  expect([49, 50].map((best) => regionRule(hoenn, { frontier: { best: { maison_super: best } } }, 'maison50'))).toEqual([false, true]);
+  expect(hoenn.world.config.cardStars.map((s) => s.rule)).toEqual(['championCleared', 'dexComplete', 'leagueRematch', 'maison50', 'megaSeenAll']);
   const known = new Set(['championCleared', 'dexComplete', ...Object.keys(ownOf(hoenn).rules)]);
   expect(hoenn.world.config.cardStars.filter((s) => !known.has(s.rule))).toEqual([]);
 });

@@ -11,7 +11,7 @@
  * `guest` = came with a GBA cartridge in the DS: on top of the original 100%, and never at the cost of an outbreak or a patch.
  * Pure ES module, no DOM.
  */
-import { configOf, hasHM, regionOf } from './region.mjs';
+import { configOf, hasHM, regionOf, ownOf } from './region.mjs';
 import { shinyRolls } from './charms.mjs';
 import { dayNumber, dayPartIndex } from './clock.mjs';
 import { withJosa } from './josa.mjs';
@@ -160,7 +160,7 @@ const spotOpen = (db, rs, s) => rs?.devMode === true || ((!s.callOnly || hasNati
 export function wildSpots(db, place, rs, { trees = false } = {}) {
   const list = entriesNow(db, place, rs);
   const live = new Set(list.map(spotOf));
-  return spotsOf(place).filter((s) => live.has(s.id) && !s.callOnly && (trees || !TREE_SPOTS.slice(1).includes(s.id)) && (!s.item || rs?.devMode === true || rs?.bag?.[s.item] > 0)).map((s) => {
+  return spotsOf(place).filter((s) => live.has(s.id) && !ownOf(db).spotShut?.(rs, place.id, s.id) && !s.callOnly && (trees || !TREE_SPOTS.slice(1).includes(s.id)) && (!s.item || rs?.devMode === true || rs?.bag?.[s.item] > 0)).map((s) => {
     const open = spotOpen(db, rs, s);
     const today = list.find((e) => e.daily && spotOf(e) === s.id);
     const swarm = swarmAt(db, place, rs, Date.now());

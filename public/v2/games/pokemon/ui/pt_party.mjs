@@ -13,6 +13,7 @@ import {
   heldItemOf,
   isEggMon,
   lvText,
+  makeImg,
   menuFastAnim,
   monHp,
   monKey,
@@ -20,6 +21,7 @@ import {
   monSprite,
   shakeNode,
 } from './menu_kit.mjs';
+import { formOf, hasKeystone, megaFormFor } from '../engine/mega.mjs';
 import { battleItemBlock, battleItemMoves } from '../engine/battle.mjs';
 import { createPtModal, ptButton, monStatus, openPtMenu, ptBall, ptGender, ptHead, ptHoldMark, ptMenu, ptRound, ptSay, ptShiny, ptStatus } from './pt_kit.mjs';
 import { beginMoveDrag, acceptsMoveDrop, createDetailLayer, renderPokemonDetail } from './pt_detail.mjs';
@@ -32,7 +34,8 @@ const slotName = (db, mon) => (isEggMon(mon) ? '알' : monName(db, mon));
 // Cards are rebuilt after each change: decode synchronously so the cached sprites never blink.
 function partyIcon(db, mon) {
   // The menu icon has one colouring in the original too: the star tells a shiny one.
-  const node = monSprite(db, isEggMon(mon) ? mon : { ...mon, shiny: false }, 'box', 32);
+  const form = formOf(db, mon); // only the battle's own copy of a Pokémon ever wears one
+  const node = form ? makeImg(form.sprites.front, '', { size: 32, pixel: true }) : monSprite(db, isEggMon(mon) ? mon : { ...mon, shiny: false }, 'box', 32);
   if (node instanceof HTMLImageElement) {
     node.decoding = 'sync';
     node.alt = '';
@@ -75,7 +78,7 @@ function nameParts(db, mon, name) {
  * cut corner for the others, striped when empty. `tag` / `props` make it a button or a drag card; `open` opens the
  * ball and bounces the icon; `out` marks the Pokémon in battle (its plate is the bright one).
  */
-export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = false, out = false, grip = false, props = {} } = {}) {
+export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = false, out = false, grip = false, keystone = false, props = {} } = {}) {
   const shape = idx === 0 ? 'is-lead' : '';
   const plate = el('span', { className: 'pk-ptc-plate', 'aria-hidden': 'true' });
   if (!mon) return el('div', { className: `pk-ptc is-empty ${cls}`, 'aria-label': '빈 칸' }, [plate]);
@@ -83,13 +86,14 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
   const { cur, max } = monHp(mon);
   const fainted = !egg && monStatus(mon) === 'fnt';
   const held = egg ? null : heldItemOf(db, mon);
+  const mega = keystone && !egg && Boolean(megaFormFor(db, mon));
   const status = egg ? null : ptStatus(monStatus(mon));
   const name = slotName(db, mon);
   const label = el('strong', {}, egg ? [name] : nameParts(db, mon, name));
   label.style.setProperty('--fit', String(nameFit(name)));
   label.style.setProperty('--len', String(nameLen(name)));
   return el(tag, {
-    'aria-label': [name, egg ? null : `${lvText(mon)}, HP ${cur} / ${max}`, status?.textContent, out ? '배틀 중' : null].filter(Boolean).join(', '),
+    'aria-label': [name, egg ? null : `${lvText(mon)}, HP ${cur} / ${max}`, status?.textContent, out ? '배틀 중' : null, mega ? '메가진화할 수 있어요' : null].filter(Boolean).join(', '),
     ...props,
     className: `pk-ptc ${shape} ${fainted ? 'is-fainted' : ''} ${egg ? 'is-egg' : ''} ${open ? 'is-open' : ''} ${out ? 'is-out' : ''} ${cls}`,
   }, [
@@ -98,7 +102,7 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
       className: 'pk-ptc-mon',
       title: grip ? '끌어서 순서 바꾸기' : null,
       dataset: { pkGrip: grip ? '1' : null },
-    }, [ptBall(open), partyIcon(db, mon), held ? ptHoldMark(held) : null]),
+    }, [ptBall(open), partyIcon(db, mon), held ? ptHoldMark(held, { mega }) : null]),
     el('span', { className: 'pk-ptc-name' }, [
       label,
       egg ? null : ptGender(mon),
@@ -186,6 +190,7 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
         idx,
         open: on,
         grip: canDrag,
+        keystone: hasKeystone(regionState),
         cls: `pk-party-card pk-ptx-card ${on ? (swapping ? 'is-swap' : 'is-picked') : ''}`,
         props: mon ? {
           role: 'button',
@@ -362,7 +367,7 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
  * With `item` (its data + `battle`): a tap uses the item on that Pokémon, after a window with its moves when the item
  * refills only one of them. `extra` = a control in the head line. Every line — refusals too — goes to `onSay` (the dialogue box above; '' = the question again).
  */
-export function renderPartyPicker(db, party, { battle, item = null, activeIdx = -1, forced = false, busy = false, extra = null, onPick, onDetail, onBack, onSay } = {}) {
+export function renderPartyPicker(db, party, { battle, item = null, activeIdx = -1, forced = false, busy = false, keystone = false, extra = null, onPick, onDetail, onBack, onSay } = {}) {
   let menu = null;
   const say = (text = '') => onSay?.(text);
   const board = el('div', { className: 'pk-ptx-grid', role: 'group', 'aria-label': item ? '도구를 쓸 포켓몬' : '교체할 포켓몬' });
@@ -435,6 +440,7 @@ export function renderPartyPicker(db, party, { battle, item = null, activeIdx = 
       idx,
       tag: 'button',
       out: idx === activeIdx,
+      keystone,
       cls: 'pk-party-btn',
       props: { type: 'button', disabled: busy, 'aria-haspopup': item ? null : 'true', dataset: { pkIdx: idx }, onClick: () => press(idx) },
     });

@@ -6,13 +6,18 @@ import {
   actGym, DIRS, GYM_SKIP_COST, gymBoard, isGymPuzzleSolved, landOn, leaveGymBoard, moveGym, newBoard, pairAgain, roomOf, solveGymPuzzle, tileAt,
 } from '../../public/v2/games/pokemon/engine/gym_puzzle.mjs';
 import { floodGym, pathToTile, reachableTargets } from '../../public/v2/games/pokemon/engine/gym_route.mjs';
+import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { runSpeedMode } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { gameData } from './games-kit.mjs';
 
 const REGION = 'hoenn';
 const story = gameData(`${REGION}_story`);
 const world = gameData(`${REGION}_world`);
-const db = { gym_puzzles: gameData(`${REGION}_gym_puzzles`), story };
+const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((name) => [name, gameData(name)]));
+const db = {
+  ...shared, gym_puzzles: gameData(`${REGION}_gym_puzzles`), story, world, region: gameData('regions').find((r) => r.id === REGION), rules: { ...gameData('rules'), ...gameData(`${REGION}_rules`) },
+};
 const { gyms, people } = db.gym_puzzles;
 const [MUSEUM, LIGHTS, FENCES, HOLES, DOORS, GATES, ARROWS, ICE] = Object.keys(gyms);
 const stageOf = (id) => story.stages.find((s) => s.id === id);
@@ -261,6 +266,23 @@ test('이끼 화살표: 끝까지 흘러가고, 별 스위치가 화살표를 �
   expect(pairAgain(db, rs)).toBe(false);
   rs.stageProgress.outsideGym = true;
   expect([pairAgain(db, rs), stage.trainers[rs.stageProgress.trainerIdx].id]).toEqual([true, 'leader_tate']);
+});
+
+test('이끼 스피드 모드: 란에게 지면 손으로 할 때처럼 풍부터 다시 싸운다', async () => {
+  const stage = stageOf(ARROWS);
+  const party = [createMon(db, '129', 5, { moves: ['splash'], shiny: false })];
+  const before = db.story.stages.slice(0, db.story.stages.indexOf(stage)).map((s) => s.id);
+  const rs = normalizeRegionState({
+    ...createEmptyRegionState(REGION), started: true, starterKey: '252', starterSlug: 'treecko', party, badges: ['1', '2', '3', '4', '5', '6'], completedStages: before, stageId: ARROWS,
+    stageProgress: { dialogueIdx: 999, trainerIdx: stage.trainers.length }, gymPuzzle: { solved: [ARROWS], skipped: [], boards: {} },
+  }, REGION);
+  const met = [];
+  const api = { points: { balance: () => 999, spend: () => true, onChange: () => () => {} } };
+  await runSpeedMode(db, rs, api, {
+    world: db.world, goesOn: () => met.length < 2,
+    onTurn: (battle) => { const who = battle.enemyTrainer?.id; if (who && met.at(-1) !== who) met.push(who); },
+  });
+  expect(met).toEqual(['leader_liza', 'leader_tate']);
 });
 
 /* ---------------- saving ---------------- */

@@ -5,8 +5,10 @@ import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { payThenDo } from '../../public/v2/games/pokemon/engine/points.mjs';
 import { ownOf, registerRegions } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
-import { getStage, getStageGates, restoreFossil, travelThroughGate } from '../../public/v2/games/pokemon/engine/story.mjs';
+import { getStage, getStageGates, getStageProgressSummary, restoreFossil, settleChoice, skipCurrentDialogues, travelThroughGate } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { gateOpen, giveItem, heldOf, learnFromTutor, tutorBlock, tutorsAt } from '../../public/v2/games/pokemon/engine/town_services.mjs';
+import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
+import { meetGiver, peopleAt } from '../../public/v2/games/pokemon/engine/people.mjs';
 import { callWild, wildSpots } from '../../public/v2/games/pokemon/engine/wild.mjs';
 import { expectNoOverflow, gameData } from './games-kit.mjs';
 
@@ -65,6 +67,32 @@ test('화룡점정: 유성의 폭포의 할머니가 에피소드 뒤에 레쿠�
   expect(tutorBlock(db, rs, tutor, rs.party[1])).toBeTruthy();
   expect(learnFromTutor(db, data, rs, tutor.id, 0, 0).ok).toBe(true);
   expect(rs.party[0].moves.map((m) => m.slug)).toContain('dragon-ascent');
+});
+
+test('사막의 화석: 하나만 캐고, 남은 하나는 114번도로의 화석마니아가 준다. 어느 쪽이든 둘을 다 얻는다', () => {
+  const at = 'hn04_go_goggles';
+  const asked = getStage(db, at).dialogues.flatMap((l) => l.choices || []).filter((c) => c.set);
+  expect(asked.map((c) => c.set.value)).toEqual(['345', '347']);
+  for (const [i, mine, other] of [[0, 'root-fossil', 'claw-fossil'], [1, 'claw-fossil', 'root-fossil']]) {
+    let rs = save({ stageId: at, completedStages: stageIds.slice(0, stageIds.indexOf(at)) });
+    // Nothing chosen: the maniac keeps quiet, and going past the lines does not choose for the player.
+    expect(peopleAt(db, rs, 'hn_rt114').filter((p) => p.id.includes('fossil')), mine).toEqual([]);
+    expect(settleChoice(db, rs, asked[i])).toBe(true);
+    expect(settleChoice(db, rs, asked[1 - i])).toBe(false); // the other one is gone in the sand
+    rs = reopen(rs);
+    expect(getStageProgressSummary(db, rs).stage.rewardItems.map((r) => r.slug)).toEqual(['go-goggles', mine]);
+    expect(skipCurrentDialogues(db, rs).stoppedAtChoice).toBe(true); // a question is never skipped
+    rs.stageProgress.dialogueIdx = getStage(db, at).dialogues.findLastIndex((l) => l.choices) + 1;
+    skipCurrentDialogues(db, rs);
+    expect([rs.bag['go-goggles'], rs.bag[mine], rs.bag[other] || 0, rs.completedStages.includes(at)]).toEqual([1, 1, 0, true]);
+    const [maniac, ...more] = peopleAt(db, rs, 'hn_rt114').filter((p) => p.id.includes('fossil'));
+    expect(more).toEqual([]);
+    meetGiver(rs, maniac, { db });
+    meetGiver(rs, maniac, { db });
+    expect([rs.bag[mine], rs.bag[other]]).toEqual([1, 1]);
+  }
+  for (const slug of ['root-fossil', 'claw-fossil']) expect(itemSources(db, slug), slug).toHaveLength(2);
+  expect(itemSources(db, 'go-goggles')).toHaveLength(1);
 });
 
 test('화석: 값은 0 P이고, 뿌리화석은 릴링, 발톱화석은 아노딥스가 된다', async () => {

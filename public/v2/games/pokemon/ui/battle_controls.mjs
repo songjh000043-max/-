@@ -1,5 +1,5 @@
 import { el, getItemIcon } from './assets.mjs';
-import { canMega, viewMega } from '../engine/mega.mjs';
+import { canMega, hasKeystone, viewMega } from '../engine/mega.mjs';
 import { estimateMoveDamage, isBattleItem, pickBlockReason, resolveMoveType, usableMoves } from '../engine/battle.mjs';
 import { costTag } from '../engine/points.mjs';
 import { professorKo, regionOf } from '../engine/region.mjs';
@@ -928,6 +928,7 @@ function renderBattleParty(ctx, { target = false } = {}) {
   const item = target ? ctx.db.items[ctx.battleItem] : null;
   return renderPartyPicker(ctx.db, resolveParty(ctx).slice(0, 6), {
     battle: ctx.battle,
+    keystone: hasKeystone(ctx),
     item,
     activeIdx: resolveActiveIndex(ctx),
     forced: Boolean(ctx.forcedSwitch || ctx.battle?.forcedSwitch),

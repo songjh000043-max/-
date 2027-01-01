@@ -80,6 +80,7 @@ const NO_WAY_KO = { spin_tiles: '한 번에 가기에는 멀다. 화살표를 �
 const FENCE_KO = { r: '빨간 울타리', b: '파란 울타리' };
 const WATER_KO = ['주황 버튼 (낮음)', '초록 버튼 (중간)', '파랑 버튼 (높음)'];
 const SWITCH_KO = { g: '초록 스위치', b: '파란 스위치', r: '빨간 스위치' };
+const LEADER_KO = '관장';
 const LEVER_KO = ['파란 레버', '빨간 레버'];
 const MARK_KO = { circle: '동그라미', square: '네모', triangle: '세모', sun: '해', donut: '도넛', moon: '달', star: '별', heart: '하트' };
 const LEVEL_KO = ['낮아졌다', '중간이 되었다', '높아졌다'];
@@ -143,7 +144,7 @@ export function createGymPuzzleFeature(ctx) {
   const beatenNow = () => practice?.beaten || gymBeaten(stageOf(ui.id), ctx.rs());
   const boardNow = () => practice?.board || gymBoard(db, ctx.rs(), ui.id);
   /** How the floor on screen is played; where fences are, what the next press on a switch does. */
-  const howKo = () => (ui.def.fences ? `스위치를 밟으면 ${FENCE_KO[shutTone(boardNow())]}가 열리고 ${FENCE_KO[shutTone({ flip: boardNow().flip ? 0 : 1 })]}가 닫혀요.` : HOW[ui.def.kind]);
+  const howKo = () => (ui.def.fences ? `스위치를 밟으면 ${withJosa(FENCE_KO[shutTone(boardNow())], '이', '가')} 열리고 ${withJosa(FENCE_KO[shutTone({ flip: boardNow().flip ? 0 : 1 })], '이', '가')} 닫혀요.` : HOW[ui.def.kind]);
   const placeKo = (id) => `${stageOf(id).locationKo} 체육관`;
 
   function saveSoon() {
@@ -541,7 +542,7 @@ export function createGymPuzzleFeature(ctx) {
   function floorKo(last, frames) {
     const { def } = ui;
     const board = boardNow();
-    if (last.type === 'fence') return `${FENCE_KO[shutTone({ flip: last.to ? 0 : 1 })]}가 열리고 ${FENCE_KO[shutTone({ flip: last.to })]}가 닫혔다.`;
+    if (last.type === 'fence') return `${withJosa(FENCE_KO[shutTone({ flip: last.to ? 0 : 1 })], '이', '가')} 열리고 ${withJosa(FENCE_KO[shutTone({ flip: last.to })], '이', '가')} 닫혔다.`;
     if (last.type === 'star') return starKo(last.i, board);
     if (last.type === 'glide') return '별빛을 타고 끝까지 흘러왔다.';
     if (last.type === 'freeze') return '얼음 방에서 나오자 금 간 얼음이 다시 얼어붙었다.';
@@ -918,7 +919,7 @@ export function createGymPuzzleFeature(ctx) {
     const room = roomOf(def, board.room);
     const way = room.ways?.find((w) => w.x === x && z <= w.z);
     if (way) return `${withJosa(way.signKo, '으로', '로')} 가는 문이다. 이 방의 트레이너를 이기면 열린다.`;
-    if (def.fences && isFenced(def, board, x, z)) return `${FENCE_KO[shutTone(board)]}가 길을 막고 있다. 스위치를 밟으면 열린다.`;
+    if (def.fences && isFenced(def, board, x, z)) return `${withJosa(FENCE_KO[shutTone(board)], '이', '가')} 길을 막고 있다. 스위치를 밟으면 열린다.`;
     return def.ice && tileAt(room, x, z) === 'y' ? '얼음이 계단을 막고 있다. 아래쪽 방의 얼음을 모두 한 번씩만 밟으면 열린다.' : '';
   }
   /** What a tap means: `{ target }`, `{ push }`, `{ slide }`, `{ step }`, `{ tile }`, `{ self }`, or `{ no }` = what to say instead. */
@@ -1069,7 +1070,7 @@ export function createGymPuzzleFeature(ctx) {
   /** What a goal is called on its button. */
   function nameGoal(t) {
     const { def } = ui;
-    if (t.kind === 'leader') return `관장 ${bossKo()}에게 도전`;
+    if (t.kind === 'leader') return `${LEADER_KO} ${bossKo()}에게 도전`;
     if (t.kind === 'light') return '스위치 밟기';
     if (t.kind === 'fence') return `${FENCE_KO[t.opens]} 열기`;
     if (t.kind === 'hole') return t.known ? `${t.i + 1}번 ${t.up ? '김으로 올라가기' : '구멍으로 내려가기'}` : t.up ? '위층으로 올라가기' : '아래층으로 내려가기';
@@ -1146,13 +1147,13 @@ export function createGymPuzzleFeature(ctx) {
     ui.goals.replaceChildren(...(row.length ? row.map(({ key, kind, name }) => el('button', {
       type: 'button',
       className: 'pk-btn',
-      text: whole(name),
       dataset: { pkGymGoal: key, pkGymKind: kind },
-      ...(kind === 'fence' ? { 'aria-label': `${name}. ${howKo()}` } : {}),
+      ...(kind === 'fence' ? { 'aria-label': `${name}. ${howKo()}` } : kind === 'leader' ? { 'aria-label': name } : {}),
       onClick: () => { if (free() && !routing) { hover(null); ui.runs.get(key)?.run(); } },
       onPointerenter: (ev) => { if (ev.pointerType === 'mouse') hover(ui.runs.get(key)?.spot); },
       onPointerleave: () => hover(null),
-    })) : [el('p', { className: 'pk-ctrl-hint', text: none })]));
+      // One of four on a phone, the button is too narrow for the job as well: its colour tells it.
+    }, kind === 'leader' ? [el('span', { className: 'pk-gym-job', text: `${LEADER_KO} ` }), whole(name.slice(LEADER_KO.length + 1))] : [whole(name)])) : [el('p', { className: 'pk-ctrl-hint', text: none })]));
   }
 
   function controls() {

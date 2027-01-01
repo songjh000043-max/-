@@ -95,6 +95,13 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-mdv-head .pk-pt-gend
 
 .game-host[data-game="pokemon"] .pk-mdv-plate > div:first-child > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .game-host[data-game="pokemon"] .pk-mdv-plate .pk-pt-btn { flex: none; min-height: 40px; margin: -6px -4px -6px auto; padding: 2px 8px; font-size: 13px; text-shadow: none; }
+/* Mega forms: small switches between the name and its button */
+.game-host[data-game="pokemon"] .pk-mdv-forms { flex: none; display: flex; gap: 4px; margin-left: auto; }
+.game-host[data-game="pokemon"] .pk-mdv-plate .pk-mdv-forms > .pk-pt-btn { min-width: 40px; margin-inline: 0; padding-inline: 5px; }
+.game-host[data-game="pokemon"] .pk-mdv-plate .pk-mdv-forms + .pk-pt-btn { margin-left: 0; padding-inline: 5px; }
+.game-host[data-game="pokemon"] .pk-mdv-stage.is-unmet { position: relative; }
+.game-host[data-game="pokemon"] .pk-mdv-stage.is-unmet > .pk-mdv-big { filter: brightness(0); }
+.game-host[data-game="pokemon"] .pk-mdv-unmet { position: absolute; inset: auto 0 0; padding: 2px 0; background: #283038; color: #fff; font-size: 12px; font-weight: 700; line-height: 1.3; text-align: center; white-space: nowrap; }
 
 /* 별명 */
 .game-host[data-game="pokemon"] .pk-mdv-name { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px; }
@@ -206,6 +213,8 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-mdv-head .pk-pt-gend
 .game-host[data-game="pokemon"] .pk-iv-num.is-max { background: #a4ecd8; }
 .game-host[data-game="pokemon"] .pk-iv-hyper { justify-self: start; padding: 0 5px; background: #ffe28a; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35); color: #403008; font-size: 11px; font-weight: 700; line-height: 16px; white-space: nowrap; }
 .game-host[data-game="pokemon"] .pk-ev-num.is-max { background: #ffd88b; }
+
+.game-host[data-game="pokemon"] .pk-ivev-more { margin-left: auto; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* Ability */
 .game-host[data-game="pokemon"] .pk-mdv-abil { display: flex; align-items: stretch; min-height: 30px; font-size: 14px; }
@@ -350,6 +359,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-mdv-head .pk-pt-gend
   .game-host[data-game="pokemon"] .pk-ivev-label { padding-left: 6px; }
   .game-host[data-game="pokemon"] .pk-ivev-label { padding-right: 3px; font-size: 12px; }
   .game-host[data-game="pokemon"] .pk-ivev-n { font-size: 13px; }
+  .game-host[data-game="pokemon"] .pk-ivev-more { display: none; }
   .game-host[data-game="pokemon"] .pk-ivev-cell { grid-template-columns: 32px minmax(0, 1fr); gap: 4px; }
   .game-host[data-game="pokemon"] .pk-ivev-cell > .pk-pt-gauge.is-iv { display: none; }
   .game-host[data-game="pokemon"] .pk-mdv-abil > span { width: 80px; padding-left: 6px; }
@@ -359,6 +369,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-mdv-head .pk-pt-gend
   .game-host[data-game="pokemon"] .pk-mdv-picks { grid-template-columns: minmax(0, 1fr); }
 }
 @container pk-detail (max-width: 340px) {
+  .game-host[data-game="pokemon"] .pk-mdv-plate.has-forms > div:first-child { font-size: 15px; }
   .game-host[data-game="pokemon"] .pk-ivev-row { --name: 76px; grid-template-columns: var(--name) 34px 34px 34px minmax(0, 1fr); gap: 3px; }
   .game-host[data-game="pokemon"] .pk-ivev-cell { grid-template-columns: 30px minmax(0, 1fr); }
 }

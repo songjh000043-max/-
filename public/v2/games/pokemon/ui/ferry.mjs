@@ -229,7 +229,7 @@ export function ferryWays(ferries, gates) {
 function shipsOf(lines, gates) {
   const ships = [];
   const sky = lines.filter((l) => l.ride === 'sky').flatMap((l) => l.ports.map((p) => p.at));
-  let rest = gates.filter((g) => !(g.kind === 'sky' && sky.includes(g.to))); // the flight up has a screen of its own
+  let rest = gates.filter((g) => !sky.includes(g.to) && !(g.kind === 'sky' && g.direction === 'down')); // the flight up and the way down from it have a screen of their own
   for (const nameKo of new Set(lines.filter((l) => l.ride !== 'sky').map((l) => l.nameKo))) {
     const ports = new Map(lines.filter((l) => l.ride !== 'sky' && l.nameKo === nameKo).flatMap((l) => [...l.ports.map((p) => [p.at, p.labelKo]), ...(l.cabin ? [[l.cabin.at, '선실']] : [])]));
     const own = [...ports].flatMap(([to, labelKo]) => {

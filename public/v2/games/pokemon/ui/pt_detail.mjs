@@ -3,7 +3,8 @@
 import { EV_STAT_MAX, EV_TOTAL_MAX, IV_MAX, giveHeldItem, takeHeldItem, toggleMonMarking } from '../engine/state.mjs';
 import { settleOrbForm } from '../engine/gifts.mjs';
 import { itemUseCost } from '../engine/points.mjs';
-import { regionOf } from '../engine/region.mjs';
+import { formOf, formsFor, statsIn } from '../engine/mega.mjs';
+import { ownOf, regionOf } from '../engine/region.mjs';
 import { UNOWN, lookKo } from '../engine/looks.mjs';
 import { NICKNAME_MAX, checkNickname, getLearnablePastMoves, remindMove, renameMon, withJosa } from '../engine/story.mjs';
 import { isHiddenAbility, statNature } from '../engine/pokemon.mjs';
@@ -31,6 +32,7 @@ import {
   isEggMon,
   itemImg,
   lvText,
+  makeImg,
   monKey,
   monName,
   monSprite,
@@ -40,6 +42,7 @@ import {
   statValue,
   typeIcon,
 } from './menu_kit.mjs';
+import { getPokemonSprite } from './assets.mjs';
 import { playLearn } from './pt_learn.mjs';
 import { askHeldSwap, monStatus, ptButton, ptCategory, ptExpBar, ptGauge, ptGender, ptHpBar, ptPokerus, ptShiny, ptStatus, ptType } from './pt_kit.mjs';
 
@@ -60,10 +63,12 @@ function section(part, title, extra, children) {
  * The stat card: totals in the title bar, the HP bar, then one row per stat with
  * 종족값 (base) · 실수치 (with the nature arrow) · 개체값 IV 0..31 (31 = gold) · 노력치 EV 0..252 (252 = orange).
  * A stat trained with a Bottle Cap counts as 31: 특훈 stands in place of its full bar, the number it was born with in the tip.
+ * `form` is the Mega form shown instead, `was` what the Pokémon has without it: the difference stands beside the name.
  */
-function statCard(db, mon) {
+function statCard(db, mon, form = null, was = null) {
   const nature = getNatureObj(db, statNature(mon));
-  const base = getSpecies(db, monKey(mon))?.baseStats || {};
+  const base = (form || getSpecies(db, monKey(mon)))?.baseStats || {};
+  const now = was ? { stats: { ...statsIn(db, mon, form), hp: statValue(mon, 'hp') } } : mon;
   const sum = { bst: 0, iv: 0, ev: 0 };
   const rows = STAT_META.map(([key]) => {
     const b = Math.max(0, Math.floor(Number(base[key]) || 0));
@@ -75,10 +80,12 @@ function statCard(db, mon) {
     sum.iv += iv;
     sum.ev += ev;
     const mark = natureMark(nature, key);
+    const more = was ? b - (Number(was.baseStats?.[key]) || 0) : 0;
     return el('div', { className: 'pk-ivev-row', dataset: { pkStat: key } }, [
-      el('span', { className: `pk-ivev-label ${mark ? `is-${mark}` : ''}` }, [STAT_FULL_KO[key], natureArrow(mark)]),
+      el('span', { className: `pk-ivev-label ${mark ? `is-${mark}` : ''}` }, [STAT_FULL_KO[key],
+        more ? el('small', { className: 'pk-ivev-more', dataset: { pkMore: key }, text: `${more > 0 ? '+' : '−'}${Math.abs(more)}` }) : null, natureArrow(mark)]),
       el('span', { className: 'pk-ivev-n', dataset: { pkBase: key }, text: String(b) }),
-      el('strong', { className: 'pk-ivev-n', dataset: { pkStatVal: key }, text: String(statValue(mon, key)) }),
+      el('strong', { className: 'pk-ivev-n', dataset: { pkStatVal: key }, text: String(statValue(now, key)) }),
       el('span', { className: 'pk-ivev-cell' }, [
         el('span', { className: `pk-ivev-n pk-iv-num ${iv === IV_MAX ? 'is-max' : ''}`, dataset: { pkIv: key }, title: trained ? `대단한 특훈을 했어요 (태어날 때 ${born})` : iv === IV_MAX ? '최고 (31)' : null , text: String(iv) }),
         trained ? el('span', { className: 'pk-iv-hyper', dataset: { pkHyper: key }, text: '특훈' }) : ptGauge((iv / IV_MAX) * 100, 'iv'),
@@ -193,8 +200,8 @@ function detailHead(db, mon, onClose) {
 }
 
 /** Name plate of the left side, in the blue of a party slot; `button` stands at the end of the name. */
-const plate = (name, facts, button = null) => el('div', { className: 'pk-mdv-plate' }, [
-  el('div', {}, [el('strong', { text: name }), button]),
+const plate = (name, facts, ...buttons) => el('div', { className: `pk-mdv-plate ${buttons.some((b) => b?.matches('.pk-mdv-forms')) ? 'has-forms' : ''}`.trim() }, [
+  el('div', {}, [el('strong', { text: name }), ...buttons]),
   el('div', {}, facts),
 ]);
 
@@ -228,11 +235,22 @@ function nameBox(db, mon, { draft = null, cost = 0, onDraft, onRename, onClose }
   ]));
 }
 
-/** Portrait window with the front sprite. */
-function portrait(db, mon) {
-  const big = fluidSprite(monSprite(db, mon, 'front', 96), 'pk-mdv-big');
+/** Portrait window with the front sprite: of `form` when there is one, a mere shadow while `unmet`. */
+function portrait(db, mon, form = null, unmet = false) {
+  const big = fluidSprite(form
+    ? makeImg(getPokemonSprite(form, 'front', mon.shiny === true && !unmet), unmet ? '' : form.nameKo, { size: 96, pixel: true })
+    : monSprite(db, mon, 'front', 96), 'pk-mdv-big');
   if (big instanceof HTMLImageElement) big.decoding = 'sync';
-  return el('div', { className: 'pk-mdv-stage' }, [big]);
+  return el('div', { className: `pk-mdv-stage ${unmet ? 'is-unmet' : ''}`.trim() }, [big, unmet ? el('p', { className: 'pk-mdv-unmet', text: '아직 본 적 없는 모습이에요' }) : null]);
+}
+
+/** The switches of the Mega and Primal forms at the end of the name: `메가`, `원시`, or `메가 X` and `메가 Y`. */
+function formSwitches(forms, shown, onForm) {
+  if (!forms.length) return null;
+  return el('span', { className: 'pk-mdv-forms', role: 'group', 'aria-label': '다른 모습 미리 보기' }, forms.map(([key, form]) => ptButton(
+    `${form.orb ? '원시' : '메가'}${forms.length > 1 ? ` ${key.slice(-1).toUpperCase()}` : ''}`,
+    { 'aria-pressed': String(key === shown), dataset: { pkForm: key }, onClick: () => onForm(key === shown ? null : key) },
+  )));
 }
 
 function eggDetail(db, mon, whereKo) {
@@ -262,6 +280,7 @@ function eggDetail(db, mon, whereKo) {
  * Edits go straight to `regionState` through `loc` (party / box); `onEdited(msg)` saves and repaints,
  * `onLearned({ forgot, learned })` plays the scene of a recalled move, `onRefuse(reason)` reports a refusal, `onAsk(question)` shows the swap question of `askHeldSwap`. Bank Pokémon and `canEdit: false` are read only.
  * `naming` = the 별명 box is open (`{ draft }`), `renameCost` its price, `onNaming(next)` opens and closes it, `onRename(name)` asks for a change.
+ * `form` = the key of the Mega form looked at instead of the Pokémon itself, `onForm(key)` changes it (none: no switch). Nothing of it is ever written down.
  * An egg shows only its art and how far it is from hatching.
  */
 export function renderPokemonDetail(db, regionState, mon, {
@@ -278,6 +297,8 @@ export function renderPokemonDetail(db, regionState, mon, {
   renameCost = 0,
   onNaming,
   onRename,
+  form: formKey = null,
+  onForm,
   onEdited,
   onRefuse,
   onAsk,
@@ -287,7 +308,13 @@ export function renderPokemonDetail(db, regionState, mon, {
   if (isEggMon(mon)) return eggDetail(db, mon, whereKo);
 
   const sp = getSpecies(db, monKey(mon));
-  const abilitySlug = mon.ability || sp?.abilities?.[0] || null;
+  // The form it wears in the battle going on, or the one looked at here. One nobody has met yet stays a shadow, without its numbers.
+  const forms = onForm ? formsFor(db, mon) : [];
+  const [, asked = null] = forms.find(([key]) => key === formKey) || [];
+  const unmet = Boolean(asked) && !ownOf(db).formsMet?.(rs).includes(formKey);
+  const seen = asked && !unmet ? asked : null;
+  const form = seen || formOf(db, mon);
+  const abilitySlug = seen?.ability || mon.ability || sp?.abilities?.[0] || null;
   const ability = getAbility(db, abilitySlug);
   const editable = canEdit && Boolean(loc) && loc.area !== 'bank';
   const refuse = (reason) => onRefuse?.(reason || '지금은 할 수 없어요.');
@@ -337,7 +364,7 @@ export function renderPokemonDetail(db, regionState, mon, {
       el('span', { className: 'pk-mdv-held-icon' }, [held ? itemImg(held, 24) : iconBagPlaceholder(20)]),
       el('div', { className: 'pk-mdv-held-text' }, [
         el('strong', { text: held ? held.nameKo : '없음' }),
-        el('span', { text: held ? held.effectKo || '' : editable ? '가방에 있는 도구를 건네줄 수 있어요.' : '' }),
+        el('span', { text: seen?.move ? `${withJosa(getMove(db, seen.move)?.nameKo || seen.move, '을', '를')} 익히면 메가진화해요` : held ? held.effectKo || '' : editable ? '가방에 있는 도구를 건네줄 수 있어요.' : '' }),
       ]),
     ]),
     editable ? el('div', { className: 'pk-mdv-held-btns' }, [
@@ -420,20 +447,21 @@ export function renderPokemonDetail(db, regionState, mon, {
   const fact = (label, value, props = {}) => el('div', { className: 'pk-mdv-fact', ...props }, [el('span', { text: label }), el('div', {}, value)]);
   return el('div', { className: 'pk-mdv pk-pt-slate', dataset: { pkMonDetail: '1' } }, [
     el('div', { className: 'pk-mdv-col' }, [
-      plate(sp?.nameKo || monName(db, mon), [
+      // Of two forms the pressed switch tells which: there is no room for a longer name beside both.
+      plate((forms.length < 2 && form?.nameKo) || sp?.nameKo || monName(db, mon), [
         el('strong', { text: lvText(mon) }),
         ptGender(mon),
         whereKo ? el('span', { text: whereKo }) : null,
-      ], editable && onNaming ? ptButton(naming ? '접기' : '별명 바꾸기', {
+      ], formSwitches(forms, formKey, onForm), editable && onNaming ? ptButton(naming ? '접기' : '별명 바꾸기', {
         'aria-expanded': String(Boolean(naming)),
         dataset: { pkDetail: 'rename' },
         onClick: () => onNaming(naming ? null : {}),
       }) : null),
       editable && naming ? nameBox(db, mon, { draft: naming.draft, cost: renameCost, onDraft: (draft) => { naming.draft = draft; }, onRename, onClose: () => onNaming(null) }) : null,
-      el('div', { className: 'pk-mdv-look' }, [portrait(db, mon), marks]),
+      el('div', { className: 'pk-mdv-look' }, [portrait(db, mon, asked || form, unmet), marks]),
       section('info', '정보', null, [
         fact('도감번호', [el('strong', { text: sp?.dexId ? `No.${String(sp.dexId).padStart(3, '0')}` : 'No.---' }), look ? el('small', { dataset: { pkDetail: 'look' }, text: look }) : null]),
-        fact('타입', [el('span', { className: 'pk-mdv-types' }, (sp?.types || []).map((t) => ptType(db, t)))]),
+        fact('타입', [el('span', { className: 'pk-mdv-types' }, (form?.types || sp?.types || []).map((t) => ptType(db, t)))]),
         el('div', { className: 'pk-mdv-exp', dataset: { pkDetail: 'exp' } }, [
           fact('다음 레벨까지', [el('strong', { text: exp.isMax ? '최고 레벨이에요' : Math.max(0, exp.need - exp.cur).toLocaleString('ko-KR') })]),
           ptExpBar(exp.pct),
@@ -453,9 +481,9 @@ export function renderPokemonDetail(db, regionState, mon, {
       heldBox,
     ]),
     el('div', { className: 'pk-mdv-col' }, [
-      statCard(db, mon),
+      statCard(db, mon, form, seen ? sp : null),
       el('div', { className: 'pk-mdv-card is-ability', dataset: { pkDetail: 'ability', pkPart: 'ability' } }, [
-        el('div', { className: 'pk-mdv-abil' }, [el('span', { text: isHiddenAbility(db, mon) ? '숨겨진 특성' : '특성' }), el('strong', { text: ability?.nameKo || abilitySlug || '-' })]),
+        el('div', { className: 'pk-mdv-abil' }, [el('span', { text: !form && isHiddenAbility(db, mon) ? '숨겨진 특성' : '특성' }), el('strong', { text: ability?.nameKo || abilitySlug || '-' })]),
         ability?.descKo ? el('p', { text: ability.descKo }) : null,
       ]),
       section('moves', '배운 기술', canDrag ? el('span', { className: 'pk-mdv-hint', text: '끌어서 순서 바꾸기' }) : null, [
@@ -480,6 +508,7 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
   let giving = false;
   let ask = null; // the open swap question
   let reminding = null; // null = closed, {} = list open, { slug } = picking the move to forget
+  let form = null; // the Mega form looked at
   let naming = null; // null = closed, { draft } = the 별명 box with what was typed so far
   let paying = false;
 
@@ -491,6 +520,7 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
     giving = false;
     reminding = null;
     naming = null;
+    form = null;
     const active = document.activeElement;
     if (layer && active && layer.contains(active)) active.blur?.();
     layer?.remove();
@@ -585,6 +615,13 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
         renameCost: devMode ? 0 : db.rules?.pointCosts?.rename ?? 0,
         onNaming: payRename ? setNaming : null,
         onRename: rename,
+        form,
+        onForm: (next) => {
+          const pressed = next || form;
+          form = next;
+          paint();
+          layer?.querySelector(`[data-pk-form="${pressed}"]`)?.focus({ preventScroll: true });
+        },
         onEdited: (msg, { repaint = true } = {}) => {
           onChange?.();
           if (msg) layerNotice?.(msg);
@@ -617,6 +654,7 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
       giving = give;
       reminding = remind ? {} : null;
       naming = null;
+      form = null;
       paint();
       if (name) setNaming({});
       else if (remind) showPart('.pk-mdv-remind');

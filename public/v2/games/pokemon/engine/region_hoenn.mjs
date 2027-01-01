@@ -19,6 +19,9 @@ export const TRICK_ROOMS = Object.freeze(['room_1', 'room_2', 'room_3', 'room_4'
 /** Where the player stands after soaring down: `{ kind, spot }`, null = nowhere of that sort. */
 const mirageOf = (v) => (isObject(v) && typeof v.kind === 'string' && v.kind && ['string', 'number'].includes(typeof v.spot) && v.spot !== '' ? { kind: v.kind, spot: v.spot } : null);
 
+/** The fossil dug out of the desert, by the Pokémon it becomes; the other one is somebody else's to give. */
+export const FOSSILS = Object.freeze(['345', '347']);
+
 /** Always a new, detached object; safe with missing or broken values. */
 export function normalizeHoenn(raw) {
   const src = isObject(raw) ? raw : {};
@@ -30,6 +33,7 @@ export function normalizeHoenn(raw) {
     tutors: strings(src.tutors), // moves taught by the tutors of the region
     megaSeen: strings(src.megaSeen), // Mega and Primal forms met (keys of `pokedex.megaForms`)
     mirage: mirageOf(src.mirage),
+    fossil: FOSSILS.includes(src.fossil) ? src.fossil : null, // one of FOSSILS, once and for all
   };
 }
 
@@ -41,7 +45,10 @@ const pickOnce = (key, values) => (rs, value) => {
 };
 
 /** What a story choice may write (`choices[].set.path`), once and for all. */
-const choices = Object.freeze({ variant: pickOnce('variant', VARIANTS) });
+const choices = Object.freeze({
+  variant: pickOnce('variant', VARIANTS),
+  'hoenn.fossil': (rs, value) => pickOnce('fossil', FOSSILS)(mine(rs), value),
+});
 
 /** Every species of the regional Pokédex but the two given out later (`config.dexCompleteExempt`) caught. The shared rule counts the ones met. */
 export function hoennDexReady(db, rs) {
@@ -78,8 +85,11 @@ export function megaSeenAll(db, rs) {
 /** Every room of the Trick House solved. */
 export const trickSolved = (_, rs) => normalizeHoenn(rs?.hoenn).trick.length === TRICK_ROOMS.length;
 
+/** The 50th battle of the Super Single won, where the lady of the house waits. */
+const maison50 = (_, rs) => (rs?.frontier?.best?.maison_super || 0) >= 50;
+
 /** Conditions the data names (`config.cardStars[].rule`, `stage.clearRule`, `gates[].unlock.requireRule`, `leads[].need.rule`, `people[].allTrainers`). */
-const rules = Object.freeze({ trickSolved, hoennDexReady, regiSealed, sealBroken, hoennLeagueCleared, leagueRematch: hoennLeagueCleared, megaSeenAll });
+const rules = Object.freeze({ maison50, trickSolved, hoennDexReady, regiSealed, sealBroken, hoennLeagueCleared, leagueRematch: hoennLeagueCleared, megaSeenAll });
 
 /** What the end of a stage does besides its rewards (`onClear`, with `:argument`). */
 const onClear = Object.freeze({});
@@ -111,6 +121,9 @@ function onLeagueWin(rs, { stronger }) {
   rs.bag[STRONG_PRIZE] = (Number(rs.bag[STRONG_PRIZE]) || 0) + 1;
   return [{ slug: STRONG_PRIZE, qty: 1 }];
 }
+
+/** The Mega and Primal forms that showed themselves so far, on either side of a battle. */
+const formsMet = (rs) => strings(rs?.hoenn?.megaSeen);
 
 /** Where ash falls, what gathers it, and how it lies there after every battle won: seven heaps, now and then a large one. */
 const ASH = Object.freeze({ stageId: 'hn_rt113', sack: 'soot-sack', heaps: 7, max: 9999, bigOdds: 0.15, small: [5, 15], big: [20, 100] });
@@ -176,5 +189,5 @@ function spotShut(rs, placeId, spot) {
 }
 
 export default Object.freeze({
-  choices, onClear, rules, assets, leaguePrizes: Object.freeze([STRONG_PRIZE]), onLeagueWin, onBattleEnd, seal, soot, mirage, spotShut,
+  choices, onClear, rules, assets, leaguePrizes: Object.freeze([STRONG_PRIZE]), onLeagueWin, onBattleEnd, formsMet, seal, soot, mirage, spotShut,
 });
