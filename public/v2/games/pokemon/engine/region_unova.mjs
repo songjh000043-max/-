@@ -52,6 +52,8 @@ export function normalizeUnova(raw) {
     unovaDexReady: src.unovaDexReady === true,
     fossil: FOSSILS.includes(src.fossil) ? src.fossil : null, // one of FOSSILS, once and for all
     fusion: copy(src.fusion), // the dragon that waits inside the other one
+    rotations: copy(src.rotations) || {}, // the lists of the dome and of the cruise
+    lost: copy(src.lost), // the phone picked up at the amusement park; both are read by rotation.mjs
   };
 }
 

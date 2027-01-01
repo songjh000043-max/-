@@ -7,6 +7,7 @@ import {
   withLook,
   getSpriteBottomTrim,
   getSpriteTopTrim,
+  isLargeSprite,
   getSpritePose,
   getTrainerSprite as trainerSpriteFn,
   loadImage,
@@ -122,6 +123,8 @@ function fitMegaFoe({ lift, top, bottom, pad }) {
 }
 /** Mega Evolution and Primal Reversion: white (ms), a ring, the new picture. */
 const MEGA_SHOW_MS = { white: 350, ring: 450, reveal: 400 };
+const FORM_SHOW_MS = 400; // another form of a large picture (Zen Mode, Pirouette Forme): the words wait for it
+const GEM_SPARKLE_MS = 300; // a gem that is used up: a small star next to the name
 const PRIMAL_MARKS = { water: 'α', other: 'Ω' };
 const MEGA_STYLE_ID = 'pk-mega-show-style';
 const G = '.game-host[data-game="pokemon"]';
@@ -131,6 +134,9 @@ ${G} .pk-mega-white { position: absolute; left: 50%; bottom: 0; translate: -50% 
 ${G} .pk-mega-ring { position: absolute; left: 50%; bottom: 6%; width: 84%; aspect-ratio: 1; translate: -50% 0; box-sizing: border-box; border: 4px solid #f8d030; border-radius: 50%; box-shadow: 0 0 0 2px #fff, inset 0 0 0 2px #fff; opacity: 0; pointer-events: none; }
 ${G} .pk-mega-ring[data-ring="red"] { border-color: #e04838; }
 ${G} .pk-mega-ring[data-ring="blue"] { border-color: #3080e8; }
+${G} .pk-hud-gem { position: absolute; width: 16px; height: 16px; opacity: 0; pointer-events: none; }
+${G} .pk-hud-gem::before, ${G} .pk-hud-gem::after { content: ""; position: absolute; inset: 0; background: #705810; clip-path: polygon(50% 0, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0 50%, 36% 36%); }
+${G} .pk-hud-gem::after { inset: 3px; background: #f8d030; }
 ${G} .pk-hud-mega { flex: none; width: 14px; height: 14px; border-radius: 50%; background: #705810; color: #f8d030; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center; }
 ${G} .pk-hud-mega[hidden] { display: none; }
 ${G} .pk-hud-mega[data-mark="red"] { background: #b83020; color: #fff; }
@@ -142,7 +148,8 @@ function ensureMegaStyle() {
 }
 /** What a Mega or Primal form is told by: 'red' | 'blue' for the two primal ones, else 'gold'. */
 const megaColour = (form) => (!form?.orb ? 'gold' : form.types.includes('water') ? 'blue' : 'red');
-const isMegaArt = (src) => /_(?:mega|primal)[a-z_]*\.png/.test(src);
+/** Is `src` a picture of 96 pixels? A Mega form is told by its name, should the table of sizes not be there. */
+const isMegaArt = (src) => /_(?:mega|primal)[a-z_]*\.png/.test(src) || isLargeSprite(src);
 
 
 /**
@@ -2489,6 +2496,19 @@ export function createStageUI(host, callbacks = {}) {
     hud.mega.setAttribute('aria-label', form.nameKo);
   }
 
+  /** A gem strengthens a move: a star beside the name for a moment. Nothing waits for it; without animations the line alone tells it. */
+  function playGem(hud) {
+    if (isFastAnim() || !canAnimateNode(hud.card) || !isRendered(hud.card)) return;
+    ensureMegaStyle();
+    const title = hud.name.parentElement;
+    const star = el('span', { class: 'pk-hud-gem', 'aria-hidden': 'true' });
+    star.style.left = `${title.offsetLeft + title.offsetWidth + 2}px`;
+    star.style.top = `${title.offsetTop + 2}px`;
+    hud.card.append(star);
+    const gone = () => star.remove();
+    star.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1.2)', offset: .5 }, { opacity: 0, transform: 'scale(.8)' }], { duration: GEM_SPARKLE_MS, easing: 'ease-out' }).finished.then(gone, gone);
+  }
+
   function syncPlayerSize() {
     const isMega = !playerSprite.classList.contains('pk-is-trainer') && isMegaArt(lastPlayerSpriteSrc);
     if (isMega) ensureMegaStyle();
@@ -2997,7 +3017,7 @@ export function createStageUI(host, callbacks = {}) {
         worn[targetSide] = null;
         stageTransition(targetSide === 'enemy' ? [enemyActor, enemyShadow] : [playerActor], () => showLooks(db, targetSide, mon, ev.value, ev.shiny));
         if (ev.guise && mon) nameHud(targetSide === 'enemy' ? enemyHud : playerHud, db, mon, targetSide);
-        if (!(await wait(240, token))) return false;
+        if (!(await wait(isMegaArt(targetSide === 'enemy' ? lastEnemySpriteSrc : lastPlayerSpriteSrc) ? FORM_SHOW_MS : 240, token))) return false;
         continue;
       }
 
@@ -3087,6 +3107,7 @@ export function createStageUI(host, callbacks = {}) {
       }
 
       if (ev.text || ev.message) {
+        if (ev.gem) playGem(targetSide === 'enemy' ? enemyHud : playerHud);
         await emitText(ev.text || ev.message, ev.speaker || '');
         if (!(await wait(120, token))) return false;
       }

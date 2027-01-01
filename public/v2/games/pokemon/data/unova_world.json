@@ -439,9 +439,7 @@
    "mapImage": "maps/unova_fly_map.png",
    "hasCenter": true,
    "facilities": [
-    "center",
-    "market",
-    "move_tutor"
+    "center"
    ],
    "stageIds": [
     "un_tw_driftveil",
@@ -493,8 +491,7 @@
    "mapImage": "maps/unova_fly_map.png",
    "hasCenter": true,
    "facilities": [
-    "center",
-    "move_tutor"
+    "center"
    ],
    "stageIds": [
     "un_tw_lentimas"
@@ -559,8 +556,7 @@
    "mapImage": "maps/unova_fly_map.png",
    "hasCenter": true,
    "facilities": [
-    "center",
-    "move_tutor"
+    "center"
    ],
    "stageIds": [
     "un_tw_humilau",
@@ -658,8 +654,7 @@
    "hasCenter": true,
    "facilities": [
     "center",
-    "fossil",
-    "move_tutor"
+    "fossil"
    ],
    "stageIds": [
     "un_tw_nacrene"
@@ -9561,8 +9556,9 @@
   "un_tw_nimbasa": {
    "id": "dropped_item",
    "item": "dropped-item",
-   "afterStage": "un_tw_nimbasa",
-   "by": "people"
+   "afterStage": "un_gym_nimbasa",
+   "by": "people",
+   "sourceKo": "뇌문시티 유원지에서 주워요 · 뇌문체육관을 이긴 뒤"
   },
   "un_medal_office": {
    "id": "medal_box",
@@ -12076,8 +12072,8 @@
     }
    ],
    "allTrainers": "domeCleared",
-   "lineKo": "오늘의 선수를 모두 이기셨군요! 기념품을 받아 주세요!",
-   "waitKo": "지금 명단의 선수를 모두 이기면 기념품을 드려요!",
+   "lineKo": "스포츠 돔의 선수를 모두 이기셨군요! 기념품을 받아 주세요!",
+   "waitKo": "이곳에 오는 선수를 한 번씩 모두 이기면 기념품을 드려요!",
    "afterKo": "다음 시합도 기대할게요!",
    "source": "authored_system",
    "adapted": true
@@ -12150,6 +12146,50 @@
  "berryFields": [],
  "apricornTrees": {},
  "config": {
+  "dexStart": 0,
+  "detailForms": {
+   "555": {
+    "": "노말모드",
+    "555-zen": "달마모드"
+   },
+   "585": {
+    "": "봄",
+    "summer": "여름",
+    "autumn": "가을",
+    "winter": "겨울"
+   },
+   "586": {
+    "": "봄",
+    "summer": "여름",
+    "autumn": "가을",
+    "winter": "겨울"
+   },
+   "641": {
+    "": "화신폼",
+    "641-therian": "영물폼"
+   },
+   "642": {
+    "": "화신폼",
+    "642-therian": "영물폼"
+   },
+   "645": {
+    "": "화신폼",
+    "645-therian": "영물폼"
+   },
+   "646": {
+    "": "원종",
+    "646-black": "블랙",
+    "646-white": "화이트"
+   },
+   "647": {
+    "": "평소의 모습",
+    "647-resolute": "각오의 모습"
+   },
+   "648": {
+    "": "보이스폼",
+    "648-pirouette": "스텝폼"
+   }
+  },
   "text": {
    "clearKo": "하나지방 클리어",
    "championKo": "하나 챔피언",

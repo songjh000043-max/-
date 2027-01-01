@@ -1,10 +1,11 @@
 // Shared kit of the menu modules (menus.mjs, pt_*.mjs): styles, DOM + icon helpers, modal shell, drag & drop, stat helpers.
 
+import { formToolOf } from '../engine/form_change.mjs';
 import { gracideaBlock } from '../engine/gifts.mjs';
 import { evTotal, getLevelUpEvolutionCandidates, getUsableEvoTargets, isHiddenAbility, nextAbility, PP_UPS_MAX, statNature, trainableStats } from '../engine/pokemon.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { lookOf } from '../engine/looks.mjs';
-import { configOf, regionById, regionOf } from '../engine/region.mjs';
+import { configOf, hasFeature, regionById, regionOf } from '../engine/region.mjs';
 import { EV_STAT_MAX, EV_TOTAL_MAX, isHoldable } from '../engine/state.mjs';
 import { assetUrl, getPokemonSprite, glueDots, hasShinySprite, withLook } from './assets.mjs';
 import { PT_FLY_CSS } from './pt_fly_style.mjs';
@@ -983,8 +984,12 @@ export function isTargetedItem(db, item) {
   return false;
 }
 
+/** A tool that turns a form: it opens a window of its own (form_change.mjs), where only those it works on can be chosen. */
+export const isFormTool = (db, item) => Boolean(item && hasFeature(db, 'formChange') && formToolOf(db, item.slug));
+
 export function isUsableItem(db, item) {
   if (!item) return false;
+  if (isFormTool(db, item)) return true;
   if (item.slug === 'gracidea') return true;
   if (item.pocket === 'medicine' || (item.pocket === 'berries' && berryWorks(item)) || item.flute) return true;
   if (isEvolutionItem(db, item.slug)) return true;

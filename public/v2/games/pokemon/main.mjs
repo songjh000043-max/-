@@ -152,7 +152,10 @@ import { createSoaringFeature } from './ui/soaring.mjs';
 import { createSeasonsFeature } from './ui/seasons.mjs';
 import { createFormChangeFeature } from './ui/form_change.mjs';
 import { createHollowFeature } from './ui/hollow.mjs';
-import './engine/hollow.mjs'; // on the list of modules already; goes once ui/hollow.mjs, an empty frame so far, asks it
+import { createPwtFeature } from './ui/pwt.mjs';
+import { createInfinityTowerFeature } from './ui/infinity_tower.mjs';
+import { createAvenueFeature } from './ui/avenue.mjs';
+import { createMedalsFeature } from './ui/medals.mjs';
 import { createHoneyFeature } from './ui/honey.mjs';
 import { createBerriesFeature } from './ui/berries.mjs';
 import { createUndergroundFeature } from './ui/underground.mjs';
@@ -162,7 +165,7 @@ import { createBattlegroundFeature } from './ui/battleground.mjs';
 import { createResortFeature } from './ui/resort.mjs';
 import { createGiftsFeature } from './ui/gifts.mjs';
 import { createTrainersFeature } from './ui/trainers.mjs';
-import { createWildFeature, hasFighter, NO_FIGHTER_KO, noWildKo, REST_FIRST_KO } from './ui/wild.mjs';
+import { createWildFeature, emptyNowKo, hasFighter, NO_FIGHTER_KO, noWildKo, REST_FIRST_KO } from './ui/wild.mjs';
 import { createRadarFeature } from './ui/radar.mjs';
 import { createAmityFeature } from './ui/amity.mjs';
 import { createFindsFeature } from './ui/finds.mjs';
@@ -227,6 +230,7 @@ const FEATURES = [
   ['dungeonPuzzle', createDungeonPuzzleFeature], ['trainerTower', createTrainerTowerFeature], ['gymPuzzle', createGymPuzzleFeature],
   ['sootGlass', createSootGlassFeature], ['regiSeal', createRegiSealFeature], ['soaring', createSoaringFeature],
   ['seasons', createSeasonsFeature], ['formChange', createFormChangeFeature], ['hiddenGrotto', createHollowFeature],
+  ['pwt', createPwtFeature], ['infinityTower', createInfinityTowerFeature], ['joinAvenue', createAvenueFeature], ['medalRally', createMedalsFeature],
 ];
 
 /**
@@ -1940,6 +1944,13 @@ async function startGame(host, api, server) {
     const here = getStage(db, getRegionState().stageId);
     const drawn = (stage) => stage?.locationKo === nameKo && stage.scenery?.picture;
     if (drawn(here) && underWater(here)) return here.scenery.underPicture;
+    // The place in the coat of the season (`seasonPictures`), where the region has seasons and the place more than one look.
+    const season = seasonNow(db, getRegionState());
+    if (season) {
+      const turned = (stage) => stage?.locationKo === nameKo && stage.scenery?.seasonPictures?.[season];
+      const picture = turned(here) || turned(db.story.stages.find(turned)) || world()?.seasonPictures?.[nameKo]?.[season];
+      if (picture) return picture;
+    }
     return drawn(here) || drawn(db.story.stages.find(drawn)) || world()?.pictures?.[nameKo] || '';
   }
   const roadScene = createRoadScene();
@@ -2033,6 +2044,8 @@ async function startGame(host, api, server) {
       text = devOn() ? '야생 포켓몬 차단이 켜져 있어요! 만날 트레이너가 더 없어요.' : '스프레이가 켜져 있어요! 만날 트레이너가 더 없으니, 야생 포켓몬을 만나려면 스프레이를 꺼 주세요.';
     } else if (!summary.road) {
       text = cleared ? stage.revisitNpc?.text || '' : '내리막길을 따라 달려 보세요. 사이클링 트레이너가 차례로 나타나요.';
+    } else if (cleared && emptyNowKo(db, stage, rs)) {
+      text = emptyNowKo(db, stage, rs);
     } else if (cleared && freshRoadClear(rs, summary)) {
       text = `${withJosa(stage.locationKo || stage.nameKo, '은', '는')} 다 지나왔어요. 포켓몬을 더 찾아보거나 다음 길로 가 봐요.`;
     } else if (cleared && stage.weather) {
@@ -3538,6 +3551,9 @@ async function startGame(host, api, server) {
     );
   }
 
+  /** The window of the form tools, where there are any. It takes the place of the menu it was asked for in; during a battle it only says why not. */
+  const formChange = () => features.find((f) => f.kind === 'formChange');
+
   function openMenu(menuId, menuOpts = {}) {
     if (save.currentRegion) syncNight(getRegionState());
     if (menuId === 'dev') {
@@ -3595,6 +3611,7 @@ async function startGame(host, api, server) {
           playerGender: rs.playerGender || 'male',
           leads: getLegendLeads(db, world(), rs, devOn()),
           swarm: swarmNews(rs),
+          seasons: features.find((f) => f.kind === 'seasons')?.strip() || null,
           onLead: followRumour,
           onFly: async (locId) => {
             if (rs.activeBattle && !rs.activeBattle.outcome) {
@@ -3691,6 +3708,10 @@ async function startGame(host, api, server) {
               features.find((f) => f.kind === 'apricorn')?.open('apricorn_box');
               return;
             }
+            if (formChange()?.takes(slug)) {
+              formChange().open(slug, { back: 'bag' });
+              return;
+            }
             if (slug === POKE_RADAR) {
               closeModal();
               features.find((f) => f.kind === 'radar')?.open();
@@ -3759,6 +3780,7 @@ async function startGame(host, api, server) {
             if (res.ok) persist();
             return res;
           },
+          onForm: formChange() ? (slug, mon) => formChange().open(slug, { uid: mon.uid, back: 'party' }) : undefined,
           payRename,
           payItem,
           devMode: devOn(),

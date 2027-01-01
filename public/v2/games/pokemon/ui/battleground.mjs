@@ -1,6 +1,13 @@
-/** Survival Area: the Battleground café and the advanced move tutor; the dojo of the Gym Leaders; the two other shard tutors and Grandma Wilma's house (facility contract: `features` in main.mjs). Rules live in engine/battleground.mjs. */
-import { isOpen } from './menu_kit.mjs';
+/**
+ * Survival Area: the Battleground café and the advanced move tutor; the dojo of the Gym Leaders; the two other shard tutors and Grandma Wilma's
+ * house (facility contract: `features` in main.mjs). Rules live in engine/battleground.mjs. Also those who are met a few at a time and the owner
+ * of the lost phone, where the facilities file of the region has them (engine/rotation.mjs).
+ */
+import { isOpen, tapOnce } from './menu_kit.mjs';
 import * as B from '../engine/battleground.mjs';
+import * as T from '../engine/rotation.mjs';
+import { costTag } from '../engine/points.mjs';
+import { formatStoryText } from '../engine/story.mjs';
 import { SPHERE_COLORS, SPHERE_NAMES, sphereTotal } from '../engine/underground.mjs';
 import { keepScroll } from './battle_controls.mjs';
 import { tutorPanel } from './frontier.mjs';
@@ -35,6 +42,8 @@ ${R} .pk-bg-text strong { font-size: 14px; }
 ${R} .pk-bg-line { min-height: 36px; font-size: 13px; line-height: 1.4; word-break: keep-all; }
 ${R} .pk-bg-guest > .pk-btn { grid-column: 1 / -1; margin-left: 4px; }
 ${R} .pk-bg-talk { display: flex; align-items: center; gap: 12px; }
+${R} .pk-bg-call { display: flex; flex-direction: column; gap: 4px; }
+${R} .pk-bg-call p { font-size: 14px; }
 ${R} .pk-bg-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
 ${R} .pk-bg-stamp {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 2px solid #314a62;
@@ -70,6 +79,11 @@ const btn = (text, onClick, { primary = false, disabled = false, data, label } =
   type: 'button', className: `pk-btn ${primary ? 'pk-btn-primary' : ''}`.trim(), disabled, dataset: data, 'aria-label': label, onClick,
 }, text);
 
+/** Ids of the windows `facilities.rotations` and `facilities.lost` open. */
+const ROTATION = 'rotation:';
+const rotationId = (id) => (String(id).startsWith(ROTATION) ? id.slice(ROTATION.length) : '');
+const LOST = 'lost_item';
+
 export function createBattlegroundFeature(ctx) {
   ensureStyles();
   const { db } = ctx;
@@ -93,12 +107,14 @@ export function createBattlegroundFeature(ctx) {
 
   /** `id` = facility id; the window opens at once and fills in when its data is there (the dojo reads the region's own). */
   async function openWindow(id, keep = {}) {
-    const ready = () => data || id === 'dojo';
+    const ready = () => data || id === 'dojo' || id === LOST || Boolean(rotationId(id));
     const house = B.SHARD_HOUSES[id];
+    const rotation = T.rotationOf(db, rotationId(id));
+    const title = rotation ? [rotation.titleKo, rotation.enterKo] : id === LOST ? [T.lostOf(db).titleKo, T.lostOf(db).placeKo] : TITLES[id];
     ui = { id, tab: 'today', mon: -1, coin: house ? 'shard' : 'bp', talk: null, ...keep };
     const content = el('div', { className: 'pk-bg-body' });
     modal = facModal({
-      name: id, title: TITLES[id]?.[0] || '기술가르침 집', subtitle: TITLES[id]?.[1] || (house ? `${house.placeKo} · 조각과 교환` : '고급 기술'),
+      name: rotationId(id) || id, title: title?.[0] || '기술가르침 집', subtitle: title?.[1] || (house ? `${house.placeKo} · 조각과 교환` : '고급 기술'),
       size: 'pk-modal-md', onClose: ctx.closeModal, bodyChildren: [content],
     });
     modal.panel.classList.add('pk-bgw', 'pk-fr');
@@ -124,7 +140,7 @@ export function createBattlegroundFeature(ctx) {
     const { content } = modal;
     const focused = document.activeElement;
     if (focused && content.contains(focused)) focused.blur();
-    const nodes = { battleground: cafeView, dojo: dojoView }[ui.id]?.() || tutorView();
+    const nodes = { battleground: cafeView, dojo: dojoView, [LOST]: lostView }[ui.id]?.() || (rotationId(ui.id) ? rotationView(rotationId(ui.id)) : tutorView());
     keepScroll(content, () => content.replaceChildren(...nodes.filter(Boolean)));
   }
   const set = (next) => { ui = { ...ui, ...next }; paint(); };
@@ -240,9 +256,144 @@ export function createBattlegroundFeature(ctx) {
     ];
   }
 
+  /* ---------------- a few at a time ---------------- */
+
+  const tale = (text, values = null) => formatStoryText(text, ctx.rs(), db, values);
+  const talkOf = (team) => (ui.talk && team ? el('div', { className: 'pk-card-sub pk-bg-talk', dataset: { bgTalk: ui.talk.won ? 'win' : 'lose' } }, [
+    makeImg(team.sprite, '', { size: 56 }),
+    el('span', { className: 'pk-bg-text' }, [small(team.nameKo), el('strong', { text: ui.talk.won ? tale(team.outro) : '좋은 승부였어요. 언제든 다시 겨룰 수 있어요!' }), ui.talk.note ? small(ui.talk.note) : null]),
+  ]) : null);
+  const tiredNote = (rs) => (B.canFight(rs) ? null : el('div', { className: 'pk-note', dataset: { bgTired: '1' }, text: '싸울 수 있는 포켓몬이 없어요. 포켓몬센터에서 쉬고 오세요.' }));
+
+  function rival(team, { beaten = false, block = '' } = {}) {
+    const levels = team.party.map((m) => m.level);
+    const [low, high] = [Math.min(...levels), Math.max(...levels)];
+    const label = beaten ? '이겼어요' : '승부한다';
+    const line = beaten ? team.rematchLineKo || team.outro : team.intro;
+    return el('div', { className: `pk-bg-guest ${beaten ? 'is-done' : ''}`, dataset: { bgGuest: team.id } }, [
+      makeImg(team.sprite, '', { size: 64 }),
+      el('span', { className: 'pk-bg-text' }, [
+        small(team.titleKo), el('strong', { text: team.nameKo }), line ? el('span', { className: 'pk-bg-line', text: tale(line) }) : null,
+        small(`Lv.${low === high ? low : `${low}~${high}`} ${levels.length}마리 · 상금\u00a0${formatMoney(team.prizeMult * 4 * high)}`),
+      ]),
+      btn(label, () => fight(team.id), { primary: !beaten, disabled: beaten || Boolean(block), data: { bgFight: team.id }, label: `${team.nameKo} ${label}` }),
+    ]);
+  }
+
+  function rotationView(id) {
+    const rs = ctx.rs();
+    const cfg = T.rotationOf(db, id);
+    const lock = T.rotationLock(db, rs, id, ctx.devOn());
+    if (lock) return [el('div', { className: 'pk-note', dataset: { bgLock: '1' }, text: `${lock}.` })];
+    if (!T.rotationList(db, rs, id)) { // the first list is there from the start
+      T.newRotation(db, rs, id, newSeed(), ctx.devOn());
+      ctx.persist();
+    }
+    const { teams, won, all } = T.rotationList(db, rs, id);
+    const cost = all ? 0 : ctx.priceOf('field');
+    return [
+      talkOf(teams.find(({ team }) => team.id === ui.talk?.id)?.team) || el('p', { className: 'pk-bg-small', text: cfg.noteKo }),
+      all ? el('div', { className: 'pk-note', dataset: { bgAll: '1' }, text: cfg.allKo }) : tiredNote(rs),
+      el('div', { className: 'pk-fr-title', dataset: { bgWon: `${won}/${teams.length}` }, text: `이긴 ${cfg.whoKo} ${won} / ${teams.length}` }),
+      el('div', { className: 'pk-bg-list' }, teams.map(({ team, beaten }) => rival(team, { beaten, block: T.rotationBlock(db, rs, id, team.id) }))),
+      btn(`${cfg.newKo}${costTag(cost)}`, tapOnce(() => renew(id, cost)), { primary: all, data: { bgRenew: id } }),
+    ];
+  }
+  const newSeed = () => Math.floor(Math.random() * 0xffffffff);
+
+  async function renew(id, cost) {
+    const cfg = T.rotationOf(db, id);
+    const mine = modal;
+    const seed = newSeed(); // once, for the try and the deed
+    const res = await ctx.payFor({ cost, reasonKo: `${cfg.titleKo} ${cfg.enterKo}`, whatKo: '새로 시작하려면', run: (r) => T.newRotation(db, r, id, seed, ctx.devOn()) });
+    if (!res) return;
+    if (res.ok) {
+      await ctx.persist();
+      ctx.updateHeader();
+    }
+    if (mine !== modal || !isOpen(mine.backdrop)) return;
+    if (res.ok) set({ talk: null });
+    else notice(res.reason, true);
+  }
+
+  /* ---------------- the lost phone ---------------- */
+
+  /** What was said, line by line, under the name of whoever said it. */
+  const said = (head, lines, data) => el('div', { className: 'pk-card-sub pk-bg-call', dataset: { bgCall: data } }, [
+    small(head), ...lines.map((line) => el('p', { text: tale(line, { count: ctx.rs().badges?.length || 0 }) })),
+  ]);
+
+  function lostView() {
+    const rs = ctx.rs();
+    const cfg = T.lostOf(db);
+    const owner = T.ownerOf(db, rs);
+    const state = T.lostState(db, rs, ctx.devOn());
+    const { phase, calls, team, left, won, total } = state;
+    if (ui.scene != null) {
+      const parts = [owner.meet, [owner.gave, ...owner.thanks], [owner.again, ...owner.bye]];
+      const last = ui.scene === parts.length - 1;
+      return [said(`${cfg.placeKo} · ${owner.nameKo}`, parts[ui.scene], `scene:${ui.scene}`),
+        btn(last ? '작별 인사를 한다' : '다음', () => (last ? leaveLost() : set({ scene: ui.scene + 1 })), { primary: true, data: { bgScene: String(ui.scene) } })];
+    }
+    if (phase === 'shut' || phase === 'done') return [el('div', { className: 'pk-note', dataset: { bgLock: '1' }, text: '지금은 아무것도 떨어져 있지 않아요.' })];
+    if (phase === 'ring') {
+      return [
+        el('p', { className: 'pk-bg-small', text: '유원지 바닥에 누군가의 라이브캐스터가 떨어져 있어요.' }),
+        btn('줍는다', tapOnce(async () => {
+          if (!T.pickUpLost(db, ctx.rs(), ctx.devOn())) return;
+          await ctx.persist();
+          notice(ctx.gotItemLine(db.items[cfg.item].nameKo));
+          paint();
+        }), { primary: true, data: { bgPick: '1' } }),
+      ];
+    }
+    const talk = phase === 'meet' ? [...owner.strong, ...owner.come] : calls ? owner.calls[calls - 1] : owner.first;
+    return [
+      calls || phase === 'meet' ? null : el('div', { className: 'pk-note', text: cfg.ring.map((line) => tale(line)).join(' ') }),
+      said(`${owner.nameKo}에게서 온 전화`, talk, phase === 'meet' ? 'come' : String(calls)),
+      talkOf(ui.talk && T.teamOfLost(db, ui.talk.id)),
+      el('div', { className: 'pk-fr-title', dataset: { bgWon: `${won}/${total}` }, text: `${cfg.placeKo}에서 이긴 트레이너 ${won} / ${total}` }),
+      phase === 'fight' ? tiredNote(rs) : null,
+      phase === 'fight' ? el('div', { className: 'pk-bg-list' }, [rival(team, { block: T.lostBlock(db, rs, team.id) })]) : null,
+      phase === 'wait' ? el('div', { className: 'pk-note', dataset: { bgLeft: String(left) }, text: `배틀을 ${left}번 더 하면 ${owner.nameKo}에게서 다시 전화가 와요. 어디에서 누구와 싸워도 돼요.` }) : null,
+      phase === 'meet' ? btn(`${cfg.placeKo}에서 만난다`, tapOnce(async () => {
+        if (!T.giveLostBack(db, ctx.rs())) return;
+        set({ scene: 0 });
+        await ctx.persist();
+      }), { primary: true, data: { bgMeet: '1' } }) : null,
+    ];
+  }
+
+  function leaveLost() {
+    ctx.closeModal();
+    if (!ctx.isBusy()) ctx.renderCurrentView({ instant: true });
+  }
+
+  /** The phone rings wherever the player is; what was said stays in the window until the next call. */
+  function tellCall(rs, lines) {
+    if (!lines) return;
+    const cfg = T.lostOf(db);
+    const { team } = T.lostState(db, rs);
+    const town = ctx.world().towns.find((t) => t.id === cfg.town)?.nameKo || '';
+    ctx.announce(`${T.ownerOf(db, rs).nameKo}에게서 전화가 왔다! 「${tale(lines[0])}」`);
+    ctx.announce(`${town}의 ${cfg.placeKo}에서 ${team.titleKo} ${withJosa(team.nameKo, '이', '가')} 기다린다!`);
+  }
+
   async function fight(id) {
     const rs = ctx.rs();
     if (ctx.isBusy() || rs.activeBattle) return;
+    const list = rotationId(ui.id);
+    if (list || ui.id === LOST) {
+      const held = list ? T.rotationBlock(db, rs, list, id) : T.lostBlock(db, rs, id);
+      if (held) {
+        notice(`${held}.`, true);
+        return;
+      }
+      const bout = list ? T.rotationOptions(db, rs, list, id) : T.lostOptions(db, rs);
+      ctx.closeModal();
+      await ctx.startBattle(bout, { word: bout.enemyTrainer.intro || '' });
+      return;
+    }
     const dojo = ui.id === 'dojo';
     const reason = dojo ? B.dojoBlock(db, rs, id, { devMode: ctx.devOn() }) : B.challengeBlock(rs, id, { devMode: ctx.devOn() });
     if (reason) {
@@ -340,17 +491,40 @@ export function createBattlegroundFeature(ctx) {
     kind: B.BATTLEGROUND_KIND,
     facilities: ['battleground', 'survival_tutor', 'shard_tutor_212', 'shard_tutor_snowpoint', 'wilma', 'dojo'],
     ownsLoss: true,
+    opens: (id) => id === LOST ? Boolean(T.lostOf(db)) : Boolean(T.rotationOf(db, rotationId(id))),
     quick(rs) {
       const w = ctx.world();
       const town = rs.currentFlyId ? Object.values(w.towns).find((t) => t.mapId === rs.currentFlyId) : getTownForStage(w, rs.stageId);
       const house = TOWN_HOUSES[town?.id] || (rs.currentFlyId ? null : ROAD_HOUSES[rs.stageId]);
       const rows = house ? [house] : [];
       if (town?.facilities?.includes('dojo')) rows.push({ id: 'dojo', label: '격투도장', sub: '관장 재대결' });
+      const list = T.rotationHere(db, rs);
+      if (list) {
+        const now = T.rotationList(db, rs, list);
+        const sub = T.rotationLock(db, rs, list, ctx.devOn()) || (!now ? '지금 겨룰 수 있어요' : now.all ? '모두 이겼어요' : `${now.teams.length}명 가운데 ${now.won}명 이김`);
+        rows.push({ id: ROTATION + list, label: T.rotationOf(db, list).enterKo, sub });
+      }
+      if (T.lostHere(db, town)) {
+        const { phase, left, won, total } = T.lostState(db, rs, ctx.devOn());
+        const sub = { ring: '유원지에서 울리고 있다', wait: `다음 전화까지 배틀 ${left}번`, fight: `관람차 앞의 승부 ${won + 1}/${total}`, meet: '주인이 찾아왔다' }[phase];
+        if (sub) rows.push({ id: LOST, label: phase === 'ring' ? '떨어진 라이브캐스터' : T.lostOf(db).titleKo, sub });
+      }
       return rows;
     },
     open: (id) => { if (id === 'wilma') openWilma(); else openWindow(id); },
+    /** The owner of the lost phone calls after every few battles, whoever they were fought with. */
+    battleEnd(rs, n) {
+      tellCall(rs, T.lostBattles(db, rs, n));
+    },
     afterBattle: (outcome, battle) => {
       const rested = !B.canFight(ctx.rs());
+      const { rotation, lost, trainerId } = battle.special;
+      if (rotation || lost) {
+        const res = rotation ? T.finishRotation(db, ctx.rs(), battle, outcome) : T.finishLost(db, ctx.rs(), battle, outcome);
+        ui.talk = { id: trainerId, won: outcome === 'win', note: rested ? '잠시 쉬어 포켓몬이 모두 건강해졌어요.' : '' };
+        tellCall(ctx.rs(), res.call);
+        return;
+      }
       if (battle.special.dojo) {
         const { first, all } = B.finishDojo(db, ctx.rs(), battle, outcome);
         ui.talk = {
@@ -366,7 +540,8 @@ export function createBattlegroundFeature(ctx) {
     },
     resumeView: (outcome, battle) => {
       ctx.renderCurrentView({ instant: true });
-      openWindow(battle?.special?.dojo ? 'dojo' : 'battleground', { talk: ui.talk });
+      const { dojo, rotation, lost } = battle?.special || {};
+      openWindow(rotation ? ROTATION + rotation : lost ? LOST : dojo ? 'dojo' : 'battleground', { talk: ui.talk });
       return true;
     },
   };

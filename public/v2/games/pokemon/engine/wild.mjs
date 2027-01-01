@@ -16,7 +16,7 @@
  */
 import { configOf, hasHM, onSide, regionOf, ownOf, seasonNow } from './region.mjs';
 import { shinyRolls } from './charms.mjs';
-import { dayNumber, dayPartIndex } from './clock.mjs';
+import { dayNumber, dayPartIndex, SEASON_KO } from './clock.mjs';
 import { withJosa } from './josa.mjs';
 import { openLetters } from './alph_ruins.mjs';
 import { giveWildLook, lettersMet, seeMon, turnLook, UNOWN } from './looks.mjs';
@@ -84,6 +84,35 @@ function entriesNow(db, place, rs, now = Date.now()) {
     const spot = id === MAIN_SPOT ? undefined : id;
     return [...entries.filter((e) => !there(e)), ...blend(entries.filter(there), rows.filter((r) => inGame(r))).map((e) => ({ ...e, spot }))];
   }, live);
+}
+
+/**
+ * What only this season has, by place of the map (`stageToMapId`): a Pokémon no other season shows there, a coat of the season, a way that is open now
+ * (`when.season` of `routeItems`). Places the player has not reached say nothing. Empty where there are no seasons. `{ ko, way?, snow? }`.
+ */
+export function seasonFinds(db, rs) {
+  const out = new Map();
+  const season = seasonNow(db, rs);
+  if (!season) return out;
+  const { world } = db;
+  const ko = SEASON_KO[season];
+  const only = (list) => list?.length === 1 && list[0] === season;
+  for (const stage of db.story?.stages || []) {
+    const mapId = world?.stageToMapId?.[stage.id];
+    if (!mapId || (!rs.devMode && rs.stageId !== stage.id && !rs.completedStages?.includes(stage.id))) continue;
+    const things = world.routeItems?.[stage.id];
+    if ([...(things?.field || []), ...(things?.hidden || [])].some((e) => only(e.when?.season))) {
+      const snow = season === 'winter';
+      out.set(mapId, { way: true, snow, ko: snow ? '겨울에 눈길로 갈 수 있어요' : `${ko}에만 갈 수 있는 곳이 있어요` });
+      continue;
+    }
+    const pool = wildPool(stage).filter((e) => (!e.championOnly || rs.championCleared) && onSide(rs, e));
+    const mine = pool.filter((e) => only(e.season));
+    const fresh = mine.some((e) => pool.every((o) => o.key !== e.key || only(o.season)));
+    if (fresh) out.set(mapId, { ko: `${ko}에만 나오는 포켓몬이 있어요` });
+    else if (!out.has(mapId) && mine.some((e) => e.looks)) out.set(mapId, { ko: `${ko}의 모습을 한 포켓몬이 있어요` });
+  }
+  return out;
 }
 
 /** What an outbreak changes, by spot: one of them (`spot`, `pool`), or every rod at once (`spots: { old, good, super }`). */

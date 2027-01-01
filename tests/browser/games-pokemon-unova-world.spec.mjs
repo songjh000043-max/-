@@ -242,10 +242,15 @@ test('새로 시작한 저장: 새로고침 없이도 하나 칸이 다 있어, 
   expect(fresh.unova).toEqual(normalizeRegionState(JSON.parse(JSON.stringify(fresh)), 'unova').unova);
   expect(createEmptyRegionState('unova').unova).not.toBe(fresh.unova);
   for (const id of othersOf('unova')) expect('unova' in createEmptyRegionState(id), id).toBe(false);
-  // The window asks whether the game is busy only once it has found the corner; busy, it stops before it draws.
-  let asked = 0;
-  createSeasonsFeature({ db, rs: () => fresh, isBusy: () => { asked += 1; return true; } }).open();
-  expect(asked).toBe(1);
+  // L-121: the seasons had a window of their own (`open()`); now they are a row on the Town Map (`strip()`). It looks for a battle only once it
+  // has found the corner, and in one it stops before it draws. A region without the corner never gets that far.
+  const asked = (unova) => {
+    let times = 0;
+    const rs = { unova, get activeBattle() { times += 1; return { outcome: null }; } };
+    expect(createSeasonsFeature({ db, rs: () => rs }).strip()).toBeNull();
+    return times;
+  };
+  expect([asked(fresh.unova) > 0, asked(undefined)]).toEqual([true, 0]);
   const hollows = { ...db, facilities: { hiddenHollows: { places: [{ id: 'rt005', placeId: 'un_rt005', minLv: 20, maxLv: 25, female: [30, 30, 30], stones: ['sun-stone'], pokemon: [['572'], ['574'], ['506']] }] } } };
   fresh.completedStages = db.story.stages.map((s) => s.id);
   expect(searchHollow(hollows, fresh, 'rt005', 1).ok).toBe(true);

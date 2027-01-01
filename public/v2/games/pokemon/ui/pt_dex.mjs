@@ -3,7 +3,7 @@
 import { DAYTIME_KO, NIGHT_KO } from '../engine/clock.mjs';
 import { evolutionNote } from '../engine/pokemon.mjs';
 import { UNOWN, dexLooks, lookHow, seenLooks } from '../engine/looks.mjs';
-import { dexOrderOf, regionOf } from '../engine/region.mjs';
+import { configOf, dexGoalOf, dexOrderOf, regionOf } from '../engine/region.mjs';
 import { hasNationalDex } from '../engine/state.mjs';
 import { withJosa } from '../engine/story.mjs';
 import { habitatLines } from './habitats.mjs';
@@ -127,7 +127,9 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
   const shinyKeys = getShinyKeys(regionState);
   const national = hasNationalDex(regionState, devMode);
   const order = { region: dexOrderOf(db), national: national ? getNationalOrder(db) : [] };
-  const regionNo = new Map(order.region.map((key, i) => [key, i + 1]));
+  const firstNo = configOf(db).dexStart ?? 1; // the number of the first entry
+  const regionNo = new Map(order.region.map((key, i) => [key, i + firstNo]));
+  const goal = dexGoalOf(db);
   const dexLabel = (m) => (m === 'national' ? '전국도감' : regionOf(db).dexNameKo);
   let mode = national && dexMemory.mode === 'national' ? 'national' : 'region';
   let shinyView = false;
@@ -140,10 +142,12 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
   const told = new Set(); // not met yet, but looked at in this window: the row and the entry both say the name
 
   const inRegion = (key) => mode === 'region' && regionNo.has(key);
-  const numberOf = (key) => String((inRegion(key) ? regionNo.get(key) : getSpecies(db, key)?.dexId) || '').padStart(3, '0');
+  const numberOf = (key) => String((inRegion(key) ? regionNo.get(key) : getSpecies(db, key)?.dexId) ?? '').padStart(3, '0');
   const countLine = () => {
     const keys = order[mode];
-    return `발견 ${keys.filter((k) => seen.has(k)).length} / ${keys.length} · 포획 ${keys.filter((k) => caught.has(k)).length} / ${keys.length}`;
+    // Some of them are given out from elsewhere: the full Pokédex does without, so the head counts only the others.
+    const asked = configOf(db).dexStart === undefined || mode === 'national' ? keys : goal;
+    return `발견 ${asked.filter((k) => seen.has(k)).length} / ${asked.length} · 포획 ${keys.filter((k) => caught.has(k)).length} / ${keys.length}`;
   };
 
   const modeEl = el('div', { className: 'pk-pt-seg', role: 'group', 'aria-label': '도감 종류' });

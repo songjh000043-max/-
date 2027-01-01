@@ -189,6 +189,9 @@ export function createWildFeature(ctx) {
   };
 }
 
+/** What a place says that stands empty on foot for a season (`encounters.emptyKo`), '' while somebody is there. */
+export const emptyNowKo = (db, place, rs) => (place?.encounters?.emptyKo && !searchSpots(db, place, rs).length ? place.encounters.emptyKo : '');
+
 /** Why no wild Pokémon came although the player looked for one. `place.encounters.emptyKo` = what a place says that stands empty for a season. */
 export const noWildKo = (rs, devOn, place = null) => (devOn && rs.devNoWild ? '야생 포켓몬 차단을 켜 두어서 나타나지 않아요.'
   : rs.repelRemaining > 0 ? '스프레이가 켜져 있어서 야생 포켓몬이 나오지 않아요. 만나려면 스프레이를 꺼 주세요.' : place?.encounters?.emptyKo || '야생 포켓몬이 보이지 않아요.');

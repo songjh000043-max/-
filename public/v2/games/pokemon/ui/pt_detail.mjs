@@ -5,7 +5,7 @@ import { settleOrbForm } from '../engine/gifts.mjs';
 import { itemUseCost } from '../engine/points.mjs';
 import { formOf, formsFor, statsIn } from '../engine/mega.mjs';
 import { ownOf, regionOf } from '../engine/region.mjs';
-import { UNOWN, lookKo } from '../engine/looks.mjs';
+import { UNOWN, detailLooks, lookKo } from '../engine/looks.mjs';
 import { NICKNAME_MAX, checkNickname, getLearnablePastMoves, remindMove, renameMon, withJosa } from '../engine/story.mjs';
 import { isHiddenAbility, statNature } from '../engine/pokemon.mjs';
 import { RIBBONS, ribbonsOf } from '../engine/resort.mjs';
@@ -42,7 +42,7 @@ import {
   statValue,
   typeIcon,
 } from './menu_kit.mjs';
-import { getPokemonSprite } from './assets.mjs';
+import { getPokemonSprite, withLook } from './assets.mjs';
 import { playLearn } from './pt_learn.mjs';
 import { askHeldSwap, monStatus, ptButton, ptCategory, ptExpBar, ptGauge, ptGender, ptHpBar, ptPokerus, ptShiny, ptStatus, ptType } from './pt_kit.mjs';
 
@@ -200,7 +200,7 @@ function detailHead(db, mon, onClose) {
 }
 
 /** Name plate of the left side, in the blue of a party slot; `button` stands at the end of the name. */
-const plate = (name, facts, ...buttons) => el('div', { className: `pk-mdv-plate ${buttons.some((b) => b?.matches('.pk-mdv-forms')) ? 'has-forms' : ''}`.trim() }, [
+const plate = (name, facts, ...buttons) => el('div', { className: ['pk-mdv-plate', buttons.some((b) => b?.matches('.pk-mdv-forms')) && 'has-forms', buttons.some((b) => b?.matches('.is-looks')) && 'has-looks'].filter(Boolean).join(' ') }, [
   el('div', {}, [el('strong', { text: name }), ...buttons]),
   el('div', {}, facts),
 ]);
@@ -244,12 +244,18 @@ function portrait(db, mon, form = null, unmet = false) {
   return el('div', { className: `pk-mdv-stage ${unmet ? 'is-unmet' : ''}`.trim() }, [big, unmet ? el('p', { className: 'pk-mdv-unmet', text: '아직 본 적 없는 모습이에요' }) : null]);
 }
 
-/** The switches of the Mega and Primal forms at the end of the name: `메가`, `원시`, or `메가 X` and `메가 Y`. */
+/** Every form the page can show: `[key, form]`. A Mega form is an addition, of the looks of a species one is always its `own`. */
+const formsOn = (db, rs, mon) => [
+  ...formsFor(db, mon).map(([key, form]) => [key, { ...form, met: Boolean(ownOf(db).formsMet?.(rs).includes(key)) }]),
+  ...detailLooks(db, rs, mon).map(({ id, look, species, ...more }) => [id, { ...withLook(db, species, look), ...more }]),
+];
+
+/** The switches of the forms at the end of the name: `메가`, `원시`, `메가 X` and `메가 Y`, or the looks by their names. */
 function formSwitches(forms, shown, onForm) {
   if (!forms.length) return null;
-  return el('span', { className: 'pk-mdv-forms', role: 'group', 'aria-label': '다른 모습 미리 보기' }, forms.map(([key, form]) => ptButton(
-    `${form.orb ? '원시' : '메가'}${forms.length > 1 ? ` ${key.slice(-1).toUpperCase()}` : ''}`,
-    { 'aria-pressed': String(key === shown), dataset: { pkForm: key }, onClick: () => onForm(key === shown ? null : key) },
+  return el('span', { className: `pk-mdv-forms ${forms[0][1].labelKo ? 'is-looks' : ''}`.trim(), role: 'group', 'aria-label': '다른 모습 미리 보기' }, forms.map(([key, form]) => ptButton(
+    form.labelKo || `${form.orb ? '원시' : '메가'}${forms.length > 1 ? ` ${key.slice(-1).toUpperCase()}` : ''}`,
+    { 'aria-pressed': String(key === shown || (shown === null && form.own === true)), dataset: { pkForm: key }, onClick: () => onForm(key === shown || form.own ? null : key, key) },
   )));
 }
 
@@ -280,7 +286,7 @@ function eggDetail(db, mon, whereKo) {
  * Edits go straight to `regionState` through `loc` (party / box); `onEdited(msg)` saves and repaints,
  * `onLearned({ forgot, learned })` plays the scene of a recalled move, `onRefuse(reason)` reports a refusal, `onAsk(question)` shows the swap question of `askHeldSwap`. Bank Pokémon and `canEdit: false` are read only.
  * `naming` = the 별명 box is open (`{ draft }`), `renameCost` its price, `onNaming(next)` opens and closes it, `onRename(name)` asks for a change.
- * `form` = the key of the Mega form looked at instead of the Pokémon itself, `onForm(key)` changes it (none: no switch). Nothing of it is ever written down.
+ * `form` = the key of the Mega form or the look shown instead of the Pokémon itself (null: itself), `onForm(key, pressed)` changes it (none: no switch). Nothing of it is ever written down.
  * An egg shows only its art and how far it is from hatching.
  */
 export function renderPokemonDetail(db, regionState, mon, {
@@ -309,9 +315,10 @@ export function renderPokemonDetail(db, regionState, mon, {
 
   const sp = getSpecies(db, monKey(mon));
   // The form it wears in the battle going on, or the one looked at here. One nobody has met yet stays a shadow, without its numbers.
-  const forms = onForm ? formsFor(db, mon) : [];
+  const forms = onForm ? formsOn(db, rs, mon) : [];
+  const named = Boolean(forms[0]?.[1].labelKo);
   const [, asked = null] = forms.find(([key]) => key === formKey) || [];
-  const unmet = Boolean(asked) && !ownOf(db).formsMet?.(rs).includes(formKey);
+  const unmet = Boolean(asked) && !asked.met;
   const seen = asked && !unmet ? asked : null;
   const form = seen || formOf(db, mon);
   const abilitySlug = seen?.ability || mon.ability || sp?.abilities?.[0] || null;
@@ -442,7 +449,7 @@ export function renderPokemonDetail(db, regionState, mon, {
       : [el('p', { text: '떠올릴 수 있는 기술을 모두 알고 있어요.' })]) : null,
   ]) : null;
 
-  const look = isEggMon(mon) ? '' : { [UNOWN]: `글자 ${lookKo(db, mon)}` }[monKey(mon)] || lookKo(db, mon);
+  const look = asked?.labelKo ? asked.labelKo : { [UNOWN]: `글자 ${lookKo(db, mon)}` }[monKey(mon)] || lookKo(db, mon);
   const canDrag = editable && (mon.moves || []).length > 1;
   const fact = (label, value, props = {}) => el('div', { className: 'pk-mdv-fact', ...props }, [el('span', { text: label }), el('div', {}, value)]);
   return el('div', { className: 'pk-mdv pk-pt-slate', dataset: { pkMonDetail: '1' } }, [
@@ -452,7 +459,8 @@ export function renderPokemonDetail(db, regionState, mon, {
         el('strong', { text: lvText(mon) }),
         ptGender(mon),
         whereKo ? el('span', { text: whereKo }) : null,
-      ], formSwitches(forms, formKey, onForm), editable && onNaming ? ptButton(naming ? '접기' : '별명 바꾸기', {
+      ], formSwitches(forms, formKey, onForm), editable && onNaming ? ptButton(naming ? '접기' : named ? '별명' : '별명 바꾸기', {
+        'aria-label': named && !naming ? '별명 바꾸기' : null,
         'aria-expanded': String(Boolean(naming)),
         dataset: { pkDetail: 'rename' },
         onClick: () => onNaming(naming ? null : {}),
@@ -508,7 +516,7 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
   let giving = false;
   let ask = null; // the open swap question
   let reminding = null; // null = closed, {} = list open, { slug } = picking the move to forget
-  let form = null; // the Mega form looked at
+  let form = null; // the Mega form or the look shown instead
   let naming = null; // null = closed, { draft } = the 별명 box with what was typed so far
   let paying = false;
 
@@ -616,8 +624,7 @@ export function createDetailLayer(db, regionState, root, { locate, whereOf, devM
         onNaming: payRename ? setNaming : null,
         onRename: rename,
         form,
-        onForm: (next) => {
-          const pressed = next || form;
+        onForm: (next, pressed) => {
           form = next;
           paint();
           layer?.querySelector(`[data-pk-form="${pressed}"]`)?.focus({ preventScroll: true });

@@ -21,6 +21,7 @@ import {
   monSprite,
   shakeNode,
 } from './menu_kit.mjs';
+import { dragonIn, formsOf } from '../engine/form_change.mjs';
 import { formOf, hasKeystone, megaFormFor } from '../engine/mega.mjs';
 import { battleItemBlock, battleItemMoves } from '../engine/battle.mjs';
 import { createPtModal, ptButton, monStatus, openPtMenu, ptBall, ptGender, ptHead, ptHoldMark, ptMenu, ptRound, ptSay, ptShiny, ptStatus } from './pt_kit.mjs';
@@ -90,6 +91,9 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
   const status = egg ? null : ptStatus(monStatus(mon));
   const name = slotName(db, mon);
   const label = el('strong', {}, egg ? [name] : nameParts(db, mon, name));
+  // Kyurem with a dragon in it: which one, under its name.
+  const within = egg ? null : getSpecies(db, dragonIn(mon.key));
+  if (within) label.append(el('small', { className: 'pk-ptc-fused', text: `${withJosa(within.nameKo, '과', '와')} 합체함` }));
   label.style.setProperty('--fit', String(nameFit(name)));
   label.style.setProperty('--len', String(nameLen(name)));
   return el(tag, {
@@ -114,7 +118,7 @@ export function partyCard(db, mon, { idx = 0, tag = 'div', cls = '', open = fals
   ]);
 }
 
-export function renderParty(db, regionState, { onReorder, onReorderMoves, onChange, onQuickHeal, payRename, payItem, devMode = false, onClose } = {}) {
+export function renderParty(db, regionState, { onReorder, onReorderMoves, onChange, onQuickHeal, onForm, payRename, payItem, devMode = false, onClose } = {}) {
   const party = getParty(regionState);
   const canDrag = party.length > 1 && typeof onReorder === 'function';
   let picked = null; // the Pokémon whose command menu is open
@@ -216,8 +220,15 @@ export function renderParty(db, regionState, { onReorder, onReorderMoves, onChan
       ['능력치를 본다', { dataset: { pkPartyDetail: idx }, onClick: () => detail.open(mon) }],
       ['순서를 바꾼다', { dataset: { pkPartyCmd: 'swap' }, disabled: !canDrag, onClick: () => choose(mon, { swap: true }) }],
       ['지닌 물건', { dataset: { pkPartyCmd: 'item' }, disabled: isEggMon(mon), onClick: () => detail.open(mon, { giving: true }) }],
+      formTool(mon) ? ['모습 바꾸기', { dataset: { pkPartyCmd: 'form' }, onClick: () => onForm(formTool(mon), mon) }] : null,
       ['그만두다', { dataset: { pkPartyCmd: 'cancel' }, onClick: () => choose(null) }],
-    ]);
+    ], { cls: formTool(mon) ? 'is-five' : '' });
+  }
+
+  /** The tool of the bag that turns `mon` into another form ('' = it has one form only, or the tool is not here). */
+  function formTool(mon) {
+    const slug = typeof onForm === 'function' ? formsOf(db, mon)[1]?.item : '';
+    return slug && (devMode || regionState.bag?.[slug] > 0) ? slug : '';
   }
 
   // --- quick heal (9세대의 자동 회복) ------------------------------------------

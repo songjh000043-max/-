@@ -310,7 +310,9 @@ function buildIndex(db) {
     for (const e of hidden) add(e.item, `${e.labelKo}의 숨은 도구${how(e)}`);
   }
   for (const [slug, line] of berryFieldLines(db)) add(slug, line);
-  for (const [id, q] of Object.entries(w.questItems || {})) add(q.item, `${placeOf(id)}의 숨은 도구 · ${placeOf(q.afterStage)}에 다녀온 뒤`);
+  for (const [id, q] of Object.entries(w.questItems || {})) { // one handed over (`by`) lies nowhere: whoever gives it says so, or `sourceKo`
+    if (q.sourceKo || !q.by) add(q.item, q.sourceKo || `${placeOf(id)}의 숨은 도구 · ${placeOf(q.afterStage)}에 다녀온 뒤`);
+  }
   for (const s of w.amitySquare?.spots || []) if (s.item) add(s.item.item, `${townOf('amity_square')} ${w.amitySquare.nameKo}에 떨어져 있어요`);
 
   if (townOf('flower')) add(GRACIDEA, `${townOf('flower')} 플라워숍에 쉐이미를 데려가면 줘요`);

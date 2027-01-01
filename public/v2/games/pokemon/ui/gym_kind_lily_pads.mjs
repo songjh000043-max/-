@@ -5,6 +5,7 @@
 import { liliesOf, lilyRide, rules } from '../engine/gym_kind_lily_pads.mjs';
 import { DIRS, roomOf, tileAt } from '../engine/gym_puzzle.mjs';
 import { registerGymKind } from '../engine/gym_registry.mjs';
+import { withJosa } from '../engine/josa.mjs';
 import { FLAT_KIT } from './gym_paint_flat.mjs';
 import { noise } from './road_paint.mjs';
 
@@ -116,6 +117,6 @@ registerGymKind('lily_pads', {
     if (last.type !== 'lily') return undefined;
     if (last.opens) return '지름길을 지나 입구 쪽으로 왔다! 아직 움직이지 않은 연잎들이 새 자리로 옮겨 갔다.';
     if (last.push) return last.push.far ? '연잎이 앞의 연잎을 물길 끝까지 밀어냈다!' : '앞의 연잎에 막혀 그 앞에서 멈췄다.';
-    return last.far ? `연잎을 타고 ${SIDE_KO[def.lanes[last.lane].dir]}으로 미끄러져 갔다.` : '연잎이 막혀 제자리에 멈췄다.';
+    return last.far ? `연잎을 타고 ${withJosa(SIDE_KO[def.lanes[last.lane].dir], '으로', '로')} 미끄러져 갔다.` : '연잎이 막혀 제자리에 멈췄다.';
   },
 });

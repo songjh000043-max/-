@@ -3856,7 +3856,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
   if (gemFits(gem, move) && moveEffectiveness(db, battle, defSideName, move.type, move.slug) !== 0 && fixedMoveDamage(battle, attSideName, move) == null && !isDevPlayer(battle, defSideName)) {
     attSide.volatile.gem = gem.numbers.gem_mult;
     consumeHeldItem(attacker, battle);
-    pushEvent(events, battle, { type: 'text', side: attSideName, text: `${withJosa(gem.nameKo, '이', '가')} ${move.nameKo}의 위력을 강하게 했다!` });
+    pushEvent(events, battle, { type: 'text', side: attSideName, gem: true, text: `${withJosa(gem.nameKo, '이', '가')} ${move.nameKo}의 위력을 강하게 했다!` });
   }
 
   let hits = rollHitCount(move.multihit);
