@@ -6,7 +6,7 @@
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { GAME_PRE, SITE_PRE, changedFiles, git, inCi, isAncestor, prePassed, short, withParents } from './pre.mjs';
+import { GAME_PRE, REGION_PRE, SITE_PRE, changedFiles, git, inCi, isAncestor, prePassed, short, withParents } from './pre.mjs';
 import { isSha } from './scope.mjs';
 
 // Files that are such code as a whole.
@@ -100,7 +100,7 @@ const decide = async () => {
     const stamp = withParents(head);
     const merge = stamp.length === 2 ? withParents(stamp[1]) : [];
     if (merge.length === 3 && !changedFiles(merge[2], head).length)
-      for (const p of [SITE_PRE, GAME_PRE])
+      for (const p of [SITE_PRE, GAME_PRE, REGION_PRE])
         if (await prePassed(merge[2], p.file, p.ok, p.kind)) return { core: false, deep: false, why: `already passed as ${short(merge[2])} (${p.file})` };
   }
   const files = changedFiles(live, head);

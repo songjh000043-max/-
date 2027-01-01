@@ -21,7 +21,7 @@ const SITE = [
   /^dev\//,
 ];
 
-const GAME = [/^public\/v2\/games\//, /^tests\/browser\/games-[a-z0-9-]+\.(?:spec\.mjs|mjs|json\.gz)$/, /\.md$/];
+const GAME = [/^public\/v2\/games\//, /^tests\/browser\/games-[a-z0-9-]+\.(?:spec\.mjs|mjs|json(?:\.gz)?)$/, /\.md$/];
 
 // Files every release rewrites with its number, and their text without those stamps.
 export const STAMPED = /^public\/v2\/(sw\.js|index\.html|style\.css|app\.mjs)$/;
