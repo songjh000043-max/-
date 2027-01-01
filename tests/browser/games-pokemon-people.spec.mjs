@@ -460,7 +460,8 @@ test('매일의 부탁과 복권은 창을 닫았다 열어도 그대로이고, 
   await page.locator('[data-pk-facility="people"]').click();
   await page.locator('[data-pk-destination="lottery"]').click();
   await expect(page.locator('[data-pk-people="lottery"]')).toHaveText(number);
-  expect((await g.rs()).people.daily.lottery).toBeTruthy();
+  // The number is what is kept: `daily.lottery` is written for a number that won nothing, while a winning one (one day in ten) still waits to be taken.
+  expect((await g.rs()).people.day.lottery).toBe(Number(number));
   expect(g.errors).toEqual([]);
 });
 
