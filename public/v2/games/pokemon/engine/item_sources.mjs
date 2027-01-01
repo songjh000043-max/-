@@ -170,6 +170,7 @@ function addFacilities(db, add) {
   }
   for (const h of houses) {
     for (const slug of h.items || []) add(slug, line(h.title, won(h.prices?.[slug] ?? priceOf(slug))));
+    for (const slug of h.tms || []) add(slug, line(h.title, won(TM_PRICE)));
     if (h.gift) add(h.gift.slug, line(`${townKo(h.town)} ${h.label}에서 받아요`, laterKo(h.gift.gate)));
   }
   for (const g of glass?.goods || []) add(g.slug, line(`${glass.placeKo} ${glass.titleKo}`, `화산재 ${g.grams.toLocaleString('ko-KR')}g`));
@@ -198,7 +199,46 @@ function addFacilities(db, add) {
     for (const slug of slugs) add(slug, `${db.facilities[TOWER_KIND].placeKo} · ${COURSES[course].nameKo} 상품`);
   }
   for (const r of db.pokeathlon?.vending || []) add(r.slug, line('포켓슬론돔 자동판매기', ap(r.ap)));
+  addHollows(db, add);
+  addSights(db, add);
 }
+
+/** What lies in a hidden hollow, the same in all of them (`THINGS` of hollow.mjs). */
+export const HOLLOW_THINGS = Object.freeze([
+  'poke-ball', 'great-ball', 'ultra-ball', 'potion', 'super-potion', 'hyper-potion', 'repel', 'super-repel', 'max-repel', 'pp-up', 'pp-max', 'rare-candy',
+  'red-shard', 'blue-shard', 'yellow-shard', 'green-shard', 'tiny-mushroom', 'big-mushroom', 'growth-mulch', 'damp-mulch', 'stable-mulch', 'gooey-mulch',
+]);
+function addHollows(db, add) {
+  const { places = [] } = db.facilities.hiddenHollows || {};
+  if (!places.length) return;
+  for (const slug of HOLLOW_THINGS) add(slug, '은혈을 살펴보면 가끔 나와요');
+  const at = new Map();
+  for (const p of places) for (const slug of p.stones || []) at.set(slug, (at.get(slug) || new Set()).add(placeNameOf(db, p.placeId)));
+  for (const [slug, names] of at) add(slug, `은혈을 살펴보면 드물게 나와요 · ${few([...names], 3, '곳')}`);
+}
+const placeNameOf = (db, id) => getStage(db, id)?.locationKo || getStage(db, id)?.nameKo || id;
+
+/** The towers, the avenue and the sea ruins of a region: prizes, goods and what waits at the very end. */
+function addSights(db, add) {
+  const { tower, avenue, abyssalRuins: ruins } = db.facilities;
+  if (tower?.rewards) {
+    const names = Object.values(tower.sides).map((side) => side.nameKo).join('·');
+    const { vitaminItems, featherItems, berries, candy } = tower.rewards;
+    for (const [slugs, areas, rare = ''] of [[vitaminItems, '1~5구역'], [featherItems, '6~9구역'], [berries, '10구역'], [[candy], '6~10구역', '가끔 주는 ']]) {
+      for (const slug of slugs) add(slug, `${names} · ${areas} ${rare}상품`);
+    }
+  }
+  if (avenue) {
+    // The same thing in bigger and bigger bundles: the smallest one tells it.
+    const least = new Map();
+    for (const good of avenue.goods) if (good.t === 'item' && !(least.get(good.slug)?.qty <= good.qty)) least.set(good.slug, good);
+    for (const good of least.values()) add(good.slug, `${avenue.defaultKo} ${avenue.kinds[shopOfGood(avenue, good.id)] || '가게'} · ${good.qty > 1 ? `${good.qty}개 ` : ''}${won(good.price)}부터`);
+    for (const slug of new Set(Object.values(avenue.raffles).flatMap((lots) => lots.map(([, prize]) => prize)))) add(slug, `${avenue.defaultKo} ${avenue.kinds[0]} 상품이나 손님의 선물로 가끔 나와요`);
+  }
+  for (const floor of ruins?.floors || []) if (floor.item) add(floor.item, `${placeNameOf(db, ruins.stage)} 가장 깊은 곳에 있어요`);
+}
+/** Which of the eight kinds of shops sells one of the goods. */
+const shopOfGood = (avenue, id) => avenue.shelf.findIndex((variants) => variants.some((levels) => levels.some((level) => level.goods.includes(id))));
 
 function buildIndex(db) {
   const lines = new Map();

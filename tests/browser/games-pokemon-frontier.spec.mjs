@@ -593,6 +593,104 @@ test('타워 랭크: 누적 승리와 최고 연승으로 1~10, 옛 저장은 �
   expect(F.normalizeFrontier({ run: { facility: 'tower', phase: 'ready', partner: 'nobody', team: [{ uid: 'a', key: '445', moves: [] }] } }).run).toBeNull();
 });
 
+/* ---------------- 배틀서브웨이: the same engine, another file ---------------- */
+
+const unova = { ...db, region: json('regions').find((r) => r.id === 'unova'), rules: { ...db.rules, ...json('unova_rules') }, story: json('unova_story'), world: json('unova_world') };
+const trains = json('unova_frontier');
+/** Somebody who may ride: the masters were met in the city. */
+const rider = (extra = {}) => Object.assign(createEmptyRegionState('unova'), {
+  started: true, stageId: 'un_gear_station', completedStages: [trains.opens.stage],
+  party: [createMon(unova, '497', 60, { heldItem: 'leftovers' }), createMon(unova, '500', 72, { heldItem: 'life-orb' }), createMon(unova, '503', 40, { heldItem: 'focus-sash' }), createMon(unova, '643', 70)],
+  ...extra,
+});
+/** Rides on until the streak is `goal` and its set is over. `after` = how the battle against the second master goes. */
+function ride(rs, facility, goal, after) {
+  const res = F.startRun(unova, trains, rs, { facility, picks: [0, 1, 2] });
+  expect(res.ok, res.reason).toBe(true);
+  const met = [];
+  while (!(run(rs).phase === 'round' && run(rs).streak >= goal)) {
+    expect(met.length, '끝나지 않는다').toBeLessThan(goal + 2);
+    if (run(rs).phase === 'round') { F.nextRound(rs); continue; }
+    rs.frontier = F.normalizeFrontier(JSON.parse(JSON.stringify(rs.frontier))); // a reload between two battles changes nothing
+    F.prepareNext(unova, trains, rs);
+    const { next } = run(rs);
+    expect(new Set(next.team.map((m) => m.key)).size, next.trainer.nameKo).toBe(3);
+    expect(next.team.every((m) => m.level === 50)).toBe(true);
+    const battle = F.beginBattle(unova, rs);
+    expect(battle).toBeTruthy();
+    met.push({ nameKo: next.trainer.nameKo, extra: Boolean(next.extra), streak: run(rs).streak });
+    rs.activeBattle = battle;
+    F.finishBattle(unova, rs, next.extra ? after : 'win');
+    rs.activeBattle = null;
+  }
+  return met;
+}
+
+test('서브웨이 자료: 세트·사람·칸이 모두 있는 포켓몬·기술·도구·그림을 가리킨다', () => {
+  expect(F.frontierPlaces(trains).map((d) => d.id)).toEqual(['subway', 'subway_super']);
+  for (const [key, , , item, ...moves] of trains.setRows) {
+    const sp = unova.pokedex.species[key];
+    expect(sp, key).toBeTruthy();
+    expect(Boolean(unova.items[item]), `${sp.nameKo} ${item}`).toBe(true);
+    expect(moves.length >= 1 && moves.every((m) => unova.moves[m]), `${sp.nameKo} ${moves}`).toBe(true);
+  }
+  for (const pool of trains.pools) expect(pool.length >= 3 && pool.every((i) => trains.setRows[i])).toBe(true);
+  for (const [nameKo, , sprite, pool, intro, outro] of trains.people) {
+    expect(nameKo && intro && outro && trains.pools[pool], nameKo).toBeTruthy();
+    expect(existsSync(new URL(`assets/${sprite}`, GAME)), sprite).toBe(true);
+  }
+  for (const train of Object.values(trains.trains)) {
+    for (const car of train.cars.flat()) expect(car[0] <= car[1] && trains.people[car[1]], String(car)).toBeTruthy();
+    for (const who of [...Object.values(train.brains), ...Object.values(train.after)]) expect(who.team.length === 3 && who.team.every((i) => trains.setRows[i]), who.nameKo).toBe(true);
+  }
+  for (const [slug, bp] of F.bpShop(trains)) expect(bp > 0 && Boolean(slug.startsWith('tm-') ? unova.moves[slug.slice(3)] : unova.items[slug]), slug).toBe(true);
+});
+
+test('서브웨이 들어가기: 서브웨이마스터를 만난 뒤에 열리고, 전설과 마음의물방울은 못 타며, 슈퍼는 21연승 뒤다', () => {
+  expect(F.lockReason({ completedStages: [] }, false, trains)).not.toBe('');
+  const rs = rider();
+  expect(F.lockReason(rs, false, trains)).toBe('');
+  const start = (facility, picks) => F.startRun(unova, trains, rs, { facility, picks });
+  expect(start('subway', [0, 1, 3]).ok).toBe(false); // 레시라무 and its kind stay on the platform
+  rs.party[0].heldItem = 'soul-dew';
+  expect(start('subway', [0, 1, 2]).ok).toBe(false);
+  rs.party[0].heldItem = 'leftovers';
+  expect(start('subway_super', [0, 1, 2]).ok).toBe(false);
+  expect(start('subway', [0, 1, 2]).ok).toBe(true);
+});
+
+test('서브웨이: 노말은 21번째에 상행, 이기면 바로 하행. 하행에게 져도 연승과 BP는 그대로', () => withSeed(41, () => {
+  const rs = rider();
+  const before = JSON.stringify(rs.party);
+  const met = ride(rs, 'subway', 21, 'lose');
+  expect(met).toHaveLength(22);
+  expect(met[20]).toMatchObject({ nameKo: '상행', extra: false });
+  expect(met[21]).toEqual({ nameKo: '하행', extra: true, streak: 21 });
+  expect(met.slice(0, 20).some((m) => /^[상하]행$/.test(m.nameKo))).toBe(false);
+  expect(rs.frontier).toMatchObject({ bp: 9, best: { subway: 21 } });
+  expect(run(rs)).toMatchObject({ streak: 21, encoreWon: '' });
+  expect(JSON.stringify(rs.party)).toBe(before);
+}));
+
+test('서브웨이: 슈퍼는 49번째에 상행과 하행이 이어서 나온다', () => withSeed(42, () => {
+  const rs = rider();
+  rs.frontier.best.subway = 21;
+  const met = ride(rs, 'subway_super', 49, 'win');
+  expect(met).toHaveLength(50);
+  expect(met.slice(-2).map((m) => m.nameKo)).toEqual(['상행', '하행']);
+  expect(run(rs)).toMatchObject({ streak: 49, encoreWon: '하행' });
+  expect(rs.frontier).toMatchObject({ bp: 5 + 6 + 7 + 8 + 9 + 10 + 10, best: { subway_super: 49 } });
+}));
+
+test('서브웨이가 생겨도 신오의 다섯 시설과 호연의 시설은 그대로다', () => {
+  expect(F.frontierPlaces(data).map((d) => d.id)).toEqual(['tower', 'factory', 'arcade', 'castle', 'hall']);
+  const ids = F.frontierPlaces(json('hoenn_frontier')).map((d) => d.id);
+  expect(ids.length).toBeGreaterThan(0);
+  for (const id of ids) expect(id).not.toMatch(/subway/);
+  expect(F.lockReason({ championCleared: true }, false, data)).toBe('');
+  expect(F.bpShop(data)).not.toEqual(F.bpShop(trains));
+});
+
 /* ------------------------------------------------------------------ */
 /* Screens                                                             */
 /* ------------------------------------------------------------------ */
