@@ -40,8 +40,9 @@ test.afterEach(() => useRegion(null));
 
 /* ------------------------------------------------------------------ read without a page */
 
-test('등록: 기능 스물두 가지가 켜져 있고 아직 공개 전이며, 나무열매 밭은 하나에 없다', () => {
-  expect(db.region).toMatchObject({ playable: false, files: ['facilities', 'gym_puzzles', 'frontier', 'pwt'] });
+test('등록: 기능 스물두 가지가 켜져 있고 정식 공개되었으며, 나무열매 밭은 하나에 없다', () => {
+  // L-121: `playable` was false until Wave 5 opened the region.
+  expect(db.region).toMatchObject({ playable: true, status: '플레이 가능', files: ['facilities', 'gym_puzzles', 'frontier', 'pwt'] });
   expect(db.region.features).toHaveLength(22);
   expect(hasFeature(db, 'berries')).toBe(false);
   for (const id of othersOf('unova')) for (const own of ['seasons', 'formChange', 'hiddenGrotto', 'pwt', 'infinityTower', 'joinAvenue', 'medalRally']) expect(gameData('regions').find((r) => r.id === id).features, `${id} ${own}`).not.toContain(own);
@@ -326,13 +327,16 @@ async function openUnova(page, { key = 'dc-game:pokemon:unova-ui', points = 500 
 const shot = async (page, name) => { if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/unova-ui-${name}.png` }); };
 const windowOf = (page, name) => page.locator(`[data-pk-modal="${name}"]`).last();
 
-test('지방 선택: 하나는 아직 준비 중이라 눌리지 않고, 열리면 배지 여덟 칸의 모험을 시작할 수 있다', async ({ page }) => {
+test('지방 선택: 하나가 열려 배지 여덟 칸의 모험을 시작할 수 있고, 닫혀 있을 때는 준비 중이다', async ({ page }) => {
   const card = page.locator('[data-pk-modal="region-hub"] .pk-region-card', { hasText: db.region.nameKo });
-  await openGame(page, { key: 'dc-game:pokemon:unova-ui-hub' }); // the real regions.json: a new save opens the list by itself
+  // L-121: since Wave 5 opened Unova, verify the locked state via a routed closed entry and the live open state from the real regions.json.
+  await page.route(/\/data\/regions\.json$/, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(gameData('regions').map((r) => (r.id === 'unova' ? { ...r, playable: false, status: '준비중' } : r))) }));
+  await openGame(page, { key: 'dc-game:pokemon:unova-ui-hub-closed' });
   await expect(card).toHaveClass(/is-locked/);
   await expect(card.getByRole('button')).toHaveText('준비 중');
   await expect(card.getByRole('button')).toBeDisabled();
-  await openUnova(page, { key: 'dc-game:pokemon:unova-ui-hub-open' });
+  await page.unroute(/\/data\/regions\.json$/);
+  await openGame(page, { key: 'dc-game:pokemon:unova-ui-hub' }); // the real regions.json: Unova is open
   await expect(card).toHaveClass(/is-active/);
   await expect(card).toContainText('0/8');
   await expect(card.getByRole('button')).toHaveText('하나 모험 시작');
