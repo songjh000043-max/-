@@ -75,10 +75,10 @@ test('이름: 같은 곳을 두 이름으로 부르지 않는다', () => {
   // Left: what once slipped in. The shown name is in the comment.
   // 골풀무제철소 · 트레이너즈스쿨 · 무쇠게이트 · 봉신마을 유적 · 자전거가게 · 해변등대 · 포켓몬 뉴스 프레스 · 숲의양옥집 · 앙코르
   expect(hits(/타타라 ?제철소|무쇠터널|봉신유적|자전거숍|전망등대|포켓몬 신문사|숲의 양옥|앵콜/g, { strip: noComments })).toEqual([]);
-  // The school of Rustboro City has a name of its own in the originals: 트레이너스쿨.
-  const hoenn = (name) => /^data\/hoenn_/.test(name);
-  expect(hits(/트레이너 ?스쿨/g, { skip: hoenn, strip: noComments })).toEqual([]);
-  expect(hits(/트레이너즈스쿨|트레이너 스쿨/g, { skip: (name) => !hoenn(name) })).toEqual([]);
+  // The schools of Rustboro City and Aspertia City have a name of their own in the originals: 트레이너스쿨 (L-121: Unova since its people came, Wave 2-C).
+  const own = (name) => /^data\/(?:hoenn|unova)_/.test(name);
+  expect(hits(/트레이너 ?스쿨/g, { skip: own, strip: noComments })).toEqual([]);
+  expect(hits(/트레이너즈 ?스쿨|트레이너 스쿨/g, { skip: (name) => !own(name) })).toEqual([]);
 });
 
 test('설명: 스프레이의 사람 수가 실제 규칙과 같고, 꼬리표만 적힌 기술 설명이 없다', async () => {

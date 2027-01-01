@@ -86,6 +86,7 @@ import {
   findWild,
   isRoadStage,
   wildBlocked,
+  passWild,
   settleBattleWin,
   settleLoss,
   getLossMoney,
@@ -113,7 +114,7 @@ import {
   syncRivalName,
 } from './engine/story.mjs';
 import {
-  assetOf, canEnterRegion, configOf, hasFeature, loadMapInfo, loadRegion, loadShared, playerArt, professorKo, regionById, regionIdOf, regionShortKo, textOf,
+  assetOf, canEnterRegion, configOf, hasFeature, loadMapInfo, loadRegion, loadShared, playerArt, professorKo, regionById, regionIdOf, regionShortKo, seasonNow, textOf,
   useRegion,
   pageOf as mapPageOf,
 } from './engine/region.mjs';
@@ -123,11 +124,12 @@ import { noteBagOrder } from './engine/bag_order.mjs';
 import { createServerSave, readServer } from './engine/cloud.mjs';
 import { deviceId, keepTrial } from './engine/device_save.mjs';
 import { canPay, gateCost, itemUseCost, needPointsKo, payPoints, payThenDo } from './engine/points.mjs';
-import { searchSpots, swarmToday, wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
+import { searchSpots, swarmToday, VIA_KO, wildBattleOpts, wildIntroKo, wildPool } from './engine/wild.mjs';
 import { POKE_RADAR } from './engine/radar.mjs';
 import { countFinds, dowsingAt } from './engine/finds.mjs';
 import { createBridgeScene } from './ui/bridge_scene.mjs';
 import { createRoadScene } from './ui/road_scene.mjs';
+import { settleFusion } from './engine/form_change.mjs';
 import { claimStageGifts, endSkyForme, giftOffer } from './engine/gifts.mjs';
 import { dayPart, setClockHour, skyOf } from './engine/clock.mjs';
 import { askSwitchLine, battleItemPlan, openingEvents } from './engine/battle.mjs';
@@ -147,6 +149,10 @@ import { createTrainerTowerFeature } from './ui/trainer_tower.mjs';
 import { createSootGlassFeature } from './ui/soot_glass.mjs';
 import { createRegiSealFeature } from './ui/regi_seal.mjs';
 import { createSoaringFeature } from './ui/soaring.mjs';
+import { createSeasonsFeature } from './ui/seasons.mjs';
+import { createFormChangeFeature } from './ui/form_change.mjs';
+import { createHollowFeature } from './ui/hollow.mjs';
+import './engine/hollow.mjs'; // on the list of modules already; goes once ui/hollow.mjs, an empty frame so far, asks it
 import { createHoneyFeature } from './ui/honey.mjs';
 import { createBerriesFeature } from './ui/berries.mjs';
 import { createUndergroundFeature } from './ui/underground.mjs';
@@ -171,7 +177,7 @@ import { createApricornFeature } from './ui/apricorn.mjs';
 import { createFieldToolsFeature } from './ui/field_tools.mjs';
 import { createPokeathlonFeature } from './ui/pokeathlon.mjs';
 import { itemNameKo } from './engine/item_sources.mjs';
-import { catchMon } from './engine/looks.mjs';
+import { catchMon, turnSeason } from './engine/looks.mjs';
 import { getBadgeIcon, getItemIcon, loadSpriteMetrics } from './ui/assets.mjs';
 import { discIcon, itemBrief } from './ui/pt_bag.mjs';
 import { createPtModal, ptSay } from './ui/pt_kit.mjs';
@@ -220,6 +226,7 @@ const FEATURES = [
   ['pokeathlon', createPokeathlonFeature], ['rematch', createBattlegroundFeature], ['people', createPeopleFeature], ['gameCorner', createGameCornerFeature], ['poffin', createPoffinFeature],
   ['dungeonPuzzle', createDungeonPuzzleFeature], ['trainerTower', createTrainerTowerFeature], ['gymPuzzle', createGymPuzzleFeature],
   ['sootGlass', createSootGlassFeature], ['regiSeal', createRegiSealFeature], ['soaring', createSoaringFeature],
+  ['seasons', createSeasonsFeature], ['formChange', createFormChangeFeature], ['hiddenGrotto', createHollowFeature],
 ];
 
 /**
@@ -1553,12 +1560,13 @@ async function startGame(host, api, server) {
     stageUI.setPlaying(playing);
   }
 
-  /** After dark a Sky Forme Shaymin turns back, outside battles and with a word about it. Pokérus counts its days. */
+  /** After dark a Sky Forme Shaymin turns back, outside battles and with a word about it. Pokérus counts its days, the seasons change coats. */
   function syncNight(rs) {
     if (rs.activeBattle && !rs.activeBattle.outcome) return;
     passPokerusDays(rs);
-    const lines = endSkyForme(db, rs);
-    if (!lines.length) return;
+    const lines = [...settleFusion(db, rs), ...endSkyForme(db, rs)];
+    const turned = turnSeason(db, rs, seasonNow(db, rs));
+    if (!lines.length && !turned) return;
     for (const line of lines) announce(line);
     persist();
   }
@@ -2692,10 +2700,15 @@ async function startGame(host, api, server) {
       : phase === 'boss' ? isRoadStage(stage) && !stage.rivalFirst : phase === 'wildBoss';
   }
 
-  /** A wild battle at this place; false when nothing came. */
+  /** A wild battle at this place, or a thing found where something stirred; false when nothing came. */
   async function meetWild(rs, stage) {
-    const found = findWild(db, stage, rs);
-    if (found) await startBattle(wildBattleOpts(found, stage.id), null, null, wildIntroKo(found));
+    const found = findWild(db, stage, rs, { items: true });
+    if (found?.item) {
+      rs.bag[found.item] = Math.min(999, (Number(rs.bag[found.item]) || 0) + 1);
+      announceItems([{ slug: found.item, nameKo: db.items[found.item].nameKo, qty: 1 }], `${VIA_KO[found.via]} `);
+      persist();
+      renderCurrentView();
+    } else if (found) await startBattle(wildBattleOpts(found, stage.id), null, null, wildIntroKo(found));
     return Boolean(found);
   }
 
@@ -2734,7 +2747,8 @@ async function startGame(host, api, server) {
       faced: phase === 'trainer' && rs.stageProgress?.faced === summary.trainerIdx,
       beside: phase === 'trainer' && summary.trainerIdx == null,
       extras: onRoad(stage) || search ? trainers.waiting(rs) : [],
-      hasWild: onRoad(stage) || search ? wildPool(stage).length > 0 : phase !== 'trainer',
+      // A place can stand empty for a season: then the next trainer comes at once, as behind a spray.
+      hasWild: onRoad(stage) || search ? searchSpots(db, stage, rs).length > 0 : phase !== 'trainer',
       wildOff: wildBlocked(rs),
     });
     if (next.kind === 'extra') {
@@ -2743,14 +2757,13 @@ async function startGame(host, api, server) {
     }
     if (next.kind === 'wild' && await meetWild(rs, stage)) return;
     if (search || phase === 'complete') {
-      toast(noWildKo(rs, devOn()));
+      toast(noWildKo(rs, devOn(), stage));
       return;
     }
     if (phase === 'wild') {
-      // The spray (or the switch of the dev tools) skips the wild Pokémon before the next trainer.
+      // The spray (or the switch of the dev tools, or a season without any) skips the wild Pokémon before the next trainer.
       pushDevHistory('야생 건너뛰기');
-      if (!rs.stageProgress) rs.stageProgress = {};
-      rs.stageProgress.wildWins = stage.encounters?.targetWins || 0;
+      passWild(db, rs);
       await persist();
       if (getStageProgressSummary(db, rs).phase !== 'trainer') {
         renderCurrentView();
@@ -3015,10 +3028,9 @@ async function startGame(host, api, server) {
         if (summary.phase === 'wild') {
           const found = findWild(db, stage, rs);
           if (!found) {
-            // Wild block (or a repel) is on: there is no wild battle to win, go straight past them.
+            // Wild block (or a repel) is on, or nothing lives here this season: there is no wild battle to win, go straight past them.
             pushDevHistory('야생 건너뛰기');
-            if (!rs.stageProgress) rs.stageProgress = {};
-            rs.stageProgress.wildWins = stage.encounters?.targetWins || 0;
+            passWild(db, rs);
             await persist();
             busy = false;
             renderCurrentView();

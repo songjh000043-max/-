@@ -8,6 +8,7 @@ import {
   evaluatePokedex,
   massageMon,
   FOSSIL_SPECIES,
+  fossilLevel,
   restoreFossil,
   withJosa,
 } from '../engine/story.mjs';
@@ -45,7 +46,7 @@ import {
   facilityTownKo,
   tapOnce,
 } from './menu_kit.mjs';
-import { deptFloors, HERB_STOCK, itemNameKo, TM_FLOOR, deptStock, flowerStock } from '../engine/item_sources.mjs';
+import { deptFloors, HERB_STOCK, isFoundHere, itemNameKo, TM_FLOOR, deptStock, flowerStock } from '../engine/item_sources.mjs';
 import { buildTmPocket } from './pt_bag.mjs';
 import { facCounter, facModal, facPartyPicker, ptCoin, ptTabs, shopItemRow, shopMachineRow, shopPane, storeSearch } from './pt_fac.mjs';
 import { ptButton, ptGauge, ptGender, ptMessage, ptShiny, ptType } from './pt_kit.mjs';
@@ -746,13 +747,14 @@ export function renderFossilModal(db, regionState, { onChange, onClose, cost = 0
     title: '화석 복원소',
     subtitle: facilityTownKo(db, 'fossil'),
     npc: 'fossil',
-    line: '화석을 가져오면 옛날 포켓몬으로 되살려 주지! 레벨은 모두 20이야.',
+    line: `화석을 가져오면 옛날 포켓몬으로 되살려 주지! 레벨은 모두 ${withJosa(String(fossilLevel(db)), '이야', '야')}.`,
     money: false,
     onClose,
   });
   let revived = null;
   function paint() {
-    const rows = Object.entries(FOSSIL_SPECIES).map(([slug, key]) => {
+    // A fossil of another region is shown only to whoever brought it.
+    const rows = Object.entries(FOSSIL_SPECIES).filter(([slug]) => rs?.bag?.[slug] > 0 || isFoundHere(db, slug)).map(([slug, key]) => {
       const item = getItem(db, slug);
       const sp = getSpecies(db, key);
       const have = Number(rs?.bag?.[slug] || 0);

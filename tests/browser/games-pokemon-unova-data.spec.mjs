@@ -6,9 +6,14 @@ import { test, expect } from '@playwright/test';
 import { dexSeen } from '../../public/v2/games/pokemon/engine/charms.mjs';
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
 import { formsFor, megaFormsActive } from '../../public/v2/games/pokemon/engine/mega.mjs';
-import { arceusLock, createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { arceusLock, calcStats, createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { settleFusion, fuse, unfuse } from '../../public/v2/games/pokemon/engine/form_change.mjs';
 import { megaSeenAll } from '../../public/v2/games/pokemon/engine/region_hoenn.mjs';
-import { otherHomeKo, registerRegions } from '../../public/v2/games/pokemon/engine/region.mjs';
+import { dexGoalOf, dexOrderOf, otherHomeKo, regionRule, registerRegions } from '../../public/v2/games/pokemon/engine/region.mjs';
+import { createEmptyRegionState, depositToCrossRegionBank, depositToPC, normalizeRegionState, releasePokemon } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { formatStoryText } from '../../public/v2/games/pokemon/engine/story.mjs';
+import { depositToDaycare } from '../../public/v2/games/pokemon/engine/daycare.mjs';
+import { checkTrade } from '../../public/v2/games/pokemon/engine/people.mjs';
 import { gameData, readCensus, startedRegions } from './games-kit.mjs';
 
 const span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
@@ -135,8 +140,8 @@ test('새 도구 55: 번호가 이어지고, 주얼은 영원한 강화 도구�
   expect(Object.fromEntries(end('-drive').map((i) => [i.numbers.look, i.numbers.techno_blast_type]))).toEqual({ douse: 'water', shock: 'electric', burn: 'fire', chill: 'ice' });
   expect(end('-drive').every((i) => i.numbers.look in looks[649])).toBe(true);
   expect(['cover-fossil', 'plume-fossil'].map((slug) => species[items[slug].fossilSpecies].nameKo)).toEqual(['프로토가', '아켄']);
-  // vitamin은 엔진이 ev_delta를 읽게 될 때 함께 넣는다. 그 전에 넣으면 깃털이 노력치를 10 올린다.
-  expect(end('-wing').filter((i) => i.numbers.ev_stat).map((i) => [i.numbers.ev_stat, i.numbers.ev_delta, i.vitamin])).toEqual(['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map((s) => [s, 1, undefined]));
+  // 엔진이 ev_delta를 읽으므로(Wave 2-A) 깃털도 영양제다: 한 번에 1. 양과 상한은 items 스펙이 본다.
+  expect(end('-wing').filter((i) => i.numbers.ev_stat).map((i) => [i.numbers.ev_stat, i.numbers.ev_delta, i.vitamin])).toEqual(['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map((s) => [s, 1, s]));
   const relics = mine.filter((i) => i.slug.startsWith('relic-'));
   expect(relics.map((i) => i.numbers.collector_price)).toEqual([1000, 5000, 10000, 50000, 100000, 200000, 300000]);
   expect(relics.every((i) => i.sellPrice === 0 && i.buyPrice === 0)).toBe(true);
@@ -169,4 +174,138 @@ test('호연 메가 48: 다부니가 들어와도 메가다부니는 나오지 �
   expect(formsFor(hoenn, { key: '531', heldItem: 'audinite' })).toEqual([]);
   expect(formsFor(hoenn, { key: '3' }).map(([key]) => key)).toEqual(['3-mega']);
   expect([megaSeenAll(hoenn, { hoenn: { megaSeen: active } }), megaSeenAll(hoenn, { hoenn: { megaSeen: active.slice(1) } })]).toEqual([true, false]);
+});
+
+/* ------------------------------------------------------------------ Wave 2-A */
+
+test('하나도감: 전국번호로 301칸(000~300)이고, 환상 넷을 뺀 297종이 완성과 허가증의 기준이다', () => {
+  const { unova } = STARTED;
+  const order = dexOrderOf(unova);
+  expect([order.length, new Set(order).size, order[0], order[297], order[300]]).toEqual([301, 301, '494', '646', '649']);
+  expect(order.filter((key) => !species[key])).toEqual([]);
+  const goal = dexGoalOf(unova);
+  expect([goal.length, order.filter((key) => !goal.includes(key))]).toEqual([297, ['494', '647', '648', '649']]);
+  const ready = (rs) => regionRule(unova, rs, 'unovaDexReady');
+  expect([ready({ pokedexSeen: goal.slice(1) }), ready({ pokedexSeen: goal }), ready({ pokedexSeen: [...goal.slice(1), '494'] })]).toEqual([false, true, false]);
+});
+
+const read = (rs) => normalizeRegionState(JSON.parse(JSON.stringify(rs)), 'unova');
+/** A party of `extra` more, the two about to merge in front. */
+const pair = (dragon = '643', extra = 0) => {
+  const { unova } = STARTED;
+  const kyurem = createMon(unova, '646', 70, { ivs: { hp: 31, atk: 3, def: 8, spa: 20, spd: 11, spe: 30 } });
+  kyurem.moves = ['glaciate', 'scary-face', 'dragon-pulse', 'slash'].map((slug) => ({ slug, pp: 5, maxPp: moves[slug].pp })); // 5: what the smaller move can hold
+  kyurem.evs = { hp: 4, atk: 252, def: 0, spa: 252, spd: 0, spe: 0 };
+  kyurem.stats = calcStats(species['646'], 70, kyurem.ivs, kyurem.evs, kyurem.nature, rules);
+  kyurem.hp = kyurem.maxHp = kyurem.stats.hp;
+  const partner = Object.assign(createMon(unova, dragon, 70, { nickname: '흰둥이', shiny: true }), { happiness: 201, heldItem: 'leftovers', hp: 9, status: 'par' });
+  const rs = Object.assign(createEmptyRegionState('unova'), { started: true, party: [kyurem, partner, ...Array.from({ length: extra }, () => createMon(unova, '495', 20))] });
+  return read(rs);
+};
+const dragonsOf = (rs) => [...rs.party, ...rs.boxes.flat(), ...(rs.pcOverflow || []), rs.unova.fusion].filter((m) => ['643', '644'].includes(m?.key)).length;
+
+test('합체와 분리: 저장을 다시 읽어도 안에 든 용과 큐레무가 모든 칸까지 처음 그대로 나온다', () => {
+  const { unova } = STARTED;
+  for (const [dragon, key] of [['643', '646-white'], ['644', '646-black']]) {
+    const rs = pair(dragon);
+    const before = structuredClone(rs.party);
+    expect(fuse(unova, rs, rs.party[0], rs.party[1]).ok).toBe(true);
+    const again = read(rs);
+    expect(settleFusion(unova, again)).toEqual([]);
+    expect([again.party.map((m) => m.key), again.unova.fusion]).toEqual([[key], before[1]]);
+    expect(unfuse(unova, again, again.party[0]).ok).toBe(true);
+    expect([again.party, again.unova.fusion, dragonsOf(again)]).toEqual([before, null, 1]);
+  }
+});
+
+test('합친 큐레무: 파티가 여섯이면 나누지 못하고, 놓아주기·교환·전국 PC·상자·키우미집은 까닭을 말하며 막힌다', () => {
+  const { unova } = STARTED;
+  const rs = pair('643', 4);
+  fuse(unova, rs, rs.party[0], rs.party[1]);
+  rs.party.push(createMon(unova, '498', 20));
+  rs.championCleared = true;
+  const before = structuredClone(rs);
+  expect(unfuse(unova, rs, rs.party[0])).toEqual({ ok: false, msg: '지닌 포켓몬이 가득 차서 나눌 수 없어요' });
+  const why = '먼저 유전자쐐기로 나눠 주세요.';
+  const state = { regions: { unova: rs }, crossRegionBank: [] };
+  expect(releasePokemon(rs, { area: 'party', idx: 0 })).toMatchObject({ ok: false, reason: why });
+  expect(depositToPC(rs, 0)).toMatchObject({ ok: false, reason: why });
+  expect(depositToCrossRegionBank(state, 'unova', 'party', 0)).toMatchObject({ ok: false, reason: why });
+  expect(depositToDaycare(unova, rs, 0)).toMatchObject({ ok: false, reason: why });
+  expect(checkTrade(unova, rs, { id: 'x', kind: 'trade', give: { key: '504' } }, 0)).toEqual({ ok: false, label: why });
+  expect(rs).toEqual(before);
+});
+
+test('짝이 어긋난 저장: 어느 쪽만 남았든 용은 한 마리이고, 혼자 남은 큐레무는 능력치·특성·기술까지 본디로 돌아온다', () => {
+  const { unova } = STARTED;
+  const rs = pair('643');
+  const [alone, dragon] = structuredClone(rs.party);
+  fuse(unova, rs, rs.party[0], rs.party[1]);
+  // Only the dragon that waits is left: it goes to the PC.
+  const waiting = read({ ...rs, party: [alone] });
+  expect([waiting.party, waiting.boxes[0][0], waiting.unova.fusion, dragonsOf(waiting), settleFusion(unova, waiting)]).toEqual([[alone], dragon, null, 1, []]);
+  // Only the merged one is left.
+  const merged = read({ ...rs, unova: { ...rs.unova, fusion: null } });
+  expect(settleFusion(unova, merged)).toEqual(['큐레무가 원래 모습으로 돌아왔다!']);
+  expect([merged.party, dragonsOf(merged), merged.unova.fusionDirty, settleFusion(unova, merged)]).toEqual([[alone], 0, undefined, []]);
+  expect(read(merged).party).toEqual([alone]);
+});
+
+test('짝이 어긋난 저장: PC가 가득 차면 용은 그대로 기다리고, 한 칸이 비면 그 칸으로 간다', () => {
+  const { unova } = STARTED;
+  const rs = pair('644');
+  const [alone, dragon] = structuredClone(rs.party);
+  const filler = (n) => Object.assign(createMon(unova, '504', 5), { uid: `full-${n}` });
+  const full = read({ ...rs, party: [alone], unova: { ...rs.unova, fusion: dragon }, boxes: Array.from({ length: 18 }, (_, b) => Array.from({ length: 30 }, (__, i) => filler(b * 30 + i))), pcOverflow: [filler('over')] });
+  expect([full.unova.fusion, dragonsOf(full)]).toEqual([dragon, 1]);
+  full.pcOverflow = [];
+  full.boxes[7][11] = null;
+  const freed = read(full);
+  expect([freed.boxes[7][11], freed.unova.fusion, dragonsOf(freed)]).toEqual([dragon, null, 1]);
+});
+
+test('합체 중에 본디 기술을 다시 배워도, 나뉜 큐레무에는 합체 기술이 남지 않는다', () => {
+  const { unova } = STARTED;
+  const again = (slug) => ({ slug, pp: 3, maxPp: moves[slug].pp });
+  for (const [dragon, fused] of [['643', ['ice-burn', 'fusion-flare']], ['644', ['freeze-shock', 'fusion-bolt']]]) {
+    const after = (learn) => {
+      const rs = pair(dragon);
+      const [kyurem, partner] = rs.party;
+      fuse(unova, rs, kyurem, partner);
+      expect(kyurem.moves.map((m) => m.slug)).toEqual([...fused, 'dragon-pulse', 'slash']);
+      learn(kyurem);
+      expect(unfuse(unova, rs, kyurem).ok).toBe(true);
+      return kyurem.moves.map((m) => m.slug);
+    };
+    expect(after((k) => { k.moves[2] = again('scary-face'); }), dragon).toEqual(['glaciate', 'scary-face', 'slash']);
+    expect(after((k) => { k.moves[2] = again('glaciate'); }), dragon).toEqual(['scary-face', 'glaciate', 'slash']);
+    expect(after((k) => { k.moves[2] = again('scary-face'); k.moves[3] = again('glaciate'); }), dragon).toEqual(['scary-face', 'glaciate']);
+    expect(after((k) => { k.moves = [k.moves[1], again('scary-face')]; }), dragon).toEqual(['scary-face']);
+    expect(after((k) => { k.moves = [k.moves[1]]; }), dragon).toEqual(['scary-face']);
+  }
+});
+
+test('깨진 합체 값: 용이 아니거나 레벨·기술이 없으면 상자에 들어가지 않고, 합친 큐레무는 혼자로 돌아온다', () => {
+  const { unova } = STARTED;
+  const rs = pair('643');
+  const [alone, dragon] = structuredClone(rs.party);
+  fuse(unova, rs, rs.party[0], rs.party[1]);
+  for (const fusion of [{}, { key: '999' }, { key: '643' }, { ...dragon, key: '504' }, { ...dragon, level: 0 }, { ...dragon, moves: null }]) {
+    const said = JSON.stringify(fusion).slice(0, 60);
+    const broken = read({ ...rs, party: [alone], unova: { ...rs.unova, fusion } });
+    expect([broken.unova.fusion, broken.boxes.flat().filter(Boolean), broken.party], said).toEqual([null, [], [alone]]);
+    const merged = read({ ...rs, unova: { ...rs.unova, fusion } });
+    expect(settleFusion(unova, merged), said).toEqual(['큐레무가 원래 모습으로 돌아왔다!']);
+    expect([merged.party, merged.unova.fusion, dragonsOf(merged)], said).toEqual([[alone], null, 0]);
+  }
+});
+
+test('이름 뒤의 조사: 이라니·라니·이지도 받침을 따르고, 이지요는 그대로 이지요다', () => {
+  const told = (rival) => formatStoryText('{rival}이라니! {rival}라니? {rival}이지. {rival}이지요.', { rivalName: rival }, STARTED.unova);
+  expect([told('휴이'), told('용식')]).toEqual(['휴이라니! 휴이라니? 휴이지. 휴이지요.', '용식이라니! 용식이라니? 용식이지. 용식이지요.']);
+});
+
+test('이름 뒤의 조사: 이지만·지만도 받침을 따른다', () => {
+  const told = (rival) => formatStoryText('{rival}이지만, {rival}지만. {rival}이지요. {rival}이지.', { rivalName: rival }, STARTED.unova);
+  expect([told('휴이'), told('용식')]).toEqual(['휴이지만, 휴이지만. 휴이지요. 휴이지.', '용식이지만, 용식이지만. 용식이지요. 용식이지.']);
 });

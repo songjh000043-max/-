@@ -8,6 +8,7 @@
 import { calcStats, statIvs, statNature } from './pokemon.mjs';
 
 const BRACELET = 'mega-bracelet';
+const GENESECT = '649';
 
 const formsOf = (db) => db?.pokedex?.megaForms || {};
 const activeOf = (battle, sideName) => {
@@ -153,8 +154,9 @@ export function revertForms(battle) {
   for (const side of [battle?.playerSide, battle?.enemySide]) for (const mon of side?.team || []) revertMon(mon);
 }
 
-/** Whether `slug` cannot leave the hands of `mon`: its own Mega Stone or orb. */
+/** Whether `slug` cannot leave the hands of `mon`: its own Mega Stone or orb, a drive of Genesect. */
 export function keepsItem(db, mon, slug) {
+  if (String(mon?.key) === GENESECT && db?.items?.[slug]?.numbers?.techno_blast_type) return true;
   if (!megaOn(db) || !slug || !mon) return false;
   return Boolean(findForm(db, mon, (form) => form.item === slug || form.orb === slug));
 }

@@ -9,11 +9,13 @@
  * Everything asks `regionOf(db)` / `configOf(db)` / `textOf(db, key)` / `assetOf(db, key)`. A caller without `db` gets the region
  * being played (`useRegion`), before that the first one of the list.
  */
+import { getSeason } from './clock.mjs';
 import { withJosa } from './josa.mjs';
 import { FIRST } from './migrate.mjs';
 import hoenn from './region_hoenn.mjs';
 import johto from './region_johto.mjs';
 import kanto from './region_kanto.mjs';
+import unova from './region_unova.mjs';
 
 export { HOOKS } from './region_contract.mjs';
 
@@ -86,7 +88,7 @@ export function textOf(db, key) {
 
 /** What a region brings along beside its data (region_<id>.mjs, each through `defineRegion`): the hooks of `HOOKS` in region_contract.mjs, every one of them
  * optional. Ask with the `db` of the region that is meant: without one it is the region being played. */
-const OWN = Object.freeze({ johto, kanto, hoenn });
+const OWN = Object.freeze({ johto, kanto, hoenn, unova });
 const ownById = (id) => (Object.hasOwn(OWN, id) ? OWN[id] : {});
 export const ownOf = (db) => ownById(regionOf(db).id);
 
@@ -162,6 +164,13 @@ export const hasFeature = (db, id) => {
   return !Array.isArray(list) || list.includes(id);
 };
 
+/** The season it is in this region; null where there are none, and nobody else may look at the calendar for one. */
+export const seasonNow = (db, rs) => (hasFeature(db, 'seasons') ? getSeason(undefined, ownOf(db).season?.(rs) ?? null) : null);
+
+/** Rows of the data marked `variant`: whether they are on the side this save is on. Before a choice, and with one nobody knows, it is the first side. */
+const SIDES = Object.freeze(['black2', 'white2']);
+export const onSide = (rs, { variant } = {}) => !variant || variant === (SIDES.includes(rs?.variant) ? rs.variant : SIDES[0]);
+
 /** Species of the regional Pokédex, in its order (`pokedex.dexes[dexId]`). */
 export function dexOrderOf(db) {
   const { dexId } = regionOf(db);
@@ -175,7 +184,7 @@ export function dexGoalOf(db) {
   return exempt.length ? order.filter((key) => !exempt.includes(key)) : order;
 }
 
-const VILLAINS = Object.freeze(['galactic', 'rocket', 'magma', 'aqua']);
+const VILLAINS = Object.freeze(['galactic', 'rocket', 'magma', 'aqua', 'plasma']);
 /** `role` of a trainer of the villains' team. */
 export const isVillainRole = (role) => VILLAINS.includes(role);
 /** A stage held by the villains' team. */

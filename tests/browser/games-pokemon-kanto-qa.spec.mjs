@@ -20,9 +20,11 @@ import { brokenImages, expectNoOverflow, gameData, openGame, othersOf, patchStat
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((name) => [name, gameData(name)]));
 const REGIONS = gameData('regions');
+/** A file of the region that `files` of `regions.json` names; one that is not written yet is left out. */
+const filed = (id, name) => (REGIONS.find((r) => r.id === id).files?.includes(name) ? { [name]: gameData(`${id}_${name}`) } : {});
 const load = (id) => ({
   ...shared, region: REGIONS.find((r) => r.id === id), rules: { ...gameData('rules'), ...gameData(`${id}_rules`) }, story: gameData(`${id}_story`), world: gameData(`${id}_world`),
-  rematches: gameData(`${id}_rematches`), mapInfo: gameData(`${id}_map_info`), ...(id !== 'sinnoh' && { facilities: gameData(`${id}_facilities`) }),
+  rematches: gameData(`${id}_rematches`), mapInfo: gameData(`${id}_map_info`), ...filed(id, 'facilities'),
 });
 const IDS = startedRegions();
 /** Which one it is, from 1: `rich` makes every number of a region from it. */

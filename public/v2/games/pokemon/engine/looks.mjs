@@ -1,7 +1,7 @@
 /**
  * Looks of one species that share every number: the female picture, Burmy's cloak, Shellos' sea, Unown's letter and
- * the colour of Arceus' plate. `pokedex.looks[key][look]` lists the pictures a look has of its own ('f' front, 'b' back,
- * 'x' box); '' is the plain look. What a Pokémon was met or born with is kept in `mon.look`; the female and the plate look
+ * the colour of Arceus' plate, the coat of the season and the drive of Genesect. `pokedex.looks[key][look]` lists the pictures a look has of its own ('f' front, 'b' back,
+ * 'x' box); '' is the plain look. What a Pokémon was met or born with is kept in `mon.look`; the female, the plate and the drive look
  * follow from the Pokémon itself. Forms with other numbers (Wormadam's cloaks, Rotom) are species of their own.
  * Pure ES module, no DOM.
  */
@@ -14,7 +14,15 @@ const WORMADAM = '413';
 const ARCEUS = '493';
 const SEA = Object.freeze({ '': '서쪽바다', east: '동쪽바다' });
 const CLOAK = Object.freeze({ '': '초목도롱', sandy: '모래땅도롱', trash: '슈레도롱' });
-const NAMES = Object.freeze({ [BURMY]: CLOAK, 422: SEA, 423: SEA });
+const GENESECT = '649';
+const COAT = Object.freeze({ '': '봄의 모습', summer: '여름의 모습', autumn: '가을의 모습', winter: '겨울의 모습' });
+const DRIVE = Object.freeze({ '': '게노세크트의 모습', douse: '아쿠아카세트', shock: '번개카세트', burn: '블레이즈카세트', chill: '프리즈카세트' });
+/** The species that change their coat with the season, and the look of each season. */
+const COATED = Object.freeze(['585', '586']);
+const COAT_OF = Object.freeze({ spring: '', summer: 'summer', autumn: 'autumn', winter: 'winter' });
+const NAMES = Object.freeze({ [BURMY]: CLOAK, 422: SEA, 423: SEA, 585: COAT, 586: COAT, [GENESECT]: DRIVE });
+/** Species whose look comes from what they hold, and the number of the item that names it. */
+const WORN = Object.freeze({ [ARCEUS]: 'arceus_type', [GENESECT]: 'look' });
 
 const keyOf = (mon) => String(mon?.key ?? mon?.speciesKey ?? '');
 const looksOf = (db, key) => db?.pokedex?.looks?.[key] || null;
@@ -24,7 +32,7 @@ export function lookOf(db, mon) {
   const key = keyOf(mon);
   const own = looksOf(db, key);
   if (!own) return '';
-  const look = key === ARCEUS ? db.items?.[mon.heldItem]?.numbers?.arceus_type : own.female ? (mon.gender === 'f' ? 'female' : '') : mon.look;
+  const look = WORN[key] ? db.items?.[mon.heldItem]?.numbers?.[WORN[key]] : own.female ? (mon.gender === 'f' ? 'female' : '') : mon.look;
   return own[look] ? look : '';
 }
 
@@ -75,6 +83,16 @@ const HOW = Object.freeze({
   421: '배틀 중 햇살이 강하면 꽃을 피워요.',
   487: '백금옥을 지니면 오리진폼이 돼요.',
   492: '그라시데아꽃을 쓰면 바뀌고, 밤이 되면 돌아와요.',
+  555: '달마모드 특성이면 배틀 중 HP가 절반 이하가 된 턴의 끝에 바뀌어요.',
+  585: '계절에 따라 바뀌어요.',
+  586: '계절에 따라 바뀌어요.',
+  641: '비추는거울을 쓰면 바뀌어요.',
+  642: '비추는거울을 쓰면 바뀌어요.',
+  645: '비추는거울을 쓰면 바뀌어요.',
+  646: '유전자쐐기로 레시라무나 제크로무와 합치면 바뀌어요.',
+  647: '신비의칼을 알고 있으면 바뀌어요.',
+  648: '배틀에서 옛노래를 맞히면 바뀌어요.',
+  [GENESECT]: '카세트를 지니면 바뀌어요.',
 });
 export const lookHow = (db, key) => configOf(db).lookPlaces?.[dexKeyOf(db, key)] || HOW[dexKeyOf(db, key)] || '';
 
@@ -82,8 +100,9 @@ export const lookHow = (db, key) => configOf(db).lookPlaces?.[dexKeyOf(db, key)]
 export function lookKo(db, mon) {
   const key = keyOf(mon);
   const sp = db?.pokedex?.species?.[key];
+  if (NAMES[key]) return drawnKo(key, lookOf(db, mon));
   if (sp?.formKo) return sp.formKo;
-  return key === UNOWN || NAMES[key] ? drawnKo(key, lookOf(db, mon)) : '';
+  return key === UNOWN ? drawnKo(key, lookOf(db, mon)) : '';
 }
 
 /* ------------------------------------------------------------------ */
@@ -146,6 +165,22 @@ export function giveWildLook(mon, entry, rng = Math.random) {
   const look = looks[Math.floor(rng() * looks.length)];
   if (look) mon.look = look;
   return mon;
+}
+
+/** `mon` puts on the coat of `season`. True when it had another one. Nothing for other species, and where there are no seasons (null). */
+export function turnLook(db, mon, season) {
+  const look = COAT_OF[season];
+  if (look == null || !mon || mon.isEgg || !COATED.includes(keyOf(mon)) || (mon.look || '') === look || (look && !looksOf(db, keyOf(mon))?.[look])) return false;
+  if (look) mon.look = look;
+  else delete mon.look;
+  return true;
+}
+
+/** The season turned: everyone in the party and the PC changes the coat, and the Pokédex has seen it. True when one of them did. */
+export function turnSeason(db, rs, season) {
+  const turned = [...(rs?.party || []), ...(rs?.boxes || []).flat(), ...(rs?.pcOverflow || [])].filter((mon) => turnLook(db, mon, season));
+  for (const mon of turned) noteLook(db, rs, mon.key, lookOf(db, mon));
+  return turned.length > 0;
 }
 
 /** Platinum: grass, water, snow and mud give the plant cloak, bare ground and caves the sandy one, buildings the trash one. */

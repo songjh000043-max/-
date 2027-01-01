@@ -273,7 +273,7 @@ export const rivalNameOf = (region, gender) => region?.rivalNamesKo?.[/^f/i.test
 
 export function createEmptyRegionState(regionId = firstRegionId()) {
   const region = regionById(regionId);
-  return {
+  const made = {
     started: false,
     playerName: '트레이너',
     playerGender: 'm',
@@ -332,6 +332,8 @@ export function createEmptyRegionState(regionId = firstRegionId()) {
     // The place where the Dowsing Machine was used, until the player leaves it (engine/finds.mjs)
     dowsing: null,
   };
+  migrationOf(regionId)?.corner?.(made); // the region's own corner, as a save that was read has it
+  return made;
 }
 
 export function createEmptySave() {
@@ -531,14 +533,19 @@ export async function saveState(api, state) {
 
 const LAST_MON_REASON = '파티에 한 마리는 남겨 두어야 해요.';
 
+/** Two Pokémon in one. */
+const MERGED = Object.freeze(['646-white', '646-black']);
+
 /**
  * Why `mon` cannot be put away or let go ('' = it can): it is the one in the bug-catching contest, until the judging, or it is in the battle
  * going on. That one fights as a copy, and what it wins is written back to the party only: from a box or the bank it would be lost.
+ * Or a dragon waits inside it (form_change.mjs): away from here it would leave that one behind, or bring a second one.
  */
 export function contestHoldKo(rs, mon) {
   if (!mon) return '';
   const run = rs?.bugContest?.run && contestOf(rs).run;
   if (run && !run.result && mon.uid === run.leadUid) return '곤충채집 대회에 참가 중인 포켓몬이에요.';
+  if (MERGED.includes(String(mon.key)) && (rs?.unova?.fusion || rs?.unova?.fusionDirty)) return '먼저 유전자쐐기로 나눠 주세요.';
   const battle = rs?.activeBattle;
   return mon.uid && battle && !battle.outcome && battle.playerSide?.team?.some((m) => m?.uid === mon.uid) ? '배틀 중인 포켓몬이에요.' : '';
 }

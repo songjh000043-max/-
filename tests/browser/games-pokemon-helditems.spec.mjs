@@ -651,3 +651,158 @@ test('화면: 백화점 지하 1층에서 맛 열매를 판다', async ({ page }
   await expect.poll(async () => (await now()).bag['figy-berry']).toBe(1);
   expect(errors).toEqual([]);
 });
+
+/* ------------------------------------------------------------------ what the fifth generation holds: 17 gems, 7 things and 4 drives */
+
+/** Two teams on a trainer's ground, ours first. `play(action)` → the turn with its text (`said`). */
+function teams(party, foes) {
+  const rs = region(party);
+  const battle = createBattle(db, { kind: 'trainer', enemyTrainer: { titleKo: '반바지꼬마', nameKo: '용태', prizeMult: 1, party: [{ key: '143', level: 50 }] }, stageId: ROAD, regionState: rs, enemyTeam: foes });
+  const [p, e] = [battle.playerSide, battle.enemySide];
+  for (const m of p.team) m.stats.spe = 500;
+  const play = (action = { type: 'move', moveIdx: 0 }, roll = 0.5) => dice(roll, () => {
+    const res = stepBattle(db, battle, action, rs);
+    return Object.assign(res, { said: res.events.map((x) => x.text || '').join('\n') });
+  });
+  return { rs, battle, p, e, play, intro: (battle.introEvents || []).map((x) => x.text || '').join('\n') };
+}
+const big = (slugs, more = {}) => mon('143', 50, { moves: [].concat(slugs).map((slug) => move(slug)), maxHp: 9999, hp: 9999, ...more });
+const lostWith = (heldItem, use, more = {}) => turn({ me: { heldItem, ...more.me }, foe: { maxHp: 9999, hp: 9999, ...more.foe }, use, reply: more.reply || 'splash', roll: more.roll, before: more.before });
+
+/** An attack of each type that nothing about Snorlax gets in the way of. */
+const ATTACK = {
+  fire: 'ember', water: 'water-gun', electric: 'thunder-shock', grass: 'vine-whip', ice: 'powder-snow', fighting: 'karate-chop', poison: 'poison-sting', ground: 'mud-shot', flying: 'gust', psychic: 'confusion',
+  bug: 'bug-bite', rock: 'rock-throw', ghost: 'shadow-claw', dragon: 'dragon-breath', dark: 'bite', steel: 'metal-claw', normal: 'tackle',
+};
+const GEMS = Object.values(db.items).filter((i) => i.numbers?.gem_type);
+
+test('주얼 17종: 그 타입의 첫 공격만 1.3배로 하고 없어지며, 배틀이 끝나도 돌아오지 않는다', () => {
+  expect(GEMS.map((i) => i.numbers.gem_type).sort()).toEqual(Object.keys(ATTACK).sort());
+  for (const { slug, nameKo, numbers } of GEMS) {
+    const use = ATTACK[numbers.gem_type];
+    expect(db.moves[use].type, slug).toBe(numbers.gem_type);
+    const foe = numbers.gem_type === 'ghost' ? { key: '150' } : {}; // a Normal type lets no Ghost move through
+    const [plain, gem] = [null, slug].map((held) => lostWith(held, use, { me: { level: 100 }, foe }));
+    expect(gem.lost / plain.lost, slug).toBeGreaterThan(1.18);
+    expect(gem.lost / plain.lost, slug).toBeLessThan(1.42);
+    expect(gem.text, slug).toMatch(new RegExp(`${nameKo}[이가] ${db.moves[use].nameKo}의 위력을 강하게 했다!`));
+    expect([gem.a.heldItem, 'gem' in gem.battle.playerSide.volatile], slug).toEqual([null, false]);
+    const other = lostWith(slug, numbers.gem_type === 'normal' ? 'ember' : 'tackle');
+    expect([other.a.heldItem, other.text.includes('위력을 강하게 했다')], slug).toEqual([slug, false]);
+  }
+  const won = teams([big('tackle', { heldItem: 'normal-gem' })], [big('splash', { hp: 1 })]);
+  won.play();
+  expect([won.battle.outcome, won.rs.party[0].heldItem]).toEqual(['win', null]);
+});
+
+test('주얼이 남는 때: 변화기, 빗나감, 막힘, 효과 없음, 정해진 피해, 일격필살, 매직룸', () => {
+  const kept = (use, more = {}) => lostWith('normal-gem', use, more).a.heldItem;
+  expect(kept('growl')).toBe('normal-gem');
+  expect(kept('tackle', { foe: { ability: 'pressure' }, before: (b) => { b.enemySide.stages.eva = 6; }, roll: 0.9 })).toBe('normal-gem');
+  expect(kept('tackle', { before: (b) => { b.playerSide.team[0].stats.spe = 1; }, reply: 'protect' })).toBe('normal-gem');
+  expect(kept('tackle', { foe: { key: '92' } })).toBe('normal-gem');
+  expect(kept('sonic-boom')).toBe('normal-gem');
+  expect(kept('horn-drill', { roll: 0.01 })).toBe('normal-gem');
+  const room = lostWith('normal-gem', 'tackle', { before: (b, a) => { b.magicRoomTurns = 3; a.magicRoom = true; } });
+  expect([room.a.heldItem, room.lost]).toEqual(['normal-gem', lostWith(null, 'tackle').lost]);
+  // Several hits share one gem, a Substitute uses it up, an empty hand makes Acrobatics strong in the same move, and Recycle finds it again.
+  const twice = ['normal-gem', null].map((held) => lostWith(held, 'double-hit').lost);
+  expect(twice[0] / twice[1]).toBeGreaterThan(1.2);
+  expect(lostWith('normal-gem', 'tackle', { before: (b) => { b.enemySide.volatile.substituteHp = 500; } }).a.heldItem).toBe(null);
+  const fly = [null, 'flying-gem', 'nugget'].map((held) => lostWith(held, 'acrobatics').lost);
+  expect(fly[1] / fly[0]).toBeGreaterThan(1.25);
+  expect(fly[1] / fly[2]).toBeGreaterThan(2.4);
+  const again = teams([big(['tackle', 'recycle'], { heldItem: 'normal-gem' })], [big('splash')]);
+  again.play();
+  again.play({ type: 'move', moveIdx: 1 });
+  expect(again.p.team[0].heldItem).toBe('normal-gem');
+});
+
+test('주얼을 내던지면 먼저 쓰이지 않고 그대로 던져진다', () => {
+  const gem = lostWith('dark-gem', 'fling');
+  expect(db.moves.fling.type).toBe('dark');
+  expect(gem.lost).toBeGreaterThan(0);
+  expect(gem.text).not.toContain('위력을 강하게 했다');
+  expect([gem.a.heldItem, 'gem' in gem.battle.playerSide.volatile]).toEqual([null, false]);
+  // Thrown, it is worth what any gem is: no 1.3 on top.
+  expect(gem.lost).toBe(lostWith('normal-gem', 'fling').lost);
+  expect(lostWith('dark-gem', 'bite').text).toContain('위력을 강하게 했다');
+});
+
+const HELD = {
+  'air-balloon'() {
+    const f = teams([big(['earthquake', 'tackle', 'sand-attack'])], [big('splash', { heldItem: 'air-balloon' })]);
+    expect(JSON.stringify(f.battle)).toContain('풍선 때문에 떠 있다!');
+    f.play();
+    expect([f.e.team[0].hp, f.e.team[0].heldItem]).toEqual([9999, 'air-balloon']);
+    expect(f.play({ type: 'move', moveIdx: 1 }).said).toContain('의 풍선이 터졌다!');
+    const hp = f.e.team[0].hp;
+    f.play();
+    expect([f.e.team[0].hp < hp, f.e.team[0].heldItem]).toEqual([true, null]);
+  },
+  'red-card'() {
+    const f = teams([big('tackle'), big('splash')], [big('splash', { heldItem: 'red-card' })]);
+    const res = f.play();
+    expect(res.said).toContain('레드카드를 잠만보에게 꺼내 들었다!');
+    expect([f.p.activeIdx, f.e.team[0].heldItem, Boolean(f.battle.forcedSwitch)]).toEqual([1, null, false]); // dragged out, nobody is asked
+    for (const over of [{ ability: 'suction-cups' }, { alone: true }]) {
+      const g = teams([big('tackle', over.alone ? {} : over), ...(over.alone ? [] : [big('splash')])], [big('splash', { heldItem: 'red-card' })]);
+      g.play();
+      expect([g.p.activeIdx, g.e.team[0].heldItem]).toEqual([0, 'red-card']);
+    }
+  },
+  'ring-target'() {
+    const hit = (heldItem, use, key, ability = 'pressure') => lostWith(null, use, { foe: { key, heldItem, ability } }).lost;
+    expect([hit(null, 'tackle', '92'), hit(null, 'earthquake', '18')]).toEqual([0, 0]);
+    expect(hit('ring-target', 'tackle', '92')).toBeGreaterThan(0);
+    expect(hit('ring-target', 'earthquake', '18')).toBeGreaterThan(0);
+    expect(hit('ring-target', 'earthquake', '143', 'levitate')).toBe(0); // an ability is no type
+  },
+  'binding-band'() {
+    const squeeze = (heldItem) => { const r = lostWith(heldItem, 'wrap', { foe: { maxHp: 960, hp: 960 } }); return r.events.filter((e) => e.type === 'damage' && e.side === 'enemy').at(-1).value; };
+    expect([squeeze(null), squeeze('binding-band')]).toEqual([120, 160]);
+  },
+  'absorb-bulb'() { answers('absorb-bulb', 'water-gun', 'spa'); },
+  'cell-battery'() { answers('cell-battery', 'thunder-shock', 'atk'); },
+  'eject-button'() {
+    const f = teams([big('splash', { heldItem: 'eject-button' }), big('splash')], [big('tackle')]);
+    const res = f.play();
+    expect(res.said).toContain('탈출버튼 때문에 돌아간다!');
+    expect([Boolean(f.battle.forcedSwitch), f.p.team[0].heldItem, f.battle.turn]).toEqual([true, null, 1]);
+    Object.assign(f.battle, JSON.parse(JSON.stringify(f.battle))); // a reload while the next one is being picked
+    f.play({ type: 'switch', partyIdx: 1 });
+    expect([f.battle.playerSide.activeIdx, f.battle.forcedSwitch, f.battle.turn]).toEqual([1, false, 2]);
+    const foe = teams([big('tackle')], [big('splash', { heldItem: 'eject-button' }), big('splash')]);
+    foe.play();
+    expect([foe.e.activeIdx, foe.e.team[0].heldItem]).toEqual([1, null]);
+    const alone = teams([big('tackle')], [big('splash', { heldItem: 'eject-button' })]);
+    alone.play();
+    expect(alone.e.team[0].heldItem).toBe('eject-button');
+  },
+};
+function answers(slug, struckBy, stat) {
+  const f = teams([big(['tackle', struckBy])], [big('splash', { heldItem: slug })]);
+  f.play();
+  expect([f.e.team[0].heldItem, f.e.stages[stat]]).toEqual([slug, 0]);
+  expect(f.play({ type: 'move', moveIdx: 1 }).said).toMatch(new RegExp(`${db.items[slug].nameKo}[을를] 사용했다!`));
+  expect([f.e.team[0].heldItem, f.e.stages[stat]]).toEqual([null, 1]);
+  const top = teams([big(struckBy)], [big('splash', { heldItem: slug })]);
+  top.e.stages[stat] = 6;
+  top.play();
+  expect(top.e.team[0].heldItem).toBe(slug);
+}
+for (const [slug, run] of Object.entries(HELD)) test(`5세대 지닌 도구 ${db.items[slug].nameKo}`, run);
+
+test('카세트 4종: 테크노버스터의 타입을 바꾸고, 게노세크트가 아니면 모습은 그대로다. 새 배틀 도구가 하나도 빠지지 않았다', () => {
+  const drives = Object.values(db.items).filter((i) => i.numbers?.techno_blast_type);
+  expect(drives.map((i) => i.slug).sort()).toEqual(['burn-drive', 'chill-drive', 'douse-drive', 'shock-drive']);
+  const weakTo = { water: '4', electric: '7', fire: '1', ice: '147' };
+  for (const { slug, numbers } of drives) {
+    const key = weakTo[numbers.techno_blast_type];
+    const [plain, strong] = [null, slug].map((held) => lostWith(held, 'techno-blast', { me: { key: '649' }, foe: { key } }));
+    expect([plain.text.includes('효과가 굉장했다'), strong.text.includes('효과가 굉장했다'), strong.a.heldItem], slug).toEqual([false, true, slug]);
+  }
+  // Whatever a battle looks at among the new things has had its turn above.
+  const battle = Object.values(db.items).filter((i) => i.regionKo === '하나지방' && i.category.startsWith('지닌 물건') && i.slug !== 'pretty-wing').map((i) => i.slug);
+  expect(battle.filter((slug) => !(slug in HELD) && !GEMS.some((g) => g.slug === slug) && !drives.some((d) => d.slug === slug))).toEqual([]);
+});

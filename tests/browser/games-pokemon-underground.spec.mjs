@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { FOSSIL_SPECIES, restoreFossil, getStageGates } from '../../public/v2/games/pokemon/engine/story.mjs';
+import { isFoundHere } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 import { rollHiddenFind } from '../../public/v2/games/pokemon/engine/finds.mjs';
 import * as ug from '../../public/v2/games/pokemon/engine/underground.mjs';
 
@@ -225,7 +226,9 @@ test('쐐기돌은 하나만: 이미 있거나 화강돌을 잡았으면 묻히�
 test('지하에서 캔 화석이 무쇠시티에서 되살아난다', () => {
   const FOSSILS = [['skull-fossil', '두개의화석', '408'], ['armor-fossil', '방패의화석', '410'], ['helix-fossil', '조개화석', '138'], ['dome-fossil', '껍질화석', '140'],
     ['old-amber', '비밀의호박', '142'], ['root-fossil', '뿌리화석', '345'], ['claw-fossil', '발톱화석', '347']];
-  expect(Object.keys(FOSSIL_SPECIES).sort()).toEqual(FOSSILS.map(([slug]) => slug).sort());
+  // L-121: nine since Unova. Its two are not dug up here, and the screen below still shows seven.
+  expect(Object.keys(FOSSIL_SPECIES).sort()).toEqual([...FOSSILS.map(([slug]) => slug), 'cover-fossil', 'plume-fossil'].sort());
+  expect(Object.keys(FOSSIL_SPECIES).filter((slug) => isFoundHere(db, slug)).sort()).toEqual(FOSSILS.map(([slug]) => slug).sort());
   for (const [slug, name, key] of FOSSILS) {
     const rs = fresh();
     rs.underground.activeWall = wallOf([{ id: slug, x: 4, y: 3 }]);

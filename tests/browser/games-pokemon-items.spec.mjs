@@ -98,7 +98,8 @@ test('영양제: 노력치와 함께 친밀도가 5·3·2 오르고, 못 쓰면 
     const { ok } = story.useFieldItem(db, rs, slug, 0);
     return { ok, up: mon.happiness - happiness, left: rs.bag[slug] || 0, evs: evTotal(mon) };
   };
-  const vitamins = Object.values(db.items).filter((it) => it.vitamin).map((it) => it.slug);
+  // The feathers of Unova are vitamins as well (`numbers.ev_delta` 1); they have a test of their own below.
+  const vitamins = Object.values(db.items).filter((it) => it.vitamin && it.numbers.ev_delta === 10).map((it) => it.slug);
   expect(vitamins.sort()).toEqual(['calcium', 'carbos', 'hp-up', 'iron', 'protein', 'zinc']);
   for (const slug of vitamins) {
     expect([0, 70, 99, 100, 199, 200, 253, 254, 255].map((n) => give(slug, n).up), slug).toEqual([5, 5, 5, 3, 3, 2, 2, 1, 0]);
@@ -113,11 +114,38 @@ test('영양제: 노력치와 함께 친밀도가 5·3·2 오르고, 못 쓰면 
   for (const slug of vitamins) expect(give(slug, 70, { isEgg: true }), slug).toEqual({ ok: false, up: 0, left: 1, evs: 0 });
 });
 
+test('깃털 여섯: 노력치가 1씩만 오르고 친밀도는 그대로이며, 252와 510에서 멈추고 알에는 쓰지 못한다', () => {
+  // L-121: exact numbers. "It went up" also passes when a feather gives the 10 of a vitamin.
+  const WINGS = { 'health-wing': 'hp', 'muscle-wing': 'atk', 'resist-wing': 'def', 'genius-wing': 'spa', 'clever-wing': 'spd', 'swift-wing': 'spe' };
+  expect(Object.fromEntries(Object.values(db.items).filter((it) => it.vitamin && it.numbers.ev_delta === 1).map((it) => [it.slug, it.vitamin]))).toEqual(WINGS);
+  const NONE = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+  for (const [slug, stat] of Object.entries(WINGS)) {
+    const other = stat === 'def' ? 'atk' : 'def';
+    const third = ['hp', 'spe', 'spa'].find((k) => k !== stat);
+    const give = (evs, qty, extra = {}) => {
+      const mon = Object.assign(createMon(db, '399', 20), { happiness: 70, evs: { ...NONE, ...evs } }, extra);
+      const rs = start({ party: [mon], bag: { [slug]: 300 } });
+      const { ok, label } = getTargetHint(db, mon, db.items[slug], rs, qty);
+      const res = story.useFieldItems(db, rs, slug, 0, qty);
+      expect(res.ok, slug).toBe(ok);
+      return [res.used, mon.evs[stat], mon.happiness, 300 - (rs.bag[slug] || 0), label];
+    };
+    expect(give({}, 1), slug).toEqual([1, 1, 70, 1, '노력치 0 → 1']);
+    expect(give({ [stat]: 3 }, 7), slug).toEqual([7, 10, 70, 7, '노력치 3 → 10']);
+    expect(give({ [stat]: 250 }, 9), slug).toEqual([2, 252, 70, 2, expect.stringMatching(/^노력치 250 → /)]);
+    expect(give({ [stat]: 252 }, 1), slug).toEqual([0, 252, 70, 0, '노력치가 이미 252예요']);
+    expect(give({ [other]: 252, [third]: 252, [stat]: 3 }, 9), slug).toEqual([3, 6, 70, 3, expect.stringMatching(/^노력치 3 → /)]);
+    expect(give({ [other]: 252, [third]: 252, [stat]: 6 }, 1), slug).toEqual([0, 6, 70, 0, '노력치 합이 이미 510이에요']);
+    expect(give({}, 1, { isEgg: true }).slice(0, 4), slug).toEqual([0, 0, 70, 0]);
+  }
+});
+
 test('여러 개 쓰기: 하나씩 쓴 것과 똑같고, 헛되이 쓰지 않으며, 안내한 값 그대로다', () => {
   const NONE = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
   const cases = [
     ['protein', { evs: { ...NONE, atk: 3 }, happiness: 60 }], ['protein', { evs: { ...NONE, hp: 252, def: 200 } }], ['hp-up', { heldItem: 'soothe-bell' }],
     ['rare-candy', {}], ['rare-candy', { level: 95 }], ['pomeg-berry', { evs: { ...NONE, hp: 95 }, happiness: 90 }], ['potion', { hp: 1 }],
+    ['muscle-wing', { evs: { ...NONE, atk: 3 }, happiness: 60 }], ['swift-wing', { evs: { ...NONE, hp: 252, def: 252 } }], ['health-wing', { evs: { ...NONE, hp: 247 } }],
   ];
   for (const [slug, over] of cases) {
     for (const qty of [1, 2, 7, 99]) {

@@ -167,7 +167,8 @@ test('선실과 창공: 어디서 탔든 탄 곳으로 돌아오고, 저장을 �
 test('다른 세 지방에는 창공도 선실도 새로 생기지 않는다', () => {
   for (const id of othersOf('hoenn')) {
     const other = dbOf(id);
-    expect(other.world.ferries?.lines, id).toBeUndefined();
+    // L-121: Unova has six lines of its own in `world.ferries.lines` (ships, a train, planes). Only a cabin and the flight are Hoenn's alone.
+    expect((other.world.ferries?.lines || []).filter((l) => l.cabin || l.ride === 'sky'), id).toEqual([]);
     const over = other.story.stages.map((s) => s.id);
     const rs = normalizeRegionState({ ...createEmptyRegionState(id), started: true, party, completedStages: over }, id);
     for (const s of over) expect(story.getStageGates(other, other.world, { ...rs, stageId: s }, s).filter((g) => g.kind === 'sky'), `${id} ${s}`).toEqual([]);

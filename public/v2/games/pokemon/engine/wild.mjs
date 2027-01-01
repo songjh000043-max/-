@@ -1,7 +1,7 @@
 /**
  * Wild Pokémon of a place: its grass or cave, the spots beside it, the water (surfing and the three rods).
  * Data: `place.encounters = { targetWins?, landKo?, spots?: [{ id, nameKo, kind, bg?, enemyGround?, playerGround?, hm?, item?, letters?, tablets?, callOnly? }],
- * pool: [{ key, minLv, maxLv, rate, spot?, looks?, championOnly?, daily?, guest? }], swarms?: [{ key, spot, pool }], radar?: { [spot]: pool } }`
+ * pool: [{ key, minLv, maxLv, rate, spot?, looks?, championOnly?, daily?, guest?, variant?, season?, via? }], rustle?, emptyKo?, swarms?: [{ key, spot, pool }], radar?: { [spot]: pool } }`
  * on a stage or a town. `rate` is one number, or `[morning, day, night]`. An entry without `spot` lives in the place itself;
  * of the `daily` ones a single species is there each day. `swarms[].pool` and `radar[spot]` are what a mass outbreak and a
  * shaking patch of the Poké Radar change: new rows, and rows with a minus rate for what they push out. `targetWins` makes
@@ -9,14 +9,17 @@
  * A spot of `kind: 'dive'` is below the water: it has a way down of its own (`다이빙`) and is never searched on foot. Who lives at a
  * `callOnly` spot is not met there at all, only called by name at the point exchange, once the National Pokédex is there.
  * `guest` = came with a GBA cartridge in the DS: on top of the original 100%, and never at the cost of an outbreak or a patch.
+ * `variant` = only on that side of the story, `season: ['winter']` = only then. `via` (`rustle` | `ripple`) = it comes out of a patch that
+ * stirs: another line to meet it with, its `rate` is a share of the 100% like any other. `rustle` names what stirs there, in place of the
+ * grass: `dust` and `shards` of a cave, the `shadow` on a bridge. Those may turn out to be an item (`THINGS`).
  * Pure ES module, no DOM.
  */
-import { configOf, hasHM, regionOf, ownOf } from './region.mjs';
+import { configOf, hasHM, onSide, regionOf, ownOf, seasonNow } from './region.mjs';
 import { shinyRolls } from './charms.mjs';
 import { dayNumber, dayPartIndex } from './clock.mjs';
 import { withJosa } from './josa.mjs';
 import { openLetters } from './alph_ruins.mjs';
-import { giveWildLook, lettersMet, seeMon, UNOWN } from './looks.mjs';
+import { giveWildLook, lettersMet, seeMon, turnLook, UNOWN } from './looks.mjs';
 import { createMon, giveWildItem } from './pokemon.mjs';
 import { hasNationalDex } from './state.mjs';
 
@@ -66,8 +69,12 @@ function blend(pool, swap) {
 function entriesNow(db, place, rs, now = Date.now()) {
   const part = dayPartIndex();
   const inGame = (e) => !db?.pokedex || db.pokedex.species[e.key];
+  const inSeason = (e) => {
+    const season = e.season && seasonNow(db, rs);
+    return !season || e.season.includes(season);
+  };
   const list = wildPool(place).map((e) => ({ ...e, rate: rateAt(e.rate, part) }))
-    .filter((e) => e.rate > 0 && (!e.championOnly || rs?.championCleared) && inGame(e));
+    .filter((e) => e.rate > 0 && (!e.championOnly || rs?.championCleared) && inGame(e) && onSide(rs, e) && inSeason(e));
   const today = dailyOf(list, now);
   const live = list.filter((e) => !e.daily || e === today);
   // A sound on the radio first, then the outbreak: the two never take the same share.
@@ -191,26 +198,54 @@ const pickBy = (list, weight, rng) => {
   return list.at(-1);
 };
 
+const GEMS = Object.freeze(['fire', 'water', 'electric', 'grass', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'normal'].map((type) => `${type}-gem`));
+const STONES = Object.freeze(['sun-stone', 'moon-stone', 'fire-stone', 'thunder-stone', 'water-stone', 'leaf-stone', 'shiny-stone', 'dusk-stone', 'dawn-stone', 'oval-stone']);
+const FEATHERS = Object.freeze(['health-wing', 'muscle-wing', 'resist-wing', 'genius-wing', 'clever-wing', 'swift-wing']);
+/** What lies where something stirred: how often that is a thing and no Pokémon, and `[share, one of these]`. As in the original games. */
+const THINGS = Object.freeze({
+  dust: Object.freeze({ share: 0.6, lots: [[85, GEMS], [10, STONES], [5, ['everstone']]] }),
+  shards: Object.freeze({ share: 0.6, lots: [[100, ['red-shard', 'blue-shard', 'yellow-shard', 'green-shard']]] }),
+  shadow: Object.freeze({ share: 0.8, lots: [[90, FEATHERS], [10, ['pretty-wing']]] }),
+});
+
+/** Something stirs in `pool`, and it is a thing: its slug, else null. Draws nothing where the place has none to give. */
+function thingAmong(place, pool, rng) {
+  const { share, lots } = THINGS[place.encounters.rustle] || {};
+  if (!share) return null;
+  const sum = (list) => list.reduce((n, e) => n + e.rate, 0);
+  if (rng() * sum(pool) >= sum(pool.filter((e) => e.via === 'rustle')) * share) return null;
+  const [, slugs] = pickBy(lots, ([part]) => part, rng);
+  return slugs[Math.floor(rng() * slugs.length)];
+}
+const leaveThings = (place, pool) => {
+  const share = THINGS[place.encounters.rustle]?.share;
+  return share ? pool.map((e) => (e.via === 'rustle' ? { ...e, rate: e.rate * (1 - share) } : e)) : pool;
+};
+
 /**
  * One wild Pokémon of `place`: `{ mon, spot }`, or null when nothing lives in the open spots.
  * `spotId` looks in that spot only; otherwise in one of `searchSpots`, each as likely as the other. An outbreak draws
  * the search to its own spot three times out of four. `unseen`: nobody can tell what it is, so it stays out of the Pokédex.
+ * `via` is named where it came out of something that stirred. With `items` that can be a thing instead: `{ item, via, spot }`, not in the bag yet.
  */
-export function drawWild(db, place, rs, { spotId = null, rng = Math.random, unseen = false } = {}) {
+export function drawWild(db, place, rs, { spotId = null, rng = Math.random, unseen = false, items = false } = {}) {
   const spots = spotId ? wildSpots(db, place, rs, { trees: true }).filter((s) => s.open && s.id === spotId) : searchSpots(db, place, rs);
   if (!spots.length) return null;
   const outbreak = swarmPools(swarmAt(db, place, rs, Date.now()));
   const spot = pickBy(spots, (s) => (outbreak[s.id] ? Math.max(1, 3 * (spots.length - 1)) : 1), rng);
-  const { key, level, looks } = drawEntry(entriesNow(db, place, rs).filter((e) => spotOf(e) === spot.id), rng);
-  return { mon: wildMon(db, place, rs, spot, key, level, { looks, unseen }), spot };
+  const pool = entriesNow(db, place, rs).filter((e) => spotOf(e) === spot.id);
+  const item = items ? thingAmong(place, pool, rng) : null;
+  if (item) return { item, via: place.encounters.rustle, spot };
+  const { key, level, looks, via } = drawEntry(items ? leaveThings(place, pool) : pool, rng);
+  return { mon: wildMon(db, place, rs, spot, key, level, { looks, unseen }), spot, ...(via ? { via: via === 'rustle' ? place.encounters.rustle || via : via } : {}) };
 }
 
-/** A species, its level and the looks of its entry out of `pool`, by the rates. */
+/** A species, its level, the looks and the `via` of its entry out of `pool`, by the rates. */
 function drawEntry(pool, rng) {
   const entry = pickBy(pool, (e) => e.rate, rng);
   const lo = entry.minLv ?? 2;
   const hi = entry.maxLv ?? lo;
-  return { key: entry.key, level: lo + Math.floor(rng() * (hi - lo + 1)), ...(entry.looks ? { looks: entry.looks } : {}) };
+  return { key: entry.key, level: lo + Math.floor(rng() * (hi - lo + 1)), ...(entry.looks ? { looks: entry.looks } : {}), ...(entry.via ? { via: entry.via } : {}) };
 }
 
 /** Same for a shaking patch: a `hard` one also hides what only the Poké Radar finds. */
@@ -233,6 +268,7 @@ export function wildMon(db, place, rs, spot, key, level, { looks: own = null, un
   // Under the ruins only the letters of the finished tablets are awake.
   const looks = spot.tablets && db.facilities?.alphRuins && rs ? openLetters(db.facilities.alphRuins, rs) : [];
   giveWildLook(mon, looks.length ? { looks } : own ? { looks: own } : wildPool(place).find((e) => e.key === mon.key && e.looks && spotOf(e) === spot.id));
+  turnLook(db, mon, seasonNow(db, rs));
   if (rs && !unseen) seeMon(db, rs, mon);
   return mon;
 }
@@ -244,7 +280,7 @@ export function wildMon(db, place, rs, spot, key, level, { looks: own = null, un
 export function wildFolk(db, places, rs) {
   const best = new Map();
   for (const place of places) {
-    const pool = wildPool(place).filter((e) => !e.championOnly || rs?.championCleared);
+    const pool = wildPool(place).filter((e) => (!e.championOnly || rs?.championCleared) && onSide(rs, e));
     for (const spot of spotsOf(place)) {
       if (spot.kind === 'headbutt' || (spot.item && !(rs?.devMode === true || rs?.bag?.[spot.item] > 0)) || !spotOpen(db, rs, spot)) continue;
       const here = pool.filter((e) => spotOf(e) === spot.id);
@@ -306,5 +342,12 @@ export const wildBattleOpts = ({ mon, spot, disguise = null }, stageId = null) =
   stageId,
 });
 
+/** What is seen before anybody knows what it is. */
+export const VIA_KO = Object.freeze({ rustle: '풀숲이 크게 흔들려요!', dust: '먼지구름이 일어요!', shards: '먼지구름이 일어요!', shadow: '커다란 그림자가 지나가요!', ripple: '물결이 일어요!' });
+
 /** First line of the battle ('' = the usual one). */
-export const wildIntroKo = ({ mon, spot }) => (spot?.kind === 'rod' ? `낚아 올린 야생 ${withJosa(mon.nickname, '이', '가')} 나타났다!` : '');
+export function wildIntroKo({ mon, spot, via }) {
+  const comes = `야생 ${withJosa(mon.nickname, '이', '가')} 나타났다!`;
+  const line = spot?.kind === 'rod' ? `낚아 올린 ${comes}` : via ? comes : '';
+  return via ? `${VIA_KO[via]} ${line}` : line;
+}

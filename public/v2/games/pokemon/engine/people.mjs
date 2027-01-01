@@ -20,6 +20,7 @@ import { catchMon } from './looks.mjs';
 import { createMon } from './pokemon.mjs';
 import { firstRegionId, hasHM, regionOf, regionRule, regionShortKo } from './region.mjs';
 import { giveRibbon } from './resort.mjs';
+import { contestHoldKo } from './state.mjs';
 import { trainersLeft } from './trainers.mjs';
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -232,6 +233,8 @@ export function checkTrade(db, rs, p, idx) {
   if (!mon) return { ok: false, label: '포켓몬이 없어요' };
   if (mon.isEgg) return { ok: false, label: '알이에요' };
   if (!tradeFor(p, mon)) return { ok: false, label: tradeOptions(p)[0].want ? `${tradeWantKo(db, p)}만 돼요` : '받을 수 없대요' };
+  const held = contestHoldKo(rs, mon);
+  if (held) return { ok: false, label: held };
   // The one that comes is healthy, so a team is never left without a fighter.
   return { ok: true, label: '바꿀 수 있어요' };
 }

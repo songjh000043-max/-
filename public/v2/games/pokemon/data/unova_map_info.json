@@ -1,0 +1,1252 @@
+{
+ "region": "unova",
+ "image": {
+  "src": "maps/unova_fly_map.png",
+  "width": 256,
+  "height": 168,
+  "view": [
+   0,
+   0,
+   256,
+   168
+  ]
+ },
+ "note": "rect = [x, y, w, h] in unova_fly_map.png pixels (256x168): the original point less 4, 8 by 8. places = the 24 Fly points, terrain = the other 69. Places with no point of their own borrow the one they are entered from. The two cities of the story share a point and stand one above the other.",
+ "places": [
+  {
+   "id": "ASPERTIA_CITY",
+   "flyId": "ASPERTIA_CITY",
+   "nameKo": "부채시티",
+   "rect": [
+    10,
+    149,
+    8,
+    8
+   ],
+   "color": "red",
+   "flyable": true,
+   "summaryKo": "하나를 한눈에 볼 수 있을 정도로 높은 산기슭 들판에 펼쳐진 도시"
+  },
+  {
+   "id": "FLOCCESY_TOWN",
+   "flyId": "FLOCCESY_TOWN",
+   "nameKo": "산가지마을",
+   "rect": [
+    29,
+    123,
+    8,
+    8
+   ],
+   "color": "blue",
+   "flyable": true,
+   "summaryKo": "마을의 시작을 알리는 시계탑이 상징"
+  },
+  {
+   "id": "VIRBANK_CITY",
+   "flyId": "VIRBANK_CITY",
+   "nameKo": "모란만시티",
+   "rect": [
+    65,
+    123,
+    8,
+    8
+   ],
+   "color": "red",
+   "flyable": true,
+   "summaryKo": "구름과 연기로 거의 뒤덮여 있지만 마을에 사는 사람들은 활발하다"
+  },
+  {
+   "id": "POKESTAR_STUDIOS",
+   "flyId": "POKESTAR_STUDIOS",
+   "nameKo": "포켓우드",
+   "rect": [
+    60,
+    111,
+    8,
+    8
+   ],
+   "color": "green",
+   "flyable": true,
+   "summaryKo": "정식 명칭은 포켓우드 무비 스튜디오"
+  },
+  {
+   "id": "CASTELIA_CITY",
+   "flyId": "CASTELIA_CITY",
+   "nameKo": "구름시티",
+   "rect": [
+    128,
+    126,
+    8,
+    8
+   ],
+   "color": "red",
+   "flyable": true,
+   "summaryKo": "상공의 구름을 관통할 듯한 고층 빌딩이 솟아 있는 대도시"
+  },
+  {
+   "id": "JOIN_AVENUE",
+   "flyId": "JOIN_AVENUE",
+   "nameKo": "조인애버뉴",
+   "rect": [
+    128,
+    100,
+    8,
+    8
+   ],
+   "color": "green",
+   "flyable": true,
+   "summaryKo": "사람과 교류하는 만큼 발전해 가는 큰 거리"
+  },
+  {
+   "id": "NIMBASA_CITY",
+   "flyId": "NIMBASA_CITY",
+   "nameKo": "뇌문시티",
+   "rect": [
+    128,
+    87,
+    8,
+    8
+   ],
+   "color": "red",
+   "flyable": true,
+   "summaryKo": "테마파크가 늘어선 활기 넘치는 오락 도시"
+  },
+  {
+   "id": "DRIFTVEIL_CITY",
+   "flyId": "DRIFTVEIL_CITY",
+   "nameKo": "물풍경시티",
+   "rect": [
+    70,
+    87,
+    8,
+    8
+   ],
+   "color": "red",
+   "flyable": true,
+   "summaryKo": "하나지방의 관문이라 불리며 많은 물품이 유통되는 항구 도시"
+  },
+  {
+   "id": "PWT",
+   "flyId": "PWT",
+   "nameKo": "PWT",
+   "rect": [
+    73,
+    99,
+    8,
+    8
+   ],
+   "color": "green",
+   "flyable": true,
+   "summaryKo": "실력에 자신 있는 트레이너들이 토너먼트로 겨룬다"
+  },
+  {
+   "id": "MISTRALTON_CITY",
+   "flyId": "MISTRALTON_CITY",
+   "nameKo": "궐수시티",
+   "rect": [
+    36,
+    63,
+    8,
+    8
+   ],
+   "color": "red",
+   "flyable": true,
+   "summaryKo": "활주로 근처에서 재배하여 수확한 야채를 화물기로 수송한다"
+  },
+  {
+   "id": "LENTIMAS_TOWN",
+   "flyId": "LENTIMAS_TOWN",
+   "nameKo": "산로마을",
+   "rect": [
+    183,
+    63,
+    8,
+    8
+   ],
+   "color": "blue",
+   "flyable": true,
+   "summaryKo": "화산 근처의 흙을 이용하여 만든 도기나 자기가 자랑"
+  },
+  {
+   "id": "UNDELLA_TOWN",
+   "flyId": "UNDELLA_TOWN",
+   "nameKo": "물결마을",
+   "rect": [
+    220,
+    63,
+    8,
+    8
+   ],
+   "color": "blue",
+   "flyable": true,
+   "summaryKo": "여름에는 바캉스를 즐기는 사람들이 모여 북적거리는 모래 해변의 피서지"
+  },
+  {
+   "id": "LACUNOSA_TOWN",
+   "flyId": "LACUNOSA_TOWN",
+   "nameKo": "보배마을",
+   "rect": [
+    186,
+    39,
+    8,
+    8
+   ],
+   "color": "blue",
+   "flyable": true,
+   "summaryKo": "옛날부터 내려오는 풍습을 지키며 규칙적으로 사는 사람들의 마을"
+  },
+  {
+   "id": "OPELUCID_CITY",
+   "flyId": "OPELUCID_CITY",
+   "nameKo": "쌍용시티",
+   "rect": [
+    128,
+    39,
+    8,
+    8
+   ],
+   "color": "red",
+   "flyable": true,
+   "summaryKo": "편리함을 추구하여 옛날의 자취를 남기지 않고 변화되어 간 도시"
+  },
+  {
+   "id": "HUMILAU_CITY",
+   "flyId": "HUMILAU_CITY",
+   "nameKo": "기하시티",
+   "rect": [
+    231,
+    32,
+    8,
+    8
+   ],
+   "color": "red",
+   "flyable": true,
+   "summaryKo": "물결 사이로 드러난 건물이 섬처럼 보이는 리조트시티"
+  },
+  {
+   "id": "VICTORY_ROAD",
+   "flyId": "VICTORY_ROAD",
+   "nameKo": "챔피언로드",
+   "rect": [
+    180,
+    12,
+    8,
+    8
+   ],
+   "color": "green",
+   "flyable": true,
+   "summaryKo": "갈림길로 트레이너를 막는 포켓몬리그 마지막 관문"
+  },
+  {
+   "id": "POKEMON_LEAGUE",
+   "flyId": "POKEMON_LEAGUE",
+   "nameKo": "포켓몬리그",
+   "rect": [
+    166,
+    11,
+    8,
+    8
+   ],
+   "color": "green",
+   "flyable": true,
+   "summaryKo": "모든 포켓몬체육관을 제패한 트레이너만이 도전할 수 있다"
+  },
+  {
+   "id": "ICIRRUS_CITY",
+   "flyId": "ICIRRUS_CITY",
+   "nameKo": "설화시티",
+   "rect": [
+    70,
+    39,
+    8,
+    8
+   ],
+   "color": "blue",
+   "flyable": true,
+   "summaryKo": "겨울에는 쌓이는 눈에 뒤덮여 온통 은세계가 되는 마을"
+  },
+  {
+   "id": "NACRENE_CITY",
+   "flyId": "NACRENE_CITY",
+   "nameKo": "칠보시티",
+   "rect": [
+    199,
+    114,
+    8,
+    8
+   ],
+   "color": "blue",
+   "flyable": true,
+   "summaryKo": "100여 년 전의 창고가 재활용되어 활기를 띠는 거리"
+  },
+  {
+   "id": "STRIATON_CITY",
+   "flyId": "STRIATON_CITY",
+   "nameKo": "성신시티",
+   "rect": [
+    224,
+    114,
+    8,
+    8
+   ],
+   "color": "blue",
+   "flyable": true,
+   "summaryKo": "눈보라를 막기 위한 계단은 이주해 온 사람들이 고향을 생각하여 만든 것이다"
+  },
+  {
+   "id": "ACCUMULA_TOWN",
+   "flyId": "ACCUMULA_TOWN",
+   "nameKo": "넝쿨마을",
+   "rect": [
+    228,
+    134,
+    8,
+    8
+   ],
+   "color": "blue",
+   "flyable": true,
+   "summaryKo": "기복이 심한 지형 덕택에 전망이 좋은 것이 특징"
+  },
+  {
+   "id": "NUVEMA_TOWN",
+   "flyId": "NUVEMA_TOWN",
+   "nameKo": "마름꽃마을",
+   "rect": [
+    228,
+    154,
+    8,
+    8
+   ],
+   "color": "blue",
+   "flyable": true,
+   "summaryKo": "기분 좋은 바닷바람이 지나가며 무언가를 예감하게 하는 시골 마을"
+  },
+  {
+   "id": "BLACK_CITY",
+   "flyId": "BLACK_CITY",
+   "nameKo": "블랙시티",
+   "rect": [
+    186,
+    83,
+    8,
+    8
+   ],
+   "color": "blue",
+   "flyable": true,
+   "summaryKo": "사람들이 모여 발전을 계속하는 근대적인 분위기의 도시"
+  },
+  {
+   "id": "WHITE_FOREST",
+   "flyId": "WHITE_FOREST",
+   "nameKo": "화이트포리스트",
+   "rect": [
+    186,
+    91,
+    8,
+    8
+   ],
+   "color": "blue",
+   "flyable": true,
+   "summaryKo": "풍요로운 자연을 동경하는 사람들이 각지에서 모이는 장소"
+  }
+ ],
+ "terrain": [
+  {
+   "id": "ROUTE_19",
+   "nameKo": "19번도로",
+   "kind": "route",
+   "rect": [
+    8,
+    131,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_20",
+   "nameKo": "20번도로",
+   "kind": "route",
+   "rect": [
+    47,
+    125,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "FLOCCESY_RANCH",
+   "nameKo": "산가지목장",
+   "kind": "facility",
+   "rect": [
+    37,
+    114,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "VIRBANK_COMPLEX",
+   "nameKo": "모란만콤비나트",
+   "kind": "facility",
+   "rect": [
+    60,
+    134,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "MEDAL_OFFICE",
+   "nameKo": "메달사무국",
+   "kind": "facility",
+   "rect": [
+    128,
+    126,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "CASTELIA_SEWERS",
+   "nameKo": "구름하수도",
+   "kind": "cave",
+   "rect": [
+    152,
+    139,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "RELIC_PASSAGE",
+   "nameKo": "고대샛길",
+   "kind": "cave",
+   "rect": [
+    101,
+    114,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_4",
+   "nameKo": "4번도로",
+   "kind": "route",
+   "rect": [
+    128,
+    113,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "DESERT_RESORT",
+   "nameKo": "리조트데저트",
+   "kind": "route",
+   "rect": [
+    120,
+    100,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "RELIC_CASTLE",
+   "nameKo": "고대의 성",
+   "kind": "cave",
+   "rect": [
+    111,
+    100,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "GEAR_STATION",
+   "nameKo": "기어 스테이션",
+   "kind": "facility",
+   "rect": [
+    128,
+    87,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "BATTLE_SUBWAY",
+   "nameKo": "배틀서브웨이",
+   "kind": "facility",
+   "rect": [
+    128,
+    87,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ANVILLE_TOWN",
+   "nameKo": "가륜마을",
+   "kind": "facility",
+   "rect": [
+    3,
+    26,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "NIMBASA_STADIUM",
+   "nameKo": "스포츠 돔",
+   "kind": "facility",
+   "rect": [
+    128,
+    87,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_16",
+   "nameKo": "16번도로",
+   "kind": "route",
+   "rect": [
+    140,
+    88,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "LOSTLORN_FOREST",
+   "nameKo": "미혹의 숲",
+   "kind": "forest",
+   "rect": [
+    142,
+    80,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_5",
+   "nameKo": "5번도로",
+   "kind": "route",
+   "rect": [
+    114,
+    87,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "DRIFTVEIL_DRAWBRIDGE",
+   "nameKo": "물풍경도개교",
+   "kind": "route",
+   "rect": [
+    99,
+    85,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "PLASMA_FRIGATE",
+   "nameKo": "플라스마 프리깃",
+   "kind": "facility",
+   "rect": [
+    218,
+    147,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_6",
+   "nameKo": "6번도로",
+   "kind": "route",
+   "rect": [
+    53,
+    76,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "MISTRALTON_CAVE",
+   "nameKo": "궐수의 동굴",
+   "kind": "cave",
+   "rect": [
+    60,
+    67,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "GUIDANCE_CHAMBER",
+   "nameKo": "길잡이의 공간",
+   "kind": "cave",
+   "rect": [
+    60,
+    67,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "CHARGESTONE_CAVE",
+   "nameKo": "전기돌동굴",
+   "kind": "cave",
+   "rect": [
+    38,
+    76,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_7",
+   "nameKo": "7번도로",
+   "kind": "route",
+   "rect": [
+    53,
+    51,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "CELESTIAL_TOWER",
+   "nameKo": "타워오브해븐",
+   "kind": "facility",
+   "rect": [
+    50,
+    46,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "REVERSAL_MOUNTAIN",
+   "nameKo": "리버스마운틴",
+   "kind": "mountain",
+   "rect": [
+    202,
+    63,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "STRANGE_HOUSE",
+   "nameKo": "스트레인저 하우스",
+   "kind": "facility",
+   "rect": [
+    194,
+    55,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "UNDELLA_BAY",
+   "nameKo": "물결만",
+   "kind": "route",
+   "rect": [
+    226,
+    57,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ABYSSAL_RUINS",
+   "nameKo": "해저유적",
+   "kind": "cave",
+   "rect": [
+    238,
+    59,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_13",
+   "nameKo": "13번도로",
+   "kind": "route",
+   "rect": [
+    202,
+    50,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_12",
+   "nameKo": "12번도로",
+   "kind": "route",
+   "rect": [
+    173,
+    38,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "VILLAGE_BRIDGE",
+   "nameKo": "빌리지 브리지",
+   "kind": "route",
+   "rect": [
+    157,
+    37,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_11",
+   "nameKo": "11번도로",
+   "kind": "route",
+   "rect": [
+    139,
+    39,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_9",
+   "nameKo": "9번도로",
+   "kind": "route",
+   "rect": [
+    116,
+    40,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "SHOPPING_MALL",
+   "nameKo": "쇼핑몰",
+   "kind": "facility",
+   "rect": [
+    116,
+    40,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "MARINE_TUBE",
+   "nameKo": "마린튜브",
+   "kind": "route",
+   "rect": [
+    247,
+    49,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_22",
+   "nameKo": "22번도로",
+   "kind": "route",
+   "rect": [
+    215,
+    32,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_21",
+   "nameKo": "21번수로",
+   "kind": "route",
+   "rect": [
+    230,
+    44,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "SEASIDE_CAVE",
+   "nameKo": "해변동혈",
+   "kind": "cave",
+   "rect": [
+    231,
+    49,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "GIANT_CHASM",
+   "nameKo": "자이언트홀",
+   "kind": "cave",
+   "rect": [
+    204,
+    32,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_23",
+   "nameKo": "23번도로",
+   "kind": "route",
+   "rect": [
+    191,
+    26,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "NS_CASTLE",
+   "nameKo": "N의 성",
+   "kind": "facility",
+   "rect": [
+    178,
+    2,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "TWIST_MOUNTAIN",
+   "nameKo": "태엽산",
+   "kind": "mountain",
+   "rect": [
+    68,
+    51,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "CLAY_TUNNEL",
+   "nameKo": "야콘로드",
+   "kind": "cave",
+   "rect": [
+    68,
+    73,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "DRAGONSPIRAL_TOWER",
+   "nameKo": "용나선탑",
+   "kind": "facility",
+   "rect": [
+    62,
+    27,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_8",
+   "nameKo": "8번도로",
+   "kind": "route",
+   "rect": [
+    83,
+    40,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "MOOR_OF_ICIRRUS",
+   "nameKo": "설화의 습지초원",
+   "kind": "forest",
+   "rect": [
+    84,
+    32,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "TUBELINE_BRIDGE",
+   "nameKo": "실린더 브리지",
+   "kind": "route",
+   "rect": [
+    100,
+    37,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_14",
+   "nameKo": "14번도로",
+   "kind": "route",
+   "rect": [
+    203,
+    76,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ABUNDANT_SHRINE",
+   "nameKo": "풍요의 사당",
+   "kind": "forest",
+   "rect": [
+    193,
+    73,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "BLACK_TOWER",
+   "nameKo": "흑의 마천루",
+   "kind": "facility",
+   "rect": [
+    186,
+    83,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "WHITE_TREEHOLLOW",
+   "nameKo": "백의 수동",
+   "kind": "facility",
+   "rect": [
+    186,
+    91,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_15",
+   "nameKo": "15번도로",
+   "kind": "route",
+   "rect": [
+    172,
+    87,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "MARVELOUS_BRIDGE",
+   "nameKo": "원더 브리지",
+   "kind": "route",
+   "rect": [
+    155,
+    85,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "SKYARROW_BRIDGE",
+   "nameKo": "스카이애로 브리지",
+   "kind": "route",
+   "rect": [
+    159,
+    117,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "PINWHEEL_FOREST",
+   "nameKo": "바람개비숲",
+   "kind": "forest",
+   "rect": [
+    190,
+    121,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "RUMINATION_FIELD",
+   "nameKo": "사색의 들판",
+   "kind": "forest",
+   "rect": [
+    190,
+    121,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_3",
+   "nameKo": "3번도로",
+   "kind": "route",
+   "rect": [
+    210,
+    114,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "WELLSPRING_CAVE",
+   "nameKo": "지하수맥굴",
+   "kind": "cave",
+   "rect": [
+    211,
+    106,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "DREAMYARD",
+   "nameKo": "꿈터",
+   "kind": "facility",
+   "rect": [
+    235,
+    114,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_2",
+   "nameKo": "2번도로",
+   "kind": "route",
+   "rect": [
+    227,
+    123,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_1",
+   "nameKo": "1번도로",
+   "kind": "route",
+   "rect": [
+    228,
+    144,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_17",
+   "nameKo": "17번수로",
+   "kind": "route",
+   "rect": [
+    212,
+    155,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROUTE_18",
+   "nameKo": "18번도로",
+   "kind": "route",
+   "rect": [
+    200,
+    155,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "P2_LABORATORY",
+   "nameKo": "P2랩",
+   "kind": "facility",
+   "rect": [
+    210,
+    147,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "LIBERTY_GARDEN",
+   "nameKo": "리버티가든섬",
+   "kind": "island",
+   "rect": [
+    70,
+    141,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "ROYAL_UNOVA",
+   "nameKo": "로열하나호",
+   "kind": "facility",
+   "rect": [
+    128,
+    126,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "PLEDGE_GROVE",
+   "nameKo": "맹세의 숲",
+   "kind": "forest",
+   "rect": [
+    142,
+    80,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  },
+  {
+   "id": "NATURE_PRESERVE",
+   "nameKo": "자연보호구역",
+   "kind": "facility",
+   "rect": [
+    36,
+    63,
+    8,
+    8
+   ],
+   "flyable": false,
+   "summaryKo": "TODO"
+  }
+ ]
+}

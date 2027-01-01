@@ -3,11 +3,15 @@ import { test, expect } from '@playwright/test';
 import { openFromMenu } from './games-kit.mjs';
 import { existsSync, readFileSync, mkdirSync } from 'node:fs';
 import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
+import { setSeason } from '../../public/v2/games/pokemon/engine/clock.mjs';
 import { collectDaycareEgg, getBaseFormKey, tickDaycareProgress } from '../../public/v2/games/pokemon/engine/daycare.mjs';
+import { changeForm, formsOf, fuse, unfuse, useRevealGlass } from '../../public/v2/games/pokemon/engine/form_change.mjs';
 import { leaveDistortion, settleOrbForm } from '../../public/v2/games/pokemon/engine/gifts.mjs';
 import * as L from '../../public/v2/games/pokemon/engine/looks.mjs';
-import { createMon, evolveMon, getLevelUpEvolutionCandidates } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { createMon, evolveMon, getLevelUpEvolutionCandidates, learnOrReplaceMove } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { seasonNow } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { createEmptyRegionState, giveHeldItem, normalizeRegionState, takeHeldItem } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { forgetMove } from '../../public/v2/games/pokemon/engine/town_services.mjs';
 import { drawWild, wildSpots } from '../../public/v2/games/pokemon/engine/wild.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
 
@@ -171,6 +175,105 @@ test('원작에서 다른 모습을 데리고 나오는 트레이너 셋과, 도
   for (const key of ['201', '412', '413', '422', '423', '351', '421', '479', '487', '492']) expect(L.lookHow(db, key), key).not.toBe('');
 });
 
+/* A region with seasons and forms. */
+const east = { ...db, region: json('regions').find((r) => r.id === 'unova'), rules: { ...json('rules'), ...json('unova_rules') }, world: json('unova_world'), story: json('unova_story') };
+const eastern = (party) => Object.assign(createEmptyRegionState('unova'), { bag: {}, party });
+test.afterEach(() => setSeason(null));
+
+test('사철록·바라철록: 계절이 바뀌면 파티와 PC에서 함께 갈아입고 도감은 네 모습을 기억한다. 계절이 없는 지방에서는 그대로다', () => {
+  const COATS = [['summer', 'summer', '여름의 모습'], ['autumn', 'autumn', '가을의 모습'], ['winter', 'winter', '겨울의 모습'], ['spring', '', '봄의 모습']];
+  const rs = eastern([mon('585'), mon('586'), mon('25', { gender: 'f' }), mon('585', { isEgg: true })]);
+  rs.boxes[3][7] = mon('586');
+  for (const [season, look, name] of COATS) {
+    setSeason(season);
+    expect(seasonNow(east, rs)).toBe(season);
+    expect(L.turnSeason(east, rs, season), season).toBe(true);
+    for (const m of [rs.party[0], rs.party[1], rs.boxes[3][7]]) expect([L.lookOf(east, m), L.lookKo(east, m)], `${season} ${m.key}`).toEqual([look, name]);
+    expect(L.turnSeason(east, rs, season), season).toBe(false);
+    expect([L.lookOf(east, rs.party[2]), L.lookOf(east, rs.party[3])]).toEqual(['female', '']);
+  }
+  for (const key of ['585', '586']) expect([...rs.looksSeen[key]].sort(), key).toEqual(['', 'autumn', 'summer', 'winter']);
+  setSeason('winter');
+  const home = save({ party: [mon('585')] });
+  expect(seasonNow(db, home)).toBe(null);
+  expect([L.turnSeason(db, home, seasonNow(db, home)), L.lookOf(db, home.party[0])]).toEqual([false, '']);
+});
+
+test('게노세크트: 지닌 카세트 넷이 모습을 정하고, 빼면 돌아온다', () => {
+  const look = (slug) => [L.lookOf(db, mon('649', { heldItem: slug })), L.lookKo(db, mon('649', { heldItem: slug }))];
+  expect(['douse-drive', 'shock-drive', 'burn-drive', 'chill-drive'].map(look)).toEqual([['douse', '아쿠아카세트'], ['shock', '번개카세트'], ['burn', '블레이즈카세트'], ['chill', '프리즈카세트']]);
+  expect([look(null), look('leftovers')]).toEqual([['', '게노세크트의 모습'], ['', '게노세크트의 모습']]);
+});
+
+test('비추는거울: 토네로스·볼트로스·랜드로스만 두 모습을 오가고, 잃은 HP와 별명은 그대로다', () => {
+  for (const key of ['641', '642', '645']) {
+    const m = mon(key, {}, 50);
+    const rs = eastern([m]);
+    m.hp -= 7;
+    for (const to of [`${key}-therian`, key]) {
+      const res = useRevealGlass(east, rs, m);
+      expect([res.ok, m.key, m.maxHp - m.hp, m.ability], to).toEqual([true, to, 7, expect.any(String)]);
+      expect([...species[to].abilities, species[to].hiddenAbility], to).toContain(m.ability);
+      expect([m.nickname, m.maxHp], to).toEqual([species[to].nameKo, m.stats.hp]);
+    }
+    m.hp = 0;
+    expect(useRevealGlass(east, rs, m)).toEqual({ ok: false, msg: '기절한 포켓몬에게는 쓸 수 없어요' });
+    Object.assign(m, { hp: 1 });
+    rs.activeBattle = { outcome: null };
+    expect(useRevealGlass(east, rs, m)).toEqual({ ok: false, msg: '배틀이 끝난 뒤에 할 수 있어요' });
+    expect(m.key).toBe(key);
+  }
+  for (const key of ['479', '492', '487', '646', '25']) {
+    const m = mon(key);
+    const before = structuredClone(m);
+    expect(useRevealGlass(east, eastern([m]), m), key).toEqual({ ok: false, msg: '써도 효과가 없어요' });
+    expect(m, key).toEqual(before);
+  }
+});
+
+test('큐레무: 유전자쐐기로 합치면 그 용의 모습과 기술이 되고, 나누면 둘 다 처음 그대로다', () => {
+  for (const [dragon, key, pair] of [['643', '646-white', ['fusion-flare', 'ice-burn']], ['644', '646-black', ['fusion-bolt', 'freeze-shock']]]) {
+    const kyurem = mon('646', { nickname: '얼음이' }, 70);
+    kyurem.moves = ['scary-face', 'glaciate', 'dragon-pulse', 'slash'].map((slug) => ({ slug, pp: 3, maxPp: db.moves[slug].pp }));
+    const partner = mon(dragon, { happiness: 123, heldItem: 'leftovers' }, 70);
+    const rs = eastern([kyurem, partner]);
+    const before = structuredClone([kyurem, partner]);
+    expect(formsOf(east, kyurem).map((f) => f.key)).toEqual(['646', '646-white', '646-black']);
+    expect(fuse(east, rs, kyurem, partner).ok, key).toBe(true);
+    expect([rs.party.length, kyurem.key, kyurem.nickname, kyurem.ability, rs.unova.fusion], key).toEqual([1, key, '얼음이', species[key].abilities[0], before[1]]);
+    expect(kyurem.moves.map((m) => m.slug), key).toEqual([...pair, 'dragon-pulse', 'slash']);
+    expect(kyurem.moves.every((m) => m.pp <= 3), key).toBe(true);
+    expect(unfuse(east, rs, kyurem).ok, key).toBe(true);
+    expect([rs.party, rs.unova.fusion], key).toEqual([before, null]);
+  }
+});
+
+test('케르디오: 신비의칼을 배우면 각오의 모습, 덮어쓰거나 잊으면 그 자리에서 돌아온다', () => {
+  const m = mon('647', {}, 50);
+  m.moves = ['aqua-jet', 'double-kick'].map((slug) => ({ slug, pp: 10, maxPp: 10 }));
+  learnOrReplaceMove(db, m, 'secret-sword', null);
+  expect(m.key).toBe('647-resolute');
+  learnOrReplaceMove(db, m, 'surf', m.moves.findIndex((x) => x.slug === 'secret-sword'));
+  expect(m.key).toBe('647');
+  learnOrReplaceMove(db, m, 'secret-sword', null);
+  expect(m.key).toBe('647-resolute');
+  const rs = eastern([m]);
+  forgetMove(rs, 0, 'secret-sword');
+  expect([m.key, m.moves.some((x) => x.slug === 'secret-sword')]).toEqual(['647', false]);
+});
+
+test('다른 지방의 폼도 같은 길로 바뀐다: 잃은 HP는 그대로, 쓰러진 채면 쓰러진 채', () => {
+  for (const [from, to] of [['479', 'rotom-heat'], ['492', 'shaymin-sky'], ['487', '487-origin']]) {
+    const m = mon(from, {}, 50);
+    m.hp -= 5;
+    changeForm(db, save({ party: [m] }), m, to);
+    expect([m.key, m.maxHp - m.hp, m.maxHp], to).toEqual([to, 5, m.stats.hp]);
+    m.hp = 0;
+    changeForm(db, save({ party: [m] }), m, from);
+    expect([m.key, m.hp], from).toEqual([from, 0]);
+  }
+});
+
 test('저장: 괄호가 붙은 옛 이름은 원래 이름으로, 별명은 그대로, 망가진 모습은 버린다', () => {
   const party = [['422', '깝질무(서쪽바다)'], ['rotom-frost', '로토무(프로스트로토무)'], ['487', '기라티나(어나더폼)'], ['422', '바다(친구)']].map(([key, nickname]) => mon(key, { nickname }));
   party[3].look = 7;
@@ -268,4 +371,51 @@ test('화면: 배틀·파티·상세에 그 모습의 그림이 나온다', asyn
   const icons = () => page.evaluate(() => [...document.querySelectorAll('.pk-modal img')].map((i) => i.src).filter((s) => /pokemon\/box/.test(s)).map((s) => s.replace(/^.*\/box\//, '').replace(/\?.*$/, '')));
   await expect.poll(icons).toEqual(expect.arrayContaining(['422_east.png', '201_que.png', 'wormadam_sandy.png']));
   await snap(page, 'party');
+});
+
+for (const [side, name] of [['enemy', '상대의'], ['player', '내']]) test(`화면: ${name} 일루전 — 그림·이름·성별·이로치는 둔갑한 모습, 맞아서 풀리는 글이 나올 때 함께 본모습으로 돌아온다`, async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await open(page, { party: [['143', 60, {}]] });
+  await page.evaluate(async (side) => {
+    const d = window.__pkDebug;
+    const { createBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const mk = (key, moves, more) => Object.assign(createMon(d.getDb(), key, 60, { shiny: false }), { moves: [{ slug: moves, pp: 9, maxPp: 9 }] }, more);
+    const fox = [mk('571', 'splash', { ability: 'illusion', gender: 'm', heldItem: null }), mk('25', 'splash', { shiny: true, gender: 'f', nickname: '번개콩' })];
+    const hitter = [mk('143', 'tackle', { ability: null, gender: 'm', nickname: '곰이' })];
+    const s = d.getState();
+    const rs = s.regions.sinnoh;
+    rs.party = side === 'player' ? fox : hitter;
+    rs.activeBattle = createBattle(d.getDb(), { kind: 'trainer', regionState: rs, enemyTrainer: { id: 'x', nameKo: '검사원', team: [] }, enemyTeam: side === 'player' ? hitter : fox });
+    await d.setState(s);
+  }, side);
+  const hud = page.locator(`.pk-hud-${side}`);
+  const now = () => page.evaluate((side) => {
+    const card = document.querySelector(`.pk-hud-${side}`);
+    const at = side === 'enemy' ? 'front' : 'back';
+    return {
+      pic: [...document.querySelectorAll('.pk-stage img')].map((i) => i.src).filter((s) => s.includes(`pokemon/${at}/`)).map((s) => s.replace(/^.*\/(front|back)\//, '').replace(/\?.*$/, '')),
+      name: card.querySelector('.pk-hud-name').textContent, gender: card.querySelector('.pk-hud-gender').textContent, star: !card.querySelector('.pk-hud-shiny').hidden,
+    };
+  }, side);
+  const guise = { pic: [expect.stringMatching(/^25\w*_shiny\.png$/)], name: '번개콩', gender: '♀', star: true };
+  const real = { pic: ['571.png'], name: '조로아크', gender: '♂', star: false };
+  await expect(hud).toBeVisible();
+  await expect.poll(now).toEqual(guise);
+  // What the card says while the lines of the turn go by: never the real name before the line that tells it.
+  await page.evaluate((side) => {
+    const card = document.querySelector(`.pk-hud-${side} .pk-hud-name`);
+    window.__seen = [];
+    const note = () => window.__seen.push([card.textContent, document.querySelector('.pk-dialogue-text').textContent.includes('일루전이 풀렸다')]);
+    window.__pkFastAnim = false; // the lines play one by one, as for a player
+    new MutationObserver(note).observe(document.querySelector('.game-host'), { subtree: true, childList: true, characterData: true });
+  }, side);
+  await page.locator('.pk-cmd-fight').click();
+  await page.locator('.pk-move-btn').first().click();
+  await expect.poll(now, { timeout: 15000 }).toEqual(real);
+  const seen = await page.evaluate(() => window.__seen);
+  const first = seen.findIndex(([, told]) => told);
+  expect(first).toBeGreaterThan(-1);
+  expect(seen.slice(0, first).map(([name]) => name).filter((name) => name !== '번개콩')).toEqual([]);
+  await snap(page, `illusion-${side}`);
 });

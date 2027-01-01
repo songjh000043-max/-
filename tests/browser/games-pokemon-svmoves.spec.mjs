@@ -1657,3 +1657,275 @@ test('턴 끝: 상대의 마지막 포켓몬이 먼저 쓰러지면 내 독은 �
   expect(f.move(0).outcome).toBe('win');
   expect(f.a.hp).toBe(1);
 });
+
+/* ------------------------------------------------------------------ the 28 moves of the fifth generation */
+
+const SPLASH = ['splash'];
+/** The stat stages of both after one use. Every chance comes true. */
+const after = (slug, foe, opts) => { const f = fight([slug], foe, opts); roll(0.01); f.move(); return f; };
+/** As many HP as it takes to see every hit to its end. */
+const tough = (f) => { for (const m of [f.a, f.d]) { m.maxHp = 9999; m.hp = 9999; } return f; };
+const GEN5 = {
+  telekinesis() {
+    const f = fight(['telekinesis', 'earthquake', 'hydro-pump', 'splash']);
+    const ground = f.dmg('earthquake');
+    expect(ground).toBeGreaterThan(0);
+    f.move();
+    expect(f.dmg('earthquake')).toBe(0);
+    tough(f);
+    roll(0.95); // Hydro Pump (80) misses at this roll, except someone who hangs in the air
+    f.move(2);
+    expect(f.d.hp).toBeLessThan(9999);
+    roll(0.5);
+    f.move(3);
+    expect(f.dmg('earthquake')).toBe(ground); // three turns, and down it comes
+  },
+  'flame-burst'() {
+    const f = fight(['flame-burst']);
+    const same = { ...db.moves['flame-burst'], slug: 'ember' };
+    expect(f.dmg('flame-burst')).toBe(computeDamage(db, f.b, 'player', same, { fixedRandom: 1 }).damage); // one against one: an ordinary attack of 70
+    f.move();
+    expect(f.d.hp).toBeLessThan(f.d.maxHp);
+  },
+  synchronoise() {
+    const no = fight(['synchronoise'], SPLASH, { key: '150', foeKey: '9' });
+    expect([no.move().said.includes('효과가 없는 것 같다…'), no.d.hp, no.est('synchronoise')]).toEqual([true, no.d.maxHp, 0]);
+    const yes = fight(['synchronoise'], SPLASH, { key: '133', foeKey: '143' }); // Normal and Normal
+    yes.move();
+    expect(yes.d.hp).toBeLessThan(yes.d.maxHp);
+    const soaked = fight(['soak', 'synchronoise'], SPLASH, { key: '9', foeKey: '143' });
+    expect(soaked.est('synchronoise')).toBe(0);
+    soaked.move();
+    soaked.move(1);
+    expect(soaked.d.hp).toBeLessThan(soaked.d.maxHp); // both are Water now
+  },
+  'simple-beam'() {
+    const f = fight(['simple-beam'], ['swords-dance']);
+    f.d.ability = 'intimidate';
+    f.move();
+    expect([f.d.ability, f.e.stages.atk]).toEqual(['simple', 4]);
+    for (const ability of ['simple', 'truant', 'multitype', 'zen-mode']) {
+      const g = fight(['simple-beam']);
+      g.d.ability = ability;
+      expect([g.move().said.includes('실패했다'), g.d.ability], ability).toEqual([true, ability]);
+    }
+    const back = fight(SPLASH, ['simple-beam'], { bench: true });
+    back.a.ability = 'run-away';
+    back.move();
+    expect(back.a.ability).toBe('simple');
+    back.act({ type: 'switch', partyIdx: 1 });
+    expect(back.a.ability).toBe('run-away');
+  },
+  'chip-away'() {
+    const f = fight(['chip-away', 'tackle']);
+    const [plain, tackle] = [f.dmg('chip-away'), f.dmg('tackle')];
+    f.e.stages.def = 6; f.e.stages.eva = 6;
+    expect(f.dmg('chip-away')).toBe(plain);
+    expect(f.dmg('tackle')).toBeLessThan(tackle);
+    roll(0.9);
+    f.move();
+    expect(f.d.hp).toBeLessThan(f.d.maxHp); // and it does not miss someone who dodges
+  },
+  'sky-drop'() {
+    const f = fight(['sky-drop', 'tackle'], ['tackle'], { foeKey: '133' });
+    const up = f.move();
+    expect(up.said).toContain('상공으로 데려갔다!');
+    expect(up.said).toContain('하늘에 붙잡혀 움직일 수 없다!');
+    expect([f.a.hp, f.d.hp, f.e.volatile.lifted]).toEqual([f.a.maxHp, f.d.maxHp, true]);
+    f.b = Object.assign(f.b, JSON.parse(JSON.stringify(f.b))); // a reload in the middle of the air
+    const down = f.move(1);
+    expect(down.said).toContain('프리폴!');
+    expect(down.events.filter((e) => e.type === 'move').map((e) => e.side)).toEqual(['player']); // the one that fell has no turn of its own, not even to struggle
+    expect([f.b.enemySide.volatile.lifted, f.b.enemySide.team[0].hp < f.d.maxHp]).toEqual([undefined, true]);
+    // 199.9 kg can be carried, 200 kg can not.
+    for (const [kg, ok] of [[199.9, true], [200, false]]) {
+      const heavy = { ...db, pokedex: { ...db.pokedex, species: { ...db.pokedex.species, 143: { ...db.pokedex.species[143], weightKg: kg } } } };
+      const rs = { party: [make('133', ['sky-drop'])], bag: {} };
+      const b = createBattle(heavy, { kind: 'wild', wildMon: make('143', SPLASH), regionState: rs });
+      b.playerSide.team[0].stats.spe = 200;
+      const said = stepBattle(heavy, b, { type: 'move', moveIdx: 0 }, rs).events.map((e) => e.text).join('\n');
+      expect([said.includes('상공으로 데려갔다!'), said.includes('하지만 실패했다!')], String(kg)).toEqual([ok, !ok]);
+      expect(estimateMoveDamage(heavy, b, 'player', db.moves['sky-drop']).damage > 0, String(kg)).toBe(ok);
+    }
+    // Nothing that flies is hurt, and under gravity nobody takes off.
+    const bird = fight(['sky-drop'], SPLASH, { foeKey: '18' });
+    bird.move(); bird.move();
+    expect([bird.d.hp, bird.est('sky-drop')]).toEqual([bird.d.maxHp, 0]);
+    const low = fight(['sky-drop', 'tackle'], SPLASH, { foeKey: '133' });
+    low.b.gravityTurns = 5;
+    expect([low.move().events[0].invalid, low.e.volatile.lifted, low.b.turn]).toEqual([true, undefined, 1]);
+  },
+  'shift-gear'() {
+    const f = fight(['shift-gear']);
+    f.move();
+    expect([f.p.stages.atk, f.p.stages.spe]).toEqual([1, 2]);
+  },
+  'circle-throw'() {
+    const wild = fight(['circle-throw']);
+    const end = wild.move();
+    expect([wild.d.hp < wild.d.maxHp, Boolean(end.outcome || wild.b.outcome)]).toEqual([true, true]);
+    const team = fight(['circle-throw'], ['tackle'], { trainer: true, foes: [make('390', ['tackle'])] });
+    const res = team.move();
+    expect(res.events.filter((e) => e.type === 'move').map((e) => e.side)).toEqual(['enemy', 'player']); // −6: always last
+    expect(team.e.activeIdx).toBe(1);
+  },
+  bestow() {
+    const f = fight(['bestow', 'growl'], SPLASH, { trainer: true });
+    f.a.heldItem = 'choice-band';
+    f.move();
+    expect([f.a.heldItem, f.d.heldItem, itemAfterBattle(f.a)]).toEqual([null, 'choice-band', 'choice-band']); // lent for the battle
+    expect(f.move(1).said).toContain('울음소리!'); // whoever gave the band away is free to choose again
+    const full = fight(['bestow']);
+    full.a.heldItem = 'leftovers'; full.d.heldItem = 'nugget';
+    expect([full.move().said.includes('실패했다'), full.a.heldItem]).toEqual([true, 'leftovers']);
+    expect(fight(['bestow']).move().said).toContain('실패했다'); // nothing to give
+  },
+  'heart-stamp'() {
+    const f = after('heart-stamp', ['tackle']);
+    expect([f.a.hp, f.d.hp < f.d.maxHp]).toEqual([f.a.maxHp, true]); // flinched
+  },
+  'horn-leech'() {
+    const healed = (item, ability) => {
+      const f = tough(fight(['horn-leech']));
+      f.a.hp = 5000; f.a.heldItem = item; f.d.ability = ability;
+      f.move();
+      return (f.a.hp - 5000) / (9999 - f.d.hp);
+    };
+    expect(healed(null, null)).toBeCloseTo(0.5, 1);
+    expect(healed('big-root', null)).toBeCloseTo(0.65, 1);
+    expect(healed(null, 'liquid-ooze')).toBeCloseTo(-0.5, 1);
+  },
+  steamroller() {
+    const f = fight(['steamroller'], ['minimize']);
+    const plain = f.dmg('steamroller');
+    f.move();
+    twice(f.dmg('steamroller'), plain);
+    const g = after('steamroller', ['tackle']);
+    expect(g.a.hp).toBe(g.a.maxHp);
+  },
+  'night-daze'() {
+    const f = after('night-daze', SPLASH, { foeKey: '133' });
+    expect(f.e.stages.acc).toBe(-1);
+    const g = fight(['night-daze']);
+    roll(0.45); // forty times in a hundred
+    g.move();
+    expect(g.e.stages.acc).toBe(0);
+  },
+  'head-charge'() {
+    const lost = (ability) => { const f = tough(fight(['head-charge'])); f.a.ability = ability; f.move(); return (9999 - f.a.hp) / (9999 - f.d.hp); };
+    expect(lost(null)).toBeCloseTo(0.25, 1);
+    expect(lost('rock-head')).toBe(0);
+  },
+  'gear-grind'() {
+    const f = tough(fight(['gear-grind']));
+    const res = f.move();
+    expect(res.said).toContain('2번 맞았다!');
+  },
+  'searing-shot'() {
+    expect(after('searing-shot', SPLASH).d.status).toBe('brn');
+    const f = fight(['searing-shot']);
+    f.d.ability = 'flash-fire';
+    f.move();
+    expect(f.d.hp).toBe(f.d.maxHp);
+  },
+  'techno-blast'() {
+    const typeWith = (item, magicRoom = false) => { const f = fight(['techno-blast'], SPLASH, { key: '649' }); f.a.heldItem = item; if (magicRoom) f.a.magicRoom = true; return resolveMoveType(f.b, db.moves['techno-blast'], db); };
+    expect([null, 'douse-drive', 'shock-drive', 'burn-drive', 'chill-drive'].map((item) => typeWith(item))).toEqual(['normal', 'water', 'electric', 'fire', 'ice']);
+    expect(typeWith('burn-drive', true)).toBe('normal');
+    const f = fight(['techno-blast'], SPLASH, { key: '649', foeKey: '9' });
+    f.a.heldItem = 'shock-drive';
+    expect(f.move().said).toContain('효과가 굉장했다');
+  },
+  'relic-song'() {
+    const f = tough(fight(['relic-song'], SPLASH, { key: '648' }));
+    const own = { ...f.a.stats };
+    const first = f.move();
+    expect(first.said).toContain('메로엣타의 모습이 변화했다!');
+    expect([f.a.stats.atk > own.atk, f.a.stats.spa < own.spa, f.p.volatile.typeOverride ?? f.b.playerSide.volatile.typeOverride]).toEqual([true, true, ['normal', 'fighting']]);
+    f.move();
+    expect({ ...f.a.stats, spe: own.spe }).toEqual(own); // turned back by the second song, every number with it
+    expect(f.a.preForm).toBe(undefined);
+    expect(after('relic-song', SPLASH).d.status).toBe('slp');
+  },
+  'secret-sword'() {
+    const f = fight(['secret-sword']);
+    f.d.stats.def = 100; f.d.stats.spd = 300;
+    const soft = f.dmg('secret-sword');
+    f.d.stats.def = 300; f.d.stats.spd = 100;
+    boosted(soft, f.dmg('secret-sword'), soft / f.dmg('secret-sword'));
+    expect(soft / f.dmg('secret-sword')).toBeGreaterThan(2.5); // it is the Defense that counts
+    f.move();
+    expect(f.d.hp).toBeLessThan(f.d.maxHp);
+  },
+  glaciate() {
+    const f = fight(['glaciate']);
+    f.move();
+    expect(f.e.stages.spe).toBe(-1);
+    const g = fight(['glaciate']);
+    g.d.ability = 'clear-body';
+    g.move();
+    expect(g.e.stages.spe).toBe(0);
+  },
+  'bolt-strike'() {
+    expect(after('bolt-strike', SPLASH).d.status).toBe('par');
+    const f = after('bolt-strike', SPLASH, { foeKey: '125' });
+    expect([f.d.status ?? null, f.d.hp < f.d.maxHp]).toEqual([null, true]);
+  },
+  'blue-flare'() {
+    expect(after('blue-flare', SPLASH).d.status).toBe('brn');
+    const f = after('blue-flare', SPLASH, { foeKey: '59' });
+    expect([f.d.status ?? null, f.d.hp < f.d.maxHp]).toEqual([null, true]);
+  },
+  'fiery-dance'() {
+    const f = fight(['fiery-dance']);
+    roll(0.49);
+    f.move();
+    expect(f.p.stages.spa).toBe(1);
+  },
+  'freeze-shock'() { charges('freeze-shock', '차가운 빛에 둘러싸였다!', 'par'); },
+  'ice-burn'() { charges('ice-burn', '차디찬 공기에 둘러싸였다!', 'brn'); },
+  'v-create'() {
+    const f = fight(['v-create']);
+    f.move();
+    expect([f.p.stages.def, f.p.stages.spd, f.p.stages.spe, f.p.stages.atk]).toEqual([-1, -1, -1, 0]);
+  },
+  'fusion-flare'() { fuses('fusion-flare', 'fusion-bolt'); },
+  'fusion-bolt'() { fuses('fusion-bolt', 'fusion-flare'); },
+};
+
+function charges(slug, line, status) {
+  const f = tough(fight([slug]));
+  roll(0.01);
+  const first = f.move();
+  expect([first.said.includes(line), f.d.hp]).toEqual([true, 9999]);
+  f.move();
+  expect([f.d.hp < 9999, f.d.status]).toEqual([true, status]);
+  const h = tough(fight([slug]));
+  h.a.heldItem = 'power-herb';
+  h.move();
+  expect([h.d.hp < 9999, h.a.heldItem]).toEqual([true, null]);
+}
+
+/** Twice as strong right after the other one has hit in the same turn: not a turn later, and not after a miss. */
+function fuses(mine, other) {
+  const taken = (theirs, { evade = 0, turns = 1 } = {}) => {
+    const f = tough(fight([mine, 'splash'], [theirs, 'splash'], { slow: true }));
+    f.p.stages.eva = evade;
+    roll(0.5);
+    if (turns === 2) { f.move(1); f.d.moves = make('143', SPLASH).moves; }
+    const hp = f.d.hp;
+    f.move(0);
+    return hp - f.d.hp;
+  };
+  const plain = taken('splash');
+  twice(taken(other), plain);
+  expect(taken(mine)).toBe(plain);
+  expect(taken(other, { turns: 2 })).toBe(plain);
+  expect(taken(other, { evade: 6 })).toBe(plain);
+}
+
+test('5세대 새 기술 28종: 하나도 빠짐없이 아래에서 실제로 쓴다', () => {
+  expect(Object.keys(GEN5)).toHaveLength(28);
+  for (const slug of Object.keys(GEN5)) expect([slug, db.moves[slug]?.nameKo]).toEqual([slug, expect.stringMatching(/[가-힣]/)]);
+});
+for (const [slug, run] of Object.entries(GEN5)) test(`5세대 기술 ${db.moves[slug].nameKo}`, run);

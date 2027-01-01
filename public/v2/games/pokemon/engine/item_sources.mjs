@@ -289,14 +289,19 @@ function buildIndex(db) {
 }
 
 const indexes = new WeakMap();
+const sourcesHere = (db, slug) => {
+  if (!indexes.has(db)) indexes.set(db, buildIndex(db));
+  return [...(indexes.get(db).get(slug) || [])];
+};
+/** Can it be had in this region at all? */
+export const isFoundHere = (db, slug) => sourcesHere(db, slug).length > 0;
 
 /**
  * Every way to get `slug`, one line each; an empty list = nowhere yet. What this region does not hand out names the item's home
  * (`regionKo`; without one it is the first region, a TM as well); at home a missing source stays missing.
  */
 export function itemSources(db, slug) {
-  if (!indexes.has(db)) indexes.set(db, buildIndex(db));
-  const lines = [...(indexes.get(db).get(slug) || [])];
+  const lines = sourcesHere(db, slug);
   const home = db.items?.[slug]?.regionKo || regionById(firstRegionId())?.nameKo;
   return !lines.length && home && home !== regionOf(db).nameKo ? [`${home}에서 얻을 수 있어요`] : lines;
 }

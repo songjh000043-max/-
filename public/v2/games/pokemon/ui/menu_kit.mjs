@@ -1120,7 +1120,7 @@ export function getTargetHint(db, mon, item, regionState, qty = 1) {
     if (had >= EV_STAT_MAX) return { ok: false, label: `노력치가 이미 ${EV_STAT_MAX}예요` };
     const room = EV_TOTAL_MAX - evTotal(mon);
     if (room <= 0) return { ok: false, label: `노력치 합이 이미 ${EV_TOTAL_MAX}이에요` };
-    return { ok: true, label: `노력치 ${had} → ${had + Math.min(10 * qty, EV_STAT_MAX - had, room)}` };
+    return { ok: true, label: `노력치 ${had} → ${had + Math.min((item.numbers?.ev_delta ?? 10) * qty, EV_STAT_MAX - had, room)}` };
   }
   const { cur, max } = monHp(mon);
   const slug = item.slug;

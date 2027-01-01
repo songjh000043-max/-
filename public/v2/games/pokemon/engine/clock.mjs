@@ -28,7 +28,8 @@ export function setSeason(season) {
   if (season != null && season !== '' && !SEASONS.includes(season)) throw new RangeError(`setSeason: 모르는 계절 ${String(season)} (${SEASONS.join(', ')})`);
   forcedSeason = season || null;
 }
-export const getSeason = (now = new Date()) => forcedSeason ?? SEASONS[now.getMonth() % 4];
+/** `preferred` = the season picked by hand, where a region lets the player pick one (`seasonNow`, region.mjs). Without one it is the calendar's. */
+export const getSeason = (now = new Date(), preferred = null) => forcedSeason ?? (SEASONS.includes(preferred) ? preferred : SEASONS[now.getMonth() % 4]);
 export const seasonKo = (season = getSeason()) => SEASON_KO[season];
 
 /** Whole days, turning at local midnight. */

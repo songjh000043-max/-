@@ -60,6 +60,8 @@ export const STARTER_SLUGS = Object.freeze({
 
 const MAX_SINGLE_EV = 252;
 const MAX_TOTAL_EV = 510;
+/** What one vitamin or feather adds. */
+const evStep = (item) => item.numbers?.ev_delta ?? 10;
 const EV_KO = Object.freeze({ hp: 'HP', atk: '공격', def: '방어', spa: '특수공격', spd: '특수방어', spe: '스피드' });
 
 /* ------------------------------------------------------------------ */
@@ -268,6 +270,14 @@ export function playFlute(db, rs, itemSlug) {
   prog.wildNeed = done + Math.round((left * FLUTE_MULT[kind]) / (FLUTE_MULT[now] || 1));
   prog.flute = kind;
   return { ok: true, msg: `${withJosa(item.nameKo, '을', '를')} 불었다! 이곳의 야생 포켓몬이 ${kind === 'calm' ? '덜' : '더 자주'} 나온다!` };
+}
+
+/** Nothing wild comes here now (a wild block, a season without any): the steps of this stretch count as taken. A road counts `wildSteps`. */
+export function passWild(db, rs) {
+  const { stage, total } = getStageProgressSummary(db, rs);
+  const prog = ensureStageProgress(rs);
+  prog.wildWins = stage?.encounters?.targetWins || 0;
+  prog.wildSteps = Math.max(prog.wildSteps || 0, total || 0);
 }
 
 /** Repel (non-dev) or the dev wild block: road exploring goes straight to the next unbeaten trainer. */
@@ -1318,10 +1328,11 @@ const STORY_NAME_JOSA = Object.freeze({
   이라면: ['이라면', '라면'], 라면: ['이라면', '라면'], 이군: ['이군', '군'], 군: ['이군', '군'], 이밖에: ['이밖에', '밖에'], 밖에: ['이밖에', '밖에'],
   로: ['으로', '로'], 으로: ['으로', '로'], 로부터: ['으로부터', '로부터'], 으로부터: ['으로부터', '로부터'],
   다: ['이다', '다'], 이다: ['이다', '다'], 인가: ['인가', '인가'], 야말로: ['이야말로', '야말로'], 이야말로: ['이야말로', '야말로'],
-  이지요: ['이지요', '지요'], 지요: ['이지요', '지요'], 이였구나: ['이였구나', '였구나'], 였구나: ['이였구나', '였구나'],
+  이지만: ['이지만', '지만'], 지만: ['이지만', '지만'],
+  이지요: ['이지요', '지요'], 지요: ['이지요', '지요'], 이지: ['이지', '지'], 이라니: ['이라니', '라니'], 라니: ['이라니', '라니'], 이였구나: ['이였구나', '였구나'], 였구나: ['이였구나', '였구나'],
 });
 const STORY_NAME_RE = new RegExp(`\\{(player|assistant|starter|rivalStarter|rival|assistantSprite|${Object.keys(TOLD).join('|')})\\}`
-  + '((?:이?로구나|이?였구나|이?라면|이?밖에|이?지요|으?로부터|으?로|이?야말로|이?다|인가|이?[냐군]|이라[고는]|이랑|이[가는를도네]|[과와]의|라[고는]|였지|[이가은는을를과와랑아야])(?![가-힣])|잖아|구나|로군)?', 'g');
+  + '((?:이?로구나|이?였구나|이?라면|이?밖에|이?지요|이?지만|이지|이?라니|으?로부터|으?로|이?야말로|이?다|인가|이?[냐군]|이라[고는]|이랑|이[가는를도네]|[과와]의|라[고는]|였지|[이가은는을를과와랑아야])(?![가-힣])|잖아|구나|로군)?', 'g');
 
 export function resolveStorySprite(sprite, regionState) {
   if (sprite === '{playerSprite}') {
@@ -1344,8 +1355,9 @@ export function wildBlocked(regionState) {
 /**
  * Looks for a wild Pokémon at `stage`: `{ mon, spot }` or null. `spotId` = that spot only (`surf`), otherwise anywhere
  * on this road. Roaming legends pass by on foot and over the water, never on a hook.
+ * `items`: it may be a thing instead of a Pokémon, `{ item, via, spot }` (`drawWild`).
  */
-export function findWild(db, stage, regionState, { roamers = true, rng = Math.random, spotId = null } = {}) {
+export function findWild(db, stage, regionState, { roamers = true, rng = Math.random, spotId = null, items = false } = {}) {
   if (!wildPool(stage).length) return null;
   if (wildBlocked(regionState)) {
     // Where roaming Pokémon have roads of their own, a strong lead still meets them behind a spray.
@@ -1355,7 +1367,8 @@ export function findWild(db, stage, regionState, { roamers = true, rng = Math.ra
   }
   // Nobody can tell what it is here (`disguise` of the region): `{ mon, spot, disguise: { as, holdKo } }`, and it stays out of the Pokédex.
   const veil = ownOf(db).disguise?.(db, regionState, stage);
-  const found = drawWild(db, stage, regionState, { spotId, rng, unseen: Boolean(veil) });
+  const found = drawWild(db, stage, regionState, { spotId, rng, unseen: Boolean(veil), items });
+  if (found?.item) return found;
   if (found && veil) return { ...found, disguise: veil };
   const roamer = roamers && found && ['walk', 'surf'].includes(found.spot.kind) ? rollRoamer(db, regionState, rng, { stageId: stage.id }) : null;
   return roamer ? { mon: roamer, spot: found.spot } : found;
@@ -1962,7 +1975,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, part =
     return { ok: true, msg: `${mon.nickname}의 노력치가 모두 0으로 돌아갔다!` };
   }
 
-  // Vitamins (+10 EV, and a little friendlier)
+  // Vitamins (+10 EV, and a little friendlier) and feathers (+1, and nothing else)
   if (item.vitamin) {
     if (mon.isEgg) return { ok: false, msg: '알에게는 쓸 수 없어요.' };
     const stat = item.vitamin;
@@ -1972,7 +1985,7 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, part =
     if (currentStatEv >= MAX_SINGLE_EV || totalEv >= MAX_TOTAL_EV) {
       return { ok: false, msg: '더 이상 노력치를 올릴 수 없어요.' };
     }
-    const add = Math.min(10, MAX_SINGLE_EV - currentStatEv, MAX_TOTAL_EV - totalEv);
+    const add = Math.min(evStep(item), MAX_SINGLE_EV - currentStatEv, MAX_TOTAL_EV - totalEv);
     mon.evs[stat] = currentStatEv + add;
     const closer = item.numbers?.friendship_delta;
     const bond = mon.happiness ?? 70;
@@ -2074,10 +2087,10 @@ export function useFieldItem(db, regionState, itemSlug, targetMonIdx = 0, part =
 /** How many of an item one Pokémon can take in a row before the next one would be wasted. 1 = it is used one at a time. */
 export function itemUsesFor(item, mon) {
   if (!item || !mon || mon.isEgg) return 1;
-  const tens = (n) => Math.max(1, Math.ceil(n / 10));
+  const uses = (n, step) => Math.max(1, Math.ceil(n / step));
   if (item.rareCandy) return Math.max(1, 100 - mon.level);
-  if (item.vitamin) return tens(Math.min(MAX_SINGLE_EV - (mon.evs?.[item.vitamin] || 0), MAX_TOTAL_EV - evTotal(mon)));
-  if (item.evLower) return tens(mon.evs?.[item.evLower] || 0);
+  if (item.vitamin) return uses(Math.min(MAX_SINGLE_EV - (mon.evs?.[item.vitamin] || 0), MAX_TOTAL_EV - evTotal(mon)), evStep(item));
+  if (item.evLower) return uses(mon.evs?.[item.evLower] || 0, 10);
   return 1;
 }
 
@@ -3107,6 +3120,7 @@ const MASSAGE_HAPPINESS = 10;
 const FOSSIL_LEVEL = 20;
 export const FOSSIL_SPECIES = Object.freeze({
   'skull-fossil': '408', 'armor-fossil': '410', 'helix-fossil': '138', 'dome-fossil': '140', 'old-amber': '142', 'root-fossil': '345', 'claw-fossil': '347',
+  'cover-fossil': '564', 'plume-fossil': '566',
 });
 
 function todayStamp() {
@@ -3182,7 +3196,10 @@ export function claimFlowerBerry(db, regionState, { stamp = todayStamp(), rng = 
   return { ok: true, slug, nameKo, qty: 1, msg: `꽃집 아가씨: 오늘의 선물이에요! ${withJosa(nameKo, '을', '를')} 받았다!` };
 }
 
-/** The museum: revives a fossil (see `FOSSIL_SPECIES`) at Lv.20. */
+/** The level a fossil comes back at: the region's own (`config.fossilLevel`), else 20. */
+export const fossilLevel = (db) => configOf(db).fossilLevel ?? FOSSIL_LEVEL;
+
+/** The museum: revives a fossil (see `FOSSIL_SPECIES`) at `fossilLevel`. */
 export function restoreFossil(db, regionState, fossilSlug, makeMon = null) {
   const rs = regionState;
   const key = FOSSIL_SPECIES[fossilSlug] || (db?.items?.[fossilSlug]?.fossilSpecies != null
@@ -3191,10 +3208,11 @@ export function restoreFossil(db, regionState, fossilSlug, makeMon = null) {
   if (!key || !getSpecies(db, key)) return { ok: false, reason: '되살릴 수 없는 화석이에요.' };
   if (!((rs?.bag?.[fossilSlug] || 0) > 0)) return { ok: false, reason: '그 화석을 가지고 있지 않아요.' };
   const make = typeof makeMon === 'function' ? makeMon : (k, lv, o) => createMon(db, k, lv, o);
-  const mon = make(key, FOSSIL_LEVEL, {
+  const level = fossilLevel(db);
+  const mon = make(key, level, {
     originRegion: regionOf(db).id,
     metLocation: Object.values(db.world?.towns || {}).find((t) => t.facilities?.includes('fossil'))?.nameKo || regionOf(db).nameKo,
-    metLevel: FOSSIL_LEVEL,
+    metLevel: level,
   });
   if (!mon) return { ok: false, reason: '화석을 되살리지 못했어요.' };
   consumeBagItem(rs, fossilSlug, 1);

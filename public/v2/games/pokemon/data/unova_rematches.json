@@ -1,0 +1,5320 @@
+{
+ "trainers": {
+  "motorcyclist_charles": [
+   {
+    "party": [
+     {
+      "key": "564",
+      "level": 26
+     },
+     {
+      "key": "561",
+      "level": 26
+     },
+     {
+      "key": "566",
+      "level": 26
+     }
+    ]
+   }
+  ],
+  "motorcyclist_charles_3": [
+   {
+    "party": [
+     {
+      "key": "561",
+      "level": 26
+     },
+     {
+      "key": "564",
+      "level": 26
+     },
+     {
+      "key": "566",
+      "level": 26
+     }
+    ]
+   }
+  ]
+ },
+ "gym": {
+  "leader_cheren": {
+   "party": [
+    {
+     "key": "504",
+     "level": 11,
+     "moves": [
+      "work-up",
+      "bite",
+      "tackle"
+     ],
+     "ability": "keen-eye",
+     "iv": 30
+    },
+    {
+     "key": "519",
+     "level": 11,
+     "moves": [
+      "work-up",
+      "quick-attack",
+      "leer"
+     ],
+     "ability": "super-luck",
+     "iv": 30
+    },
+    {
+     "key": "506",
+     "level": 13,
+     "moves": [
+      "work-up",
+      "bite",
+      "tackle"
+     ],
+     "heldItem": "oran-berry",
+     "ability": "vital-spirit",
+     "iv": 30
+    }
+   ],
+   "healItems": [
+    "potion"
+   ]
+  },
+  "leader_roxie": {
+   "party": [
+    {
+     "key": "109",
+     "level": 16,
+     "moves": [
+      "venoshock",
+      "assurance",
+      "tackle",
+      "smog"
+     ],
+     "heldItem": "oran-berry",
+     "ability": "levitate",
+     "iv": 30
+    },
+    {
+     "key": "88",
+     "level": 16,
+     "moves": [
+      "venoshock",
+      "mud-slap",
+      "disable",
+      "poison-gas"
+     ],
+     "ability": "stench",
+     "iv": 30
+    },
+    {
+     "key": "544",
+     "level": 18,
+     "moves": [
+      "venoshock",
+      "poison-sting",
+      "protect",
+      "rollout"
+     ],
+     "heldItem": "sitrus-berry",
+     "ability": "poison-point",
+     "iv": 30
+    }
+   ],
+   "healItems": [
+    "super-potion"
+   ]
+  },
+  "leader_burgh": {
+   "party": [
+    {
+     "key": "557",
+     "level": 22,
+     "moves": [
+      "struggle-bug",
+      "rock-blast",
+      "feint-attack",
+      "rock-polish"
+     ],
+     "heldItem": "sitrus-berry",
+     "ability": "sturdy",
+     "iv": 30
+    },
+    {
+     "key": "616",
+     "level": 22,
+     "moves": [
+      "struggle-bug",
+      "mega-drain",
+      "acid",
+      "curse"
+     ],
+     "ability": "shell-armor",
+     "iv": 30
+    },
+    {
+     "key": "588",
+     "level": 22,
+     "moves": [
+      "struggle-bug",
+      "headbutt",
+      "aerial-ace",
+      "endure"
+     ],
+     "ability": "shed-skin",
+     "iv": 30
+    },
+    {
+     "key": "542",
+     "level": 24,
+     "moves": [
+      "struggle-bug",
+      "razor-leaf",
+      "aerial-ace",
+      "grass-whistle"
+     ],
+     "heldItem": "sitrus-berry",
+     "ability": "swarm",
+     "iv": 30
+    }
+   ],
+   "healItems": [
+    "hyper-potion"
+   ]
+  },
+  "leader_elesa": {
+   "party": [
+    {
+     "key": "587",
+     "level": 28,
+     "moves": [
+      "volt-switch",
+      "quick-attack",
+      "pursuit",
+      "aerial-ace"
+     ],
+     "heldItem": "sitrus-berry",
+     "ability": "static",
+     "iv": 30
+    },
+    {
+     "key": "180",
+     "level": 28,
+     "moves": [
+      "volt-switch",
+      "take-down",
+      "thunder-wave",
+      "confuse-ray"
+     ],
+     "ability": "static",
+     "iv": 30
+    },
+    {
+     "key": "595",
+     "level": 28,
+     "moves": [
+      "volt-switch",
+      "x-scissor",
+      "thunder-wave",
+      "energy-ball"
+     ],
+     "ability": "unnerve",
+     "iv": 30
+    },
+    {
+     "key": "523",
+     "level": 30,
+     "moves": [
+      "volt-switch",
+      "flame-charge",
+      "stomp",
+      "pursuit"
+     ],
+     "heldItem": "sitrus-berry",
+     "ability": "motor-drive",
+     "iv": 30
+    }
+   ],
+   "healItems": [
+    "hyper-potion"
+   ]
+  },
+  "leader_clay": {
+   "party": [
+    {
+     "key": "552",
+     "level": 31,
+     "moves": [
+      "bulldoze",
+      "crunch",
+      "sandstorm",
+      "torment"
+     ],
+     "heldItem": "sitrus-berry",
+     "ability": "intimidate",
+     "iv": 30
+    },
+    {
+     "key": "28",
+     "level": 31,
+     "moves": [
+      "bulldoze",
+      "crush-claw",
+      "rock-slide",
+      "hone-claws"
+     ],
+     "ability": "sand-veil",
+     "iv": 30
+    },
+    {
+     "key": "95",
+     "level": 31,
+     "moves": [
+      "bulldoze",
+      "rock-slide",
+      "explosion",
+      "rock-polish"
+     ],
+     "ability": "sturdy",
+     "iv": 30
+    },
+    {
+     "key": "530",
+     "level": 33,
+     "moves": [
+      "bulldoze",
+      "metal-claw",
+      "slash",
+      "rock-slide"
+     ],
+     "heldItem": "sitrus-berry",
+     "ability": "sand-force",
+     "iv": 30
+    }
+   ],
+   "healItems": [
+    "hyper-potion"
+   ]
+  },
+  "leader_skyla": {
+   "party": [
+    {
+     "key": "528",
+     "level": 37,
+     "moves": [
+      "acrobatics",
+      "psychic",
+      "energy-ball",
+      "attract"
+     ],
+     "ability": "unaware",
+     "iv": 30
+    },
+    {
+     "key": "227",
+     "level": 37,
+     "moves": [
+      "aerial-ace",
+      "steel-wing",
+      "x-scissor",
+      "agility"
+     ],
+     "heldItem": "sitrus-berry",
+     "ability": "sturdy",
+     "iv": 30
+    },
+    {
+     "key": "561",
+     "level": 37,
+     "moves": [
+      "air-cutter",
+      "psychic",
+      "flash-cannon",
+      "hypnosis"
+     ],
+     "ability": "magic-guard",
+     "iv": 30
+    },
+    {
+     "key": "581",
+     "level": 39,
+     "moves": [
+      "air-slash",
+      "surf",
+      "roost",
+      "feather-dance"
+     ],
+     "heldItem": "sitrus-berry",
+     "ability": "big-pecks",
+     "iv": 30
+    }
+   ],
+   "healItems": [
+    "hyper-potion"
+   ]
+  },
+  "leader_drayden": {
+   "party": [
+    {
+     "key": "621",
+     "level": 46,
+     "moves": [
+      "dragon-tail",
+      "revenge",
+      "rock-slide",
+      "crunch"
+     ],
+     "heldItem": "sitrus-berry",
+     "ability": "sheer-force",
+     "iv": 30
+    },
+    {
+     "key": "330",
+     "level": 46,
+     "moves": [
+      "dragon-tail",
+      "crunch",
+      "earth-power",
+      "rock-slide"
+     ],
+     "ability": "levitate",
+     "iv": 30
+    },
+    {
+     "key": "334",
+     "level": 46,
+     "moves": [
+      "dragon-pulse",
+      "cotton-guard",
+      "sing",
+      "fire-blast"
+     ],
+     "ability": "natural-cure",
+     "iv": 30
+    },
+    {
+     "key": "612",
+     "level": 48,
+     "moves": [
+      "dragon-tail",
+      "shadow-claw",
+      "x-scissor",
+      "dragon-dance"
+     ],
+     "heldItem": "sitrus-berry",
+     "ability": "mold-breaker",
+     "iv": 30
+    }
+   ],
+   "healItems": [
+    "hyper-potion"
+   ]
+  },
+  "leader_marlon": {
+   "party": [
+    {
+     "key": "321",
+     "level": 49,
+     "moves": [
+      "scald",
+      "rain-dance",
+      "ice-beam",
+      "earthquake"
+     ],
+     "ability": "water-veil",
+     "iv": 30
+    },
+    {
+     "key": "565",
+     "level": 49,
+     "moves": [
+      "scald",
+      "rock-slide",
+      "crunch",
+      "shell-smash"
+     ],
+     "heldItem": "sitrus-berry",
+     "ability": "sturdy",
+     "iv": 30
+    },
+    {
+     "key": "226",
+     "level": 49,
+     "moves": [
+      "scald",
+      "air-slash",
+      "ice-beam",
+      "confuse-ray"
+     ],
+     "ability": "swift-swim",
+     "iv": 30
+    },
+    {
+     "key": "593",
+     "level": 51,
+     "moves": [
+      "scald",
+      "shadow-ball",
+      "energy-ball",
+      "recover"
+     ],
+     "heldItem": "sitrus-berry",
+     "ability": "cursed-body",
+     "iv": 30
+    }
+   ],
+   "healItems": [
+    "hyper-potion"
+   ]
+  }
+ },
+ "league": {
+  "elite_four_shauntal": {
+   "party": [
+    {
+     "key": "563",
+     "level": 73,
+     "moves": [
+      "shadow-ball",
+      "psychic",
+      "will-o-wisp",
+      "energy-ball"
+     ],
+     "heldItem": "leftovers",
+     "ability": "mummy",
+     "iv": 30
+    },
+    {
+     "key": "94",
+     "level": 73,
+     "moves": [
+      "shadow-ball",
+      "focus-blast",
+      "sludge-bomb",
+      "dark-pulse"
+     ],
+     "heldItem": "expert-belt",
+     "ability": "cursed-body",
+     "iv": 30
+    },
+    {
+     "key": "478",
+     "level": 73,
+     "moves": [
+      "shadow-ball",
+      "psychic",
+      "blizzard",
+      "ice-shard"
+     ],
+     "heldItem": "wise-glasses",
+     "ability": "snow-cloak",
+     "iv": 30
+    },
+    {
+     "key": "426",
+     "level": 73,
+     "moves": [
+      "shadow-ball",
+      "psychic",
+      "acrobatics",
+      "thunder"
+     ],
+     "heldItem": "flying-gem",
+     "ability": "unburden",
+     "iv": 30
+    },
+    {
+     "key": "623",
+     "level": 73,
+     "moves": [
+      "shadow-punch",
+      "earthquake",
+      "hammer-arm",
+      "stone-edge"
+     ],
+     "heldItem": "muscle-band",
+     "ability": "iron-fist",
+     "iv": 30
+    },
+    {
+     "key": "609",
+     "level": 75,
+     "moves": [
+      "shadow-ball",
+      "psychic",
+      "fire-blast",
+      "energy-ball"
+     ],
+     "heldItem": "choice-scarf",
+     "ability": "flame-body",
+     "iv": 30
+    }
+   ],
+   "healItems": [
+    "full-restore",
+    "full-restore",
+    "full-restore"
+   ]
+  },
+  "elite_four_grimsley": {
+   "party": [
+    {
+     "key": "430",
+     "level": 73,
+     "moves": [
+      "night-slash",
+      "psychic",
+      "aerial-ace",
+      "haze"
+     ],
+     "heldItem": "scope-lens",
+     "ability": "super-luck",
+     "iv": 30
+    },
+    {
+     "key": "560",
+     "level": 73,
+     "moves": [
+      "head-smash",
+      "crunch",
+      "high-jump-kick",
+      "poison-jab"
+     ],
+     "heldItem": "leftovers",
+     "ability": "moxie",
+     "iv": 30
+    },
+    {
+     "key": "553",
+     "level": 73,
+     "moves": [
+      "rock-slide",
+      "earthquake",
+      "crunch",
+      "outrage"
+     ],
+     "heldItem": "muscle-band",
+     "ability": "intimidate",
+     "iv": 30
+    },
+    {
+     "key": "229",
+     "level": 73,
+     "moves": [
+      "thunder-fang",
+      "fire-blast",
+      "sludge-bomb",
+      "crunch"
+     ],
+     "heldItem": "wise-glasses",
+     "ability": "flash-fire",
+     "iv": 30
+    },
+    {
+     "key": "248",
+     "level": 73,
+     "moves": [
+      "dark-pulse",
+      "stone-edge",
+      "fire-blast",
+      "earthquake"
+     ],
+     "heldItem": "focus-band",
+     "ability": "sand-stream",
+     "iv": 30
+    },
+    {
+     "key": "625",
+     "level": 75,
+     "moves": [
+      "guillotine",
+      "x-scissor",
+      "night-slash",
+      "aerial-ace"
+     ],
+     "heldItem": "quick-claw",
+     "ability": "defiant",
+     "iv": 30
+    }
+   ],
+   "healItems": [
+    "full-restore",
+    "full-restore",
+    "full-restore"
+   ]
+  },
+  "elite_four_caitlin": {
+   "party": [
+    {
+     "key": "518",
+     "level": 73,
+     "moves": [
+      "charge-beam",
+      "dream-eater",
+      "hypnosis",
+      "reflect"
+     ],
+     "heldItem": "zoom-lens",
+     "ability": "synchronize",
+     "iv": 30
+    },
+    {
+     "key": "65",
+     "level": 73,
+     "moves": [
+      "psychic",
+      "focus-blast",
+      "shadow-ball",
+      "charge-beam"
+     ],
+     "heldItem": "expert-belt",
+     "ability": "synchronize",
+     "iv": 30
+    },
+    {
+     "key": "475",
+     "level": 73,
+     "moves": [
+      "close-combat",
+      "leaf-blade",
+      "psycho-cut",
+      "night-slash"
+     ],
+     "heldItem": "muscle-band",
+     "ability": "steadfast",
+     "iv": 30
+    },
+    {
+     "key": "579",
+     "level": 73,
+     "moves": [
+      "psychic",
+      "thunder",
+      "recover",
+      "focus-blast"
+     ],
+     "heldItem": "leftovers",
+     "ability": "magic-guard",
+     "iv": 30
+    },
+    {
+     "key": "576",
+     "level": 73,
+     "moves": [
+      "psychic",
+      "shadow-ball",
+      "flatter",
+      "thunderbolt"
+     ],
+     "heldItem": "wise-glasses",
+     "ability": "frisk",
+     "iv": 30
+    },
+    {
+     "key": "376",
+     "level": 75,
+     "moves": [
+      "zen-headbutt",
+      "bullet-punch",
+      "earthquake",
+      "hammer-arm"
+     ],
+     "heldItem": "life-orb",
+     "ability": "clear-body",
+     "iv": 30
+    }
+   ],
+   "healItems": [
+    "full-restore",
+    "full-restore",
+    "full-restore"
+   ]
+  },
+  "elite_four_marshal": {
+   "party": [
+    {
+     "key": "538",
+     "level": 73,
+     "moves": [
+      "superpower",
+      "earthquake",
+      "stone-edge",
+      "payback"
+     ],
+     "heldItem": "focus-band",
+     "ability": "guts",
+     "iv": 30
+    },
+    {
+     "key": "539",
+     "level": 73,
+     "moves": [
+      "close-combat",
+      "retaliate",
+      "stone-edge",
+      "poison-jab"
+     ],
+     "heldItem": "muscle-band",
+     "ability": "sturdy",
+     "iv": 30
+    },
+    {
+     "key": "68",
+     "level": 73,
+     "moves": [
+      "dynamic-punch",
+      "stone-edge",
+      "dual-chop",
+      "thunder-punch"
+     ],
+     "heldItem": "expert-belt",
+     "ability": "no-guard",
+     "iv": 30
+    },
+    {
+     "key": "448",
+     "level": 73,
+     "moves": [
+      "aura-sphere",
+      "dragon-pulse",
+      "extreme-speed",
+      "shadow-ball"
+     ],
+     "heldItem": "wise-glasses",
+     "ability": "inner-focus",
+     "iv": 30
+    },
+    {
+     "key": "620",
+     "level": 73,
+     "moves": [
+      "high-jump-kick",
+      "u-turn",
+      "acrobatics",
+      "fake-out"
+     ],
+     "heldItem": "eject-button",
+     "ability": "regenerator",
+     "iv": 30
+    },
+    {
+     "key": "534",
+     "level": 75,
+     "moves": [
+      "hammer-arm",
+      "bulk-up",
+      "stone-edge",
+      "earthquake"
+     ],
+     "heldItem": "flame-orb",
+     "ability": "sheer-force",
+     "iv": 30
+    }
+   ],
+   "healItems": [
+    "full-restore"
+   ]
+  },
+  "champion_iris": {
+   "party": [
+    {
+     "key": "635",
+     "level": 77,
+     "moves": [
+      "fire-blast",
+      "focus-blast",
+      "dragon-pulse",
+      "surf"
+     ],
+     "heldItem": "wise-glasses",
+     "ability": "levitate",
+     "iv": 30
+    },
+    {
+     "key": "373",
+     "level": 77,
+     "moves": [
+      "fire-blast",
+      "earthquake",
+      "draco-meteor",
+      "crunch"
+     ],
+     "heldItem": "life-orb",
+     "ability": "intimidate",
+     "iv": 30
+    },
+    {
+     "key": "567",
+     "level": 77,
+     "moves": [
+      "acrobatics",
+      "stone-edge",
+      "dragon-claw",
+      "endeavor"
+     ],
+     "heldItem": "flying-gem",
+     "ability": "defeatist",
+     "iv": 30
+    },
+    {
+     "key": "306",
+     "level": 77,
+     "moves": [
+      "earthquake",
+      "double-edge",
+      "head-smash",
+      "autotomize"
+     ],
+     "heldItem": "muscle-band",
+     "ability": "rock-head",
+     "iv": 30
+    },
+    {
+     "key": "131",
+     "level": 77,
+     "moves": [
+      "hydro-pump",
+      "blizzard",
+      "thunder",
+      "sing"
+     ],
+     "heldItem": "zoom-lens",
+     "ability": "water-absorb",
+     "iv": 30
+    },
+    {
+     "key": "612",
+     "level": 79,
+     "moves": [
+      "earthquake",
+      "guillotine",
+      "outrage",
+      "dragon-dance"
+     ],
+     "heldItem": "focus-sash",
+     "ability": "mold-breaker",
+     "iv": 30
+    }
+   ],
+   "healItems": [
+    "full-restore",
+    "full-restore",
+    "full-restore",
+    "full-restore"
+   ]
+  }
+ },
+ "again": {},
+ "leagueSecond": {
+  "elite_four_shauntal": {
+   "party": [
+    {
+     "key": "563",
+     "level": 56,
+     "moves": [
+      "will-o-wisp",
+      "grass-knot",
+      "psychic",
+      "shadow-ball"
+     ],
+     "heldItem": "leftovers",
+     "ability": "mummy",
+     "iv": 30
+    },
+    {
+     "key": "426",
+     "level": 56,
+     "moves": [
+      "psychic",
+      "thunderbolt",
+      "acrobatics",
+      "shadow-ball"
+     ],
+     "heldItem": "flying-gem",
+     "ability": "unburden",
+     "iv": 30
+    },
+    {
+     "key": "623",
+     "level": 56,
+     "moves": [
+      "heavy-slam",
+      "earthquake",
+      "brick-break",
+      "shadow-punch"
+     ],
+     "heldItem": "expert-belt",
+     "ability": "iron-fist",
+     "iv": 30
+    },
+    {
+     "key": "354",
+     "level": 56,
+     "moves": [
+      "shadow-claw",
+      "will-o-wisp",
+      "psychic",
+      "sucker-punch"
+     ],
+     "heldItem": "muscle-band",
+     "ability": "insomnia",
+     "iv": 30
+    },
+    {
+     "key": "609",
+     "level": 58,
+     "moves": [
+      "energy-ball",
+      "fire-blast",
+      "psychic",
+      "shadow-ball"
+     ],
+     "heldItem": "choice-scarf",
+     "ability": "flame-body",
+     "iv": 30
+    }
+   ],
+   "healItems": [
+    "full-restore"
+   ]
+  },
+  "elite_four_grimsley": {
+   "party": [
+    {
+     "key": "510",
+     "level": 56,
+     "moves": [
+      "night-slash",
+      "fake-out",
+      "aerial-ace",
+      "attract"
+     ],
+     "heldItem": "normal-gem",
+     "ability": "unburden",
+     "iv": 30
+    },
+    {
+     "key": "560",
+     "level": 56,
+     "moves": [
+      "crunch",
+      "brick-break",
+      "poison-jab",
+      "rock-tomb"
+     ],
+     "heldItem": "leftovers",
+     "ability": "moxie",
+     "iv": 30
+    },
+    {
+     "key": "553",
+     "level": 56,
+     "moves": [
+      "crunch",
+      "dragon-claw",
+      "earthquake",
+      "rock-tomb"
+     ],
+     "heldItem": "expert-belt",
+     "ability": "intimidate",
+     "iv": 30
+    },
+    {
+     "key": "359",
+     "level": 56,
+     "moves": [
+      "night-slash",
+      "psycho-cut",
+      "x-scissor",
+      "swords-dance"
+     ],
+     "heldItem": "muscle-band",
+     "ability": "super-luck",
+     "iv": 30
+    },
+    {
+     "key": "625",
+     "level": 58,
+     "moves": [
+      "night-slash",
+      "x-scissor",
+      "metal-claw",
+      "aerial-ace"
+     ],
+     "heldItem": "quick-claw",
+     "ability": "defiant",
+     "iv": 30
+    }
+   ],
+   "healItems": [
+    "full-restore"
+   ]
+  },
+  "elite_four_caitlin": {
+   "party": [
+    {
+     "key": "518",
+     "level": 56,
+     "moves": [
+      "charge-beam",
+      "dream-eater",
+      "hypnosis",
+      "reflect"
+     ],
+     "heldItem": "zoom-lens",
+     "ability": "synchronize",
+     "iv": 30
+    },
+    {
+     "key": "579",
+     "level": 56,
+     "moves": [
+      "psychic",
+      "energy-ball",
+      "focus-blast",
+      "recover"
+     ],
+     "heldItem": "leftovers",
+     "ability": "magic-guard",
+     "iv": 30
+    },
+    {
+     "key": "561",
+     "level": 56,
+     "moves": [
+      "psychic",
+      "shadow-ball",
+      "ice-beam",
+      "air-slash"
+     ],
+     "heldItem": "expert-belt",
+     "ability": "wonder-skin",
+     "iv": 30
+    },
+    {
+     "key": "576",
+     "level": 56,
+     "moves": [
+      "psychic",
+      "shadow-ball",
+      "thunderbolt",
+      "calm-mind"
+     ],
+     "heldItem": "wise-glasses",
+     "ability": "frisk",
+     "iv": 30
+    },
+    {
+     "key": "376",
+     "level": 58,
+     "moves": [
+      "zen-headbutt",
+      "bullet-punch",
+      "hammer-arm",
+      "shadow-ball"
+     ],
+     "heldItem": "life-orb",
+     "ability": "clear-body",
+     "iv": 30
+    }
+   ],
+   "healItems": [
+    "full-restore"
+   ]
+  },
+  "elite_four_marshal": {
+   "party": [
+    {
+     "key": "538",
+     "level": 56,
+     "moves": [
+      "storm-throw",
+      "bulldoze",
+      "rock-tomb",
+      "payback"
+     ],
+     "heldItem": "leftovers",
+     "ability": "guts",
+     "iv": 30
+    },
+    {
+     "key": "539",
+     "level": 56,
+     "moves": [
+      "brick-break",
+      "retaliate",
+      "rock-slide",
+      "payback"
+     ],
+     "heldItem": "muscle-band",
+     "ability": "sturdy",
+     "iv": 30
+    },
+    {
+     "key": "620",
+     "level": 56,
+     "moves": [
+      "high-jump-kick",
+      "u-turn",
+      "bounce",
+      "retaliate"
+     ],
+     "heldItem": "expert-belt",
+     "ability": "regenerator",
+     "iv": 30
+    },
+    {
+     "key": "448",
+     "level": 56,
+     "moves": [
+      "aura-sphere",
+      "shadow-ball",
+      "psychic",
+      "calm-mind"
+     ],
+     "heldItem": "wise-glasses",
+     "ability": "inner-focus",
+     "iv": 30
+    },
+    {
+     "key": "534",
+     "level": 58,
+     "moves": [
+      "hammer-arm",
+      "bulk-up",
+      "stone-edge",
+      "earthquake"
+     ],
+     "heldItem": "flame-orb",
+     "ability": "guts",
+     "iv": 30
+    }
+   ],
+   "healItems": [
+    "full-restore"
+   ]
+  },
+  "champion_iris": {
+   "party": [
+    {
+     "key": "635",
+     "level": 57,
+     "moves": [
+      "fire-blast",
+      "focus-blast",
+      "dragon-pulse",
+      "surf"
+     ],
+     "heldItem": "wise-glasses",
+     "ability": "levitate",
+     "iv": 30
+    },
+    {
+     "key": "621",
+     "level": 57,
+     "moves": [
+      "fire-punch",
+      "thunder-punch",
+      "outrage",
+      "focus-blast"
+     ],
+     "heldItem": "life-orb",
+     "ability": "sheer-force",
+     "iv": 30
+    },
+    {
+     "key": "567",
+     "level": 57,
+     "moves": [
+      "acrobatics",
+      "stone-edge",
+      "dragon-claw",
+      "endeavor"
+     ],
+     "heldItem": "flying-gem",
+     "ability": "defeatist",
+     "iv": 30
+    },
+    {
+     "key": "306",
+     "level": 57,
+     "moves": [
+      "earthquake",
+      "double-edge",
+      "head-smash",
+      "autotomize"
+     ],
+     "heldItem": "muscle-band",
+     "ability": "rock-head",
+     "iv": 30
+    },
+    {
+     "key": "131",
+     "level": 57,
+     "moves": [
+      "hydro-pump",
+      "blizzard",
+      "thunder",
+      "sing"
+     ],
+     "heldItem": "wide-lens",
+     "ability": "water-absorb",
+     "iv": 30
+    },
+    {
+     "key": "612",
+     "level": 59,
+     "moves": [
+      "earthquake",
+      "x-scissor",
+      "outrage",
+      "dragon-dance"
+     ],
+     "heldItem": "focus-sash",
+     "ability": "mold-breaker",
+     "iv": 30
+    }
+   ],
+   "healItems": [
+    "full-restore",
+    "full-restore",
+    "full-restore"
+   ]
+  }
+ },
+ "dome": [
+  {
+   "after": "un_gym_nimbasa",
+   "teams": [
+    {
+     "id": "infielder_alex",
+     "nameKo": "알렉스",
+     "titleKo": "야구선수",
+     "jobKo": "야구선수",
+     "sprite": "trainers/unova/infielder.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "나 조금 강하거든 제대로 붙어 보자",
+     "outro": "제대로 당했네...",
+     "rematchLineKo": "너 꽤 강하네 리틀리그보다는 위야!",
+     "giftLineKo": "빅스타디움에 와줘서 땡큐야!",
+     "source": "b2w2_ko:381:20·21·23·22",
+     "party": [
+      {
+       "key": "513",
+       "level": 24,
+       "iv": 12
+      },
+      {
+       "key": "515",
+       "level": 24,
+       "iv": 12
+      },
+      {
+       "key": "511",
+       "level": 24,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "linebacker_dan",
+     "nameKo": "단",
+     "titleKo": "미식축구선수",
+     "jobKo": "미식축구선수",
+     "sprite": "trainers/unova/linebacker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "POWER! 포켓몬도 미식축구도 파워가 생명!!",
+     "outro": "파워가 부족했던 것인가...",
+     "rematchLineKo": "최강을 목표로 매일 포켓몬과 트레이닝하고 있어!",
+     "giftLineKo": "파워는 모자라지만 상냥함은 모자라지 않아!",
+     "source": "b2w2_ko:381:8·9·11·10",
+     "party": [
+      {
+       "key": "554",
+       "level": 25,
+       "iv": 12
+      },
+      {
+       "key": "532",
+       "level": 25,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "linebacker_bob_3",
+     "nameKo": "밥",
+     "titleKo": "미식축구선수",
+     "jobKo": "미식축구선수",
+     "sprite": "trainers/unova/linebacker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "키즈! 미와 미의 포켓몬 연습에 함께 동참해 주-세요!",
+     "outro": "미-의 런 플레이는 비행포켓몬마저 압도할 수 있을 정도인데...",
+     "rematchLineKo": "파워풀하고 스피디한 런 플레이 즉 달리기가 미식축구에서는 중요하죠",
+     "giftLineKo": "이 프레젠트라면 런 플레이보다 강할 거야!",
+     "source": "b2w2_ko:381:880·881·883·882",
+     "party": [
+      {
+       "key": "532",
+       "level": 25,
+       "iv": 12
+      },
+      {
+       "key": "532",
+       "level": 25,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "infielder_connor_3",
+     "nameKo": "랜디",
+     "titleKo": "야구선수",
+     "jobKo": "야구선수",
+     "sprite": "trainers/unova/infielder.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "연습으로는 져본 적이 없는 나와 내 포켓몬이 너를 찍었어!",
+     "outro": "우리들의 눈은 틀리지 않았어!",
+     "rematchLineKo": "너와의 승부가 좋은 연습이 되었다! 나는 더욱더 강해질 거다!",
+     "giftLineKo": "팬에게 선물을 주는 연습이다! 받아줘",
+     "source": "b2w2_ko:381:900·901·903·902",
+     "party": [
+      {
+       "key": "520",
+       "level": 25,
+       "iv": 12
+      },
+      {
+       "key": "551",
+       "level": 25,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "hoopster_john_3",
+     "nameKo": "재범",
+     "titleKo": "농구선수",
+     "jobKo": "농구선수",
+     "sprite": "trainers/unova/hoopster.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "흩날리는 땀이 청춘의 척도다!",
+     "outro": "패배도 청춘! 기분 좋은 땀을 흘렸다!",
+     "rematchLineKo": "나의 장점은 풍부한 운동량! 모든 것은 땀을 흘리기 위해서지",
+     "giftLineKo": "땀을 흘렸을 때는 이 도구를 써!",
+     "source": "b2w2_ko:381:940·941·943·942",
+     "party": [
+      {
+       "key": "507",
+       "level": 25,
+       "iv": 12
+      },
+      {
+       "key": "524",
+       "level": 25,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "hoopster_lamarcus_2",
+     "nameKo": "마이크",
+     "titleKo": "농구선수",
+     "jobKo": "농구선수",
+     "sprite": "trainers/unova/hoopster.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "요-! 브라더-! 이 몸의 교묘한 드리블을 간파할 수 있을까!?",
+     "outro": "잠깐! 제대로 보라고! 계속 드리블하고 있었는데!",
+     "rematchLineKo": "좋아하는 포켓몬과 좋아하는 농구를 할 수 있어! 나는 행복한 녀석이야!",
+     "giftLineKo": "드리블하면서 도구를 패스할 거야!",
+     "source": "b2w2_ko:381:944·945·947·946",
+     "party": [
+      {
+       "key": "541",
+       "level": 25,
+       "iv": 12
+      },
+      {
+       "key": "507",
+       "level": 25,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "smasher_aspen_3",
+     "nameKo": "아네트",
+     "titleKo": "테니스선수",
+     "jobKo": "테니스선수",
+     "sprite": "trainers/unova/smasher.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "연습 시합이 가까워졌어! 널 벽이라 생각하고 스매시 연습이다!",
+     "outro": "허억! 헉 헉... 좋은 트레이닝이었어...",
+     "rematchLineKo": "너와 나 만난 지 얼마 안 되었어 러브게임부터 시작이야!",
+     "giftLineKo": "헉 헉 헉 헉 헉 헉...!",
+     "source": "b2w2_ko:381:960·961·963·962",
+     "party": [
+      {
+       "key": "546",
+       "level": 25,
+       "iv": 12
+      },
+      {
+       "key": "548",
+       "level": 25,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "smasher_elena",
+     "nameKo": "에레나",
+     "titleKo": "테니스선수",
+     "jobKo": "테니스선수",
+     "sprite": "trainers/unova/smasher.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "우아한 테니스선수는 우아하게 승부에 도전합니다!",
+     "outro": "지 지더라도 당황하지 않아요",
+     "rematchLineKo": "전 숙녀니까 어, 억울해하지 않을 거예요",
+     "giftLineKo": "너무 당황해서 이런 걸 줄게요!",
+     "source": "b2w2_ko:381:12·13·15·14",
+     "party": [
+      {
+       "key": "522",
+       "level": 26,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "hoopster_bobby",
+     "nameKo": "보비",
+     "titleKo": "농구선수",
+     "jobKo": "농구선수",
+     "sprite": "trainers/unova/hoopster.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "나는 아직 신인이지만 언젠가 굉장한 플레이어가 될 거다! 포켓몬 승부도 열심히!",
+     "outro": "끄악! 드리블 실패!",
+     "rematchLineKo": "져도 변명은 하지 않아! 그럴 시간이 있으면 실력을 쌓기 위해 노력하는 쪽이 훨씬 낫거든!",
+     "giftLineKo": "내 팬일지도 모르는 너에게 선물이다!",
+     "source": "b2w2_ko:381:0·1·3·2",
+     "adapted": true,
+     "party": [
+      {
+       "key": "544",
+       "level": 26,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "striker_tony",
+     "nameKo": "토니",
+     "titleKo": "축구선수",
+     "jobKo": "축구선수",
+     "sprite": "trainers/unova/striker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "포켓몬과 볼은 친구! 우리들 포켓몬 일레븐의 트레이닝을 도와줘!",
+     "outro": "젠장! 아직인가! 근성이라면 충분할 텐데!",
+     "rematchLineKo": "아직 나도 포켓몬도 연습이 부족하군... 레벨로 말하면 5 정도이려나...",
+     "giftLineKo": "내가 근성을 나누어주마!",
+     "source": "b2w2_ko:381:68·69·71·70",
+     "party": [
+      {
+       "key": "520",
+       "level": 26,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "linebacker_jonah_2",
+     "nameKo": "영석",
+     "titleKo": "미식축구선수",
+     "jobKo": "미식축구선수",
+     "sprite": "trainers/unova/linebacker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "나 나 말이야 안 뚱뚱하지?",
+     "outro": "몸 튼튼!",
+     "rematchLineKo": "시무룩...이 아니라 튼튼한 거야 이건! 뚱뚱한 게 아니라고",
+     "giftLineKo": "마음도 튼튼!",
+     "source": "b2w2_ko:381:884·885·887·886",
+     "party": [
+      {
+       "key": "557",
+       "level": 26,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "infielder_todd_2",
+     "nameKo": "제임스",
+     "titleKo": "야구선수",
+     "jobKo": "야구선수",
+     "sprite": "trainers/unova/infielder.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "나는 트레이닝이라고 해서 봐주지 않는다!",
+     "outro": "꽤 하는구나! 호쾌한 녀석이군!",
+     "rematchLineKo": "힘 있는 포켓몬과 연습하면 나의 힘도 단련되어 강해진다!",
+     "giftLineKo": "이건 보답이다 가져가거라!",
+     "source": "b2w2_ko:381:904·905·907·906",
+     "party": [
+      {
+       "key": "532",
+       "level": 26,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "striker_roberto_3",
+     "nameKo": "로베르트",
+     "titleKo": "축구선수",
+     "jobKo": "축구선수",
+     "sprite": "trainers/unova/striker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "파워풀한 포켓몬으로 팍팍 이겨나가는 스타일! 너에게 한 수 가르쳐주지",
+     "outro": "...한 수 배웠다! 어쩜 이렇게 파워풀한 거냐!",
+     "rematchLineKo": "파워풀함을 살리기 위한 배틀 방법을 더욱 연구해 보겠어",
+     "giftLineKo": "한 수 배운 보답이다!",
+     "source": "b2w2_ko:381:920·921·923·922",
+     "party": [
+      {
+       "key": "510",
+       "level": 26,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "striker_marco_2",
+     "nameKo": "마르코",
+     "titleKo": "축구선수",
+     "jobKo": "축구선수",
+     "sprite": "trainers/unova/striker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "공 다루는 기술은 맡겨 둬! 몬스터볼도 말이야!",
+     "outro": "앗! 볼을 다루는 건 승부와는 상관이 없었어!",
+     "rematchLineKo": "포켓몬 승부의 세계에서는 나는 아직 초보구나",
+     "giftLineKo": "도구는 친구! 소중히 하자!",
+     "source": "b2w2_ko:381:924·925·927·926",
+     "party": [
+      {
+       "key": "524",
+       "level": 26,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "smasher_mari_2",
+     "nameKo": "매리",
+     "titleKo": "테니스선수",
+     "jobKo": "테니스선수",
+     "sprite": "trainers/unova/smasher.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "랠리로 단련된 이 다릿심! 보면 깜짝 놀랄걸!?",
+     "outro": "포켓몬 승부는 또 다른 이야기지...",
+     "rematchLineKo": "재빠른 포켓몬과 트레이닝을 하면 자연스럽게 다릿심이 붙게 돼",
+     "giftLineKo": "도구를 선물할게! 보면 깜짝 놀랄걸!?",
+     "source": "b2w2_ko:381:964·965·967·966",
+     "party": [
+      {
+       "key": "183",
+       "level": 26,
+       "iv": 12
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "after": "un_gym_driftveil",
+   "teams": [
+    {
+     "id": "backers_hawk_dar",
+     "nameKo": "고수&중수",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_m.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "연습을 보고 있으려니 뭐랄까 자신도 대단해졌다 그런 기분이 되지? 그러니까 승부하자고!",
+     "outro": "...전혀 잘하지 못했어 ...아주 잘하지 못했어",
+     "rematchLineKo": "어려운 것을 자못 간단하게 해서 보여준다... 이게 프로의 대단함이란 거군",
+     "source": "b2w2_ko:381:29·30·31",
+     "party": [
+      {
+       "key": "554",
+       "level": 31
+      },
+      {
+       "key": "554",
+       "level": 31
+      }
+     ]
+    },
+    {
+     "id": "backers_joe_ross",
+     "nameKo": "능산&빈",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_m.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "리틀코트에 도착한 것만으로 흥분했어!!",
+     "outro": "너무 흥분된다! 뭐랄까 흥분 그 자체! 완전 황홀하다구!",
+     "rematchLineKo": "있는 것만으로! 보는 것만으로! 이렇게 흥분했어! 여기서 시합을 한다면 터무니없이 흥분하겠어!",
+     "source": "b2w2_ko:381:36·37·38",
+     "party": [
+      {
+       "key": "523",
+       "level": 31
+      },
+      {
+       "key": "523",
+       "level": 31
+      }
+     ]
+    },
+    {
+     "id": "backers_masa_yas",
+     "nameKo": "탁&야수",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_m.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "연습하는 사람들을 보면 몸을 움직이고 싶어진다 그-러-니 우리도 포켓몬 배틀이다!",
+     "outro": "졌어도 웃는 건 즐겁기 때문이야! 아앗! 포켓몬에게 응원이 부족했어",
+     "rematchLineKo": "다른 사람의 연습을 보는 것보다 자신이 승부하는 게 몇 배나 즐거운걸!!",
+     "source": "b2w2_ko:381:43·44·45",
+     "adapted": true,
+     "party": [
+      {
+       "key": "545",
+       "level": 31
+      },
+      {
+       "key": "545",
+       "level": 31
+      }
+     ]
+    },
+    {
+     "id": "backers_kay_ali",
+     "nameKo": "마나&사애",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_f.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "포켓몬과 연습하는 선수들을 보고 있으면 나도 포켓몬과 연습해보고 싶어져",
+     "outro": "대단-해! 너 프로같-아!! 알고 있었구나!",
+     "rematchLineKo": "하아... 프로선수처럼 능숙하게 포켓몬으로 싸우는 건 어려운 거구나 역시",
+     "source": "b2w2_ko:381:50·51·52",
+     "party": [
+      {
+       "key": "580",
+       "level": 31
+      },
+      {
+       "key": "580",
+       "level": 31
+      }
+     ]
+    },
+    {
+     "id": "backers_ami_eira",
+     "nameKo": "애미&희아",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_f.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "당신은 야구와 미식축구 중에! 어느 쪽이 좋은가요?",
+     "outro": "영문도 모르는 채 시합 종료...! 너와 포켓몬의 콤비 플레이 대단해!!",
+     "rematchLineKo": "모든 스포츠가 다 너무 좋아! 어느 포켓몬이 제일 좋은지 대답할 수 없는 것과 같아",
+     "source": "b2w2_ko:381:57·58·59",
+     "adapted": true,
+     "party": [
+      {
+       "key": "515",
+       "level": 31
+      },
+      {
+       "key": "513",
+       "level": 31
+      }
+     ]
+    },
+    {
+     "id": "infielder_alex_2",
+     "nameKo": "알렉스",
+     "titleKo": "야구선수",
+     "jobKo": "야구선수",
+     "sprite": "trainers/unova/infielder.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "나 꽤 강하거든 오늘도 제대로 붙어 보자!",
+     "outro": "제 제대로 당했네",
+     "rematchLineKo": "네 강한 실력! 상당히 박진감 넘치는데!",
+     "giftLineKo": "빅스타디움에 또 와줘서 땡큐!",
+     "source": "b2w2_ko:381:432·433·435·434",
+     "party": [
+      {
+       "key": "511",
+       "level": 32,
+       "iv": 12
+      },
+      {
+       "key": "513",
+       "level": 32,
+       "iv": 12
+      },
+      {
+       "key": "515",
+       "level": 32,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "linebacker_dan_2",
+     "nameKo": "단",
+     "titleKo": "미식축구선수",
+     "jobKo": "미식축구선수",
+     "sprite": "trainers/unova/linebacker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "POWER!! 누구에게도 지지 않는 파워가 있으면 포켓몬도 미식축구도 이길 수 있어!!",
+     "outro": "아... 아직 파워가 모자라단 말인가...!",
+     "rematchLineKo": "끄응... 트레이닝의 양을 더 늘려야겠군...!",
+     "giftLineKo": "파워는 아직 모자라지만 상냥함은 모자라지 않아!",
+     "source": "b2w2_ko:381:436·437·439·438",
+     "party": [
+      {
+       "key": "554",
+       "level": 33,
+       "iv": 12
+      },
+      {
+       "key": "533",
+       "level": 33,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "linebacker_bob_4",
+     "nameKo": "밥",
+     "titleKo": "미식축구선수",
+     "jobKo": "미식축구선수",
+     "sprite": "trainers/unova/linebacker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "키즈! 미와 미의 포켓몬 훈련에 함께 동참해 주-세요!",
+     "outro": "미의 패스 라인은 에스퍼포켓몬조차 예상할 수 없을 텐데...",
+     "rematchLineKo": "미식축구는 지적인 스포츠 상대의 빈틈을 파고드는 패스가 찬스를 이끌어냅니다",
+     "giftLineKo": "이 프레젠트라면 패스보다 강할 거야!",
+     "source": "b2w2_ko:381:888·889·891·890",
+     "party": [
+      {
+       "key": "533",
+       "level": 33,
+       "iv": 12
+      },
+      {
+       "key": "533",
+       "level": 33,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "infielder_connor_4",
+     "nameKo": "랜디",
+     "titleKo": "야구선수",
+     "jobKo": "야구선수",
+     "sprite": "trainers/unova/infielder.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "착실한 노력이 힘이 된다! 그래서 나는 연습이 좋다!",
+     "outro": "너와의 연습은 특히 좋다!",
+     "rematchLineKo": "연습하면 할수록 시합에서의 실력으로 이어진다 너도 연습 열심히 하라고!",
+     "giftLineKo": "연습을 같이 해준 보답이다",
+     "source": "b2w2_ko:381:908·909·911·910",
+     "party": [
+      {
+       "key": "551",
+       "level": 33,
+       "iv": 12
+      },
+      {
+       "key": "521",
+       "level": 33,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "hoopster_john_4",
+     "nameKo": "재범",
+     "titleKo": "농구선수",
+     "jobKo": "농구선수",
+     "sprite": "trainers/unova/hoopster.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "젊은이여! 운동으로 땀 좀 흘리고 있는가?",
+     "outro": "땀을 흘리고 난 뒤에는 수분을 보충하는 걸 잊지 마라!",
+     "rematchLineKo": "사람은 호흡만 해도 수분을 잃는다! 즉 산다는 것은 땀을 흘린다는 거다!",
+     "giftLineKo": "이 도구를 줄 테니 너도 땀을 흘려라!",
+     "source": "b2w2_ko:381:948·949·951·950",
+     "party": [
+      {
+       "key": "508",
+       "level": 33,
+       "iv": 12
+      },
+      {
+       "key": "525",
+       "level": 33,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "hoopster_lamarcus_3",
+     "nameKo": "마이크",
+     "titleKo": "농구선수",
+     "jobKo": "농구선수",
+     "sprite": "trainers/unova/hoopster.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "헤이! 트레이너! 나의 롱슛의 비거리에 놀라게 될 거라고!",
+     "outro": "롱슛으로는 지지 않지만 포켓몬 승부는 아직 멀었군",
+     "rematchLineKo": "농구의 테크닉과 포켓몬 승부의 테크닉! 둘 다 심오하군",
+     "giftLineKo": "너에게 도구를 숏패스!",
+     "source": "b2w2_ko:381:952·953·955·954",
+     "party": [
+      {
+       "key": "542",
+       "level": 33,
+       "iv": 12
+      },
+      {
+       "key": "507",
+       "level": 33,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "smasher_aspen_4",
+     "nameKo": "아네트",
+     "titleKo": "테니스선수",
+     "jobKo": "테니스선수",
+     "sprite": "trainers/unova/smasher.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "다른 유파와의 시합이 가까워졌어! 널 벽이라 생각하고 스매시 연습이다!",
+     "outro": "허억! 헉 헉... 좋은 트레이닝이었어...",
+     "rematchLineKo": "너와 나 만난 지 얼마 안 되었어 러브게임부터 시작이야!",
+     "giftLineKo": "헉 헉 헉 헉 헉 헉...!",
+     "source": "b2w2_ko:381:968·969·971·970",
+     "party": [
+      {
+       "key": "547",
+       "level": 33,
+       "iv": 12
+      },
+      {
+       "key": "549",
+       "level": 33,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "smasher_elena_2",
+     "nameKo": "에레나",
+     "titleKo": "테니스선수",
+     "jobKo": "테니스선수",
+     "sprite": "trainers/unova/smasher.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "우아한 테니스선수는 우아하게 승부에 도전합니다!",
+     "outro": "지 지더라도 당황하지 않았어요",
+     "rematchLineKo": "저, 전 숙녀니까 어, 억울해하지 않을 거예요",
+     "giftLineKo": "그러니까 당황해서 이런 걸 줘버리겠어요!",
+     "source": "b2w2_ko:381:496·497·499·498",
+     "party": [
+      {
+       "key": "523",
+       "level": 34,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "striker_tony_2",
+     "nameKo": "토니",
+     "titleKo": "축구선수",
+     "jobKo": "축구선수",
+     "sprite": "trainers/unova/striker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "포켓몬과 볼은 친구! 우리들 포켓몬 일레븐의 트레이닝을 도와줘!",
+     "outro": "젠장! 아직인가! 근성이라면 충분할 텐데!",
+     "rematchLineKo": "아직은 나나 포켓몬이나 연습이 부족해... 레벨로 말하면 10 정도려나...?",
+     "giftLineKo": "나의 충분한 근성을 또 나눠줄게!",
+     "source": "b2w2_ko:381:440·441·443·442",
+     "party": [
+      {
+       "key": "580",
+       "level": 34,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "hoopster_bobby_2",
+     "nameKo": "보비",
+     "titleKo": "농구선수",
+     "jobKo": "농구선수",
+     "sprite": "trainers/unova/hoopster.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "나는 가끔 시합에 나가지만 더 대단한 선수가 될 거야! 포켓몬 승부도 더 많이!",
+     "outro": "크아악! 패스 실패!",
+     "rematchLineKo": "능숙해지기 위해서라면 뭐든지 한다! 스스로에게 만족하면 끝이다!",
+     "giftLineKo": "나의 팬일지도 모르는 너에게 또 선물이다!",
+     "source": "b2w2_ko:381:492·493·495·494",
+     "adapted": true,
+     "party": [
+      {
+       "key": "545",
+       "level": 34,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "linebacker_jonah_3",
+     "nameKo": "영석",
+     "titleKo": "미식축구선수",
+     "jobKo": "미식축구선수",
+     "sprite": "trainers/unova/linebacker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "나 나 말이야 안 퉁퉁하지?",
+     "outro": "볼륨!",
+     "rematchLineKo": "상대의 태클을 견디기 위해 볼륨 업한 거야 이건! 살찐 게 아니라고",
+     "giftLineKo": "한 번 더 볼륨!",
+     "source": "b2w2_ko:381:892·893·895·894",
+     "party": [
+      {
+       "key": "557",
+       "level": 34,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "infielder_todd_3",
+     "nameKo": "제임스",
+     "titleKo": "야구선수",
+     "jobKo": "야구선수",
+     "sprite": "trainers/unova/infielder.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "힘든 일도 극복했다 소중한 파트너니까 말이다!",
+     "outro": "패배가 온다고 해도 신경 안 쓴다! 그것이 나의 마음가짐이다!",
+     "rematchLineKo": "너도 좀 졌다고 해서 신경 쓰지 말고 하고 싶은 대로 하면 된다!",
+     "giftLineKo": "이건 보답이다 가져가거라!",
+     "source": "b2w2_ko:381:912·913·915·914",
+     "party": [
+      {
+       "key": "533",
+       "level": 34,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "striker_roberto_4",
+     "nameKo": "로베르트",
+     "titleKo": "축구선수",
+     "jobKo": "축구선수",
+     "sprite": "trainers/unova/striker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "멋진 포켓몬을 모아서 만들어낸 팀의 강함 너에게 한 수 가르쳐 주지",
+     "outro": "...한 수 배웠다! 너 멋지구나!",
+     "rematchLineKo": "멋지다고 해도 이길 수 있을지는 트레이너에게 달려 있다는 거군",
+     "giftLineKo": "또 한 수 배웠다!",
+     "source": "b2w2_ko:381:928·929·931·930",
+     "party": [
+      {
+       "key": "510",
+       "level": 34,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "striker_marco_3",
+     "nameKo": "마르코",
+     "titleKo": "축구선수",
+     "jobKo": "축구선수",
+     "sprite": "trainers/unova/striker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "볼 키핑도 자신 있다고! 철벽 드리블이다!",
+     "outro": "그렇군! 몬스터볼은 드리블해도 의미가 없어!",
+     "rematchLineKo": "사커 볼과 몬스터볼...",
+     "giftLineKo": "도구를 테크니컬하게 쓰는 거야!",
+     "source": "b2w2_ko:381:932·933·935·934",
+     "party": [
+      {
+       "key": "525",
+       "level": 34,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "smasher_mari_3",
+     "nameKo": "매리",
+     "titleKo": "테니스선수",
+     "jobKo": "테니스선수",
+     "sprite": "trainers/unova/smasher.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "어떤 러프 볼도 간파하는 이 동체 시력! 어떤 것도 놓치지 않을 거야!",
+     "outro": "너의 강함 눈에 새겼어!",
+     "rematchLineKo": "되받아치지 않고 그냥 놔두는 게 좋을 때도 있어 순간의 판단력도 테니스에 필요해",
+     "giftLineKo": "이 선물도 눈에 새겨줘!",
+     "source": "b2w2_ko:381:972·973·975·974",
+     "party": [
+      {
+       "key": "592",
+       "level": 34,
+       "iv": 12
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "after": "un_gym_opelucid",
+   "teams": [
+    {
+     "id": "backers_hawk_dar_2",
+     "nameKo": "고수&중수",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_m.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "봐라! 나의 화려한 디펜스!",
+     "outro": "이상하네 프로가 하면 간단하게 보였는데... 좀처럼 프로처럼은 안되는 건가...",
+     "rematchLineKo": "빈틈없이 지키는 디펜스! 미식축구의 묘미라고!",
+     "source": "b2w2_ko:381:369·370·371",
+     "party": [
+      {
+       "key": "555",
+       "level": 45
+      },
+      {
+       "key": "555",
+       "level": 45
+      }
+     ]
+    },
+    {
+     "id": "backers_joe_ross_2",
+     "nameKo": "능산&빈",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_m.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "강한 선수의 라켓이 되고 싶은 저입니다!",
+     "outro": "강한 너한테 러브 게임... 전혀 이길 수 없는 러브 게임...",
+     "rematchLineKo": "강한 너의 자전거가 되고 싶구나...",
+     "source": "b2w2_ko:381:327·328·329",
+     "party": [
+      {
+       "key": "523",
+       "level": 45
+      },
+      {
+       "key": "523",
+       "level": 45
+      }
+     ]
+    },
+    {
+     "id": "backers_masa_yas_2",
+     "nameKo": "탁&야수",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_m.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "앗! 선수가 이 쪽을 봐! 좋은 모습을 보여주기 위해 승부다",
+     "outro": "커억-! 꼴사나운 모습을 보였네 플레이-! 플레이-! 내 포켓몬! 어라...?",
+     "rematchLineKo": "이쪽을 보고 있다고 생각했는데 상대 선수를 보고 있었어...",
+     "source": "b2w2_ko:381:348·349·350",
+     "party": [
+      {
+       "key": "545",
+       "level": 45
+      },
+      {
+       "key": "525",
+       "level": 45
+      }
+     ]
+    },
+    {
+     "id": "backers_kay_ali_2",
+     "nameKo": "마나&사애",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_f.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "올레 올레 올-레! 내가 만든 응원송! 이 노래를 듣는 포켓몬은 평소보다 열심히 해준다고-!",
+     "outro": "올레 올레... 어라- 끝났네 너 굉장히 강하구나!",
+     "rematchLineKo": "올레! 라는 말은 가라! 또는 전진!이라는 뜻이야",
+     "source": "b2w2_ko:381:397·398·399",
+     "party": [
+      {
+       "key": "581",
+       "level": 45
+      },
+      {
+       "key": "581",
+       "level": 45
+      }
+     ]
+    },
+    {
+     "id": "backers_ami_eira_2",
+     "nameKo": "애미&희아",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_f.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "확 날려버려!",
+     "outro": "확 날아갔습니다! 확!",
+     "rematchLineKo": "카밀레님도 꽤나 날리는 센스지",
+     "source": "b2w2_ko:381:418·419·420",
+     "party": [
+      {
+       "key": "516",
+       "level": 45
+      },
+      {
+       "key": "514",
+       "level": 45
+      }
+     ]
+    },
+    {
+     "id": "infielder_alex_3",
+     "nameKo": "알렉스",
+     "titleKo": "야구선수",
+     "jobKo": "야구선수",
+     "sprite": "trainers/unova/infielder.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "나 지금까지보다 훨씬 강하거든 오늘도 제대로 붙어 보자!!",
+     "outro": "제대로 당했닷-!",
+     "rematchLineKo": "너의 강함에 쓰리 아웃!",
+     "giftLineKo": "빅스타디움에 와줘서 땡큐야!",
+     "source": "b2w2_ko:381:444·445·447·446",
+     "party": [
+      {
+       "key": "516",
+       "level": 46,
+       "iv": 12
+      },
+      {
+       "key": "512",
+       "level": 46,
+       "iv": 12
+      },
+      {
+       "key": "514",
+       "level": 46,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "smasher_aspen",
+     "nameKo": "아네트",
+     "titleKo": "테니스선수",
+     "jobKo": "테니스선수",
+     "sprite": "trainers/unova/smasher.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "예선 시합이 가까워졌어! 널 벽이라 생각하고 스매시 연습이다!",
+     "outro": "허억! 헉 헉... 좋은 트레이닝이었어...",
+     "rematchLineKo": "너와 나 만난 지 얼마 안 되었어 러브게임부터 시작이야!",
+     "giftLineKo": "헉 헉 헉 헉 헉 헉...",
+     "source": "b2w2_ko:381:16·17·19·18",
+     "party": [
+      {
+       "key": "547",
+       "level": 47,
+       "iv": 12
+      },
+      {
+       "key": "549",
+       "level": 47,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "hoopster_john",
+     "nameKo": "재범",
+     "titleKo": "농구선수",
+     "jobKo": "농구선수",
+     "sprite": "trainers/unova/hoopster.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "젊은이여! 청춘이란 것은 땀을 흘리는 것이겠지!?",
+     "outro": "상쾌한 땀... 아아 스포츠맨이어서 다행이다!",
+     "rematchLineKo": "농구공 크기의 몬스터볼을 갖고 싶어! 왜냐하면 크면 클수록 볼 안의 포켓몬도 기분 좋을 테니까!!",
+     "giftLineKo": "스포츠맨은 인심이 좋지 부담 없이 받아줘!",
+     "source": "b2w2_ko:381:4·5·7·6",
+     "party": [
+      {
+       "key": "508",
+       "level": 47,
+       "iv": 12
+      },
+      {
+       "key": "525",
+       "level": 47,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "linebacker_bob",
+     "nameKo": "밥",
+     "titleKo": "미식축구선수",
+     "jobKo": "미식축구선수",
+     "sprite": "trainers/unova/linebacker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "키즈! 미-와 미-의 포켓몬의 재활 훈련에 함께 해주-세요!",
+     "outro": "미-의 태클은 바위포켓몬조차 크래시할 터였는데...",
+     "rematchLineKo": "격렬한 게임에서 상처를 입었습니다 지금 재활 훈련 중입니-다",
+     "giftLineKo": "이 선물이라면 태클보다 강할 거야!",
+     "source": "b2w2_ko:381:64·65·67·66",
+     "party": [
+      {
+       "key": "533",
+       "level": 47,
+       "iv": 12
+      },
+      {
+       "key": "533",
+       "level": 47,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "infielder_connor",
+     "nameKo": "랜디",
+     "titleKo": "야구선수",
+     "jobKo": "야구선수",
+     "sprite": "trainers/unova/infielder.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "이봐 이봐! 연습 상대 해줄 거야!? 말해 두는데 나는 연습이라도 전력을 다한다!",
+     "outro": "이기지 못했다... 뛰는 자 위에 나는 자가 있는 거군",
+     "rematchLineKo": "약속한다! 이 패배를 양분 삼아 나는 더 대단한 플레이어가 될 거다!",
+     "giftLineKo": "연습 상대를 해준 답례야!",
+     "source": "b2w2_ko:381:24·25·27·26",
+     "party": [
+      {
+       "key": "552",
+       "level": 47,
+       "iv": 12
+      },
+      {
+       "key": "521",
+       "level": 47,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "linebacker_dan_3",
+     "nameKo": "단",
+     "titleKo": "미식축구선수",
+     "jobKo": "미식축구선수",
+     "sprite": "trainers/unova/linebacker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "POWER!!! 꿈틀거리는 근육으로 모두 이겨주겠어!",
+     "outro": "아직도 근육이 모자라단 말인가...!",
+     "rematchLineKo": "트레이닝 방법을 바꿔볼까...",
+     "giftLineKo": "파워는 모자라지만 상냥함은 모자라지 않아!",
+     "source": "b2w2_ko:381:448·449·451·450",
+     "party": [
+      {
+       "key": "533",
+       "level": 47,
+       "iv": 12
+      },
+      {
+       "key": "555",
+       "level": 47,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "infielder_todd_4",
+     "nameKo": "제임스",
+     "titleKo": "야구선수",
+     "jobKo": "야구선수",
+     "sprite": "trainers/unova/infielder.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "나의 오른쪽 어깨가 외치고 있다! 받아봐라 한가운데로 내리꽂히는 직구를!",
+     "outro": "직구로 졌다! 시원스런 기분이다!",
+     "rematchLineKo": "네 덕분에 이 직구에 자신감이 생겼다 고맙군!",
+     "giftLineKo": "이건 보답이다 가져가거라!",
+     "source": "b2w2_ko:381:916·917·919·918",
+     "party": [
+      {
+       "key": "533",
+       "level": 47,
+       "iv": 12
+      },
+      {
+       "key": "624",
+       "level": 47,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "striker_marco_4",
+     "nameKo": "마르코",
+     "titleKo": "축구선수",
+     "jobKo": "축구선수",
+     "sprite": "trainers/unova/striker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "어때? 잘 보라고! 트랩에서... 슈-웃!",
+     "outro": "기세 좋게 내보낸다 해도 포켓몬은 강해지지 않아!?",
+     "rematchLineKo": "축구와는 별개로 포켓몬 승부의 연습을 시작할 거야",
+     "giftLineKo": "포켓몬도 스포츠도 도구는 중요해!",
+     "source": "b2w2_ko:381:936·937·939·938",
+     "party": [
+      {
+       "key": "525",
+       "level": 47,
+       "iv": 12
+      },
+      {
+       "key": "525",
+       "level": 47,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "hoopster_lamarcus_4",
+     "nameKo": "마이크",
+     "titleKo": "농구선수",
+     "jobKo": "농구선수",
+     "sprite": "trainers/unova/hoopster.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "요-! 브라더-! 어때? 이 볼! 반짝반짝하게 닦았다고!",
+     "outro": "승부는 졌지만 볼의 반짝임으로는 지지 않았다고!",
+     "rematchLineKo": "쓸 볼을 소중히 다루는 건 스포츠도 포켓몬도 같지?",
+     "giftLineKo": "이 도구도 반짝반짝하게 닦았다!",
+     "source": "b2w2_ko:381:956·957·959·958",
+     "party": [
+      {
+       "key": "542",
+       "level": 47,
+       "iv": 12
+      },
+      {
+       "key": "508",
+       "level": 47,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "striker_roberto",
+     "nameKo": "로베르트",
+     "titleKo": "축구선수",
+     "jobKo": "축구선수",
+     "sprite": "trainers/unova/striker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "여러 포켓몬을 밸런스 좋게 모아서 생겨난 강한 힘! 너에게 한 수 가르쳐 주지",
+     "outro": "...한 수 배웠군! 정말 굉장한 트레이너다!",
+     "rematchLineKo": "포켓몬과의 팀플레이는 지금까지 맛보지 못했던 축구의 재미를 가져다주었어",
+     "giftLineKo": "또 한 수 배웠다!",
+     "source": "b2w2_ko:381:72·73·75·74",
+     "party": [
+      {
+       "key": "510",
+       "level": 48,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "smasher_elena_3",
+     "nameKo": "에레나",
+     "titleKo": "테니스선수",
+     "jobKo": "테니스선수",
+     "sprite": "trainers/unova/smasher.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "숙녀답게 어디까지나 엘레강트하게...!",
+     "outro": "와아아아! 뭐예요-!!",
+     "rematchLineKo": "앗... 숙녀인데 망가진 모습을 보이고 말았군요...",
+     "giftLineKo": "그런 제가 엘레강트하게 선물을 드립니다!",
+     "source": "b2w2_ko:381:504·505·507·506",
+     "party": [
+      {
+       "key": "523",
+       "level": 48,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "striker_tony_3",
+     "nameKo": "토니",
+     "titleKo": "축구선수",
+     "jobKo": "축구선수",
+     "sprite": "trainers/unova/striker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "포켓몬과 볼은 친구! 우리들 포켓몬 일레븐의 트레이닝을 도와줘!",
+     "outro": "젠장! 아직인가! 근성이라면 충분할 텐데!",
+     "rematchLineKo": "아직은 나나 포켓몬이나 연습이 부족해... 레벨로 말하면 20 정도려나...?",
+     "giftLineKo": "남아도는 근성을 또 나눠줄게",
+     "source": "b2w2_ko:381:452·453·455·454",
+     "party": [
+      {
+       "key": "581",
+       "level": 48,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "hoopster_bobby_3",
+     "nameKo": "보비",
+     "titleKo": "농구선수",
+     "jobKo": "농구선수",
+     "sprite": "trainers/unova/hoopster.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "나는 스타팅 멤버가 되었지만 더 대단한 선수가 될 거야! 포켓몬 승부도 더 많이!",
+     "outro": "크아악! 포지셔닝 실패!",
+     "rematchLineKo": "실수한 이유를 생각해서 고치면 실수는 줄어 더불어 내 장점을 키우면 더 대단해져!",
+     "giftLineKo": "하지만 이걸 주는 건 틀리지 않을 거야!",
+     "source": "b2w2_ko:381:500·501·503·502",
+     "adapted": true,
+     "party": [
+      {
+       "key": "545",
+       "level": 48,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "linebacker_jonah_4",
+     "nameKo": "영석",
+     "titleKo": "미식축구선수",
+     "jobKo": "미식축구선수",
+     "sprite": "trainers/unova/linebacker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "나 나 말이야 더워 보이지 않지?",
+     "outro": "정열!",
+     "rematchLineKo": "승부에 거는 정열! 그러니까 정열이야 이건! 더워 보이는 게 아니라고",
+     "giftLineKo": "한 번 더 정열!",
+     "source": "b2w2_ko:381:896·897·899·898",
+     "party": [
+      {
+       "key": "558",
+       "level": 48,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "smasher_mari_4",
+     "nameKo": "매리",
+     "titleKo": "테니스선수",
+     "jobKo": "테니스선수",
+     "sprite": "trainers/unova/smasher.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "바늘에 실을 꿰는 듯한 핀 포인트 스매시 받아내 보라고!",
+     "outro": "어떤 공격이라도 받아내다니 얼마나 속이 깊은 거야!?",
+     "rematchLineKo": "공 하나하나에 몸과 마음을 쏟아 넣는다! 인생은 언제나 매치 포인트!!",
+     "giftLineKo": "나도 도구를 선물해서 속이 깊다는 걸 보여줄게",
+     "source": "b2w2_ko:381:976·977·979·978",
+     "party": [
+      {
+       "key": "593",
+       "level": 48,
+       "iv": 12
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "after": "un_pg_homecoming",
+   "teams": [
+    {
+     "id": "pkmn_breeder_owen",
+     "nameKo": "광준",
+     "titleKo": "포켓몬 브리더",
+     "jobKo": "포켓몬 브리더",
+     "sprite": "trainers/unova/pkmn_breeder_m.png",
+     "role": "trainer",
+     "prizeMult": 8,
+     "intro": "포켓몬을 건강하게 키우는 요령은 시합을 보여줘 자극을 준다 그것과! 승부를 시키는 것!",
+     "outro": "져서 분해-! 이게 중요하다고",
+     "rematchLineKo": "이겨서 아는 것보다 져서 아는 것이 더 많아! 스포츠도 똑같다고 생각해-",
+     "giftLineKo": "중요한 것을 떠올릴 수 있었어 그러니까 사양하지 말아줘",
+     "source": "b2w2_ko:381:139·140·142·141",
+     "party": [
+      {
+       "key": "438",
+       "level": 57
+      },
+      {
+       "key": "194",
+       "level": 57
+      },
+      {
+       "key": "446",
+       "level": 57
+      },
+      {
+       "key": "27",
+       "level": 57
+      },
+      {
+       "key": "360",
+       "level": 57
+      },
+      {
+       "key": "325",
+       "level": 57
+      }
+     ]
+    },
+    {
+     "id": "pkmn_breeder_brooke",
+     "nameKo": "도혜",
+     "titleKo": "포켓몬 브리더",
+     "jobKo": "포켓몬 브리더",
+     "sprite": "trainers/unova/pkmn_breeder_f.png",
+     "role": "trainer",
+     "prizeMult": 8,
+     "intro": "내가 키운 포켓몬도 프로에게 지지 않을 정도로 대단해!",
+     "outro": "네가 키운 포켓몬도 대단하네!",
+     "rematchLineKo": "포켓몬은 정말로 여러 가지 방식으로 키울 수 있구나-",
+     "giftLineKo": "굉장한 포켓몬을 보여줘서 기뻤으니까 받아 줘...",
+     "source": "b2w2_ko:381:143·144·146·145",
+     "party": [
+      {
+       "key": "220",
+       "level": 57
+      },
+      {
+       "key": "60",
+       "level": 57
+      },
+      {
+       "key": "173",
+       "level": 57
+      },
+      {
+       "key": "443",
+       "level": 57
+      },
+      {
+       "key": "174",
+       "level": 57
+      },
+      {
+       "key": "246",
+       "level": 57
+      }
+     ]
+    },
+    {
+     "id": "pokefan_darcy",
+     "nameKo": "자양",
+     "titleKo": "애호가클럽",
+     "jobKo": "애호가클럽",
+     "sprite": "trainers/unova/pokefan_f.png",
+     "role": "trainer",
+     "prizeMult": 16,
+     "intro": "오늘 시합 봤어-!? 선수와 포켓몬이 펼치는 공 다루는 기술! 이 흥분을 승부에 쏟아붓겠어!",
+     "outro": "지긴 했지만 아직도 흥분이 가시지 않아!",
+     "rematchLineKo": "스포츠를 즐기는 포켓몬을 볼 수 있는 건 뇌문시티뿐이야!",
+     "giftLineKo": "흥분해버렸으니까 프레젠트 해버릴 거야!!",
+     "source": "b2w2_ko:381:167·168·170·169",
+     "party": [
+      {
+       "key": "19",
+       "level": 58
+      },
+      {
+       "key": "161",
+       "level": 58
+      },
+      {
+       "key": "263",
+       "level": 58
+      },
+      {
+       "key": "399",
+       "level": 58
+      },
+      {
+       "key": "504",
+       "level": 58
+      }
+     ]
+    },
+    {
+     "id": "clerk_m_nelson",
+     "nameKo": "지웅",
+     "titleKo": "비즈니스맨",
+     "jobKo": "비즈니스맨",
+     "sprite": "trainers/unova/clerk_m_66.png",
+     "role": "trainer",
+     "prizeMult": 10,
+     "intro": "지금 땡땡이치는 거 아니다!",
+     "outro": "이렇게 될 줄 알았으면 성실하게 일할 걸 그랬네",
+     "rematchLineKo": "적절하게 휴식을 취하는 것도 업무의 일환이다!",
+     "giftLineKo": "좋다! 성실하게 할게!",
+     "source": "b2w2_ko:381:147·148·150·149",
+     "party": [
+      {
+       "key": "193",
+       "level": 58
+      },
+      {
+       "key": "166",
+       "level": 58
+      },
+      {
+       "key": "402",
+       "level": 58
+      },
+      {
+       "key": "212",
+       "level": 58
+      },
+      {
+       "key": "545",
+       "level": 58
+      }
+     ]
+    },
+    {
+     "id": "fisherman_devon",
+     "nameKo": "수등",
+     "titleKo": "낚시꾼",
+     "jobKo": "낚시꾼",
+     "sprite": "trainers/unova/fisherman.png",
+     "role": "trainer",
+     "prizeMult": 8,
+     "intro": "낚시도 훌륭한 스포츠! 어째서 낚시 스타디움이 없는 거지!?",
+     "outro": "...뭐 낚시는 자연 속에서 하는 게 즐거우니까",
+     "rematchLineKo": "조용한 자연도 좋지만 이런 번화한 곳도 좋아한다",
+     "giftLineKo": "즐거운 한때를 보내게 해줘서 고마워 이건 작지만 내 마음이야",
+     "source": "b2w2_ko:381:195·196·198·197",
+     "party": [
+      {
+       "key": "456",
+       "level": 59
+      },
+      {
+       "key": "368",
+       "level": 59
+      },
+      {
+       "key": "367",
+       "level": 59
+      },
+      {
+       "key": "457",
+       "level": 59
+      }
+     ]
+    },
+    {
+     "id": "roughneck_fletcher",
+     "nameKo": "철",
+     "titleKo": "빡빡이",
+     "jobKo": "빡빡이",
+     "sprite": "trainers/unova/roughneck.png",
+     "role": "trainer",
+     "prizeMult": 6,
+     "intro": "저기 잠깐 너- 봤냐!? 굉장-해! 여기 언제나 TV에 나오는 유명한 사람이 잔뜩 있잖아-!",
+     "outro": "스포츠 선수는 모두 멋있지 동경하게 되네-",
+     "rematchLineKo": "아우- 나는 왜 카메라나 사인 받을 종이를 갖고 오지 않았을까-",
+     "giftLineKo": "너도 멋있군 동경의 대상이야-! 이거 줄게-!",
+     "source": "b2w2_ko:381:203·204·206·205",
+     "party": [
+      {
+       "key": "262",
+       "level": 60
+      },
+      {
+       "key": "435",
+       "level": 60
+      },
+      {
+       "key": "342",
+       "level": 60
+      }
+     ]
+    },
+    {
+     "id": "youngster_kevin",
+     "nameKo": "영수",
+     "titleKo": "반바지 꼬마",
+     "jobKo": "반바지 꼬마",
+     "sprite": "trainers/unova/youngster.png",
+     "role": "trainer",
+     "prizeMult": 4,
+     "intro": "내가 입고 있는 건 반바지가 아니야! 하프 팬츠라고!",
+     "outro": "네가 너무 강해서 반바지가 흘러내릴 뻔했잖아!",
+     "rematchLineKo": "축구선수나 농구선수는 좋겠네- 반바지...가 아니라 하프 팬츠잖아!",
+     "giftLineKo": "너 대단-해-! 이거는 선물이야!",
+     "source": "b2w2_ko:381:287·288·290·289",
+     "adapted": true,
+     "party": [
+      {
+       "key": "48",
+       "level": 60
+      },
+      {
+       "key": "20",
+       "level": 60
+      },
+      {
+       "key": "49",
+       "level": 60
+      }
+     ]
+    },
+    {
+     "id": "lass_dana",
+     "nameKo": "이화",
+     "titleKo": "짧은 치마",
+     "jobKo": "짧은 치마",
+     "sprite": "trainers/unova/lass.png",
+     "role": "trainer",
+     "prizeMult": 4,
+     "intro": "나 포켓몬 승부에 강해진 다음 프로 선수와 결혼할 거야!",
+     "outro": "아아 갈 길이 멀구나!?",
+     "rematchLineKo": "강한 사람은 왠지 무조건 매력적으로 보이네",
+     "giftLineKo": "네 포켓몬 강하구나 강한 사람에겐 좋은 거 줄게",
+     "source": "b2w2_ko:381:227·228·230·229",
+     "party": [
+      {
+       "key": "200",
+       "level": 60
+      },
+      {
+       "key": "417",
+       "level": 60
+      },
+      {
+       "key": "301",
+       "level": 60
+      }
+     ]
+    },
+    {
+     "id": "school_kid_alan",
+     "nameKo": "다움",
+     "titleKo": "학원 끝난 아이",
+     "jobKo": "학원 끝난 아이",
+     "sprite": "trainers/unova/school_kid_m.png",
+     "role": "trainer",
+     "prizeMult": 5,
+     "intro": "공부하는 틈틈이 시합 관전! 시합하는 틈틈이 포켓몬 승부!",
+     "outro": "콰-앙...! 이건 휴식이 아닌데...!",
+     "rematchLineKo": "가끔은 이렇게 놀러 나오면 오히려 공부가 잘 된다고!",
+     "giftLineKo": "이렇게 승부를 해서 기분 전환을 합니다!",
+     "source": "b2w2_ko:381:271·272·274·273",
+     "party": [
+      {
+       "key": "117",
+       "level": 60
+      },
+      {
+       "key": "372",
+       "level": 60
+      },
+      {
+       "key": "148",
+       "level": 60
+      }
+     ]
+    },
+    {
+     "id": "school_kid_sally",
+     "nameKo": "초민",
+     "titleKo": "학원 끝난 아이",
+     "jobKo": "학원 끝난 아이",
+     "sprite": "trainers/unova/school_kid_f.png",
+     "role": "trainer",
+     "prizeMult": 5,
+     "intro": "좋아 정했어! 너한테 이기면 체육관 관장이 되겠어!",
+     "outro": "우-웅 체육관 관장이 될 가망이 없으려나?",
+     "rematchLineKo": "장래에 무엇이 될지 이것저것 보고 생각해야 해!",
+     "giftLineKo": "여러모로 배웠기에 감사의 마음을 전합니다!",
+     "source": "b2w2_ko:381:275·276·278·277",
+     "party": [
+      {
+       "key": "370",
+       "level": 60
+      },
+      {
+       "key": "83",
+       "level": 60
+      },
+      {
+       "key": "108",
+       "level": 60
+      }
+     ]
+    },
+    {
+     "id": "waiter_clint",
+     "nameKo": "무현",
+     "titleKo": "웨이터",
+     "jobKo": "웨이터",
+     "sprite": "trainers/unova/waiter.png",
+     "role": "trainer",
+     "prizeMult": 10,
+     "intro": "시합을 응원하면 목이 말라오지! 나한테 이기면 음료수를 서비스할게!",
+     "outro": "시합했더니 더 목이 말라오네!",
+     "rematchLineKo": "이럴 때에는 많이 물을 마시면 좋아!",
+     "giftLineKo": "그래 내가 좋은 걸 줄게!",
+     "source": "b2w2_ko:381:299·300·302·301",
+     "party": [
+      {
+       "key": "366",
+       "level": 60
+      },
+      {
+       "key": "431",
+       "level": 60
+      },
+      {
+       "key": "521",
+       "level": 60
+      }
+     ]
+    },
+    {
+     "id": "pilot_leonard",
+     "nameKo": "정문",
+     "titleKo": "파일럿",
+     "jobKo": "파일럿",
+     "sprite": "trainers/unova/pilot.png",
+     "role": "trainer",
+     "prizeMult": 15,
+     "intro": "안녕! 나다 나! 하나 제일의 파일럿이다!",
+     "outro": "네 녀석! 좋은 근성을 갖고 있구나! 내 제자가 되거라!",
+     "rematchLineKo": "인생에 한 번쯤은 날아봐라! 높이높이 멀리멀리 날아봐라!",
+     "giftLineKo": "자! 이걸 줄 테니 내 제자가 되거라!",
+     "source": "b2w2_ko:381:251·252·254·253",
+     "party": [
+      {
+       "key": "163",
+       "level": 60
+      },
+      {
+       "key": "277",
+       "level": 60
+      },
+      {
+       "key": "521",
+       "level": 60
+      }
+     ]
+    },
+    {
+     "id": "clerk_f_wren",
+     "nameKo": "지연",
+     "titleKo": "여사원",
+     "jobKo": "여사원",
+     "sprite": "trainers/unova/clerk_f.png",
+     "role": "trainer",
+     "prizeMult": 10,
+     "intro": "달링이 말이야 여기서 일하고 있어 어때? 부럽지?",
+     "outro": "우리 달링은 진짜 최고야 스포츠 선수 따위 눈에 안 차",
+     "rematchLineKo": "나의 달링은 청소부! 이 커다란 마운드 전부를 매일 혼자서 청소하고 있어 멋지지? 흉내낼 수 없다고!",
+     "giftLineKo": "너에게도 달링의 매력을 나눠줄게!",
+     "source": "b2w2_ko:381:243·244·246·245",
+     "party": [
+      {
+       "key": "420",
+       "level": 60
+      },
+      {
+       "key": "192",
+       "level": 60
+      },
+      {
+       "key": "421",
+       "level": 60
+      }
+     ]
+    },
+    {
+     "id": "hiker_russel",
+     "nameKo": "대운",
+     "titleKo": "등산가",
+     "jobKo": "등산가",
+     "sprite": "trainers/unova/hiker.png",
+     "role": "trainer",
+     "prizeMult": 8,
+     "intro": "등산가, 스포츠맨 그리고 포켓몬 트레이너 뭐가 중요한지 알겠나?",
+     "outro": "으윽! 너는 알고 있구나!",
+     "rematchLineKo": "꼼꼼하게 준비해야 한다 준비가 부족하면 아무것도 할 수 없다!",
+     "giftLineKo": "알고 있는 너에게 좋은 것을 주마!",
+     "source": "b2w2_ko:381:231·232·234·233",
+     "party": [
+      {
+       "key": "74",
+       "level": 60
+      },
+      {
+       "key": "75",
+       "level": 60
+      },
+      {
+       "key": "76",
+       "level": 60
+      }
+     ]
+    },
+    {
+     "id": "worker_matthew",
+     "nameKo": "매튜",
+     "titleKo": "작업원",
+     "jobKo": "작업원",
+     "sprite": "trainers/unova/worker_44.png",
+     "role": "trainer",
+     "prizeMult": 10,
+     "intro": "내가 정비한 그라운드에서 승부!",
+     "outro": "최고의 그라운드에서 최고의 승부!",
+     "rematchLineKo": "좋-아 더욱더 그라운드를 정비해야지!",
+     "giftLineKo": "최고의 선물!",
+     "source": "b2w2_ko:381:307·308·310·309",
+     "party": [
+      {
+       "key": "364",
+       "level": 61
+      },
+      {
+       "key": "362",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "pkmn_ranger_alain",
+     "nameKo": "알랭",
+     "titleKo": "포켓몬 레인저",
+     "jobKo": "포켓몬 레인저",
+     "sprite": "trainers/unova/pkmn_ranger_m.png",
+     "role": "trainer",
+     "prizeMult": 15,
+     "intro": "시합을 보니까 몸을 움직이고 싶어지는구나!",
+     "outro": "땀 좀 흘렸구나!",
+     "rematchLineKo": "돔 경기장도 좋지만 역시 대자연 안에서 스포츠 하고 싶구나",
+     "giftLineKo": "오오! 몸이 멋대로 움직인다!",
+     "source": "b2w2_ko:381:263·264·266·265",
+     "party": [
+      {
+       "key": "424",
+       "level": 61,
+       "iv": 6
+      },
+      {
+       "key": "455",
+       "level": 61,
+       "iv": 6
+      },
+      {
+       "key": "208",
+       "level": 61,
+       "iv": 6
+      }
+     ]
+    },
+    {
+     "id": "pkmn_ranger_heidi",
+     "nameKo": "유경",
+     "titleKo": "포켓몬 레인저",
+     "jobKo": "포켓몬 레인저",
+     "sprite": "trainers/unova/pkmn_ranger_f.png",
+     "role": "trainer",
+     "prizeMult": 15,
+     "intro": "여기에 있는 녀석들을 끌고 가서 레인저에 가입시키고 싶어라",
+     "outro": "아앙! 짜릿하네-! 너도 굿-이야!",
+     "rematchLineKo": "너도 레인저가 되는 거야! 하드하게 단련시켜 줄게!",
+     "giftLineKo": "베리 굿인 너 에 게!",
+     "source": "b2w2_ko:381:267·268·270·269",
+     "party": [
+      {
+       "key": "518",
+       "level": 61,
+       "iv": 6
+      },
+      {
+       "key": "426",
+       "level": 61,
+       "iv": 6
+      },
+      {
+       "key": "197",
+       "level": 61,
+       "iv": 6
+      }
+     ]
+    },
+    {
+     "id": "backers_hawk_dar_3",
+     "nameKo": "고수&중수",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_m.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "미식축구 팬의 단결력은 어떤 대형에게도 이긴다!",
+     "outro": "너희들의 단결력도 단단하잖아! 이 의지는 결승전을 훨씬 뛰어넘어...",
+     "rematchLineKo": "미식축구가 열정적인 것은 선수 모두의 뜨거운 단결력을 시합에서 느낄 수 있기 때문이지!",
+     "source": "b2w2_ko:381:376·377·378",
+     "party": [
+      {
+       "key": "555",
+       "level": 61
+      },
+      {
+       "key": "555",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "backers_joe_ross_3",
+     "nameKo": "능산&빈",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_m.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "슉! 슉! 나라도 저렇게 싸울 수 있다고!",
+     "outro": "슈--... 피유우웅... 폴트--! 서브 실패!!",
+     "rematchLineKo": "그렇게 긴 시간을 계속 움직인다니 테니스선수는 정말 굉장해",
+     "source": "b2w2_ko:381:334·335·336",
+     "party": [
+      {
+       "key": "593",
+       "level": 61
+      },
+      {
+       "key": "523",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "backers_masa_yas_3",
+     "nameKo": "탁&야수",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_m.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "이 탄탄한 육체! 그것을 받쳐 주는 포켓몬! 그 대단함을 전하기 위해서 포켓몬 승부를 하자고!",
+     "outro": "농구의 대단함... 너에게 전해졌다고 생각해 공처럼 둥글어질 것인가",
+     "rematchLineKo": "농구에서 중요한 것은 훌륭한 팀워크!",
+     "source": "b2w2_ko:381:355·356·357",
+     "party": [
+      {
+       "key": "545",
+       "level": 61
+      },
+      {
+       "key": "526",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "backers_les_web",
+     "nameKo": "건&창",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_m.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "쿵쿵쿵! 아 쿵쿵쿵 팬의 고동을 들어줘!",
+     "outro": "우리 영혼의 고동! 청취 감사드립니다! 우리 영혼의 외침! 청취 감사드립니다!",
+     "rematchLineKo": "어 이얍 짝 짝짝 휴-!! 다음은 이 리듬으로 가볼까요!",
+     "source": "b2w2_ko:381:390·391·392",
+     "party": [
+      {
+       "key": "510",
+       "level": 61
+      },
+      {
+       "key": "510",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "backers_alf_fred",
+     "nameKo": "승우&호야",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_m.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "9회말 2아웃 만루... 그 뒤는... 뻔하잖아?",
+     "outro": "스트라이크!! 게임 세트! 자 끝! 아앗 내 몬스터볼!",
+     "rematchLineKo": "위기에서의 역전 홈런... 언제나 기대하게 되지!",
+     "source": "b2w2_ko:381:411·412·413",
+     "party": [
+      {
+       "key": "512",
+       "level": 61
+      },
+      {
+       "key": "625",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "backers_kay_ali_3",
+     "nameKo": "마나&사애",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_f.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "있잖아 너 오프사이드 알아?",
+     "outro": "지금 게 오프사이드야! 확실히 오프사이드라고! 흐...흥!! 이젠 알려주지 않을 거야!",
+     "rematchLineKo": "어 오프사이드가 뭐냐고? 여...옆의 아이가 잘 알아!",
+     "source": "b2w2_ko:381:404·405·406",
+     "party": [
+      {
+       "key": "581",
+       "level": 61
+      },
+      {
+       "key": "581",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "backers_ami_eira_3",
+     "nameKo": "애미&희아",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_f.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "잠깐 너! 내가 마음에 둔 선수에게 꼬리 치지 마-",
+     "outro": "아- 너 때문에 져버렸잖아- 너 더 열심히 하라고- 내 발목 잡지 말라고-",
+     "rematchLineKo": "같은 팀을 좋아하는 것 말고 맞는 구석이 없어- 제일 중요한 것이 같으니 괜찮지만-",
+     "source": "b2w2_ko:381:425·426·427",
+     "adapted": true,
+     "party": [
+      {
+       "key": "516",
+       "level": 61
+      },
+      {
+       "key": "514",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "backers_cam_abby",
+     "nameKo": "가애&진진",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_f.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "나는 오펜스가 메인 친구는 디펜스가 메인 미식축구의 팀워크를 보여주겠다-!",
+     "outro": "당신 포켓몬의 팀워크는 출중해! 격렬한 부딪침에 나 실신할 것 같아!",
+     "source": "b2w2_ko:381:383·384",
+     "party": [
+      {
+       "key": "539",
+       "level": 61
+      },
+      {
+       "key": "538",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "backers_ai_ciel",
+     "nameKo": "사랑&소라",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_f.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "프로를 보면 흥분해! 에-잇! 나도 지지 않을 거야!",
+     "outro": "어머? 져버렸네...? 아차-... 역시 보는 것과 하는 것은 다르구나!",
+     "rematchLineKo": "프로의 시합을 보면 이상하게 자신감이 끓어오르네!",
+     "source": "b2w2_ko:381:341·342·343",
+     "party": [
+      {
+       "key": "547",
+       "level": 61
+      },
+      {
+       "key": "549",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "backers_kat_phae",
+     "nameKo": "미실&사애",
+     "titleKo": "팬클럽",
+     "jobKo": "팬클럽",
+     "sprite": "trainers/unova/backers_f.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "어째서 농구가 좋은지 이기면 가르쳐주지!",
+     "outro": "뭐야 정말-! 봐! 지기는 했지만 공은 아직 돌고 있어!",
+     "rematchLineKo": "농구를 보면 바구니에 든 과일이 생각나서 맛있을 것 같아!",
+     "source": "b2w2_ko:381:362·363·364",
+     "party": [
+      {
+       "key": "508",
+       "level": 61
+      },
+      {
+       "key": "626",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "waitress_bonita",
+     "nameKo": "나나",
+     "titleKo": "웨이트리스",
+     "jobKo": "웨이트리스",
+     "sprite": "trainers/unova/waitress.png",
+     "role": "trainer",
+     "prizeMult": 10,
+     "intro": "시합을 응원하면 목이 말라오죠! 저한테 이기면 음료수 서비스할게요!",
+     "outro": "시합했더니 더 목이 마르게 됐네요!",
+     "rematchLineKo": "이럴 때엔 잔뜩 물을 마시면 좋아요!",
+     "giftLineKo": "예 제가 좋은 걸 드리죠!",
+     "source": "b2w2_ko:381:303·304·306·305",
+     "party": [
+      {
+       "key": "54",
+       "level": 61
+      },
+      {
+       "key": "470",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "scientist_simon",
+     "nameKo": "길호",
+     "titleKo": "연구원",
+     "jobKo": "연구원",
+     "sprite": "trainers/unova/scientist_m_52.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "스포츠가 특기인 것과 승부에 강한 것은 관계가 있는 걸까?",
+     "outro": "참고가 되었습니다...!",
+     "rematchLineKo": "스포츠도 포켓몬도 나한테 있어서는 과학이야!",
+     "giftLineKo": "우-웅 너는 꽤 흥미로운데! 이거 받-아!",
+     "source": "b2w2_ko:381:279·280·282·281",
+     "party": [
+      {
+       "key": "434",
+       "level": 61
+      },
+      {
+       "key": "89",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "scientist_blythe",
+     "nameKo": "미욱",
+     "titleKo": "연구원",
+     "jobKo": "연구원",
+     "sprite": "trainers/unova/scientist_f_46.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "매일 매일 약 냄새 나는 연구실에 틀어박혀 있으면 스트레스가 쌓여버립니다",
+     "outro": "우-! 분해라-!",
+     "rematchLineKo": "스트레스가 쌓이지 않도록 포켓몬 승부를 하지요!",
+     "giftLineKo": "절규했더니 어라 시원해! 답례로 부디 이것을...",
+     "source": "b2w2_ko:381:283·284·286·285",
+     "party": [
+      {
+       "key": "451",
+       "level": 61
+      },
+      {
+       "key": "317",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "socialite_emilia",
+     "nameKo": "에밀리아",
+     "titleKo": "마담",
+     "jobKo": "마담",
+     "sprite": "trainers/unova/socialite.png",
+     "role": "trainer",
+     "prizeMult": 50,
+     "intro": "마담이라도 스포츠를 즐겨요 포켓몬 승부도 스포츠죠! 고상하게 즐겨보지요!",
+     "outro": "오-호호호! 고상하게 지고 말았네요",
+     "rematchLineKo": "스포츠도 포켓몬 승부도 우선은 즐겨야지요! 이기고 지고에 너무 집착하면 중요한 것을 잃어버려요",
+     "giftLineKo": "제가 볼과 착각해서 이걸 주문했었는데 가지세요",
+     "source": "b2w2_ko:381:223·224·226·225",
+     "adapted": true,
+     "party": [
+      {
+       "key": "302",
+       "level": 61
+      },
+      {
+       "key": "510",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "black_belt_lao",
+     "nameKo": "주원",
+     "titleKo": "태권왕",
+     "jobKo": "태권왕",
+     "sprite": "trainers/unova/black_belt.png",
+     "role": "trainer",
+     "prizeMult": 8,
+     "intro": "아주 화려한 돔 주변에서 꺄아- 꺄아- 어지럽게 나는 환성... 우우... 나 부러운데!",
+     "outro": "스포츠 선수의 뭐가 좋은 걸까 태권도하는 사람의 뭐가 안되는 걸까",
+     "rematchLineKo": "낡은 도장은 기합 넣는 소리뿐... 이럴 줄 알았으면 다른 스포츠 선수가 될걸...",
+     "giftLineKo": "태권도하는 사람의 정신이 담긴 이걸...",
+     "source": "b2w2_ko:381:211·212·214·213",
+     "adapted": true,
+     "party": [
+      {
+       "key": "56",
+       "level": 61,
+       "iv": 6
+      },
+      {
+       "key": "214",
+       "level": 61,
+       "iv": 6
+      },
+      {
+       "key": "534",
+       "level": 61,
+       "iv": 6
+      }
+     ]
+    },
+    {
+     "id": "pokefan_colin",
+     "nameKo": "동휘",
+     "titleKo": "애호가클럽",
+     "jobKo": "애호가클럽",
+     "sprite": "trainers/unova/pokefan_m.png",
+     "role": "trainer",
+     "prizeMult": 16,
+     "intro": "선수의 포켓몬은 대단하네-! 하지만 내 포켓몬도 대단하다고-!",
+     "outro": "너의 포켓몬도 이것 참 대단하구나-!",
+     "rematchLineKo": "나의 포켓몬도 힘내서 저렇게 키울 거야-",
+     "giftLineKo": "서로의 포켓몬을 칭송하기 위해 이걸 주지!",
+     "source": "b2w2_ko:381:163·164·166·165",
+     "party": [
+      {
+       "key": "79",
+       "level": 61
+      },
+      {
+       "key": "80",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "worker_tyler",
+     "nameKo": "효지",
+     "titleKo": "작업원",
+     "jobKo": "작업원",
+     "sprite": "trainers/unova/worker_26.png",
+     "role": "trainer",
+     "prizeMult": 10,
+     "intro": "가득 차 있는 이 열기... 그립구나 그때는 나도...",
+     "outro": "옛 상처가 욱신욱신거리는군...",
+     "rematchLineKo": "아저씨는 이렇게 보여도 옛날에는 스포츠 선수였었단다",
+     "giftLineKo": "상처가 욱신욱신...",
+     "source": "b2w2_ko:381:311·312·314·313",
+     "party": [
+      {
+       "key": "303",
+       "level": 61
+      },
+      {
+       "key": "530",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "baker_lilly",
+     "nameKo": "유혜",
+     "titleKo": "제빵사",
+     "jobKo": "제빵사",
+     "sprite": "trainers/unova/baker.png",
+     "role": "trainer",
+     "prizeMult": 10,
+     "intro": "스포츠 선수는 아마 만족하고 있지 않겠지 이유? 아줌마한테 이기면 이야기해줄게!",
+     "outro": "너는 이겨서 만족해? 아니면 아직도 뭔가 부족하다고 생각해?",
+     "rematchLineKo": "맛있는 빵이 구워져도 만족할 수 없어 다음 빵은 더욱더 맛있게 굽고 싶으니까!",
+     "giftLineKo": "이 튼튼밀크는 맛있어서 대만족이야!",
+     "source": "b2w2_ko:381:131·132·134·133",
+     "adapted": true,
+     "party": [
+      {
+       "key": "324",
+       "level": 61
+      },
+      {
+       "key": "241",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "nursery_aide_leah",
+     "nameKo": "나진",
+     "titleKo": "보육사",
+     "jobKo": "보육사",
+     "sprite": "trainers/unova/nursery_aide.png",
+     "role": "trainer",
+     "prizeMult": 10,
+     "intro": "내가 보육원에서 돌보고 있는 아이 중에서도 언젠가 스타가 되거나 할 굉장한 아이가 있으려나-",
+     "outro": "너도 꽤 빛이 나고 있지만 진짜 스타란 참 좋지-",
+     "rematchLineKo": "스타가 될 것 같은 아이한테는 지금부터 사인을 받아둘까?",
+     "giftLineKo": "너도 스타의 소질이 있는 것 같아 그러니까 지금부터 나를 잘 부탁해",
+     "source": "b2w2_ko:381:155·156·158·157",
+     "party": [
+      {
+       "key": "35",
+       "level": 61
+      },
+      {
+       "key": "36",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "janitor_caleb",
+     "nameKo": "신파",
+     "titleKo": "청소부",
+     "jobKo": "청소부",
+     "sprite": "trainers/unova/janitor.png",
+     "role": "trainer",
+     "prizeMult": 10,
+     "intro": "아저씨는 축구와 포켓몬을 진심으로 사랑한다 어떠냐? 청소부라고 불렸던 아저씨의 포켓몬은 굉장하다고!",
+     "outro": "네 포켓몬의 공격... 전부 받아내지 못했던 건가",
+     "rematchLineKo": "아저씨 원래는 축구선수 포지션은 스위퍼 지금 하는 일도 어떤 의미론 스위퍼란다",
+     "giftLineKo": "이건 받아 주겠나?",
+     "source": "b2w2_ko:381:159·160·162·161",
+     "party": [
+      {
+       "key": "109",
+       "level": 61
+      },
+      {
+       "key": "110",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "psychic_gerard",
+     "nameKo": "재규",
+     "titleKo": "초능력자",
+     "jobKo": "초능력자",
+     "sprite": "trainers/unova/psychic_m.png",
+     "role": "trainer",
+     "prizeMult": 8,
+     "intro": "다음은 어느 쪽 팀이 골을 넣을까!? 나한테 이기면 알려주지!",
+     "outro": "띠-옹! 다음 골은 저쪽 팀!",
+     "rematchLineKo": "내 초능력은 볼이 골로 들어가는 순간밖에 쓸 수가 없어",
+     "giftLineKo": "띠-옹! 나는 이걸 줄게!",
+     "source": "b2w2_ko:381:187·188·190·189",
+     "party": [
+      {
+       "key": "203",
+       "level": 61,
+       "iv": 6
+      },
+      {
+       "key": "561",
+       "level": 61,
+       "iv": 6
+      },
+      {
+       "key": "344",
+       "level": 61,
+       "iv": 6
+      }
+     ]
+    },
+    {
+     "id": "depot_agent_josh",
+     "nameKo": "덕일",
+     "titleKo": "역무원",
+     "jobKo": "역무원",
+     "sprite": "trainers/unova/depot_agent.png",
+     "role": "trainer",
+     "prizeMult": 10,
+     "intro": "자네가 조금 알려줬으면 하는 게 있어!",
+     "outro": "자네의 강함은 충분히 배웠네!",
+     "rematchLineKo": "배틀서브웨이에서 지금부터 일을 해야 하는데 그건 어디에 있는 걸까?",
+     "giftLineKo": "그래! 자네라면 이것도 잘 쓸 수 있을 거야!",
+     "source": "b2w2_ko:381:323·324·326·325",
+     "party": [
+      {
+       "key": "50",
+       "level": 61
+      },
+      {
+       "key": "51",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "dancer_davey",
+     "nameKo": "데이비드",
+     "titleKo": "댄서",
+     "jobKo": "댄서",
+     "sprite": "trainers/unova/dancer.png",
+     "role": "trainer",
+     "prizeMult": 8,
+     "intro": "여기에 오면 기분이 흥분돼! 그러니까 너하고 승-부!",
+     "outro": "그런 너에게 깨끗이 졌어!",
+     "rematchLineKo": "시합을 보다 보면 흥분이 돼서 도저히 가만히 있을 수가 없어!",
+     "giftLineKo": "미련 없이 이걸 줄게!",
+     "source": "b2w2_ko:381:171·172·174·173",
+     "party": [
+      {
+       "key": "122",
+       "level": 61
+      },
+      {
+       "key": "122",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "musician_boris",
+     "nameKo": "정일",
+     "titleKo": "뮤지션",
+     "jobKo": "뮤지션",
+     "sprite": "trainers/unova/musician.png",
+     "role": "trainer",
+     "prizeMult": 8,
+     "intro": "스타인 나를 아무도 알아차리지 못한다니...!",
+     "outro": "패배한 나를 보지 마!",
+     "rematchLineKo": "누구 사인을 받으러 온 거야? 내 건 필요 없어?",
+     "giftLineKo": "부탁한다! 이걸 줄 테니 져버린 나를 보지 마!",
+     "source": "b2w2_ko:381:235·236·238·237",
+     "party": [
+      {
+       "key": "441",
+       "level": 61
+      },
+      {
+       "key": "40",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "harlequin_charley",
+     "nameKo": "찰리",
+     "titleKo": "어릿광대",
+     "jobKo": "어릿광대",
+     "sprite": "trainers/unova/harlequin.png",
+     "role": "trainer",
+     "prizeMult": 8,
+     "intro": "손님을 즐겁게 하는 것은 스포츠도 저글링도 똑같아! 연습의 성과를 보여주지",
+     "outro": "포켓몬 승부를 하면서 10개의 공을 캐치!",
+     "rematchLineKo": "테크닉은 익혔지만 그걸 활용하는 방법을 모르겠어! 역시 실전으로 익힐 수밖에!",
+     "giftLineKo": "너도 이걸 캐치!",
+     "source": "b2w2_ko:381:207·208·210·209",
+     "party": [
+      {
+       "key": "102",
+       "level": 61
+      },
+      {
+       "key": "101",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "policeman_jeff",
+     "nameKo": "제프",
+     "titleKo": "경찰관",
+     "jobKo": "경찰관",
+     "sprite": "trainers/unova/policeman.png",
+     "role": "trainer",
+     "prizeMult": 10,
+     "intro": "네가 범인이냐-!",
+     "outro": "범인이 아니었구나... 미안! 쏘-리-!",
+     "rematchLineKo": "이 주변에서 포인트를 빼앗겼다고 듣고서 급히 달려왔는데...",
+     "giftLineKo": "이걸로 화를 풀어줘 응? 제발!!",
+     "source": "b2w2_ko:381:315·316·318·317",
+     "party": [
+      {
+       "key": "59",
+       "level": 61
+      },
+      {
+       "key": "620",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "maid_alica",
+     "nameKo": "재희",
+     "titleKo": "메이드",
+     "jobKo": "메이드",
+     "sprite": "trainers/unova/maid.png",
+     "role": "trainer",
+     "prizeMult": 10,
+     "intro": "에? 이런 장소에서 승부를? 잠깐! 다른 분이 보고 계셔요!",
+     "outro": "장소에 관계없이 승부라니 막무가내시군요...",
+     "rematchLineKo": "뭐 조금 막무가내로 밀어붙이시는 분이 제 취향이긴 하지만요 우후후...",
+     "giftLineKo": "아이 참... 그럼 저도 막무가내로 이걸...",
+     "source": "b2w2_ko:381:319·320·322·321",
+     "party": [
+      {
+       "key": "58",
+       "level": 61
+      },
+      {
+       "key": "573",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "preschooler_mia",
+     "nameKo": "유천",
+     "titleKo": "보육원아",
+     "jobKo": "보육원아",
+     "sprite": "trainers/unova/preschooler_f.png",
+     "role": "trainer",
+     "prizeMult": 1,
+     "intro": "우리 아빠는 여기 선수야!",
+     "outro": "우아-앙 아빠-",
+     "rematchLineKo": "...역시 안 울래 아빠랑 약속했는걸",
+     "giftLineKo": "...아빠한테 받은 이거 줄게",
+     "source": "b2w2_ko:381:219·220·222·221",
+     "party": [
+      {
+       "key": "238",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "preschooler_evan",
+     "nameKo": "원강",
+     "titleKo": "보육원아",
+     "jobKo": "보육원아",
+     "sprite": "trainers/unova/preschooler_m.png",
+     "role": "trainer",
+     "prizeMult": 1,
+     "intro": "나 어른이 되면 프로 선수가 될 거야!",
+     "outro": "우와-앙! 이제 사인 안 해줘!",
+     "rematchLineKo": "프로가 되었을 때의 사인 연습을 해둬야지!",
+     "giftLineKo": "사인은 아니지만 이거...!",
+     "source": "b2w2_ko:381:215·216·218·217",
+     "party": [
+      {
+       "key": "439",
+       "level": 61
+      }
+     ]
+    },
+    {
+     "id": "clerk_m_fredric",
+     "nameKo": "노곡",
+     "titleKo": "비즈니스맨",
+     "jobKo": "비즈니스맨",
+     "sprite": "trainers/unova/clerk_m_67.png",
+     "role": "trainer",
+     "prizeMult": 20,
+     "intro": "티켓을 받아서 와봤는데 시합을 하고 있지 않잖아!",
+     "outro": "일이 바쁜데도 나는 여기서 뭘 하고 있는 거지",
+     "rematchLineKo": "쉬는 날의 스포츠 선수는 쉬는 날의 아저씨와 다르지 않아",
+     "giftLineKo": "너에게 이것을 주마 그럼 뭔가 일을 한 게 되는 거지",
+     "source": "b2w2_ko:381:151·152·154·153",
+     "party": [
+      {
+       "key": "53",
+       "level": 62,
+       "iv": 6
+      },
+      {
+       "key": "430",
+       "level": 62,
+       "iv": 6
+      }
+     ]
+    },
+    {
+     "id": "infielder_alex_4",
+     "nameKo": "알렉스",
+     "titleKo": "야구선수",
+     "jobKo": "야구선수",
+     "sprite": "trainers/unova/infielder.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "나 최고로 강하거든 오늘도 제대로 붙어 보자-!!",
+     "outro": "제... 제대로 당했다!",
+     "rematchLineKo": "너의 강함은 홈런 급이다!",
+     "giftLineKo": "빅스타디움에 항상 와줘서 땡큐야!",
+     "source": "b2w2_ko:381:456·457·459·458",
+     "party": [
+      {
+       "key": "516",
+       "level": 62,
+       "iv": 12
+      },
+      {
+       "key": "512",
+       "level": 62,
+       "iv": 12
+      },
+      {
+       "key": "514",
+       "level": 62,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "striker_roberto_2",
+     "nameKo": "로베르트",
+     "titleKo": "축구선수",
+     "jobKo": "축구선수",
+     "sprite": "trainers/unova/striker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "강한 포켓몬을 축으로 만들어낸 팀이 얼마나 강한지 너에게 한 수 가르쳐 주지",
+     "outro": "...한 수 배웠군! 너는 그레이트하구나!",
+     "rematchLineKo": "강한 포켓몬... 즉 에이스를 중심으로 한 팀에도 장단점이 있구나",
+     "giftLineKo": "나도 그레이트하게 한 수 가르쳐 주마!",
+     "source": "b2w2_ko:381:476·477·479·478",
+     "party": [
+      {
+       "key": "276",
+       "level": 62,
+       "iv": 12
+      },
+      {
+       "key": "215",
+       "level": 62,
+       "iv": 12
+      },
+      {
+       "key": "510",
+       "level": 62,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "linebacker_dan_4",
+     "nameKo": "단",
+     "titleKo": "미식축구선수",
+     "jobKo": "미식축구선수",
+     "sprite": "trainers/unova/linebacker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "POWER!!!! 어떤 길이라도 개척하는 최고의 파워로 이긴다!",
+     "outro": "설마 파워만으로는 안 되는 걸까...!?",
+     "rematchLineKo": "미식축구도 포켓몬도 파워와 테크닉이 필요하구나",
+     "giftLineKo": "파워는 모자라지만 상냥함은 모자라지 않아!",
+     "source": "b2w2_ko:381:460·461·463·462",
+     "party": [
+      {
+       "key": "108",
+       "level": 62,
+       "iv": 12
+      },
+      {
+       "key": "555",
+       "level": 62,
+       "iv": 12
+      },
+      {
+       "key": "534",
+       "level": 62,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "linebacker_bob_2",
+     "nameKo": "밥",
+     "titleKo": "미식축구선수",
+     "jobKo": "미식축구선수",
+     "sprite": "trainers/unova/linebacker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "키즈! 미-하고 미-의 포켓몬의 특훈을 함께 해주-세요!",
+     "outro": "미-의 블록은 강철포켓몬도 가드할 텐데...",
+     "rematchLineKo": "재활 훈련이 끝났습니다 맹훈련해-요",
+     "giftLineKo": "이 프레젠트라면 블록보다 강할 거야",
+     "source": "b2w2_ko:381:472·473·475·474",
+     "party": [
+      {
+       "key": "539",
+       "level": 62,
+       "iv": 12
+      },
+      {
+       "key": "538",
+       "level": 62,
+       "iv": 12
+      },
+      {
+       "key": "297",
+       "level": 62,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "lady_sophie",
+     "nameKo": "소피아",
+     "titleKo": "아기씨",
+     "jobKo": "아기씨",
+     "sprite": "trainers/unova/lady.png",
+     "role": "trainer",
+     "prizeMult": 40,
+     "intro": "당신...! 그 사람의 팬이군요 나는 알 수 있어요! 하지만 그 사람은 넘겨주지 않아요!",
+     "outro": "호요요... 그 사람에게 죄송하네요...",
+     "rematchLineKo": "당신! 응원을 하세요! 목이 쉬고 팔이 떨어질 때까지!",
+     "giftLineKo": "그 사람은 무리지만 이걸로 봐주세요...",
+     "source": "b2w2_ko:381:259·260·262·261",
+     "adapted": true,
+     "party": [
+      {
+       "key": "314",
+       "level": 62
+      }
+     ]
+    },
+    {
+     "id": "rich_boy_anthony",
+     "nameKo": "안소니",
+     "titleKo": "도련님",
+     "jobKo": "도련님",
+     "sprite": "trainers/unova/rich_boy.png",
+     "role": "trainer",
+     "prizeMult": 40,
+     "intro": "VIP석이 어떤 건지 알고 싶으면 나에게 이겨봐",
+     "outro": "VIP석에서는 선수가 멀어!",
+     "rematchLineKo": "시합은 잘 보였는데 선수가 깨알처럼 보였어",
+     "source": "b2w2_ko:381:255·256·258",
+     "party": [
+      {
+       "key": "313",
+       "level": 62
+      }
+     ]
+    },
+    {
+     "id": "gentleman_renaud",
+     "nameKo": "신아",
+     "titleKo": "신사",
+     "jobKo": "신사",
+     "sprite": "trainers/unova/gentleman.png",
+     "role": "trainer",
+     "prizeMult": 50,
+     "intro": "스포츠의 다수는 신사의 놀이에서 태어난 것입니다!",
+     "outro": "신사 숙녀 여러분! 시합은 끝났습니다-!",
+     "rematchLineKo": "포켓몬 승부는 사람과 포켓몬이 사이가 좋아지면서 자연히 생겨난 놀이로군요",
+     "giftLineKo": "전 신사니까요 기분 좋게 선물입니다!",
+     "source": "b2w2_ko:381:199·200·202·201",
+     "party": [
+      {
+       "key": "199",
+       "level": 62
+      }
+     ]
+    },
+    {
+     "id": "backpacker_patty",
+     "nameKo": "패티",
+     "titleKo": "백팩커",
+     "jobKo": "백팩커",
+     "sprite": "trainers/unova/backpacker_f.png",
+     "role": "trainer",
+     "prizeMult": 6,
+     "intro": "여행 도중에 오게 되었는데 왠지 여기는 번화하네요",
+     "outro": "여기에서 페스티벌이라도 하고 있는 건가요?",
+     "rematchLineKo": "모두 똑같은 패션 이것은 뭔가의 의식입니까?",
+     "giftLineKo": "여행 도중에 찾은 거예요 나 필요 없어요 당신 줄게요",
+     "source": "b2w2_ko:381:127·128·130·129",
+     "party": [
+      {
+       "key": "136",
+       "level": 62
+      }
+     ]
+    },
+    {
+     "id": "backpacker_alexander",
+     "nameKo": "홍인",
+     "titleKo": "백팩커",
+     "jobKo": "백팩커",
+     "sprite": "trainers/unova/backpacker_m.png",
+     "role": "trainer",
+     "prizeMult": 6,
+     "intro": "나에게 이기면 이 백팩 안에 있는 좋은 걸 줄게!",
+     "outro": "대단하네! 강하구나!",
+     "rematchLineKo": "산이나 숲을 마음껏 뛰어다니는 건 기분 좋은 거다!",
+     "giftLineKo": "자 이거 약속대로 줄게!",
+     "source": "b2w2_ko:381:123·124·126·125",
+     "party": [
+      {
+       "key": "335",
+       "level": 62
+      }
+     ]
+    },
+    {
+     "id": "doctor_jules",
+     "nameKo": "융일",
+     "titleKo": "의사",
+     "jobKo": "의사",
+     "sprite": "trainers/unova/doctor.png",
+     "role": "trainer",
+     "prizeMult": 15,
+     "intro": "의사! 손님 중에 의사는 없습니까? 예 제가 의사입니다 바로 승부에 들어가지요",
+     "outro": "오오! 포켓몬의 기운이 없어져 버렸다!",
+     "rematchLineKo": "시합을 보고 있어도 선수가 상처를 입지 않나 걱정될 뿐이야",
+     "giftLineKo": "포켓몬의 기운이 없어지면 기력의덩어리!",
+     "source": "b2w2_ko:381:175·176·178·177",
+     "party": [
+      {
+       "key": "113",
+       "level": 62
+      }
+     ]
+    },
+    {
+     "id": "nurse_kirsten",
+     "nameKo": "사강",
+     "titleKo": "간호사",
+     "jobKo": "간호사",
+     "sprite": "trainers/unova/nurse.png",
+     "role": "trainer",
+     "prizeMult": 10,
+     "intro": "네 기분은 좀 어떠니-? 기운 없는 아이는 내가 혼내주겠어!",
+     "outro": "스태미나 남아돌고 있네요! 이미 기운이 펄펄 넘쳐요!",
+     "rematchLineKo": "간호사도 스태미나 승부예요! 아침도 낮도 밤에도!",
+     "giftLineKo": "좋-아! 건강한 트레이너! 이것도 받아 가세요!",
+     "source": "b2w2_ko:381:239·240·242·241",
+     "party": [
+      {
+       "key": "113",
+       "level": 62
+      }
+     ]
+    },
+    {
+     "id": "psychic_madhu",
+     "nameKo": "사연",
+     "titleKo": "초능력자",
+     "jobKo": "초능력자",
+     "sprite": "trainers/unova/psychic_f.png",
+     "role": "trainer",
+     "prizeMult": 8,
+     "intro": "우후후... 내가 바란 팀이 반드시 이겨!",
+     "outro": "어라...? 설마 지금까지는 우연...?",
+     "rematchLineKo": "응원은 마음이 중요하지! 믿다 보면 정말로 이길 수 있을 것만 같거든!",
+     "giftLineKo": "나를 이긴 사람에게는 꼭 주는거야!",
+     "source": "b2w2_ko:381:191·192·194·193",
+     "party": [
+      {
+       "key": "429",
+       "level": 62,
+       "iv": 6
+      },
+      {
+       "key": "576",
+       "level": 62,
+       "iv": 6
+      }
+     ]
+    },
+    {
+     "id": "artist_pierre",
+     "nameKo": "피에르",
+     "titleKo": "예술가",
+     "jobKo": "예술가",
+     "sprite": "trainers/unova/artist.png",
+     "role": "trainer",
+     "prizeMult": 12,
+     "intro": "생명체가 전력으로 움직이는 아름다움! 아앗! 좀더 가까이서 보여다오!",
+     "outro": "확실히 보았다!",
+     "rematchLineKo": "이야- 최선을 다하는 생명체는 언제나 아름답지",
+     "giftLineKo": "디스 이즈 아트 디스 이즈 프레젠트!",
+     "source": "b2w2_ko:381:119·120·122·121",
+     "party": [
+      {
+       "key": "235",
+       "level": 62,
+       "moves": [
+        "fire-blast",
+        "blizzard",
+        "thunder",
+        "hurricane"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "parasol_lady_gwyneth",
+     "nameKo": "태양",
+     "titleKo": "파라솔 아가씨",
+     "jobKo": "파라솔 아가씨",
+     "sprite": "trainers/unova/parasol_lady.png",
+     "role": "trainer",
+     "prizeMult": 8,
+     "intro": "빗속에서 스포츠라니 힘들 것 같네요! 빗속에서 포켓몬 승부는 어떠려나요?",
+     "outro": "뭐 여기는 실내니까 비는 내리지 않지만요",
+     "rematchLineKo": "스타디움에 지붕이 있으면 언제라도 시합을 할 수 있어요!",
+     "giftLineKo": "비가 오지 않는 대신 좋은 게 내려올지도 몰라요...",
+     "source": "b2w2_ko:381:247·248·250·249",
+     "party": [
+      {
+       "key": "351",
+       "level": 62,
+       "moves": [
+        "weather-ball",
+        "sunny-day",
+        "rain-dance",
+        "hail"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "smasher_mari",
+     "nameKo": "매리",
+     "titleKo": "테니스선수",
+     "jobKo": "테니스선수",
+     "sprite": "trainers/unova/smasher.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "시속 200킬로미터 가까운 강력한 서브 보여주겠어!",
+     "outro": "지금 공격... 맹렬했어!",
+     "rematchLineKo": "포켓몬에게 강력한 서브를 치게 해서 연습하고 있어",
+     "giftLineKo": "자 이 맹렬한 선물을 받아라!",
+     "source": "b2w2_ko:381:528·529·531·530",
+     "party": [
+      {
+       "key": "100",
+       "level": 63,
+       "iv": 12
+      },
+      {
+       "key": "593",
+       "level": 63,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "smasher_elena_4",
+     "nameKo": "에레나",
+     "titleKo": "테니스선수",
+     "jobKo": "테니스선수",
+     "sprite": "trainers/unova/smasher.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "숙녀인 제가 우아하게 승부에 도전합니다!",
+     "outro": "조... 조금은 봐달라고 너!!",
+     "rematchLineKo": "저 저는 숙녀니까 흑... 깨끗하게 패배를 인정하겠습니다",
+     "giftLineKo": "그런 제가 우아하게 선물을 드립니다!",
+     "source": "b2w2_ko:381:512·513·515·514",
+     "party": [
+      {
+       "key": "343",
+       "level": 63,
+       "iv": 12
+      },
+      {
+       "key": "523",
+       "level": 63,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "smasher_aspen_2",
+     "nameKo": "아네트",
+     "titleKo": "테니스선수",
+     "jobKo": "테니스선수",
+     "sprite": "trainers/unova/smasher.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "세계 토너먼트가 가까워졌어! 널 벽이라 생각하고 스매시 연습이다!",
+     "outro": "허억! 헉 헉... 좋은 트레이닝이었어...",
+     "rematchLineKo": "너와 나 만난 지 얼마 안 되었어 러브게임부터 시작이야!",
+     "giftLineKo": "헉 헉 헉 헉 헉 헉...!",
+     "source": "b2w2_ko:381:520·521·523·522",
+     "party": [
+      {
+       "key": "547",
+       "level": 63,
+       "iv": 12
+      },
+      {
+       "key": "549",
+       "level": 63,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "infielder_todd",
+     "nameKo": "제임스",
+     "titleKo": "야구선수",
+     "jobKo": "야구선수",
+     "sprite": "trainers/unova/infielder.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "나와 포켓몬의 배터리는 세계 최강이라네!!",
+     "outro": "이럴 수가! 내 강속구를 잡는 사람이 있을 줄이야!",
+     "rematchLineKo": "내 공이 너무 빨라서 쳐내지 못하는 건 좋은데 포켓몬 이외에는 잘 받아주지 못해",
+     "giftLineKo": "이것도 캐치해라!",
+     "source": "b2w2_ko:381:480·481·483·482",
+     "party": [
+      {
+       "key": "104",
+       "level": 63,
+       "iv": 12
+      },
+      {
+       "key": "625",
+       "level": 63,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "infielder_connor_2",
+     "nameKo": "랜디",
+     "titleKo": "야구선수",
+     "jobKo": "야구선수",
+     "sprite": "trainers/unova/infielder.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "연습에 연습을 거듭해서 굉장한 선수가 된 이 몸이시다! 자 플레이볼!",
+     "outro": "게임 세트!",
+     "rematchLineKo": "자 연습 연습! 뭐든지 능숙해지려면 반복하는 연습이 최고야!",
+     "giftLineKo": "손님에게 프레젠트-!",
+     "source": "b2w2_ko:381:468·469·471·470",
+     "adapted": true,
+     "party": [
+      {
+       "key": "521",
+       "level": 63,
+       "iv": 12
+      },
+      {
+       "key": "553",
+       "level": 63,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "striker_marco",
+     "nameKo": "마르코",
+     "titleKo": "축구선수",
+     "jobKo": "축구선수",
+     "sprite": "trainers/unova/striker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "볼 다루는 거라면 식은 죽 먹기지! 몬스터볼도 이것 봐!",
+     "outro": "볼에서 꺼내고 나서는 아직 연습중입니다...",
+     "rematchLineKo": "포켓몬 다루는 것도 더 연습해야지",
+     "giftLineKo": "도구를 다루는 거라면 식은 죽 먹기지!",
+     "source": "b2w2_ko:381:488·489·491·490",
+     "party": [
+      {
+       "key": "75",
+       "level": 63,
+       "iv": 12
+      },
+      {
+       "key": "106",
+       "level": 63,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "striker_tony_4",
+     "nameKo": "토니",
+     "titleKo": "축구선수",
+     "jobKo": "축구선수",
+     "sprite": "trainers/unova/striker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "포켓몬과 볼은 친구! 우리들 포켓몬 일레븐의 트레이닝을 도와줘!",
+     "outro": "젠장! 아직인가! 근성이라면 충분할 텐데!",
+     "rematchLineKo": "아직은 나나 포켓몬이나 연습이 부족해... 레벨로 말하면 50 정도려나...?",
+     "giftLineKo": "남아도는 최강의 근성을 또 나눠줄게",
+     "source": "b2w2_ko:381:464·465·467·466",
+     "party": [
+      {
+       "key": "581",
+       "level": 63,
+       "iv": 12
+      },
+      {
+       "key": "352",
+       "level": 63,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "hoopster_lamarcus",
+     "nameKo": "마이크",
+     "titleKo": "농구선수",
+     "jobKo": "농구선수",
+     "sprite": "trainers/unova/hoopster.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "헤이! 트레이너! 나의 높이 있는 공격 그 몸으로 느껴보라고!",
+     "outro": "그렇지... 배틀하는 건 포켓몬이었다...",
+     "rematchLineKo": "우리들은 언제나 여기서 포켓몬들과 함께 농구를 하고 있어!",
+     "giftLineKo": "손맛을 느낄 수 있는 이 녀석은 어때?",
+     "source": "b2w2_ko:381:524·525·527·526",
+     "party": [
+      {
+       "key": "284",
+       "level": 63,
+       "iv": 12
+      },
+      {
+       "key": "626",
+       "level": 63,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "hoopster_bobby_4",
+     "nameKo": "보비",
+     "titleKo": "농구선수",
+     "jobKo": "농구선수",
+     "sprite": "trainers/unova/hoopster.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "나는 계속 시합에 나가고 있는데 언젠가는 최고의 선수가 될 거야! 승부도 더 많이!",
+     "outro": "크아앗! 슛 실패! 가로막혔다!!",
+     "rematchLineKo": "시합은 포기하지 않아! 한계는 정하지 않아! 잘하고 싶은 나의 마음은 누구도 멈출 수 없어!",
+     "giftLineKo": "도구를 슛으로 날릴 테니 확실히 잡아줘!",
+     "source": "b2w2_ko:381:508·509·511·510",
+     "adapted": true,
+     "party": [
+      {
+       "key": "458",
+       "level": 63,
+       "iv": 12
+      },
+      {
+       "key": "545",
+       "level": 63,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "hoopster_john_2",
+     "nameKo": "재범",
+     "titleKo": "농구선수",
+     "jobKo": "농구선수",
+     "sprite": "trainers/unova/hoopster.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "나는 아무리 땀을 흘려도 땀 냄새가 안나!",
+     "outro": "상쾌한 땀... 아아 스포츠맨이어서 다행이다!",
+     "rematchLineKo": "승부 후에는 목욕을 해! 밥 먹은 뒤에는 양치질을 해!",
+     "giftLineKo": "스포츠맨의 인사 대신이다!",
+     "source": "b2w2_ko:381:516·517·519·518",
+     "party": [
+      {
+       "key": "508",
+       "level": 63,
+       "iv": 12
+      },
+      {
+       "key": "526",
+       "level": 63,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "ace_trainer_lucille",
+     "nameKo": "루시",
+     "titleKo": "엘리트 트레이너",
+     "jobKo": "엘리트 트레이너",
+     "sprite": "trainers/unova/ace_trainer_f.png",
+     "role": "trainer",
+     "prizeMult": 15,
+     "intro": "보통은 엘리트답게 하고 있지만 여기에 있을 때 정도는 보통의 여자아이로 있고 싶어",
+     "outro": "지금은 그다지 포켓몬에 대해 생각하고 싶지 않은데!",
+     "rematchLineKo": "엘리트라도 가끔은 멋진 선수한테 꺄-하고 소리 지르면서 즐기고 싶어",
+     "giftLineKo": "이거 줄 테니까 미안하지만 날 좀 내버려둘래?",
+     "source": "b2w2_ko:381:183·184·186·185",
+     "adapted": true,
+     "party": [
+      {
+       "key": "124",
+       "level": 63,
+       "iv": 12
+      },
+      {
+       "key": "134",
+       "level": 63,
+       "iv": 12
+      },
+      {
+       "key": "142",
+       "level": 63,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "ace_trainer_charlie",
+     "nameKo": "영토",
+     "titleKo": "엘리트 트레이너",
+     "jobKo": "엘리트 트레이너",
+     "sprite": "trainers/unova/ace_trainer_m.png",
+     "role": "trainer",
+     "prizeMult": 15,
+     "intro": "많은 사람 중에서 나에게 말을 건 너! 보는 눈이 있잖아!",
+     "outro": "싸워볼 만한 대단한 상대군!",
+     "rematchLineKo": "후후 붐비는 곳에 있어도 내가 강하다는 건 탄로가 나는구나",
+     "giftLineKo": "너의 기술 쓰는 방식은 확실히 말해서 내 취향이다! 이거... 괜찮다면 받아줘!",
+     "source": "b2w2_ko:381:179·180·182·181",
+     "party": [
+      {
+       "key": "596",
+       "level": 63,
+       "iv": 12
+      },
+      {
+       "key": "357",
+       "level": 63,
+       "iv": 12
+      },
+      {
+       "key": "473",
+       "level": 63,
+       "iv": 12
+      }
+     ]
+    },
+    {
+     "id": "veteran_arlen",
+     "nameKo": "앨런",
+     "titleKo": "베테랑 트레이너",
+     "jobKo": "베테랑 트레이너",
+     "sprite": "trainers/unova/veteran_m.png",
+     "role": "trainer",
+     "prizeMult": 20,
+     "intro": "으음...! 너는 스포츠 선수와 같은 냄새가 난다!",
+     "outro": "그런가 강한 자에게서 나는 냄새였던 건가...",
+     "rematchLineKo": "그걸 써서 네가 더욱 강해지기를 빌겠다",
+     "giftLineKo": "너는 더욱 강해질 것 같다... 좋아 이것을 받아다오",
+     "source": "b2w2_ko:381:291·292·294·293",
+     "party": [
+      {
+       "key": "135",
+       "level": 63,
+       "moves": [
+        "shadow-ball",
+        "return",
+        "pin-missile",
+        "thunder"
+       ],
+       "iv": 24
+      },
+      {
+       "key": "28",
+       "level": 63,
+       "moves": [
+        "slash",
+        "earthquake",
+        "aerial-ace",
+        "toxic"
+       ],
+       "iv": 24
+      },
+      {
+       "key": "227",
+       "level": 63,
+       "moves": [
+        "air-slash",
+        "slash",
+        "night-slash",
+        "steel-wing"
+       ],
+       "iv": 24
+      },
+      {
+       "key": "248",
+       "level": 63,
+       "moves": [
+        "stone-edge",
+        "payback",
+        "thunderbolt",
+        "ice-beam"
+       ],
+       "iv": 24
+      }
+     ]
+    },
+    {
+     "id": "veteran_sayuri",
+     "nameKo": "백화",
+     "titleKo": "베테랑 트레이너",
+     "jobKo": "베테랑 트레이너",
+     "sprite": "trainers/unova/veteran_f.png",
+     "role": "trainer",
+     "prizeMult": 20,
+     "intro": "어머 리그 배지 많이 갖고 있잖아 그럼 솜씨를 보여줘",
+     "outro": "옛날의 나를 떠오르게 하는 싸움 방식이네!",
+     "rematchLineKo": "몇 살이 되어도 트레이너로 남아 있자구요",
+     "giftLineKo": "당신 같은 사람은 이 정도는 써야지!",
+     "source": "b2w2_ko:381:295·296·298·297",
+     "party": [
+      {
+       "key": "369",
+       "level": 63,
+       "moves": [
+        "double-edge",
+        "ancient-power",
+        "waterfall",
+        "blizzard"
+       ],
+       "iv": 24
+      },
+      {
+       "key": "219",
+       "level": 63,
+       "moves": [
+        "fire-blast",
+        "stone-edge",
+        "gyro-ball",
+        "earthquake"
+       ],
+       "iv": 24
+      },
+      {
+       "key": "471",
+       "level": 63,
+       "moves": [
+        "blizzard",
+        "return",
+        "ice-shard",
+        "shadow-ball"
+       ],
+       "iv": 24
+      },
+      {
+       "key": "149",
+       "level": 63,
+       "moves": [
+        "outrage",
+        "wing-attack",
+        "waterfall",
+        "fire-punch"
+       ],
+       "iv": 24
+      }
+     ]
+    },
+    {
+     "id": "battle_girl_janie",
+     "nameKo": "용숙",
+     "titleKo": "배틀걸",
+     "jobKo": "배틀걸",
+     "sprite": "trainers/unova/battle_girl.png",
+     "role": "trainer",
+     "prizeMult": 8,
+     "intro": "뜨거워지는 장소! 그렇게 듣고서 여기에 왔어! 뜨거워져 볼까!",
+     "outro": "이 뜨거운 기분이 내 몸을 태우네!",
+     "rematchLineKo": "하트가 버닝! 뜨거운 승부를 해줘서 고마워! 다음은 스포츠 경기 관전으로 활활 불타오르겠어!",
+     "giftLineKo": "뜨거운 기분이야!",
+     "source": "b2w2_ko:381:135·136·138·137",
+     "party": [
+      {
+       "key": "107",
+       "level": 63,
+       "iv": 6
+      }
+     ]
+    },
+    {
+     "id": "linebacker_jonah",
+     "nameKo": "영석",
+     "titleKo": "미식축구선수",
+     "jobKo": "미식축구선수",
+     "sprite": "trainers/unova/linebacker.png",
+     "role": "trainer",
+     "prizeMult": 25,
+     "intro": "나 나 살 안 쪘지?",
+     "outro": "불끈-!",
+     "rematchLineKo": "이건 근육이야! 살찐 게 아니야",
+     "giftLineKo": "한 번 더 불끈-!",
+     "source": "b2w2_ko:381:484·485·487·486",
+     "party": [
+      {
+       "key": "205",
+       "level": 64,
+       "iv": 12
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "cruise": {
+  "after": "un_gym_castelia",
+  "teams": [
+   {
+    "id": "youngster_abe_2",
+    "nameKo": "소룡",
+    "titleKo": "반바지 꼬마",
+    "jobKo": "반바지 꼬마",
+    "sprite": "trainers/unova/youngster.png",
+    "role": "trainer",
+    "prizeMult": 4,
+    "intro": "아, 속이 메슥거려... 그래도 나는 트레이너! 뱃멀미에 지지 않고 싸우겠어!",
+    "outro": "윽...! 참는 것도 한계다...",
+    "rematchLineKo": "웁...! 미안... 잠깐 말 걸지 말아줘...",
+    "source": "b2w2_ko:381:2263, 61:27·28",
+    "adapted": true,
+    "party": [
+     {
+      "key": "519",
+      "level": 16
+     },
+     {
+      "key": "504",
+      "level": 16
+     }
+    ]
+   },
+   {
+    "id": "clerk_m_chaz_2",
+    "nameKo": "용길",
+    "titleKo": "비즈니스맨",
+    "jobKo": "비즈니스맨",
+    "sprite": "trainers/unova/clerk_m_66.png",
+    "role": "trainer",
+    "prizeMult": 10,
+    "intro": "쉬는 중에도 기업전사는 임전태세다! 간다아!",
+    "outro": "후유-! 쉬는 시간만큼은 임전 태세를 해제하겠다!",
+    "rematchLineKo": "몇 번을 해도 네게는 못 당하겠다... 난 얌전히 배 여행이나 즐겨야겠어!",
+    "source": "b2w2_ko:381:2264, 61:15·16",
+    "party": [
+     {
+      "key": "543",
+      "level": 16
+     },
+     {
+      "key": "54",
+      "level": 16
+     }
+    ]
+   },
+   {
+    "id": "lass_sibyl_2",
+    "nameKo": "희지",
+    "titleKo": "짧은 치마",
+    "jobKo": "짧은 치마",
+    "sprite": "trainers/unova/lass.png",
+    "role": "trainer",
+    "prizeMult": 4,
+    "intro": "나 최근 하나지방으로 이사 왔어! 이 지방에는 많이 없는 포켓몬이랑 승부, 어때?",
+    "outro": "굉장-해! 그게 도시의 포켓몬이구나!",
+    "rematchLineKo": "내 포켓몬 귀엽지? 이 지방에서도 많은 포켓몬을 모아야겠어!",
+    "source": "b2w2_ko:381:2267, 61:32·33",
+    "adapted": true,
+    "party": [
+     {
+      "key": "406",
+      "level": 16
+     },
+     {
+      "key": "540",
+      "level": 16
+     }
+    ]
+   },
+   {
+    "id": "rich_boy_brad_2",
+    "nameKo": "숙호",
+    "titleKo": "도련님",
+    "jobKo": "도련님",
+    "sprite": "trainers/unova/rich_boy.png",
+    "role": "trainer",
+    "prizeMult": 40,
+    "intro": "잘 왔어! 아빠, 엄마가 갑판에 계셔서 따분하던 참이야! 승부하자!",
+    "outro": "아빠랑 엄마 대신에 놀아줘서 고마워!",
+    "rematchLineKo": "자식은 내버려두고 갑판에서 사랑을 속삭이는 아빠와 엄마 너무하지 않아?",
+    "source": "b2w2_ko:381:2268, 61:36·37",
+    "party": [
+     {
+      "key": "504",
+      "level": 16
+     },
+     {
+      "key": "41",
+      "level": 16
+     }
+    ]
+   },
+   {
+    "id": "lady_elizandra_2",
+    "nameKo": "하진",
+    "titleKo": "아기씨",
+    "jobKo": "아기씨",
+    "sprite": "trainers/unova/lady.png",
+    "role": "trainer",
+    "prizeMult": 40,
+    "intro": "당신! 큐트한 저를 마중 나와주신 거네요! 우후후! 그럼 최고의 포켓몬 승부로 상대해드리지요!",
+    "outro": "멋져... 자 나를 데려가줘!",
+    "rematchLineKo": "그렇군요... 당신이 데리고 가는 건 제가 아닌 포켓몬이었군요",
+    "source": "b2w2_ko:381:2269, 61:40·41",
+    "party": [
+     {
+      "key": "509",
+      "level": 16
+     },
+     {
+      "key": "133",
+      "level": 16
+     }
+    ]
+   },
+   {
+    "id": "socialite_cassandra_2",
+    "nameKo": "영아",
+    "titleKo": "마담",
+    "jobKo": "마담",
+    "sprite": "trainers/unova/socialite.png",
+    "role": "trainer",
+    "prizeMult": 50,
+    "intro": "우후후, 트레이너를 찾고 계신가? 이런 아줌마도 괜찮을까?",
+    "outro": "다들 좋은 포켓몬들이구나! 고마워 좋은 시간을 보낼 수 있었어",
+    "rematchLineKo": "바다 위에서 대전을 하니 운치가 있어서 좋구나!",
+    "source": "b2w2_ko:381:2270, 61:50·51",
+    "party": [
+     {
+      "key": "509",
+      "level": 17
+     }
+    ]
+   },
+   {
+    "id": "gentleman_robert_2",
+    "nameKo": "로버트",
+    "titleKo": "신사",
+    "jobKo": "신사",
+    "sprite": "trainers/unova/gentleman.png",
+    "role": "trainer",
+    "prizeMult": 50,
+    "intro": "차를 내올 테니까... ...라고 할 줄 알았나? 포켓몬으로 자넬 접대해 주지!",
+    "outro": "훌륭한 실력! ...자 그럼 차라도 마실까?",
+    "rematchLineKo": "격렬한 포켓몬 승부 후에는 티 브레이크를 해야지 ...이런, 차가 다 떨어졌군",
+    "source": "b2w2_ko:381:2271, 61:45·46",
+    "adapted": true,
+    "party": [
+     {
+      "key": "506",
+      "level": 17
+     }
+    ]
+   },
+   {
+    "id": "maid_tanya_2",
+    "nameKo": "설지",
+    "titleKo": "메이드",
+    "jobKo": "메이드",
+    "sprite": "trainers/unova/maid.png",
+    "role": "trainer",
+    "prizeMult": 10,
+    "intro": "미안해요! 이 방은 청소 중... 어라!? 트레이너네요! 저와 몰래 포켓몬 승부할까요!",
+    "outro": "아- 즐거웠다! 이제 청소를 해야지!",
+    "rematchLineKo": "농땡이 부리고 승부한 일은 둘만의 비밀이에요!",
+    "source": "b2w2_ko:381:2272, 61:55·56",
+    "adapted": true,
+    "party": [
+     {
+      "key": "239",
+      "level": 17
+     }
+    ]
+   },
+   {
+    "id": "ace_trainer_mariana_2",
+    "nameKo": "마리나",
+    "titleKo": "엘리트 트레이너",
+    "jobKo": "엘리트 트레이너",
+    "sprite": "trainers/unova/ace_trainer_f.png",
+    "role": "trainer",
+    "prizeMult": 15,
+    "intro": "짠! 당첨! 갑작스럽지만 승부하자구!",
+    "outro": "그런 포켓몬과 승부를 겨룰 수 있다면 기다린 보람이 있다고 할 수 있지!",
+    "rematchLineKo": "승부하러 오는 트레이너를 기다리다 지쳐버렸어! 와줘서 고마워!",
+    "source": "b2w2_ko:381:2265, 61:23·24",
+    "adapted": true,
+    "party": [
+     {
+      "key": "81",
+      "level": 18,
+      "iv": 12
+     },
+     {
+      "key": "550",
+      "level": 18,
+      "iv": 12
+     }
+    ]
+   },
+   {
+    "id": "ace_trainer_henry_2",
+    "nameKo": "전인",
+    "titleKo": "엘리트 트레이너",
+    "jobKo": "엘리트 트레이너",
+    "sprite": "trainers/unova/ace_trainer_m.png",
+    "role": "trainer",
+    "prizeMult": 15,
+    "intro": "고향의 포켓몬이 세계에서 통용된다는 것을 증명하고 싶어! 네게도 지지 않겠어!",
+    "outro": "세계의 벽은 그리 간단하게 넘을 수는 없군!",
+    "rematchLineKo": "세계에는 너와 같은 트레이너가 여기저기 많이 있어... 두근두근 아주 기대돼!",
+    "source": "b2w2_ko:381:2266, 61:19·20",
+    "adapted": true,
+    "party": [
+     {
+      "key": "507",
+      "level": 18,
+      "iv": 12
+     },
+     {
+      "key": "183",
+      "level": 18,
+      "iv": 12
+     }
+    ]
+   },
+   {
+    "id": "youngster_abe",
+    "nameKo": "소룡",
+    "titleKo": "반바지 꼬마",
+    "jobKo": "반바지 꼬마",
+    "sprite": "trainers/unova/youngster.png",
+    "role": "trainer",
+    "prizeMult": 4,
+    "intro": "아, 속이 메슥거려... 그래도 나는 트레이너! 뱃멀미에 지지 않고 싸우겠어!",
+    "outro": "윽...! 참는 것도 한계다...",
+    "rematchLineKo": "웁...! 미안... 잠깐 말 걸지 말아줘...",
+    "source": "b2w2_ko:381:76, 61:27·28",
+    "adapted": true,
+    "party": [
+     {
+      "key": "21",
+      "level": 60
+     },
+     {
+      "key": "264",
+      "level": 60
+     },
+     {
+      "key": "22",
+      "level": 60
+     }
+    ]
+   },
+   {
+    "id": "lady_elizandra",
+    "nameKo": "하진",
+    "titleKo": "아기씨",
+    "jobKo": "아기씨",
+    "sprite": "trainers/unova/lady.png",
+    "role": "trainer",
+    "prizeMult": 40,
+    "intro": "당신! 큐트한 저를 마중 나와주신 거네요! 우후후! 그럼 최고의 포켓몬 승부로 상대해드리지요!",
+    "outro": "멋져... 자 나를 데려가줘!",
+    "rematchLineKo": "그렇군요... 당신이 데리고 가는 건 제가 아닌 포켓몬이었군요",
+    "source": "b2w2_ko:381:89, 61:40·41",
+    "party": [
+     {
+      "key": "52",
+      "level": 60
+     },
+     {
+      "key": "37",
+      "level": 60
+     },
+     {
+      "key": "133",
+      "level": 60
+     }
+    ]
+   },
+   {
+    "id": "gentleman_robert",
+    "nameKo": "로버트",
+    "titleKo": "신사",
+    "jobKo": "신사",
+    "sprite": "trainers/unova/gentleman.png",
+    "role": "trainer",
+    "prizeMult": 50,
+    "intro": "차를 내올 테니까... ...라고 할 줄 알았나? 포켓몬으로 자넬 접대해 주지!",
+    "outro": "훌륭한 실력! ...자 그럼 차라도 마실까?",
+    "rematchLineKo": "격렬한 포켓몬 승부 후에는 티 브레이크를 해야지 ...이런, 차가 다 떨어졌군",
+    "source": "b2w2_ko:381:85, 61:45·46",
+    "adapted": true,
+    "party": [
+     {
+      "key": "228",
+      "level": 60
+     },
+     {
+      "key": "164",
+      "level": 60
+     },
+     {
+      "key": "229",
+      "level": 60
+     }
+    ]
+   },
+   {
+    "id": "clerk_m_chaz",
+    "nameKo": "용길",
+    "titleKo": "비즈니스맨",
+    "jobKo": "비즈니스맨",
+    "sprite": "trainers/unova/clerk_m_66.png",
+    "role": "trainer",
+    "prizeMult": 10,
+    "intro": "쉬는 중에도 기업전사는 임전태세다! 간다아!",
+    "outro": "후유-! 쉬는 시간만큼은 임전 태세를 해제하겠다!",
+    "rematchLineKo": "몇 번을 해도 네게는 못 당하겠다... 난 얌전히 배 여행이나 즐겨야겠어!",
+    "source": "b2w2_ko:381:28, 61:15·16",
+    "party": [
+     {
+      "key": "168",
+      "level": 61
+     },
+     {
+      "key": "419",
+      "level": 61
+     }
+    ]
+   },
+   {
+    "id": "lass_sibyl",
+    "nameKo": "희지",
+    "titleKo": "짧은 치마",
+    "jobKo": "짧은 치마",
+    "sprite": "trainers/unova/lass.png",
+    "role": "trainer",
+    "prizeMult": 4,
+    "intro": "나 최근 하나지방으로 이사 왔어! 이 지방에는 많이 없는 포켓몬이랑 승부, 어때?",
+    "outro": "굉장-해! 그게 도시의 포켓몬이구나!",
+    "rematchLineKo": "내 포켓몬 귀엽지? 이 지방에서도 많은 포켓몬을 모아야겠어!",
+    "source": "b2w2_ko:381:87, 61:32·33",
+    "adapted": true,
+    "party": [
+     {
+      "key": "433",
+      "level": 61
+     },
+     {
+      "key": "413",
+      "level": 61
+     }
+    ]
+   },
+   {
+    "id": "rich_boy_brad",
+    "nameKo": "숙호",
+    "titleKo": "도련님",
+    "jobKo": "도련님",
+    "sprite": "trainers/unova/rich_boy.png",
+    "role": "trainer",
+    "prizeMult": 40,
+    "intro": "잘 왔어! 아빠, 엄마가 갑판에 계셔서 따분하던 참이야! 승부하자!",
+    "outro": "아빠랑 엄마 대신에 놀아줘서 고마워!",
+    "rematchLineKo": "자식은 내버려두고 갑판에서 사랑을 속삭이는 아빠와 엄마 너무하지 않아?",
+    "source": "b2w2_ko:381:88, 61:36·37",
+    "party": [
+     {
+      "key": "190",
+      "level": 61
+     },
+     {
+      "key": "198",
+      "level": 61
+     }
+    ]
+   },
+   {
+    "id": "socialite_cassandra",
+    "nameKo": "영아",
+    "titleKo": "마담",
+    "jobKo": "마담",
+    "sprite": "trainers/unova/socialite.png",
+    "role": "trainer",
+    "prizeMult": 50,
+    "intro": "우후후, 트레이너를 찾고 계신가? 이런 아줌마도 괜찮을까?",
+    "outro": "다들 좋은 포켓몬들이구나! 고마워 좋은 시간을 보낼 수 있었어",
+    "rematchLineKo": "바다 위에서 대전을 하니 운치가 있어서 좋구나!",
+    "source": "b2w2_ko:381:86, 61:50·51",
+    "party": [
+     {
+      "key": "510",
+      "level": 61
+     },
+     {
+      "key": "24",
+      "level": 61
+     }
+    ]
+   },
+   {
+    "id": "maid_tanya",
+    "nameKo": "설지",
+    "titleKo": "메이드",
+    "jobKo": "메이드",
+    "sprite": "trainers/unova/maid.png",
+    "role": "trainer",
+    "prizeMult": 10,
+    "intro": "미안해요! 이 방은 청소 중... 어라!? 트레이너네요! 저와 몰래 포켓몬 승부할까요!",
+    "outro": "아- 즐거웠다! 이제 청소를 해야지!",
+    "rematchLineKo": "농땡이 부리고 승부한 일은 둘만의 비밀이에요!",
+    "source": "b2w2_ko:381:538, 61:55·56",
+    "adapted": true,
+    "party": [
+     {
+      "key": "587",
+      "level": 61
+     },
+     {
+      "key": "26",
+      "level": 61
+     }
+    ]
+   },
+   {
+    "id": "ace_trainer_mariana",
+    "nameKo": "마리나",
+    "titleKo": "엘리트 트레이너",
+    "jobKo": "엘리트 트레이너",
+    "sprite": "trainers/unova/ace_trainer_f.png",
+    "role": "trainer",
+    "prizeMult": 15,
+    "intro": "짠! 당첨! 갑작스럽지만 승부하자구!",
+    "outro": "그런 포켓몬과 승부를 겨룰 수 있다면 기다린 보람이 있다고 할 수 있지!",
+    "rematchLineKo": "승부하러 오는 트레이너를 기다리다 지쳐버렸어! 와줘서 고마워!",
+    "source": "b2w2_ko:381:84, 61:23·24",
+    "adapted": true,
+    "party": [
+     {
+      "key": "479",
+      "level": 62,
+      "iv": 12
+     },
+     {
+      "key": "12",
+      "level": 62,
+      "iv": 12
+     },
+     {
+      "key": "594",
+      "level": 62,
+      "iv": 12
+     }
+    ]
+   },
+   {
+    "id": "ace_trainer_henry",
+    "nameKo": "전인",
+    "titleKo": "엘리트 트레이너",
+    "jobKo": "엘리트 트레이너",
+    "sprite": "trainers/unova/ace_trainer_m.png",
+    "role": "trainer",
+    "prizeMult": 15,
+    "intro": "고향의 포켓몬이 세계에서 통용된다는 것을 증명하고 싶어! 네게도 지지 않겠어!",
+    "outro": "세계의 벽은 그리 간단하게 넘을 수는 없군!",
+    "rematchLineKo": "세계에는 너와 같은 트레이너가 여기저기 많이 있어... 두근두근 아주 기대돼!",
+    "source": "b2w2_ko:381:83, 61:19·20",
+    "adapted": true,
+    "party": [
+     {
+      "key": "128",
+      "level": 63,
+      "iv": 12
+     },
+     {
+      "key": "321",
+      "level": 63,
+      "iv": 12
+     }
+    ]
+   }
+  ]
+ },
+ "lost": {
+  "after": "un_gym_nimbasa",
+  "teams": [
+   {
+    "id": "clerk_f_trisha",
+    "nameKo": "윤빈",
+    "titleKo": "여사원",
+    "jobKo": "여사원",
+    "sprite": "trainers/unova/clerk_f.png",
+    "role": "trainer",
+    "prizeMult": 10,
+    "outro": "아-아 져버렸군",
+    "source": "b2w2_ko:381:117",
+    "party": [
+     {
+      "key": "572",
+      "level": 24
+     }
+    ]
+   },
+   {
+    "id": "lass_persephone",
+    "nameKo": "청미",
+    "titleKo": "짧은 치마",
+    "jobKo": "짧은 치마",
+    "sprite": "trainers/unova/lass.png",
+    "role": "trainer",
+    "prizeMult": 4,
+    "outro": "쳇... 믿을 수 없어",
+    "source": "b2w2_ko:381:116",
+    "party": [
+     {
+      "key": "510",
+      "level": 24
+     }
+    ]
+   },
+   {
+    "id": "hiker_andy",
+    "nameKo": "하미",
+    "titleKo": "등산가",
+    "jobKo": "등산가",
+    "sprite": "trainers/unova/hiker.png",
+    "role": "trainer",
+    "prizeMult": 8,
+    "outro": "우 우우우...",
+    "source": "b2w2_ko:381:535",
+    "party": [
+     {
+      "key": "525",
+      "level": 24
+     }
+    ]
+   },
+   {
+    "id": "dancer_dirk",
+    "nameKo": "치남",
+    "titleKo": "댄서",
+    "jobKo": "댄서",
+    "sprite": "trainers/unova/dancer.png",
+    "role": "trainer",
+    "prizeMult": 8,
+    "outro": "꽤 하는구나 너",
+    "source": "b2w2_ko:381:533",
+    "party": [
+     {
+      "key": "554",
+      "level": 24
+     }
+    ]
+   },
+   {
+    "id": "nursery_aide_june",
+    "nameKo": "강하",
+    "titleKo": "보육사",
+    "jobKo": "보육사",
+    "sprite": "trainers/unova/nursery_aide.png",
+    "role": "trainer",
+    "prizeMult": 10,
+    "outro": "꺄앗! 대단-해!",
+    "source": "b2w2_ko:381:115",
+    "party": [
+     {
+      "key": "541",
+      "level": 24
+     }
+    ]
+   },
+   {
+    "id": "beauty_december",
+    "nameKo": "동미",
+    "titleKo": "아가씨",
+    "jobKo": "아가씨",
+    "sprite": "trainers/unova/beauty.png",
+    "role": "trainer",
+    "prizeMult": 14,
+    "outro": "꽤 나쁘지 않군",
+    "source": "b2w2_ko:381:118",
+    "party": [
+     {
+      "key": "180",
+      "level": 24
+     }
+    ]
+   },
+   {
+    "id": "clerk_m_augustin",
+    "nameKo": "광하",
+    "titleKo": "비즈니스맨",
+    "jobKo": "비즈니스맨",
+    "sprite": "trainers/unova/clerk_m_66.png",
+    "role": "trainer",
+    "prizeMult": 10,
+    "outro": "좋군 대단해 너",
+    "source": "b2w2_ko:381:534",
+    "party": [
+     {
+      "key": "520",
+      "level": 24
+     }
+    ]
+   },
+   {
+    "id": "guitarist_january",
+    "nameKo": "휴민",
+    "titleKo": "기타리스트",
+    "jobKo": "기타리스트",
+    "sprite": "trainers/unova/guitarist.png",
+    "role": "trainer",
+    "prizeMult": 8,
+    "outro": "와-우!",
+    "source": "b2w2_ko:381:536",
+    "party": [
+     {
+      "key": "544",
+      "level": 24
+     }
+    ]
+   }
+  ]
+ }
+}
