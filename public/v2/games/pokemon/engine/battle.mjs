@@ -3753,7 +3753,8 @@ function lastRevenge(battle, attSideName, move, events) {
 const bondsTwice = (mon, move) => mon?.ability === 'parental-bond' && move.category !== 'status' && !move.multihit && !move.ohko
   && !FUTURE_MOVES.has(move.slug) && !['charge', 'noparentalbond'].some((flag) => move.flags?.includes(flag));
 
-const gemFits = (item, move) => Boolean(item?.numbers?.gem_type) && item.numbers.gem_type === move.type && !move.ohko && !['struggle', 'bide'].includes(move.slug);
+/** A flung gem is the thing that is thrown, so it must still be there. */
+const gemFits = (item, move) => Boolean(item?.numbers?.gem_type) && item.numbers.gem_type === move.type && !move.ohko && !['struggle', 'bide', 'fling'].includes(move.slug);
 
 function executeDamagingMove(db, battle, attSideName, move, events) {
   const defSideName = oppSideName(attSideName);

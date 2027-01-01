@@ -718,6 +718,17 @@ test('주얼이 남는 때: 변화기, 빗나감, 막힘, 효과 없음, 정해�
   expect(again.p.team[0].heldItem).toBe('normal-gem');
 });
 
+test('주얼을 내던지면 먼저 쓰이지 않고 그대로 던져진다', () => {
+  const gem = lostWith('dark-gem', 'fling');
+  expect(db.moves.fling.type).toBe('dark');
+  expect(gem.lost).toBeGreaterThan(0);
+  expect(gem.text).not.toContain('위력을 강하게 했다');
+  expect([gem.a.heldItem, 'gem' in gem.battle.playerSide.volatile]).toEqual([null, false]);
+  // Thrown, it is worth what any gem is: no 1.3 on top.
+  expect(gem.lost).toBe(lostWith('normal-gem', 'fling').lost);
+  expect(lostWith('dark-gem', 'bite').text).toContain('위력을 강하게 했다');
+});
+
 const HELD = {
   'air-balloon'() {
     const f = teams([big(['earthquake', 'tackle', 'sand-attack'])], [big('splash', { heldItem: 'air-balloon' })]);
