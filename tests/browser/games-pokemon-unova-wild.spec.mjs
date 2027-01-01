@@ -6,7 +6,7 @@ import { hollowNow, hollowsAt, searchHollow, takeHollow } from '../../public/v2/
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { drawWild, spotOf, VIA_KO, wildSpots } from '../../public/v2/games/pokemon/engine/wild.mjs';
-import { gameData } from './games-kit.mjs';
+import { gameData, openGame, patchState, readState } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((name) => [name, gameData(name)]));
 const story = gameData('unova_story');
@@ -322,4 +322,33 @@ test('서식지와 자리의 이름에 버전 이름·시각·요일이 없다',
   const words = wild.flatMap((s) => [s.nameKo, s.locationKo, s.encounters.landKo, ...(s.encounters.spots || []).map((x) => x.nameKo)]).filter(Boolean);
   expect(words.filter((w) => /블랙|화이트|버전|[월화수목금토일]요일|오전|오후|시간/.test(w) && !/블랙시티|화이트포레스트/.test(w))).toEqual([]);
   expect(wild.flatMap((s) => s.encounters.pool).filter((e) => Array.isArray(e.rate) || e.daily || e.guest || e.championOnly)).toEqual([]);
+});
+
+/* ------------------------------------------------------------------ on the page */
+test('화면: 겨울의 8번도로와 습지초원 — 풀숲에 아무도 없어도 모험하기가 길의 트레이너로 이어지고, 다 지난 뒤에는 까닭을 말한다', async ({ page }) => {
+  const open = JSON.stringify(gameData('regions').map((r) => (r.id === 'unova' ? { ...r, playable: true } : r)));
+  await page.route(/\/data\/regions\.json$/, (r) => r.fulfill({ contentType: 'application/json', body: open }));
+  await openGame(page, { key: 'dc-game:pokemon:unova-winter' });
+  for (const id of ['un_rt008', 'un_icirrus_moor']) {
+    const stand = (over) => patchState(page, async (whole, [id, over]) => {
+      const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+      const { createEmptyRegionState } = await import('/v2/games/pokemon/engine/state.mjs');
+      const stages = (await (await fetch('/v2/games/pokemon/data/unova_story.json')).json()).stages;
+      const rs = createEmptyRegionState('unova');
+      whole.currentRegion = 'unova';
+      whole.regions.unova = Object.assign(rs, {
+        started: true, variant: 'black2', starterKey: '495', starterSlug: 'snivy', stageId: id, completedStages: stages.slice(0, stages.findIndex((s) => s.id === id)).map((s) => s.id),
+        stageProgress: { dialogueIdx: 999, trainerIdx: 0, wildSteps: 0, wildNeed: 2 }, party: [createMon(window.__pkDebug.getDb(), '497', 70, { shiny: false })],
+      }, over);
+      rs.unova.seasonOverride = 'winter';
+    }, [id, over]);
+    await stand({});
+    const wild = page.locator('[data-pk-action="wild"]').first();
+    await wild.click();
+    await expect.poll(async () => (await readState(page)).regions.unova.activeBattle?.kind, id).toBe('trainer');
+    const { trainers } = stage(id);
+    await stand({ championCleared: true, completedStages: story.stages.map((s) => s.id), stageProgress: { dialogueIdx: 999, afterDialogueIdx: 999, trainerIdx: trainers.length }, trainersBeaten: trainers.map((t) => t.id) });
+    await wild.click();
+    await expect(page.getByText(stage(id).encounters.emptyKo).first(), id).toBeVisible();
+  }
 });

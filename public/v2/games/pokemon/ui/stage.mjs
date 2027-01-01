@@ -228,11 +228,12 @@ function megaLooks(db, key) {
   return form ? { ...form, key } : null;
 }
 
-/** What a Pokémon looks like in battle now: `{ species, shiny }` (Transform, Castform's weather forms, Mega Evolution), else itself. */
-function battleLooks(db, mon, key = mon?.looksKey || mon?.megaKey, shiny = mon?.looksKey ? mon.looksShiny : mon?.shiny) {
+/** What a Pokémon looks like in battle now: `{ species, shiny }` (Illusion, Transform, Castform's weather forms, Mega Evolution), else itself. */
+function battleLooks(db, mon, key = mon?.illusion?.key || mon?.looksKey || mon?.megaKey, shiny = (mon?.illusion || { shiny: mon?.looksKey ? mon.looksShiny : mon?.shiny }).shiny, guise = mon?.illusion) {
   const mega = megaLooks(db, key);
   if (mega) return { species: mega, shiny: shiny === true };
   const looks = key && key !== String(mon?.key) ? db?.pokedex?.battleForms?.[key] || getSpeciesMap(db)[key] : null;
+  if (guise) return { species: withLook(db, looks || lookupSpecies(db, mon), guise.look), shiny: shiny === true };
   return looks ? { species: withLook(db, looks, mon.looksLook), shiny: shiny === true } : { species: withLook(db, lookupSpecies(db, mon), lookOf(db, mon)), shiny: mon?.shiny === true };
 }
 
@@ -1830,6 +1831,20 @@ export function createStageUI(host, callbacks = {}) {
     container.hidden = false;
   }
 
+  /** Whom the player takes it for: the one an Illusion copies (until the line that ends it is played), else itself. */
+  const takenFor = (side, mon) => heldLooks[side]?.guise || mon?.illusion || mon;
+
+  function nameHud(hud, db, mon, side, veiled = false) {
+    const as = takenFor(side, mon);
+    const displayName = as.nickname || as.nameKo || lookupSpecies(db, as)?.nameKo || '포켓몬';
+    const g = formatGender(shownGender(as));
+    hud.name.textContent = displayName;
+    hud.name.classList.toggle('is-long', displayName.length > 8);
+    hud.shiny.hidden = veiled || as.shiny !== true;
+    hud.gender.textContent = veiled ? '' : g.symbol;
+    hud.gender.className = `pk-hud-gender ${g.cls}`;
+  }
+
   /** `veiled` = in disguise: only the name it goes by and the HP bar, nothing to tell it from the others. */
   function renderHud(hud, db, mon, side, party, showDots, veiled = false) {
     if (!mon) {
@@ -1839,16 +1854,10 @@ export function createStageUI(host, callbacks = {}) {
     const species = lookupSpecies(db, mon);
     const { hp, maxHp, pct } = normalizeHp(mon);
     const status = getEffectiveStatus(mon, hp);
-    const displayName = mon.nickname || mon.nameKo || species?.nameKo || '포켓몬';
-    const g = formatGender(shownGender(mon));
     const lvNum = mon.level ?? mon.lv ?? 1;
 
     hud.card.hidden = false;
-    hud.name.textContent = displayName;
-    hud.name.classList.toggle('is-long', displayName.length > 8);
-    hud.shiny.hidden = veiled || mon.shiny !== true;
-    hud.gender.textContent = veiled ? '' : g.symbol;
-    hud.gender.className = `pk-hud-gender ${g.cls}`;
+    nameHud(hud, db, mon, side, veiled);
     hud.lv.textContent = veiled ? '' : `Lv.${lvNum}`;
 
     paintHp(hud.hpFill, pct);
@@ -2431,7 +2440,7 @@ export function createStageUI(host, callbacks = {}) {
     onField[side] = uid;
     stopStars[side]?.();
     stopStars[side] = null;
-    if (!uid || mon.shiny !== true || isFastAnim()) return false;
+    if (!uid || takenFor(side, mon).shiny !== true || isFastAnim()) return false;
     // After the picture itself has come in.
     const seen = textShown().then(() => new Promise((resolve) => { setTimeout(resolve, XF_IN_MS); }));
     stopStars[side] = playShiny(side === 'enemy' ? enemyFoot : playerActor, seen);
@@ -2445,6 +2454,8 @@ export function createStageUI(host, callbacks = {}) {
 
   /** Looks still to change in the lines being played: the picture waits for its `form` event. */
   const heldLooks = { player: null, enemy: null };
+  /** The looks before a `form` event; `guise` = it was an Illusion, and the name goes with it. */
+  const looksBefore = (ev) => ({ key: ev.from, shiny: ev.fromShiny === true, guise: ev.guise || null });
   /** The Mega form the player saw last on a side, `{ uid, key, shiny }`: a battle that is over has taken it off already, the picture has not. */
   const worn = { player: null, enemy: null };
   const wearing = (side, mon, key, shiny) => { worn[side] = key ? { uid: String(mon.uid || mon.key), key, shiny: shiny === true } : null; };
@@ -2461,7 +2472,7 @@ export function createStageUI(host, callbacks = {}) {
   }
   function looksNow(db, side, mon) {
     const look = lookNow(side, mon);
-    return look ? battleLooks(db, mon, look.key, look.shiny) : battleLooks(db, mon);
+    return look ? battleLooks(db, mon, look.key, look.shiny, look.guise) : battleLooks(db, mon);
   }
 
   /** The small mark beside the name of one that has mega evolved (`key` null = none). */
@@ -2528,8 +2539,8 @@ export function createStageUI(host, callbacks = {}) {
     }
   }
 
-  function showLooks(db, side, mon, key, shiny) {
-    const looks = battleLooks(db, mon, key, shiny);
+  function showLooks(db, side, mon, key, shiny, guise) {
+    const looks = battleLooks(db, mon, key, shiny, guise || null);
     if (side === 'enemy') {
       lastEnemySpriteSrc = looks.species ? getPokemonSprite(looks.species, 'front', looks.shiny) : '';
       setImgIfChanged(enemySprite, lastEnemySpriteSrc);
@@ -2681,7 +2692,7 @@ export function createStageUI(host, callbacks = {}) {
       if (battle?.showPlayerTrainer) {
         for (const side of ['player', 'enemy']) {
           const first = (battle.introEvents || []).find((ev) => ev?.side === side && ev.type === 'form');
-          if (first?.cause) heldLooks[side] = { key: first.from, shiny: first.fromShiny === true };
+          if (first?.cause) heldLooks[side] = looksBefore(first);
         }
       }
       updateBattleState(db, battle);
@@ -2852,8 +2863,9 @@ export function createStageUI(host, callbacks = {}) {
       const first = list.find((ev) => ev?.side === side && (ev.type === 'form' || ev.type === 'switch'));
       const mon = resolveBattleMon(battle, side);
       if (first?.type === 'form' && mon) {
-        heldLooks[side] = { key: first.from, shiny: first.fromShiny === true };
-        showLooks(db, side, mon, first.from, first.fromShiny === true);
+        heldLooks[side] = looksBefore(first);
+        showLooks(db, side, mon, first.from, first.fromShiny === true, first.guise);
+        if (first.guise) nameHud(side === 'enemy' ? enemyHud : playerHud, db, mon, side);
       }
     }
 
@@ -2984,6 +2996,7 @@ export function createStageUI(host, callbacks = {}) {
         }
         worn[targetSide] = null;
         stageTransition(targetSide === 'enemy' ? [enemyActor, enemyShadow] : [playerActor], () => showLooks(db, targetSide, mon, ev.value, ev.shiny));
+        if (ev.guise && mon) nameHud(targetSide === 'enemy' ? enemyHud : playerHud, db, mon, targetSide);
         if (!(await wait(240, token))) return false;
         continue;
       }
@@ -2996,7 +3009,7 @@ export function createStageUI(host, callbacks = {}) {
         if (mon) {
           // Sent out as itself: Imposter and Forecast change it in a later line.
           const next = list.slice(list.indexOf(ev) + 1).find((e) => e?.side === targetSide && ['form', 'switch'].includes(e.type));
-          heldLooks[targetSide] = next?.type === 'form' ? { key: next.from, shiny: next.fromShiny === true } : null;
+          heldLooks[targetSide] = next?.type === 'form' ? looksBefore(next) : null;
           if (ev.form) wearing(targetSide, mon, ev.form, mon.shiny); // it was in this form when it came, whatever it is by now
           else worn[targetSide] = null;
           const { species: sp, shiny } = looksNow(db, targetSide, mon);

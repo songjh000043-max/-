@@ -36,6 +36,7 @@ import {
   getStage,
   getStageProgressSummary,
   nextStoryHop,
+  passWild,
   placeOf,
   settleBattleWin,
   settleChoice,
@@ -671,8 +672,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
     } else if (phase === 'town') break;
     else {
       // Wild part skipped (dev wild block): straight on to the next trainer.
-      rs.stageProgress.wildWins = stage.encounters?.targetWins || 0;
-      rs.stageProgress.wildSteps = Math.max(rs.stageProgress.wildSteps || 0, summary.total || 0);
+      passWild(db, rs);
     }
   }
 

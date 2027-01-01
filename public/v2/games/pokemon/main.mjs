@@ -86,6 +86,7 @@ import {
   findWild,
   isRoadStage,
   wildBlocked,
+  passWild,
   settleBattleWin,
   settleLoss,
   getLossMoney,
@@ -2746,7 +2747,8 @@ async function startGame(host, api, server) {
       faced: phase === 'trainer' && rs.stageProgress?.faced === summary.trainerIdx,
       beside: phase === 'trainer' && summary.trainerIdx == null,
       extras: onRoad(stage) || search ? trainers.waiting(rs) : [],
-      hasWild: onRoad(stage) || search ? wildPool(stage).length > 0 : phase !== 'trainer',
+      // A place can stand empty for a season: then the next trainer comes at once, as behind a spray.
+      hasWild: onRoad(stage) || search ? searchSpots(db, stage, rs).length > 0 : phase !== 'trainer',
       wildOff: wildBlocked(rs),
     });
     if (next.kind === 'extra') {
@@ -2755,14 +2757,13 @@ async function startGame(host, api, server) {
     }
     if (next.kind === 'wild' && await meetWild(rs, stage)) return;
     if (search || phase === 'complete') {
-      toast(noWildKo(rs, devOn()));
+      toast(noWildKo(rs, devOn(), stage));
       return;
     }
     if (phase === 'wild') {
-      // The spray (or the switch of the dev tools) skips the wild Pokémon before the next trainer.
+      // The spray (or the switch of the dev tools, or a season without any) skips the wild Pokémon before the next trainer.
       pushDevHistory('야생 건너뛰기');
-      if (!rs.stageProgress) rs.stageProgress = {};
-      rs.stageProgress.wildWins = stage.encounters?.targetWins || 0;
+      passWild(db, rs);
       await persist();
       if (getStageProgressSummary(db, rs).phase !== 'trainer') {
         renderCurrentView();
@@ -3027,10 +3028,9 @@ async function startGame(host, api, server) {
         if (summary.phase === 'wild') {
           const found = findWild(db, stage, rs);
           if (!found) {
-            // Wild block (or a repel) is on: there is no wild battle to win, go straight past them.
+            // Wild block (or a repel) is on, or nothing lives here this season: there is no wild battle to win, go straight past them.
             pushDevHistory('야생 건너뛰기');
-            if (!rs.stageProgress) rs.stageProgress = {};
-            rs.stageProgress.wildWins = stage.encounters?.targetWins || 0;
+            passWild(db, rs);
             await persist();
             busy = false;
             renderCurrentView();

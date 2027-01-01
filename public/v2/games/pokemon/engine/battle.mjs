@@ -933,9 +933,9 @@ function putOnIllusion(db, battle, sideName, idx) {
 function breakIllusion(battle, sideName, events) {
   const mon = getActive(battle, sideName);
   if (!mon?.illusion) return;
-  const { key, shiny } = mon.illusion;
+  const guise = mon.illusion;
   delete mon.illusion;
-  pushEvent(events, battle, { type: 'form', side: sideName, from: key, fromShiny: shiny, value: mon.looksKey || mon.megaKey || String(mon.key), shiny: mon.shiny === true,
+  pushEvent(events, battle, { type: 'form', side: sideName, from: guise.key, fromShiny: guise.shiny, guise, value: mon.looksKey || mon.megaKey || String(mon.key), shiny: mon.shiny === true,
     text: `${monLabel(mon, sideName)}의 일루전이 풀렸다!` });
 }
 

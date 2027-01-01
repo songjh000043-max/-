@@ -391,7 +391,8 @@ test('스피드 모드: 전설과 환상, 성호, 피아나와의 마지막 승�
 
 /* ------------------------------------------------------------------ on the screen */
 
-const openRegions = (page) => page.route(/\/data\/regions\.json$/, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(REGIONS.map((r) => (r.id === 'hoenn' ? { ...r, playable: true } : r))) }));
+/** Every region with a story of its own, also one that is not open to players yet. */
+const openRegions = (page) => page.route(/\/data\/regions\.json$/, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(REGIONS.map((r) => (IDS.includes(r.id) ? { ...r, playable: true } : r))) }));
 async function openAll(page, key) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -424,7 +425,7 @@ test('화면: 신오 ↔ 성도 ↔ 관동 ↔ 호연을 열 번 오가도 돈·
   await page.evaluate(() => window.__pkDebug.saveNow());
   await openGame(page, { key: 'dc-game:pokemon:hoenn-qa-trip' });
   expect(await parts()).toEqual(first);
-  expect((await readState(page)).currentRegion).toBe('hoenn');
+  expect((await readState(page)).currentRegion).toBe(IDS.at(-1));
   expect(errors).toEqual([]);
 });
 

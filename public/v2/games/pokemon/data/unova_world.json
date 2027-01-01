@@ -11800,7 +11800,7 @@
   {
    "id": "striaton_quiz",
    "at": "striaton",
-   "placeKo": "트레이너즈스쿨",
+   "placeKo": "트레이너스쿨",
    "nameKo": "퀴즈를 내는 학생",
    "sprite": "trainers/unova/school_kid_m.png",
    "kind": "gift",

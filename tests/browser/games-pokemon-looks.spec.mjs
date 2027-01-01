@@ -372,3 +372,50 @@ test('화면: 배틀·파티·상세에 그 모습의 그림이 나온다', asyn
   await expect.poll(icons).toEqual(expect.arrayContaining(['422_east.png', '201_que.png', 'wormadam_sandy.png']));
   await snap(page, 'party');
 });
+
+for (const [side, name] of [['enemy', '상대의'], ['player', '내']]) test(`화면: ${name} 일루전 — 그림·이름·성별·이로치는 둔갑한 모습, 맞아서 풀리는 글이 나올 때 함께 본모습으로 돌아온다`, async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await open(page, { party: [['143', 60, {}]] });
+  await page.evaluate(async (side) => {
+    const d = window.__pkDebug;
+    const { createBattle } = await import('/v2/games/pokemon/engine/battle.mjs');
+    const { createMon } = await import('/v2/games/pokemon/engine/pokemon.mjs');
+    const mk = (key, moves, more) => Object.assign(createMon(d.getDb(), key, 60, { shiny: false }), { moves: [{ slug: moves, pp: 9, maxPp: 9 }] }, more);
+    const fox = [mk('571', 'splash', { ability: 'illusion', gender: 'm', heldItem: null }), mk('25', 'splash', { shiny: true, gender: 'f', nickname: '번개콩' })];
+    const hitter = [mk('143', 'tackle', { ability: null, gender: 'm', nickname: '곰이' })];
+    const s = d.getState();
+    const rs = s.regions.sinnoh;
+    rs.party = side === 'player' ? fox : hitter;
+    rs.activeBattle = createBattle(d.getDb(), { kind: 'trainer', regionState: rs, enemyTrainer: { id: 'x', nameKo: '검사원', team: [] }, enemyTeam: side === 'player' ? hitter : fox });
+    await d.setState(s);
+  }, side);
+  const hud = page.locator(`.pk-hud-${side}`);
+  const now = () => page.evaluate((side) => {
+    const card = document.querySelector(`.pk-hud-${side}`);
+    const at = side === 'enemy' ? 'front' : 'back';
+    return {
+      pic: [...document.querySelectorAll('.pk-stage img')].map((i) => i.src).filter((s) => s.includes(`pokemon/${at}/`)).map((s) => s.replace(/^.*\/(front|back)\//, '').replace(/\?.*$/, '')),
+      name: card.querySelector('.pk-hud-name').textContent, gender: card.querySelector('.pk-hud-gender').textContent, star: !card.querySelector('.pk-hud-shiny').hidden,
+    };
+  }, side);
+  const guise = { pic: [expect.stringMatching(/^25\w*_shiny\.png$/)], name: '번개콩', gender: '♀', star: true };
+  const real = { pic: ['571.png'], name: '조로아크', gender: '♂', star: false };
+  await expect(hud).toBeVisible();
+  await expect.poll(now).toEqual(guise);
+  // What the card says while the lines of the turn go by: never the real name before the line that tells it.
+  await page.evaluate((side) => {
+    const card = document.querySelector(`.pk-hud-${side} .pk-hud-name`);
+    window.__seen = [];
+    const note = () => window.__seen.push([card.textContent, document.querySelector('.pk-dialogue-text').textContent.includes('일루전이 풀렸다')]);
+    window.__pkFastAnim = false; // the lines play one by one, as for a player
+    new MutationObserver(note).observe(document.querySelector('.game-host'), { subtree: true, childList: true, characterData: true });
+  }, side);
+  await page.locator('.pk-cmd-fight').click();
+  await page.locator('.pk-move-btn').first().click();
+  await expect.poll(now, { timeout: 15000 }).toEqual(real);
+  const seen = await page.evaluate(() => window.__seen);
+  const first = seen.findIndex(([, told]) => told);
+  expect(first).toBeGreaterThan(-1);
+  expect(seen.slice(0, first).map(([name]) => name).filter((name) => name !== '번개콩')).toEqual([]);
+  await snap(page, `illusion-${side}`);
+});

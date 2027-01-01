@@ -4,6 +4,8 @@ import { existsSync } from 'node:fs';
 import { gameData } from './games-kit.mjs';
 import { openWalk } from './games-walk-kit.mjs';
 import { useRegion } from '../../public/v2/games/pokemon/engine/region.mjs';
+import { isFoundHere } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
+import { FOSSIL_SPECIES, restoreFossil } from '../../public/v2/games/pokemon/engine/story.mjs';
 
 const story = gameData('unova_story');
 const world = gameData('unova_world');
@@ -46,8 +48,8 @@ test('말은 한 줄 56자 안이고, 비었거나 채우지 못한 칸이 없�
   expect(every.flatMap((s) => linesOf(s).filter((l) => !/^b2w2_ko:/.test(l.source || '') && l.adapted !== true).map((l) => `${s.id}: ${l.text}`))).toEqual([]);
   expect(JSON.stringify(story)).not.toMatch(/\{(?:item|move|term):|은\(는\)|이\(가\)|을\(를\)|\(으\)로|와\(과\)/);
   for (const s of stages) for (const k of ['goalKo', 'winKo', 'descKo']) expect(s[k]?.trim(), `${s.id} ${k}`).toBeTruthy();
-  // Route 21 is the only place where nobody speaks.
-  expect(every.filter((s) => !linesOf(s).length && !foesOf(s).length && !s.wildBoss).map((s) => s.id)).toEqual(['un_rt021']);
+  // L-121: none left. Route 21 was the only place where nobody speaks, until Wave 2-C put its seven people there.
+  expect(every.filter((s) => !linesOf(s).length && !foesOf(s).length && !s.wildBoss).map((s) => s.id)).toEqual([]);
 });
 
 test('전편의 낱말, 버전 이름, 다른 방식의 배틀과 통신 기능의 이름이 화면의 글에 없다', () => {
@@ -87,12 +89,13 @@ test('갈래 18곳은 두 쪽이 같은 부분을 갖고, 값이 없는 저장�
   }
 });
 
-test('줄의 조건은 갈래와 성별 둘뿐이고, 한쪽만 아는 말이 없다', () => {
+test('줄의 조건은 갈래와 성별, 박물관의 화석뿐이고, 한쪽만 아는 말이 없다', () => {
   const asked = every.flatMap((s) => linesOf(s).filter((l) => l.when).map((l) => [s.id, l.when]));
   expect(asked.length).toBeGreaterThan(0);
   for (const [id, when] of asked) {
-    expect(['variant', 'playerGender'], id).toContain(when.path);
-    expect(when.path === 'variant' ? SIDES : ['male', 'female'], id).toContain(when.equals ?? when.not);
+    // L-121: `unova.fossil` since Wave 2-C, for the second question of the museum: it is skipped once the first fossil was taken.
+    expect(['variant', 'playerGender', ...(id === 'un_tw_nacrene' ? ['unova.fossil'] : [])], id).toContain(when.path);
+    expect({ variant: SIDES, playerGender: ['male', 'female'], 'unova.fossil': ['564', '566'] }[when.path], id).toContain(when.equals ?? when.not);
   }
   // Whatever is told to one of two is told to the other as well.
   for (const s of every) {
@@ -106,7 +109,8 @@ test('줄의 조건은 갈래와 성별 둘뿐이고, 한쪽만 아는 말이 �
 test('벨의 질문은 한 번뿐이고, 답하기 전에는 몇 번이든 용을 번갈아 볼 수 있다', async () => {
   const asks = every.flatMap((s) => linesOf(s).filter((l) => l.choices).map((l) => ({ id: s.id, line: l })));
   const setting = asks.flatMap(({ id, line }) => line.choices.filter((c) => c.set).map((c) => [id.split(':')[0], c.set.path, c.set.value]));
-  expect(new Set(setting.map(String))).toEqual(new Set(SIDES.map((v) => `un01_bianca_starter,variant,${v}`)));
+  // L-121: two more since Wave 2-C, the fossil of the museum (one of the two; the other is given in Twist Mountain).
+  expect(new Set(setting.map(String))).toEqual(new Set([...SIDES.map((v) => `un01_bianca_starter,variant,${v}`), ...['564', '566'].map((v) => `un_tw_nacrene,unova.fossil,${v}`)]));
   for (const { line } of asks) for (const t of [line.text, ...line.choices.map((c) => c.label)]) expect(t).not.toMatch(/블랙|화이트|버전|black|white/i);
 
   const w = await openWalk('unova');
@@ -290,5 +294,16 @@ test('이어 싸우는 자리에서 새로고침해도 이긴 상대가 되살�
     const s = stage(id);
     expect(met.length, id).toBe(s.trainers.length + 1 + (s.starterRival ? 1 : 0));
     expect(new Set(met).size, id).toBe(met.length);
+  }
+});
+
+test('화석은 하나에서 얻는 둘만 복원소에 나오고, 본가처럼 레벨 25로 되살아난다', async () => {
+  const w = await openWalk('unova');
+  expect(Object.keys(FOSSIL_SPECIES).filter((slug) => isFoundHere(w.db, slug))).toEqual(['cover-fossil', 'plume-fossil']);
+  for (const [slug, key] of [['cover-fossil', '564'], ['plume-fossil', '566']]) {
+    const rs = w.newGame();
+    rs.bag[slug] = 1;
+    const { ok, mon } = restoreFossil(w.db, rs, slug);
+    expect([ok, mon?.key, mon?.level, rs.bag[slug] || 0]).toEqual([true, key, 25, 0]);
   }
 });

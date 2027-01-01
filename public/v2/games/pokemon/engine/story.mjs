@@ -272,6 +272,14 @@ export function playFlute(db, rs, itemSlug) {
   return { ok: true, msg: `${withJosa(item.nameKo, '을', '를')} 불었다! 이곳의 야생 포켓몬이 ${kind === 'calm' ? '덜' : '더 자주'} 나온다!` };
 }
 
+/** Nothing wild comes here now (a wild block, a season without any): the steps of this stretch count as taken. A road counts `wildSteps`. */
+export function passWild(db, rs) {
+  const { stage, total } = getStageProgressSummary(db, rs);
+  const prog = ensureStageProgress(rs);
+  prog.wildWins = stage?.encounters?.targetWins || 0;
+  prog.wildSteps = Math.max(prog.wildSteps || 0, total || 0);
+}
+
 /** Repel (non-dev) or the dev wild block: road exploring goes straight to the next unbeaten trainer. */
 function isWildBypassed(rs) {
   if (rs?.devMode === true) return rs.devNoWild === true;
@@ -3112,6 +3120,7 @@ const MASSAGE_HAPPINESS = 10;
 const FOSSIL_LEVEL = 20;
 export const FOSSIL_SPECIES = Object.freeze({
   'skull-fossil': '408', 'armor-fossil': '410', 'helix-fossil': '138', 'dome-fossil': '140', 'old-amber': '142', 'root-fossil': '345', 'claw-fossil': '347',
+  'cover-fossil': '564', 'plume-fossil': '566',
 });
 
 function todayStamp() {
@@ -3187,7 +3196,10 @@ export function claimFlowerBerry(db, regionState, { stamp = todayStamp(), rng = 
   return { ok: true, slug, nameKo, qty: 1, msg: `꽃집 아가씨: 오늘의 선물이에요! ${withJosa(nameKo, '을', '를')} 받았다!` };
 }
 
-/** The museum: revives a fossil (see `FOSSIL_SPECIES`) at Lv.20. */
+/** The level a fossil comes back at: the region's own (`config.fossilLevel`), else 20. */
+export const fossilLevel = (db) => configOf(db).fossilLevel ?? FOSSIL_LEVEL;
+
+/** The museum: revives a fossil (see `FOSSIL_SPECIES`) at `fossilLevel`. */
 export function restoreFossil(db, regionState, fossilSlug, makeMon = null) {
   const rs = regionState;
   const key = FOSSIL_SPECIES[fossilSlug] || (db?.items?.[fossilSlug]?.fossilSpecies != null
@@ -3196,10 +3208,11 @@ export function restoreFossil(db, regionState, fossilSlug, makeMon = null) {
   if (!key || !getSpecies(db, key)) return { ok: false, reason: '되살릴 수 없는 화석이에요.' };
   if (!((rs?.bag?.[fossilSlug] || 0) > 0)) return { ok: false, reason: '그 화석을 가지고 있지 않아요.' };
   const make = typeof makeMon === 'function' ? makeMon : (k, lv, o) => createMon(db, k, lv, o);
-  const mon = make(key, FOSSIL_LEVEL, {
+  const level = fossilLevel(db);
+  const mon = make(key, level, {
     originRegion: regionOf(db).id,
     metLocation: Object.values(db.world?.towns || {}).find((t) => t.facilities?.includes('fossil'))?.nameKo || regionOf(db).nameKo,
-    metLevel: FOSSIL_LEVEL,
+    metLevel: level,
   });
   if (!mon) return { ok: false, reason: '화석을 되살리지 못했어요.' };
   consumeBagItem(rs, fossilSlug, 1);

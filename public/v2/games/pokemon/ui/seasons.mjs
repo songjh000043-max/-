@@ -20,7 +20,7 @@ function ensureStyle() {
 ${R} .pk-season-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.5fr); gap: 4px; }
 ${R} .pk-season-row > .pk-pt-btn { min-width: 0; min-height: 44px; padding: 0 2px; font-size: 14px; font-weight: 500; white-space: nowrap; }
 ${R} .pk-season-row > [aria-checked="true"] { border-width: 3px; font-weight: 800; }
-${R} .pk-season-now { margin: 0 0 8px; color: #283038; font-size: 14px; line-height: 1.5; word-break: keep-all; }
+${R} .pk-season-now { margin: 0 0 8px; font-size: 14px; }
 ` }));
 }
 
@@ -44,7 +44,7 @@ export function createSeasonsFeature(ctx) {
     const rs = ctx.rs();
     if (!corner() || ctx.isBusy() || (rs.activeBattle && !rs.activeBattle.outcome)) return;
     ensureStyle();
-    const line = el('p', { className: 'pk-season-now' });
+    const line = el('p', { className: 'pk-fx-note pk-season-now' });
     const row = el('div', { className: 'pk-season-row', role: 'radiogroup', 'aria-label': '계절' });
     const buttons = CHOICES.map(([id, label]) => ptButton(label, { role: 'radio', dataset: { pkSeason: id }, onClick: () => pick(id) }));
     row.append(...buttons);

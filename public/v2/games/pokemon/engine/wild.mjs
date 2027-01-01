@@ -1,7 +1,7 @@
 /**
  * Wild Pokémon of a place: its grass or cave, the spots beside it, the water (surfing and the three rods).
  * Data: `place.encounters = { targetWins?, landKo?, spots?: [{ id, nameKo, kind, bg?, enemyGround?, playerGround?, hm?, item?, letters?, tablets?, callOnly? }],
- * pool: [{ key, minLv, maxLv, rate, spot?, looks?, championOnly?, daily?, guest?, variant?, season?, via? }], rustle?, swarms?: [{ key, spot, pool }], radar?: { [spot]: pool } }`
+ * pool: [{ key, minLv, maxLv, rate, spot?, looks?, championOnly?, daily?, guest?, variant?, season?, via? }], rustle?, emptyKo?, swarms?: [{ key, spot, pool }], radar?: { [spot]: pool } }`
  * on a stage or a town. `rate` is one number, or `[morning, day, night]`. An entry without `spot` lives in the place itself;
  * of the `daily` ones a single species is there each day. `swarms[].pool` and `radar[spot]` are what a mass outbreak and a
  * shaking patch of the Poké Radar change: new rows, and rows with a minus rate for what they push out. `targetWins` makes
