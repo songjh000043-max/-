@@ -10,7 +10,7 @@ import { gateOpen, giveItem, heldOf, learnFromTutor, tutorBlock, tutorsAt } from
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 import { meetGiver, peopleAt } from '../../public/v2/games/pokemon/engine/people.mjs';
 import { callWild, wildSpots } from '../../public/v2/games/pokemon/engine/wild.mjs';
-import { expectNoOverflow, gameData } from './games-kit.mjs';
+import { expectNoOverflow, gameData, othersOf } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items', 'rules', 'regions'].map((name) => [name, gameData(name)]));
 registerRegions(shared.regions);
@@ -184,7 +184,7 @@ test('내려선 자리의 포켓몬만 만난다', () => {
 
 test('물뿌리개는 지방마다 제 것: 호연은 고래왕자물뿌리개, 다른 지방은 꼬부기물뿌리개 그대로', () => {
   expect(berryPail(db)).toBe('wailmer-pail');
-  expect(['sinnoh', 'johto', 'kanto'].map((id) => berryPail(open(id)))).toEqual(['sprayduck', 'sprayduck', 'sprayduck']);
+  expect(othersOf('hoenn').map((id) => berryPail(open(id)))).toEqual(othersOf('hoenn').map(() => 'sprayduck'));
   expect(shared.items[berryPail(db)].nameKo).toBeTruthy();
   const field = { ...db, world: { ...db.world, berryFields: [{ at: 'hn_rt104', placeKo: '104번도로', soils: [[0, 'oran-berry', 2]] }] } };
   const at = 1.8e12;

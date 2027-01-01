@@ -248,7 +248,7 @@ async function fits(page, area_, name) {
   }
 }
 
-test('화면: 입장 → 에리어 이동 → 배틀 → 새로고침 → 포획 → 과제 → 볼이 떨어져 종료', async ({ page }) => {
+test('화면: 입장 → 에리어 이동 → 배틀 → 새로고침 → 포획 → 과제 → 볼이 떨어져 종료', { tag: '@clock' }, async ({ page }) => {
   const { errors, visit, region, patch } = await boot(page);
   await visit();
   await openDesk(page);

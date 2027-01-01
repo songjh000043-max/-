@@ -551,7 +551,7 @@ test('화면: 탐험세트를 받아 내려가고, 파고, 이어서 파고, 무
   expect(errors).toEqual([]);
 });
 
-test('화면: 교역상에서 바꾸고 비밀기지를 꾸미며, 좁은 폭에서도 넘치지 않는다', async ({ page }) => {
+test('화면: 교역상에서 바꾸고 비밀기지를 꾸미며, 좁은 폭에서도 넘치지 않는다', { tag: '@clock' }, async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-23T12:00:00'));
   await page.setViewportSize({ width: 1280, height: 800 });
   const { errors, visit, region, shot } = await boot(page, 'dc-game:pokemon:ug-base');
@@ -786,7 +786,7 @@ test('화면: 첫 곡괭이질에 쓴 포인트와 벽은 바로 저장되고, �
   expect(errors).toEqual([]);
 });
 
-test('화면: 교역상의 물건을 고른 채 날이 바뀌면 고른 것을 풀고 새 물건을 알린다', async ({ page }) => {
+test('화면: 교역상의 물건을 고른 채 날이 바뀌면 고른 것을 풀고 새 물건을 알린다', { tag: '@clock' }, async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-23T23:58:00'));
   await page.setViewportSize({ width: 1280, height: 800 });
   const { errors, visit, region } = await boot(page, 'dc-game:pokemon:ug-day');

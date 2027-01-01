@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 import { hasFeature } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
-import { brokenImages, expectNoOverflow, gameData, openFromMenu, openGame, openJohto, openPlace, patchState, readState } from './games-kit.mjs';
+import { brokenImages, expectNoOverflow, gameData, openFromMenu, openGame, openJohto, openPlace, othersOf, patchState, readState } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items', 'rules'].map((name) => [name, gameData(name)]));
 const db = {
@@ -21,7 +21,7 @@ test('등록: 기능 열일곱 가지가 켜져 있고, 정식 공개되었다',
   expect(db.region).toMatchObject({ playable: true, status: '플레이 가능', mechanics: ['mega'], files: ['facilities', 'gym_puzzles', 'frontier'] });
   expect(db.region.features).toHaveLength(17);
   for (const id of ['sootGlass', 'regiSeal', 'soaring', 'trickHouse', 'dungeonPuzzle', 'gymPuzzle', 'frontier', 'dive']) expect(hasFeature(db, id), id).toBe(true);
-  for (const id of ['sinnoh', 'johto', 'kanto']) for (const own of ['sootGlass', 'regiSeal', 'soaring', 'trickHouse', 'dive', 'mega']) expect(gameData('regions').find((r) => r.id === id).features, `${id} ${own}`).not.toContain(own);
+  for (const id of othersOf('hoenn')) for (const own of ['sootGlass', 'regiSeal', 'soaring', 'trickHouse', 'dive', 'mega']) expect(gameData('regions').find((r) => r.id === id).features, `${id} ${own}`).not.toContain(own);
 });
 
 test('도감: 211종 모두 얻는 곳이 있고, 도구도 모두 얻는 곳이 있다. 나누어 준 적 없는 돌은 빠진다', () => {
@@ -327,15 +327,15 @@ test('트레이너 카드: 메가진화 별이 다음 차례일 때만 다른 �
     expect(await note.evaluate((n) => { const r = document.createRange(); r.selectNodeContents(n); return [r.getClientRects().length, n.previousElementSibling.textContent, n.scrollWidth <= n.clientWidth]; }), `${width}`).toEqual([1, '다음 별메가진화 전부 보기', true]);
     await expectNoOverflow(page);
   }
-  const others = await page.evaluate(async () => {
+  const others = await page.evaluate(async (ids) => {
     const [{ loadRegion }, { renderTrainerCard }, { createEmptyRegionState }] = await Promise.all(['engine/region', 'ui/pt_card', 'engine/state'].map((f) => import(`/v2/games/pokemon/${f}.mjs`)));
-    return Promise.all(['sinnoh', 'johto', 'kanto'].map(async (id) => {
+    return Promise.all(ids.map(async (id) => {
       const db = await loadRegion(id);
       const node = renderTrainerCard(db, createEmptyRegionState(id));
       return [db.world.config.cardStars.filter((s) => 'noteKo' in s).length, node.querySelectorAll('.pk-tcx-note').length, node.textContent.includes('다음 별')];
     }));
-  });
-  expect(others).toEqual([[0, 0, true], [0, 0, true], [0, 0, true]]);
+  }, othersOf('hoenn'));
+  expect(others).toEqual(othersOf('hoenn').map(() => [0, 0, true]));
   expect(errors).toEqual([]);
 });
 

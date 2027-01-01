@@ -326,7 +326,7 @@ async function fits(page, area, name) {
   }
 }
 
-test('화면: 사파리 입장 → 이어진 에리어로만 이동 → 배틀 → 새로고침 → 포획 → 조사를 다 써서 종료', async ({ page }) => {
+test('화면: 사파리 입장 → 이어진 에리어로만 이동 → 배틀 → 새로고침 → 포획 → 조사를 다 써서 종료', { tag: '@clock' }, async ({ page }) => {
   const { errors, region } = await boot(page);
   await openFacility(page, 'safari');
   await expect(page.locator('[data-pk-modal="safari"]')).toContainText('풀숲과 물가를 30번 살피는 동안');

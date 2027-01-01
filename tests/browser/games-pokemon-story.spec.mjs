@@ -7,6 +7,7 @@ import { STORY_REV, normalizeRegionState } from '../../public/v2/games/pokemon/e
 import { arceusLock, createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
+import { readCensus } from './games-kit.mjs';
 
 const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, ROOT)));
@@ -263,7 +264,7 @@ test('다른 지방으로 떠난 전설: 없어진 장소의 저장도 안전하
 test('레지기가스와 시작의 방은 다른 지방의 종(전설 6종 포함) 없이 열린다', () => {
   const LEGENDS = Object.keys(db.pokedex.otherRegionKo);
   expect(LEGENDS).toEqual(expect.arrayContaining(['144', '145', '146', '377', '378', '379']));
-  expect(LEGENDS).toHaveLength(54); // 전설 6 + 성도 Wave 1의 29종 + 호연 Wave 1의 새 종 19(L-121)
+  expect(LEGENDS).toHaveLength(readCensus().otherRegionKoTotal);
   const pieces = ['regi-ice-piece', 'regi-steel-piece', 'regi-rock-piece'];
   const at = (stageId, bag, extra = {}) => normalizeRegionState({ started: true, storyRev: STORY_REV, stageId, party: party(), bag, championCleared: true,
     completedStages: [...new Set([...upTo('pg_cynthia_rematch'), 'pg_snowpoint_temple'])], stageProgress: { dialogueIdx: 100, afterDialogueIdx: 100, trainerIdx: 100, bossDone: true }, ...extra });

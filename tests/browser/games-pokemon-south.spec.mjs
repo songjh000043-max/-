@@ -270,7 +270,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) 
   });
 }
 
-test('화면: 대습초원에서 가진 낚싯대로 물 포켓몬을 만난다', async ({ page }) => {
+test('화면: 대습초원에서 가진 낚싯대로 물 포켓몬을 만난다', { tag: '@clock' }, async ({ page }) => {
   await page.setViewportSize({ width: 420, height: 800 });
   await page.clock.setFixedTime(new Date('2026-12-23T12:00:00'));
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);

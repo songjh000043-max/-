@@ -133,7 +133,7 @@ test('요일: 일주일 내내 같은 사람·풀숲·진열이고, 성도 자�
   expect(JSON.stringify([db.story, db.world.people, db.facilities.houses]).match(/"(weekday|weekdays|openDays)"/)).toBeNull();
 });
 
-test('화면의 요일: 월·수·토·일요일에 금빛시티와 자연공원의 버튼이 같다', async ({ page }) => {
+test('화면의 요일: 월·수·토·일요일에 금빛시티와 자연공원의 버튼이 같다', { tag: '@clock' }, async ({ page }) => {
   const { errors, at } = await openJohto(page);
   const boards = [];
   for (const i of [0, 2, 5, 6]) {

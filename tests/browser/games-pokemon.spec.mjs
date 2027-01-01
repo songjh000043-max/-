@@ -1,7 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { mapOnStage, openFromMenu, pressAway, sentSave, SITE_KEY, withServer } from './games-kit.mjs';
+import { closedRegions, mapOnStage, openFromMenu, pressAway, readCensus, sentSave, SITE_KEY, withServer } from './games-kit.mjs';
 
 /** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
 async function openPlace(page, id) {
@@ -280,12 +280,12 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await studyCards(page, 1);
   await enableGameAndOpen(page);
 
-  // 1. Region Hub: Sinnoh, Kanto, Johto & Hoenn playable + 5 others greyed '준비중' (L-121: 6 until Hoenn Wave 5)
+  // 1. Region Hub: the open ones playable, every other one greyed '준비 중'
   const hub = page.locator('.pk-modal-backdrop[data-pk-modal="region-hub"]');
   await expect(hub).toBeVisible();
   await expect(hub).toContainText('신오지방');
   await expect(hub).toContainText('관동지방');
-  await expect(hub.getByRole('button', { name: '준비 중' })).toHaveCount(5);
+  await expect(hub.getByRole('button', { name: '준비 중' })).toHaveCount(closedRegions().length);
   await expect(hub).toContainText('성도지방');
   await expect(hub).toContainText('호연지방');
   await assertNoBrokenImages(page, 'region-hub');
@@ -729,7 +729,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await openFromMenu(page, 'pokedex');
   await expect(dexModal.getByRole('button', { name: '신오도감' })).toBeVisible();
   await dexModal.getByRole('button', { name: '전국도감' }).click();
-  await expect(dexModal.locator('.pk-dexx-row')).toHaveCount(493); // 445 + 성도 Wave 1의 29종 + 호연 Wave 1의 19종(L-121)
+  await expect(dexModal.locator('.pk-dexx-row')).toHaveCount(readCensus().baseSpecies);
   const dexIds = (await dexModal.locator('.pk-dexx-no').allTextContents()).map(Number);
   expect(dexIds).toEqual([...dexIds].sort((a, b) => a - b));
   await snap(page, '08_pokedex_national_unlocked.png', LEGACY_SHOT_DIR);
@@ -1223,7 +1223,7 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   const dex = page.locator('[data-pk-modal="pokedex"]');
   await expect(dex.getByRole('button', { name: '신오도감' })).toBeVisible();
   await dex.getByRole('button', { name: '전국도감' }).click();
-  await expect(dex.locator('.pk-dexx-row')).toHaveCount(493); // 445 + 성도 Wave 1의 29종 + 호연 Wave 1의 19종(L-121)
+  await expect(dex.locator('.pk-dexx-row')).toHaveCount(readCensus().baseSpecies);
   await page.keyboard.press('Escape');
   await openFromMenu(page, 'party');
   await expect(page.locator('[data-pk-modal="party"] .pk-party-card:not(.is-empty)')).toHaveCount(1);
@@ -2523,7 +2523,7 @@ test('Pokémon narrow window: no text below 11px, no cut-off labels, all quick m
   await tour('phone', '#main');
 });
 
-test('Pokémon road clear wording: "클리어!" only on the visit that cleared it', async ({ page }) => {
+test('Pokémon road clear wording: "클리어!" only on the visit that cleared it', { tag: '@clock' }, async ({ page }) => {
   await page.addInitScript(() => { window.__pkFastAnim = true; });
   await openSite(page);
   await seedCards(page, 4);

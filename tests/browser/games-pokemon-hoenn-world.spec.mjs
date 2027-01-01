@@ -5,7 +5,7 @@ import { createEmptyRegionState, normalizeRegionState, rivalNameOf } from '../..
 import { applyEvoItem, createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { searchSpots, wildSpots } from '../../public/v2/games/pokemon/engine/wild.mjs';
 import { ferryWays } from '../../public/v2/games/pokemon/ui/ferry.mjs';
-import { gameData } from './games-kit.mjs';
+import { gameData, othersOf } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((name) => [name, gameData(name)]));
 const dbOf = (id) => ({
@@ -17,8 +17,6 @@ const { world } = db;
 const map = gameData('hoenn_map_info');
 const LEAGUE = db.region.leagueStageIds;
 const HALL = 'hn_tw_pokemon_league';
-// The first scene is told before its own town: it moves on by itself. (Said here as well, for as long as the story does not yet.)
-db.story.stages[0].moveOn = true;
 const stage = (id) => story.getStage(db, id);
 const chain = [];
 for (let s = db.story.stages[0]; s; s = stage(s.nextStageId)) chain.push(s.id);
@@ -167,7 +165,7 @@ test('선실과 창공: 어디서 탔든 탄 곳으로 돌아오고, 저장을 �
 });
 
 test('다른 세 지방에는 창공도 선실도 새로 생기지 않는다', () => {
-  for (const id of ['sinnoh', 'johto', 'kanto']) {
+  for (const id of othersOf('hoenn')) {
     const other = dbOf(id);
     expect(other.world.ferries?.lines, id).toBeUndefined();
     const over = other.story.stages.map((s) => s.id);
@@ -202,7 +200,7 @@ test('진주몽: 심해의이빨·심해의비늘을 지녀야 연결의끈으�
 test('라이벌 이름은 고르지 않은 주인공의 이름이고, 다른 지방은 그대로다', () => {
   expect([rivalNameOf(db.region, 'm'), rivalNameOf(db.region, 'f')]).toEqual(['봄이', '휘웅']);
   expect([db.region.playerNames.m, db.region.playerNames.f]).toEqual(['휘웅', '봄이']);
-  for (const id of ['sinnoh', 'johto', 'kanto']) {
+  for (const id of othersOf('hoenn')) {
     const { region } = dbOf(id);
     expect([rivalNameOf(region, 'm'), rivalNameOf(region, 'f')], id).toEqual([region.rivalNameKo, region.rivalNameKo]);
   }

@@ -220,7 +220,7 @@ async function open(page, size) {
 }
 
 for (const size of [{ width: 1280, height: 800 }, { width: 320, height: 640 }]) {
-  test(`화면(${size.width}): 트레이너 앞에서 야생을 찾고, 물 위로 나가고, 마을 물가와 신수유적에도 간다`, async ({ page }) => {
+  test(`화면(${size.width}): 트레이너 앞에서 야생을 찾고, 물 위로 나가고, 마을 물가와 신수유적에도 간다`, { tag: '@clock' }, async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const ui = await open(page, size);

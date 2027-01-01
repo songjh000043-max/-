@@ -306,7 +306,7 @@ const faults = (page) => page.evaluate(() => {
 /** Colour total of a rectangle of the room, to see that a piece really came or went. */
 const area = (page, x, y, w, h) => page.locator('.pk-rs-room canvas').evaluate((c, [a, b, d, e]) => c.getContext('2d').getImageData(a, b, d, e).data.reduce((s, v) => s + v, 0), [x, y, w, h]);
 
-test('화면: 챔피언이 되기 전에는 세 곳 모두 이유를 알려 준다', async ({ page }) => {
+test('화면: 챔피언이 되기 전에는 세 곳 모두 이유를 알려 준다', { tag: '@clock' }, async ({ page }) => {
   const g = await open(page);
   await g.change({ rs: { championCleared: false } });
   for (const id of ['villa', 'ribbon_syndicate', 'resort_pond']) {
@@ -320,7 +320,7 @@ test('화면: 챔피언이 되기 전에는 세 곳 모두 이유를 알려 준�
   expect(g.errors).toEqual([]);
 });
 
-test('화면: 별장을 받고 가구를 사서 놓고 빼면 방이 바로 바뀌고, 손님이 선물을 준다', async ({ page }) => {
+test('화면: 별장을 받고 가구를 사서 놓고 빼면 방이 바로 바뀌고, 손님이 선물을 준다', { tag: '@clock' }, async ({ page }) => {
   const g = await open(page);
   await g.change({ rs: { money: 60000 } });
   await g.shot('hub-1280');
@@ -368,7 +368,7 @@ test('화면: 별장을 받고 가구를 사서 놓고 빼면 방이 바로 바�
   expect(g.errors).toEqual([]);
 });
 
-test('화면: 리본을 달면 상세 보기와 트레이너 카드에 보이고, 스파는 배틀 5번 뒤에 다시 열린다', async ({ page }) => {
+test('화면: 리본을 달면 상세 보기와 트레이너 카드에 보이고, 스파는 배틀 5번 뒤에 다시 열린다', { tag: '@clock' }, async ({ page }) => {
   const g = await open(page);
   await g.change({ rs: { hallOfFame: [] }, resort: { villaOwned: true, furnitureOwned: ALL, furniturePlaced: ALL.slice(0, 7) } });
   await g.facility('ribbon_syndicate');
@@ -412,7 +412,7 @@ test('화면: 리본을 달면 상세 보기와 트레이너 카드에 보이고
   expect(g.errors).toEqual([]);
 });
 
-test('화면: 연못에서 낚아 배틀하고, 새로고침해도 걸린 포켓몬은 같으며, 끝나면 연못으로 돌아온다', async ({ page }) => {
+test('화면: 연못에서 낚아 배틀하고, 새로고침해도 걸린 포켓몬은 같으며, 끝나면 연못으로 돌아온다', { tag: '@clock' }, async ({ page }) => {
   const g = await open(page);
   await g.change({ dev: true });
   await g.facility('resort_pond');
@@ -473,7 +473,7 @@ test('화면: 연못에서 낚아 배틀하고, 새로고침해도 걸린 포켓
   expect(g.errors).toEqual([]);
 });
 
-test('화면: 움직임이 켜져 있어도 낚시와 스파가 끝까지 이어지고, 낚는 중에 닫으면 걸린 채로 남는다', async ({ page }) => {
+test('화면: 움직임이 켜져 있어도 낚시와 스파가 끝까지 이어지고, 낚는 중에 닫으면 걸린 채로 남는다', { tag: '@clock' }, async ({ page }) => {
   const g = await open(page, { fast: false });
   await g.change();
   await g.facility('ribbon_syndicate');
@@ -531,7 +531,7 @@ test('화면: 움직임이 켜져 있어도 낚시와 스파가 끝까지 이어
   expect(g.errors).toEqual([]);
 });
 
-test('화면: 개발자 모드에서 손님 새로고침, 끄면 원래 저장으로 돌아간다', async ({ page }) => {
+test('화면: 개발자 모드에서 손님 새로고침, 끄면 원래 저장으로 돌아간다', { tag: '@clock' }, async ({ page }) => {
   const g = await open(page);
   await g.change({ dev: true, resort: { villaOwned: true, furnitureOwned: ALL, furniturePlaced: ALL } });
   await g.facility('villa');
@@ -569,7 +569,7 @@ test('화면: 개발자 모드에서 손님 새로고침, 끄면 원래 저장�
 
 for (const [width, height, dark] of [[1280, 800], [420, 860], [390, 844], [360, 780], [320, 640], [390, 844, true], [1280, 800, true]]) {
   const name = `${width}${dark ? '-dark' : ''}`;
-  test(`화면 폭 ${name}: 넘치거나 잘리지 않는다`, async ({ page }) => {
+  test(`화면 폭 ${name}: 넘치거나 잘리지 않는다`, { tag: '@clock' }, async ({ page }) => {
     const g = await open(page, { width, height });
     await g.change({ dev: true, resort: { villaOwned: true, furnitureOwned: ALL, furniturePlaced: ALL } });
     await page.evaluate((on) => { document.documentElement.dataset.theme = on ? 'dark' : 'light'; }, dark);

@@ -8,7 +8,7 @@ import { ownOf, regionRule } from '../../public/v2/games/pokemon/engine/region.m
 import { speedHoldReason } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { rematchTeam, seekerLevel } from '../../public/v2/games/pokemon/engine/trainers.mjs';
-import { gameData } from './games-kit.mjs';
+import { gameData, othersOf } from './games-kit.mjs';
 
 const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const facilities = gameData('kanto_facilities');
@@ -290,8 +290,8 @@ test('배틀서처: 원작의 다섯 단계가 차례로 열리고 단계마다 
   });
   expect(tiers.map(([tier]) => tier)).toEqual([0, 1, 1, 3, 3, 5]);
   expect(tiers.at(-1)[1]).toBe(51);
-  // The other two regions keep the steps they had.
-  for (const id of ['sinnoh', 'johto']) {
+  // The other regions keep the steps they had.
+  for (const id of othersOf('kanto')) {
     const land = { region: gameData('regions').find((r) => r.id === id), world: gameData(`${id}_world`) };
     expect(seekerLevel({ bag: {}, completedStages: [] }, land), id).toBe(0);
   }
@@ -408,12 +408,13 @@ test('화면: 승부를 시작하고, 마지막 층을 이기면 오너가 상�
   await expect(page.locator('[data-tt-board="single:17:1"]')).toBeVisible();
 });
 
-test('트레이너 카드: 관동은 별 다섯 개까지, 신오·성도의 별 수는 규칙 그대로다', async ({ page }) => {
+test('트레이너 카드: 관동은 별 다섯 개까지, 다른 지방의 별 수는 규칙 그대로다', async ({ page }) => {
   const rs = region({ pokedexSeen: DEX150, pokedexCaught: DEX150, leagueStrongWins: 1 });
   rs.trainerTower = { run: null, clears: { single: 1, knockout: 1 }, best: { single: 30, knockout: 0 }, prizes: [] };
   rs.looksSeen = { 201: Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ?!').concat(db.story.stages.flatMap((s) => (s.encounters?.pool || []).flatMap((e) => (Array.isArray(e.looks) ? e.looks : Object.keys(e.looks || {}))))) };
   await blank(page, { width: 420, height: 800 });
-  const card = await page.evaluate(async ([state, five]) => {
+  const ids = othersOf('kanto');
+  const card = await page.evaluate(async ([state, five, lands]) => {
     const [{ loadRegion }, { renderTrainerCard }] = await Promise.all([import('/v2/games/pokemon/engine/region.mjs'), import('/v2/games/pokemon/ui/pt_card.mjs')]);
     const load = async (id, stars) => { const db = await loadRegion(id); return stars ? { ...db, region: { ...db.region, features: [...db.region.features, 'trainerTower'] }, world: { ...db.world, config: { ...db.world.config, cardStars: stars } } } : db; };
     const count = (db, over) => Number(renderTrainerCard(db, { ...state, ...over }).querySelector('.pk-tcx').className.match(/is-star(\d)/)[1]);
@@ -422,8 +423,10 @@ test('트레이너 카드: 관동은 별 다섯 개까지, 신오·성도의 별
     return {
       all: count(kanto, {}), noTower: count(kanto, { trainerTower: undefined }), none: count(kanto, { championCleared: false, pokedexSeen: [], pokedexCaught: [], leagueStrongWins: 0, trainerTower: undefined, looksSeen: {} }),
       rows: [...node.querySelectorAll('[data-pk-tower]')].map((n) => n.dataset.pkTower),
-      others: await Promise.all(['sinnoh', 'johto'].map(async (id) => { const db = await loadRegion(id); return [count(db, { pokedexSeen: [], pokedexCaught: [] }), renderTrainerCard(db, state).querySelectorAll('[data-pk-tower]').length]; })),
+      others: await Promise.all(lands.map(async (id) => { const db = await loadRegion(id); return [count(db, { pokedexSeen: [], pokedexCaught: [] }), renderTrainerCard(db, state).querySelectorAll('[data-pk-tower]').length]; })),
     };
-  }, [rs, FIVE]);
-  expect(card).toEqual({ all: 5, noTower: 4, none: 0, rows: ['single:30'], others: [[1, 0], [1, 0]] });
+  }, [rs, FIVE, ids]);
+  // Champion everywhere; the League beaten once more counts where the card of that region asks for it.
+  const starsOf = (id) => 1 + gameData(`${id}_world`).config.cardStars.filter((s) => s.rule === 'leagueRematch').length;
+  expect(card).toEqual({ all: 5, noTower: 4, none: 0, rows: ['single:30'], others: ids.map((id) => [starsOf(id), 0]) });
 });

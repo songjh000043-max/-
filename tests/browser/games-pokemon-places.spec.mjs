@@ -119,7 +119,7 @@ test('로토무 폼은 전용 기술 하나만 지니고, 쉐이미는 낮에만
   expect(gifts.useGracidea(db, rs, rs.party[0], 10).ok).toBe(false);
 });
 
-test('화면: 꽃밭·대습초원·이벤트 배틀·선물·로토무의 방·그라시데아꽃', async ({ page }) => {
+test('화면: 꽃밭·대습초원·이벤트 배틀·선물·로토무의 방·그라시데아꽃', { tag: '@clock' }, async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.clock.setFixedTime(new Date('2026-12-22T12:00:00'));

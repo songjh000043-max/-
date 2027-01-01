@@ -5,6 +5,7 @@ import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { withJosa } from '../../public/v2/games/pokemon/engine/josa.mjs';
 import { chooseSmartPlayerAction } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
+import { readCensus } from './games-kit.mjs';
 
 // The moves Platinum has that later games dropped, with the five machine moves of our species' own latest games. Engine only, no page.
 const read = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
@@ -45,7 +46,7 @@ const ratio = (x, y, by) => expect(Math.abs(x / y / by - 1), `${x} / ${y}`).toBe
 
 test('Pt의 기술 467개가 모두 있고, 새 58개는 다른 기술과 같은 칸을 갖는다', () => {
   expect(ADDED).toHaveLength(58);
-  expect(Object.keys(db.moves)).toHaveLength(634); // 624 + 성도 Wave 1의 사이코브레이크(뮤츠)·만나자마자(톱치의 유전기술) + 호연 Wave 1의 8개(L-121)
+  expect(Object.keys(db.moves)).toHaveLength(readCensus().moves);
   const keys = Object.keys(db.moves.tackle);
   for (const slug of ADDED) {
     const m = db.moves[slug];
