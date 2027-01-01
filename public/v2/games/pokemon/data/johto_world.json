@@ -5795,6 +5795,60 @@
    "thanksKo": "그 포켓몬은 정말 기운이 넘치지!",
    "sprite": "trainers/oak.png",
    "askKo": "좋아하는 걸 1마리 주겠다! ...자 고르거라!"
+  },
+  {
+   "id": "starter_rest_chikorita",
+   "key": "152",
+   "placeKo": "연두마을",
+   "giverKo": "공박사",
+   "stageId": "jpg_home",
+   "level": 5,
+   "when": {
+    "path": "starterSlug",
+    "not": "chikorita"
+   },
+   "titleKo": "공박사 연구소",
+   "offerKo": "챔피언이 된 너라면 이 치코리타도 훌륭하게 키워 줄 거야!",
+   "thanksKo": "성도의 첫 파트너가 모두 모였구나! 잘 부탁한다!",
+   "sprite": "trainers/johto/professor_elm.png",
+   "source": null,
+   "adapted": true
+  },
+  {
+   "id": "starter_rest_cyndaquil",
+   "key": "155",
+   "placeKo": "연두마을",
+   "giverKo": "공박사",
+   "stageId": "jpg_home",
+   "level": 5,
+   "when": {
+    "path": "starterSlug",
+    "not": "cyndaquil"
+   },
+   "titleKo": "공박사 연구소",
+   "offerKo": "챔피언이 된 너라면 이 브케인도 훌륭하게 키워 줄 거야!",
+   "thanksKo": "성도의 첫 파트너가 모두 모였구나! 잘 부탁한다!",
+   "sprite": "trainers/johto/professor_elm.png",
+   "source": null,
+   "adapted": true
+  },
+  {
+   "id": "starter_rest_totodile",
+   "key": "158",
+   "placeKo": "연두마을",
+   "giverKo": "공박사",
+   "stageId": "jpg_home",
+   "level": 5,
+   "when": {
+    "path": "starterSlug",
+    "not": "totodile"
+   },
+   "titleKo": "공박사 연구소",
+   "offerKo": "챔피언이 된 너라면 이 리아코도 훌륭하게 키워 줄 거야!",
+   "thanksKo": "성도의 첫 파트너가 모두 모였구나! 잘 부탁한다!",
+   "sprite": "trainers/johto/professor_elm.png",
+   "source": null,
+   "adapted": true
   }
  ],
  "sceneOf": {

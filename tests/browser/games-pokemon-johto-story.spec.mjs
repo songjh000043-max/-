@@ -1,7 +1,10 @@
 /** Johto's story as data: the road through its 108 places, every line on screen, the people of the region and its rumours. */
 import { existsSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
+import { claimStageGifts } from '../../public/v2/games/pokemon/engine/gifts.mjs';
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
+import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
+import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { gameData } from './games-kit.mjs';
 
 const { stages } = gameData('johto_story');
@@ -129,6 +132,30 @@ test('선물 포켓몬: 관동의 첫 포켓몬은 레드를 이긴 뒤에만 �
   }
   const kanto = gifts.filter((g) => Number(g.key) < 10);
   expect(kanto.map((g) => [g.key, g.level, g.after])).toEqual([['1', 5, 'jpg_red'], ['4', 5, 'jpg_red'], ['7', 5, 'jpg_red']]);
+});
+
+test('공박사는 전당 등록 뒤 고르지 않은 첫 포켓몬 두 마리만 한 번 준다', () => {
+  const db = {
+    ...Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((name) => [name, gameData(name)])),
+    region: gameData('regions').find((r) => r.id === 'johto'), rules: { ...gameData('rules'), ...gameData('johto_rules') }, story: { stages }, world,
+  };
+  const rest = world.gifts.filter((g) => g.id.startsWith('starter_rest_'));
+  for (const g of rest) {
+    expect([g.placeKo, g.giverKo, g.stageId, png(g.sprite)], g.id).toEqual(['연두마을', '공박사', 'jpg_home', true]);
+    expect([g.titleKo, g.offerKo, g.thanksKo].every((t) => t && size(t) <= 56), g.id).toBe(true);
+  }
+  // The way home comes right after the Hall of Fame: with all of the story up to the Champion over, nothing is given yet.
+  expect([byId.jh12_champion_lance.isHallOfFame, byId.jh12_champion_lance.nextStageId]).toEqual([true, 'jpg_home']);
+  const before = stages.filter((s) => !s.postgame).map((s) => s.id);
+  const starters = { chikorita: '152', cyndaquil: '155', totodile: '158' };
+  for (const [starterSlug, starterKey] of Object.entries(starters)) {
+    const rs = { ...createEmptyRegionState('johto'), started: true, starterKey, starterSlug, party: [createMon(db, starterKey, 60)], completedStages: before };
+    const given = () => claimStageGifts(db, { gifts: rest }, rs).map((r) => [r.mon.key, r.mon.level]);
+    expect(given(), `${starterSlug} 집에 오기 전`).toEqual([]);
+    rs.completedStages = [...before, 'jpg_home'];
+    expect(given(), `${starterSlug} 집에 온 뒤`).toEqual(Object.values(starters).filter((key) => key !== starterKey).map((key) => [key, 5]));
+    expect(given(), `${starterSlug} 두 번째`).toEqual([]);
+  }
 });
 
 test('야돈우물에 맛있는꼬리 하나가 숨어 있다: 성도에서 얻는 단 한 곳', () => {
