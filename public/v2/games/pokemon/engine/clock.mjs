@@ -18,6 +18,19 @@ export function setClockHour(hour) {
 export const clockHour = () => forced;
 export const hourNow = () => forced ?? new Date().getHours();
 
+/** The seasons, a month each: January is spring, April winter, May spring again. */
+export const SEASONS = Object.freeze(['spring', 'summer', 'autumn', 'winter']);
+export const SEASON_KO = Object.freeze({ spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' });
+
+let forcedSeason = null;
+/** Developer mode and tests: stay in this season; null (or '') = the calendar again. The calendar turns on the first of every month, so a test that sees a season sets one. */
+export function setSeason(season) {
+  if (season != null && season !== '' && !SEASONS.includes(season)) throw new RangeError(`setSeason: 모르는 계절 ${String(season)} (${SEASONS.join(', ')})`);
+  forcedSeason = season || null;
+}
+export const getSeason = (now = new Date()) => forcedSeason ?? SEASONS[now.getMonth() % 4];
+export const seasonKo = (season = getSeason()) => SEASON_KO[season];
+
 /** Whole days, turning at local midnight. */
 export const dayNumber = (now = Date.now()) => Math.floor((now - new Date(now).getTimezoneOffset() * 60000) / 86400000);
 

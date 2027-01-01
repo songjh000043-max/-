@@ -10,7 +10,8 @@
  * machinery is in engine/gym_machines.mjs. `trash_cans` (two switches in two cans side by side), `cut_trees` (small trees in the way), `warp_rooms`
  * (panels that lead from room to room), `invisible_walls` (a wall is seen once somebody walked into it), `quiz_doors` (a question at every door),
  * `spin_tiles` (arrows that carry whoever steps on them): theirs is in engine/gym_locks.mjs. Eight more (`museum_paths`, `lit_floor`, `colour_fences`,
- * `floor_holes`, `ability_doors`, `turnstiles`, `arrow_switches`, `thin_ice`) with their tiles: engine/gym_floors.mjs.
+ * `floor_holes`, `ability_doors`, `turnstiles`, `arrow_switches`, `thin_ice`) with their tiles: engine/gym_floors.mjs. A new kind adds no branch here:
+ * it registers a handler (engine/gym_registry.mjs), which is asked first.
  *
  * Heights are counted in half tiles. `tiles`: `#` closed, `.` floor, `i` ice, `=` / `|` a way that is closed north and south / east and west,
  * `D` floor the water can cover, `H` `M` `L` ways only for who stands at the low / middle / high water, `w` the mat at the door, `n` a doorway,
@@ -18,9 +19,10 @@
  * where they let go.
  * A board in the save: `{ room, x, z, h, dir, n }` and what its kind needs. `n` counts the presses: people look around by it.
  */
-import { arriveOnFloor, fitsFloor, FLOOR_KINDS, floorThing, newFloor, outsideFloor, pushedGate, rideFrom, shutByFloor, turnGate } from './gym_floors.mjs';
+import { arriveOnFloor, fitsFloor, floorThing, isFloorKind, newFloor, outsideFloor, pushedGate, rideFrom, shutByFloor, turnGate } from './gym_floors.mjs';
 import { cartAt, isStuck, leverAt, pushBlock, raftAt, rideCart, workRaft } from './gym_machines.mjs';
 import { ARROWS, gateAt, hideSwitches, isGateOpen, quizAt, searchCan } from './gym_locks.mjs';
+import { gymKindOf } from './gym_registry.mjs';
 import { isBeaten, passBeaten } from './trainers.mjs';
 
 export const GYM_SKIP_COST = 3;
@@ -118,7 +120,7 @@ export function resetGymBoard(db, rs, stageId, rng = Math.random) {
 export function leaveGymBoard(db, rs, stageId, rng = Math.random) {
   const def = gymPuzzleOf(db, stageId);
   const { boards } = partOf(rs);
-  if (FLOOR_KINDS.includes(def?.kind) && fits(def, boards[stageId])) boards[stageId] = outsideFloor(def, boards[stageId], newBoard(def, rng));
+  if (isFloorKind(def?.kind) && fits(def, boards[stageId])) boards[stageId] = outsideFloor(def, boards[stageId], newBoard(def, rng));
 }
 
 /**
@@ -271,6 +273,8 @@ function enterRoom(def, board, { room: id, x, z, dir, rot }, rng) {
 }
 
 export function newBoard(def, rng = Math.random) {
+  const own = gymKindOf(def.kind)?.newBoard?.(def, rng);
+  if (own != null) return own;
   const board = { room: '', x: 0, z: 0, h: 0, dir: 'u', n: 0 };
   if (def.water) board.level = def.water.start;
   if (def.snowballs) board.broken = 0;
@@ -293,6 +297,8 @@ const hidesFloor = (def) => Boolean(def.warps) || def.kind === 'invisible_walls'
 
 /** The board from the beginning again: where every room is a puzzle of its own, from the door of the room the player is in. */
 export function freshBoard(def, board, rng = Math.random) {
+  const own = gymKindOf(def.kind)?.freshBoard?.(def, board, rng);
+  if (own != null) return own;
   const room = def.kind === 'ice_blocks' && board && roomOf(def, board.room);
   if (!room?.back) return newBoard(def, rng);
   const next = newBoard(def, rng);
@@ -382,6 +388,8 @@ export function spottedBy(def, board, beaten) {
  * battle now, `boss` = the leader was reached, `leave` = out of the Gym's door.
  */
 export function moveGym(def, board, dir, { beaten = new Set(), rng = Math.random } = {}) {
+  const own = gymKindOf(def.kind)?.moveGym?.(def, board, dir, { beaten, rng });
+  if (own != null) return own;
   const res = { frames: [], meet: null, boss: false, leave: false };
   const { frames } = res;
   const [dx, dz] = DIRS[dir];
@@ -589,6 +597,8 @@ export function hitBag(def, board, i, dir) {
  * `deaf`, `clue`, `can`, `quiz`, `photo`, `exhibit` and `chat` with their number, `nothing`). `{ quiz }` = the machine that asks now.
  */
 export function actGym(def, board, { beaten = new Set(), rng = Math.random } = {}) {
+  const own = gymKindOf(def.kind)?.actGym?.(def, board, { beaten, rng });
+  if (own != null) return own;
   const [dx, dz] = DIRS[board.dir];
   const [x, z] = [board.x + dx, board.z + dz];
   const thing = thingAt(def, board, x, z);

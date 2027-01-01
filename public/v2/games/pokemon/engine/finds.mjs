@@ -48,11 +48,11 @@ const QUEST_ITEM_RATE = 0.5;
 const isReturned = (rs, e) => Boolean(e.for && rs?.people?.done?.includes(e.for) && !rs.collectedHiddenItems?.includes(e.id));
 const isOver = (rs, stageId) => Boolean(rs?.completedStages?.includes(stageId));
 
-/** What lies here, with what was left in places the story has passed (`left: true`). */
-function findsOf(world, rs, placeId) {
+/** What lies here, with what was left in places the story has passed (`over: true`). `db` = the region of `world`: it knows which spots are shut. */
+function findsOf(db, world, rs, placeId) {
   const read = (id, over) => {
     const entry = world?.routeItems?.[id];
-    const list = (kind) => (entry?.[kind] || []).filter((e) => e?.id && e.item && !e.story && !isReturned(rs, e) && !ownOf(null).spotShut?.(rs, id, e.spot)).map((e) => (over || e.allTrainers ? { ...e, over, place: id } : e));
+    const list = (kind) => (entry?.[kind] || []).filter((e) => e?.id && e.item && !e.story && !isReturned(rs, e) && !ownOf(db).spotShut?.(rs, id, e.spot)).map((e) => (over || e.allTrainers ? { ...e, over, place: id } : e));
     return { field: list('field'), hidden: list('hidden') };
   };
   const all = [read(placeId, false), ...(world?.routeItems?.[placeId]?.from || []).filter((id) => isOver(rs, id)).map((id) => read(id, true))];
@@ -110,7 +110,7 @@ function ready(rs) {
 export function collectTrainerFinds(db, world, rs, stageId, trainerIdx) {
   if (!rs) return [];
   ready(rs);
-  return findsOf(world, rs, stageId).field
+  return findsOf(db, world, rs, stageId).field
     .filter((e) => !e.over && !rs.collectedItems.includes(e.id) && !outOfReach(db, rs, e) && (e.afterTrainerIdx ?? 0) <= trainerIdx)
     .map((e) => pickUp(db, rs, e));
 }
@@ -119,7 +119,7 @@ export function collectTrainerFinds(db, world, rs, stageId, trainerIdx) {
 export function collectGuarded(db, world, rs, stageId) {
   if (!rs) return [];
   ready(rs);
-  return findsOf(world, rs, stageId).field.filter((e) => e.allTrainers && !rs.collectedItems.includes(e.id) && !outOfReach(db, rs, e)).map((e) => pickUp(db, rs, e));
+  return findsOf(db, world, rs, stageId).field.filter((e) => e.allTrainers && !rs.collectedItems.includes(e.id) && !outOfReach(db, rs, e)).map((e) => pickUp(db, rs, e));
 }
 
 /** The next lying item the player has already walked past (an HM learned since, a road cleared before): one or none. */
@@ -127,7 +127,7 @@ export function pickUpPassed(db, world, rs, stageId, beaten = 0) {
   if (!rs) return [];
   ready(rs);
   const cleared = isOver(rs, stageId);
-  const next = findsOf(world, rs, stageId).field
+  const next = findsOf(db, world, rs, stageId).field
     .find((e) => !rs.collectedItems.includes(e.id) && !outOfReach(db, rs, e) && (e.over || cleared || (e.afterTrainerIdx ?? -1) < beaten));
   return next ? [pickUp(db, rs, next)] : [];
 }
@@ -154,7 +154,7 @@ export function rollHiddenFind(db, world, rs, stageId, rng = Math.random) {
   const quest = questHere(world, rs, stageId);
   if (quest) return rng() < QUEST_ITEM_RATE ? pickUpQuest(db, rs, quest) : null;
   if (!hasDowser(rs)) return null;
-  const left = findsOf(world, rs, stageId).hidden.some((e) => !rs.collectedHiddenItems.includes(e.id) && !outOfReach(db, rs, e));
+  const left = findsOf(db, world, rs, stageId).hidden.some((e) => !rs.collectedHiddenItems.includes(e.id) && !outOfReach(db, rs, e));
   if (left || rng() >= BONUS_RATE) return null;
   const slug = BONUS_HIDDEN_ITEMS[rng() < 0.5 ? 0 : 1];
   if (!db?.items?.[slug]) return null;
@@ -165,10 +165,10 @@ export function rollHiddenFind(db, world, rs, stageId, rng = Math.random) {
 
 /**
  * What looking around can turn up here: `{ lying, hidden }`, lists of entries. `beaten`: trainers already behind the player on a road
- * they are still on (nothing further ahead is in reach); `db` knows who guards what (`allTrainers`). `hidden` takes the machine; `quest` stands among them.
+ * they are still on (nothing further ahead is in reach); `db` knows who guards what (`allTrainers`) and which spots are shut. `hidden` takes the machine; `quest` stands among them.
  */
 export function inReach(world, rs, id, beaten = Infinity, db = null) {
-  const { field, hidden } = findsOf(world, rs, id);
+  const { field, hidden } = findsOf(db, world, rs, id);
   const quest = questHere(world, rs, id);
   return {
     lying: field.filter((e) => !rs.collectedItems?.includes(e.id) && !outOfReach(db, rs, e) && (e.over || (e.afterTrainerIdx ?? -1) < beaten)),
@@ -196,7 +196,7 @@ export function lookAround(db, world, rs, id, beaten = Infinity) {
  * `db` (optional) resolves `nameKo` / `icon` / `lockKo`; without it the slug is used.
  */
 export function countFinds(world, rs, placeId, db = null) {
-  const { field, hidden } = findsOf(world, rs, placeId);
+  const { field, hidden } = findsOf(db, world, rs, placeId);
   const got = new Map((rs?.collectedItems || []).map((id, i) => [id, i]));
   const gotHidden = new Map((rs?.collectedHiddenItems || []).map((id, i) => [id, i]));
   const describe = (entry, isHidden) => {

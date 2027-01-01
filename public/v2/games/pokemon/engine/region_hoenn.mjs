@@ -1,8 +1,9 @@
 /**
  * What only this region needs from the engine: its own corner of the save (`rs.hoenn`), the side of the story that is taken once and for all
  * (`rs.variant`) and the rules its data asks for by name. region.mjs hands these out by the id of the region; nothing here runs for another
- * one. A leaf: no imports, no DOM.
+ * one. Imports nothing but the contract (region_contract.mjs), no DOM.
  */
+import { defineRegion } from './region_contract.mjs';
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const strings = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === 'string' && x))] : []);
@@ -188,6 +189,6 @@ function spotShut(rs, placeId, spot) {
   return Boolean(here) && here.kind === placeId.slice(MIRAGE_STAGE.length) && here.spot !== spot;
 }
 
-export default Object.freeze({
+export default defineRegion({
   choices, onClear, rules, assets, leaguePrizes: Object.freeze([STRONG_PRIZE]), onLeagueWin, onBattleEnd, formsMet, seal, soot, mirage, spotShut,
 });

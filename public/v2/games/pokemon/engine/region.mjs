@@ -15,6 +15,8 @@ import hoenn from './region_hoenn.mjs';
 import johto from './region_johto.mjs';
 import kanto from './region_kanto.mjs';
 
+export { HOOKS } from './region_contract.mjs';
+
 const DATA = new URL('../data/', import.meta.url);
 const SHARED_FILES = ['pokedex', 'moves', 'abilities', 'items', 'rules', 'regions'];
 const REGION_FILES = ['story', 'world', 'rules', 'rematches'];
@@ -82,10 +84,8 @@ export function textOf(db, key) {
   return TEXTS[key]?.(region) || region.nameKo;
 }
 
-/** What a region brings along beside its data (region_<id>.mjs): `{ choices, onClear, rules, disguise, assets, roam, leaguePrizes, onLeagueWin,
- * onBattleEnd }`, each of them optional. `onLeagueWin(rs, { champion, stronger })` may return what it hands over beside the usual prize (`[{ slug, qty }]`,
- * named in `leaguePrizes`). `onBattleEnd(db, rs, battle, outcome)` runs once per battle, when the party has its own values back; it may return a
- * line to say. */
+/** What a region brings along beside its data (region_<id>.mjs, each through `defineRegion`): the hooks of `HOOKS` in region_contract.mjs, every one of them
+ * optional. Ask with the `db` of the region that is meant: without one it is the region being played. */
 const OWN = Object.freeze({ johto, kanto, hoenn });
 const ownById = (id) => (Object.hasOwn(OWN, id) ? OWN[id] : {});
 export const ownOf = (db) => ownById(regionOf(db).id);
@@ -94,7 +94,7 @@ export const ownOf = (db) => ownById(regionOf(db).id);
 export const assetOf = (db, key) => configOf(db).assets?.[key] ?? ownOf(db).assets?.[key] ?? null;
 
 /** The player drawn: `front`, `back`, `head` (on the map), `ride` (sitting on a Pokémon, looking right), `card`, and `partner` = the childhood friend, the one who was not picked. */
-const PLAYER_ART = Object.freeze({
+export const PLAYER_ART = Object.freeze({
   frontMale: 'trainers/player_male_front.png', frontFemale: 'trainers/player_female_front.png',
   backMale: 'trainers/player_male_back.png', backFemale: 'trainers/player_female_back.png',
   headMale: 'ui/map/head_male.png', headFemale: 'ui/map/head_female.png',

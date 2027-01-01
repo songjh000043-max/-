@@ -1,8 +1,9 @@
 /**
  * What only this region needs from the engine: its own corner of the save (`rs.kanto`), the two choices that are made once and for all
  * (the fossil of Mt. Moon, the Pokémon of the Fighting Dojo), the ghosts of the Pokémon Tower and the rules its data asks for by name. region.mjs hands these out by the
- * id of the region; nothing here runs for another one. A leaf: no imports, no DOM.
+ * id of the region; nothing here runs for another one. Imports nothing but the contract (region_contract.mjs), no DOM.
  */
+import { defineRegion } from './region_contract.mjs';
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const strings = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === 'string' && x))] : []);
@@ -114,4 +115,4 @@ function onLeagueWin(rs, { stronger }) {
   if (stronger) rs.leagueStrongWins = (Number(rs.leagueStrongWins) || 0) + 1;
 }
 
-export default Object.freeze({ choices, onClear, rules, disguise, assets, onLeagueWin });
+export default defineRegion({ choices, onClear, rules, disguise, assets, onLeagueWin });

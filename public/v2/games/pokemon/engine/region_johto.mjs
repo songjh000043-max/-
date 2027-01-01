@@ -1,8 +1,10 @@
 /**
  * What only this region needs from the engine: its own corner of the save (`rs.johto`), the choice of the feather, the phone
  * numbers of the Gym Leaders, the roads the two beasts run on and the rules its data asks for by name. region.mjs hands these
- * out by the id of the region; nothing here runs for another one. A leaf: no imports, no DOM.
+ * out by the id of the region; nothing here runs for another one. Imports nothing but the contract
+ * (region_contract.mjs), no DOM.
  */
+import { defineRegion } from './region_contract.mjs';
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const strings = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === 'string' && x))] : []);
@@ -140,4 +142,4 @@ function onLeagueWin(rs, { champion, stronger }) {
 /** How often Red was beaten: once in the story, then whenever he was met again. */
 const redWins = (rs) => (rs?.completedStages?.includes('jpg_red') ? 1 : 0) + (Number(rs?.rematch?.wins?.trainer_red) || 0);
 
-export default Object.freeze({ choices, onClear, rules, assets, roam, redWins, onLeagueWin });
+export default defineRegion({ choices, onClear, rules, assets, roam, redWins, onLeagueWin });

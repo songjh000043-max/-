@@ -11,8 +11,10 @@
  * east, south and west, quarters it is turned by; `turns` `[x, z, other arrow, switch x, switch z]`; `ice` `[z0, z1]` = the rows of each room of ice.
  * Tiles: `+` a crossing where the ride goes on, `k` thin ice, `y` stairs shut until the ice before them was all walked on, `s` steps that lead down only.
  * `layer`: how high a tile of the arrows lies (`3` floor, `4` over it, `f` a crossing of both, `0` a ramp).
+ * A kind of engine/gym_registry.mjs is asked first, wherever the kind decides.
  */
 import { ARROWS } from './gym_locks.mjs';
+import { gymKindOf } from './gym_registry.mjs';
 
 const WAYS = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] };
 const FAR = 128; // tiles in a row of the save's numbers
@@ -22,11 +24,15 @@ const at = (rows, x, z) => rows?.[z]?.[x];
 const isAt = (x, z) => ([a, b]) => a === x && b === z;
 
 export const FLOOR_KINDS = Object.freeze(['museum_paths', 'lit_floor', 'colour_fences', 'floor_holes', 'ability_doors', 'turnstiles', 'arrow_switches', 'thin_ice']);
+/** One of those halls, or a kind with a handler of its own: whoever leaves begins at the door again, and a tap in the middle of a tile means that tile. */
+export const isFloorKind = (kind) => FLOOR_KINDS.includes(kind) || gymKindOf(kind) !== null;
 
 /* ---------------- the board ---------------- */
 
 /** What a new board of this kind holds beside where the player is. */
 export function newFloor(def) {
+  const own = gymKindOf(def.kind)?.newFloor?.(def);
+  if (own != null) return own;
   if (def.kind === 'colour_fences' || def.kind === 'arrow_switches') return { flip: 0 };
   if (def.kind === 'floor_holes') return { seen: [] };
   if (def.kind === 'turnstiles') return { turns: def.posts.reduce((sum, [, , , turned], i) => sum + turned * 4 ** i, 0) };
@@ -36,6 +42,8 @@ export function newFloor(def) {
 
 /** Does the save hold what the kind needs, and nothing it cannot be? */
 export function fitsFloor(def, board) {
+  const own = gymKindOf(def.kind)?.fitsFloor?.(def, board);
+  if (own != null) return own;
   if (Object.keys(newFloor(def)).some((key) => board[key] == null)) return false;
   if (def.kind === 'colour_fences') return board.flip < 2 && !isFenced(def, board, board.x, board.z);
   if (def.kind === 'arrow_switches') return board.flip < 2 ** def.turns.length;
@@ -50,6 +58,8 @@ export function fitsFloor(def, board) {
 
 /** The board of somebody who walked out of the Gym: they come in at the door again, and what was opened for good stays open. */
 export function outsideFloor(def, board, fresh) {
+  const own = gymKindOf(def.kind)?.outsideFloor?.(def, board, fresh);
+  if (own != null) return own;
   const kept = { thin_ice: ['open'], floor_holes: ['seen'] }[def.kind] || [];
   return { ...fresh, ...Object.fromEntries(kept.map((key) => [key, board[key]])) };
 }
@@ -163,6 +173,8 @@ export function iceLeft(def, board) {
 
 /** Closed by the machinery of the kind for somebody who steps onto `x`, `z` going `dir`. */
 export function shutByFloor(def, board, room, x, z, dir, beaten) {
+  const own = gymKindOf(def.kind)?.shutByFloor?.(def, board, room, x, z, dir, beaten);
+  if (own != null) return own;
   switch (def.kind) {
     case 'colour_fences': return isFenced(def, board, x, z);
     case 'ability_doors': { const way = room.ways?.find((w) => w.x === x && w.z === z); return Boolean(way?.id) && !beaten.has(way.id); }
@@ -177,6 +189,8 @@ export function shutByFloor(def, board, room, x, z, dir, beaten) {
 
 /** What stands on a tile: `{ kind: 'leader' | 'star' | 'exhibit' | 'chat', i }` or null. */
 export function floorThing(def, x, z, roomId) {
+  const own = gymKindOf(def.kind)?.floorThing?.(def, x, z, roomId);
+  if (own != null) return own;
   if (def.partner?.room === roomId && def.partner.x === x && def.partner.z === z) return { kind: 'leader' };
   const star = def.turns ? def.turns.findIndex(([, , , a, b]) => a === x && b === z) : -1;
   if (star >= 0) return { kind: 'star', i: star };
@@ -189,6 +203,8 @@ export function floorThing(def, x, z, roomId) {
 
 /** Does standing on this tile start something of the kind? `{ kind, … }` or null. `dir` = the way of the step. */
 export function floorTrigger(def, board, room, x, z, dir = '') {
+  const own = gymKindOf(def.kind)?.floorTrigger?.(def, board, room, x, z, dir);
+  if (own != null) return own;
   if (def.kind === 'colour_fences') return def.presses.some(isAt(x, z)) ? { kind: 'fence', opens: shutTone(board) } : null;
   if (def.kind === 'floor_holes') {
     const i = holeOn(def, room.id, x, z);
@@ -210,6 +226,8 @@ export function holeOn(def, roomId, x, z) {
 
 /** What the tile under the player sets off: frames, and `go` = the room it leads to, `{ room, x, z, dir, why }`. */
 export function arriveOnFloor(def, board, room) {
+  const own = gymKindOf(def.kind)?.arriveOnFloor?.(def, board, room);
+  if (own != null) return own;
   const { x, z } = board;
   if (def.kind === 'colour_fences' && def.presses.some(isAt(x, z))) {
     board.flip ^= 1;

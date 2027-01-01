@@ -7,9 +7,10 @@ import {
   actGym, BACK, DIRS, clockStage, freshBoard, GYM_PUZZLE_KO, GYM_SKIP_COST, gymBeaten, gymBoard, gymPuzzleOf, gymPuzzleOpen, leaveGymBoard, moveGym, newBoard,
   pairAgain, personAt, resetGymBoard, roomOf, solveGymPuzzle, thingAt, tileAt,
 } from '../engine/gym_puzzle.mjs';
-import { arrowAt, FLOOR_KINDS, iceAt, iceLeft, isFenced, shutTone } from '../engine/gym_floors.mjs';
+import { arrowAt, iceAt, iceLeft, isFenced, isFloorKind, shutTone } from '../engine/gym_floors.mjs';
 import { answerQuiz, besideCan, isGateOpen } from '../engine/gym_locks.mjs';
 import { isStuck } from '../engine/gym_machines.mjs';
+import { gymKindOf } from '../engine/gym_registry.mjs';
 import { besideTile, floodGym, litAt, nearestTile, pathToTile, reachableTargets, slidesFrom, stepToward } from '../engine/gym_route.mjs';
 import { withJosa } from '../engine/josa.mjs';
 import { costTag } from '../engine/points.mjs';
@@ -144,8 +145,10 @@ export function createGymPuzzleFeature(ctx) {
   const trainerOf = (id) => folkOf(stageOf(ui.id)).find((t) => t.id === id);
   const beatenNow = () => practice?.beaten || gymBeaten(stageOf(ui.id), ctx.rs());
   const boardNow = () => practice?.board || gymBoard(db, ctx.rs(), ui.id);
+  /** What a kind with a handler of its own (engine/gym_registry.mjs) says here, '' = nothing: the shared words follow. */
+  const ownKo = (method) => gymKindOf(ui.def.kind)?.[method]?.(ui.def, boardNow()) || '';
   /** How the floor on screen is played; where fences are, what the next press on a switch does. */
-  const howKo = () => (ui.def.fences ? `스위치를 밟으면 ${withJosa(FENCE_KO[shutTone(boardNow())], '이', '가')} 열리고 ${withJosa(FENCE_KO[shutTone({ flip: boardNow().flip ? 0 : 1 })], '이', '가')} 닫혀요.` : HOW[ui.def.kind]);
+  const howKo = () => ownKo('howKo') || (ui.def.fences ? `스위치를 밟으면 ${withJosa(FENCE_KO[shutTone(boardNow())], '이', '가')} 열리고 ${withJosa(FENCE_KO[shutTone({ flip: boardNow().flip ? 0 : 1 })], '이', '가')} 닫혀요.` : HOW[ui.def.kind]);
   const placeKo = (id) => `${stageOf(id).locationKo} 체육관`;
 
   function saveSoon() {
@@ -189,7 +192,7 @@ export function createGymPuzzleFeature(ctx) {
     const dpr = Math.min(3, globalThis.devicePixelRatio || 1);
     const [W, H] = [Math.round(w * dpr), Math.round(h * dpr)];
     if (ui.canvas.width !== W || ui.canvas.height !== H) Object.assign(ui.canvas, { width: W, height: H });
-    ui.zoom = Math.max(1, Math.round(W / DS_W), FLOOR_KINDS.includes(ui.def.kind) ? Math.ceil(1.5 * dpr) : 1); // close by a tile of the halls is as large as a finger
+    ui.zoom = Math.max(1, Math.round(W / DS_W), isFloorKind(ui.def.kind) ? Math.ceil(1.5 * dpr) : 1); // close by a tile of the halls is as large as a finger
     ui.dpr = W / w;
     draw();
   }
@@ -248,6 +251,10 @@ export function createGymPuzzleFeature(ctx) {
       const [x, z, h] = [s.x, s.z, s.h];
       return play(ms, (t) => { s.x = slide(x, to.x, t); s.z = slide(z, to.z, t); s.h = slide(h, to.h ?? h, t); more(t); }, mine);
     };
+    const own = gymKindOf(ui.def.kind)?.showFrame?.(frame, {
+      def: ui.def, scene: s, after, go, play: (ms, step) => play(ms, step, mine), change: (more, ms) => change(after, mine, more, ms), burst: (x, z, tones) => burst(x, z, tones, mine),
+    });
+    if (own != null) return own;
     switch (frame.type) {
       case 'step':
       case 'slide':
@@ -543,6 +550,8 @@ export function createGymPuzzleFeature(ctx) {
   function floorKo(last, frames) {
     const { def } = ui;
     const board = boardNow();
+    const own = gymKindOf(def.kind)?.tellKo?.(last, frames, def, board);
+    if (own) return own;
     if (last.type === 'fence') return `${withJosa(FENCE_KO[shutTone({ flip: last.to ? 0 : 1 })], '이', '가')} 열리고 ${withJosa(FENCE_KO[shutTone({ flip: last.to })], '이', '가')} 닫혔다.`;
     if (last.type === 'star') return starKo(last.i, board);
     if (last.type === 'glide') return '별빛을 타고 끝까지 흘러왔다.';
@@ -583,6 +592,8 @@ export function createGymPuzzleFeature(ctx) {
     if (res.meet) { await meet(res.meet); return; }
     if (res.frames) { await walk(before, board, { frames: res.frames }); survey(); return; }
     if (res.quiz != null) { ask(res.quiz); return; }
+    const own = gymKindOf(ui.def.kind)?.lookKo?.(res, ui.def, board);
+    if (own) { say(own); saveSoon(); survey(); return; }
     if (res.look === 'photo') { say(ui.def.photo.lookKo); return; }
     if (res.look === 'exhibit') { say(ui.def.exhibits[res.i].textKo); return; }
     if (res.look === 'chat') { say(`“${ui.def.chats[res.i].sayKo}”`); return; }
@@ -917,6 +928,8 @@ export function createGymPuzzleFeature(ctx) {
   /** What to say of a door, a fence or stairs that are shut, '' = none is there. */
   function shutKo(board, { x, z }) {
     const { def } = ui;
+    const own = gymKindOf(def.kind)?.shutKo?.(def, board, { x, z });
+    if (own) return own;
     const room = roomOf(def, board.room);
     const way = room.ways?.find((w) => w.x === x && z <= w.z);
     if (way) return `${withJosa(way.signKo, '으로', '로')} 가는 문이다. 이 방의 트레이너를 이기면 열린다.`;
@@ -925,7 +938,7 @@ export function createGymPuzzleFeature(ctx) {
   }
   /** What a tap means: `{ target }`, `{ push }`, `{ slide }`, `{ step }`, `{ tile }`, `{ self }`, or `{ no }` = what to say instead. */
   function meaning(tap) {
-    const noWay = NO_WAY_KO[ui.def.kind] || '아직 그쪽으로 이어진 길이 없다.';
+    const noWay = ownKo('noWayKo') || NO_WAY_KO[ui.def.kind] || '아직 그쪽으로 이어진 길이 없다.';
     const { def, sight } = ui;
     const board = boardNow();
     const at = (o, dz = 0) => o.x === tap.x && o.z === tap.z + dz;
@@ -950,7 +963,7 @@ export function createGymPuzzleFeature(ctx) {
     if (lane) return { slide: lane.dir };
     if (at(board)) return { self: true };
     // A finger that missed: the nearest thing, on floor that can be walked on only what is all but touched.
-    const exact = FLOOR_KINDS.includes(def.kind); // so many things lie side by side there that a tap in the middle of a tile means that tile
+    const exact = isFloorKind(def.kind); // so many things lie side by side there that a tap in the middle of a tile means that tile
     const most = (rest ? (tap.mouse ? 0 : exact ? 10 * tap.css : Math.min(FINGER, 20 * tap.css)) : dim ? 10 : FINGER) / tap.css;
     const off = ([x, y]) => Math.hypot(tap.px - x, tap.py - y);
     const close = [
@@ -1077,6 +1090,8 @@ export function createGymPuzzleFeature(ctx) {
   /** What a goal is called on its button. */
   function nameGoal(t) {
     const { def } = ui;
+    const own = gymKindOf(def.kind)?.nameGoal?.(t, def, boardNow());
+    if (own) return own;
     if (t.kind === 'leader') return `${LEADER_KO} ${bossKo()}에게 도전`;
     if (t.kind === 'light') return '스위치 밟기';
     if (t.kind === 'fence') return `${FENCE_KO[t.opens]} 열기`;
@@ -1146,7 +1161,7 @@ export function createGymPuzzleFeature(ctx) {
       ? [...choice.pushes.map(({ dir }) => ({ key: `push:${dir}`, kind: 'push', name: `${DIR_KO[dir]} 민다`, spot: { x: choice.x + DIRS[dir][0], z: choice.z + DIRS[dir][1] }, run: () => use(choice, dir) })),
         ...(choice.pushes.length < GOALS ? [{ key: 'push:no', kind: 'stop', name: '그만두기', run: () => { choice = null; say(howKo()); survey(); } }] : [])]
       : goalsNow().map(({ t, name }) => ({ key: t.key, kind: t.kind, name, spot: t, run: () => use(t) }));
-    const none = NONE_KO[ui.sight.slides.length ? 'slides' : ui.def.kind] || '맵에서 갈 곳을 눌러요';
+    const none = ownKo('noneKo') || NONE_KO[ui.sight.slides.length ? 'slides' : ui.def.kind] || '맵에서 갈 곳을 눌러요';
     const now = JSON.stringify([none, ...row.map((r) => [r.key, r.name])]);
     ui.runs = new Map(row.map((r) => [r.key, r]));
     if (ui.goals.dataset.pkGoals === now) return;
