@@ -1,0 +1,980 @@
+{
+ "version": 1,
+ "pictures": {},
+ "stageToMapId": {
+  "un01_aspertia_home": "ASPERTIA_CITY",
+  "un_tw_aspertia": "ASPERTIA_CITY",
+  "un01_bianca_starter": "ASPERTIA_CITY",
+  "un01_hugh_first": "ASPERTIA_CITY",
+  "un01_town_map": "ASPERTIA_CITY",
+  "un_rt019": "ROUTE_19",
+  "un01_alder_meet": "ROUTE_19",
+  "un_tw_floccesy": "FLOCCESY_TOWN",
+  "un_rt020": "ROUTE_20",
+  "un_floccesy_ranch": "FLOCCESY_RANCH",
+  "un01_ranch_hugh": "FLOCCESY_RANCH",
+  "un01_ranch_herdier": "FLOCCESY_RANCH",
+  "un01_alder_training": "FLOCCESY_TOWN",
+  "un_gym_aspertia": "ASPERTIA_CITY",
+  "un02_dark_grass": "ROUTE_20",
+  "un_tw_virbank": "VIRBANK_CITY",
+  "un02_roxie_captain": "VIRBANK_CITY",
+  "un_gym_virbank": "VIRBANK_CITY",
+  "un_pokestar_studios": "POKESTAR_STUDIOS",
+  "un02_pokestar_movie": "POKESTAR_STUDIOS",
+  "un02_virbank_plasma": "VIRBANK_CITY",
+  "un02_ship_castelia": "VIRBANK_CITY",
+  "un_tw_castelia": "CASTELIA_CITY",
+  "un03_iris_meet": "CASTELIA_CITY",
+  "un_castelia_sewers": "CASTELIA_SEWERS",
+  "un03_sewers_plasma": "CASTELIA_SEWERS",
+  "un_gym_castelia": "CASTELIA_CITY",
+  "un_rt004": "ROUTE_4",
+  "un03_colress_meet": "ROUTE_4",
+  "un_join_avenue": "JOIN_AVENUE",
+  "un03_join_avenue": "JOIN_AVENUE",
+  "un_tw_nimbasa": "NIMBASA_CITY",
+  "un04_nimbasa_plasma": "NIMBASA_CITY",
+  "un_gym_nimbasa": "NIMBASA_CITY",
+  "un_rt005": "ROUTE_5",
+  "un04_bianca_fly": "ROUTE_5",
+  "un_driftveil_drawbridge": "DRIFTVEIL_DRAWBRIDGE",
+  "un_tw_driftveil": "DRIFTVEIL_CITY",
+  "un05_rood": "DRIFTVEIL_CITY",
+  "un_gym_driftveil": "DRIFTVEIL_CITY",
+  "un_pwt": "PWT",
+  "un05_pwt_first": "PWT",
+  "un05_frigate_first": "PWT",
+  "un_rt006": "ROUTE_6",
+  "un05_cheren_surf": "ROUTE_6",
+  "un_chargestone_cave": "CHARGESTONE_CAVE",
+  "un05_chargestone_bianca": "CHARGESTONE_CAVE",
+  "un_tw_mistralton": "MISTRALTON_CITY",
+  "un06_juniper_meet": "MISTRALTON_CITY",
+  "un_rt007": "ROUTE_7",
+  "un_celestial_tower": "CELESTIAL_TOWER",
+  "un06_celestial_bell": "CELESTIAL_TOWER",
+  "un_gym_mistralton": "MISTRALTON_CITY",
+  "un06_plane_lentimas": "MISTRALTON_CITY",
+  "un_tw_lentimas": "LENTIMAS_TOWN",
+  "un_reversal_mountain": "REVERSAL_MOUNTAIN",
+  "un07_reversal_bianca": "REVERSAL_MOUNTAIN",
+  "un_tw_undella": "UNDELLA_TOWN",
+  "un07_undella_hugh": "UNDELLA_TOWN",
+  "un_rt013": "ROUTE_13",
+  "un_tw_lacunosa": "LACUNOSA_TOWN",
+  "un07_lacunosa_tale": "LACUNOSA_TOWN",
+  "un07_lacunosa_zinzolin": "LACUNOSA_TOWN",
+  "un_rt012": "ROUTE_12",
+  "un_village_bridge": "VILLAGE_BRIDGE",
+  "un_rt011": "ROUTE_11",
+  "un_tw_opelucid": "OPELUCID_CITY",
+  "un08_iris_opelucid": "OPELUCID_CITY",
+  "un_gym_opelucid": "OPELUCID_CITY",
+  "un08_opelucid_frozen": "OPELUCID_CITY",
+  "un_marine_tube": "MARINE_TUBE",
+  "un_tw_humilau": "HUMILAU_CITY",
+  "un08_marlon_meet": "HUMILAU_CITY",
+  "un_gym_humilau": "HUMILAU_CITY",
+  "un08_marlon_belief": "HUMILAU_CITY",
+  "un_rt022": "ROUTE_22",
+  "un08_colress_machine": "ROUTE_22",
+  "un_rt021": "ROUTE_21",
+  "un_seaside_cave": "SEASIDE_CAVE",
+  "un08_seaside_crustle": "SEASIDE_CAVE",
+  "un08_frigate_board": "ROUTE_21",
+  "un_plasma_frigate": "PLASMA_FRIGATE",
+  "un08_frigate_zinzolin": "PLASMA_FRIGATE",
+  "un08_frigate_colress": "PLASMA_FRIGATE",
+  "un08_frigate_ghetsis": "PLASMA_FRIGATE",
+  "un_giant_chasm": "GIANT_CHASM",
+  "un08_chasm_rood": "GIANT_CHASM",
+  "un08_kyurem_story": "GIANT_CHASM",
+  "un08_ghetsis": "GIANT_CHASM",
+  "un_rt023": "ROUTE_23",
+  "un_victory_road": "VICTORY_ROAD",
+  "un09_badge_gates": "VICTORY_ROAD",
+  "un09_n_waterfall": "VICTORY_ROAD",
+  "un09_hugh_league": "VICTORY_ROAD",
+  "un_tw_league": "POKEMON_LEAGUE",
+  "un_lg_shauntal": "POKEMON_LEAGUE",
+  "un_lg_grimsley": "POKEMON_LEAGUE",
+  "un_lg_caitlin": "POKEMON_LEAGUE",
+  "un_lg_marshal": "POKEMON_LEAGUE",
+  "un_lg_iris": "POKEMON_LEAGUE",
+  "un_pg_homecoming": "ASPERTIA_CITY",
+  "un_ns_castle": "NS_CASTLE",
+  "un_pg_ns_castle": "NS_CASTLE",
+  "un_dragonspiral_tower": "DRAGONSPIRAL_TOWER",
+  "un_pg_dragonspiral": "DRAGONSPIRAL_TOWER",
+  "un_virbank_complex": "VIRBANK_COMPLEX",
+  "un_medal_office": "MEDAL_OFFICE",
+  "un_relic_passage": "RELIC_PASSAGE",
+  "un_desert_resort": "DESERT_RESORT",
+  "un_relic_castle": "RELIC_CASTLE",
+  "un_gear_station": "GEAR_STATION",
+  "un_battle_subway": "BATTLE_SUBWAY",
+  "un_tw_anville": "ANVILLE_TOWN",
+  "un_sports_dome": "NIMBASA_STADIUM",
+  "un_rt016": "ROUTE_16",
+  "un_lostlorn_forest": "LOSTLORN_FOREST",
+  "un_mistralton_cave": "MISTRALTON_CAVE",
+  "un_guidance_chamber": "GUIDANCE_CHAMBER",
+  "un_strange_house": "STRANGE_HOUSE",
+  "un_undella_bay": "UNDELLA_BAY",
+  "un_abyssal_ruins": "ABYSSAL_RUINS",
+  "un_rt009": "ROUTE_9",
+  "un_shopping_mall": "SHOPPING_MALL",
+  "un_twist_mountain": "TWIST_MOUNTAIN",
+  "un_clay_tunnel": "CLAY_TUNNEL",
+  "un_tw_icirrus": "ICIRRUS_CITY",
+  "un_rt008": "ROUTE_8",
+  "un_icirrus_moor": "MOOR_OF_ICIRRUS",
+  "un_tubeline_bridge": "TUBELINE_BRIDGE",
+  "un_rt014": "ROUTE_14",
+  "un_abundant_shrine": "ABUNDANT_SHRINE",
+  "un_tw_black_city": "BLACK_CITY",
+  "un_black_tower": "BLACK_TOWER",
+  "un_tw_white_forest": "WHITE_FOREST",
+  "un_white_treehollow": "WHITE_TREEHOLLOW",
+  "un_rt015": "ROUTE_15",
+  "un_marvelous_bridge": "MARVELOUS_BRIDGE",
+  "un_skyarrow_bridge": "SKYARROW_BRIDGE",
+  "un_pinwheel_forest": "PINWHEEL_FOREST",
+  "un_rumination_field": "RUMINATION_FIELD",
+  "un_tw_nacrene": "NACRENE_CITY",
+  "un_rt003": "ROUTE_3",
+  "un_wellspring_cave": "WELLSPRING_CAVE",
+  "un_tw_striaton": "STRIATON_CITY",
+  "un_dreamyard": "DREAMYARD",
+  "un_rt002": "ROUTE_2",
+  "un_tw_accumula": "ACCUMULA_TOWN",
+  "un_rt001": "ROUTE_1",
+  "un_tw_nuvema": "NUVEMA_TOWN",
+  "un_rt017": "ROUTE_17",
+  "un_rt018": "ROUTE_18",
+  "un_p2_laboratory": "P2_LABORATORY",
+  "un_liberty_garden": "LIBERTY_GARDEN",
+  "un_royal_unova": "ROYAL_UNOVA",
+  "un_pledge_grove": "PLEDGE_GROVE",
+  "un_nature_preserve": "NATURE_PRESERVE",
+  "un04_subway_masters": "NIMBASA_CITY",
+  "un_cobalion": "ROUTE_13",
+  "un_virizion": "ROUTE_11",
+  "un_terrakion": "ROUTE_22",
+  "un_pg_mirror_dragon": "DRAGONSPIRAL_TOWER",
+  "un_pg_kyurem": "GIANT_CHASM",
+  "un_pg_juniper_lab": "NUVEMA_TOWN",
+  "un_pg_tornadus": "ABUNDANT_SHRINE",
+  "un_pg_thundurus": "ABUNDANT_SHRINE",
+  "un_pg_landorus": "ABUNDANT_SHRINE",
+  "un_pg_victini": "LIBERTY_GARDEN",
+  "un_pg_keldeo": "PLEDGE_GROVE",
+  "un_pg_meloetta": "CASTELIA_CITY",
+  "un_pg_genesect": "P2_LABORATORY",
+  "un_pg_hugh_undella": "UNDELLA_TOWN",
+  "un_pg_hugh_rood": "DRIFTVEIL_CITY",
+  "un_pg_alder": "FLOCCESY_TOWN",
+  "un_pg_bianca": "ROUTE_1",
+  "un_pg_cheren": "ROUTE_5",
+  "un_pg_cynthia": "UNDELLA_TOWN",
+  "un_pg_striaton_trio": "STRIATON_CITY",
+  "un_pg_shadow_triad": "ICIRRUS_CITY",
+  "un_pg_colress": "PLASMA_FRIGATE",
+  "un_pg_n_seasons": "NS_CASTLE",
+  "un_pg_memory_link": "MISTRALTON_CITY",
+  "un_pg_city_key": "ROUTE_14",
+  "un_pg_abyssal_read": "UNDELLA_TOWN",
+  "un_pg_benga_black": "BLACK_TOWER",
+  "un_pg_benga_white": "WHITE_TREEHOLLOW",
+  "un_pg_permit": "NUVEMA_TOWN",
+  "un_pg_league_strong": "POKEMON_LEAGUE"
+ },
+ "stageToTownId": {
+  "un_tw_aspertia": "aspertia",
+  "un01_aspertia_home": "aspertia",
+  "un01_bianca_starter": "aspertia",
+  "un01_hugh_first": "aspertia",
+  "un01_town_map": "aspertia",
+  "un_gym_aspertia": "aspertia",
+  "un_pg_homecoming": "aspertia",
+  "un_tw_floccesy": "floccesy",
+  "un01_alder_training": "floccesy",
+  "un_pg_alder": "floccesy",
+  "un_tw_virbank": "virbank",
+  "un02_roxie_captain": "virbank",
+  "un_gym_virbank": "virbank",
+  "un02_virbank_plasma": "virbank",
+  "un02_ship_castelia": "virbank",
+  "un_pokestar_studios": "pokestar_studios",
+  "un02_pokestar_movie": "pokestar_studios",
+  "un_tw_castelia": "castelia",
+  "un03_iris_meet": "castelia",
+  "un_gym_castelia": "castelia",
+  "un_pg_meloetta": "castelia",
+  "un_join_avenue": "join_avenue",
+  "un03_join_avenue": "join_avenue",
+  "un_tw_nimbasa": "nimbasa",
+  "un04_nimbasa_plasma": "nimbasa",
+  "un_gym_nimbasa": "nimbasa",
+  "un04_subway_masters": "nimbasa",
+  "un_tw_anville": "anville",
+  "un_tw_driftveil": "driftveil",
+  "un05_rood": "driftveil",
+  "un_gym_driftveil": "driftveil",
+  "un_pg_hugh_rood": "driftveil",
+  "un_pwt": "pwt",
+  "un05_pwt_first": "pwt",
+  "un05_frigate_first": "pwt",
+  "un_tw_mistralton": "mistralton",
+  "un06_juniper_meet": "mistralton",
+  "un_gym_mistralton": "mistralton",
+  "un06_plane_lentimas": "mistralton",
+  "un_pg_memory_link": "mistralton",
+  "un_tw_lentimas": "lentimas",
+  "un_tw_undella": "undella",
+  "un07_undella_hugh": "undella",
+  "un_pg_hugh_undella": "undella",
+  "un_pg_cynthia": "undella",
+  "un_pg_abyssal_read": "undella",
+  "un_tw_lacunosa": "lacunosa",
+  "un07_lacunosa_tale": "lacunosa",
+  "un07_lacunosa_zinzolin": "lacunosa",
+  "un_tw_opelucid": "opelucid",
+  "un08_iris_opelucid": "opelucid",
+  "un_gym_opelucid": "opelucid",
+  "un08_opelucid_frozen": "opelucid",
+  "un_tw_humilau": "humilau",
+  "un08_marlon_meet": "humilau",
+  "un_gym_humilau": "humilau",
+  "un08_marlon_belief": "humilau",
+  "un_victory_road": "victory_road",
+  "un09_badge_gates": "victory_road",
+  "un09_n_waterfall": "victory_road",
+  "un09_hugh_league": "victory_road",
+  "un_tw_league": "league",
+  "un_lg_shauntal": "league",
+  "un_lg_grimsley": "league",
+  "un_lg_caitlin": "league",
+  "un_lg_marshal": "league",
+  "un_lg_iris": "league",
+  "un_pg_league_strong": "league",
+  "un_tw_icirrus": "icirrus",
+  "un_pg_shadow_triad": "icirrus",
+  "un_tw_black_city": "black_city",
+  "un_tw_white_forest": "white_forest",
+  "un_tw_nacrene": "nacrene",
+  "un_tw_striaton": "striaton",
+  "un_pg_striaton_trio": "striaton",
+  "un_tw_accumula": "accumula",
+  "un_tw_nuvema": "nuvema",
+  "un_pg_juniper_lab": "nuvema",
+  "un_pg_permit": "nuvema"
+ },
+ "towns": [
+  {
+   "id": "aspertia",
+   "nameKo": "부채시티",
+   "subtitleKo": "하나를 한눈에 볼 수 있을 정도로 높은 산기슭 들판에 펼쳐진 도시",
+   "mapId": "ASPERTIA_CITY",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "mom"
+   ],
+   "stageIds": [
+    "un_tw_aspertia",
+    "un01_aspertia_home",
+    "un01_bianca_starter",
+    "un01_hugh_first",
+    "un01_town_map",
+    "un_gym_aspertia",
+    "un_pg_homecoming"
+   ]
+  },
+  {
+   "id": "floccesy",
+   "nameKo": "산가지마을",
+   "subtitleKo": "마을의 시작을 알리는 시계탑이 상징",
+   "mapId": "FLOCCESY_TOWN",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "un_tw_floccesy",
+    "un01_alder_training",
+    "un_pg_alder"
+   ]
+  },
+  {
+   "id": "virbank",
+   "nameKo": "모란만시티",
+   "subtitleKo": "구름과 연기로 거의 뒤덮여 있지만 마을에 사는 사람들은 활발하다",
+   "mapId": "VIRBANK_CITY",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "un_tw_virbank",
+    "un02_roxie_captain",
+    "un_gym_virbank",
+    "un02_virbank_plasma",
+    "un02_ship_castelia"
+   ]
+  },
+  {
+   "id": "pokestar_studios",
+   "nameKo": "포켓우드",
+   "subtitleKo": "정식 명칭은 포켓우드 무비 스튜디오",
+   "mapId": "POKESTAR_STUDIOS",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": false,
+   "facilities": [],
+   "stageIds": [
+    "un_pokestar_studios",
+    "un02_pokestar_movie"
+   ]
+  },
+  {
+   "id": "castelia",
+   "nameKo": "구름시티",
+   "subtitleKo": "상공의 구름을 관통할 듯한 고층 빌딩이 솟아 있는 대도시",
+   "mapId": "CASTELIA_CITY",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "name_rater"
+   ],
+   "stageIds": [
+    "un_tw_castelia",
+    "un03_iris_meet",
+    "un_gym_castelia",
+    "un_pg_meloetta"
+   ]
+  },
+  {
+   "id": "join_avenue",
+   "nameKo": "조인애버뉴",
+   "subtitleKo": "사람과 교류하는 만큼 발전해 가는 큰 거리",
+   "mapId": "JOIN_AVENUE",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": false,
+   "facilities": [],
+   "stageIds": [
+    "un_join_avenue",
+    "un03_join_avenue"
+   ]
+  },
+  {
+   "id": "nimbasa",
+   "nameKo": "뇌문시티",
+   "subtitleKo": "테마파크가 늘어선 활기 넘치는 오락 도시",
+   "mapId": "NIMBASA_CITY",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "bp_exchange"
+   ],
+   "stageIds": [
+    "un_tw_nimbasa",
+    "un04_nimbasa_plasma",
+    "un_gym_nimbasa",
+    "un04_subway_masters"
+   ]
+  },
+  {
+   "id": "anville",
+   "nameKo": "가륜마을",
+   "subtitleKo": "철도 차량이 정비되거나 머무르는 차량 기지 마을",
+   "mapId": "ANVILLE_TOWN",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": false,
+   "facilities": [],
+   "stageIds": [
+    "un_tw_anville"
+   ]
+  },
+  {
+   "id": "driftveil",
+   "nameKo": "물풍경시티",
+   "subtitleKo": "하나지방의 관문이라 불리며 많은 물품이 유통되는 항구 도시",
+   "mapId": "DRIFTVEIL_CITY",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "market",
+    "move_tutor"
+   ],
+   "stageIds": [
+    "un_tw_driftveil",
+    "un05_rood",
+    "un_gym_driftveil",
+    "un_pg_hugh_rood"
+   ]
+  },
+  {
+   "id": "pwt",
+   "nameKo": "PWT",
+   "subtitleKo": "실력에 자신 있는 트레이너들이 토너먼트로 겨룬다",
+   "mapId": "PWT",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": false,
+   "facilities": [
+    "bp_exchange"
+   ],
+   "stageIds": [
+    "un_pwt",
+    "un05_pwt_first",
+    "un05_frigate_first"
+   ]
+  },
+  {
+   "id": "mistralton",
+   "nameKo": "궐수시티",
+   "subtitleKo": "활주로 근처에서 재배하여 수확한 야채를 화물기로 수송한다",
+   "mapId": "MISTRALTON_CITY",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "move_reminder"
+   ],
+   "stageIds": [
+    "un_tw_mistralton",
+    "un06_juniper_meet",
+    "un_gym_mistralton",
+    "un06_plane_lentimas",
+    "un_pg_memory_link"
+   ]
+  },
+  {
+   "id": "lentimas",
+   "nameKo": "산로마을",
+   "subtitleKo": "화산 근처의 흙을 이용하여 만든 도기나 자기가 자랑",
+   "mapId": "LENTIMAS_TOWN",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "move_tutor"
+   ],
+   "stageIds": [
+    "un_tw_lentimas"
+   ]
+  },
+  {
+   "id": "undella",
+   "nameKo": "물결마을",
+   "subtitleKo": "여름에는 바캉스를 즐기는 사람들이 모여 북적거리는 모래 해변의 피서지",
+   "mapId": "UNDELLA_TOWN",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "un_tw_undella",
+    "un07_undella_hugh",
+    "un_pg_hugh_undella",
+    "un_pg_cynthia",
+    "un_pg_abyssal_read"
+   ]
+  },
+  {
+   "id": "lacunosa",
+   "nameKo": "보배마을",
+   "subtitleKo": "옛날부터 내려오는 풍습을 지키며 규칙적으로 사는 사람들의 마을",
+   "mapId": "LACUNOSA_TOWN",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "un_tw_lacunosa",
+    "un07_lacunosa_tale",
+    "un07_lacunosa_zinzolin"
+   ]
+  },
+  {
+   "id": "opelucid",
+   "nameKo": "쌍용시티",
+   "subtitleKo": "편리함을 추구하여 옛날의 자취를 남기지 않고 변화되어 간 도시",
+   "mapId": "OPELUCID_CITY",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "un_tw_opelucid",
+    "un08_iris_opelucid",
+    "un_gym_opelucid",
+    "un08_opelucid_frozen"
+   ]
+  },
+  {
+   "id": "humilau",
+   "nameKo": "기하시티",
+   "subtitleKo": "물결 사이로 드러난 건물이 섬처럼 보이는 리조트시티",
+   "mapId": "HUMILAU_CITY",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "move_tutor"
+   ],
+   "stageIds": [
+    "un_tw_humilau",
+    "un08_marlon_meet",
+    "un_gym_humilau",
+    "un08_marlon_belief"
+   ]
+  },
+  {
+   "id": "victory_road",
+   "nameKo": "챔피언로드",
+   "subtitleKo": "갈림길로 트레이너를 막는 포켓몬리그 마지막 관문",
+   "mapId": "VICTORY_ROAD",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": false,
+   "facilities": [],
+   "stageIds": [
+    "un_victory_road",
+    "un09_badge_gates",
+    "un09_n_waterfall",
+    "un09_hugh_league"
+   ]
+  },
+  {
+   "id": "league",
+   "nameKo": "포켓몬리그",
+   "subtitleKo": "모든 포켓몬체육관을 제패한 트레이너만이 도전할 수 있다",
+   "mapId": "POKEMON_LEAGUE",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "un_tw_league",
+    "un_lg_shauntal",
+    "un_lg_grimsley",
+    "un_lg_caitlin",
+    "un_lg_marshal",
+    "un_lg_iris",
+    "un_pg_league_strong"
+   ]
+  },
+  {
+   "id": "icirrus",
+   "nameKo": "설화시티",
+   "subtitleKo": "겨울에는 쌓이는 눈에 뒤덮여 온통 은세계가 되는 마을",
+   "mapId": "ICIRRUS_CITY",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "un_tw_icirrus",
+    "un_pg_shadow_triad"
+   ]
+  },
+  {
+   "id": "black_city",
+   "nameKo": "블랙시티",
+   "subtitleKo": "사람들이 모여 발전을 계속하는 근대적인 분위기의 도시",
+   "mapId": "BLACK_CITY",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "shop"
+   ],
+   "stageIds": [
+    "un_tw_black_city"
+   ]
+  },
+  {
+   "id": "white_forest",
+   "nameKo": "화이트포리스트",
+   "subtitleKo": "풍요로운 자연을 동경하는 사람들이 각지에서 모이는 장소",
+   "mapId": "WHITE_FOREST",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "shop"
+   ],
+   "stageIds": [
+    "un_tw_white_forest"
+   ]
+  },
+  {
+   "id": "nacrene",
+   "nameKo": "칠보시티",
+   "subtitleKo": "100여 년 전의 창고가 재활용되어 활기를 띠는 거리",
+   "mapId": "NACRENE_CITY",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center",
+    "fossil",
+    "move_tutor"
+   ],
+   "stageIds": [
+    "un_tw_nacrene"
+   ]
+  },
+  {
+   "id": "striaton",
+   "nameKo": "성신시티",
+   "subtitleKo": "눈보라를 막기 위한 계단은 이주해 온 사람들이 고향을 생각하여 만든 것이다",
+   "mapId": "STRIATON_CITY",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "un_tw_striaton",
+    "un_pg_striaton_trio"
+   ]
+  },
+  {
+   "id": "accumula",
+   "nameKo": "넝쿨마을",
+   "subtitleKo": "기복이 심한 지형 덕택에 전망이 좋은 것이 특징",
+   "mapId": "ACCUMULA_TOWN",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": true,
+   "facilities": [
+    "center"
+   ],
+   "stageIds": [
+    "un_tw_accumula"
+   ]
+  },
+  {
+   "id": "nuvema",
+   "nameKo": "마름꽃마을",
+   "subtitleKo": "기분 좋은 바닷바람이 지나가며 무언가를 예감하게 하는 시골 마을",
+   "mapId": "NUVEMA_TOWN",
+   "mapImage": "maps/unova_fly_map.png",
+   "hasCenter": false,
+   "facilities": [
+    "lab"
+   ],
+   "stageIds": [
+    "un_tw_nuvema",
+    "un_pg_juniper_lab",
+    "un_pg_permit"
+   ]
+  }
+ ],
+ "gates": {},
+ "hmPaths": {},
+ "hmUseKo": {},
+ "routeItems": {},
+ "leads": [],
+ "questItems": {},
+ "gifts": [],
+ "sceneOf": {
+  "un01_aspertia_home": "un_tw_aspertia",
+  "un01_bianca_starter": "un_tw_aspertia",
+  "un01_hugh_first": "un_tw_aspertia",
+  "un01_town_map": "un_tw_aspertia",
+  "un01_alder_meet": "un_rt019",
+  "un01_ranch_hugh": "un_floccesy_ranch",
+  "un01_ranch_herdier": "un_floccesy_ranch",
+  "un01_alder_training": "un_tw_floccesy",
+  "un_gym_aspertia": "un_tw_aspertia",
+  "un02_dark_grass": "un_rt020",
+  "un02_roxie_captain": "un_tw_virbank",
+  "un_gym_virbank": "un_tw_virbank",
+  "un02_pokestar_movie": "un_pokestar_studios",
+  "un02_virbank_plasma": "un_tw_virbank",
+  "un02_ship_castelia": "un_tw_virbank",
+  "un03_iris_meet": "un_tw_castelia",
+  "un03_sewers_plasma": "un_castelia_sewers",
+  "un_gym_castelia": "un_tw_castelia",
+  "un03_colress_meet": "un_rt004",
+  "un03_join_avenue": "un_join_avenue",
+  "un04_nimbasa_plasma": "un_tw_nimbasa",
+  "un_gym_nimbasa": "un_tw_nimbasa",
+  "un04_bianca_fly": "un_rt005",
+  "un05_rood": "un_tw_driftveil",
+  "un_gym_driftveil": "un_tw_driftveil",
+  "un05_pwt_first": "un_pwt",
+  "un05_frigate_first": "un_pwt",
+  "un05_cheren_surf": "un_rt006",
+  "un05_chargestone_bianca": "un_chargestone_cave",
+  "un06_juniper_meet": "un_tw_mistralton",
+  "un06_celestial_bell": "un_celestial_tower",
+  "un_gym_mistralton": "un_tw_mistralton",
+  "un06_plane_lentimas": "un_tw_mistralton",
+  "un07_reversal_bianca": "un_reversal_mountain",
+  "un07_undella_hugh": "un_tw_undella",
+  "un07_lacunosa_tale": "un_tw_lacunosa",
+  "un07_lacunosa_zinzolin": "un_tw_lacunosa",
+  "un08_iris_opelucid": "un_tw_opelucid",
+  "un_gym_opelucid": "un_tw_opelucid",
+  "un08_opelucid_frozen": "un_tw_opelucid",
+  "un08_marlon_meet": "un_tw_humilau",
+  "un_gym_humilau": "un_tw_humilau",
+  "un08_marlon_belief": "un_tw_humilau",
+  "un08_colress_machine": "un_rt022",
+  "un08_seaside_crustle": "un_seaside_cave",
+  "un08_frigate_board": "un_rt021",
+  "un08_frigate_zinzolin": "un_plasma_frigate",
+  "un08_frigate_colress": "un_plasma_frigate",
+  "un08_frigate_ghetsis": "un_plasma_frigate",
+  "un08_chasm_rood": "un_giant_chasm",
+  "un08_kyurem_story": "un_giant_chasm",
+  "un08_ghetsis": "un_giant_chasm",
+  "un09_badge_gates": "un_victory_road",
+  "un09_n_waterfall": "un_victory_road",
+  "un09_hugh_league": "un_victory_road",
+  "un_lg_shauntal": "un_tw_league",
+  "un_lg_grimsley": "un_tw_league",
+  "un_lg_caitlin": "un_tw_league",
+  "un_lg_marshal": "un_tw_league",
+  "un_lg_iris": "un_tw_league",
+  "un_pg_homecoming": "un_tw_aspertia",
+  "un_pg_ns_castle": "un_ns_castle",
+  "un_pg_dragonspiral": "un_dragonspiral_tower",
+  "un04_subway_masters": "un_tw_nimbasa",
+  "un_cobalion": "un_rt013",
+  "un_virizion": "un_rt011",
+  "un_terrakion": "un_rt022",
+  "un_pg_mirror_dragon": "un_dragonspiral_tower",
+  "un_pg_kyurem": "un_giant_chasm",
+  "un_pg_juniper_lab": "un_tw_nuvema",
+  "un_pg_tornadus": "un_abundant_shrine",
+  "un_pg_thundurus": "un_abundant_shrine",
+  "un_pg_landorus": "un_abundant_shrine",
+  "un_pg_victini": "un_liberty_garden",
+  "un_pg_keldeo": "un_pledge_grove",
+  "un_pg_meloetta": "un_tw_castelia",
+  "un_pg_genesect": "un_p2_laboratory",
+  "un_pg_hugh_undella": "un_tw_undella",
+  "un_pg_hugh_rood": "un_tw_driftveil",
+  "un_pg_alder": "un_tw_floccesy",
+  "un_pg_bianca": "un_rt001",
+  "un_pg_cheren": "un_rt005",
+  "un_pg_cynthia": "un_tw_undella",
+  "un_pg_striaton_trio": "un_tw_striaton",
+  "un_pg_shadow_triad": "un_tw_icirrus",
+  "un_pg_colress": "un_plasma_frigate",
+  "un_pg_n_seasons": "un_ns_castle",
+  "un_pg_memory_link": "un_tw_mistralton",
+  "un_pg_city_key": "un_rt014",
+  "un_pg_abyssal_read": "un_tw_undella",
+  "un_pg_benga_black": "un_black_tower",
+  "un_pg_benga_white": "un_white_treehollow",
+  "un_pg_permit": "un_tw_nuvema",
+  "un_pg_league_strong": "un_tw_league"
+ },
+ "people": [],
+ "berryFields": [],
+ "apricornTrees": {},
+ "config": {
+  "text": {
+   "clearKo": "하나지방 클리어",
+   "championKo": "하나 챔피언",
+   "regionDexKo": "하나도감",
+   "starterTitleKo": "벨의 가방",
+   "flyLockKo": "공중날기는 5번도로에서 벨에게 받을 수 있어요.",
+   "rumourTitleKo": "하나의 소문",
+   "rumourHintKo": "하나지방 곳곳에서 소문이 들려와요. 타운맵의 「?」를 살펴보세요.",
+   "roamPlaceKo": "하나지방 도로",
+   "starterAskKo": "이 중에 네 파트너가 될 포켓몬이 있어!",
+   "starterGuideKo": "벨의 가방에서 첫 파트너를 고르세요",
+   "introRivalLabelKo": "소꿉친구의 이름"
+  },
+  "assets": {
+   "map": "maps/unova_fly_map.png",
+   "badgeCase": null,
+   "professor": "trainers/unova/juniper.png",
+   "champion": "trainers/unova/iris.png"
+  },
+  "badgeCase": {
+   "image": null,
+   "slots": [
+    {
+     "x": 44,
+     "y": 60,
+     "w": 44
+    },
+    {
+     "x": 100,
+     "y": 60,
+     "w": 44
+    },
+    {
+     "x": 156,
+     "y": 60,
+     "w": 44
+    },
+    {
+     "x": 212,
+     "y": 60,
+     "w": 44
+    },
+    {
+     "x": 44,
+     "y": 116,
+     "w": 44
+    },
+    {
+     "x": 100,
+     "y": 116,
+     "w": 44
+    },
+    {
+     "x": 156,
+     "y": 116,
+     "w": 44
+    },
+    {
+     "x": 212,
+     "y": 116,
+     "w": 44
+    }
+   ]
+  },
+  "cardStars": [
+   {
+    "id": "clear",
+    "labelKo": "하나지방 클리어",
+    "rule": "championCleared"
+   },
+   {
+    "id": "dex",
+    "labelKo": "하나도감 완성",
+    "rule": "dexComplete"
+   },
+   {
+    "id": "pwt",
+    "labelKo": "PWT 우승",
+    "rule": "pwtChampion"
+   },
+   {
+    "id": "tower",
+    "labelKo": "마천루·수동 끝까지",
+    "rule": "bengaBeaten"
+   },
+   {
+    "id": "medal",
+    "labelKo": "메달 절반",
+    "rule": "medalHalf"
+   }
+  ],
+  "departmentStore": {
+   "placeKo": "쇼핑몰R9"
+  },
+  "legendsLockKo": "전당에 등록하면 열려요",
+  "bankLockKo": "챔피언 아이리스를 이기면 열려요",
+  "fieldMons": {
+   "cut": "427",
+   "strength": "448",
+   "fly": "227",
+   "surf": "418",
+   "waterfall": "419",
+   "dive": "320"
+  },
+  "fallbackFlyKey": "227",
+  "intro": {
+   "fields": [
+    "gender",
+    "playerName",
+    "rivalName"
+   ]
+  },
+  "dexCompleteExempt": [
+   "494",
+   "647",
+   "648",
+   "649"
+  ],
+  "homeToo": [
+   "328",
+   "329",
+   "330"
+  ],
+  "fossilLevel": 25,
+  "leagueStrongerAfter": "un_pg_dragonspiral",
+  "lookPlaces": {
+   "585": "계절에 따라 바뀌어요",
+   "586": "계절에 따라 바뀌어요",
+   "649": "카세트를 지니면 바뀌어요"
+  },
+  "dexRating": [
+   {
+    "seen": 250,
+    "textKo": "하나도감이 거의 다 찼구나! 정말 대단해!"
+   },
+   {
+    "seen": 200,
+    "textKo": "벌써 이백 종이 넘었어! 계절이 바뀌면 새로운 만남도 있을 거야."
+   },
+   {
+    "seen": 150,
+    "textKo": "하나도감의 절반을 넘겼구나! 동굴과 물가도 살펴보렴."
+   },
+   {
+    "seen": 100,
+    "textKo": "백 종을 넘겼구나! 이 기세로 계속해 보자."
+   },
+   {
+    "seen": 50,
+    "textKo": "순조로운걸! 지역마다 사는 포켓몬이 다르단다."
+   },
+   {
+    "seen": 10,
+    "textKo": "좋은 시작이야! 풀숲을 더 살펴보렴."
+   },
+   {
+    "seen": 0,
+    "textKo": "포켓몬을 만나면 도감에 기록된단다. 풀숲으로 나가 보렴."
+   }
+  ],
+  "dexCompleteKo": "하나도감을 완성했어요",
+  "finds": {
+   "giverPlaceKo": "구름시티",
+   "giverKo": "벨",
+   "bikeLockKo": "구름시티에서 자전거를 받으면 갈 수 있어요"
+  },
+  "seekerSteps": [
+   {
+    "whenKo": "배틀서처를 받으면",
+    "item": "vs-seeker"
+   },
+   {
+    "whenKo": "볼트배지를 받으면",
+    "cleared": "un_gym_nimbasa"
+   },
+   {
+    "whenKo": "레전드배지를 받으면",
+    "cleared": "un_gym_opelucid"
+   },
+   {
+    "whenKo": "웨이브배지를 받으면",
+    "cleared": "un_gym_humilau"
+   },
+   {
+    "whenKo": "챔피언을 이기면",
+    "champion": true
+   }
+  ]
+ }
+}

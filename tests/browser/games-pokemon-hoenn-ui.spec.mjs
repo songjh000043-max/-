@@ -21,7 +21,8 @@ test('등록: 기능 열일곱 가지가 켜져 있고, 정식 공개되었다',
   expect(db.region).toMatchObject({ playable: true, status: '플레이 가능', mechanics: ['mega'], files: ['facilities', 'gym_puzzles', 'frontier'] });
   expect(db.region.features).toHaveLength(17);
   for (const id of ['sootGlass', 'regiSeal', 'soaring', 'trickHouse', 'dungeonPuzzle', 'gymPuzzle', 'frontier', 'dive']) expect(hasFeature(db, id), id).toBe(true);
-  for (const id of othersOf('hoenn')) for (const own of ['sootGlass', 'regiSeal', 'soaring', 'trickHouse', 'dive', 'mega']) expect(gameData('regions').find((r) => r.id === id).features, `${id} ${own}`).not.toContain(own);
+  // L-121: 'dive' left this list when 하나지방 began. It dives as well, in 물결만 and the 해저유적.
+  for (const id of othersOf('hoenn')) for (const own of ['sootGlass', 'regiSeal', 'soaring', 'trickHouse', 'mega']) expect(gameData('regions').find((r) => r.id === id).features, `${id} ${own}`).not.toContain(own);
 });
 
 test('도감: 211종 모두 얻는 곳이 있고, 도구도 모두 얻는 곳이 있다. 나누어 준 적 없는 돌은 빠진다', () => {

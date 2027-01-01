@@ -14,6 +14,7 @@ import { FIRST } from './migrate.mjs';
 import hoenn from './region_hoenn.mjs';
 import johto from './region_johto.mjs';
 import kanto from './region_kanto.mjs';
+import unova from './region_unova.mjs';
 
 export { HOOKS } from './region_contract.mjs';
 
@@ -86,7 +87,7 @@ export function textOf(db, key) {
 
 /** What a region brings along beside its data (region_<id>.mjs, each through `defineRegion`): the hooks of `HOOKS` in region_contract.mjs, every one of them
  * optional. Ask with the `db` of the region that is meant: without one it is the region being played. */
-const OWN = Object.freeze({ johto, kanto, hoenn });
+const OWN = Object.freeze({ johto, kanto, hoenn, unova });
 const ownById = (id) => (Object.hasOwn(OWN, id) ? OWN[id] : {});
 export const ownOf = (db) => ownById(regionOf(db).id);
 

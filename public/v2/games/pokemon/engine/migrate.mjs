@@ -6,9 +6,10 @@
 import hoenn from './migrate_hoenn.mjs';
 import johto from './migrate_johto.mjs';
 import kanto from './migrate_kanto.mjs';
+import unova from './migrate_unova.mjs';
 import first from './migrate_sinnoh.mjs';
 
-const MIGRATIONS = Object.freeze({ [first.region.id]: first, johto, kanto, hoenn });
+const MIGRATIONS = Object.freeze({ [first.region.id]: first, johto, kanto, hoenn, unova });
 
 /** The region every save had before saves knew regions. The first one of the list until `regions.json` says otherwise. */
 export const FIRST = first;
