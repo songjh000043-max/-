@@ -5,9 +5,13 @@ import {
   actGym, clockStage, DIRS, GYM_PUZZLE_KO, GYM_SKIP_COST, gymBeaten, gymBoard, gymPuzzleOpen, isGymPuzzleSolved, landOn, moveGym, newBoard, normalizeGymPuzzle,
   personAt, resetGymBoard, roomOf, solveGymPuzzle, spottedBy, thingAt, tileAt,
 } from '../../public/v2/games/pokemon/engine/gym_puzzle.mjs';
+import { GYM_METHODS, gymKindOf, registeredGymKinds } from '../../public/v2/games/pokemon/engine/gym_registry.mjs';
 import { floodGym, litAt, pathToTile, reachableTargets, slidesFrom } from '../../public/v2/games/pokemon/engine/gym_route.mjs';
 import { runSpeedMode } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
+import '../../public/v2/games/pokemon/ui/gym_kind_directed_rides.mjs';
+import '../../public/v2/games/pokemon/ui/gym_kind_lily_pads.mjs';
+import '../../public/v2/games/pokemon/ui/gym_kind_wind_gusts.mjs';
 import { expectNoOverflow, gameData, openGame, patchState, playUntil, readState, winBattle } from './games-kit.mjs';
 
 const REGION = 'sinnoh';
@@ -364,6 +368,70 @@ function tapsOf(def, from, way, beaten) {
   }
   return taps;
 }
+
+/* ---------------- kinds that bring their own rules ---------------- */
+
+const OWN_KINDS = ['directed_rides', 'lily_pads', 'wind_gusts'];
+const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
+
+test('제 규칙을 가져온 세 종류: 규칙은 화면 없이도 돌고, 모르는 장면은 공용 코드에 맡기며, 파일은 정한 길이를 넘지 않는다', () => {
+  expect(registeredGymKinds().filter((k) => OWN_KINDS.includes(k)).sort()).toEqual(OWN_KINDS);
+  for (const kind of OWN_KINDS) {
+    const own = gymKindOf(kind);
+    expect(Object.keys(own).filter((m) => !GYM_METHODS.includes(m)), kind).toEqual([]);
+    for (const m of ['newFloor', 'fitsFloor', 'moveGym', 'floorTrigger', 'howKo', 'tellKo', 'floorLook', 'showFrame']) expect(typeof own[m], `${kind} ${m}`).toBe('function');
+    // A promise for a frame it does not know would swallow the frames everybody shares.
+    expect(own.showFrame.constructor.name, kind).toBe('Function');
+    for (const type of ['step', 'bump', 'nobody-knows-this']) expect(own.showFrame({ type }, { def: {}, scene: { board: {} } }), `${kind} ${type}`).toBeUndefined();
+    const [rules, screen] = ['engine', 'ui'].map((dir) => readFileSync(new URL(`${dir}/gym_kind_${kind}.mjs`, GAME), 'utf8'));
+    expect([rules.trimEnd().split('\n').length <= 260, screen.trimEnd().split('\n').length <= 220], kind).toEqual([true, true]);
+    expect(rules, kind).not.toMatch(/\b(document|window|navigator)\b|from '\.\.\/ui\//);
+    // Steps alone move these floors: no clock, no calendar. And no region is called by its name.
+    for (const text of [rules, screen]) expect(text, kind).not.toMatch(/Date\b|setTimeout|setInterval|performance\.now|'(sinnoh|kanto|johto|hoenn|unova)'/);
+  }
+});
+
+test('제 규칙을 가져온 세 종류: 새 판은 저장에 들어가고, 망가진 판은 처음부터 다시 선다', () => {
+  const own = gameData('unova_gym_puzzles').gyms;
+  const db2 = { gym_puzzles: { gyms: own } };
+  for (const kind of OWN_KINDS) {
+    const [id, def] = Object.entries(own).find(([, d]) => d.kind === kind);
+    const rs = { stageId: id };
+    const fresh = structuredClone(gymBoard(db2, rs, id, steady));
+    expect(fresh, id).toMatchObject({ room: def.start.room, x: def.start.x, z: def.start.z });
+    rs.gymPuzzle = normalizeGymPuzzle(JSON.parse(JSON.stringify(rs.gymPuzzle)));
+    expect(gymBoard(db2, rs, id, steady), id).toEqual(fresh);
+    for (const field of { directed_rides: ['open'], lily_pads: ['carts', 'flip', 'open'], wind_gusts: ['turns'] }[kind]) {
+      const broken = structuredClone(fresh);
+      delete broken[field];
+      rs.gymPuzzle.boards[id] = broken;
+      expect(gymBoard(db2, rs, id, steady), `${id} ${field}`).toEqual(fresh);
+    }
+  }
+});
+
+test('사람이 지키는 칸 P는 어느 쪽에서도 밟을 수 없고, 거기 선 저장은 받지 않는다', () => {
+  const tiles = ['#####', '#...#', '#.P.#', '#...#', '#####'];
+  const def = { id: 'p_tile', kind: 'plain', start: { room: 'main', x: 1, z: 3 }, rooms: [{ id: 'main', tiles }], trainers: [], leader: { art: 'x', room: 'main', x: 9, z: 9 }, statues: [] };
+  for (const [dir, [dx, dz]] of Object.entries(DIRS)) {
+    const b = { ...newBoard(def, steady), x: 2 - dx, z: 2 - dz };
+    const { frames } = moveGym(def, b, dir, { beaten: new Set(), rng: steady });
+    expect([frames.at(-1).type, b.x, b.z], dir).toEqual(['bump', 2 - dx, 2 - dz]);
+  }
+  expect(floodGym(def, newBoard(def, steady)).rest.has('2,2')).toBe(false);
+  const rs = { gymPuzzle: normalizeGymPuzzle({ boards: { p: { ...newBoard(def, steady), x: 2, z: 2 } }, solved: [], skipped: [] }) };
+  expect(gymBoard({ gym_puzzles: { gyms: { p: def } } }, rs, 'p', steady)).toMatchObject({ x: 1, z: 3 });
+});
+
+test('앞선 네 지방의 스물여섯 판은 새 칸도 새 종류도 쓰지 않아 공용 규칙 그대로 돈다', () => {
+  const old = gameData('regions').filter((r) => r.startStageId && r.gen < 5).flatMap(({ id }) => Object.entries(gameData(`${id}_gym_puzzles`).gyms));
+  expect(old.length).toBe(26);
+  for (const [id, def] of old) {
+    expect(gymKindOf(def.kind), id).toBeNull();
+    expect([def.glow, def.rides, def.wind, def.lilies, def.undo, def.trainers.some((t) => t.trigger)], id).toEqual([undefined, undefined, undefined, undefined, undefined, false]);
+    expect(def.rooms.some((room) => room.tiles.some((r) => /[Pq]/.test(r))), id).toBe(false);
+  }
+});
 
 test('누를 곳: 걸어갈 수 있는 바닥은 규칙 그대로 이어지고, 풀이의 모든 장치가 누를 수 있는 것으로 나온다', () => {
   for (const [id, def] of Object.entries(gyms)) {

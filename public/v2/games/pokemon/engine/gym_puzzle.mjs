@@ -16,13 +16,16 @@
  * Heights are counted in half tiles. `tiles`: `#` closed, `.` floor, `i` ice, `=` / `|` a way that is closed north and south / east and west,
  * `D` floor the water can cover, `H` `M` `L` ways only for who stands at the low / middle / high water, `w` the mat at the door, `n` a doorway,
  * `N` `S` `E` `W` a rail on that side of the tile, `~` lava (only a raft on it can be walked on), `x` a wall nobody sees, `<` `>` `^` `v` `o` arrows and
- * where they let go.
+ * where they let go, `P` a tile somebody of the Gym stands on and nobody else can.
  * A board in the save: `{ room, x, z, h, dir, n }` and what its kind needs. `n` counts the presses: people look around by it.
  */
 import { arriveOnFloor, fitsFloor, floorThing, isFloorKind, newFloor, outsideFloor, pushedGate, rideFrom, shutByFloor, turnGate } from './gym_floors.mjs';
 import { cartAt, isStuck, leverAt, pushBlock, raftAt, rideCart, workRaft } from './gym_machines.mjs';
 import { ARROWS, gateAt, hideSwitches, isGateOpen, quizAt, searchCan } from './gym_locks.mjs';
 import { gymKindOf } from './gym_registry.mjs';
+import './gym_kind_directed_rides.mjs';
+import './gym_kind_wind_gusts.mjs';
+import './gym_kind_lily_pads.mjs';
 import { isBeaten, passBeaten } from './trainers.mjs';
 
 export const GYM_SKIP_COST = 3;
@@ -218,7 +221,7 @@ export function shutFloor(def, board, room, x, z, h, dir, beaten) {
   if (def.clock && clockShut(def, clockStage(def, beaten), x, z)) return true;
   if (LEVEL_NEEDED[tile] != null && h !== LEVEL_NEEDED[tile]) return true;
   if (room.shut && gearShut(room, board.rot, x, z)) return true;
-  if (tile === 'x' || (tile === 'D' && land.wet)) return true;
+  if (tile === 'x' || tile === 'P' || (tile === 'D' && land.wet)) return true;
   if (tile === '#') { const gate = gateAt(def, x, z); return gate < 0 || !isGateOpen(def, board, gate, beaten); }
   if (tile === '~' && !raftAt(board, x, z)) return true;
   if (tile === RAIL[BACK[dir]] || tileAt(room, x - DIRS[dir][0], z - DIRS[dir][1]) === RAIL[dir]) return true;
@@ -310,7 +313,7 @@ export function freshBoard(def, board, rng = Math.random) {
 function fits(def, board) {
   const room = board && roomOf(def, board.room);
   const under = room ? tileAt(room, board.x, board.z) : '#';
-  if (!room || under === 'x' || (under === '#' && gateAt(def, board.x, board.z) < 0) || (under === '~' && !raftAt(board, board.x, board.z))) return false;
+  if (!room || under === 'x' || under === 'P' || (under === '#' && gateAt(def, board.x, board.z) < 0) || (under === '~' && !raftAt(board, board.x, board.z))) return false;
   const own = { level: def.water, broken: def.snowballs, gone: def.tires, bags: def.tires, lifts: def.lifts, rot: room.shut, door: room.doors, clue: room.doors,
     carts: def.carts, flip: def.carts, winch: def.winch, lit: def.falls, rafts: def.rafts, blocks: def.kind === 'ice_blocks', stuck: def.kind === 'ice_blocks',
     cans: def.cans, locks: def.cans, tried: def.cans, cut: def.cut, open: def.quiz, seen: hidesFloor(def) };
@@ -372,12 +375,24 @@ export function spottedBy(def, board, beaten) {
   for (const t of def.trainers) {
     if (t.room !== board.room || beaten.has(t.id)) continue;
     const spot = personAt(def, board, t);
+    // Some do not look round but wait for a step onto their tiles.
+    if (t.trigger?.some(([x, z]) => x === board.x && z === board.z)) return { id: t.id, dir: spot.dir, x: spot.x, z: spot.z };
     const h = landOn(def, board, room, spot.x, spot.z, board.h)?.h ?? 0;
     if (Math.abs(h - board.h) >= 2) continue;
     if (sees(spot.x, spot.z, spot.dir, t.sight, board.x, board.z, h)) return { id: t.id, dir: spot.dir, x: spot.x, z: spot.z };
     if (def.spot && sees(board.x, board.z, board.dir, def.spot, spot.x, spot.z, h)) return { id: t.id, dir: BACK[board.dir], x: spot.x, z: spot.z };
   }
   return null;
+}
+
+/** One plain step for a kind that goes on with it by rules of its own: its frame, or null (and the board as it was) where the floor is shut or somebody stands. */
+export function plainStep(def, board, dir, beaten) {
+  const [x, z] = [board.x + DIRS[dir][0], board.z + DIRS[dir][1]];
+  const room = roomOf(def, board.room);
+  if (thingAt(def, board, x, z) || shutFloor(def, board, room, x, z, board.h, dir, beaten)) return null;
+  const from = { x: board.x, z: board.z, h: board.h };
+  Object.assign(board, { x, z, h: landOn(def, board, room, x, z, board.h).h, dir, n: board.n + 1 });
+  return { type: 'step', from, x, z, h: board.h, dir, speed: 0 };
 }
 
 /**

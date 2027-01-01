@@ -1,33 +1,33 @@
 {
  "version": 1,
  "pictures": {
-  "부채시티": "meadow far:mountains path:straight,tile stairs:128,92,44 center:54,130,pt,0.85 hall:200,126,blue,cream,92 home:40,156,sky,hip,cream home:216,156,sky,hip,cream flowers:92,140,70,mix lamps:128,136,60 tree:20,116",
+  "부채시티": "paved:cobble far:mountains path:straight,tile stairs:128,92,44 center:54,130,pt,0.85 hall:200,126,blue,brick,92 home:40,156,teal,hip,cream home:216,156,teal,hip,brick flowers:92,140,70,mix lamps:128,136,60 tree:20,116",
   "산가지마을": "meadow far:forest path:far,dirt tall:128,106,3,brick,brown,34 center:58,134,pt,0.85 home:204,118,orange,gable,wood home:210,154,orange,gable,wood home:36,112,orange,gable,wood well:160,142 fence:20,154,60 tree:240,120",
   "모란만시티": "paved:cobble far:sea quay:220,40 ship:226,110 center:52,132,pt,0.85 tall:120,112,3,brick,brown,70 gym:174,150,pt,violet,0.7 home:40,156,brown,flat,brick lamps:118,140,70 crate:92,150 gulls",
   "구름시티": "paved:slab far:city tall:36,120,8,steel,gray,58 tall:94,110,6,cream,brown,50 tall:166,110,7,blue,gray,50 tall:222,120,8,stone,dark,58 center:128,126,pt,0.7 quay:128,46 lamps:128,148,90 parasol:60,152,red",
-  "뇌문시티": "paved:yellow far:city tall:128,110,5,violet,yellow,44,star dome:50,122,blue,yellow,80 dome:210,122,red,yellow,80 center:48,156,pt,0.75 gym:208,156,pt,yellow,0.75 fountain:128,140 lamps:128,152,80 banner:96,118,pink banner:160,118,sky",
-  "가륜마을": "mountain far:mountains rails train:190,118,110 home:48,118,red,gable,brick home:36,152,red,gable,brick stairs:96,92,30 lamps:128,142,90 tree:232,150 fence:150,154,60",
+  "뇌문시티": "paved:pale far:city tall:128,110,5,violet,yellow,44,star dome:50,122,blue,yellow,80 dome:210,122,red,yellow,80 center:48,156,pt,0.75 gym:208,156,pt,yellow,0.75 fountain:128,140 lamps:128,152,80 banner:96,118,pink banner:160,118,sky",
+  "가륜마을": "meadow far:cliffs,brown path:right,stone rails train:190,118,110 home:48,118,red,gable,brick home:36,152,red,gable,brick stairs:96,92,30 lamps:128,142,90 tree:232,150 fence:150,154,60",
   "물풍경시티": "paved:brick far:sea stall:36,128,red stall:66,134,green stall:96,128,yellow center:200,126,pt,0.8 hall:128,106,brown,brick,90 tall:220,156,2,steel,blue,60 crate:40,154 crate:58,156 quay:150,30 gulls",
   "궐수시티": "meadow far:mountains path:straight,asphalt hall:58,116,sky,steel,96 tall:206,110,5,white,sky,34,dish gym:204,150,pt,sky,0.72 center:48,154,pt,0.75 pen:108,150,50,grass pen:156,128,40,grass lamps:128,136,40 windmill:236,118",
   "산로마을": "mountain far:volcano,196,red path:s,rock home:50,118,brown,flat,orange home:196,126,brown,flat,orange home:44,154,brown,flat,orange center:206,156,pt,0.72 kiln:110,122 rock:150,150,red cavemouth:128,92,red",
   "물결마을": "sand far:sea shore:106,right home:52,118,white,flat,white home:116,112,white,flat,white home:44,152,sky,flat,white center:120,152,pt,0.7 parasol:176,140,red parasol:196,152,blue palm:22,120 palm:150,122 gulls",
-  "보배마을": "meadow far:mountains path:straight,stone gate:128,96,stone hedge:10,112,80 hedge:166,112,80 home:54,130,purple,hip,stone home:202,130,purple,hip,stone center:60,158,pt,0.7 home:204,158,purple,hip,stone lamps:128,138,50 moon:210,24",
+  "보배마을": "paved:cobble far:mountains path:straight,stone stairs:128,104,36 gate:128,96,stone hedge:10,112,80 hedge:166,112,80 home:54,130,teal,flat,white home:202,130,teal,flat,white center:60,158,pt,0.7 home:204,158,teal,flat,white lamps:128,138,50 moon:210,24",
   "쌍용시티": "paved:cobble far:mountains castle:128,106,stone,dark tall:38,118,5,steel,blue,48 tall:220,118,5,steel,blue,48 center:44,156,pt,0.72 gym:210,156,pt,navy,0.72 statue:92,140,gray statue:164,140,gray lamps:128,148,40",
   "기하시티": "sea far:sea deck:plank,40 pier:128,150 home:48,122,straw,straw,wood home:96,112,straw,straw,wood home:206,122,straw,straw,wood center:200,154,pt,0.7 palm:24,148 bridge:60,138,70,wood reef:232,104 gulls",
-  "포켓몬리그": "paved:pale far:crown castle:128,108,white,gold tall:40,114,5,white,gold,40 tall:216,114,5,white,gold,40 statue:88,138,gray statue:168,138,gray path:straight,tile center:36,156,pt,0.65 lamps:128,146,60 topiary:226,152",
+  "포켓몬리그": "paved:court far:crown castle:128,108,white,gold tall:40,114,5,white,gold,40 tall:216,114,5,white,gold,40 pillar:84,146 pillar:172,146 statue:128,112,sand path:straight,sand center:36,156,pt,0.65 lamps:128,146,60 topiary:226,152",
   "설화시티": "marsh far:snowpeaks path:s,tile windmill:128,104 windmill:220,108 center:52,130,pt,0.8 home:206,140,sky,hip,white home:40,156,sky,hip,white pond:110,146,26 pond:168,154,24 tree:20,118,snow",
   "블랙시티": "paved:coal far:city tall:40,120,8,dark,dark,62 tall:216,120,8,dark,dark,62 tall:128,108,10,dark,violet,50 center:128,134,pt,0.65 stall:52,152,violet stall:204,152,violet barrel:92,150,dark lamps:128,152,100",
   "화이트포리스트": "woods:green path:s,green trunk:128,112 home:54,132,green,straw,wood home:206,132,green,straw,wood center:200,158,pt,0.65 flowers:86,148,60,mix tree:22,116 tree:238,116 canopy:green beams",
-  "칠보시티": "paved:brick far:hills rails hall:56,118,red,brick,90 hall:200,118,teal,brick,90 temple:128,106,stone,5 center:44,156,pt,0.7 tall:212,156,1,brick,brown,70 potted:96,142 potted:160,142 lamps:128,150,50",
+  "칠보시티": "paved:cobble far:hills rails hall:56,118,dark,brick,90 hall:200,118,dark,brick,90 temple:128,106,stone,5 center:44,156,pt,0.7 tall:212,156,1,brick,dark,70 potted:96,142 potted:160,142 lamps:128,150,50",
   "성신시티": "paved:court far:forest fountain:128,126 hedge:16,116,80 hedge:160,116,80 center:52,146,pt,0.8 hall:200,146,maroon,cream,96 home:96,112,blue,hip,cream home:160,112,blue,hip,cream topiary:100,150 topiary:152,150 flowers:92,138,70,mix",
-  "넝쿨마을": "meadow far:hills path:s,stone stairs:128,94,36 ledge:112,0,256 center:58,138,pt,0.8 tall:196,112,3,cream,orange,60 home:210,150,orange,hip,cream home:42,110,orange,hip,cream flowers:90,154,70,red",
+  "넝쿨마을": "paved:pale far:hills path:s,stone stairs:128,94,36 ledge:112,0,256 center:58,138,pt,0.8 tall:196,112,3,cream,orange,60 home:210,150,orange,hip,cream home:42,110,orange,hip,cream hedge:92,154,70",
   "마름꽃마을": "meadow far:sea shore:92,near path:s,sand hall:196,126,sky,white,96 solar:196,104,60 home:52,126,red,hip,cream home:48,156,blue,hip,cream home:128,112,green,hip,cream flowers:96,148,50,white fence:150,154,80 gulls"
  },
  "seasonPictures": {
   "설화시티": {
    "spring": "marsh far:snowpeaks path:s,tile windmill:128,104 windmill:220,108 center:52,130,pt,0.8 home:206,140,sky,hip,white home:40,156,sky,hip,white pond:110,146,26 pond:168,154,24 tree:20,118,green flowers:24,150,48,mix",
    "summer": "marsh far:snowpeaks path:s,tile windmill:128,104 windmill:220,108 center:52,130,pt,0.8 home:206,140,sky,hip,white home:40,156,sky,hip,white pond:110,146,26 pond:168,154,24 tree:20,118,green",
-   "autumn": "autumn far:snowpeaks path:s,tile windmill:128,104 windmill:220,108 center:52,130,pt,0.8 home:206,140,sky,hip,white home:40,156,sky,hip,white pond:110,146,26 pond:168,154,24 tree:20,118,autumn leaves",
+   "autumn": "autumn far:snowpeaks path:s,tile windmill:128,104 windmill:220,108 center:52,130,pt,0.8 home:206,140,sky,hip,white home:40,156,sky,hip,white pond:110,146,26 pond:168,154,24 tree:20,118,autumn leaves:autumn",
    "winter": "snow far:snowpeaks path:s,tile windmill:128,104 windmill:220,108 center:52,130,pt,0.8 home:206,140,sky,hip,white home:40,156,sky,hip,white pond:110,146,26 pond:168,154,24 tree:20,118,snow snowfall"
   }
  },

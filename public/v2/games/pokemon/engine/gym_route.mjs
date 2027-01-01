@@ -9,15 +9,16 @@ import { ARROWS, isGateOpen } from './gym_locks.mjs';
 import { gymKindOf } from './gym_registry.mjs';
 import { clockStage, DIRS, hitBag, isDeaf, isKnown, isSeen, landOn, liftOn, moveGym, personAt, roomOf, shutFloor, thingAt, tileAt } from './gym_puzzle.mjs';
 
-const ALL = Object.keys(DIRS);
+const ALL = ['u', 'd', 'l', 'r']; // the order of DIRS, written out: a kind may load this file before gym_puzzle.mjs has run
 const spotKey = (x, z) => `${x},${z}`;
 /** People further up or down than this are not spoken to. */
 const REACH = 2.5;
 
 /** Does standing on this tile start something: a button, a switch, a lift, a door? `{ kind, … }` or null. */
-function triggerOn(def, board, room, x, z, dir = '') {
+function triggerOn(def, board, room, x, z, dir = '', beaten = new Set()) {
   const here = ([a, b]) => a === x && b === z;
-  const own = floorTrigger(def, board, room, x, z, dir);
+  // A kind of its own may ask who was beaten; what it does not know the shared floors are asked for.
+  const own = gymKindOf(def.kind)?.floorTrigger?.(def, board, room, x, z, dir, beaten) ?? floorTrigger(def, board, room, x, z, dir);
   if (own) return own;
   if (def.water) {
     const button = def.buttons.find(here);
@@ -46,7 +47,7 @@ function triggerOn(def, board, room, x, z, dir = '') {
 }
 
 /** The presses that led to a step of the flood. */
-function wayOf(step) {
+export function wayOf(step) {
   const way = [];
   for (let s = step; s.back; s = s.back) way.unshift(s.dir);
   return way;
@@ -83,7 +84,7 @@ export function floodGym(def, board, { beaten = new Set() } = {}) {
       const step = { x, z, h: landOn(def, board, room, x, z, at.h)?.h ?? at.h, back: at, dir, far: at.far + 1 };
       if (def.ice) step.thin = (at.thin || 0) + (iceAt(def, board, room, x, z) === 'thin' ? 1 : 0);
       const key = spotKey(x, z);
-      const what = triggerOn(def, board, room, x, z, dir);
+      const what = triggerOn(def, board, room, x, z, dir, beaten);
       if (what) { const end = what.kind === 'turnstile' ? `${key},${dir}` : key; if (what.by !== 0 && !ends.has(end)) ends.set(end, step); continue; }
       const own = `${key},${step.h}`;
       if (seen.has(own)) continue;
@@ -178,7 +179,7 @@ export function reachableTargets(def, board, { beaten = new Set() } = {}, flood 
     if (pushes.length) out.push({ key: `bag:${i}`, kind: 'bag', i, x, z, pushes, ...pushes[0] });
   });
   for (const step of flood.ends.values()) {
-    const what = triggerOn(def, board, room, step.x, step.z, step.dir);
+    const what = triggerOn(def, board, room, step.x, step.z, step.dir, beaten);
     out.push({ key: `spot:${step.x},${step.z}${what.kind === 'turnstile' ? `,${step.dir}` : ''}`, x: step.x, z: step.z, way: wayOf(step), ...(what.kind === 'turnstile' ? { to: step.dir } : {}), ...what });
     if (out.at(-1).kind === 'spin') out.at(-1).tiles = spinFrom(def, board, step.x, step.z);
   }
@@ -231,8 +232,13 @@ export function slidesFrom(def, board) {
   });
 }
 
+/** A dark hall that grows brighter with every trainer beaten (`glow` `[[x0, z0, x1, z1, id]]`, no `id` = from the start): 2 = bright, 0 = dark. Once all are beaten no corner is dark. */
+export const glowAt = (def, x, z, beaten) => (def.trainers.every((t) => beaten.has(t.id))
+  || def.glow.some(([x0, z0, x1, z1, id]) => x >= x0 && x <= x1 && z >= z0 && z <= z1 && (!id || beaten.has(id))) ? 2 : 0);
+
 /** Does the light of the torch fall on a tile? Everywhere but in a dark room it is bright. */
 export function litAt(def, board, x, z, beaten = new Set()) {
+  if (def.glow) return glowAt(def, x, z, beaten) > 0;
   if (def.lights) return lightAt(def, board, x, z, beaten) > 0;
   if (!roomOf(def, board.room).doors) return true;
   const [dx, dz] = [x - board.x, z - board.z];
