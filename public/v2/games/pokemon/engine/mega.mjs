@@ -27,8 +27,11 @@ export function stoneOwner(db, slug) {
   return (form && db.pokedex.species?.[form.base]) || null;
 }
 
+/** Every form in use, `[key, form]`. A `pending` form has its species but not its pictures yet: nobody can take it. */
+export const megaFormsActive = (db) => Object.entries(formsOf(db)).filter(([, form]) => !form.pending && Boolean(db?.pokedex?.species?.[form.base]));
+
 /** Every form the species of `mon` can take here, `[key, form]`; what it holds does not matter. */
-export const formsFor = (db, mon) => (megaOn(db) && mon ? Object.entries(formsOf(db)).filter(([, form]) => form.base === String(mon.key)) : []);
+export const formsFor = (db, mon) => (megaOn(db) && mon ? Object.entries(formsOf(db)).filter(([, form]) => !form.pending && form.base === String(mon.key)) : []);
 
 /** The stats `mon` would have in `form`. */
 export const statsIn = (db, mon, form) => formStats(db, mon, form);
@@ -41,7 +44,7 @@ const knows = (mon, slug) => (mon.moves || []).some((slot) => slot.slug === slug
 
 const findForm = (db, mon, fits) => Object.keys(formsOf(db)).find((key) => {
   const form = formsOf(db)[key];
-  return form.base === String(mon?.key) && fits(form);
+  return !form.pending && form.base === String(mon?.key) && fits(form);
 }) || null;
 
 /** The Mega form `mon` could take with what it holds or knows. The held item counts even while it does not work. */

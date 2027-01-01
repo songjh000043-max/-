@@ -118,7 +118,7 @@ const FORMS = `3-mega venusaurite|6-mega-x charizardite-x|6-mega-y charizardite-
 test('메가·원시 폼: 도구·기술과 1:1이고, HP는 원종과 같고, 그림 이름은 밑줄로 잇는다', () => {
   const plan = table(FORMS);
   expect(Object.keys(megaForms)).toEqual(plan.map(([key]) => key));
-  expect(Object.values(megaForms).filter((f) => species[f.base])).toHaveLength(readCensus().megaFormsActive);
+  expect(Object.values(megaForms).filter((f) => !f.pending && species[f.base])).toHaveLength(readCensus().megaFormsActive);
   for (const [key, by] of plan) {
     const form = megaForms[key];
     expect(form.base, key).toBe(key.split('-')[0]);

@@ -97,7 +97,9 @@ test('함께 걷는 사람과 새 장면의 대사는 두 줄 안에 들어오�
   const LOLA = '"id":"ace_trainer_f_lola","nameKo":"마리"';
   // So is the Psychic of Green Path on Six Island (Jaclyn).
   const JACLYN = '"id":"psychic_jaclyn","nameKo":"마리"';
-  for (const f of files) expect(readFileSync(new URL(f, ROOT), 'utf8').replace(LOLA, '').replace(JACLYN, '').match(/.{0,20}(?:nameKo["']?: ?["']마리["']|「마리」|["'`「]미라["'`」]|["'`「\s]미라[!,:은는이가을를의와])/)?.[0], f).toBeUndefined();
+  // And Mummy is the real name of an ability.
+  const MUMMY = '"slug":"mummy","nameKo":"미라"';
+  for (const f of files) expect(readFileSync(new URL(f, ROOT), 'utf8').replace(LOLA, '').replace(JACLYN, '').replace(MUMMY, '').match(/.{0,20}(?:nameKo["']?: ?["']마리["']|「마리」|["'`「]미라["'`」]|["'`「\s]미라[!,:은는이가을를의와])/)?.[0], f).toBeUndefined();
   expect(Object.values(PARTNERS).map((p) => p.nameKo)).toEqual(['모미', '미루', '현이', '미정', '맥']);
   for (const p of Object.values(PARTNERS)) expect(stage(p.metStage).partner.nameKo).toBe(p.nameKo);
 });

@@ -1,4 +1,4 @@
-/** Which region a legendary or mythical Pokémon lives in: four regions, 35 species, nobody twice. Sinnoh hands out its own fourteen only. */
+/** Which region a legendary or mythical Pokémon lives in: five regions, 48 species, nobody twice. Sinnoh hands out its own fourteen only. */
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -6,7 +6,7 @@ import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/ga
 import { gameData } from './games-kit.mjs';
 
 const span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
-const OWNER = { kanto: [144, 145, 146, 150, 151], johto: [243, 244, 245, 249, 250, 251], hoenn: span(377, 386), sinnoh: span(480, 493) };
+const OWNER = { kanto: [144, 145, 146, 150, 151], johto: [243, 244, 245, 249, 250, 251], hoenn: span(377, 386), sinnoh: span(480, 493), unova: [494, ...span(638, 649)] };
 const LEGENDS = Object.values(OWNER).flat();
 const dex = gameData('pokedex');
 const no = (key) => dex.species[key]?.dexId ?? (Number.parseInt(key, 10) || 0);
@@ -32,10 +32,11 @@ function sources(region) {
   return out;
 }
 
-test('네 지방의 전설·환상 35종은 주인이 하나씩이고, 도감의 전설 표시와 맞는다', () => {
-  expect(LEGENDS).toHaveLength(35);
-  expect(new Set(LEGENDS).size).toBe(35);
-  expect(Object.fromEntries(Object.entries(OWNER).map(([id, list]) => [id, list.length]))).toEqual({ kanto: 5, johto: 6, hoenn: 10, sinnoh: 14 });
+// 35 + 13 of the fifth generation (L-121): Victini, and Cobalion to Genesect.
+test('다섯 지방의 전설·환상 48종은 주인이 하나씩이고, 도감의 전설 표시와 맞는다', () => {
+  expect(LEGENDS).toHaveLength(48);
+  expect(new Set(LEGENDS).size).toBe(48);
+  expect(Object.fromEntries(Object.entries(OWNER).map(([id, list]) => [id, list.length]))).toEqual({ kanto: 5, johto: 6, hoenn: 10, sinnoh: 14, unova: 13 });
   const marked = new Set(Object.values(dex.species).filter((s) => s.isLegendary || s.isMythical).map((s) => s.dexId));
   expect([...marked].filter((n) => !LEGENDS.includes(n))).toEqual([]);
   expect(OWNER.sinnoh.filter((n) => !marked.has(n))).toEqual([]);
