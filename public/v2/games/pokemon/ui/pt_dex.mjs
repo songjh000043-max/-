@@ -321,7 +321,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     const entrySp = getSpecies(db, key);
     if (!entrySp) {
       peekEl.replaceChildren();
-      detailEl.replaceChildren(el('div', { className: 'pk-dexx-none', text: '왼쪽에서 포켓몬을 골라 주세요.' }));
+      detailEl.replaceChildren(el('div', { className: 'pk-dexx-none' }));
       return;
     }
     const isCaught = caught.has(key);

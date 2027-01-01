@@ -174,7 +174,7 @@ export function createPwtFeature(ctx) {
 
   /** The second tap has to land on the other button, so a double tap never ends a contest. */
   const quitActs = (...others) => (ui.leave ? [
-    pageNote('지금 나가면 이 대회는 여기서 끝나요. 값은 들지 않아요.'),
+    pageNote('지금 나가면 이 대회는 여기서 끝나요.'),
     pageActs(btn('계속한다', () => set({}), { data: { pwtStay: '1' } }), btn('정말 그만둔다', quit, { tone: 'warn', data: { pwtQuitYes: '1' } })),
   ] : [pageActs(...others, btn('그만둔다', () => set({ leave: true }), { data: { pwtQuit: '1' } }))]);
 
@@ -274,7 +274,7 @@ export function createPwtFeature(ctx) {
     quick(rs) {
       if (ctx.townHere(rs)?.id !== TOWN || !openTo(rs)) return [];
       const run = rs[db.region.id]?.pwt?.run;
-      return [{ id: W.CUP_KIND, label: TITLE, sub: run ? '하던 대회 이어서' : '세 판을 이기면 우승' }];
+      return [{ id: W.CUP_KIND, label: TITLE, sub: run ? '하던 대회 이어서' : '' }];
     },
     opens: (id) => id === W.CUP_KIND,
     open: () => openWindow(),

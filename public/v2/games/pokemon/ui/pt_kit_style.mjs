@@ -9,8 +9,6 @@ export const RING = '1px 0 0 #292929, -1px 0 0 #292929, 0 1px 0 #292929, 0 -1px 
 export const PT_KIT_CSS = String.raw`
 /* The pictures of style.css, which cannot ask assetUrl itself */
 .game-host[data-game="pokemon"] {
-  --pk-art-field: ${art('ui/hub/standard_field.png')};
-  --pk-art-cursor: ${art('ui/start_menu/cursor.png')};
   --pk-art-ball: ${art('ui/ball_throws/poke_ball.png')};
   --pk-art-message: ${art('ui/hub/message_box_00.png')};
 }
@@ -176,7 +174,6 @@ export const PT_KIT_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-ptp-menu.pk-start-menu {
   --dot: 2px;
   z-index: 26; /* over a message (.pk-alert): every line can be pressed */
-  overflow: visible; /* the icon that jumps reaches out of its line */
   min-width: calc(108 * var(--dot));
   padding: var(--dot) 0;
   border: calc(6 * var(--dot)) solid transparent;
@@ -184,6 +181,7 @@ export const PT_KIT_CSS = String.raw`
   border-radius: 0;
   background: none;
   box-shadow: none;
+  overflow: visible; /* the frame of the cursor reaches a dot over its line */
   image-rendering: pixelated;
 }
 .game-host[data-game="pokemon"] .pk-start-menu.is-tight { --dot: 1.3333px; }
@@ -217,10 +215,10 @@ export const PT_KIT_CSS = String.raw`
 }
 .game-host[data-game="pokemon"] .is-at > .pk-start-icon { background-position-x: calc(-32 * var(--dot)); }
 @media (prefers-reduced-motion: no-preference) {
-  .game-host[data-game="pokemon"] .pk-start-row.is-at > .pk-start-icon { animation: pk-start-swell .32s linear, pk-start-rock .8s linear .32s infinite; }
+  .game-host[data-game="pokemon"] .pk-start-row.is-at > .pk-start-icon { animation: pk-start-nod .24s ease-out; }
 }
-@keyframes pk-start-swell { 0%, 100% { transform: none; } 20%, 80% { transform: scale(1.1); } 40%, 60% { transform: scale(1.24); } }
-@keyframes pk-start-rock { 0%, 50%, 100% { transform: none; } 25% { transform: rotate(10deg); } 75% { transform: rotate(-10deg); } }
+/* One small nod as the frame comes to a line: the icon stays inside it. */
+@keyframes pk-start-nod { 0%, 100% { transform: none; } 50% { transform: translateY(calc(-1 * var(--dot))); } }
 /* Rows with a picture and a number: items to hold, markings */
 .game-host[data-game="pokemon"] .pk-ptp-cmd.has-parts { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .game-host[data-game="pokemon"] .pk-ptp-cmd.has-parts > span:first-child { grid-column: 1 / 3; }

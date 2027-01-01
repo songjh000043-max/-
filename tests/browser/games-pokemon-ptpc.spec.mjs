@@ -970,7 +970,6 @@ for (const [width, height] of [[1280, 800], [700, 800], [390, 844], [320, 640]])
     await tool('sort').click();
     await expect(by('undo')).toHaveCount(0);
     await by('all').click();
-    await expect(menu).toContainText('모든 박스를 앞에서부터 채워요.');
     await shot(page, `pc-sort-all-${width}`);
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);

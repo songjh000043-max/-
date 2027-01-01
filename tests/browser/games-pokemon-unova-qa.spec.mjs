@@ -9,7 +9,7 @@ import { regionRule, registerRegions, useRegion } from '../../public/v2/games/po
 import { normalizeUnova } from '../../public/v2/games/pokemon/engine/region_unova.mjs';
 import { createEmptyRegionState, createEmptySave, normalizeRegionState, normalizeSave } from '../../public/v2/games/pokemon/engine/state.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
-import { brokenImages, expectNoOverflow, gameData, openFromMenu, openGame, openPlace, othersOf, patchState, readState, sentSave, startedRegions, winBattle } from './games-kit.mjs';
+import { brokenImages, expectNoOverflow, flyOnMap, gameData, openGame, openPlace, othersOf, patchState, readState, sentSave, startedRegions, turnMap, winBattle } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((name) => [name, gameData(name)]));
 const REGIONS = gameData('regions');
@@ -220,9 +220,7 @@ for (const [variant, side] of Object.entries(SIDES)) {
     for (const id of ['un_ns_castle', 'un_dragonspiral_tower']) expect(end.stages).toContain(id);
 
     // The city of this side is open, the other one only with the second key.
-    await openFromMenu(page, 'map');
-    await page.locator('.pk-tmap-zone[data-pk-map-zone="UNDELLA_TOWN"]').click();
-    await expect(page.locator('.pk-tmap-img')).toHaveCount(0);
+    await flyOnMap(page, 'UNDELLA_TOWN');
     const open = async () => { const now = (await readState(page)).regions.unova; return ['blackCityOpen', 'whiteForestOpen'].map((rule) => regionRule(db, now, rule)); };
     expect(await open()).toEqual([variant === 'black2', variant === 'white2']);
     const far = await go({ trip: ['un_rt014', side.city, side.tower, side.city, 'un_rt014', 'un_pg_city_key', side.other] });
@@ -351,7 +349,7 @@ test('화면: 신오 → 성도 → 관동 → 호연 → 하나를 두 바퀴 �
       expect(await parts(), `${lap}바퀴 ${id}`).toEqual(first);
     }
     // The season is changed in Unova alone, and the second lap keeps it.
-    await openFromMenu(page, 'map');
+    await turnMap(page);
     const season = lap === 1 ? 'summer' : 'autumn';
     await page.locator(`.pk-season-row [data-pk-season="${season}"]`).click();
     await expect.poll(async () => (await parts()).unova.season).toBe(season);
@@ -381,7 +379,7 @@ test('화면: 하나의 칸이 없거나 깨진 저장으로 게임을 열어도
     expect(othersOf('unova').map((id) => now.regions[id].money), name).toEqual(othersOf('unova').map((id) => 1001 * nth(id)));
     await expect(page.locator('.pk-root'), name).toBeVisible();
     if (name === 'torn') {
-      await openFromMenu(page, 'map'); // where the corner is read first
+      await turnMap(page); // where the corner is read first
       await expect(page.locator('.pk-season-row [data-pk-season="calendar"]')).toHaveAttribute('aria-checked', 'true');
     }
     expect(await brokenImages(page), name).toEqual([]);

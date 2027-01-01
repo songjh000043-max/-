@@ -1,6 +1,6 @@
 /** 길 연결: 모든 이동은 원작 지도에서 맞닿은 곳으로만, 이야기는 한 동네씩 걸어서 이어진다. */
 import { test, expect } from '@playwright/test';
-import { openFromMenu } from './games-kit.mjs';
+import { turnMap } from './games-kit.mjs';
 import { readFileSync } from 'node:fs';
 import { createEmptyRegionState, hasNationalDex, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -403,8 +403,8 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
     await expect(gate('rt_acuity_lakefront')).toBeEnabled();
 
     // A town with a rumour can still be flown to from the map; its exits are all there.
-    const openMap = () => openFromMenu(page, 'map');
-    const zone = page.locator('[data-pk-modal="town-map"] [data-pk-map-zone="SNOWPOINT_CITY"]');
+    const openMap = () => turnMap(page);
+    const zone = page.locator('.pk-map-layer [data-pk-map-zone="SNOWPOINT_CITY"]');
     await show(save('pg_rowan_lab', 'ch02_jubilife', { completedStages: [...upTo('pg_rowan_lab'), 'pg_cynthia_rematch'], stageProgress: { ...HUB }, visitedFlyIds: ['JUBILIFE_CITY', 'SNOWPOINT_CITY'] }));
     await openMap();
     await zone.locator('.pk-tmap-mark').click();

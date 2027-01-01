@@ -225,7 +225,7 @@ export function createRegiSealFeature(ctx) {
     quick(rs) {
       const ruin = ruinOf(rs);
       if (!ruin && !atSeal(rs)) return [];
-      return [{ id: ID, label: ruin ? ruin.titleKo : cfg().seal.titleKo, sub: isDone(rs) ? '다시 읽어 보기' : '벽의 글자 읽기' }];
+      return [{ id: ID, label: ruin ? ruin.titleKo : cfg().seal.titleKo }];
     },
     leave() {
       buttonOf()?.remove();

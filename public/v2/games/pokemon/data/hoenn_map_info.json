@@ -1,5 +1,6 @@
 {
   "region": "hoenn",
+  "seaColor": "#a0c5ff",
   "image": {"src": "maps/hoenn_fly_map.png", "width": 240, "height": 160, "view": [8, 16, 224, 120]},
   "note": "rect = [x, y, w, h] in hoenn_fly_map.png pixels (240x160), on the 8px grid of the Hoenn map: column c, row r is at (8c + 8, 8r + 16). places = the 18 Fly points, terrain = the other 65. Routes 114 and 126 do not fill their box: rects has their own cells and rect the box around them. Places inside another one, and those the original map has no name for, borrow a cell of the place they are entered from or of the open sea.",
   "places": [

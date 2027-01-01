@@ -45,7 +45,7 @@ export function ruinsLock(db, rs, devMode = rs.devMode === true) {
   const data = ruinsData(db);
   if (!data) return '아직 갈 수 없는 곳이에요';
   if (devMode) return '';
-  if (!rs.completedStages?.includes(data.openAfter)) return '이야기를 더 나아가면 열려요';
+  if (!rs.completedStages?.includes(data.openAfter)) return '이야기가 더 나아가면 열려요';
   return hasHM(rs, 'dive', db) ? '' : hmBadgeLockKo(db, rs, 'dive') || '비전머신 다이빙이 필요해요';
 }
 export const ruinsHere = (db, rs) => !rs?.currentFlyId && ruinsData(db)?.stage === rs?.stageId;

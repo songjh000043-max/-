@@ -101,7 +101,7 @@ export function createInfinityTowerFeature(ctx) {
         el('span', {}, [`에리어 ${row.area}${row.cleared ? ' · 이겼어요' : ''}`, el('small', { text: `Lv.${row.low}~${row.high} · ${row.floors}층 · 한 층에 방 ${row.size * row.size}개` }),
           el('small', { text: row.open ? `보스 ${row.boss.titleKo} ${row.boss.nameKo}` : '앞 에리어의 보스를 먼저 이겨야 해요' })]),
       ].filter(Boolean)),
-      pageNote('지닌 포켓몬으로 싸우고, 경험치와 다친 몸은 그대로 남아요. 들어갈 때 한 번 모두 쉬어요.'),
+      pageNote('들어갈 때 포켓몬이 모두 회복돼요. 다친 상태는 다음 승부로 이어져요.'),
       pageActs(btn(lock || '들어간다', tapOnce(() => {
         const res = T.startTower(db, ctx.rs(), ui.side, ui.area, { devMode: ctx.devOn() });
         if (!res.ok) {
@@ -156,7 +156,7 @@ export function createInfinityTowerFeature(ctx) {
       ...(ui.leave ? [
         pageNote(placeOf(now.side).say.quit.join(' ')),
         pageActs(btn('계속한다', () => set({}), { data: { towerStay: '1' } }), btn('정말 나간다', quit, { tone: 'warn', data: { towerQuitYes: '1' } })),
-      ] : [pageNote('도구를 쓰려면 창을 닫고 가방을 여세요. 하던 곳에서 이어져요.'), pageActs(btn('나간다', () => set({ leave: true }), { data: { towerQuit: '1' } }))]),
+      ] : [pageActs(btn('나간다', () => set({ leave: true }), { data: { towerQuit: '1' } }))]),
     ];
   }
 
@@ -214,13 +214,13 @@ export function createInfinityTowerFeature(ctx) {
       const side = facilityData(ctx) && T.sideHere(db, rs);
       if (!side) return [];
       const best = rs[db.region.id]?.tower?.[side] || 0;
-      return [{ id: T.TOWER_KIND, label: placeOf(side).enterKo, sub: runOf(rs) ? '하던 도전 이어서' : T.towerLock(db, rs, side, ctx.devOn()) || (best ? `에리어 ${best}까지 이겼어요` : '열 에리어의 트레이너') }];
+      return [{ id: T.TOWER_KIND, label: placeOf(side).enterKo, sub: runOf(rs) ? '하던 도전 이어서' : T.towerLock(db, rs, side, ctx.devOn()) || (best ? `에리어 ${best}까지 이겼어요` : '') }];
     },
     opens: (id) => id === T.TOWER_KIND,
     open: () => openWindow(),
     guideKo(rs) {
       const at = rs.activeBattle?.special;
-      return at?.kind === T.TOWER_KIND ? `${at.placeKo} 에리어 ${at.area}이에요` : '';
+      return at?.kind === T.TOWER_KIND ? `${at.placeKo} · 에리어 ${at.area}` : '';
     },
     afterBattle: (outcome, battle) => T.endTowerBattle(db, ctx.rs(), battle, outcome),
     resumeView() {

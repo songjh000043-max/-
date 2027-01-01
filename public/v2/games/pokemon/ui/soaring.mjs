@@ -134,7 +134,7 @@ export function createSoaringFeature(ctx) {
     const cost = costNow(rs);
     let picked = null;
     let going = false;
-    const say = ptSay('어디에 내릴까? 지도의 불빛이나 목록에서 골라 보자.', { dataset: { pkSkySay: '1' }, 'aria-live': 'polite' });
+    const say = ptSay('어디에 내릴까?', { dataset: { pkSkySay: '1' }, 'aria-live': 'polite' });
     const canvas = el('div', {}, [el('img', { src: assetUrl(image.src), alt: '', draggable: 'false' })]);
     const map = el('div', { className: 'pk-sky-map', 'aria-hidden': 'true', onClick: (ev) => {
       const box = canvas.getBoundingClientRect();
@@ -214,7 +214,7 @@ export function createSoaringFeature(ctx) {
     open,
     quick(rs) {
       if (!cfg() || !canRise(rs)) return [];
-      return [{ id: ID, label: cfg().titleKo, sub: inSky(rs) ? '내릴 곳 고르기' : '하늘로 날아오르기' }];
+      return [{ id: ID, label: cfg().titleKo }];
     },
     /** Whoever walked down through the gate of the sky stands at the first spot; elsewhere the spot is forgotten. */
     onView(rs) {

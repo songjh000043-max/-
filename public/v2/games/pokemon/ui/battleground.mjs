@@ -103,7 +103,7 @@ export function createBattlegroundFeature(ctx) {
   }
 
   /** The name on the window: `[title, subtitle]`. */
-  const TITLES = { battleground: ['승부처', '톱 트레이너 카페'], dojo: ['격투도장', '체육관 관장과 재대결'] };
+  const TITLES = { battleground: ['승부처', '톱 트레이너 카페'], dojo: ['격투도장', ''] };
 
   /** `id` = facility id; the window opens at once and fills in when its data is there (the dojo reads the region's own). */
   async function openWindow(id, keep = {}) {
@@ -114,7 +114,7 @@ export function createBattlegroundFeature(ctx) {
     ui = { id, tab: 'today', mon: -1, coin: house ? 'shard' : 'bp', talk: null, ...keep };
     const content = el('div', { className: 'pk-bg-body' });
     modal = facModal({
-      name: rotationId(id) || id, title: title?.[0] || '기술가르침 집', subtitle: title?.[1] || (house ? `${house.placeKo} · 조각과 교환` : '고급 기술'),
+      name: rotationId(id) || id, title: title?.[0] || '기술가르침 집', subtitle: title?.[1] || house?.placeKo || '',
       size: 'pk-modal-md', onClose: ctx.closeModal, bodyChildren: [content],
     });
     modal.panel.classList.add('pk-bgw', 'pk-fr');
@@ -171,7 +171,7 @@ export function createBattlegroundFeature(ctx) {
       talker ? el('div', { className: 'pk-card-sub pk-bg-talk', dataset: { bgTalk: ui.talk.won ? 'win' : 'lose' } }, [
         makeImg(talker.sprite, '', { size: 56 }),
         el('span', { className: 'pk-bg-text' }, [small(talker.nameKo), el('strong', { text: ui.talk.won ? talker.win : talker.lose }), ui.talk.note ? small(ui.talk.note) : null]),
-      ]) : el('p', { className: 'pk-bg-small', text: '이름난 트레이너들이 쉬어 가는 카페예요. 손님은 날마다 바뀌고, 한 사람과 하루 한 번 이길 수 있어요.' }),
+      ]) : el('p', { className: 'pk-bg-small', text: '손님은 날마다 바뀌어요. 한 사람과 하루 한 번 승부할 수 있어요.' }),
       tired ? el('div', { className: 'pk-note', dataset: { bgTired: '1' }, text: '싸울 수 있는 포켓몬이 없어요. 포켓몬센터에서 쉬고 오세요.' }) : null,
       el('div', { className: 'pk-bg-list' }, lineupIds.map((id) => {
         const t = B.trainerOf(id);
@@ -233,7 +233,7 @@ export function createBattlegroundFeature(ctx) {
       talker ? el('div', { className: 'pk-card-sub pk-bg-talk', dataset: { bgTalk: ui.talk.won ? 'win' : 'lose' } }, [
         makeImg(talker.trainer.sprite, '', { size: 56 }),
         el('span', { className: 'pk-bg-text' }, [small(talker.trainer.nameKo), el('strong', { text: ui.talk.won ? talker.trainer.outro : '좋은 승부였어. 언제든 다시 도전해 줘!' }), ui.talk.note ? small(ui.talk.note) : null]),
-      ]) : el('p', { className: 'pk-bg-small', text: '전화번호를 받은 체육관 관장이 도장에 와서 기다려요. 한 사람과 하루 한 번 이길 수 있고, 져도 잃는 것은 없어요.' }),
+      ]) : el('p', { className: 'pk-bg-small', text: '전화번호를 받은 관장과 하루 한 번 승부할 수 있어요.' }),
       B.canFight(rs) ? null : el('div', { className: 'pk-note', dataset: { bgTired: '1' }, text: '싸울 수 있는 포켓몬이 없어요. 포켓몬센터에서 쉬고 오세요.' }),
       el('div', { className: 'pk-fr-title', dataset: { bgDojo: `${beaten}/${leaders.length}` }, text: `재대결에서 이긴 관장 ${beaten} / ${leaders.length}` }),
       el('div', { className: 'pk-bg-list' }, leaders.map((l) => {
@@ -355,7 +355,7 @@ export function createBattlegroundFeature(ctx) {
       el('div', { className: 'pk-fr-title', dataset: { bgWon: `${won}/${total}` }, text: `${cfg.placeKo}에서 이긴 트레이너 ${won} / ${total}` }),
       phase === 'fight' ? tiredNote(rs) : null,
       phase === 'fight' ? el('div', { className: 'pk-bg-list' }, [rival(team, { block: T.lostBlock(db, rs, team.id) })]) : null,
-      phase === 'wait' ? el('div', { className: 'pk-note', dataset: { bgLeft: String(left) }, text: `배틀을 ${left}번 더 하면 ${owner.nameKo}에게서 다시 전화가 와요. 어디에서 누구와 싸워도 돼요.` }) : null,
+      phase === 'wait' ? el('div', { className: 'pk-note', dataset: { bgLeft: String(left) }, text: `배틀을 ${left}번 더 하면 ${owner.nameKo}에게서 전화가 와요.` }) : null,
       phase === 'meet' ? btn(`${cfg.placeKo}에서 만난다`, tapOnce(async () => {
         if (!T.giveLostBack(db, ctx.rs())) return;
         set({ scene: 0 });
@@ -426,11 +426,10 @@ export function createBattlegroundFeature(ctx) {
         text: c.nameKo, onClick: () => set({ coin: id }),
       }))),
       el('div', { className: 'pk-bg-small pk-bg-have', dataset: { bgHave: ui.coin } }, have.map((text) => el('span', { text }))),
-      ui.coin === 'sphere' ? small('구슬은 크기를 합쳐서 내요. 딱 맞지 않으면 가장 덜 남게 내고, 거스름은 없어요.') : null,
+      ui.coin === 'sphere' ? small('구슬은 크기를 합쳐서 내요. 거스름돈은 없어요.') : null,
       ...tutorPanel(ctx, table, {
         selected: ui.mon, coin, labelKo: coin.labelKo, shortKo: SHORT_KO[ui.coin],
-        intro: house ? '색깔 조각을 가져오면 특별한 기술을 가르쳐 줘요. 배울 포켓몬을 골라 주세요.'
-          : '배틀프런티어에서는 가르치지 않는 고급 기술이에요. 배울 포켓몬을 골라 주세요.',
+        intro: '어느 포켓몬에게 가르칠까요?',
         onPick: (i) => set({ mon: i }), reopen: back,
         onTaught: (res) => {
           if (!res.ok) {
@@ -475,17 +474,17 @@ export function createBattlegroundFeature(ctx) {
       });
     };
     shell.content.append(
-      el('p', { className: 'pk-fx-note', text: '친밀도가 최고인 드래곤타입 포켓몬만 배울 수 있어요. 값은 받지 않아요.' }),
+      el('p', { className: 'pk-fx-note', text: '친밀도가 최고인 드래곤타입 포켓몬만 배울 수 있어요.' }),
       facilityPartyPicker(db, rs, { check: (m) => B.checkWilma(db, m), onPick: (idx) => teach(idx) }),
     );
     ctx.openModal(shell.backdrop);
   }
 
   const ROAD_HOUSES = {
-    rt_route_212: { id: 'shard_tutor_212', label: '기술가르침 집', sub: '조각과 교환' },
-    rt_route_210_north: { id: 'wilma', label: '윌마의 집', sub: '용성군' },
+    rt_route_212: { id: 'shard_tutor_212', label: '기술가르침 집' },
+    rt_route_210_north: { id: 'wilma', label: '윌마의 집' },
   };
-  const TOWN_HOUSES = { snowpoint: { id: 'shard_tutor_snowpoint', label: '기술가르침 집', sub: '조각과 교환' } };
+  const TOWN_HOUSES = { snowpoint: { id: 'shard_tutor_snowpoint', label: '기술가르침 집' } };
 
   return {
     kind: B.BATTLEGROUND_KIND,
@@ -497,7 +496,7 @@ export function createBattlegroundFeature(ctx) {
       const town = rs.currentFlyId ? Object.values(w.towns).find((t) => t.mapId === rs.currentFlyId) : getTownForStage(w, rs.stageId);
       const house = TOWN_HOUSES[town?.id] || (rs.currentFlyId ? null : ROAD_HOUSES[rs.stageId]);
       const rows = house ? [house] : [];
-      if (town?.facilities?.includes('dojo')) rows.push({ id: 'dojo', label: '격투도장', sub: '관장 재대결' });
+      if (town?.facilities?.includes('dojo')) rows.push({ id: 'dojo', label: '격투도장' });
       const list = T.rotationHere(db, rs);
       if (list) {
         const now = T.rotationList(db, rs, list);

@@ -1,6 +1,7 @@
 /** 성도 그림: 새 PNG 287장, `sprite_metrics.json`의 새 줄, 타운맵 자료 63곳, `ui/assets.mjs`가 만드는 주소. 마지막에 도감·도구 자료와 맞춰 본다. */
 import { test, expect } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
+import { installMapSeat } from './games-kit.mjs';
 
 const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const BASE = `http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/`;
@@ -88,7 +89,7 @@ test('발 위치와 그림자: 새 종 26개와 암컷 2장, 사람 61명, 사�
 
 test('타운맵 자료: 신오와 같은 꼴, 63곳(공중날기 15 + 나머지 48), 모든 칸이 그림 안의 8px 눈금에 있다', () => {
   const older = json('sinnoh_map_info');
-  expect(Object.keys(info)).toEqual(Object.keys(older));
+  expect(Object.keys(info).filter((k) => k !== 'seaColor')).toEqual(Object.keys(older).filter((k) => k !== 'seaColor')); // the sea beside the picture
   expect(info.region).toBe('johto');
   expect(info.image).toEqual({ src: 'maps/johto_fly_map.png', width: 240, height: 160, view: [0, 0, 240, 160] });
   const keysOf = (list) => [...new Set(list.flatMap((e) => Object.keys(e)))].sort();
@@ -233,13 +234,14 @@ for (const width of [1200, 390]) {
     await page.setContent('<!doctype html><div class="game-host" data-game="pokemon"></div>');
     await page.addStyleTag({ url: '/v2/style.css' });
     await page.addStyleTag({ url: `${BASE}style.css` });
+    await page.evaluate(installMapSeat);
     await page.evaluate(async (base) => {
       const { loadTownMap, createTownMapView } = await import(`${base}ui/town_map.mjs`);
       const db = { region: { id: 'johto', nameKo: '성도지방', totalBadges: 8 }, world: { config: { text: { flyLockKo: '진청시티', rumourTitleKo: '성도의 소문' }, fallbackFlyKey: '18' } } };
       await loadTownMap(db);
-      document.querySelector('.game-host').append(createTownMapView({
-        db, visited: new Set(['NEW_BARK_TOWN', 'VIOLET_CITY']), currentId: '', currentMapId: 'ROUTE_31', flyUnlocked: true, onFly() {},
-      }));
+      window.__seatMap((onWords) => createTownMapView({
+        db, onWords, visited: new Set(['NEW_BARK_TOWN', 'VIOLET_CITY']), currentId: '', currentMapId: 'ROUTE_31', flyUnlocked: true, onFly() {},
+      }), document.querySelector('.game-host'));
     }, BASE);
     const map = page.locator('.pk-tmap-img');
     await expect(map).toHaveAttribute('src', /maps\/johto_fly_map\.png$/);
@@ -247,7 +249,7 @@ for (const width of [1200, 390]) {
     await expect.poll(() => map.evaluate((img) => img.naturalWidth)).toBe(240);
     await expect(page.locator('[data-pk-map-zone]')).toHaveCount(63);
     await expect(page.locator('[data-pk-map-player="ROUTE_31"]')).toBeVisible();
-    await expect(page.locator('.pk-tmap-name')).toHaveText('31번도로');
+    await expect(page.locator('.pk-map-name')).toHaveText('31번도로');
     const { ratio, off, wide } = await page.evaluate(() => {
       const frame = document.querySelector('.pk-tmap-frame').getBoundingClientRect();
       const outside = [...document.querySelectorAll('.pk-tmap-piece')].filter((n) => {
@@ -263,7 +265,7 @@ for (const width of [1200, 390]) {
     if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/johto-map-${width}.png` });
     // The small mouth of the cave lies on top of the road it opens from.
     await page.locator('[data-pk-map-zone="DARK_CAVE"] .pk-tmap-piece').first().hover();
-    await expect(page.locator('.pk-tmap-name')).toHaveText('어둠의 동굴');
+    await expect(page.locator('.pk-map-name')).toHaveText('어둠의 동굴');
     await page.locator('[data-pk-map-zone="VIOLET_CITY"] .pk-tmap-piece').hover();
     await expect(page.getByRole('button', { name: '공중날기' })).toBeEnabled();
     expect(failed).toEqual([]);

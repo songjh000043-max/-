@@ -435,7 +435,7 @@ export function createPokeathlonFeature(ctx) {
         disabled: a.ap < c.ap, dataset: { pkCardBuy: c.no }, 'aria-label': `${no(c)} ${apKo(c.ap)}`, onClick: tapOnce(() => { if (act(A.buyCard(data, rs, c.no), '데이터카드를 받았어요!')) paint(); }),
       })]))) : note('데이터카드를 모두 모았어요!'),
       a.cards.length ? el('div', { className: 'pk-ath-cards' }, a.cards.map((n) => data.cards.find((c) => c.no === n)).filter(Boolean).map((c) => win('pk-ath-card', [el('span', { className: 'pk-ath-cardname' }, [cardPic(), no(c)]), el('strong', { text: A.cardValue(rs, c) })], { dataset: { pkCard: c.no } })))
-        : note('카드를 사면 여기에서 그 기록을 볼 수 있어요.'),
+        : null,
     ];
   }
 
@@ -444,7 +444,7 @@ export function createPokeathlonFeature(ctx) {
     facilities: Object.keys(TAB_OF),
     quick(rs) {
       if (rs.currentFlyId || ctx.world()?.stageToMapId?.[rs.stageId] !== DOME) return [];
-      return [{ id: 'pokeathlon', label: '포켓슬론', sub: athlon().run ? '이어서 하기' : '참가 · 슬론숍 · 뮤지엄' }];
+      return [{ id: 'pokeathlon', label: '포켓슬론' }];
     },
     open: (id) => { openDome(TAB_OF[id]); },
     /** The trainer card asks for the ten records: their goals are read once somebody has any. */

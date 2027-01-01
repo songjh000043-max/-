@@ -1,6 +1,6 @@
 /** 배틀존 순환 도로망: 새 스테이지 9곳, 지도·공중날기, 상시 모래바람, 마이스터의 집, 궁극기 전수자의 집, 하얀 바위. */
 import { test, expect } from '@playwright/test';
-import { openFromMenu, readCensus } from './games-kit.mjs';
+import { flyOnMap, readCensus, turnMap } from './games-kit.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { createEmptyRegionState, disableDevMode, enableDevMode, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -486,14 +486,14 @@ test('화면: 타운맵은 배틀존 마을을 칠하고, 소문 표시와 공�
   const { errors, visit, region, shot } = await boot(page);
   await visit('bz_route_224', { visitedFlyIds: ['FIGHT_AREA', 'SURVIVAL_AREA', 'RESORT_AREA'], bag: { 'oaks-letter': 1 },
     completedStages: [...upToChampion, 'pg_fight_area', 'pg_cynthia_rematch', 'bz_route_224', 'bz_survival_area', 'bz_resort_area'] });
-  const openMap = () => openFromMenu(page, 'map');
-  const zone = (id) => modal(page, 'town-map').locator(`[data-pk-map-zone="${id}"]`);
+  const openMap = () => turnMap(page);
+  const zone = (id) => page.locator(`.pk-map-layer [data-pk-map-zone="${id}"]`);
   await openMap();
   for (const id of ['FIGHT_AREA', 'SURVIVAL_AREA', 'RESORT_AREA']) await expect(zone(id)).toHaveClass(/is-visited/);
   for (const id of ['ROUTE_224', 'ROUTE_230']) await expect(zone(id).locator('.pk-tmap-mark')).toHaveText('?');
-  await expect(modal(page, 'town-map').locator('[data-pk-map-player="ROUTE_224"]')).toHaveCount(1);
+  await expect(page.locator('.pk-map-layer [data-pk-map-player="ROUTE_224"]')).toHaveCount(1);
   await shot('town-map-1280');
-  await zone('RESORT_AREA').locator('.pk-tmap-piece').first().click();
+  await flyOnMap(page, 'RESORT_AREA');
   await expect(page.locator('.pk-header')).toContainText('리조트에리어');
   await expect(facility(page, 'center')).toBeVisible();
   await expect(page.getByRole('button', { name: /원래 위치로/ })).toHaveCount(0); // the way on is by its own roads
@@ -514,7 +514,7 @@ test('화면: 228번도로는 모래가 날리고, 동작 줄이기·빠른 진�
   const { errors, visit, shot, fits } = await boot(page);
   const done = { completedStages: [...upToChampion, 'pg_fight_area', 'bz_route_228'] };
   await visit('bz_route_228', done);
-  await expect(page.locator('.pk-dialogue')).toContainText('모래바람이 그치지 않아요');
+  await expect(page.locator('.pk-dialogue')).toContainText('모래바람이 그치지 않는다');
   await expect(page.locator('.pk-bz-sand')).toHaveCount(0);
   await page.evaluate(() => { window.__pkFastAnim = false; });
   await visit('bz_route_228', done);

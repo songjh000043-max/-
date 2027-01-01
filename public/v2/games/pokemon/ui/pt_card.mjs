@@ -118,7 +118,7 @@ function hallOfFame(db, regionState) {
 }
 
 function buildBadgeCase(db, regionState) {
-  const caption = el('div', { className: 'pk-tcx-caption', text: '배지를 누르면 관장을 볼 수 있어요.' });
+  const caption = el('div', { className: 'pk-tcx-caption' });
   const badges = getRules(db).badges || [];
   const slots = badgeSlots(db, badges.length);
   const art = configOf(db).badgeCase?.image;

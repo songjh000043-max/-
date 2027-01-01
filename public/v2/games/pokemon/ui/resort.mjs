@@ -562,7 +562,7 @@ export function createResortFeature(ctx) {
       cls: 'pk-rs-pond',
       scene: pondScene,
       // Whoever has no 대단한낚싯대 borrows one here.
-      rods: POND_RODS.filter((r) => own(r) || r.id === 'super').map((r) => ({ ...r, noteKo: own(r) ? '' : '빌려 쓰기' })),
+      rods: POND_RODS.filter((r) => own(r) || r.id === 'super'),
       lineKo: lastLine || '어느 낚싯대로 낚시할까요? Lv.100 잉어킹을 봤다는 소문도 있어요.',
       waiting: rs.resort.hooked ? '낚싯줄 끝에 무언가 걸려 있어요!' : '',
       // Settled and saved before anything is shown; closed meanwhile, it stays on the hook.

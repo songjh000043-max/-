@@ -255,6 +255,7 @@ export const PT_DEX_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-dexx-row-name.is-long { font-size: 11px; }
 .game-host[data-game="pokemon"] .pk-dexx-icon { flex: none; }
 .game-host[data-game="pokemon"] .pk-dexx-none { padding: 24px 12px; background: #ffffc5; color: #302c20; font-size: 13px; font-weight: 700; text-align: center; word-break: keep-all; }
+.game-host[data-game="pokemon"] .pk-dexx-none:empty { visibility: hidden; }
 
 /* Entry screen: pale green check, scrolls by itself */
 .game-host[data-game="pokemon"] .pk-dexx-detail {

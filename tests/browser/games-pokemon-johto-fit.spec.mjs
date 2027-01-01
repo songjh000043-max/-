@@ -54,7 +54,7 @@ test('주요 화면: 마을·도로·대사·배틀과 공용 창', async ({ pag
   const bag = { potion: 3, 'poke-ball': 5, 'apricorn-box': 1, 'coin-case': 1, 'level-ball': 2 };
   await at('jh04_goldenrod_city', { bag });
   await fits(page, 'town');
-  for (const menu of ['map', 'cards', 'pokedex', 'journey', 'bag', 'party', 'pc', 'regions']) {
+  for (const menu of ['cards', 'pokedex', 'journey', 'bag', 'party', 'pc', 'regions']) {
     await page.evaluate((m) => window.__pkDebug.openMenu(m), menu);
     await window_(page);
     await fits(page, menu);

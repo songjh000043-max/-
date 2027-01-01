@@ -71,7 +71,9 @@ test('운영 주소에서: 모든 그림이 CDN에서 오고, 스파·비전기�
     await d.setState(save);
   });
   const menu = page.locator('.pk-menu-btn');
-  await expect(menu).toHaveCSS('border-image-source', `url("${CDN_ASSETS_BASE}ui/hub/standard_field.png")`);
+  await menu.click();
+  await expect(page.locator('.pk-start-menu')).toHaveCSS('border-image-source', `url("${CDN_ASSETS_BASE}ui/hub/standard_field.png")`);
+  await page.keyboard.press('Escape');
 
   // What a canvas would do without CORS, so that the readings below prove something.
   const read = (cors) => page.evaluate(async ([src, own]) => {
@@ -119,7 +121,7 @@ test('운영 주소에서: 모든 그림이 CDN에서 오고, 스파·비전기�
   await expect.poll(() => inked('.pk-gym-canvas')).toBe(true);
 
   await page.evaluate(() => window.__pkDebug.openMenu('map'));
-  await expect.poll(() => page.locator('.pk-modal img').evaluateAll((list, base) => list.length > 0 && list.every((n) => n.src.startsWith(base) || n.src.startsWith('data:')), CDN_ASSETS_BASE)).toBe(true);
+  await expect.poll(() => page.locator('.pk-map-layer img').evaluateAll((list, base) => list.length > 0 && list.every((n) => n.src.startsWith(base) || n.src.startsWith('data:')), CDN_ASSETS_BASE)).toBe(true);
   expect(asked.cdn).toBeGreaterThan(10);
   expect(asked.beside).toEqual([]);
   expect(asked.other).toEqual([]);

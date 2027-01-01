@@ -209,20 +209,18 @@ function battleAim(db, rs, summary) {
   const { total, beaten, left, rest } = summary.must;
   // One of those who have to be beaten here counts like the story's own.
   const asked = Boolean(b.meet?.first) && !rs.currentFlyId && rest.some((x) => x.trainer.id === b.meet.id);
-  if (b.meet?.first && !asked) return `${withJosa(who, '과', '와')} 겨루고 있어요. 이기면 상금과 경험치를 받아요`;
-  if (b.rematch && !asked) return `${withJosa(who, '과', '와')} 다시 겨루고 있어요. 이기면 상금과 경험치를 받아요`;
+  if ((b.meet?.first || b.rematch) && !asked) return `${beat(who)} 이기세요`;
   if (b.kind === 'wildBoss') {
     const mon = bareKo(stage.wildBoss?.nameKo || '포켓몬');
     return mustCatch(stage, rs) ? `${place}에서 ${beat(mon)} 잡으세요. 놓쳐도 다시 만날 수 있어요`
-      : `${place}에서 ${beat(mon)} 잡거나 쓰러뜨리면 이야기가 이어져요`;
+      : `${place}에서 ${beat(mon)} 잡거나 쓰러뜨리세요`;
   }
   if (b.kind === 'wild') {
     const town = b.special && (db.world.towns.find((t) => t.mapId === rs.currentFlyId) || getTownForStage(db.world, stage.id));
-    if (town) return `${town.nameKo} · 야생 포켓몬을 잡거나 이겨서 파티를 키워요`;
-    return summary.road && left && !passes(db, rs, stage)
-      ? `${place} · 트레이너를 만날 때까지 야생 포켓몬과 싸워요` : `${place} · 야생 포켓몬을 잡거나 이겨서 파티를 키워요`;
+    if (town) return `${town.nameKo}에서 야생 포켓몬을 잡거나 이기세요`;
+    return `${place}에서 야생 포켓몬을 잡거나 이기세요`;
   }
-  if (b.special?.kind === 'battleground') return `${withJosa(who, '과', '와')} 겨루고 있어요. 져도 잃는 것은 없어요`;
+  if (b.special?.kind === 'battleground') return `${beat(who)} 이기세요`;
   if (b.kind === 'boss' && b.special?.softLoss) {
     const next = getTownForStage(db.world, stage.nextStageId); // the story goes on at home, or right there
     const home = next?.facilities?.includes('mom') ? `${next.nameKo} 집에서 ` : '';
@@ -231,11 +229,11 @@ function battleAim(db, rs, summary) {
   if (b.kind === 'boss' && (summary.rivalBattle || who === getStageRival(stage, rs)?.nameKo)) {
     const way = leadsTo(db, rs, stage);
     if (stage.rivalFirst) return `라이벌 ${beat(who)} 이기면 ${beat(place)} 지나갈 수 있어요`;
-    return !way ? `라이벌 ${beat(who)} 이기면 상금과 경험치를 받아요` : `라이벌 ${beat(who)} 이기면 ${way} 갈 수 있어요`;
+    return !way ? `라이벌 ${beat(who)} 이기세요` : `라이벌 ${beat(who)} 이기면 ${way} 갈 수 있어요`;
   }
   if (stage.type === 'gym') {
     if (b.kind === 'boss') return `관장 ${beat(who)} 이기면 ${beat(gymPrize(db, stage))} 받아요`;
-    if (b.gymPuzzle) return `${place} 체육관 · 이기면 이 자리에서 관장 ${stage.boss.nameKo}에게 가는 길을 이어 가요`;
+    if (b.gymPuzzle) return `${place} 체육관 · 이 트레이너를 이기고 관장 ${stage.boss.nameKo}에게 가세요`;
     return left > 1 ? `${place} 체육관 · ${left}명을 이기면 관장 ${stage.boss.nameKo}에게 도전할 수 있어요`
       : `이 트레이너를 이기면 관장 ${stage.boss.nameKo}에게 도전할 수 있어요`;
   }
@@ -245,7 +243,7 @@ function battleAim(db, rs, summary) {
     const way = passes(db, rs, stage) ? '' : leadsTo(db, rs, stage);
     const count = `트레이너 ${Math.min(beaten + 1, total)}/${total}`;
     if (stage.winKo) return `${place} · ${count}, 모두 이기면 ${(getWalkingPartner(stage, rs) && stage.partner.winKo) || stage.winKo}`;
-    return way ? `${place} · ${count}, 모두 이기면 ${way} 갈 수 있어요` : `${place} · ${count}, 이기면 상금과 경험치를 받아요`;
+    return way ? `${place} · ${count}, 모두 이기면 ${way} 갈 수 있어요` : `${place}의 트레이너를 이기세요 · ${count}`;
   }
   if (stage.type === 'town' && asked) return townAim(db, rs, stage, summary.must);
   if (stage.boss) return `${place} · ${left}명을 이기면 ${withJosa(stage.boss.nameKo, '과', '와')} 겨룰 수 있어요`;

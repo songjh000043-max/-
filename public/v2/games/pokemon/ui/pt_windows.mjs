@@ -92,7 +92,8 @@ export function renderStarterPicker(db, { onPick, onClose } = {}) {
 // Town map / Fly
 // ---------------------------------------------------------------------------
 
-export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads = [], swarm = null, currentMapId = null, playerGender = null, devMode = false, seasons = null } = {}) {
+/** The town map for the stage (`createTownMapView`), from the save of its region. */
+export function renderTownMap(db, regionState, { onFly, onLead, onWords, leads = [], swarm = null, currentMapId = null, playerGender = null, devMode = false, seasons = null } = {}) {
   const flyHm = (getRules(db).hms || []).find((h) => h.id === 'fly');
   const moveCost = devMode ? 0 : getRules(db).pointCosts?.fly ?? 0;
   const flyUnlocked = devMode || (flyHm ? isHmUnlocked(regionState, flyHm) : Boolean(regionState?.flyUnlocked));
@@ -110,32 +111,25 @@ export function renderTownMap(db, regionState, { onFly, onLead, onClose, leads =
     || regionState?.currentFlyId
     || db?.world?.stageToMapId?.[regionState?.currentStageId || regionState?.stageId]
     || null;
-  return winModal({
-    name: 'town-map',
-    title: '타운맵 · 공중날기',
-    subtitle: devMode ? '모든 지역' : moveCost && (flyUnlocked || leads.some((l) => l.state === 'open')) ? `이동 ${moveCost} P` : '',
-    size: 'pk-modal-lg',
-    cls: 'pk-win-map',
-    onClose,
-    bodyChildren: [createTownMapView({
-      db,
-      visited,
-      currentId,
-      currentMapId: mapId,
-      playerGender: playerGender || getPlayerGender(regionState),
-      flyUnlocked,
-      flyCost: moveCost,
-      devMode,
-      onFly,
-      leads,
-      swarm,
-      seasons,
-      currentStageId: regionState?.currentFlyId ? '' : regionState?.stageId,
-      onLead,
-      pageOpen: (gate) => regionRule(db, regionState, gate),
-      onInfo: () => syncRivalName(db, regionState),
-    })],
-  }).backdrop;
+  return createTownMapView({
+    db,
+    visited,
+    currentId,
+    currentMapId: mapId,
+    playerGender: playerGender || getPlayerGender(regionState),
+    flyUnlocked,
+    flyCost: moveCost,
+    devMode,
+    onFly,
+    leads,
+    swarm,
+    seasons,
+    currentStageId: regionState?.currentFlyId ? '' : regionState?.stageId,
+    onLead,
+    onWords,
+    pageOpen: (gate) => regionRule(db, regionState, gate),
+    onInfo: () => syncRivalName(db, regionState),
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -396,7 +390,7 @@ export function renderHallOfFameModal(db, regionState, { onContinue, onOpenRegio
         el('strong', {}, [monName(db, mon), ptShiny(mon)]),
         mon?.isEgg ? null : el('span', { text: lvText(mon) }),
       ])))]),
-      el('p', { className: 'pk-win-note', text: '이제 PC에서 전국 PC를 쓸 수 있어요. 거기에 맡긴 포켓몬은 다른 지방에서도 만날 수 있어요.' }),
+      el('p', { className: 'pk-win-note', text: '전국 PC를 쓸 수 있게 되었다!' }),
     ],
     footChildren: [
       typeof onOpenRegions === 'function' ? ptButton('지방 선택', { onClick: () => onOpenRegions() }) : null,
@@ -538,14 +532,14 @@ export function renderJourneyLog(db, rs, goal, { onClose }) {
     size: 'pk-modal-md',
     onClose,
     bodyChildren: [
-      winBox('다음 목표', [el('strong', { className: 'pk-win-goal', text: goal || '모든 이야기를 마쳤어요. 소문을 따라가거나 도감을 채워 보세요.' })]),
+      winBox('다음 목표', [el('strong', { className: 'pk-win-goal', text: goal || '모든 이야기를 마쳤다!' })]),
       winBox('지나온 이야기', [entries.length
         ? el('ol', { className: 'pk-win-log' }, entries.map((s) => el('li', {}, [
           el('strong', { text: s.nameKo }),
           s.side || s.postgame ? el('span', { text: s.side ? '곁길' : '클리어 후' }) : null,
           s.descKo ? el('p', { text: s.descKo }) : null,
         ])))
-        : el('p', { text: '첫 이야기를 마치면 여기에 기록돼요.' })], { note: entries.length ? `${entries.length}개` : '' }),
+        : el('p', { text: '아직 기록이 없어요.' })], { note: entries.length ? `${entries.length}개` : '' }),
     ],
   }).backdrop;
 }

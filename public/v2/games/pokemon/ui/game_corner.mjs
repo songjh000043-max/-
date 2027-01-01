@@ -398,7 +398,7 @@ export function createGameCornerFeature(ctx) {
       lay();
       paintInfo();
       paintTools();
-      tell(res.gained > 0 ? `게임 레벨이 Lv.${withJosa(String(res.level), '으로', '로')} 올랐어요! 코인을 더 많이 모을 수 있어요.`
+      tell(res.gained > 0 ? `게임 레벨이 Lv.${withJosa(String(res.level), '으로', '로')} 올랐어요!`
         : res.gained < 0 ? `게임 레벨이 Lv.${withJosa(String(res.level), '으로', '로')} 내려갔어요.` : '카드를 뒤집어 코인을 모아요! 뒤집을 카드를 골라 주세요.');
       if (node.isConnected) cards[0].node.focus({ preventScroll: true });
       return true;
@@ -490,7 +490,7 @@ export function createGameCornerFeature(ctx) {
       row(lineCell(0, [7, 1]), '줄 끝의 수는 위가 그 줄에 적힌 수의 합, 아래가 숨은 찌리리공의 수예요.'),
       row(facePic(FACE[3]), '2와 3을 모두 찾으면 클리어! 코인을 받고 다음 판의 레벨이 올라가요.'),
       row(facePic(BACK), '위험해 보이면 그만둬요. 그때까지 모은 코인을 받아요. 하던 판은 창을 닫아도 남아 있어요.'),
-      row(el('span', { className: 'pk-vf-card' }, [facePic(BACK), ...MARK_KO.map((_, m) => markPic(m))]), '메모를 켜고 카드를 누르면 숨은 것을 짐작해 적어 둘 수 있어요. 방향키와 Enter로도 해요.'),
+      row(el('span', { className: 'pk-vf-card' }, [facePic(BACK), ...MARK_KO.map((_, m) => markPic(m))]), '메모를 켜고 카드를 누르면 숨은 것을 짐작해 적어 둘 수 있어요.'),
     ]);
   }
 

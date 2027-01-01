@@ -386,7 +386,6 @@ export function createStageUI(host, callbacks = {}) {
       label: '스피드',
       variant: 'compact',
       dataAttr: 'speed',
-      title: '카드로 포인트를 얻을 때마다 모험이 저절로 나아가요',
       onChange: (next) => callbacks.onToggleSpeed(next),
     })
     : null;
@@ -395,12 +394,20 @@ export function createStageUI(host, callbacks = {}) {
       label: '가이드',
       variant: 'compact',
       dataAttr: 'guide',
-      title: '켜면 다음에 할 일을 알려 주고 그 단추를 파랗게 칠해요',
       onChange: () => slideGuide(() => callbacks.onToggleGuide()),
     })
     : null;
-  const headerToggles = speedSwitch || guideSwitch || devCtl
-    ? el('div', { class: 'pk-header-toggles' }, [speedSwitch, guideSwitch, devCtl])
+  const mapSwitch = callbacks.onToggleMap
+    ? createPkSwitch({
+      label: '지도',
+      variant: 'compact',
+      dataAttr: 'map',
+      title: '켜면 그림 자리에 타운맵이 보여요',
+      onChange: (next) => callbacks.onToggleMap(next),
+    })
+    : null;
+  const headerToggles = speedSwitch || guideSwitch || mapSwitch || devCtl
+    ? el('div', { class: 'pk-header-toggles' }, [speedSwitch, guideSwitch, mapSwitch, devCtl])
     : null;
   const headerRight = el('div', { class: 'pk-header-right' }, [unsavedBtn, repelEl, boostEl, badgeEl, moneyEl, pointsEl, headerToggles]);
   let headerDevMode = false;
@@ -558,7 +565,7 @@ export function createStageUI(host, callbacks = {}) {
       ]),
       vsSprite,
     ]),
-    el('span', { class: 'pk-overlay-hint pk-vs-hint' }, ['눌러서 배틀 시작 ▼']),
+    el('span', { class: 'pk-overlay-hint pk-vs-hint' }, ['▼']),
   ]);
 
   // Scene transition cover: fade to black; with a caption it stays until the player clicks.
@@ -567,7 +574,7 @@ export function createStageUI(host, callbacks = {}) {
   const sceneCutCaption = el('div', { class: 'pk-scene-cut-caption' }, [sceneCutTitle, sceneCutDesc]);
   const sceneCutEl = el('div', { class: 'pk-scene-cut', hidden: true }, [
     sceneCutCaption,
-    el('span', { class: 'pk-overlay-hint pk-scene-cut-hint' }, ['눌러서 계속 ▼']),
+    el('span', { class: 'pk-overlay-hint pk-scene-cut-hint' }, ['▼']),
   ]);
 
   // Town scene: the whole town map of the region, uncropped (a wrapper with the image's exact aspect ratio,
@@ -609,6 +616,7 @@ export function createStageUI(host, callbacks = {}) {
     },
   }, [townMap, townView, townBadge]);
 
+  const mapLayer = el('div', { class: 'pk-map-layer', hidden: true }); // the town map, over whatever the picture is
   const stageEl = el('div', { class: 'pk-stage' }, [
     bgImg,
     townLayer,
@@ -620,6 +628,7 @@ export function createStageUI(host, callbacks = {}) {
     playerActor,
     enemyHud.card,
     playerHud.card,
+    mapLayer,
     ballFx,
     vsBanner,
     sceneCutEl,
@@ -692,6 +701,25 @@ export function createStageUI(host, callbacks = {}) {
     } catch { /* no selection API */ }
   }
 
+  // What the town map says of a place lies in the same box, over the line that waits below it: the latest of the two is read.
+  const mapName = el('strong', { class: 'pk-map-name' });
+  const mapKind = el('span', { class: 'pk-map-kind' });
+  const mapFly = el('button', {
+    type: 'button',
+    class: 'pk-map-fly',
+    hidden: true,
+    onMousedown: (ev) => ev.preventDefault(),
+    onClick: (ev) => {
+      ev.stopPropagation();
+      callbacks.onMapFly?.();
+    },
+  });
+  const mapText = el('p', { class: 'pk-map-text' });
+  const mapSay = el('div', { class: 'pk-map-say', role: 'status', 'aria-live': 'polite' }, [
+    el('div', { class: 'pk-map-head' }, [el('div', { class: 'pk-map-title' }, [mapName, mapKind]), mapFly]),
+    mapText,
+  ]);
+
   const dialogueBox = el(
     'div',
     {
@@ -713,7 +741,7 @@ export function createStageUI(host, callbacks = {}) {
         else if (!scenePending) callbacks.onDialogueAdvance?.();
       },
     },
-    [speakerTag, dialogueText, dialogueMeta, advanceHint],
+    [speakerTag, dialogueText, dialogueMeta, advanceHint, mapSay],
   );
 
   // Event lines (item found, badge, heal, evolution…): shown over the dialogue box, a tap / key
@@ -790,6 +818,7 @@ export function createStageUI(host, callbacks = {}) {
     if (short && (hub || (battle && !playingWanted && LIST_BOARD.test(board)) || tall())) {
       talk = fullDialogueText && ![hubLineRead, battleQuestion].includes(fullDialogueText) ? 'over' : 'off';
     }
+    if (!mapLayer.hidden) talk = 'flow'; // its words beside it, never over it
     if (root.dataset.pkTalk !== talk) root.dataset.pkTalk = talk;
     syncTalkRoom();
     clearTimeout(hubLineTimer);
@@ -1007,11 +1036,14 @@ export function createStageUI(host, callbacks = {}) {
     if (bagAt) bagList.scrollTop = bagAt; // the taller list of the measuring pass may have moved it
     // The usual panels reserve the same height, so road / battle / story never resize the stage;
     // a taller one (a town with many places) takes the rest from the stage down to its smallest.
-    const usual = Math.max(ctrlMin, Math.min(ctrlFull, ctrlMin + 24));
+    // What the town map puts there (pages, seasons, rumours) takes nothing from the map itself: the buttons scroll.
+    const ofMap = mapLayer.hidden ? 0 : [...controlsSlot.querySelectorAll(':scope > :is(.pk-tmap-panel, .pk-tmap-leads)')].reduce((sum, n) => sum + n.offsetHeight, 0);
+    const own = plan ? ctrlFull : Math.max(ctrlMin, ctrlFull - ofMap);
+    const usual = Math.max(ctrlMin, Math.min(own, ctrlMin + 24));
     let room = free - usual;
-    if (ctrlFull > usual) {
+    if (own > usual) {
       if (!stageEl.classList.contains('is-battle')) minH = Math.min(naturalH, FIT_MIN_STAGE_TALL_H);
-      room = Math.max(minH, Math.min(room, free - ctrlFull));
+      room = Math.max(minH, Math.min(room, free - own));
     }
     if (root.classList.contains('is-lowest')) room = Math.min(room, minH);
     let capW = room >= naturalH ? 0 : Math.floor(Math.max(minH, room) * 1.6);
@@ -1710,6 +1742,7 @@ export function createStageUI(host, callbacks = {}) {
     fullDialogueText = cleanText;
     finishTypewriter();
     if (!instant) hubLineRead = null; // said anew, not a screen drawn again
+    if (!instant && cleanText) dialogueBox.classList.remove('is-map');
     syncTalk();
 
     if (instant || isFastAnim() || !cleanText) {
@@ -2165,6 +2198,7 @@ export function createStageUI(host, callbacks = {}) {
       if (!textInstant) playStageFx(fx);
     };
 
+    showMap();
     const apply = (withText = true) => {
       leaveTownScene();
       stageEl.classList.add('is-story');
@@ -2236,6 +2270,33 @@ export function createStageUI(host, callbacks = {}) {
       run();
     }
     return Promise.resolve(true);
+  }
+
+  /** The town map on the stage (`node`), or null: away with it. Its switch shows which. */
+  function showMap(node = null) {
+    const on = Boolean(node);
+    mapSwitch?.setChecked(on);
+    if (!on && mapLayer.hidden) return;
+    const opening = on && mapLayer.hidden;
+    if (!on) {
+      mapLayer.replaceChildren();
+      dialogueBox.classList.remove('is-map');
+    } else if (mapLayer.firstChild !== node) mapLayer.replaceChildren(node);
+    mapLayer.hidden = !on;
+    root.classList.toggle('has-map', on);
+    if (opening && !isFastAnim()) mapLayer.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
+    syncTalk();
+  }
+  /** What the map says of a place: `{ nameKo, kindKo, text, flyKo }`. */
+  function sayOfMap({ nameKo = '', kindKo = '', text = '', flyKo = '' } = {}) {
+    if (mapLayer.hidden) return;
+    mapName.textContent = nameKo;
+    mapKind.textContent = kindKo;
+    mapText.textContent = text;
+    mapFly.textContent = flyKo;
+    mapFly.hidden = !flyKo;
+    dialogueBox.classList.add('is-map');
+    syncTalk();
   }
 
   function leaveTownScene() {
@@ -2705,6 +2766,7 @@ export function createStageUI(host, callbacks = {}) {
 
   function showBattle(db, battle, playerGender = 'male') {
     playerGenderState = playerGender === 'female' ? 'female' : 'male';
+    showMap();
     const apply = () => {
       cancelAnimations(); // after the fade-out snapshot (see showSpeaker)
       worn.player = worn.enemy = null;
@@ -3155,6 +3217,9 @@ export function createStageUI(host, callbacks = {}) {
     setBackdrop: (opts) => setBackdrop(sceneNow(opts)),
     showSpeaker,
     showTownScene,
+    showMap,
+    sayOfMap,
+    setMapUsable: (on) => { if (mapSwitch) mapSwitch.input.disabled = !on; },
     setRoadTrainers,
     showBattle,
     updateBattleState,

@@ -122,7 +122,7 @@ export function createRadarFeature(ctx) {
 
   function lineKo(r) {
     if (r.whyKo) return `${r.whyKo} 연쇄가 끊어졌다. 풀숲도 조용해졌다……`;
-    if (!r.count) return '풀숲 네 곳이 흔들렸다! 눌러서 들어가 보자. 세게 흔들리는 곳에는 드문 포켓몬도 있다.';
+    if (!r.count) return '풀숲이 흔들렸다!';
     if (r.patches.some((p) => p.shiny)) return '풀숲 하나가 반짝이고 있다! 저기에는 틀림없이 특별한 포켓몬이 있다!';
     return `같은 포켓몬을 또 만나면 연쇄가 늘어난다! ${r.hard ? '세게' : '살짝'} 흔들리는 먼 풀숲일수록 만나기 쉽다.`;
   }
@@ -315,7 +315,7 @@ export function createRadarFeature(ctx) {
       const stage = placeHere(rs);
       if (!stage) return [];
       const n = rs.radar?.stageId === stage.id ? rs.radar.count : 0;
-      return [{ id: 'radar', label: n ? `포켓트레 · 연쇄 ${n}!` : `포켓트레${rs.radar?.patches?.length ? '' : costTag(ctx.priceOf('field'))}`, sub: '흔들리는 풀숲 찾기' }];
+      return [{ id: 'radar', label: n ? `포켓트레 · 연쇄 ${n}!` : `포켓트레${rs.radar?.patches?.length ? '' : costTag(ctx.priceOf('field'))}` }];
     },
     /** Every redraw: a chain left behind is over, and a radar battle carries the length of its chain. */
     onView(rs) {
