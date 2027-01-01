@@ -9,6 +9,7 @@
 import { isStuck } from '../engine/gym_machines.mjs';
 import { iceLeft, lightAt } from '../engine/gym_floors.mjs';
 import { clockStage, DIRS, personAt, roomOf, tileAt } from '../engine/gym_puzzle.mjs';
+import { gymKindOf } from '../engine/gym_registry.mjs';
 import { assetUrl, loadImage } from './assets.mjs';
 import { FLAT_BACKS, FLAT_FLOORS, FLAT_STANDS, FLAT_VOID, FLAT_WALLS, flatMoves, flatStands, hallOf, isFlat, shadeHall, trimFlat } from './gym_paint_flat.mjs';
 import * as MORE from './gym_paint_more.mjs';
@@ -361,15 +362,20 @@ const num = (rows, x, z) => { const c = rows?.[z]?.[x]; return c == null || c ==
 export const ARROW_FAR = 22;
 
 export function createGymPainter(def, { people, onReady }) {
+  const kind = gymKindOf(def.kind); // a kind that brings its own pictures, or null
+  const whose = kind?.createPainter?.(def, { people, onReady });
+  if (whose) return whose;
   const own = hallOf(def);
   const theme = own || def.theme;
+  const look = kind?.floorLook?.(def) || null;
+  const empty = look ? look.empty : VOID[theme];
   const floors = new Map();
   const spots = new Map();
   const sheet = sheetOf(people.sheet, onReady);
   const block = def.kind === 'ice_blocks' ? sheetOf(people.things.ice_block, onReady) : null;
   const props = people.props ? sheetOf(people.things.props, onReady) : null;
   const machines = MORE.machinesOf(def);
-  const flat = isFlat(theme);
+  const flat = Boolean(look) || isFlat(theme);
   /** One of the original's things from the sheet of the region, `step` = its picture in a row of them, `look` = a colour laid over it. */
   function prop(name, step = 0, look = '') {
     const key = `${name}|${step}|${look}`;
@@ -428,7 +434,7 @@ export function createGymPainter(def, { people, onReady }) {
       }
       return Math.max(0, c.h + 2 * { u: 0.5 - v, d: v - 0.5, l: 0.5 - u, r: u - 0.5 }[c.up]);
     };
-    const [backH, back] = BACKS[theme];
+    const [backH, back] = look ? look.back : BACKS[theme];
     const most = Math.max(0, ...cells.filter(Boolean).map((c) => c.h));
     const top = Math.ceil(most * K) + backH + 4;
     const canvas = page(w, d + top + 6);
@@ -438,8 +444,8 @@ export function createGymPainter(def, { people, onReady }) {
     const depth = new Int16Array(px32.length).fill(-1);
     const put = (x, y, v, pz) => { if (y >= 0 && y < canvas.height) { px32[y * w + x] = v; depth[y * w + x] = pz; } };
     const first = Math.min(...cells.filter(Boolean).map((c) => c.z));
-    const tex = FLOORS[theme];
-    const wall = WALLS[theme];
+    const tex = look ? look.floors : FLOORS[theme];
+    const wall = look ? look.wall : WALLS[theme];
     const water = def.water;
     for (let x = 0; x < w; x += 1) {
       const cx = x >> 4;
@@ -602,7 +608,7 @@ export function createGymPainter(def, { people, onReady }) {
   function standsOf(room) {
     if (standing.has(room.id)) return standing.get(room.id);
     const out = [];
-    const letters = STANDS[theme] || {};
+    const letters = (look ? look.stands : STANDS[theme]) || {};
     room.art.forEach((row, z) => [...row].forEach((c, x) => {
       const name = letters[c] === 'rail' && letter(room, x - 1, z) !== c && letter(room, x + 1, z) !== c ? 'fence' : letters[c];
       if (name) out.push({ px: x * T + 8, pz: z * T + (c === 'w' ? 8 : name === 'flower' ? 0 : 14), name, z });
@@ -997,7 +1003,7 @@ export function createGymPainter(def, { people, onReady }) {
     const q = night.getContext('2d');
     q.globalCompositeOperation = 'source-over';
     q.clearRect(0, 0, night.width, night.height);
-    q.fillStyle = VOID[theme];
+    q.fillStyle = empty;
     q.fillRect(0, 0, night.width, night.height);
     q.globalCompositeOperation = 'destination-out';
     q.fillStyle = 'rgba(0,0,0,.8)';
@@ -1236,7 +1242,7 @@ export function createGymPainter(def, { people, onReady }) {
       const [W, H] = [canvas.width, canvas.height];
       const [fw, fh] = [floor.canvas.width, floor.canvas.height];
       g.setTransform(1, 0, 0, 1, 0, 0);
-      g.fillStyle = VOID[theme];
+      g.fillStyle = empty;
       g.fillRect(0, 0, W, H);
       let [ox, oy, k] = [0, 0, zoom];
       this.panning = false;
@@ -1268,7 +1274,7 @@ export function createGymPainter(def, { people, onReady }) {
         if (!whole || whole.width !== w * n || whole.height !== h * n) whole = page(w * n, h * n);
         const q = whole.getContext('2d');
         q.setTransform(1, 0, 0, 1, 0, 0);
-        q.fillStyle = VOID[theme];
+        q.fillStyle = empty;
         q.fillRect(0, 0, w * n, h * n);
         q.imageSmoothingEnabled = false;
         q.setTransform(n, 0, 0, n, -a * n, -b * n);

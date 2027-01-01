@@ -6,6 +6,7 @@
 import { arrowAt, iceAt, isFenced, lightAt, shutTone, turnedBy } from '../engine/gym_floors.mjs';
 import { besideCan, isGateOpen } from '../engine/gym_locks.mjs';
 import { isSeen, roomOf } from '../engine/gym_puzzle.mjs';
+import { gymKindOf } from '../engine/gym_registry.mjs';
 import { noise } from './road_paint.mjs';
 
 const T = 16;
@@ -312,7 +313,7 @@ FLAT_FLOORS.power.p = FLAT_FLOORS.power['.'];
 FLAT_FLOORS.chambers.n = FLAT_FLOORS.chambers.F;
 /** The hall of each of those kinds. Their names in the data are those of the game. */
 const HALLS = { museum_paths: 'museum', lit_floor: 'gymnasium', colour_fences: 'power', floor_holes: 'spa', ability_doors: 'chambers', turnstiles: 'treetop', arrow_switches: 'starlight', thin_ice: 'thin_ice' };
-export const hallOf = (def) => HALLS[def.kind] || '';
+export const hallOf = (def) => gymKindOf(def.kind)?.hallOf?.(def) ?? (HALLS[def.kind] || '');
 
 const NAMES = Object.keys(FLAT_FLOORS);
 const each = (value) => Object.fromEntries(NAMES.map((name) => [name, value]));
@@ -420,6 +421,8 @@ const TRIMS = {
 };
 /** The things on the walls, the rug of the leader and the mat at the door. `at(y)` = the row of the picture a row of the floor lies on. */
 export function trimFlat(g, def, at, room) {
+  const own = gymKindOf(def.kind);
+  if (own?.trimFlat) { own.trimFlat(g, def, at, room); return; }
   if (hallOf(def)) { trimHall(g, def, at, room); return; }
   TRIMS[def.theme](g, at);
   const [cx, y] = [def.start.x * T + 8, at(def.start.z * T)];
@@ -519,6 +522,8 @@ function pane(g, x, y, flash) {
 
 /** On the floor under everybody. `s` is the scene of ui/gym_puzzle.mjs, `yOf(pz)` the row a depth is drawn on. */
 export function flatMoves(g, def, s, yOf) {
+  const own = gymKindOf(def.kind);
+  if (own?.flatMoves) { own.flatMoves(g, def, s, yOf); return; }
   const { board } = s;
   for (const [x, z] of def.warps || []) panel(g, x * T, yOf(z * T), isSeen(board, x, z), (s.tick + x + z) % 2);
   if (def.cans) [0, 1].forEach((i) => beam(g, yOf(i ? 115 : 107), board.locks > i ? 0 : s.beam?.i === i ? 1 - s.beam.t : 1, s.tick % 2));
@@ -528,6 +533,8 @@ export function flatMoves(g, def, s, yOf) {
 }
 /** What stands on the floor and changes: `{ px, pz, name, look }`, `look` = the picture in its row, a light on it. */
 export function flatStands(def, s) {
+  const own = gymKindOf(def.kind)?.flatStands?.(def, s);
+  if (own != null) return own;
   const { board } = s;
   const has = (mask, i) => Boolean(((mask || 0) >> i) & 1);
   const near = board.locks === 1 ? besideCan(def, board.cans[0]) : [];
@@ -682,6 +689,8 @@ function hallMoves(g, def, s, yOf) {
 /** The dark over a hall in three steps, tile by tile: the picture of the floor itself in full, half and faint light. Nothing is blurred. */
 const dims = new Map();
 export function shadeHall(g, def, s, floor, page) {
+  const own = gymKindOf(def.kind);
+  if (own?.shadeHall) { own.shadeHall(g, def, s, floor, page); return; }
   if (!dims.has(floor.canvas)) {
     dims.clear();
     dims.set(floor.canvas, ['rgba(12,8,22,.8)', 'rgba(14,10,26,.5)'].map((tone) => {

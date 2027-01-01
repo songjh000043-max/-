@@ -6,6 +6,7 @@
 import { cartAt, raftAt, raftWay } from './gym_machines.mjs';
 import { floorTrigger, iceAt, lightAt, rideFrom } from './gym_floors.mjs';
 import { ARROWS, isGateOpen } from './gym_locks.mjs';
+import { gymKindOf } from './gym_registry.mjs';
 import { clockStage, DIRS, hitBag, isDeaf, isKnown, isSeen, landOn, liftOn, moveGym, personAt, roomOf, shutFloor, thingAt, tileAt } from './gym_puzzle.mjs';
 
 const ALL = Object.keys(DIRS);
@@ -59,6 +60,8 @@ function wayOf(step) {
  * and where arms bar the way it is the arms: a tap goes as far as nothing has to be pushed, a push is a step of its own.
  */
 export function floodGym(def, board, { beaten = new Set() } = {}) {
+  const own = gymKindOf(def.kind)?.floodGym?.(def, board, { beaten });
+  if (own != null) return own;
   const room = roomOf(def, board.room);
   const jump = def.clock?.jumps[clockStage(def, beaten)];
   const start = { x: board.x, z: board.z, h: board.h, back: null, dir: '', far: 0, ...(def.ice ? { thin: 0 } : {}) };
@@ -125,7 +128,7 @@ export function besideTile({ rest }, x, z, h = null) {
  * `trainer` (not beaten yet; two who battle together are two targets of one `id`), `bag`, `lever`, `winch`, `water`, `gears`, `lift`, `cart`, `drive`, `turn`,
  * `pad`, `door`, `exit`, `back` (to the room before), `can`, `tree`, `quiz`, `photo`, `warp`, `spin` (with the `tiles` the arrows lead over), `light`, `fence`,
  * `hole`, `way`, `turnstile`, `star`, `crack`, `exhibit`, `chat`. Where the last thing is to turn to it and press on, `dir` says which way. A bag has `pushes` =
- * `[{ dir, way }]`, one for each side it can be pushed from so that it moves.
+ * `[{ dir, way }]`, one for each side it can be pushed from so that it moves. A kind with a handler of its own adds what only it has (`floorTargets`).
  */
 export function reachableTargets(def, board, { beaten = new Set() } = {}, flood = floodGym(def, board, { beaten })) {
   const room = roomOf(def, board.room);
@@ -183,7 +186,7 @@ export function reachableTargets(def, board, { beaten = new Set() } = {}, flood 
     const mat = flood.rest.get(spotKey(x, z));
     if (mat) out.push({ key: room.back ? 'back' : `back:${x}`, kind: 'back', x, z, way: wayOf(mat), dir: 'd', ...(signKo ? { signKo } : {}) });
   }
-  return out;
+  return out.concat(gymKindOf(def.kind)?.floorTargets?.(def, board, flood, beaten) ?? []);
 }
 
 /** The tiles the arrow on this one leads over, itself first and the end last. */
@@ -214,6 +217,8 @@ export function stepToward(board, x, z) {
  * the snowballs that fall apart on it, `back` = too slow: the slope lets the player slide back, `push` = the block that will be hit and move: `[x, z]`.
  */
 export function slidesFrom(def, board) {
+  const own = gymKindOf(def.kind)?.slidesFrom?.(def, board);
+  if (own != null) return own;
   if (!def.snowballs && def.kind !== 'ice_blocks') return [];
   const beaten = new Set(def.trainers.map((t) => t.id)); // whoever stops the player on the way is a surprise
   const room = roomOf(def, board.room);
