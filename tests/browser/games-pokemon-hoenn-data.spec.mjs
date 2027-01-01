@@ -7,7 +7,7 @@ import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mj
 import { arceusLock, createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { assetOf, canEnterRegion, dexGoalOf, dexOrderOf, itemEffectKo, otherHomeKo, ownOf, regionRule, registerRegions, textOf } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
-import { gameData } from './games-kit.mjs';
+import { brokenImages, gameData, openGame, readState } from './games-kit.mjs';
 
 const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
@@ -237,17 +237,18 @@ test('호연 규칙: 배지 8, 비전머신 7, 공중날기 18, 관동과 같은
 
 /* ------------------------------------------------------------------ the region */
 
-test('지방 목록: 호연은 값이 채워졌지만 준비 중이고, 개발자만 들어간다', () => {
+test('지방 목록: 호연은 값이 채워졌고 정식 공개되어 일반 계정도 들어간다', () => {
   const r = region('hoenn');
-  expect(r).toMatchObject({ playable: false, status: '준비중', storyRev: 1, storyExpRate: 0.55, startStageId: 'hn01_littleroot_intro', startFlyId: 'LITTLEROOT_TOWN', starterIds: ['252', '255', '258'], rivalStarter: { 252: '255', 255: '258', 258: '252' },
+  expect(r).toMatchObject({ playable: true, status: '플레이 가능', storyRev: 1, storyExpRate: 0.55, startStageId: 'hn01_littleroot_intro', startFlyId: 'LITTLEROOT_TOWN', starterIds: ['252', '255', '258'], rivalStarter: { 252: '255', 255: '258', 258: '252' },
     totalBadges: 8, dexId: 'hoenn', dexNameKo: '호연도감', playerNames: { m: '휘웅', f: '봄이' }, rivalNamesKo: { m: '봄이', f: '휘웅' }, professor: { nameKo: '털보박사' }, roamAfterStageId: null });
   expect(r.leagueStageIds).toHaveLength(5);
   // L-121: `mechanics` was [] in Wave 1; Wave 2 (H-1) turns Mega Evolution on.
   expect([r.files, r.mechanics, r.features]).toEqual([['facilities', 'gym_puzzles', 'frontier'], ['mega'], [
     'trainers', 'wild', 'people', 'finds', 'daycare', 'townServices', 'rematch', 'dungeonPuzzle', 'frontier', 'gymPuzzle', 'mega', 'soaring', 'dive', 'sootGlass', 'trickHouse', 'regiSeal', 'berries',
   ]]);
-  expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([false, true]);
-  expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh', 'kanto', 'johto']);
+  expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([true, true]);
+  // L-121: Hoenn Wave 5 opened Hoenn, the fourth region anybody can enter.
+  expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh', 'kanto', 'johto', 'hoenn']);
 });
 
 test('storyRev는 자료와 엔진이 같은 수이고, 깨진 저장도 제 모양을 되찾는다. 다른 지방의 저장에는 호연의 칸이 없다', () => {
@@ -343,4 +344,30 @@ test('loadRegion이 호연의 파일을 모두 읽고, 다른 지방은 호연�
 test('호연의 파일도 평면에 두고, 지방 모듈에 따옴표로 감싼 지방 id가 없다', () => {
   for (const dir of ['data', 'engine', 'ui']) expect(readdirSync(new URL(`${dir}/`, GAME), { withFileTypes: true }).filter((f) => f.isDirectory()).map((f) => f.name), dir).toEqual([]);
   for (const name of ['region_hoenn', 'migrate_hoenn']) expect(readFileSync(new URL(`engine/${name}.mjs`, GAME), 'utf8'), name).not.toMatch(/sinnoh|신오|['"`](?:johto|kanto|hoenn)['"`]/);
+});
+
+/* ------------------------------------------------------------------ in the browser */
+
+test('일반 계정으로 호연지방에 들어가면 미로마을이 오류와 404 없이 열리고, 하나지방은 준비 중이다', async ({ page }) => {
+  const wrong = [];
+  page.on('pageerror', (e) => wrong.push(`page ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) wrong.push(`console ${m.text()} ${m.location().url}`); });
+  page.on('response', (r) => { if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) wrong.push(`${r.status()} ${r.url()}`); });
+  const hub = page.locator('[data-pk-modal="region-hub"]');
+  const button = hub.locator('.pk-region-card', { hasText: '호연지방' }).getByRole('button');
+  const unovaBtn = hub.locator('.pk-region-card', { hasText: '하나지방' }).getByRole('button');
+
+  await openGame(page); // the real regions.json and no developer mode: a new save opens the list of regions by itself
+  await expect(unovaBtn).toHaveText('준비 중');
+  await expect(unovaBtn).toBeDisabled();
+  await expect(button).toHaveText('호연 모험 시작');
+  await expect(button).toBeEnabled();
+  await button.click();
+  await expect.poll(async () => (await readState(page)).currentRegion).toBe('hoenn');
+  expect((await readState(page)).regions.hoenn.stageId).toBe('hn01_littleroot_intro');
+  await expect(page.locator('.pk-header')).toContainText('미로마을');
+  await expect(page.locator('.pk-dialogue')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(await brokenImages(page)).toEqual([]);
+  expect(wrong).toEqual([]);
 });

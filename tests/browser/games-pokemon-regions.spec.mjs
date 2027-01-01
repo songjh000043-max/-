@@ -48,8 +48,9 @@ for (const size of [{ width: 1200, height: 900 }, { width: 390, height: 844 }]) 
 
     await openHub(page);
     await expect(cardOf(page, '시험지방')).toContainText('0/1');
-    // Wave 5: Kanto is playable; Hoenn remains disabled.
-    await expect(cardOf(page, '호연지방').getByRole('button')).toBeDisabled();
+    // L-121: Hoenn is playable since its Wave 5; the next one still shut is Unova.
+    await expect(cardOf(page, '하나지방').getByRole('button')).toBeDisabled();
+    await expect(cardOf(page, '호연지방').getByRole('button')).toBeEnabled();
     await expect(cardOf(page, '관동지방').getByRole('button')).toBeEnabled();
     await expect(cardOf(page, '성도지방').getByRole('button')).toBeEnabled();
     await cardOf(page, '시험지방').getByRole('button', { name: '시험 모험 시작' }).click();

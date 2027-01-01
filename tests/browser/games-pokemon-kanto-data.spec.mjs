@@ -174,8 +174,8 @@ test('지방 목록: 관동은 값이 채워졌고 정식 공개되어 일반 �
   expect(r.leagueStageIds).toHaveLength(5);
   expect([r.storyExpRate, region('johto').storyExpRate]).toEqual([0.5, 0.75]);
   expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([true, true]);
-  // Wave 5: Kanto is now playable (listed between Sinnoh and Johto in regions.json).
-  expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh', 'kanto', 'johto']);
+  // L-121: Hoenn Wave 5 opened Hoenn, the fourth region anybody can enter.
+  expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh', 'kanto', 'johto', 'hoenn']);
 });
 
 test('storyRev는 자료와 엔진이 같은 수이고, 새 저장을 다시 열어도 그대로다', () => {
@@ -257,18 +257,19 @@ test('관동의 파일도 평면에 두고, 지방 모듈에 따옴표로 감싼
 
 /* ------------------------------------------------------------------ in the browser */
 
-test('일반 계정으로 관동지방에 들어가면 태초마을이 오류와 404 없이 열리고, 호연지방은 준비 중이다', async ({ page }) => {
+test('일반 계정으로 관동지방에 들어가면 태초마을이 오류와 404 없이 열리고, 하나지방은 준비 중이다', async ({ page }) => {
   const wrong = [];
   page.on('pageerror', (e) => wrong.push(`page ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) wrong.push(`console ${m.text()} ${m.location().url}`); });
   page.on('response', (r) => { if (r.status() >= 400) wrong.push(`${r.status()} ${r.url()}`); });
   const hub = page.locator('[data-pk-modal="region-hub"]');
   const button = hub.locator('.pk-region-card', { hasText: '관동지방' }).getByRole('button');
-  const hoennBtn = hub.locator('.pk-region-card', { hasText: '호연지방' }).getByRole('button');
+  // L-121: Hoenn is open since its Wave 5; the next one still shut is Unova.
+  const unovaBtn = hub.locator('.pk-region-card', { hasText: '하나지방' }).getByRole('button');
 
   await openGame(page); // a new save opens the list of regions by itself
-  await expect(hoennBtn).toHaveText('준비 중');
-  await expect(hoennBtn).toBeDisabled();
+  await expect(unovaBtn).toHaveText('준비 중');
+  await expect(unovaBtn).toBeDisabled();
   await expect(button).toHaveText('관동 모험 시작');
   await expect(button).toBeEnabled();
   await button.click();

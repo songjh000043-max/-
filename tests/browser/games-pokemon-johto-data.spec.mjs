@@ -211,8 +211,8 @@ test('지방 목록: 성도의 값이 채워졌고 아직 열리지 않았다', 
   expect(r.features).toEqual(['trainers', 'wild', 'people', 'finds', 'daycare', 'townServices', 'rocketTrap', 'fieldTools', 'apricorn', 'bugContest', 'alphRuins', 'pokeathlon', 'safari', 'gameCorner', 'frontier', 'rematch', 'phone', 'gymPuzzle']);
   // The story has a beginning (`startStageId`): a developer gets in, nobody else does.
   expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([true, true]);
-  // Wave 5: Kanto is now playable (listed between Sinnoh and Johto in regions.json).
-  expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh', 'kanto', 'johto']);
+  // L-121: Hoenn Wave 5 opened Hoenn, the fourth region anybody can enter.
+  expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh', 'kanto', 'johto', 'hoenn']);
 });
 
 /* ------------------------------------------------------------------ balls */

@@ -1,4 +1,4 @@
-/** Hoenn put together: every feature is switched on, every facility opens from the board and closes by its × or Escape, and Mega Evolution shows in the battle, the party, the summary, the bag and on the card. Still not open for everybody. */
+/** Hoenn put together: every feature is switched on, every facility opens from the board and closes by its × or Escape, and Mega Evolution shows in the battle, the party, the summary, the bag and on the card. Open to everybody since Wave 5. */
 import { test, expect } from '@playwright/test';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 import { hasFeature } from '../../public/v2/games/pokemon/engine/region.mjs';
@@ -16,8 +16,9 @@ const { megaForms, species } = shared.pokedex;
 
 /* ------------------------------------------------------------------ data */
 
-test('등록: 기능 열일곱 가지가 켜져 있고, 아직 준비 중이다', () => {
-  expect(db.region).toMatchObject({ playable: false, status: '준비중', mechanics: ['mega'], files: ['facilities', 'gym_puzzles', 'frontier'] });
+test('등록: 기능 열일곱 가지가 켜져 있고, 정식 공개되었다', () => {
+  // L-121: `playable` was false until Wave 5 opened the region.
+  expect(db.region).toMatchObject({ playable: true, status: '플레이 가능', mechanics: ['mega'], files: ['facilities', 'gym_puzzles', 'frontier'] });
   expect(db.region.features).toHaveLength(17);
   for (const id of ['sootGlass', 'regiSeal', 'soaring', 'trickHouse', 'dungeonPuzzle', 'gymPuzzle', 'frontier', 'dive']) expect(hasFeature(db, id), id).toBe(true);
   for (const id of ['sinnoh', 'johto', 'kanto']) for (const own of ['sootGlass', 'regiSeal', 'soaring', 'trickHouse', 'dive', 'mega']) expect(gameData('regions').find((r) => r.id === id).features, `${id} ${own}`).not.toContain(own);
