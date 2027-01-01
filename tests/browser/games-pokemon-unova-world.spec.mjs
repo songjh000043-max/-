@@ -5,9 +5,11 @@ import { countFinds, inReach, pickUpPassed } from '../../public/v2/games/pokemon
 import { hollowNow, hollowsAt, searchHollow, takeHollow } from '../../public/v2/games/pokemon/engine/hollow.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { seasonNow } from '../../public/v2/games/pokemon/engine/region.mjs';
+import unovaRules from '../../public/v2/games/pokemon/engine/region_unova.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import * as story from '../../public/v2/games/pokemon/engine/story.mjs';
 import { drawWild, wildIntroKo } from '../../public/v2/games/pokemon/engine/wild.mjs';
+import { createSeasonsFeature } from '../../public/v2/games/pokemon/ui/seasons.mjs';
 import { gameData, othersOf } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((name) => [name, gameData(name)]));
@@ -230,4 +232,24 @@ test('은혈: 첫 번은 그냥 들여다보고 언제나 무언가 있으며, �
   expect(takeHollow(hollows, rs, 'rt005')).toMatchObject({ ok: false, msg: expect.stringContaining('가득해서 주울 수 없어요') });
   rs.bag = {};
   expect([takeHollow(hollows, rs, 'rt005').slug, rs.bag[thing.key]]).toEqual([thing.key, 1]);
+});
+
+/* ------------------------------------------------------------------ a new save, before it is read again */
+
+test('새로 시작한 저장: 새로고침 없이도 하나 칸이 다 있어, 계절 창 · 은혈 · 만남의 거리 · 열쇠 도시가 바로 된다', () => {
+  const fresh = createEmptyRegionState('unova');
+  expect(fresh.unova).toBeTruthy();
+  expect(fresh.unova).toEqual(normalizeRegionState(JSON.parse(JSON.stringify(fresh)), 'unova').unova);
+  expect(createEmptyRegionState('unova').unova).not.toBe(fresh.unova);
+  for (const id of othersOf('unova')) expect('unova' in createEmptyRegionState(id), id).toBe(false);
+  // The window asks whether the game is busy only once it has found the corner; busy, it stops before it draws.
+  let asked = 0;
+  createSeasonsFeature({ db, rs: () => fresh, isBusy: () => { asked += 1; return true; } }).open();
+  expect(asked).toBe(1);
+  const hollows = { ...db, facilities: { hiddenHollows: { places: [{ id: 'rt005', placeId: 'un_rt005', minLv: 20, maxLv: 25, female: [30, 30, 30], stones: ['sun-stone'], pokemon: [['572'], ['574'], ['506']] }] } } };
+  fresh.completedStages = db.story.stages.map((s) => s.id);
+  expect(searchHollow(hollows, fresh, 'rt005', 1).ok).toBe(true);
+  unovaRules.onClear.joinAvenueOpen(db, fresh);
+  unovaRules.onClear.openCity(db, fresh, 'both');
+  expect([fresh.unova.joinAvenue.rank, fresh.unova.keys, Object.keys(fresh.unova.hiddenHollows)]).toEqual([1, { blackCity: true, whiteForest: true }, ['rt005']]);
 });

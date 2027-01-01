@@ -12,6 +12,9 @@ const DRAGON_IN = Object.freeze({ '646-white': '643', '646-black': '644' });
 const BOXES = 18;
 const SLOTS = 30;
 
+/** What waits inside Kyurem is one of the two dragons, with a level and moves. Anything else is a broken save. */
+const isDragon = (mon) => Object.values(DRAGON_IN).includes(String(mon?.key)) && Number(mon.level) > 0 && Array.isArray(mon.moves);
+
 /** Every list of the save somebody can be in, as it was read. */
 const everyone = (merged, raw) => [
   merged.party, ...(merged.boxes || []), raw.pcOverflow || merged.pcOverflow, (merged.daycare?.slots || []).map((slot) => slot?.mon), [merged.daycareSolo?.mon],
@@ -22,6 +25,7 @@ const everyone = (merged, raw) => [
  * A Kyurem without its dragon is only marked here: `settleFusion` (form_change.mjs) knows the numbers it goes back to.
  */
 function matchFusion(merged, raw) {
+  if (!isDragon(merged.unova.fusion)) merged.unova.fusion = null;
   const { fusion } = merged.unova;
   const fused = everyone(merged, raw).filter((mon) => DRAGON_IN[mon.key]);
   const paired = Boolean(fusion) && fused.some((mon) => DRAGON_IN[mon.key] === String(fusion.key));
@@ -46,5 +50,7 @@ function migrate(merged, raw) {
 
 const needsStory = () => false;
 const migrateWithStory = () => {};
+/** A new save has the region's corner from the first day, not only after it was read once. */
+const corner = (rs) => { rs.unova = normalizeUnova(); };
 
-export default Object.freeze({ region: Object.freeze({}), config: Object.freeze({}), migrate, needsStory, migrateWithStory });
+export default Object.freeze({ region: Object.freeze({}), config: Object.freeze({}), migrate, needsStory, migrateWithStory, corner });

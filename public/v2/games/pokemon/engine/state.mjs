@@ -273,7 +273,7 @@ export const rivalNameOf = (region, gender) => region?.rivalNamesKo?.[/^f/i.test
 
 export function createEmptyRegionState(regionId = firstRegionId()) {
   const region = regionById(regionId);
-  return {
+  const made = {
     started: false,
     playerName: '트레이너',
     playerGender: 'm',
@@ -332,6 +332,8 @@ export function createEmptyRegionState(regionId = firstRegionId()) {
     // The place where the Dowsing Machine was used, until the player leaves it (engine/finds.mjs)
     dowsing: null,
   };
+  migrationOf(regionId)?.corner?.(made); // the region's own corner, as a save that was read has it
+  return made;
 }
 
 export function createEmptySave() {

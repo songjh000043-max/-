@@ -2703,7 +2703,7 @@ async function startGame(host, api, server) {
   async function meetWild(rs, stage) {
     const found = findWild(db, stage, rs, { items: true });
     if (found?.item) {
-      rs.bag[found.item] = (Number(rs.bag[found.item]) || 0) + 1;
+      rs.bag[found.item] = Math.min(999, (Number(rs.bag[found.item]) || 0) + 1);
       announceItems([{ slug: found.item, nameKo: db.items[found.item].nameKo, qty: 1 }], `${VIA_KO[found.via]} `);
       persist();
       renderCurrentView();

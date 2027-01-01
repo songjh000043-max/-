@@ -84,12 +84,19 @@ export function useRevealGlass(db, rs, mon) {
 /* Kyurem and the dragons                                              */
 /* ------------------------------------------------------------------ */
 
-/** `[plain, fused]` of both moves: the slot changes, but no PP comes back that way, and no move is known twice. */
-function swapMoves(db, mon, pairs) {
+/**
+ * `[from, to]` of both moves: the slot changes, but no PP comes back that way, and no move is known twice.
+ * `drop`: a move whose other half was learned again meanwhile is forgotten, as it belongs to the form that is left. One move always stays.
+ */
+function swapMoves(db, mon, pairs, { drop = false } = {}) {
   for (const [from, to] of pairs) {
     const slot = mon.moves?.find((m) => m.slug === from);
     const move = db.moves?.[to];
-    if (!slot || !move || mon.moves.some((m) => m.slug === to)) continue;
+    if (!slot || !move) continue;
+    if (mon.moves.some((m) => m.slug === to)) {
+      if (drop && mon.moves.length > 1) mon.moves.splice(mon.moves.indexOf(slot), 1);
+      continue;
+    }
     slot.slug = to;
     slot.maxPp = move.pp + Math.floor(move.pp / 5) * (slot.ppUps || 0);
     slot.pp = Math.min(slot.pp ?? slot.maxPp, slot.maxPp);
@@ -100,7 +107,7 @@ function swapMoves(db, mon, pairs) {
 function standAlone(db, rs, mon) {
   const { moves } = fusedAs(mon);
   const to = changeForm(db, rs, mon, KYUREM);
-  swapMoves(db, mon, moves.map(([plain, fused]) => [fused, plain]));
+  swapMoves(db, mon, moves.map(([plain, fused]) => [fused, plain]), { drop: true });
   return to;
 }
 

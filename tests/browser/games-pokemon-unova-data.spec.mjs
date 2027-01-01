@@ -264,7 +264,48 @@ test('짝이 어긋난 저장: PC가 가득 차면 용은 그대로 기다리고
   expect([freed.boxes[7][11], freed.unova.fusion, dragonsOf(freed)]).toEqual([dragon, null, 1]);
 });
 
+test('합체 중에 본디 기술을 다시 배워도, 나뉜 큐레무에는 합체 기술이 남지 않는다', () => {
+  const { unova } = STARTED;
+  const again = (slug) => ({ slug, pp: 3, maxPp: moves[slug].pp });
+  for (const [dragon, fused] of [['643', ['ice-burn', 'fusion-flare']], ['644', ['freeze-shock', 'fusion-bolt']]]) {
+    const after = (learn) => {
+      const rs = pair(dragon);
+      const [kyurem, partner] = rs.party;
+      fuse(unova, rs, kyurem, partner);
+      expect(kyurem.moves.map((m) => m.slug)).toEqual([...fused, 'dragon-pulse', 'slash']);
+      learn(kyurem);
+      expect(unfuse(unova, rs, kyurem).ok).toBe(true);
+      return kyurem.moves.map((m) => m.slug);
+    };
+    expect(after((k) => { k.moves[2] = again('scary-face'); }), dragon).toEqual(['glaciate', 'scary-face', 'slash']);
+    expect(after((k) => { k.moves[2] = again('glaciate'); }), dragon).toEqual(['scary-face', 'glaciate', 'slash']);
+    expect(after((k) => { k.moves[2] = again('scary-face'); k.moves[3] = again('glaciate'); }), dragon).toEqual(['scary-face', 'glaciate']);
+    expect(after((k) => { k.moves = [k.moves[1], again('scary-face')]; }), dragon).toEqual(['scary-face']);
+    expect(after((k) => { k.moves = [k.moves[1]]; }), dragon).toEqual(['scary-face']);
+  }
+});
+
+test('깨진 합체 값: 용이 아니거나 레벨·기술이 없으면 상자에 들어가지 않고, 합친 큐레무는 혼자로 돌아온다', () => {
+  const { unova } = STARTED;
+  const rs = pair('643');
+  const [alone, dragon] = structuredClone(rs.party);
+  fuse(unova, rs, rs.party[0], rs.party[1]);
+  for (const fusion of [{}, { key: '999' }, { key: '643' }, { ...dragon, key: '504' }, { ...dragon, level: 0 }, { ...dragon, moves: null }]) {
+    const said = JSON.stringify(fusion).slice(0, 60);
+    const broken = read({ ...rs, party: [alone], unova: { ...rs.unova, fusion } });
+    expect([broken.unova.fusion, broken.boxes.flat().filter(Boolean), broken.party], said).toEqual([null, [], [alone]]);
+    const merged = read({ ...rs, unova: { ...rs.unova, fusion } });
+    expect(settleFusion(unova, merged), said).toEqual(['큐레무가 원래 모습으로 돌아왔다!']);
+    expect([merged.party, merged.unova.fusion, dragonsOf(merged)], said).toEqual([[alone], null, 0]);
+  }
+});
+
 test('이름 뒤의 조사: 이라니·라니·이지도 받침을 따르고, 이지요는 그대로 이지요다', () => {
   const told = (rival) => formatStoryText('{rival}이라니! {rival}라니? {rival}이지. {rival}이지요.', { rivalName: rival }, STARTED.unova);
   expect([told('휴이'), told('용식')]).toEqual(['휴이라니! 휴이라니? 휴이지. 휴이지요.', '용식이라니! 용식이라니? 용식이지. 용식이지요.']);
+});
+
+test('이름 뒤의 조사: 이지만·지만도 받침을 따른다', () => {
+  const told = (rival) => formatStoryText('{rival}이지만, {rival}지만. {rival}이지요. {rival}이지.', { rivalName: rival }, STARTED.unova);
+  expect([told('휴이'), told('용식')]).toEqual(['휴이지만, 휴이지만. 휴이지요. 휴이지.', '용식이지만, 용식이지만. 용식이지요. 용식이지.']);
 });

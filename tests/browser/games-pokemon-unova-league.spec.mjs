@@ -19,6 +19,8 @@ function before(w, id) {
   return Object.assign(rs, {
     starterKey: '495', starterSlug: 'snivy', variant: 'black2', stageId: id, completedStages: w.chain.slice(0, w.chain.indexOf(id)), badges: w.db.rules.badges.map((b) => b.id),
     party: [w.mon.createMon(w.db, '497', 60)],
+    // L-121: the stages behind are only marked as over. Their two gifts are marked as well, or the engine hands them over late and the party grows.
+    giftsClaimed: ['driftveil_zorua', 'rt006_deerling'],
   });
 }
 /** Presses on till `until`: every battle is won. */

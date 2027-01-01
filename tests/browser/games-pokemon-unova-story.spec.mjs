@@ -187,7 +187,7 @@ function at(w, id, over = {}) {
   return rs;
 }
 
-/** Presses on through the story; a place without a marked door is simply left by `advanceStage`. Returns how many presses it took. */
+/** Presses on through the story; a place without a story button is left through its marked door, one without doors by `advanceStage`. Returns how many presses it took. */
 function drive(w, rs, { until, starter = '495', variant = 'black2', onFight = () => {}, onStep = null, limit = 20000 } = {}) {
   for (let i = 0; i < limit; i += 1) {
     const here = rs.leagueRun ? null : w.summary(rs);
@@ -205,6 +205,7 @@ function drive(w, rs, { until, starter = '495', variant = 'black2', onFight = ()
       if (foe) onFight(w.S.withNamesSaid(w.db, rs, foe), now);
     } else if (act?.foe) onFight(w.S.withNamesSaid(w.db, rs, act.foe.enemyTrainer), now);
     if (act) act.run();
+    else if (rs.stageId !== w.chain.at(-1) && !w.storyOver(rs)) w.guidedStep(rs);
     else w.S.advanceStage(w.db, rs, null, { world: w.world });
     onStep?.(rs, i);
   }
@@ -218,7 +219,8 @@ for (const variant of SIDES) {
       const rs = w.newGame({ gender: starter === '498' ? 'female' : 'male' });
       const said = [];
       drive(w, rs, { starter, variant, until: () => rs.completedStages.includes('un_pg_dragonspiral'), onFight: (foe) => said.push(foe.intro, foe.outro) });
-      expect([rs.completedStages.length, rs.variant, rs.championCleared, rs.starterKey], starter).toEqual([105, variant, true, starter]);
+      // L-121: 105 is the length of the chain. Three places on the way (un_relic_passage, un_twist_mountain, un_tw_icirrus) are over as well: 108 in all.
+      expect([w.chain.filter((id) => rs.completedStages.includes(id)).length, rs.variant, rs.championCleared, rs.starterKey], starter).toEqual([105, variant, true, starter]);
       expect(rs.badges, starter).toEqual(w.db.rules.badges.map((b) => b.id));
       expect([...rs.hms].sort(), starter).toEqual(['cut', 'fly', 'strength', 'surf', 'waterfall']);
       expect(w.missing(rs), starter).toEqual([]);
