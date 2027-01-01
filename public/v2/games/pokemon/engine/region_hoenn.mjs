@@ -78,7 +78,7 @@ export const hoennLeagueCleared = (_, rs) => Number(rs?.leagueStrongWins) > 0;
 
 /** Every Mega and Primal form met whose species is in the game. */
 export function megaSeenAll(db, rs) {
-  const forms = Object.entries(db?.pokedex?.megaForms || {}).filter(([, form]) => db.pokedex.species?.[form.base]).map(([key]) => key);
+  const forms = Object.entries(db?.pokedex?.megaForms || {}).filter(([, form]) => !form.pending && db.pokedex.species?.[form.base]).map(([key]) => key);
   const seen = new Set(rs?.hoenn?.megaSeen || []);
   return forms.length > 0 && forms.every((key) => seen.has(key));
 }

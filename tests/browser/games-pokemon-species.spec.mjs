@@ -38,6 +38,8 @@ const JOHTO = `이상해씨 이상해풀 이상해꽃 파이리 리자드 리자
   라이코 앤테이 스이쿤 루기아 칠색조 세레비 톱치 비브라바 플라이곤`.split(/\s+/);
 // 호연 Wave 1의 19종: 호연 스타팅 계열 9, 진주몽 계열 3, 호연 전설 7
 const HOENN = `나무지기 나무돌이 나무킹 아차모 영치코 번치코 물짱이 늪짱이 대짱이 진주몽 헌테일 분홍장이 라티아스 라티오스 가이오가 그란돈 레쿠쟈 지라치 테오키스`.split(' ');
+// 하나 Wave 1의 163: 종 156과 지속 폼 7. 폼은 원종과 이름이 같아 이름이 아니라 키로 견준다(games-pokemon-unova-data.spec.mjs).
+const UNOVA_KEYS = [...Array.from({ length: 156 }, (_, i) => String(494 + i)), '550-blue', '641-therian', '642-therian', '645-therian', '646-black', '646-white', '647-resolute'];
 const ADDED = [...NEW, ...RADAR, ...MARSH, ...LEGENDS, ...FOSSIL, ...DUAL, ...JOHTO, ...HOENN];
 const byName = Object.fromEntries(Object.values(species).map((sp) => [sp.nameKo, sp]));
 
@@ -233,7 +235,7 @@ test('알의 볼: 같은 종끼리면 부모 둘 중 하나, 아니면 종을 �
 
 test('시작의방은 새 종을 세지 않아 이미 열린 저장이 그대로 열려 있다', () => {
   const later = new Set(db.pokedex.arceusExempt);
-  expect(new Set(ADDED.map((n) => byName[n].key))).toEqual(later);
+  expect(new Set([...ADDED.map((n) => byName[n].key), ...UNOVA_KEYS])).toEqual(later);
   const before = Object.keys(species).filter((k) => !later.has(k) && k !== '493');
   expect(arceusLock(db, { pokedexCaught: before })).toBe('');
   expect(arceusLock(db, { pokedexCaught: [...later] })).toContain('(0/225종)');

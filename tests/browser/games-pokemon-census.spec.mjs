@@ -3,6 +3,7 @@
  * Another spec that needs one of them asks `readCensus()`. Data only, no page.
  */
 import { test, expect } from '@playwright/test';
+import { megaFormsActive } from '../../public/v2/games/pokemon/engine/mega.mjs';
 import { closedRegions, gameData, openRegions, othersOf, readCensus, readRegions, startedRegions } from './games-kit.mjs';
 
 const census = readCensus();
@@ -36,7 +37,7 @@ const COUNTED = {
   otherRegionKoByRegion: () => tally(Object.values(otherRegionKo)),
   arceusExempt: () => arceusExempt.length,
   megaFormsTotal: () => size(megaForms),
-  megaFormsActive: () => Object.values(megaForms).filter((f) => species[f.base]).length,
+  megaFormsActive: () => megaFormsActive({ pokedex }).length,
   openRegions: () => regions.filter((r) => r.playable === true).map((r) => r.id),
   startedRegions: () => regions.filter((r) => r.startStageId).map((r) => r.id),
 };
@@ -59,6 +60,12 @@ test('종: 다른 모습은 모두 기본 종에 딸려 있고, 전국번호가 
   const base = all.filter((sp) => sp.key === String(sp.dexId)).map((sp) => sp.dexId);
   expect(twice(base)).toEqual([]);
   expect(all.filter((sp) => !base.includes(sp.dexId)).map((sp) => sp.key)).toEqual([]);
+});
+
+test('메가진화: 원종이 있어도 미뤄 둔(pending) 모습은 세지 않고, 그림이 아직 없는 둘뿐이다', () => {
+  const pending = Object.keys(megaForms).filter((key) => megaForms[key].pending);
+  expect(pending).toEqual(['531-mega', '719-mega']);
+  expect(megaFormsActive({ pokedex }).map(([key]) => key)).toEqual(Object.keys(megaForms).filter((key) => !pending.includes(key)));
 });
 
 test('다른 지방의 종: 모두 있는 종이고, 적힌 곳이 regions.json의 지방 이름이며, 지방마다의 수를 더하면 전체다', () => {
