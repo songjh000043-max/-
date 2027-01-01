@@ -169,8 +169,12 @@ export const hallWins = (rs) => (Array.isArray(rs?.hallOfFame) ? rs.hallOfFame.l
 /** What the person says today: the first set whose condition holds (`wins` = that many entries in the Hall of Fame). */
 export const houseLines = (data, rs, house) => house.lines.find((l) => gateOpen(data, rs, l.gate) && (!l.item || heldOf(rs, l.item) > 0) && hallWins(rs) >= (l.wins || 0))?.pages || house.lines.at(-1).pages;
 
-/** Houses with a button here: `{ town }` = in this town, `{ stage }` = on this road (`at`). A house whose books are another part of the file waits for them. */
-export const housesAt = (data, { town = null, stage = null }) => (data.houses || []).filter((h) => (h.at ? h.at === stage : Boolean(town) && h.town === town) && (!h.booksFrom || data[h.booksFrom]?.books?.length));
+/**
+ * Houses with a button here: `{ town }` = in this town, `{ stage }` = on this road (`at`). A house whose books are another part of the file waits
+ * for them, and one with `after` for that stage to be over (`done` = the completed ones): until then the door of the story leads there.
+ */
+export const housesAt = (data, { town = null, stage = null, done = [] }) => (data.houses || []).filter((h) => (h.at ? h.at === stage : Boolean(town) && h.town === town)
+  && (!h.after || done.includes(h.after)) && (!h.booksFrom || data[h.booksFrom]?.books?.length));
 /** What can be read in a house: `[{ id?, labelKo, pages }]`, its own or those of `booksFrom`. */
 export const houseBooks = (data, house) => (house.booksFrom ? (data[house.booksFrom]?.books || []).map((b, i) => ({ ...b, labelKo: b.labelKo || `${b.floorKo ? `${b.floorKo}의 ` : ''}일지 ${i + 1}` })) : house.books || []);
 /** A book with an `id` is remembered by the region (`onClear.readDiary`), any other one is only read. */

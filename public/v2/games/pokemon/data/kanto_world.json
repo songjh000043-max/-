@@ -3622,8 +3622,7 @@
      "requireHm": "strength",
      "hmPath": "tanoby_boulders"
     },
-    "after": "kpg_sevault_canyon",
-    "until": "kpg_tanoby_key"
+    "after": "kpg_sevault_canyon"
    }
   ],
   "kpg_tanoby_key": [

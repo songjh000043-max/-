@@ -1,0 +1,9 @@
+{
+ "houses": [
+  {"id": "fan_club", "town": "hearthome", "after": "ch05_hearthome_intro", "label": "포켓몬 애호가 클럽", "title": "연고시티 포켓몬 애호가 클럽", "who": ["trainers/gentleman.png", "애호가 클럽 회장"], "kind": "talk", "lines": [{"pages": ["어서 오게! 우리 이어롤은 자네 이름만 나오면 귀를 쫑긋 세운다네."]}]},
+  {"id": "elder_house", "town": "celestic", "after": "pg_celestic_elder", "label": "장로의 집", "title": "봉신마을 장로의 집", "who": ["", "봉신마을 장로"], "kind": "talk", "lines": [{"pages": ["옛이야기는 몇 번을 들어도 새롭단다.", "먼 길 왔으니 차 한잔하고 가거라."]}]},
+  {"id": "library", "town": "canalave", "after": "ch09_canalave_library", "label": "운하도서관", "title": "운하도서관", "who": ["trainers/school_kid_female.png", "책 읽는 학생"], "kind": "talk", "lines": [{"pages": ["그날은 책장이 다 흔들려서 깜짝 놀랐어요.", "지금은 다시 조용해져서 책이 술술 읽혀요."]}]},
+  {"id": "sailor_house", "town": "canalave", "after": "pg_canalave_dream", "label": "선원의 집", "title": "운하시티 선원의 집", "who": ["trainers/sailor.png", "운하시티 선원"], "kind": "talk", "lines": [{"pages": ["우리 애가 요즘은 아침까지 푹 잔다네. 다 자네가 가져온 깃털 덕분이야."]}]},
+  {"id": "lighthouse", "town": "sunyshore", "after": "ch15_sunyshore_gym", "label": "해변등대", "title": "물가시티 해변등대", "who": ["trainers/veteran.png", "등대지기"], "kind": "talk", "lines": [{"pages": ["전진 군이 요즘은 통 안 올라오는구먼.", "체육관이 다시 바빠진 모양이야."]}]}
+ ]
+}
