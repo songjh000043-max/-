@@ -14,7 +14,7 @@ const db = regionDb('hoenn');
 /** The same region without the rule: whatever holds here holds for every region that does not name it. */
 const plain = { ...shared, region: { ...db.region, mechanics: [] } };
 const FORMS = db.pokedex.megaForms;
-const REAL = Object.entries(FORMS).filter(([, f]) => db.pokedex.species[f.base]);
+const REAL = Object.entries(FORMS).filter(([, f]) => !f.pending && db.pokedex.species[f.base]);
 const STATS = ['atk', 'def', 'spa', 'spd', 'spe'];
 const NOT_NOW = '지금은 메가진화할 수 없어요';
 const NO_STONE = '메가스톤을 지닌 포켓몬이 아니에요';

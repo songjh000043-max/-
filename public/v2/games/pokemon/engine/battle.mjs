@@ -205,6 +205,7 @@ function createEmptyVolatile() {
     curse: false,
     destinyBond: false,
     magnetRise: 0,
+    telekinesis: 0,
     lockOn: 0,
     grudge: false,
     truantTurn: 0,
@@ -1139,7 +1140,7 @@ function moveEffectiveness(db, battle, defSideName, moveType, slug = null) {
   const side = getSide(battle, defSideName);
   let types = monTypes(db, battle, defSideName);
   if (moveType === 'ground') {
-    if (!isGrounded(db, battle, defSideName) && (side?.volatile?.magnetRise || 0) > 0) return 0;
+    if (!isGrounded(db, battle, defSideName) && ((side?.volatile?.magnetRise || 0) > 0 || (side?.volatile?.telekinesis || 0) > 0)) return 0;
     if (battle.gravityTurns > 0 || side?.volatile?.smackDown || side?.volatile?.ingrain || activeItem(getActive(battle, defSideName)) === 'iron-ball') types = types.filter((t) => t !== 'flying');
   }
   // Foresight / Scrappy: Normal and Fighting moves reach a Ghost.
@@ -1710,7 +1711,7 @@ function checkAccuracy(battle, attSideName, move) {
   if (isSnowy(effectiveWeather(battle)) && move.slug === 'blizzard') return true;
   const attSide = getSide(battle, attSideName);
   const defSide = getSide(battle, oppSideName(attSideName));
-  if (attSide.volatile.lockOn > 0) return true;
+  if (attSide.volatile.lockOn > 0 || (!move.ohko && (defSide.volatile.telekinesis || 0) > 0)) return true;
   if (minimizeHit(battle, oppSideName(attSideName), move)) return true;
   if (move.slug === 'pursuit' && battle.turnState?.leaving === oppSideName(attSideName)) return true;
   const attacker = getActive(battle, attSideName);
@@ -1978,7 +1979,7 @@ function isGrounded(db, battle, sideName) {
   const side = getSide(battle, sideName);
   if (!mon) return false;
   if (battle.gravityTurns > 0 || side.volatile.smackDown || side.volatile.ingrain || activeItem(mon) === 'iron-ball') return true;
-  if ((side.volatile.magnetRise || 0) > 0) return false;
+  if ((side.volatile.magnetRise || 0) > 0 || (side.volatile.telekinesis || 0) > 0) return false;
   if (mon.ability === 'levitate') return false;
   return !monTypes(db, battle, sideName).includes('flying');
 }
@@ -2099,7 +2100,7 @@ function resolveHealingWish(side, sideName, mon, battle, events) {
 }
 
 /** What Baton Pass hands on besides the stat changes. */
-const PASSED = ['substituteHp', 'confusion', 'focusEnergy', 'leechSeed', 'aquaRing', 'ingrain', 'magnetRise', 'curse', 'perish', 'cantEscape', 'lockOn', 'healBlock', 'powerTrick'];
+const PASSED = ['substituteHp', 'confusion', 'focusEnergy', 'leechSeed', 'aquaRing', 'ingrain', 'magnetRise', 'telekinesis', 'curse', 'perish', 'cantEscape', 'lockOn', 'healBlock', 'powerTrick'];
 /** Embargo and Gastro Acid are kept on the Pokémon itself: `noItem` = turns left, `noAbility`. */
 const passOn = (side) => {
   const mon = side.team[side.activeIdx];
@@ -2253,6 +2254,7 @@ function runSpecialStatusMove(db, battle, attSideName, move, events, callOpts = 
         if (battle.gravityTurns > 0) return fail();
         for (const side of [attSide, defSide]) {
           side.volatile.magnetRise = 0;
+          side.volatile.telekinesis = 0;
           if (['bounce', 'fly', 'sky-drop'].includes(side.volatile.charging)) interruptMove(side);
         }
       }
@@ -2366,13 +2368,14 @@ function runSpecialStatusMove(db, battle, attSideName, move, events, callOpts = 
       return announce(`${A} ${db.rules.typesKo[type]}타입이 되었다!`);
     }
     case 'worry-seed':
+    case 'simple-beam':
     case 'entrainment':
     case 'role-play': {
       if (vsFoe()) return true;
       const recipient = move.slug === 'role-play' ? attSideName : defSideName;
       const target = getActive(battle, recipient);
-      const ability = move.slug === 'worry-seed' ? 'insomnia' : recipient === attSideName ? defender.ability : attacker.ability;
-      if (!ability || target.ability === ability || target.ability === 'multitype' || (target.ability === 'truant' && move.slug !== 'role-play') ||
+      const ability = move.slug === 'worry-seed' ? 'insomnia' : move.slug === 'simple-beam' ? 'simple' : recipient === attSideName ? defender.ability : attacker.ability;
+      if (!ability || target.ability === ability || target.ability === 'multitype' || target.ability === 'zen-mode' || (target.ability === 'truant' && move.slug !== 'role-play') ||
           UNCOPYABLE.has(ability)) return fail();
       if (target.originalMoveAbility === undefined) target.originalMoveAbility = target.suppressedAbility || target.ability || null;
       delete target.suppressedAbility;
@@ -2597,6 +2600,14 @@ function runSpecialStatusMove(db, battle, attSideName, move, events, callOpts = 
       if (attSide.volatile.magnetRise > 0 || attSide.volatile.smackDown) return fail();
       attSide.volatile.magnetRise = 5;
       pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 전자력으로 떠올랐다!` });
+      return true;
+    }
+    case 'telekinesis': {
+      if (vsFoe()) return true;
+      if (defSide.volatile.telekinesis > 0 || defSide.volatile.smackDown || defSide.volatile.ingrain || battle.gravityTurns > 0 ||
+          defender.heldItem === 'iron-ball' || ['50', '51', '94-mega'].includes(String(defender.key))) return fail();
+      defSide.volatile.telekinesis = 3;
+      pushEvent(events, battle, { type: 'text', side: attSideName, text: `${D} 염력으로 공중에 떠올랐다!` });
       return true;
     }
     case 'destiny-bond': {
@@ -2829,6 +2840,20 @@ function runSpecialStatusMove(db, battle, attSideName, move, events, callOpts = 
       holdItem(defender, ...mine);
       pushEvent(events, battle, { type: 'text', side: attSideName, text: `${A} 서로의 도구를 바꿔치기했다!` });
       for (const sn of [attSideName, defSideName]) wakePrimal(db, battle, sn, events);
+      return true;
+    }
+    case 'bestow': {
+      if (vsFoe()) return true;
+      if (!attacker.heldItem || defender.heldItem || multitype(attacker) || multitype(defender)) return fail();
+      if (keepsItem(db, attacker, attacker.heldItem)) return fail();
+      if (!isWildBattle(battle)) rememberItem(attacker, attSideName);
+      rememberItem(defender, defSideName);
+      const [mine, lent] = [attacker.heldItem, attacker.itemLent];
+      holdItem(attacker, null, undefined);
+      holdItem(defender, mine, lent);
+      const itemKo = db.items?.[mine]?.nameKo || mine;
+      pushEvent(events, battle, { type: 'text', side: attSideName, text: `${D} ${monLabel(attacker, attSideName)}에게서 ${withJosa(itemKo, '을', '를')} 받았다!` });
+      wakePrimal(db, battle, defSideName, events);
       return true;
     }
     default:
@@ -3993,6 +4018,7 @@ function executeDamagingMove(db, battle, attSideName, move, events) {
         const wasUp = !isGrounded(db, battle, defSideName) || defSide.volatile.semiInvuln === 'sky';
         defSide.volatile.smackDown = true;
         defSide.volatile.magnetRise = 0;
+        defSide.volatile.telekinesis = 0;
         if (defSide.volatile.semiInvuln === 'sky') interruptMove(defSide);
         if (wasUp) pushEvent(events, battle, { type: 'text', side: defSideName, text: `${withJosa(monLabel(defender, defSideName), '은', '는')} 땅으로 떨어졌다!` });
       }
@@ -4653,6 +4679,7 @@ function runEndOfTurn(db, battle, events) {
       says(`${monLabel(mon, sideName)}의 사슬묶기가 풀렸다!`);
     }
     if (v.magnetRise > 0) v.magnetRise -= 1;
+    if (v.telekinesis > 0) v.telekinesis -= 1;
     if (healBlocked(battle, sideName) && --v.healBlock === 0) says(`${L} 다시 회복할 수 있게 되었다!`);
     if (mon.embargo > 0 && --mon.embargo === 0) says(`${L} 다시 도구를 쓸 수 있게 되었다!`);
     if (v.throatChop > 0) v.throatChop -= 1;
@@ -4888,6 +4915,8 @@ function statusMoveUseless(db, battle, m) {
     case 'stockpile': return eS.volatile.stockpile >= 3;
     case 'swallow': return !eS.volatile.stockpile || enemy.hp >= enemy.maxHp;
     case 'magnet-rise': return eS.volatile.magnetRise > 0;
+    case 'telekinesis': return (pS.volatile.telekinesis || 0) > 0;
+    case 'bestow': return !enemy.heldItem || Boolean(player.heldItem);
     case 'soak': return pTypes.length === 1 && pTypes[0] === 'water';
     case 'heal-pulse': case 'teleport': case 'perish-song': case 'destiny-bond': case 'lock-on': case 'mind-reader':
     case 'psych-up': case 'power-swap': case 'guard-swap': case 'heart-swap': case 'trick': case 'switcheroo': case 'copycat': case 'sleep-talk':

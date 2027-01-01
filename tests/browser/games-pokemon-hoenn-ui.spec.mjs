@@ -289,7 +289,7 @@ test('가방: 돌마다 누구의 것인지 적혀 있고, `나이트`를 치면
 
 test('트레이너 카드: 배지 여덟 칸이 제 그림이고, 별 다섯은 하나씩 켜진다', async ({ page }) => {
   const { errors, at } = await openHoenn(page);
-  const usable = Object.keys(megaForms).filter((key) => species[megaForms[key].base]);
+  const usable = Object.keys(megaForms).filter((key) => !megaForms[key].pending && species[megaForms[key].base]);
   expect(usable).toHaveLength(48);
   for (const [stars, over] of [[1, {}], [2, { leagueStrongWins: 1 }], [3, { leagueStrongWins: 1, frontier: { best: { maison_super: 50 } } }], [4, { leagueStrongWins: 1, frontier: { best: { maison_super: 50 } }, hoenn: { megaSeen: usable } }]]) {
     await at('hn_tw_mauville', over);

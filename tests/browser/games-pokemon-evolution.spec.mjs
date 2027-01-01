@@ -47,7 +47,7 @@ test('친밀도, 현지 시각 경계, 장소, 알 제외 동료, 성별 및 도
 
 test('친밀도 진화는 모두 160부터다: 피츄와 랑딸랑도 220을 기다리지 않는다', () => {
   const rules = Object.values(db.pokedex.species).flatMap((sp) => sp.evolutions.filter((e) => e.happiness).map((e) => [sp.key, e.happiness]));
-  expect(rules).toHaveLength(14);
+  expect(rules).toHaveLength(16); // 14 + 하나 Wave 1의 둘(두르쿤·또르박쥐, L-121)
   expect(rules.filter(([, n]) => n !== 160)).toEqual([]);
   for (const [key, to, hour] of [['172', '25', 12], ['433', '358', 22]]) {
     expect(targets({ key, level: 10, happiness: 160 }, { hour }), key).toEqual([to]);
