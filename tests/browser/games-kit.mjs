@@ -11,6 +11,19 @@ export const TEST_REGION = 'testland';
 export const gameData = (name) => read(new URL('data/', GAME), name);
 export const fixture = (kind) => read(FIXTURES, `${TEST_REGION}_${kind}`);
 
+/** The exact numbers of the whole game (`games-census.json`, counted in `census`). Read it in Node: the page has no such file. */
+export const readCensus = () => JSON.parse(readFileSync(new URL('./games-census.json', import.meta.url)));
+/** `regions.json`, in its own order. */
+export const readRegions = () => gameData('regions');
+/** Ids of the regions whose story has a beginning, open to everybody or not. */
+export const startedRegions = () => readRegions().filter((r) => r.startStageId).map((r) => r.id);
+/** Ids of the regions anybody can enter. */
+export const openRegions = () => readRegions().filter((r) => r.playable === true).map((r) => r.id);
+/** Ids of the regions that still say `준비 중`. */
+export const closedRegions = () => readRegions().filter((r) => r.playable !== true).map((r) => r.id);
+/** Ids of every region with a story but this one: what one region has must not show up there. */
+export const othersOf = (id) => startedRegions().filter((r) => r !== id);
+
 /**
  * Lets the game see the test region: `regions.json` and the Pokédex are answered with it added, `testland_*.json` from the fixtures.
  * Returns `{ asked, block }`: the data files asked for so far, and kinds of the test region (`story`, …) that fail while they are in it.

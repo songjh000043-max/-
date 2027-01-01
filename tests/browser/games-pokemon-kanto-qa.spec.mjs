@@ -1,5 +1,5 @@
 /**
- * Kanto before it opens: three regions in one save never touch one another, old and broken saves open, and what goes wrong only at the edge:
+ * Kanto before it opens: every region in one save never touch one another, old and broken saves open, and what goes wrong only at the edge:
  * an Egg in the Hall of Fame, the ship that has left, speed mode in front of what is the player's own, the road to Mew.
  */
 import { test, expect } from '@playwright/test';
@@ -16,7 +16,7 @@ import {
 } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { mustCount } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { beginTowerBattle, startTower } from '../../public/v2/games/pokemon/engine/trainer_tower.mjs';
-import { brokenImages, expectNoOverflow, gameData, openGame, patchState, playUntil, readState } from './games-kit.mjs';
+import { brokenImages, expectNoOverflow, gameData, openGame, othersOf, patchState, playUntil, readState, startedRegions } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((name) => [name, gameData(name)]));
 const REGIONS = gameData('regions');
@@ -24,7 +24,10 @@ const load = (id) => ({
   ...shared, region: REGIONS.find((r) => r.id === id), rules: { ...gameData('rules'), ...gameData(`${id}_rules`) }, story: gameData(`${id}_story`), world: gameData(`${id}_world`),
   rematches: gameData(`${id}_rematches`), mapInfo: gameData(`${id}_map_info`), ...(id !== 'sinnoh' && { facilities: gameData(`${id}_facilities`) }),
 });
-const DB = Object.fromEntries(['sinnoh', 'johto', 'kanto'].map((id) => [id, load(id)]));
+const IDS = startedRegions();
+/** Which one it is, from 1: `rich` makes every number of a region from it. */
+const nth = (id) => IDS.indexOf(id) + 1;
+const DB = Object.fromEntries(IDS.map((id) => [id, load(id)]));
 const db = DB.kanto;
 const { world } = db;
 registerRegions(REGIONS);
@@ -59,9 +62,9 @@ function rich(id, n) {
   });
   return normalizeRegionState(plain(rs), id);
 }
-const threeRegions = () => normalizeSave({ ...createEmptySave(), currentRegion: 'kanto', regions: { sinnoh: rich('sinnoh', 1), johto: rich('johto', 2), kanto: rich('kanto', 3) } });
+const allRegions = () => normalizeSave({ ...createEmptySave(), currentRegion: 'kanto', regions: Object.fromEntries(IDS.map((id) => [id, rich(id, nth(id))])) });
 
-/* ------------------------------------------------------------------ one save, three regions */
+/* ------------------------------------------------------------------ one save, every region */
 
 test('클라우드: 두 기기의 관동 진행이 이어지고, 다른 지방은 그대로다. 관동을 모르는 옛 앱도 지우지 않는다', async () => {
   let doc = null;
@@ -78,8 +81,8 @@ test('클라우드: 두 기기의 관동 진행이 이어지고, 다른 지방�
     const d = { save, sync: createServerSave({ cloud, session: { id, tab: id }, getSave: () => d.save, onElsewhere: () => { throw new Error('묻지 않아야 함'); }, now: () => 1 }) };
     return d;
   };
-  const a = windowOf('a', threeRegions());
-  const { sinnoh, johto } = plain(a.save.regions);
+  const a = windowOf('a', allRegions());
+  const { kanto: _, ...others } = plain(a.save.regions);
   a.sync.begin({ rev: null });
   a.sync.changed();
   expect(await a.sync.flush()).toBe('saved');
@@ -91,33 +94,32 @@ test('클라우드: 두 기기의 관동 진행이 이어지고, 다른 지방�
   b.sync.changed();
   expect(await b.sync.flush()).toBe('saved');
   a.save = normalizeSave((await readServer(cloud)).save);
-  expect(plain(a.save.regions)).toMatchObject({ sinnoh, johto, kanto: { money: 77, daycareSolo: { mon: { key: '21' } }, trainerTower: { clears: { single: 2 } } } });
+  expect(plain(a.save.regions)).toMatchObject({ ...others, kanto: { money: 77, daycareSolo: { mon: { key: '21' } }, trainerTower: { clears: { single: 2 } } } });
   // An app whose list of regions ends before Kanto keeps what it does not know: its save has a region of that name and no rules for it.
   const strange = normalizeSave({ ...plain(a.save), regions: { ...plain(a.save.regions), atlantis: { ...plain(a.save.regions.kanto), money: 5 } } });
   expect(strange.regions.atlantis).toMatchObject({ started: true, money: 5, badges: a.save.regions.kanto.badges, party: [{ key: '1' }, { key: '16' }] });
 });
 
 test('저장: 옛·빈·깨진 관동 저장이 열리고, 두 번 열어도 같으며, 다른 지방을 건드리지 않는다', () => {
-  const whole = threeRegions();
-  const { sinnoh, johto } = plain(whole.regions);
+  const whole = allRegions();
+  const { kanto: _, ...others } = plain(whole.regions);
   const old = plain(whole.regions.kanto);
   for (const k of ['kanto', 'kantoPuzzle', 'trainerTower', 'daycareSolo', 'storyRev', 'people', 'seeker', 'safari', 'frontier']) delete old[k];
   const broken = { ...plain(whole.regions.kanto), kanto: 'x', kantoPuzzle: [], trainerTower: 7, daycareSolo: 'egg', daycare: null, badges: 'all', completedStages: null, bag: 3, party: 'none', boxes: {}, stageProgress: null };
   for (const [name, raw] of Object.entries({ old, empty: {}, nothing: null, text: 'kanto', broken })) {
     const read = normalizeSave({ ...plain(whole), regions: { ...plain(whole.regions), kanto: raw } });
-    expect(plain(read.regions.sinnoh), name).toEqual(sinnoh);
-    expect(plain(read.regions.johto), name).toEqual(johto);
+    for (const id of othersOf('kanto')) expect(plain(read.regions[id]), `${name} ${id}`).toEqual(others[id]);
     const rs = normalizeRegionState(plain(read.regions.kanto), 'kanto');
     expect([rs.started, rs.money, rs.badges, rs.completedStages, rs.party.length], name).toEqual([read.regions.kanto.started, read.regions.kanto.money, read.regions.kanto.badges, read.regions.kanto.completedStages, read.regions.kanto.party.length]);
     expect([Array.isArray(rs.badges), Array.isArray(rs.completedStages), Array.isArray(rs.party), Array.isArray(rs.boxes)], name).toEqual([true, true, true, true]);
     expect(plain(normalizeRegionState(plain(rs), 'kanto')), name).toEqual(plain(rs));
     expect(() => story.getStageProgressSummary(db, rs), name).not.toThrow();
   }
-  expect(normalizeSave({ ...plain(whole), regions: { ...plain(whole.regions), kanto: old } }).regions.kanto).toMatchObject({ money: 3003, badges: whole.regions.kanto.badges, completedStages: whole.regions.kanto.completedStages });
+  expect(normalizeSave({ ...plain(whole), regions: { ...plain(whole.regions), kanto: old } }).regions.kanto).toMatchObject({ money: 1001 * nth('kanto'), badges: whole.regions.kanto.badges, completedStages: whole.regions.kanto.completedStages });
 });
 
-test('개발자 모드: 관동에서 켰다 끄면 세 지방이 모두 처음 그대로다', () => {
-  const whole = threeRegions();
+test('개발자 모드: 관동에서 켰다 끄면 모든 지방이 처음 그대로다', () => {
+  const whole = allRegions();
   const was = plain(whole.regions);
   expect(enableDevMode(db, whole, 'kanto', (key, level, opts) => createMon(db, key, level, opts)).ok).toBe(true);
   expect(whole.regions.kanto.party.map((m) => m.key)).toEqual(['493']);
@@ -128,7 +130,7 @@ test('개발자 모드: 관동에서 켰다 끄면 세 지방이 모두 처음 �
 });
 
 test('전국 PC: 챔피언이 되기 전에는 잠겨 있고, 된 뒤에는 다른 지방에서 꺼낸다', () => {
-  const whole = threeRegions();
+  const whole = allRegions();
   Object.assign(whole.regions.sinnoh, { championCleared: true });
   expect(depositToCrossRegionBank(whole, 'kanto', 'party', 1).ok).toBe(false);
   expect(depositToCrossRegionBank(whole, 'sinnoh', 'party', 1).ok).toBe(true);
@@ -240,13 +242,13 @@ async function openAll(page, { key, isAdmin = false } = {}) {
 test('화면: 신오 ↔ 성도 ↔ 관동을 열 번 오가도 돈·가방·PC·배지·연승이 그대로다', async ({ page }) => {
   test.setTimeout(120000);
   const errors = await openAll(page, { key: 'kanto-qa-trip' });
-  await patchState(page, (whole, next) => { Object.assign(whole, next); }, threeRegions());
+  await patchState(page, (whole, next) => { Object.assign(whole, next); }, allRegions());
   const parts = async () => Object.fromEntries(Object.entries((await readState(page)).regions).map(([id, rs]) => [id, plain({
     money: rs.money, bag: rs.bag, boxes: rs.boxes, badges: rs.badges, party: rs.party, streaks: rs.frontier?.streaks, bp: rs.frontier?.bp, coins: rs.coins, done: rs.completedStages, at: rs.stageId,
     own: [rs.kanto, rs.kantoPuzzle, rs.trainerTower, rs.daycareSolo], spent: rs.pointsSpent, won: rs.battlesWon,
   })]));
   const first = await parts();
-  expect([first.sinnoh.money, first.johto.money, first.kanto.money]).toEqual([1001, 2002, 3003]);
+  expect(IDS.map((id) => first[id].money)).toEqual(IDS.map((id) => 1001 * nth(id)));
   const hub = page.locator('[data-pk-modal="region-hub"]');
   for (let i = 0; i < 10; i += 1) {
     for (const [id, name] of [['sinnoh', '신오지방'], ['johto', '성도지방'], ['kanto', '관동지방']]) {
@@ -268,7 +270,7 @@ test('화면: 신오 ↔ 성도 ↔ 관동을 열 번 오가도 돈·가방·PC�
 test('화면: 전국 PC는 관동 챔피언이 되기 전에 잠기고, 된 뒤에 열린다', async ({ page }) => {
   const errors = await openAll(page, { key: 'kanto-qa-bank' });
   for (const champion of [false, true]) {
-    const whole = threeRegions();
+    const whole = allRegions();
     whole.regions.kanto.championCleared = champion;
     await patchState(page, (now, next) => { Object.assign(now, next); }, whole);
     await page.evaluate(() => window.__pkDebug.openMenu('pc'));

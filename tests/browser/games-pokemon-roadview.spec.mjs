@@ -49,7 +49,7 @@ test('같은 곳은 늘 같은 그림이고, 바깥은 시간대에 따라 색�
 });
 
 for (const [label, size] of [['phone', { width: 320, height: 640 }], ['pc', { width: 1280, height: 800 }]]) {
-  test(`화면(${label}): 도로와 마을에 서면 무대를 가득 채운 그림이 나오고, 눌러도 아무 창도 뜨지 않으며, 그림이 없는 곳에는 지도가 나온다`, async ({ page }) => {
+  test(`화면(${label}): 도로와 마을에 서면 무대를 가득 채운 그림이 나오고, 눌러도 아무 창도 뜨지 않으며, 그림이 없는 곳에는 지도가 나온다`, { tag: '@clock' }, async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize(size);

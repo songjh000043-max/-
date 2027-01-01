@@ -7,13 +7,15 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { test, expect } from '@playwright/test';
+import { readRegions, startedRegions } from './games-kit.mjs';
 import { GAME_ROOT, openWalk, seeded } from './games-walk-kit.mjs';
 
 test.describe.configure({ mode: 'parallel', timeout: 240000 });
 
 /** Seeds of the random walks per region (`PK_SEEDS`: more of them, by hand). */
 const SEEDS = Number(process.env.PK_SEEDS) || 8;
-const REGIONS = { sinnoh: '신오', johto: '성도', kanto: '관동', hoenn: '호연' };
+/** Every region with a story, and what it is called without `지방`. */
+const REGIONS = Object.fromEntries(startedRegions().map((id) => [id, readRegions().find((r) => r.id === id).nameKo.replace(/지방$/, '')]));
 const { FIRST } = await import(pathToFileURL(`${GAME_ROOT}/engine/migrate.mjs`).href);
 
 /** What the bot has to say while it walks: every line is something a player would trip over. */

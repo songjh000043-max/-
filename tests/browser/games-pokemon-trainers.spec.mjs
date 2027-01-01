@@ -433,7 +433,7 @@ test('모험하기: 차례인 트레이너는 처음엔 꼭, 진 뒤에는 절�
   expect(meet({ phase: 'trainer', hasWild: false, extras: [] }).kind).toBe('story');
 });
 
-test('화면: 이야기 승부가 남은 길에서 더 만나고, 이기면 배틀서처로 다시 겨룬다 (320폭)', async ({ page }) => {
+test('화면: 이야기 승부가 남은 길에서 더 만나고, 이기면 배틀서처로 다시 겨룬다 (320폭)', { tag: '@clock' }, async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.setViewportSize({ width: 320, height: 640 });
@@ -480,7 +480,7 @@ test('화면: 이야기 승부가 남은 길에서 더 만나고, 이기면 배�
   expect(errors).toEqual([]);
 });
 
-test('화면: 말을 하고 배틀이 시작되고, 새로고침해도 같은 상대와 이어진다', async ({ page }) => {
+test('화면: 말을 하고 배틀이 시작되고, 새로고침해도 같은 상대와 이어진다', { tag: '@clock' }, async ({ page }) => {
   await mountGame(page, save('ch03_route_204'));
   await dice(page, 0.1, 0.5);
   await page.evaluate(() => { window.__pkFastAnim = false; });
@@ -495,7 +495,7 @@ test('화면: 말을 하고 배틀이 시작되고, 새로고침해도 같은 �
   expect(again.trainerWins).toEqual({});
 });
 
-test('화면: 가방의 배틀서처로 다시 겨룰 사람을 찾고, 단계도 알려 준다', async ({ page }) => {
+test('화면: 가방의 배틀서처로 다시 겨룰 사람을 찾고, 단계도 알려 준다', { tag: '@clock' }, async ({ page }) => {
   await mountGame(page, save('ch03_route_204', { trainerWins: { twins_liv_and_liz: 0 } }));
   await page.evaluate(() => window.__pkDebug.openMenu('bag'));
   await page.locator('[data-pk-modal="bag"] [aria-label*="중요한 도구"]').first().click();
@@ -510,7 +510,7 @@ test('화면: 가방의 배틀서처로 다시 겨룰 사람을 찾고, 단계�
   expect((await state(page)).seeker.ready).not.toContain('twins_liv_and_liz');
 });
 
-test('화면: 배틀서처를 들면 표시가 하나씩 뜨고, 충전이 끝나야 다시 쓴다', async ({ page }) => {
+test('화면: 배틀서처를 들면 표시가 하나씩 뜨고, 충전이 끝나야 다시 쓴다', { tag: '@clock' }, async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await mountGame(page, save('ch03_route_204'), { fastAnim: false });
@@ -541,7 +541,7 @@ test('화면: 배틀서처를 들면 표시가 하나씩 뜨고, 충전이 끝�
   expect(errors).toEqual([]);
 });
 
-test('화면: 아무도 마음이 없거나 겨룰 사람이 없으면 알려 주고, 체육관에서는 못 쓴다', async ({ page }) => {
+test('화면: 아무도 마음이 없거나 겨룰 사람이 없으면 알려 주고, 체육관에서는 못 쓴다', { tag: '@clock' }, async ({ page }) => {
   const everyone = Object.fromEntries(extras.flatMap(({ t }) => [t.id, ...(t.withIds || [])]).map((id) => [id, 0]));
   const useFromBag = async () => {
     await page.evaluate(() => window.__pkDebug.openMenu('bag'));
@@ -572,7 +572,7 @@ test('화면: 아무도 마음이 없거나 겨룰 사람이 없으면 알려 �
 });
 
 for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]]) {
-  test(`화면: 배틀서처 창과 길의 단추가 폭에 맞는다 (${width})`, async ({ page }) => {
+  test(`화면: 배틀서처 창과 길의 단추가 폭에 맞는다 (${width})`, { tag: '@clock' }, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const id = 'ch05_route_206_207';
     await mountGame(page, save(id, { trainerWins: { camper_anthony: 0 } }));
@@ -601,7 +601,7 @@ for (const [width, height] of [[1280, 800], [420, 800], [390, 844], [320, 640]])
   });
 }
 
-test('화면: 체육관 안과 끝난 체육관, 마을에서도 더 만난다', async ({ page }) => {
+test('화면: 체육관 안과 끝난 체육관, 마을에서도 더 만난다', { tag: '@clock' }, async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   const gym = 'ch07_pastoria_gym';
   await mountGame(page, save(gym, { completedStages: before(gym), stageProgress: { dialogueIdx: 100, trainerIdx: 0 }, metTrainers: {}, gymPuzzle: { solved: [gym], skipped: [gym] } })); // its floor was passed for points
@@ -630,7 +630,7 @@ test('화면: 체육관 안과 끝난 체육관, 마을에서도 더 만난다',
   expect(await wide(page)).toBeLessThanOrEqual(0);
 });
 
-test('화면: 포켓몬리그 다시 도전 — 다섯 방을 지나 전당등록, 새로고침해도 이어진다', async ({ page }) => {
+test('화면: 포켓몬리그 다시 도전 — 다섯 방을 지나 전당등록, 새로고침해도 이어진다', { tag: '@clock' }, async ({ page }) => {
   await mountGame(page, champion(LEAGUE, { hallOfFame: [{ date: 1, party: [] }] }));
   await page.locator('[data-pk-facility="league_again"]').click();
   await page.locator('[data-pk-destination="league"]').click();

@@ -1,4 +1,4 @@
-/** Part 5: 신오 210종 · 전국 502종(다른 모습 9종 포함)을 이 게임 안에서 스스로 모을 수 있는지(다른 지방에 사는 54종은 빼고)(획득처 표시와 별개로) 다시 센다. */
+/** Part 5: 신오 210종 · 전국의 모든 종(다른 모습 포함)을 이 게임 안에서 스스로 모을 수 있는지(다른 지방에 사는 종은 빼고)(획득처 표시와 별개로) 다시 센다. */
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { createEmptyRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
@@ -10,6 +10,7 @@ import { HONEY_COMMON, HONEY_RARE, honeyTrees, MUNCHLAX_KEY } from '../../public
 import { TREASURES } from '../../public/v2/games/pokemon/engine/underground.mjs';
 import { createMon, evolveMon, getLevelUpEvolutionCandidates, getUsableEvoTargets } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
+import { readCensus } from './games-kit.mjs';
 
 const ROOT = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, ROOT)));
@@ -133,14 +134,13 @@ function collectAll() {
   return { got, problems, open };
 }
 
-test('신오도감 210종과, 다른 지방에 사는 54종을 뺀 전국도감 502종을 스스로 얻을 수 있다', () => {
+test('신오도감 210종과, 다른 지방에 사는 종을 뺀 전국도감의 모든 종을 스스로 얻을 수 있다', () => {
   const { got, problems } = collectAll();
   expect(db.pokedex.sinnohOrder).toHaveLength(210);
-  expect(Object.keys(species)).toHaveLength(502); // 454 + 성도 Wave 1의 29종 + 호연 Wave 1의 새 종 19(L-121)
+  expect(Object.keys(species)).toHaveLength(readCensus().species);
   expect(db.pokedex.sinnohOrder.filter((k) => !got.has(String(k))).map(nameOf), '얻을 수 없는 신오도감 종').toEqual([]);
   expect(Object.keys(species).filter((k) => !got.has(k)).map(nameOf), '얻을 수 없는 전국도감 종').toEqual(Object.keys(db.pokedex.otherRegionKo).map(nameOf));
-  // 관동 전설 5, 호연 22(레지 3, 호연 Wave 1의 새 종 19), 성도 Wave 1에서 들어온 27(성도 전설 6, 성도·관동 스타팅 계열 18, 톱치 계열 3)
-  expect(Object.values(db.pokedex.otherRegionKo).reduce((n, ko) => ({ ...n, [ko]: (n[ko] || 0) + 1 }), {})).toEqual({ 관동지방: 5, 호연지방: 22, 성도지방: 27 });
+  expect(Object.values(db.pokedex.otherRegionKo).reduce((n, ko) => ({ ...n, [ko]: (n[ko] || 0) + 1 }), {})).toEqual(readCensus().otherRegionKoByRegion);
   expect(Object.fromEntries(problems), '조건을 채울 수 없는 진화').toEqual({});
 });
 

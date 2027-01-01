@@ -9,7 +9,7 @@ import { arceusLock } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { canEnterRegion, dexGoalOf, dexOrderOf, itemEffectKo, ownOf, regionRule, registerRegions, otherHomeKo } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { evaluatePokedex } from '../../public/v2/games/pokemon/engine/story.mjs';
-import { brokenImages, gameData, openGame, readState } from './games-kit.mjs';
+import { brokenImages, closedRegions, gameData, openGame, openRegions, othersOf, readCensus, readState, startedRegions } from './games-kit.mjs';
 
 const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
@@ -21,7 +21,9 @@ const open = (id) => ({
   ...shared, region: region(id), story: gameData(`${id}_story`), world: gameData(`${id}_world`), rules: { ...shared.rules, ...gameData(`${id}_rules`) }, rematches: gameData(`${id}_rematches`),
   ...Object.fromEntries((region(id).files || []).map((kind) => [kind, gameData(`${id}_${kind}`)])),
 });
-const [sinnoh, johto, kanto] = ['sinnoh', 'johto', 'kanto'].map(open);
+const DB = Object.fromEntries(startedRegions().map((id) => [id, open(id)]));
+const { sinnoh, johto, kanto } = DB;
+const others = othersOf('kanto').map((id) => DB[id]);
 const own = gameData('kanto_rules');
 
 /* ------------------------------------------------------------------ Pokédex */
@@ -33,17 +35,17 @@ test('관동도감 151칸: 전국번호 순서, 완성은 뮤를 뺀 150종', ()
   expect(dexSeen(kanto, { pokedexSeen: span(1, 150) }, 'region')).toEqual({ seen: 150, total: 150, full: true });
 });
 
-test('신오와 성도의 도감은 그대로: 210·256칸, 종 502, 시작의 방 225종', () => {
-  expect(Object.keys(pokedex.dexes)).toEqual(['sinnoh', 'johto', 'kanto', 'hoenn']); // 호연도감 211칸은 hoenn-data.spec이 센다
-  expect([dexOrderOf(sinnoh).length, dexOrderOf(johto).length, Object.keys(pokedex.species).length]).toEqual([210, 256, 502]); // 483 + 호연 Wave 1의 새 종 19(L-121)
-  expect([pokedex.arceusExempt.length, new Set(pokedex.arceusExempt).size]).toEqual([267, 267]); // 248 + 같은 19종
+test('신오와 성도의 도감은 그대로: 210·256칸, 시작의 방 225종', () => {
+  expect(Object.keys(pokedex.dexes).sort()).toEqual(startedRegions().map((id) => region(id).dexId).sort());
+  expect([dexOrderOf(sinnoh).length, dexOrderOf(johto).length, Object.keys(pokedex.species).length]).toEqual([210, 256, readCensus().species]);
+  expect([pokedex.arceusExempt.length, new Set(pokedex.arceusExempt).size]).toEqual([readCensus().arceusExempt, readCensus().arceusExempt]);
   expect(arceusLock(sinnoh, { pokedexCaught: [] })).toContain('(0/225종)');
 });
 
-test('1~9는 관동에서도 제 고향이다: 전국 분모 신오 434·성도 460·관동 447, 표는 54줄', () => {
+test('1~9는 관동에서도 제 고향이다: 전국 분모 신오 434·성도 460·관동 447', () => {
   const total = (db) => dexSeen(db, {}, 'national').total;
   expect([total(sinnoh), total(johto), total(kanto)]).toEqual([434, 460, 447]);
-  expect(Object.values(pokedex.otherRegionKo).reduce((n, ko) => ({ ...n, [ko]: (n[ko] || 0) + 1 }), {})).toEqual({ 관동지방: 5, 호연지방: 22, 성도지방: 27 }); // 호연 3 → 22: 호연 신규 19줄(Planner 결정 2). 까닭 있는 개수 변경이라 정확한 값으로 고침(L-121)
+  expect(Object.values(pokedex.otherRegionKo).reduce((n, ko) => ({ ...n, [ko]: (n[ko] || 0) + 1 }), {})).toEqual(readCensus().otherRegionKoByRegion);
   expect([sinnoh, johto, kanto].map((db) => db.world.config.homeToo)).toEqual([undefined, undefined, span(1, 9)]);
   const homes = (db, keys) => [...new Set(keys.map((key) => otherHomeKo(db, key)))];
   expect([sinnoh, johto, kanto].map((db) => homes(db, span(1, 9)))).toEqual([['성도지방'], [''], ['']]);
@@ -58,8 +60,8 @@ const KEY_ITEMS = `secret-key 비밀의열쇠|silph-scope 실프스코프|lift-k
   |rainbow-pass 레인보우패스|ss-ticket 승선티켓|bike-voucher 교환권|oaks-parcel 전해줄물건`.split('|').map((r) => r.trim().split(' '));
 const NEW = [...KEY_ITEMS.map(([slug]) => slug), 'yellow-flute'];
 
-test('도구 464 = 366 + 관동 15 + 호연 83: 이름·번호·주머니·그림 자리', () => {
-  expect(Object.keys(items)).toHaveLength(464); // 381 + 호연 Wave 1의 83개(L-121)
+test('관동 도구 15: 이름·번호·주머니·그림 자리', () => {
+  expect(Object.keys(items)).toHaveLength(readCensus().items);
   expect(Object.values(items).filter((i) => i.regionKo === '관동지방').map((i) => i.slug)).toEqual(NEW);
   const fields = ['slug', 'id', 'nameKo', 'nameEn', 'pocket', 'category', 'buyPrice', 'sellPrice', 'effectKo', 'numbers', 'icon', 'regionKo'];
   KEY_ITEMS.forEach(([slug, nameKo], i) => {
@@ -75,13 +77,14 @@ test('도구 464 = 366 + 관동 15 + 호연 83: 이름·번호·주머니·그�
 });
 
 test('공용 도구의 글에는 지방 이름이 없다: 지방마다 다른 글은 effectKoBy, 이름만 다른 글은 {region}', () => {
-  const REGIONS = [[sinnoh, '신오지방'], [johto, '성도지방'], [kanto, '관동지방']];
+  const REGIONS = Object.values(DB).map((db) => [db, db.region.nameKo]);
+  const NAMES = new RegExp([...regions.map((r) => r.nameKo), '\\{region\\}'].join('|'), 'g');
   // The two charms work in the region that gave them, and the map shows the one being played: only the name differs.
   const named = Object.values(items).filter((i) => i.effectKo.includes('{region}'));
   expect(named.map((i) => i.slug).sort()).toEqual(['oval-charm', 'shiny-charm', 'town-map']);
   for (const item of named) {
     expect(item.effectKoBy, item.slug).toBeUndefined();
-    for (const [db, nameKo] of REGIONS) expect(itemEffectKo(db, item).match(/신오지방|성도지방|관동지방|\{region\}/g), `${item.slug} ${nameKo}`).toEqual([nameKo]);
+    for (const [db, nameKo] of REGIONS) expect(itemEffectKo(db, item).match(NAMES), `${item.slug} ${nameKo}`).toEqual([nameKo]);
     if (item.slug !== 'town-map') expect(itemEffectKo(johto, item), item.slug).toContain('다른 지방에서는 효과가 없다');
   }
   const local = Object.values(items).filter((i) => i.effectKoBy);
@@ -174,8 +177,7 @@ test('지방 목록: 관동은 값이 채워졌고 정식 공개되어 일반 �
   expect(r.leagueStageIds).toHaveLength(5);
   expect([r.storyExpRate, region('johto').storyExpRate]).toEqual([0.5, 0.75]);
   expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([true, true]);
-  // L-121: Hoenn Wave 5 opened Hoenn, the fourth region anybody can enter.
-  expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh', 'kanto', 'johto', 'hoenn']);
+  expect(openRegions()).toContain('kanto'); // the whole list is `census`
 });
 
 test('storyRev는 자료와 엔진이 같은 수이고, 새 저장을 다시 열어도 그대로다', () => {
@@ -196,7 +198,7 @@ test('관동의 고르기는 한 번뿐이고, 규칙 이름은 다른 지방에
   expect([choices['kanto.fossil'](rs, '142'), choices['kanto.fossil'](rs, '138'), choices['kanto.fossil'](rs, '140'), choices['kanto.dojo'](rs, 107)]).toEqual([false, true, false, true]);
   expect(rs.kanto).toMatchObject({ fossil: '138', dojo: '107' });
   const all = { pokedexCaught: span(1, 150) };
-  expect([kanto, johto, sinnoh].map((db) => regionRule(db, all, 'kantoDexCaught150'))).toEqual([true, false, false]);
+  expect([kanto, ...others].map((db) => regionRule(db, all, 'kantoDexCaught150'))).toEqual([true, ...others.map(() => false)]);
   expect(regionRule(kanto, { pokedexSeen: span(1, 151), pokedexCaught: span(2, 151) }, 'kantoDexCaught150')).toBe(false);
   onLeagueWin(rs, { champion: 'champion_green', stronger: false });
   expect(regionRule(kanto, rs, 'kantoLeagueCleared')).toBe(false);
@@ -218,7 +220,7 @@ test('뼈대: 스테이지 둘이 게이트로 이어지고, goalKo가 제 이�
   for (const [from, list] of Object.entries(world.gates)) for (const g of list) expect(ids.has(from) && ids.has(g.to), `${from} → ${g.to}`).toBe(true);
 });
 
-test('loadRegion이 관동의 파일을 모두 읽고, 관동의 글은 신오·성도에 새지 않는다', async () => {
+test('loadRegion이 관동의 파일을 모두 읽고, 관동의 글은 다른 지방에 새지 않는다', async () => {
   // A copy of the module of its own: each file is read once for as long as the worker lives, and another spec may have read them already.
   const { loadRegion } = await import('../../public/v2/games/pokemon/engine/region.mjs?kanto-data');
   const real = globalThis.fetch;
@@ -230,6 +232,7 @@ test('loadRegion이 관동의 파일을 모두 읽고, 관동의 글은 신오·
     return { ok: existsSync(file), json: async () => JSON.parse(readFileSync(file, 'utf8')) };
   };
   try {
+    for (const id of othersOf('kanto')) await loadRegion(id);
     const [a, b] = [await loadRegion('sinnoh'), await loadRegion('johto')];
     expect(asked.filter((name) => name.startsWith('kanto_'))).toEqual([]);
     const db = await loadRegion('kanto');
@@ -257,19 +260,21 @@ test('관동의 파일도 평면에 두고, 지방 모듈에 따옴표로 감싼
 
 /* ------------------------------------------------------------------ in the browser */
 
-test('일반 계정으로 관동지방에 들어가면 태초마을이 오류와 404 없이 열리고, 하나지방은 준비 중이다', async ({ page }) => {
+test('일반 계정으로 관동지방에 들어가면 태초마을이 오류와 404 없이 열리고, 열지 않은 지방은 준비 중이다', async ({ page }) => {
   const wrong = [];
   page.on('pageerror', (e) => wrong.push(`page ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) wrong.push(`console ${m.text()} ${m.location().url}`); });
   page.on('response', (r) => { if (r.status() >= 400) wrong.push(`${r.status()} ${r.url()}`); });
   const hub = page.locator('[data-pk-modal="region-hub"]');
   const button = hub.locator('.pk-region-card', { hasText: '관동지방' }).getByRole('button');
-  // L-121: Hoenn is open since its Wave 5; the next one still shut is Unova.
-  const unovaBtn = hub.locator('.pk-region-card', { hasText: '하나지방' }).getByRole('button');
+  const [shut] = closedRegions(); // whichever is still to come; none of them one day
+  const shutButton = hub.locator('.pk-region-card', { hasText: region(shut)?.nameKo }).getByRole('button');
 
   await openGame(page); // a new save opens the list of regions by itself
-  await expect(unovaBtn).toHaveText('준비 중');
-  await expect(unovaBtn).toBeDisabled();
+  if (shut) {
+    await expect(shutButton).toHaveText('준비 중');
+    await expect(shutButton).toBeDisabled();
+  }
   await expect(button).toHaveText('관동 모험 시작');
   await expect(button).toBeEnabled();
   await button.click();

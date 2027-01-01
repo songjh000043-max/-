@@ -5,7 +5,7 @@ import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
 import { recordTrainerWin } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
-import { gameData } from './games-kit.mjs';
+import { gameData, startedRegions } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((name) => [name, gameData(name)]));
 const HUB = { dialogueIdx: 999, afterDialogueIdx: 999, trainerIdx: 999, bossDone: true, rivalDone: true, wildBossDone: true };
@@ -183,7 +183,7 @@ test('배지 없이 지나친 체육관은 이야기를 붙잡고, 개발자 모
 
 test('once the story of a town is told, its own doors open there: nobody has to walk out and come back', () => {
   let doors = 0;
-  for (const id of ['sinnoh', 'johto', 'kanto', 'hoenn']) {
+  for (const id of startedRegions()) {
     const { db, world, stage, chain, save } = openRegion(id);
     for (const [at, list] of Object.entries(world.gates)) {
       if (!chain.includes(at) || chain.indexOf(at) < 1 || stage(at).type !== 'town') continue;
@@ -201,7 +201,7 @@ test('once the story of a town is told, its own doors open there: nobody has to 
 });
 
 test('whoever loses in the League finds the door back to the very room, in every region', () => {
-  for (const id of ['sinnoh', 'johto', 'kanto', 'hoenn']) {
+  for (const id of startedRegions()) {
     const { db, world, chain, save, go, finish } = openRegion(id);
     const lobby = chain[chain.indexOf(db.region.leagueStageIds[0]) - 1];
     for (const room of db.region.leagueStageIds) {

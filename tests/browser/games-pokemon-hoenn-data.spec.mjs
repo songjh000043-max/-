@@ -7,7 +7,7 @@ import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mj
 import { arceusLock, createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { assetOf, canEnterRegion, dexGoalOf, dexOrderOf, itemEffectKo, otherHomeKo, ownOf, regionRule, registerRegions, textOf } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
-import { brokenImages, gameData, openGame, readState } from './games-kit.mjs';
+import { brokenImages, closedRegions, gameData, openGame, openRegions, othersOf, readCensus, readState } from './games-kit.mjs';
 
 const GAME = new URL('../../public/v2/games/pokemon/', import.meta.url);
 const span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
@@ -48,7 +48,7 @@ test('전국 분모는 그대로: 신오 434·성도 460·관동 447, 호연 457
 
 test('고향: 새 종 19는 호연의 종이고, 있던 35줄은 그대로다. 톱치 계열은 호연에서도 제 고향이다', () => {
   const home = pokedex.otherRegionKo;
-  expect(Object.keys(home)).toHaveLength(54);
+  expect(Object.keys(home)).toHaveLength(readCensus().otherRegionKoTotal);
   expect(Object.keys(home).filter((k) => home[k] === HOME)).toEqual([...span(252, 260), '366', '367', '368', ...span(377, 386)]);
   // The 35 lines that were there before Hoenn.
   const before = Object.fromEntries([...span(1, 9), ...span(152, 160), '243', '244', '245', '249', '250', '251', '328', '329', '330'].map((k) => [k, '성도지방'])
@@ -69,7 +69,7 @@ const SPECIES = `252 나무지기 treecko grass 40/45/35/65/55/70|253 나무돌�
   |384 레쿠쟈 rayquaza dragon·flying 105/150/90/150/90/95|385 지라치 jirachi steel·psychic 100/100/100/100/100/100|386 테오키스 deoxys psychic 50/150/50/150/50/150`;
 
 test('새 종 19: 이름·타입·종족값이 맞고, 다른 종과 같은 칸을 모두 채운다', () => {
-  expect(Object.keys(species)).toHaveLength(502); // 483 + 19
+  expect(Object.keys(species)).toHaveLength(readCensus().species);
   expect(table(SPECIES).map(([key]) => key)).toEqual(NEW);
   const optional = new Set(['heldItems', 'ptTutor', 'eggMoves']);
   const fields = Object.keys(species['1']).filter((f) => !optional.has(f));
@@ -115,10 +115,10 @@ const FORMS = `3-mega venusaurite|6-mega-x charizardite-x|6-mega-y charizardite-
   |319-mega sharpedonite|323-mega cameruptite|334-mega altarianite|354-mega banettite|359-mega absolite|362-mega glalitite|373-mega salamencite|376-mega metagrossite|380-mega latiasite|381-mega latiosite
   |382-primal blue-orb|383-primal red-orb|384-mega dragon-ascent|428-mega lopunnite|445-mega garchompite|448-mega lucarionite|460-mega abomasite|475-mega galladite|531-mega audinite|719-mega diancite`;
 
-test('메가·원시 폼 50(쓰는 폼 48): 도구·기술과 1:1이고, HP는 원종과 같고, 그림 이름은 밑줄로 잇는다', () => {
+test('메가·원시 폼: 도구·기술과 1:1이고, HP는 원종과 같고, 그림 이름은 밑줄로 잇는다', () => {
   const plan = table(FORMS);
   expect(Object.keys(megaForms)).toEqual(plan.map(([key]) => key));
-  expect(Object.values(megaForms).filter((f) => species[f.base])).toHaveLength(48);
+  expect(Object.values(megaForms).filter((f) => species[f.base])).toHaveLength(readCensus().megaFormsActive);
   for (const [key, by] of plan) {
     const form = megaForms[key];
     expect(form.base, key).toBe(key.split('-')[0]);
@@ -147,7 +147,7 @@ test('메가·원시 폼 50(쓰는 폼 48): 도구·기술과 1:1이고, HP는 �
 /* ------------------------------------------------------------------ moves, abilities, items */
 
 test('새 기술 8과 새 특성 12: 다른 것과 같은 칸을 채우고, 이름이 겹치지 않는다', () => {
-  expect([Object.keys(moves).length, Object.keys(abilities).length]).toEqual([634, 172]); // 626 + 8, 160 + 12
+  expect([Object.keys(moves).length, Object.keys(abilities).length]).toEqual([readCensus().moves, readCensus().abilities]);
   const MOVES = table('dragon-ascent 화룡점정 flying 120 100 5|precipice-blades 단애의칼 ground 120 85 10|origin-pulse 근원의파동 water 110 85 10|hyperspace-hole 다른차원홀 psychic 80 - 5|hyperspace-fury 다른차원러시 dark 100 - 5|thousand-arrows 사우전드애로 ground 90 100 10|diamond-storm 다이아스톰 rock 100 95 5|steam-eruption 스팀버스트 water 110 95 5');
   for (const [slug, nameKo, type, power, accuracy, pp] of MOVES) {
     expect(Object.keys(moves[slug]), slug).toEqual(Object.keys(moves.tackle));
@@ -172,8 +172,8 @@ const OTHERS = `red-orb 주홍구슬|blue-orb 쪽빛구슬|devon-parts 데봉화
   |eviolite 진화의휘석|float-stone 가벼운돌|roseli-berry 로셀열매|blue-flute 파랑비드로|red-flute 빨강비드로|shoal-salt 여울소금|shoal-shell 여울조개껍질|poke-toy 포켓풀|big-nugget 큰금구슬|pearl-string 경단진주|balm-mushroom 향기버섯
   |comet-shard 혜성조각|casteliacone 구름아이스|lumiose-galette 미르갈레트|shalour-sable 사라사블레`;
 
-test('도구 464 = 381 + 호연 83: 메가스톤 47과 나머지 36, 번호가 이어지고 겹치지 않는다', () => {
-  expect(Object.keys(items)).toHaveLength(464);
+test('호연 도구 83: 메가스톤 47과 나머지 36, 번호가 이어지고 겹치지 않는다', () => {
+  expect(Object.keys(items)).toHaveLength(readCensus().items);
   const mine = Object.values(items).filter((i) => i.regionKo === HOME);
   expect(mine.map((i) => i.id)).toEqual(Array.from({ length: 83 }, (_, i) => 90040 + i));
   const ids = Object.values(items).map((i) => i.id).filter((id) => id != null);
@@ -247,8 +247,7 @@ test('지방 목록: 호연은 값이 채워졌고 정식 공개되어 일반 �
     'trainers', 'wild', 'people', 'finds', 'daycare', 'townServices', 'rematch', 'dungeonPuzzle', 'frontier', 'gymPuzzle', 'mega', 'soaring', 'dive', 'sootGlass', 'trickHouse', 'regiSeal', 'berries',
   ]]);
   expect([canEnterRegion(r), canEnterRegion(r, true)]).toEqual([true, true]);
-  // L-121: Hoenn Wave 5 opened Hoenn, the fourth region anybody can enter.
-  expect(regions.filter((x) => x.playable).map((x) => x.id)).toEqual(['sinnoh', 'kanto', 'johto', 'hoenn']);
+  expect(openRegions()).toContain('hoenn'); // open since its Wave 5; the whole list is `census`
 });
 
 test('storyRev는 자료와 엔진이 같은 수이고, 깨진 저장도 제 모양을 되찾는다. 다른 지방의 저장에는 호연의 칸이 없다', () => {
@@ -268,7 +267,7 @@ test('storyRev는 자료와 엔진이 같은 수이고, 깨진 저장도 제 모
   expect(Object.keys(load({ hoenn: { other: 1 } }).hoenn)).toEqual(Object.keys(empty));
   expect([{ soot: -5 }, { soot: 'x' }].map((raw) => load({ hoenn: raw }).hoenn.soot)).toEqual([0, 0]);
   expect([{}, { kind: 'cave' }, 'cave', []].map((mirage) => load({ hoenn: { mirage } }).hoenn.mirage)).toEqual([null, null, null, null]);
-  for (const id of ['sinnoh', 'johto', 'kanto']) {
+  for (const id of othersOf('hoenn')) {
     const rs = normalizeRegionState(createEmptyRegionState(id), id);
     expect(['variant', 'hoenn'].filter((k) => k in rs), id).toEqual([]);
   }
@@ -332,7 +331,7 @@ test('loadRegion이 호연의 파일을 모두 읽고, 다른 지방은 호연�
   };
   const mine = () => asked.filter((name) => name.startsWith('hoenn_')).sort();
   try {
-    for (const id of ['sinnoh', 'johto', 'kanto']) await loadRegion(id);
+    for (const id of othersOf('hoenn')) await loadRegion(id);
     expect(mine()).toEqual([]);
     const db = await loadRegion('hoenn');
     expect(mine()).toEqual(['story', 'world', 'rules', 'rematches', ...region('hoenn').files].map((f) => `hoenn_${f}.json`).sort());
@@ -348,18 +347,21 @@ test('호연의 파일도 평면에 두고, 지방 모듈에 따옴표로 감싼
 
 /* ------------------------------------------------------------------ in the browser */
 
-test('일반 계정으로 호연지방에 들어가면 미로마을이 오류와 404 없이 열리고, 하나지방은 준비 중이다', async ({ page }) => {
+test('일반 계정으로 호연지방에 들어가면 미로마을이 오류와 404 없이 열리고, 열지 않은 지방은 준비 중이다', async ({ page }) => {
   const wrong = [];
   page.on('pageerror', (e) => wrong.push(`page ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) wrong.push(`console ${m.text()} ${m.location().url}`); });
   page.on('response', (r) => { if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) wrong.push(`${r.status()} ${r.url()}`); });
   const hub = page.locator('[data-pk-modal="region-hub"]');
   const button = hub.locator('.pk-region-card', { hasText: '호연지방' }).getByRole('button');
-  const unovaBtn = hub.locator('.pk-region-card', { hasText: '하나지방' }).getByRole('button');
+  const [shut] = closedRegions(); // whichever is still to come; none of them one day
+  const shutButton = hub.locator('.pk-region-card', { hasText: region(shut)?.nameKo }).getByRole('button');
 
   await openGame(page); // the real regions.json and no developer mode: a new save opens the list of regions by itself
-  await expect(unovaBtn).toHaveText('준비 중');
-  await expect(unovaBtn).toBeDisabled();
+  if (shut) {
+    await expect(shutButton).toHaveText('준비 중');
+    await expect(shutButton).toBeDisabled();
+  }
   await expect(button).toHaveText('호연 모험 시작');
   await expect(button).toBeEnabled();
   await button.click();

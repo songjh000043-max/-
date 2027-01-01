@@ -8,6 +8,7 @@ import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { createBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { journeyGuide } from '../../public/v2/games/pokemon/engine/guide.mjs';
 import { withJosa } from '../../public/v2/games/pokemon/engine/josa.mjs';
+import { startedRegions } from './games-kit.mjs';
 
 const json = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
 const db = { pokedex: json('pokedex'), moves: json('moves'), abilities: json('abilities'), items: json('items'), rules: json('rules'), story: json('sinnoh_story') };
@@ -278,7 +279,7 @@ test('이름 자리: 조수와 라이벌 이름이 모든 지방의 이야기·�
   const holes = (holder, at = '') => Object.entries(holder).flatMap(([k, v]) => (typeof v === 'string'
     ? (/\{rival\}/.test(v) || (/\{assistant\}/.test(v) && !('text' in holder)) ? [`${at}.${k}: ${v}`] : [])
     : v && typeof v === 'object' ? holes(v, `${at}.${k}`) : []));
-  for (const id of ['sinnoh', 'johto', 'kanto', 'hoenn']) {
+  for (const id of startedRegions()) {
     const land = { ...db, region: json('regions').find((r) => r.id === id), story: json(`${id}_story`), world: json(`${id}_world`), mapInfo: json(`${id}_map_info`) };
     const texts = () => JSON.stringify([land.story, land.world, land.mapInfo]);
     story.syncRivalName(land, { playerGender: 'male' });

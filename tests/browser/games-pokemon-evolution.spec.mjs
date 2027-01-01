@@ -4,7 +4,7 @@ import { createMon, getLevelUpEvolutionCandidates, getUsableEvoTargets } from '.
 import { useFieldItem } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { settleExpGains } from '../../public/v2/games/pokemon/engine/speed.mjs';
 import { normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
-import { installServer } from './games-kit.mjs';
+import { installServer, readCensus } from './games-kit.mjs';
 
 const db = Object.fromEntries(['pokedex', 'moves', 'items', 'rules'].map((name) => [
   name, JSON.parse(readFileSync(new URL('../../public/v2/games/pokemon/data/' + name + '.json', import.meta.url))),
@@ -13,7 +13,7 @@ const targets = (mon, context) => getLevelUpEvolutionCandidates(db, mon, context
 
 test('모든 레벨업 진화에 조건과 도착 종이 있고 조건 충족 시 진화 가능', () => {
   const species = Object.values(db.pokedex.species);
-  expect(species).toHaveLength(502); // 454 + 성도 Wave 1의 29종 + 호연 Wave 1의 새 종 19(L-121)
+  expect(species).toHaveLength(readCensus().species);
   for (const sp of species) {
     for (const rule of sp.evolutions) {
       expect(db.pokedex.species[rule.toKey]).toBeDefined();
@@ -111,7 +111,7 @@ test('복수 진화 모달에서 두 번째 후보 선택 또는 취소', async 
   expect(result).toEqual(['268', 'cancel']);
 });
 
-test('이브이 사탕 사용부터 진화 선택과 도감 저장까지', async ({ page }) => {
+test('이브이 사탕 사용부터 진화 선택과 도감 저장까지', { tag: '@clock' }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
   await page.addStyleTag({ url: '/v2/style.css' });
@@ -248,7 +248,7 @@ test('도구로 진화한 뒤 그 도구가 남아 있고 쓸 포켓몬이 있�
 });
 
 for (const [width, height] of [[1280, 800], [390, 844]]) {
-  test(`진화 물음 뒤에 가방이 다시 열리면 고른 줄이 보이는 곳에 있다 (${width})`, async ({ page }) => {
+  test(`진화 물음 뒤에 가방이 다시 열리면 고른 줄이 보이는 곳에 있다 (${width})`, { tag: '@clock' }, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await bootAlone(page, 'evo-row');
     await page.evaluate(async () => {
