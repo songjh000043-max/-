@@ -487,7 +487,7 @@ test('화면: 움직임이 켜져 있어도 낚시와 스파가 끝까지 이어
   await g.facility('resort_pond');
   await expect(page.locator('.pk-rs-pond canvas')).toHaveAttribute('data-ready', '1');
   // Without a rod of one's own the 대단한낚싯대 is lent.
-  await expect(page.locator('.pk-fish-pick')).toHaveText(['대단한낚싯대빌려 쓰기 · 1 P']);
+  await expect(page.locator('.pk-fish-pick')).toHaveText(['대단한낚싯대1 P']);
   const cast = () => page.evaluate(async () => {
     const real = Math.random;
     Math.random = () => 0;

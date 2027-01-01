@@ -1,7 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { closedRegions, mapOnStage, openFromMenu, pressAway, readCensus, sentSave, SITE_KEY, withServer } from './games-kit.mjs';
+import { closedRegions, flyOnMap, mapOnStage, mapWords, openFromMenu, pressAway, readCensus, sentSave, SITE_KEY, turnMap, withServer } from './games-kit.mjs';
 
 /** Opens a place of the board: a button of its own, or an entry of the group that holds it (`마을 시설`, `야외 활동`). */
 async function openPlace(page, id) {
@@ -585,9 +585,8 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(shopModal).not.toBeVisible();
 
   // Town Map
-  await openFromMenu(page, 'map');
-  const mapModal = page.locator('.pk-modal-backdrop[data-pk-modal="town-map"]');
-  await expect(mapModal).toBeVisible();
+  const mapModal = await turnMap(page);
+  await expect(page.locator('.pk-modal')).toHaveCount(0); // not a window: it lies over the picture and the buttons stay
   await assertNoBrokenImages(page, 'town-map');
   const city = mapModal.locator('[data-pk-map-zone="OREBURGH_CITY"]');
   await expect(city).toHaveClass(/is-visited/);
@@ -599,7 +598,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   expect(unseen).not.toContain('OREBURGH_CITY');
   await expect(mapModal.locator('.pk-map-pin-dot')).toHaveCount(0);
   await expect(mapModal).not.toContainText('방문한 지역 빠른 선택');
-  const info = mapModal.locator('.pk-tmap-info');
+  const info = mapWords(page);
   for (const [id, label, description] of [
     ['ROUTE_202', '202번도로', /잔모래마을.*축복시티/],
     ['LAKE_VERITY', '진실호수', /엠라이트/],
@@ -609,22 +608,19 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     await expect(info).toContainText(description);
   }
   await city.locator('.pk-tmap-piece').first().hover();
-  await expect(info).toContainText('체육관');
-  await expect(mapModal.locator('.pk-tmap-info')).toContainText('무쇠시티');
-  await city.locator('.pk-tmap-piece').first().click();
-  await expect(mapModal).toBeHidden();
+  await expect(info).toContainText('관장 강석');
+  await expect(info).toContainText('무쇠시티');
+  await flyOnMap(page, 'OREBURGH_CITY');
   await expect(page.locator('.pk-header')).toContainText('무쇠시티');
   expect((await region()).stageId).toBe('ch02_jubilife');
-  await openFromMenu(page, 'map');
+  await turnMap(page);
   await expect(city).toHaveClass(/is-current/);
   await expect(mapModal.locator('.pk-tmap-player-head')).toBeVisible();
   await snap(page, '07_town_map_player_head.png');
   await page.keyboard.press('Escape');
   // The way back to the story is the player's own, by the same map.
   await expect(controls.locator('[data-pk-action="next"]')).toHaveCount(0);
-  await openFromMenu(page, 'map');
-  await mapModal.locator('[data-pk-map-zone="JUBILIFE_CITY"] .pk-tmap-piece').first().click();
-  await expect(mapModal).toBeHidden();
+  await flyOnMap(page, 'JUBILIFE_CITY');
   await expect(page.locator('.pk-header')).toContainText('축복시티');
 
   // Bag + HM Field Skills tab
@@ -889,7 +885,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   const waiting = page.locator('.pk-evt-line');
   while (await waiting.isVisible()) await waiting.click();
   const mobileShots = process.env.PK_MOBILE_SHOTS_DIR || '';
-  const MENU_IDS = { 타운맵: 'map', 가방: 'bag', 도감: 'pokedex', 포켓몬: 'party', PC: 'pc' };
+  const MENU_IDS = { 가방: 'bag', 도감: 'pokedex', 포켓몬: 'party', PC: 'pc' };
   const close = (modal) => modal.getByRole('button', { name: '닫기', exact: true }).first();
   await page.setViewportSize({ width: 390, height: 844 });
   await setStage('ch01_route_202', 1);
@@ -903,7 +899,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
     await window.__pkDebug.setState(save);
   }, ['poke-ball', 'great-ball', 'repel', ...Object.keys(items).filter((slug) =>
     !['poke-ball', 'great-ball', 'repel'].includes(slug)).slice(0, 20)]);
-  await openFromMenu(page, 'map');
+  await turnMap(page);
   const lockedCity = mapModal.locator('[data-pk-map-zone="SUNYSHORE_CITY"]');
   await expect(lockedCity).toHaveClass(/is-locked/);
   await expect(city).toHaveClass(/is-visited/);
@@ -931,7 +927,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await expect(info).toContainText('무쇠시티');
   await touch.send('Emulation.setTouchEmulationEnabled', { enabled: false });
   await touch.detach();
-  await close(mapModal).click();
+  await turnMap(page, false);
 
   await page.setViewportSize({ width: 390, height: 700 });
   // The compact standalone game can fit entirely in Chrome's viewport. Add
@@ -976,7 +972,6 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
   await snap(page, '02_mobile_battle_scrolled.png', mobileShots);
 
   for (const [name, modal, action, selected] of [
-    ['타운맵', mapModal, lockedCity.locator('.pk-tmap-piece').first(), '물가시티'],
     ['가방', bagModal, bagModal.getByRole('button', { name: /비전머신/ }), '바위깨기'],
     ['도감', dexModal, dexModal.locator('.pk-dexx-row').filter({ hasText: '모부기' }).first(), '어린잎포켓몬'],
     ['포켓몬', partyModal, partyModal.getByRole('button', { name: '능력치를 본다' }), '종족값'],
@@ -991,8 +986,7 @@ test('Pokémon Sinnoh: full core loop, points integration, menus, cross-region l
       await checkScroll('switch to Pokémon boxes');
     }
     if (name === '포켓몬') await partyModal.locator('.pk-party-card').first().click();
-    if (name === '타운맵') await clickInViewport(page, action);
-    else await action.click();
+    await action.click();
     await expect(modal).toContainText(selected);
     await checkScroll(`interact with ${name}`);
     if (name === '가방') {
@@ -1144,13 +1138,12 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await expect(dev).toBeChecked();
   await expect(panel).toBeHidden();
   await expect.poll(async () => (await region()).party.length).toBe(1);
-  const map = page.locator('[data-pk-modal="town-map"]');
-  const openMap = () => openFromMenu(page, 'map');
+  const map = page.locator('.pk-map-layer');
+  const openMap = () => turnMap(page);
   const zone = (id) => map.locator(`[data-pk-map-zone="${id}"] .pk-tmap-piece`).first();
   await openMap();
   await expect(map.locator('.pk-tmap-zone.is-available')).toHaveCount(61);
   await expect(map.locator('[aria-disabled="true"]')).toHaveCount(0);
-  await expect(map).toContainText('모든 지역');
   const flightCheck = await page.evaluate(async () => {
     const { flyTo } = await import('/v2/games/pokemon/engine/story.mjs');
     const { getSinnohMapInfo } = await import('/v2/games/pokemon/ui/town_map.mjs');
@@ -1169,20 +1162,19 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await zone('SNOWPOINT_CITY').hover();
   await snap(page, 'dev_fly_map.png');
   // An open rumour should not intercept the flight.
-  await zone('SNOWPOINT_CITY').click();
+  await flyOnMap(page, 'SNOWPOINT_CITY');
   await expect(page.locator('.pk-header')).toContainText('선단시티');
   await expect(page.locator('[data-pk-gate="pg_regigigas"]')).toBeEnabled();
   // The city's own roads are there too, and so are a road's when flown straight to it.
   await expect(page.locator('[data-pk-gate="rt_acuity_lakefront"]')).toBeEnabled();
   await snap(page, 'dev_snowpoint.png');
-  await openMap();
-  await zone('LAKE_ACUITY').click();
+  await flyOnMap(page, 'LAKE_ACUITY');
   await expect(page.locator('[data-pk-gate="rt_acuity_lakefront"]')).toBeEnabled();
   await snap(page, 'dev_lake_acuity.png');
   await page.locator('.pk-dev-row [data-pk-dev="back"]').click();
   await expect(page.locator('.pk-header')).toContainText('선단시티');
   await openMap();
-  await zone('ROUTE_202').click();
+  await flyOnMap(page, 'ROUTE_202');
   await expect(page.locator('.pk-header')).toContainText('202번도로');
   await page.locator('[data-pk-gate="ch01_route_202"]').click();
   await expect.poll(async () => (await region()).stageId).toBe('ch01_route_202');
@@ -1190,17 +1182,14 @@ test('Pokémon DEV: administrator tools, free battle and exact save restoration'
   await expect(page.locator('.pk-town-name')).toHaveText('202번도로');
   await page.locator('.pk-dev-row [data-pk-dev="back"]').click();
   await expect(page.locator('.pk-header')).toContainText('선단시티');
-  await openMap();
-  await zone('VICTORY_ROAD').click();
+  await flyOnMap(page, 'VICTORY_ROAD');
   await expect(page.locator('.pk-header')).toContainText('챔피언로드');
-  await openMap();
-  await zone('POKEMON_LEAGUE').click();
+  await flyOnMap(page, 'POKEMON_LEAGUE');
   await expect(page.locator('.pk-header')).toContainText('포켓몬리그');
   await snap(page, 'dev_fly_league.png');
   const desktop = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 844 });
-  await openMap();
-  await zone('GREAT_MARSH').click();
+  await flyOnMap(page, 'GREAT_MARSH');
   await expect(page.locator('.pk-stage:not(.pk-stage-ghost) .pk-town-name')).toHaveText('대습초원');
   await expect(page.locator('.pk-stage:not(.pk-stage-ghost) .pk-road-view')).toBeVisible();
   await snap(page, 'dev_fly_mobile.png');
@@ -1671,19 +1660,20 @@ test('Pokémon Sinnoh: town art, local facilities and locked gates', async ({ pa
   const jubilifeMap = await assertTownMap('JUBILIFE_CITY');
   await snap(page, '04_town_jubilife_fullmap.png', wave3Dir);
   await jubilifeMap.click();
-  await expect(modal('town-map')).toBeVisible();
-  await modal('town-map').locator('.pk-close-btn').click();
+  const townMap = page.locator('.pk-map-layer');
+  await expect(townMap).toBeVisible();
+  await expect(page.locator('input[data-pk-switch="map"]')).toBeChecked();
+  await turnMap(page, false);
   await jubilifeMap.click();
-  const townMap = modal('town-map');
-  await expect(townMap.locator('.pk-tmap.is-fly-locked[data-pk-fly="locked"]')).toBeVisible();
-  await expect(townMap.locator('[data-pk-fly-banner="locked"]')).toContainText('장막시티 갤럭시단 창고에서 받을 수 있어요');
-  await expect(townMap.locator('.pk-tmap-frame.is-fly-locked .pk-tmap-lockbadge')).toContainText('공중날기 잠김');
   await townMap.getByRole('button', { name: '떡잎마을', exact: true }).click();
-  const fly = townMap.locator('.pk-tmap-fly.is-fly-locked[data-pk-fly-locked="1"]');
-  await expect(fly).toContainText('공중날기 잠김');
-  await expect(fly).toBeDisabled();
+  await expect(mapWords(page)).toContainText('떡잎마을');
+  await expect(mapWords(page)).not.toContainText('장막시티');
+  // The move is not learnt yet: its button says where it comes from, and nobody flies.
+  await page.locator('.pk-map-fly').click();
+  await expect(mapWords(page)).toContainText('장막시티 갤럭시단 창고에서 받을 수 있어요');
+  await expect(townMap).toBeVisible();
   await snap(page, '05_townmap_fly_locked.png', wave3Dir);
-  await townMap.locator('.pk-close-btn').click();
+  await turnMap(page, false);
 
   const desktopViewport = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1874,7 +1864,7 @@ test('Pokémon Sinnoh: spray counts, trainer victory, collectibles and rematch',
   await expect(forward).toBeDisabled();
   async function flee() {
     await wild.click();
-    await page.getByRole('button', { name: /도망.*배틀에서 벗어나기/ }).click();
+    await page.getByRole('button', { name: /^도망/ }).click();
     await expect(wild).toBeVisible();
   }
   await flee();
@@ -2556,7 +2546,7 @@ test('Pokémon road clear wording: "클리어!" only on the visit that cleared i
   // Professor's after-clear lines come first; skip them.
   const skip = page.getByRole('button', { name: '이 장면 건너뛰기' });
   if (await skip.isVisible()) await skip.click();
-  await expect(dialogue).toContainText('202번도로는 다 지나왔어요');
+  await expect(dialogue).toContainText('202번도로를 끝까지 지나왔다!');
   // Leave and come back: a plain revisit, no "클리어" anywhere on the road screen.
   await go('ch01_sandgem_lab', false);
   await expect(page.locator('.pk-ctrl-town, .pk-dialogue.is-story').first()).toBeVisible();
@@ -3049,28 +3039,28 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
     rs.activeBattle = null;
     await debug.setState(save);
   }, [champion, fullDex]);
-  const openMap = () => openFromMenu(page, 'map');
+  const openMap = () => turnMap(page);
   await setUp(false);
   await openMap();
-  const map = page.locator('[data-pk-modal="town-map"]');
+  const map = page.locator('.pk-map-layer');
   await expect(map.locator('.pk-tmap-zone').first()).toBeVisible();
-  await expect(map.locator('.pk-tmap-lead, .pk-tmap-mark')).toHaveCount(0);
+  await expect(page.locator('.pk-tmap-lead, .pk-tmap-mark')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await setUp(true);
-  await expect(page.locator('.pk-stage-root, .game-host').first()).toContainText('소문이 들려와요');
+  await expect(page.locator('.pk-stage-root, .game-host').first()).toContainText('소문이 들려온다');
   await openMap();
   await expect(map.locator('.pk-tmap-mark').first()).toBeVisible();
   await snap(page, 'legend_town_map.png');
-  await expect(map.locator('.pk-tmap-lead button')).toHaveCount(0);
+  await expect(page.locator('.pk-tmap-lead button')).toHaveCount(0);
   await map.locator('[data-pk-map-zone="SNOWPOINT_CITY"]').locator('.pk-tmap-mark').click();
   await expect(map).toBeHidden();
   expect(await page.evaluate(() => window.__pkDebug.getState().regions.sinnoh.stageId)).toBe('pg_regigigas');
   await setUp(true);
   await openMap();
   await page.setViewportSize({ width: 390, height: 844 });
-  await map.locator('[data-pk-lead="pg_uxie"]').scrollIntoViewIfNeeded();
+  await page.locator('[data-pk-lead="pg_uxie"]').scrollIntoViewIfNeeded();
   await snap(page, 'legend_town_map_mobile.png');
-  expect(await map.locator('.pk-tmap-leads').evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+  expect(await page.locator('.pk-tmap-leads').evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.keyboard.press('Escape');
 
@@ -3161,8 +3151,8 @@ test('Pokémon legends: clues, key items, roamers and catch-to-clear stages afte
   await skip.click();
   await expect.poll(async () => (await region()).completedStages).toContain('pg_uxie');
   await openMap();
-  await expect(map.locator('.pk-tmap-lead').first()).toBeVisible();
-  await expect(map.locator('[data-pk-lead="pg_uxie"]')).toHaveCount(0);
+  await expect(page.locator('.pk-tmap-lead').first()).toBeVisible();
+  await expect(page.locator('[data-pk-lead="pg_uxie"]')).toHaveCount(0);
   await page.keyboard.press('Escape');
 
   // Key items sit in the bag with a description.

@@ -131,11 +131,50 @@ export const patchState = (page, fn, arg) => page.evaluate(async ([body, value])
   await window.__pkDebug.setState(save);
 }, [String(fn), arg]);
 
-/** One command of the game's menu (`bag`, `party`, `pc`, `pokedex`, `map`, `cards`, `regions`, `points`), by hand. The menu may be open already: it is after a window of its own was closed. */
+/** One command of the game's menu (`bag`, `party`, `pc`, `pokedex`, `cards`, `regions`, `points`), by hand. The menu may be open already: it is after a window of its own was closed. */
 export async function openFromMenu(page, id) {
   const row = page.locator(`.pk-start-row[data-menu="${id}"]`);
   if (!(await row.isVisible())) await page.locator('.pk-menu-btn').click();
   await row.click();
+}
+
+/** The town map over the picture, by its switch in the head of the game: put on (the default) or away. Returns the map. */
+export async function turnMap(page, on = true) {
+  const map = page.locator('.pk-map-layer');
+  const mark = page.locator('input[data-pk-switch="map"]');
+  await expect(mark).toBeEnabled();
+  if ((await mark.isChecked()) !== on) await mark.click();
+  await (on ? expect(map.locator('.pk-tmap')) : expect(map)).toBeVisible({ visible: on });
+  return map;
+}
+
+/** Runs in the page: `window.__seatMap(make, host)` seats a map made on its own as the stage would: its buttons, the map over a stage of 3:2, its words, the rumours. */
+export const installMapSeat = () => {
+  window.__seatMap = (make, host) => {
+    const box = (name) => { const n = document.createElement('div'); n.className = name; return n; };
+    const [stage, name, kind, text] = ['pk-map-layer', 'pk-map-name', 'pk-map-kind', 'pk-map-text'].map(box);
+    stage.style.cssText = 'position:relative; width:min(100%, 640px); aspect-ratio:3/2';
+    const fly = document.createElement('button');
+    fly.className = 'pk-map-fly';
+    const view = make((w) => {
+      [name.textContent, kind.textContent, text.textContent, fly.textContent] = [w.nameKo, w.kindKo, w.text, w.flyKo];
+      fly.hidden = !w.flyKo;
+    });
+    fly.addEventListener('click', () => view.fly());
+    stage.append(view.node);
+    host.append(...[view.panel, stage, name, kind, text, fly, view.rumours].filter(Boolean));
+  };
+};
+
+/** What the talk window says of the place chosen on the map. */
+export const mapWords = (page) => page.locator('.pk-dialogue.is-map .pk-map-say');
+
+/** A flight by hand: the place on the map, then the button beside its name in the talk window. */
+export async function flyOnMap(page, id) {
+  const map = await turnMap(page);
+  await map.locator(`[data-pk-map-zone="${id}"] .pk-tmap-piece`).first().click();
+  await page.locator('.pk-map-fly').click();
+  await expect(map).toBeHidden();
 }
 
 /** The region map on the stage, as a place without a picture of its own shows it: the pictures of this region's towns are put away. */

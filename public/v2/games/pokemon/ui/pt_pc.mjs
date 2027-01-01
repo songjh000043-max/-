@@ -450,7 +450,7 @@ export function renderPCBox(
     lockEl.replaceChildren(...(bare ? [
       el('div', {}, [
         el('strong', { text: '전국 PC가 비어 있어요' }),
-        el('span', { text: '포켓몬을 누르고 「전국 PC에 맡긴다」를 고르면 여기로 와요. 다른 지방에서도 꺼낼 수 있어요.' }),
+        el('span', { text: '맡긴 포켓몬은 다른 지방에서도 꺼낼 수 있어요.' }),
       ]),
     ] : locked ? [
       iconLock(18),
@@ -568,7 +568,7 @@ export function renderPCBox(
       anchor,
       above: true,
       label: all ? '모든 박스 정렬' : '정렬',
-      say: all ? '모든 박스를 앞에서부터 채워요.' : '',
+      say: '',
       at: Math.max(0, PC_SORTS.findIndex(([id]) => id === pcMemory.sort)),
       onClose: () => {
         sortMenu = null;
@@ -608,7 +608,7 @@ export function renderPCBox(
       cls: 'pk-pcx-nav',
       'aria-label': dir < 0 ? '이전 박스' : '다음 박스',
       disabled: isBank && getBank(saveState).length <= 30,
-      title: isBank ? null : `${boxName(to)} (끌어다 놓으면 이 박스로 옮겨요)`,
+      title: isBank ? null : boxName(to),
       dataset: isBank ? {} : { pkDropArea: 'nav', pkBox: to },
       onClick: () => {
         if (!isBank) {
@@ -1423,7 +1423,7 @@ export function renderPCBox(
       detailEl.replaceChildren(el('div', { className: 'pk-pcx-card is-none' }, [
         el('div', { className: 'pk-pcx-plate' }),
         el('div', { className: 'pk-pcx-stage' }),
-        el('div', { className: 'pk-pcx-slate' }, [el('p', { className: 'pk-pcx-eggline', text: '포켓몬을 고르면 여기에 정보가 나와요.' })]),
+        el('div', { className: 'pk-pcx-slate' }, []),
       ]));
       return;
     }

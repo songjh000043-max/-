@@ -192,7 +192,7 @@ export function createTrainerTowerFeature(ctx) {
         el('span', {}, [foe.jobKo, el('small', { text: i < run.bout ? '이겼어요' : i === run.bout ? `포켓몬 ${foe.mons.length}마리` : '다음 차례' })]),
       ]))),
       ...teamView(run),
-      note('창을 닫아도 지금 층이 저장돼요. 다음에 이어서 오를 수 있어요.'),
+      
       // The second tap has to land on the other button, so a double tap never ends a run.
       ui.leave ? el('div', { className: 'pk-tt-acts' }, [
         btn('계속 오른다', () => set({}), { data: { ttStay: '1' } }),
@@ -274,7 +274,7 @@ export function createTrainerTowerFeature(ctx) {
       const here = spot && ((!rs.currentFlyId && rs.stageId === spot.stageId) || ctx.townHere(rs)?.facilities?.includes('trainer_tower'));
       if (!here) return [];
       const { run } = T.towerOf(rs);
-      return [{ id: TOWER, label: TITLE, sub: run ? `${run.floor}층에서 이어서` : '턴 수 기록 도전' }];
+      return [{ id: TOWER, label: TITLE, sub: run ? `${run.floor}층에서 이어서` : '' }];
     },
     open: () => { openWindow(); },
     battleState: T.towerState,

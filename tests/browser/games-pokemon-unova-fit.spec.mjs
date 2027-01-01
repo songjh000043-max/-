@@ -4,7 +4,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
-import { gameData, openGame, openPlace, othersOf, patchState } from './games-kit.mjs';
+import { gameData, openGame, openPlace, othersOf, patchState, turnMap } from './games-kit.mjs';
 
 const SIZES = [[320, 640], [360, 640], [390, 844], [844, 390], [1180, 600], [1280, 800]];
 const SHOTS = process.env.PK_SHOTS_DIR || '';
@@ -90,7 +90,7 @@ const TOURS = {
   async 메뉴(page, at, look) {
     await at('un_tw_castelia');
     await look('town');
-    for (const id of ['map', 'cards', 'pokedex', 'journey', 'bag', 'party', 'pc', 'regions']) {
+    for (const id of ['cards', 'pokedex', 'journey', 'bag', 'party', 'pc', 'regions']) {
       await menu(page, id);
       await look(id);
       await shut(page);
@@ -166,14 +166,14 @@ test('타운맵의 계절 줄: 다섯 폭에서 한 줄로 서고, 글이 잘리
   // 440 and 441: one pixel apart, on both sides of the width where the row goes beside the line above the map.
   for (const [width, height] of [[320, 640], [390, 844], [440, 900], [441, 900], [1280, 800]]) {
     await page.setViewportSize({ width, height });
-    await menu(page, 'map');
+    await turnMap(page);
     await frames(page);
     const seen = await page.evaluate(() => {
       const row = document.querySelector('.pk-season-row');
       const box = (n) => n.getBoundingClientRect();
       const buttons = [...row.children];
       const apart = (a, b) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
-      const rest = [...document.querySelectorAll('.pk-tmap > *')].filter((n) => n !== row && box(n).height);
+      const rest = [document.querySelector('.pk-map-layer'), ...document.querySelectorAll('.pk-controls-slot > *')].filter((n) => !n.contains(row) && box(n).height);
       return {
         count: buttons.length,
         lines: new Set(buttons.map((b) => Math.round(box(b).top))).size,
@@ -220,7 +220,8 @@ for (const region of othersOf('unova')) {
     const seasons = () => page.locator('[class*="pk-season"], [data-pk-season], .has-season').count();
     expect(await seasons()).toBe(0);
     for (const id of ['map', 'cards']) {
-      await menu(page, id);
+      if (id === 'map') await page.evaluate(() => window.__pkDebug.openMenu('map'));
+      else await menu(page, id);
       if (id === 'map') await expect(page.locator('.pk-tmap')).toBeVisible();
       expect(await seasons(), id).toBe(0);
       await shut(page);

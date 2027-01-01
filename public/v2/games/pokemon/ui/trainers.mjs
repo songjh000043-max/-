@@ -104,7 +104,7 @@ export function createTrainersFeature(ctx) {
     const rs = ctx.rs();
     if (rs.leagueRun || !T.canStartLeague(rs, db)) return;
     if (!rs.party.some((m) => !m.isEgg && m.hp > 0)) return ctx.toast(REST_FIRST_KO);
-    ctx.openModal(renderArrivalChoices([{ stageId: 'league', titleKo: '도전한다', noteKo: '사천왕 넷과 챔피언' }], {
+    ctx.openModal(renderArrivalChoices([{ stageId: 'league', titleKo: '도전한다' }], {
       title: '포켓몬리그 다시 도전',
       stayLabel: '그만두다',
       onClose: ctx.closeModal,
@@ -152,12 +152,12 @@ export function createTrainersFeature(ctx) {
     quick(rs) {
       const at = where(rs);
       const out = !rs.leagueRun && at?.town?.stageIds?.includes(T.leagueRooms(db)[0]) && T.canStartLeague(rs, db)
-        ? [{ id: LEAGUE_BUTTON, label: '포켓몬리그 다시 도전', sub: '사천왕 넷과 챔피언' }] : [];
+        ? [{ id: LEAGUE_BUTTON, label: '포켓몬리그 다시 도전' }] : [];
       const boss = T.dailyBoss(db, rs);
-      if (boss) out.push({ id: BOSS_BUTTON, label: `${withJosa(boss.trainer.nameKo, '과', '와')} 다시 승부${boss.ready ? '' : ' · 내일'}`, sub: boss.always ? '몇 번이든' : '하루에 한 번' });
+      if (boss) out.push({ id: BOSS_BUTTON, label: `${withJosa(boss.trainer.nameKo, '과', '와')} 다시 승부${boss.ready ? '' : ' · 내일'}`, sub: boss.always ? '' : '하루에 한 번' });
       if (!at || !T.hasSeeker(rs) || !(rematches(rs).length || waiting(rs, at).length || ahead(rs, at).length)) return out;
       const n = readyHere(rs).length;
-      return [...out, { id: SEEKER, label: n ? `배틀서처 · ${n}명 !!` : '배틀서처', sub: '다시 겨룰 트레이너 찾기' }];
+      return [...out, { id: SEEKER, label: n ? `배틀서처 · ${n}명 !!` : '배틀서처' }];
     },
     /** Every redraw: nobody keeps waiting on a road left behind. */
     onView: T.dropSeekerElsewhere,

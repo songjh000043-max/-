@@ -538,9 +538,9 @@ export function createUndergroundFeature(ctx) {
     /** The other way round: a treasure from the bag for one sphere. */
     function sellBox() {
       const goods = sellableTreasures(db, ctx.rs());
-      if (!goods.length) return [el('div', { className: 'pk-fx-note', text: '벽에서 캔 보물을 가져오면 구슬로도 바꿔 줘요.' })];
+      if (!goods.length) return [el('div', { className: 'pk-fx-note', text: '바꿀 보물이 없어요.' })];
       return [
-        el('div', { className: 'pk-fx-note', text: '보물을 구슬로 바꿔 줘요. 값은 날마다 조금씩 달라져요.' }),
+        el('div', { className: 'pk-fx-note', text: '값은 날마다 조금씩 달라져요.' }),
         el('div', { className: 'pk-ug-offers' }, goods.map((t) => {
           const open = giving === t.slug;
           return el('div', { className: 'pk-ug-offer', dataset: { pkUgSell: t.slug } }, [
@@ -599,7 +599,7 @@ export function createUndergroundFeature(ctx) {
           },
         }, [spherePic(color, 26), SPHERE_NAMES[color].slice(0, 2), el('small', { text: `합 ${sphereTotal(ctx.rs(), color)}` })]))),
         ...[pouchBox()].filter(Boolean),
-        el('div', { className: 'pk-fx-note', text: '적힌 크기만큼 구슬을 내면 물건과 바꿔 줘요. 날이 바뀌거나 벽을 하나 끝내면 새 물건이 들어와요.' }),
+        el('div', { className: 'pk-fx-note', text: '날이 바뀌거나 벽을 하나 끝내면 새 물건이 들어와요.' }),
         el('div', { className: 'pk-ug-offers' }, offers.map((offer, index) => {
           const open = deal?.index === index;
           return el('div', { className: 'pk-ug-offer', dataset: { pkUgOffer: index } }, [
@@ -632,8 +632,7 @@ export function createUndergroundFeature(ctx) {
       if (!u.base.opened) {
         pane.replaceChildren(el('div', { className: 'pk-ug-empty' }, [
           pic('boulder', 72),
-          el('strong', { text: '나만의 비밀기지를 만들어 보세요' }),
-          el('span', { className: 'pk-fx-note', text: '드릴로 벽을 뚫고 바위를 치우면 장식을 놓을 수 있어요.' }),
+          el('span', { className: 'pk-fx-note', text: '벽을 뚫고 바위를 치우면 장식을 놓을 수 있어요.' }),
           el('button', {
             type: 'button', className: 'pk-btn pk-btn-primary', dataset: { pkUg: 'base-open' }, text: '기지를 만든다',
             onClick: () => {
@@ -685,7 +684,7 @@ export function createUndergroundFeature(ctx) {
             el('div', { className: 'pk-ug-bar', 'aria-hidden': 'true', style: { flex: 'none' } }, [
               el('i', { style: { transform: `scaleX(${next ? (points - rank.need) / span : 1})` } }),
             ]),
-            el('small', { text: next ? `발굴·교환을 ${left}번 더 하면 ${next.nameKo} · 보물이 더 잘 나오고 장식을 ${next.slots}개까지 놓아요`
+            el('small', { text: next ? `발굴·교환 ${left}번 더 하면 ${next.nameKo} · 장식 ${next.slots}개까지`
               : `발굴·교환 ${points}번 · 가장 높은 깃발이에요` }),
           ]),
         ]),
@@ -742,7 +741,7 @@ export function createUndergroundFeature(ctx) {
     kind: 'underground',
     facilities: ['underground_man', 'underground'],
     quick(rs) {
-      return hasExplorerKit(rs) ? [{ id: 'underground', label: '지하통로', sub: '탐험세트' }] : [];
+      return hasExplorerKit(rs) ? [{ id: 'underground', label: '지하통로' }] : [];
     },
     open(id) {
       if (ctx.isBusy()) return;

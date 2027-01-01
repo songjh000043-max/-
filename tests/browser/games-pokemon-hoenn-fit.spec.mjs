@@ -66,7 +66,7 @@ const TOURS = {
   async 메뉴(page, at, look) {
     await at('hn_tw_lilycove');
     await look('town');
-    for (const menu of ['map', 'cards', 'pokedex', 'journey', 'bag', 'party', 'pc', 'regions']) {
+    for (const menu of ['cards', 'pokedex', 'journey', 'bag', 'party', 'pc', 'regions']) {
       await page.evaluate((m) => window.__pkDebug.openMenu(m), menu);
       await windowUp(page);
       await look(menu);

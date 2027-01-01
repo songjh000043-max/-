@@ -21,7 +21,7 @@ const RUINS = 'jrt_ruins_of_alph';
 
 /* ------------------------------------------------------------------ shared windows */
 
-const MENUS = [['pc', 'pc-box'], ['party', 'party'], ['bag', 'bag'], ['pokedex', 'pokedex'], ['cards', 'trainer-card'], ['map', 'town-map']];
+const MENUS = [['pc', 'pc-box'], ['party', 'party'], ['bag', 'bag'], ['pokedex', 'pokedex'], ['cards', 'trainer-card']];
 
 /** The bones of a window: its name and the class names of the first levels, without what a state only switches on. */
 const bones = (page, selector) => page.locator(selector).first().evaluate((panel) => {
@@ -30,7 +30,7 @@ const bones = (page, selector) => page.locator(selector).first().evaluate((panel
   return `${panel.dataset.pkModal || ''} ${names(panel)} ${walk(panel, 3)}`;
 });
 
-test('공용 창: PC·파티·가방·도감·상세·카드·타운맵·배틀이 신오와 같은 틀이고, 오류와 깨진 그림이 없다', async ({ page }) => {
+test('공용 창: PC·파티·가방·도감·상세·카드·배틀이 신오와 같은 틀이고, 오류와 깨진 그림이 없다', async ({ page }) => {
   test.setTimeout(90000);
   const { errors, at } = await openJohto(page);
   const seen = {};
@@ -182,7 +182,7 @@ test('새로고침: 규토리·석판·대회·포켓슬론·도장·사파리·
   await expect(page.locator('[data-pk-contest-balls="7"]')).toBeVisible();
   // Out here the map cannot fly away from the contest; what is on stays on.
   await page.evaluate(() => window.__pkDebug.openMenu('map'));
-  await expect(page.locator('[data-pk-modal="town-map"]')).toBeVisible();
+  await expect(page.locator('.pk-map-layer .pk-tmap')).toBeVisible();
   const holds = await page.evaluate(async () => {
     const { flyTo: fly } = await import('/v2/games/pokemon/engine/story.mjs');
     return fly(window.__pkDebug.getDb(), window.__pkDebug.getState().regions.johto, 'GOLDENROD_CITY');

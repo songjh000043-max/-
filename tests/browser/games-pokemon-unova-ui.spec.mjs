@@ -12,7 +12,7 @@ import * as rotation from '../../public/v2/games/pokemon/engine/rotation.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { getTownForStage } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
-import { brokenImages, expectNoOverflow, gameData, openFromMenu, openGame, openPlace, othersOf, patchState, readState } from './games-kit.mjs';
+import { brokenImages, expectNoOverflow, flyOnMap, gameData, mapWords, openFromMenu, openGame, openPlace, othersOf, patchState, readState, turnMap } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((name) => [name, gameData(name)]));
 const db = {
@@ -390,19 +390,18 @@ test('도감과 타운맵: 000부터 300까지 301칸이고, 지도는 한 장�
   await expect(rows).toHaveCount(301);
   expect(await rows.evaluateAll((all) => [all[0], all.at(-1)].map((n) => [n.dataset.pkDexKey, n.textContent.match(/\d{3}/)[0]]))).toEqual([['494', '000'], ['649', '300']]);
   await page.keyboard.press('Escape');
-  await openFromMenu(page, 'map');
+  await turnMap(page);
   await expect(page.locator('.pk-tmap-img')).toHaveAttribute('src', /unova_fly_map\.png$/);
   await expect(page.locator('[data-pk-map-page]')).toHaveCount(0);
-  // L-121: a press of the mouse flies at once (only a finger looks first), so the name is read under the pointer and the press has to land in that very city.
+  // The two markers stand close together: the name is read under the pointer and the flight has to land in that very city.
   for (const [id, name] of [['BLACK_CITY', '블랙시티'], ['WHITE_FOREST', '화이트포리스트']]) {
     const zone = page.locator(`.pk-tmap-zone[data-pk-map-zone="${id}"]`);
     await zone.hover();
-    await expect(page.locator('.pk-tmap-info')).toContainText(name);
-    await zone.click();
-    await expect(page.locator('.pk-tmap-img')).toHaveCount(0);
+    await expect(mapWords(page)).toContainText(name);
+    await flyOnMap(page, id);
     await expect(page.locator('.pk-location')).toContainText(name);
     await expect.poll(async () => (await now()).currentFlyId).toBe(id);
-    await openFromMenu(page, 'map');
+    await turnMap(page);
   }
   await expect(page.locator('.pk-tmap-zone.is-locked[data-pk-map-zone="HUMILAU_CITY"]')).toHaveCount(1);
   await shot(page, 'map');
@@ -414,7 +413,7 @@ test('도감과 타운맵: 000부터 300까지 301칸이고, 지도는 한 장�
 test('타운맵의 계절 줄: 누르면 바로 바뀌어 남고, 화살표로도 고르며, 어느 단추의 글도 바탕에 묻히지 않는다', async ({ page }) => {
   const { errors, at, now } = await openUnova(page, { key: 'dc-game:pokemon:unova-ui-seasons' });
   await at('un_tw_castelia');
-  await openFromMenu(page, 'map');
+  await turnMap(page);
   const button = (id) => page.locator(`.pk-season-row [data-pk-season="${id}"]`);
   await expect(page.locator('.pk-season-row [role="radio"]')).toHaveText(['봄', '여름', '가을', '겨울', '달력대로']);
   await expect(button('calendar')).toHaveAttribute('aria-checked', 'true');

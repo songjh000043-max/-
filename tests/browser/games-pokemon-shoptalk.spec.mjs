@@ -35,7 +35,7 @@ for (const width of [390, 320, 1280]) {
     await page.locator('[data-pk-facility="center"]').first().click();
     await page.locator('.pk-center-tabs [role="tab"]', { hasText: '사기' }).click();
     const hello = await say(page).textContent();
-    expect(hello).toContain('프렌들리숍');
+    expect(hello).toBe('무엇을 사시겠어요?');
     const at = await top(page);
     await page.locator('[data-pk-shop-item="poke-ball"]').click();
     await expect(say(page)).toHaveText('몬스터볼이군요! 하나에 200원입니다. 몇 개 드릴까요?');

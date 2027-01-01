@@ -1,14 +1,11 @@
-// Town map of the region (Fly) — DS-style map with city/town marker overlays.
-// Picture, crop and geometry come from data/<region>_map_info.json (`loadMapInfo`).
-// Pure DOM (textContent only); the map itself is styled in style.css, what stands around it in pt_windows_style.mjs.
+// Town map of the region (Fly) — DS-style map with city/town marker overlays. It takes the place of the picture on the stage while its switch
+// in the header is on; what it says of a place goes to the dialogue box, what can be pressed for it stands over the buttons (`panel`).
+// Picture, crop and geometry come from data/<region>_map_info.json (`loadMapInfo`). Pure DOM (textContent only), styled in style.css.
 
 import { costTag } from '../engine/points.mjs';
 import { assetOf, configOf, loadMapInfo, pageOf, playerArt, regionOf, textOf } from '../engine/region.mjs';
 import { assetUrl, createLockSvg } from './assets.mjs';
-import { scrollChildIntoView } from './menu_kit.mjs';
 import { ptTabs } from './pt_fac.mjs';
-import { fallbackFlyKey } from './pt_fly.mjs';
-
 
 const KIND_KO = {
   route: '도로',
@@ -49,6 +46,7 @@ export function paintSea(node, info) {
 export function cropTownMap(frame, canvas, { width, height, view }) {
   const [vx, vy, vw, vh] = view || [0, 0, width, height];
   frame.style.aspectRatio = `${vw} / ${vh}`;
+  frame.style.setProperty('--r', String(vw / vh));
   Object.assign(canvas.style, { width: pct(width, vw), height: pct(height, vh), left: pct(-vx, vw), top: pct(-vy, vh) });
 }
 
@@ -161,6 +159,7 @@ export function createUnseen() {
   };
 }
 
+const NEAR_PX = 16; // a press this close to a marker is meant for it
 const MARK_GAP = 19; // two 16px marks with their 1.5px rims, side by side
 
 /**
@@ -183,13 +182,6 @@ export function stepAside(at, others, head, size) {
   return [0, 0];
 }
 
-/** Small copy of a town marker. */
-function swatch(color) {
-  const node = h('span', `pk-tmap-swatch is-${color}`);
-  node.setAttribute('aria-hidden', 'true');
-  return node;
-}
-
 /**
  * Pages of a town map that have a tab: those without a `gate`, those whose gate is open (`isOpen(gate)`), and those the player
  * has been to (`visited` = fly ids, `hereId` = where they stand). Pages behind the same gate open together. A map of one picture has none.
@@ -201,11 +193,6 @@ export function openPages(info, { visited = new Set(), hereId = '', isOpen = nul
   return pages.filter((page) => !page.gate || isOpen?.(page.gate) === true || pages.some((other) => other.gate === page.gate && reached(other)));
 }
 
-const headLine = (...parts) => {
-  const bar = h('div', 'pk-win-bar');
-  bar.append(...parts);
-  return bar;
-};
 
 function lockIcon(className = 'pk-tmap-lock-ico') {
   const span = h('span', className);
@@ -215,7 +202,10 @@ function lockIcon(className = 'pk-tmap-lock-ico') {
 }
 
 /**
- * Build the map view.
+ * Build the map view: `{ node, panel, rumours, words, fly }`. `node` goes on the stage, `panel` (pages, seasons) over the buttons and `rumours`
+ * under them (null where there are none). `words()` = `{ nameKo, kindKo, text, flyKo }` of the place shown, told anew by `onWords`;
+ * `flyKo` = the label of its flight, '' where there is none, and `fly()` takes it.
+ * A mouse over a place tells of it; a press chooses it, and a press on the chosen one flies there.
  * @param {object} opts
  * @param {object} opts.db             the region whose map it is
  * @param {Set<string>} opts.visited   fly ids the player has reached
@@ -234,7 +224,7 @@ function lockIcon(className = 'pk-tmap-lock-ico') {
  * @param {{ node: HTMLElement, finds: () => Map<string, { ko: string }>, onTurn: (() => void) | null } | null} [opts.seasons] the row of the seasons
  *                                     (ui/seasons.mjs) where a region has them, and the places with something only this season has
  * @param {() => void} [opts.onInfo]   the map file is there (`db.mapInfo`) and is about to be drawn
- * @returns {HTMLElement}
+ * @param {(words: { nameKo: string, kindKo: string, text: string, flyKo: string }) => void} [opts.onWords]
  */
 export function createTownMapView({
   db,
@@ -253,6 +243,7 @@ export function createTownMapView({
   pageOpen = null,
   onInfo = null,
   seasons = null,
+  onWords = null,
 } = {}) {
   const visitedSet = visited instanceof Set ? visited : new Set(visited || []);
   const canAct = typeof onFly === 'function';
@@ -266,26 +257,7 @@ export function createTownMapView({
   const root = h('div', `pk-tmap ${locked ? 'is-fly-locked' : 'is-fly-open'}`);
   root.dataset.pkFly = locked ? 'locked' : 'open';
 
-  // One line above the map: where 공중날기 comes from, or how to use it.
-  const banner = h('div', `pk-tmap-banner ${locked ? 'is-locked' : 'is-open'}`);
-  banner.setAttribute('role', 'status');
-  banner.dataset.pkFlyBanner = locked ? 'locked' : 'open';
-  if (locked) {
-    banner.append(lockIcon('pk-tmap-banner-ico'), h('span', '', textOf(db, 'flyLockKo')));
-  } else {
-    // The Pokémon that carries you: the same small icon as in the party.
-    const ico = h('span', 'pk-tmap-banner-ico');
-    ico.setAttribute('aria-hidden', 'true');
-    const bird = document.createElement('img');
-    bird.src = assetUrl(`pokemon/box/${fallbackFlyKey(db)}.png`);
-    bird.alt = '';
-    ico.append(bird);
-    banner.append(ico, h('span', '', devMode
-      ? '아직 안 가 본 곳과 도로, 호수, 동굴에도 날아갈 수 있어요.'
-      : openLeads.size ? '?가 있는 곳을 누르면 이야기가 시작돼요.' : '가 본 곳을 누르면 바로 날아가요.'));
-  }
-
-  const frame = h('div', `pk-tmap-frame${locked ? ' is-fly-locked' : ''}`);
+  const frame = h('div', 'pk-tmap-frame');
   const canvas = h('div', 'pk-tmap-canvas');
   const img = document.createElement('img');
   img.className = 'pk-tmap-img pk-px';
@@ -307,29 +279,22 @@ export function createTownMapView({
   const unseen = createUnseen();
   canvas.append(img, unseen.node, zonesEl, playerEl);
   frame.appendChild(canvas);
-  if (locked) {
-    // Corner badge on the map itself; the map stays fully visible and browsable.
-    const corner = h('div', 'pk-tmap-lockbadge');
-    corner.dataset.pkFlyBadge = 'locked';
-    corner.append(lockIcon(), h('span', '', '공중날기 잠김'));
-    frame.appendChild(corner);
-  }
+  root.append(frame);
 
-  const infoEl = h('div', 'pk-tmap-info pk-win-box');
-  infoEl.setAttribute('aria-live', 'polite');
   const leadRows = new Map();
-  const side = h('div', 'pk-tmap-side');
-  side.append(infoEl);
-  if (leads.length || swarm) side.append(renderLeads());
-  if (!devMode) side.append(renderLegend());
-  root.append(banner, frame, side);
+  const tagsEl = h('div', 'pk-tmap-tags'); // the places inside the chosen town, and back: over the sea of the map
+  root.append(tagsEl);
+  const panel = h('div', 'pk-ctrl-panel pk-tmap-panel');
   if (seasons) {
-    root.classList.add('has-season');
-    banner.after(seasons.node);
-    seasons.onTurn = markSeason;
+    panel.append(seasons.node);
+    seasons.onTurn = (text) => {
+      markSeason();
+      onWords?.({ nameKo: '계절', kindKo: '', text, flyKo: '' });
+    };
   }
+  const rumours = leads.length || swarm ? renderLeads() : null;
 
-  /** A dot on every place with something only this season has; its own window says what (`renderInfo`). */
+  /** A dot on every place with something only this season has; its words say what (`wordsOf`). */
   function markSeason() {
     const finds = seasons?.finds();
     for (const [entry, zone] of zoneByEntry) {
@@ -340,15 +305,6 @@ export function createTownMapView({
       zone.setAttribute('aria-description', found.ko);
       zone.append(h('span', 'pk-season-dot'));
     }
-    if (seasons) renderInfo(selected);
-  }
-
-  function renderLegend() {
-    const box = h('div', 'pk-tmap-legend');
-    for (const [colors, label] of [[['red', 'blue'], '가 본 곳'], [['green'], '명소'], [['locked'], '아직 안 가 본 곳']]) {
-      box.append(...colors.map((c) => swatch(c)), h('span', '', label));
-    }
-    return box;
   }
 
   /** A line of the rumours: pressed, it shows its place on the map (the `?` there leads on). */
@@ -367,8 +323,8 @@ export function createTownMapView({
       }
       const entry = entryHere();
       if (!entry) return;
-      select(entry);
-      scrollChildIntoView(root.closest('.pk-modal-body'), frame);
+      pin(entry);
+      frame.scrollIntoView?.({ block: 'nearest' });
     });
     if (!leadRows.has(mapId)) leadRows.set(mapId, []);
     leadRows.get(mapId).push(row);
@@ -377,10 +333,10 @@ export function createTownMapView({
 
   /** `○○의 소문`: what can be followed right now first, then what still needs something. */
   function renderLeads() {
-    const box = h('section', 'pk-tmap-leads pk-win-box');
+    const box = h('section', 'pk-tmap-leads');
     const title = textOf(db, 'rumourTitleKo');
     box.setAttribute('aria-label', title);
-    box.append(headLine(h('h3', '', title)));
+    box.append(h('h3', 'pk-tmap-leads-h', title));
     if (swarm) {
       const row = leadRow('pk-tmap-lead', swarm.mapId, '오늘의 대량발생', swarm.textKo,
         swarm.here ? h('span', 'pk-tmap-lead-here', '지금 있는 곳') : null);
@@ -416,11 +372,10 @@ export function createTownMapView({
   let shown = null; // the page of it in the frame (a map of one picture is its own page)
   let openTabs = []; // pages with a tab
   let tabs = null;
-  let selected = null;
+  let pinned = null; // the place that stays chosen while nothing is under the mouse
+  let pressed = null; // the place of the last press: a second one on it is a flight there
+  let selected = null; // the place under the mouse, or the chosen one
   let standing = null; // the entry under the player's head
-  let lastPointerType = 'mouse';
-  let tapInProgress = false;
-  let selectedBeforeTap = null;
   const zoneByEntry = new Map();
 
   const destinationId = (entry) => devMode ? entry.id : entry.flyId;
@@ -432,66 +387,41 @@ export function createTownMapView({
   };
   const canFly = (entry) => canAct && flyUnlocked && stateOf(entry) === (devMode ? 'available' : 'visited');
 
-  function renderInfo(entry) {
-    infoEl.replaceChildren();
-    if (!entry) return;
+  /** What the dialogue box says of a place. */
+  function wordsOf(entry) {
+    if (!entry) return { nameKo: '', kindKo: '', text: '', flyKo: '' };
     const state = stateOf(entry);
-
-    infoEl.appendChild(headLine(
-      ...(entry.flyable ? [swatch(state === 'locked' ? 'locked' : entry.color || 'red')] : []),
-      h('h3', 'pk-tmap-name', entry.nameKo),
-      h('span', '', entry.flyable ? (COLOR_KO[entry.color] || '도시') : (KIND_KO[entry.kind] || '지형')),
-    ));
-
-    const body = h('div', 'pk-tmap-info-in');
     const here = state === 'current' || (entry === standing && ['terrain', 'locked'].includes(state));
-    body.appendChild(h('strong', `pk-tmap-state is-${here ? 'current' : state}`, here ? '지금 있는 곳' : {
-      available: '날아갈 수 있는 곳',
-      visited: '가 본 곳',
-      locked: '아직 안 가 본 곳',
-    }[state] || '걸어서 가는 곳'));
-    // Places inside this town have no spot of their own to press on the map: their names lead to them, and back.
-    const cover = shown && coverOf(shown, entry);
-    const inner = shown?.terrain.filter((t) => coverOf(shown, t) === entry) || [];
-    const names = [...entry.buildings, ...inner.map((t) => t.nameKo).filter((ko) => !entry.buildings.includes(ko)), ...(cover ? [cover.nameKo] : [])];
-    if (names.length) {
-      const tags = h('div', 'pk-tmap-tags');
-      for (const ko of names) {
-        const to = inner.find((t) => t.nameKo === ko) || (cover?.nameKo === ko ? cover : null);
-        const tag = h(to ? 'button' : 'span', 'pk-tmap-tag', ko);
-        if (to) {
-          tag.type = 'button';
-          tag.dataset.pkMapInner = to.id;
-          Object.assign(tag.style, { cursor: 'pointer', color: 'inherit', fontFamily: 'inherit', borderRadius: '0', textDecoration: 'underline', textUnderlineOffset: '2px' });
-          tag.addEventListener('click', () => {
-            select(to);
-            infoEl.querySelector('[data-pk-map-inner]')?.focus({ preventScroll: true });
-          });
-        }
-        tags.appendChild(tag);
-      }
-      body.appendChild(tags);
-    }
-    body.appendChild(h('p', '', entry.summaryKo || ''));
-    const found = seasons?.finds().get(entry.id);
-    if (found) body.appendChild(h('p', 'pk-season-here', found.ko));
-    infoEl.appendChild(body);
+    const kind = entry.flyable ? COLOR_KO[entry.color] || '도시' : KIND_KO[entry.kind] || '지형';
+    return {
+      nameKo: entry.nameKo,
+      kindKo: [kind, here ? '지금 있는 곳' : { visited: '가 본 곳', locked: '아직 안 가 본 곳' }[state]].filter(Boolean).join(' · '),
+      text: [entry.summaryKo, seasons?.finds().get(entry.id)?.ko].filter(Boolean).join(' '),
+      flyKo: canAct && state === (devMode ? 'available' : 'visited') ? `공중날기${costTag(flyCost)}` : '',
+    };
+  }
 
-    // Nothing to press where you stand, nor where you have never been.
-    if (state === 'visited' || state === 'available') {
-      const ok = canFly(entry);
-      const btn = h('button', `pk-pt-btn pk-tmap-fly${ok ? ' is-main' : ' is-fly-locked'}`);
-      btn.type = 'button';
-      btn.disabled = !ok;
-      if (ok) {
-        btn.textContent = `공중날기${costTag(flyCost)}`;
-        btn.addEventListener('click', () => onFly(destinationId(entry)));
-      } else {
-        btn.dataset.pkFlyLocked = '1';
-        btn.append(lockIcon(), h('span', '', '공중날기 잠김'));
-      }
-      body.appendChild(btn);
-    }
+  /** A flight to the place shown. Before it is learnt: where it comes from. */
+  function fly(entry = selected) {
+    if (locked) onWords?.({ ...wordsOf(entry), text: textOf(db, 'flyLockKo'), flyKo: '' });
+    else if (entry && canFly(entry)) onFly(destinationId(entry));
+  }
+
+  /** Places inside this town have no spot of their own to press on the map: their names lead to them, and back. */
+  function paintTags(entry) {
+    const inner = shown?.terrain.filter((t) => coverOf(shown, t) === entry) || [];
+    const cover = shown && entry && coverOf(shown, entry);
+    tagsEl.replaceChildren(...[...inner, ...(cover ? [cover] : [])].map((to) => {
+      const tag = h('button', 'pk-tmap-tag', to.nameKo);
+      tag.type = 'button';
+      tag.dataset.pkMapInner = to.id;
+      tag.addEventListener('click', (e) => {
+        e.stopPropagation();
+        pressed = null;
+        pin(to);
+      });
+      return tag;
+    }));
   }
 
   function select(entry) {
@@ -499,9 +429,43 @@ export function createTownMapView({
     if (selected) zoneByEntry.get(selected)?.classList.remove('is-active');
     for (const [id, rows] of leadRows) for (const row of rows) row.classList.toggle('is-here', id === entry?.id);
     selected = entry;
-    if (entry) zoneByEntry.get(entry)?.classList.add('is-active');
-    renderInfo(entry);
+    if (!entry) return;
+    zoneByEntry.get(entry)?.classList.add('is-active');
+    onWords?.(wordsOf(entry));
   }
+  function pin(entry) {
+    pinned = entry;
+    paintTags(entry);
+    if (selected === entry) onWords?.(wordsOf(entry));
+    else select(entry);
+  }
+  frame.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') select(pinned); });
+
+  function press(entry) {
+    const again = pressed === entry;
+    pressed = entry;
+    pin(entry);
+    if (!devMode && openLeads.has(entry.id)) {
+      // A town with a rumour can still simply be flown to.
+      const port = [entry, coverOf(shown, entry)].find((e) => e && canFly(e));
+      onLead?.(entry.id, port ? () => onFly(destinationId(port)) : null);
+    } else if (again) fly(entry);
+  }
+  // The markers are smaller than a finger: a press beside them means the nearest one.
+  frame.addEventListener('click', (e) => {
+    e.stopPropagation(); // not a press on the stage
+    if (e.target.closest('.pk-tmap-zone')) return;
+    let best = null;
+    let bestD = NEAR_PX;
+    for (const [entry, zone] of zoneByEntry) {
+      for (const piece of zone.querySelectorAll('.pk-tmap-piece')) {
+        const b = piece.getBoundingClientRect();
+        const d = Math.hypot(Math.max(b.left - e.clientX, 0, e.clientX - b.right), Math.max(b.top - e.clientY, 0, e.clientY - b.bottom));
+        if (d < bestD) [best, bestD] = [entry, d];
+      }
+    }
+    if (best) press(best);
+  });
 
   function buildZone(entry, image) {
     const state = stateOf(entry);
@@ -554,38 +518,8 @@ export function createTownMapView({
       zone.appendChild(mark);
     }
 
-    const markTapStart = (pointerType) => {
-      lastPointerType = pointerType || 'mouse';
-      if (!tapInProgress) {
-        selectedBeforeTap = selected;
-        tapInProgress = true;
-      }
-    };
-    const clearTap = () => {
-      tapInProgress = false;
-      selectedBeforeTap = null;
-    };
-    zone.addEventListener('touchstart', () => markTapStart('touch'), { passive: true });
-    zone.addEventListener('pointerdown', (e) => markTapStart(e.pointerType || 'mouse'));
-    zone.addEventListener('pointercancel', clearTap);
-    zone.addEventListener('touchcancel', clearTap, { passive: true });
-    zone.addEventListener('focus', () => select(entry));
-    zone.addEventListener('click', (e) => {
-      const isTouch = e.detail > 0 && lastPointerType === 'touch';
-      const wasSelected = isTouch ? selectedBeforeTap === entry : selected === entry;
-      clearTap();
-      select(entry);
-      if (!devMode && openLeads.has(entry.id)) {
-        // A town with a rumour can still simply be flown to.
-        const port = [entry, cover].find((e) => e && canFly(e));
-        onLead?.(entry.id, port ? () => onFly(destinationId(port)) : null);
-        return;
-      }
-      if (!canFly(entry)) return;
-      // Touch has no hover: the first tap shows the place, the second tap flies.
-      if (isTouch && !wasSelected) return;
-      onFly(destinationId(entry));
-    });
+    zone.addEventListener('focus', () => pin(entry)); // with the keys, too, the places inside a town can be reached
+    zone.addEventListener('click', () => press(entry));
     zoneByEntry.set(entry, zone);
     return zone;
   }
@@ -600,7 +534,9 @@ export function createTownMapView({
     playerEl.hidden = !entry;
     root.classList.toggle('has-player', Boolean(entry));
     if (!entry) return;
-    const [x, y] = centerOf(entry);
+    const [vx, vy, vw, vh] = info.image.view || [0, 0, info.image.width, info.image.height];
+    const within = (at, from, span) => Math.min(Math.max(at, from + 8), from + span - 8); // whole at the edge of the map too
+    const [x, y] = centerOf(entry).map((at, i) => (i ? within(at, vy, vh) : within(at, vx, vw)));
     const gender = playerGender === 'female' ? 'female' : 'male';
     const src = assetUrl(playerArt(db, gender, 'head'));
     if (headImg.src !== src) headImg.src = src;
@@ -684,7 +620,8 @@ export function createTownMapView({
       || places[0]
       || null;
     selected = null;
-    select(initial);
+    pressed = null;
+    pin(initial);
     if (seasons) markSeason();
     spreadSwarm();
   }
@@ -695,19 +632,14 @@ export function createTownMapView({
   function open(info) {
     onInfo?.();
     whole = info;
-    paintSea(frame, info);
+    paintSea(root, info);
     openTabs = openPages(info, { visited: visitedSet, hereId, isOpen: devMode ? () => true : pageOpen });
     const page = pageOf(info, hereId);
     if (openTabs.length > 1 && !tabs) {
       tabs = ptTabs('지도', openTabs.map((p) => [p.id, p.labelKo]), page.id, showPage, { data: 'pkMapPage' });
-      // Four in a row, two by two where that gets too narrow for a finger.
-      Object.assign(tabs.node.style, {
-        display: 'grid', gridColumn: '1 / -1', gap: '6px', alignSelf: 'stretch',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(clamp(84px, (354px - 100%) * 999, 50% - 3px), 1fr))',
-      });
-      for (const btn of tabs.node.children) Object.assign(btn.style, { minWidth: '0', padding: '0 4px' });
+      tabs.node.classList.add('pk-tmap-pages');
       tabs.node.addEventListener('keydown', turnByKey);
-      root.insertBefore(tabs.node, frame);
+      panel.prepend(tabs.node);
     }
     // A rumour of an island nobody has a ship to yet: it is told, but there is no page to show it on.
     if (info.pages) for (const [id, rows] of leadRows) if (!openTabs.includes(pageOf(info, id))) rows.forEach((row) => row.setAttribute('aria-disabled', 'true'));
@@ -718,12 +650,9 @@ export function createTownMapView({
   function showPage(id) {
     const page = openTabs.find((p) => p.id === id);
     if (!page || page === shown) return;
-    const body = root.closest('.pk-modal-body');
-    const top = body?.scrollTop;
     tabs.set(id);
     apply(page);
     markTabs();
-    if (body) body.scrollTop = top;
   }
 
   function turnByKey(event) {
@@ -765,16 +694,8 @@ export function createTownMapView({
   if (ready) {
     open(ready);
   } else {
-    infoEl.appendChild(h('p', 'pk-tmap-info-in', '지도를 펼치고 있어요…'));
-    loadTownMap(db).then(
-      (info) => {
-        if (root.isConnected || !zonesEl.childElementCount) open(info);
-      },
-      () => {
-        infoEl.replaceChildren(h('p', 'pk-tmap-info-in', '지도를 불러오지 못했어요. 타운맵을 다시 열어 주세요.'));
-      },
-    );
+    loadTownMap(db).then(open, () => onWords?.({ nameKo: '', kindKo: '', flyKo: '', text: '지도를 불러오지 못했어요. 지도를 껐다가 다시 켜 주세요.' }));
   }
 
-  return root;
+  return { node: root, panel, rumours, words: () => wordsOf(selected), fly: () => fly() };
 }

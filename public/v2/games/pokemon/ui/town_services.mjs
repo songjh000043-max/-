@@ -31,8 +31,9 @@ const waiting = new WeakSet();
 /**
  * The file, or null while it is still on its way: whoever asked for it on a screen gets that screen drawn again once it is here (never over a
  * window, a battle or another region). Shared by the contest, the ruins and the houses, so it is one redraw for all of them.
+ * `shows` = the file has something for this very screen; without it nothing is drawn again.
  */
-export function facilityData(ctx) {
+export function facilityData(ctx, shows = () => true) {
   const data = facilitiesOf(ctx.db);
   if (data || waiting.has(ctx.db)) return data;
   waiting.add(ctx.db);
@@ -41,7 +42,7 @@ export function facilityData(ctx) {
       if (regionOf(null) !== regionOf(ctx.db) || !ctx.stageUI.stageEl?.isConnected || ctx.rs().activeBattle) return;
       if (ctx.isBusy() || document.querySelector('.pk-modal-backdrop')) {
         if (tries > 0) setTimeout(redraw, 250, tries - 1);
-      } else ctx.renderCurrentView({ instant: true });
+      } else if (shows()) ctx.renderCurrentView({ instant: true });
     };
     redraw(40);
   }, () => waiting.delete(ctx.db)); // offline: the next view asks again
@@ -125,7 +126,7 @@ const STUDIO = 'film_studio';
 export function createTownServicesFeature(ctx) {
   ensureStyle();
   const { db } = ctx;
-  const data = () => facilityData(ctx);
+  const data = () => facilityData(ctx, () => service.quick(ctx.rs()).length > 0);
   const fill = (text, values) => fillLine(text, values, withJosa);
   /** A line of the story's own kind: `{player}`, `{species}`, `{move}` with the particles behind them. */
   const tale = (text, values = null) => formatStoryText(text, ctx.rs(), db, values);
@@ -321,7 +322,7 @@ export function createTownServicesFeature(ctx) {
     const rs = ctx.rs();
     const levels = [...new Set(cornerPrizes(data(), rs, SHARED()).filter((p) => p.key).map((p) => p.level))];
     const coin = ptCoin(`${coinsOf(rs).toLocaleString('ko-KR')}코인`, { dataset: { pkCornerCoins: '1' } });
-    const shell = counter({ name: 'corner-prizes', title: '포켓몬 경품', subtitle: data().gameCorner.placeKo, who: ['trainers/clerk.png', '경품 교환원'], line: got || `모은 코인을 포켓몬과 바꿔 드려요!${levels.length === 1 ? ` 레벨은 모두 ${levels[0]}예요.` : ''}`, money: false, coins: [coin] });
+    const shell = counter({ name: 'corner-prizes', title: '포켓몬 경품', subtitle: data().gameCorner.placeKo, who: ['trainers/clerk.png', '경품 교환원'], line: got || `모은 코인을 포켓몬과 바꿔 드려요!${levels.length === 1 ? ` 모두 Lv.${levels[0]}!` : ''}`, money: false, coins: [coin] });
     const pane = shopPane({
       label: '경품', empty: '', single: true, verb: '바꾼다', short: '코인이 모자라요', price: (n) => `${n.toLocaleString('ko-KR')}코인`,
       onTrade: (entry, qty, total, done) => {
@@ -920,7 +921,7 @@ export function createTownServicesFeature(ctx) {
 
   const KINDS = { talk: openTalk, radio: openTalk, shop: openShop, name: openNames, friend: openFriend, remind: openRemind, forget: openForget, collector: openCollector };
 
-  return {
+  const service = {
     kind: 'townServices',
     /** `dept_store` has a button of its own; here it is the store of this region. */
     opens(id) {
@@ -942,7 +943,7 @@ export function createTownServicesFeature(ctx) {
       if (!all) return [];
       // Not every region has a passage or prizes of its own.
       const { undergroundPath: path, gameCorner: corner } = all;
-      const under = path?.placeKo ? [{ id: UNDER, label: path.placeKo, sub: '미용실 · 한방약 · 할인도구점' }] : [];
+      const under = path?.placeKo ? [{ id: UNDER, label: path.placeKo }] : [];
       const town = ctx.townHere(rs)?.id || null;
       const stage = rs.currentFlyId ? null : rs.stageId;
       const seen = new Set();
@@ -952,14 +953,15 @@ export function createTownServicesFeature(ctx) {
         // A store on a road: one in a town has its button there.
         ...(store?.at && store.at === stage ? [{ id: 'dept_store', label: store.placeKo, sub: store.floors.map((f) => f.labelKo).join(' · ') }] : []),
         ...(studioHere(all, rs, ctx.townHere(rs)) ? [{ id: STUDIO, label: '영화 촬영', sub: all.pokestar.titleKo }] : []),
-        ...housesAt(all, { town, stage }).map((h) => ({ id: h.id, label: `${h.label}${houseGift(all, rs, h) ? ' · 선물' : ''}`, sub: h.sub })),
+        ...housesAt(all, { town, stage, done: rs.completedStages }).map((h) => ({ id: h.id, label: `${h.label}${houseGift(all, rs, h) ? ' · 선물' : ''}`, sub: h.sub })),
         ...((town ? path?.town === town : path?.stageId && path.stageId === stage) ? under : []),
-        ...(town && corner?.town === town && hasCoinCase(rs) ? [{ id: CORNER, label: '포켓몬 경품', sub: '게임코너 코인 교환' }] : []),
+        ...(town && corner?.town === town && hasCoinCase(rs) ? [{ id: CORNER, label: '포켓몬 경품' }] : []),
         // A window of the game itself whose door is on this road (`elsewhere[].at`).
         ...(all.elsewhere || []).filter((e) => e.at && e.at === stage).map(({ id }) => ({ id, ...facilityMeta(id) })),
-        ...tutors.map((t) => ({ id: t.group || t.id, label: t.label, sub: t.need?.lead ? '궁극의 기술' : t.group ? '조각을 건네고 배우는 기술' : `기술가르침 · ${db.moves[t.move].nameKo}` })),
+        ...tutors.map((t) => ({ id: t.group || t.id, label: t.label, sub: t.need?.lead || t.group ? '' : db.moves[t.move].nameKo })),
       ];
     },
   };
+  return service;
 }
 

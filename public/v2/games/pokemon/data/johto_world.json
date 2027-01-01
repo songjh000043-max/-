@@ -2104,8 +2104,7 @@
     "direction": "forward",
     "kind": "story",
     "unlock": null,
-    "after": "jh08_radio_tower",
-    "until": "jh08_underground"
+    "after": "jh08_radio_tower"
    }
   ],
   "jrt_pokeathlon": [

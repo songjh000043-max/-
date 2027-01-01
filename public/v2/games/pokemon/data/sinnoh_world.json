@@ -2433,6 +2433,14 @@
     "direction": "west",
     "kind": "route",
     "unlock": null
+   },
+   {
+    "to": "ch12_galactic_cyrus",
+    "labelKo": "갤럭시단 본부",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null,
+    "after": "ch12_galactic_hq"
    }
   ],
   "ch06_veilstone_galactic": [
@@ -2644,6 +2652,22 @@
      "requireHm": "surf",
      "hmPath": "route_218_sea"
     }
+   },
+   {
+    "to": "pg_cresselia",
+    "labelKo": "만월섬행 배 타기",
+    "direction": "forward",
+    "kind": "ferry",
+    "unlock": null,
+    "after": "pg_cresselia"
+   },
+   {
+    "to": "pg_darkrai",
+    "labelKo": "신월섬행 배 타기",
+    "direction": "forward",
+    "kind": "ferry",
+    "unlock": null,
+    "after": "pg_darkrai"
    }
   ],
   "ch09_iron_island": [
@@ -3432,6 +3456,14 @@
     "labelKo": "포켓몬리그",
     "direction": "west",
     "kind": "town"
+   },
+   {
+    "to": "pg_shaymin",
+    "labelKo": "꽃의 낙원",
+    "direction": "forward",
+    "kind": "route",
+    "unlock": null,
+    "after": "pg_shaymin"
    }
   ],
   "rt_route_205": [
@@ -4026,6 +4058,14 @@
     "direction": "west",
     "kind": "route",
     "unlock": null
+   },
+   {
+    "to": "pg_giratina",
+    "labelKo": "귀혼동굴",
+    "direction": "forward",
+    "kind": "dungeon",
+    "unlock": null,
+    "after": "pg_giratina"
    }
   ],
   "rt_pokemon_mansion": [
@@ -8961,7 +9001,7 @@
    },
    "hideLocked": true,
    "from": "ch06_veilstone_gym",
-   "placeKo": "갤럭시단 본부",
+   "placeKo": "갤럭시단 본부 · 새턴의 방",
    "early": true
   },
   {

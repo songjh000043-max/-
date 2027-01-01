@@ -312,7 +312,7 @@ export function renderPokemonCenter(db, regionState, stock, {
       syncHeal();
       return;
     }
-    counter.say(tab === 'sell' ? '무엇을 파시겠어요?' : '프렌들리숍도 이곳에서 이용하실 수 있어요.');
+    counter.say(tab === 'sell' ? '무엇을 파시겠어요?' : '무엇을 사시겠어요?');
     shop.show(tab === 'sell' ? 'sell' : 'buy');
     paneEl.replaceChildren(shop.node);
   }

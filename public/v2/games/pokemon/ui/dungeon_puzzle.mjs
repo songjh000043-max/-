@@ -476,7 +476,7 @@ export function createDungeonPuzzleFeature(ctx) {
         const lock = roomLock(db, rs, room.id, ctx.devOn());
         return el('button', {
           type: 'button', className: 'pk-dp-way', disabled: Boolean(lock), dataset: { pkRoomOpen: room.id }, onClick: () => openRoom(room.id),
-        }, [el('strong', { text: `${room.nameKo} · ${room.titleKo}` }), el('small', { text: lock || (done ? '풀었어요 · 다시 풀어 보기' : boards.has(room.id) ? '풀던 방이에요' : '들어갈 수 있어요') })]);
+        }, [el('strong', { text: `${room.nameKo} · ${room.titleKo}` }), el('small', { text: lock || (done ? '풀었어요' : boards.has(room.id) ? '풀던 방이에요' : '') })]);
       }))])],
     });
     ctx.openModal(backdrop);
@@ -752,7 +752,7 @@ export function createDungeonPuzzleFeature(ctx) {
         done: () => { leaveWindow(); ctx.toast(`${data.titleKo}의 퍼즐을 건너뛰었어요.`); },
       })),
     ]);
-    paint = openWalk({ name: 'dungeon-puzzle-ship', id: SHIP, title: data.titleKo, subtitle: '배의 안쪽', line: line || '배의 안쪽으로 가는 길을 찾자. 칸을 누르면 그곳까지 걷는다.', draw, footer, go });
+    paint = openWalk({ name: 'dungeon-puzzle-ship', id: SHIP, title: data.titleKo, subtitle: '배의 안쪽', line: line || '배의 안쪽으로 가는 길을 찾자!', draw, footer, go });
   }
 
   const ruinsDone = (rs) => { const { floors } = ruinsData(db); return ruinsOf(db, rs).floors.includes(floors.at(-1).id); };
@@ -847,8 +847,8 @@ export function createDungeonPuzzleFeature(ctx) {
   const placesHere = (rs) => {
     const visit = shipVisit(rs);
     return [
-      visit && { id: SHIP, label: frigateData(db).titleKo, todo: !isFrigateSolved(db, rs, visit), sub: isFrigateSolved(db, rs, visit) ? '다시 걸어 보기' : '안쪽으로 가는 길 찾기' },
-      atRuins(rs) && { id: RUINS, label: ruinsData(db).titleKo, todo: ruinsOpen(rs) && !ruinsDone(rs), sub: ruinsLock(db, rs, ctx.devOn()) || (ruinsDone(rs) ? '다시 들어가 보기' : '유적 살펴보기') },
+      visit && { id: SHIP, label: frigateData(db).titleKo, todo: !isFrigateSolved(db, rs, visit) },
+      atRuins(rs) && { id: RUINS, label: ruinsData(db).titleKo, todo: ruinsOpen(rs) && !ruinsDone(rs), sub: ruinsLock(db, rs, ctx.devOn()) },
     ].filter(Boolean);
   };
 
@@ -875,9 +875,9 @@ export function createDungeonPuzzleFeature(ctx) {
     /** A puzzle without a stage of its own is played on the floor of its Gym (ui/gym_puzzle.mjs), not in a window. */
     quick(rs) {
       const town = ctx.townHere(rs)?.id;
-      if (inHouse(rs)) return [{ id: HOUSE, label: house().titleKo, sub: nextRoom(db, rs, ctx.devOn()) ? '숨겨진 장치 풀기' : '방 다시 보기' }];
+      if (inHouse(rs)) return [{ id: HOUSE, label: house().titleKo }];
       return [...placesHere(rs).map(({ id, label, sub }) => ({ id, label, sub })), ...PUZZLES.filter((id) => cfgOf(id)?.stages.length && reachable(rs, id) && ((town && cfgOf(id).town === town) || here(rs).includes(id)))
-        .map((id) => ({ id, label: cfgOf(id).titleKo, sub: isPuzzleSolved(rs, id) ? '다시 풀어 보기' : '퍼즐' }))];
+        .map((id) => ({ id, label: cfgOf(id).titleKo }))];
     },
     leave() {
       buttonOf()?.remove();

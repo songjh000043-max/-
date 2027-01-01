@@ -1425,7 +1425,7 @@ export function applyRepel(db, regionState, itemSlug) {
     slug: itemSlug,
     nameKo,
     trainers,
-    msg: `${withJosa(nameKo, '을', '를')} 사용했다! 다음 트레이너 ${trainers}명까지 야생 포켓몬을 피해요.`,
+    msg: `${withJosa(nameKo, '을', '를')} 사용했다! 트레이너 ${trainers}명을 만날 때까지 야생 포켓몬이 나오지 않는다!`,
     remaining: trainers,
     remainingInBag: regionState.bag?.[itemSlug] || 0,
   };
@@ -1679,7 +1679,7 @@ export async function usePokemonCenter(db, regionState, api, opts = {}) {
         free: true,
         whiteoutSafety: true,
         cost: 0,
-        msg: '포인트가 모자라서 이번에는 그냥 회복해 주었어요. 카드 학습으로 포인트를 모아 보세요.',
+        msg: '포인트가 모자라서 이번에는 그냥 회복해 주었어요.',
       };
     }
     return {
@@ -2968,15 +2968,15 @@ export function getMetTrainers(db, regionState, stageId) {
  */
 /** Where the wild Pokémon hide, by the stage's backdrop: cave, forest, water side, snow or grass. */
 export function exploreHintKo(stage) {
-  if (stage?.weather === 'hail') return '싸라기눈이 그치지 않아요. 배틀에서도 계속 내려요.';
-  if (stage?.weather === 'sandstorm') return '모래바람이 그치지 않아요. 배틀에서도 계속 불어요.';
+  if (stage?.weather === 'hail') return '싸라기눈이 그치지 않는다.';
+  if (stage?.weather === 'sandstorm') return '모래바람이 그치지 않는다.';
   const bg = String(stage?.bg || '');
-  if (bg.includes('indoors')) return '안을 둘러보세요.';
-  if (bg.includes('cave')) return '동굴 안을 탐험해 보세요.';
-  if (bg.includes('forest')) return '숲속을 탐험해 보세요.';
-  if (bg.includes('water')) return '물가와 풀숲을 탐험해 보세요.';
-  if (bg.includes('snow')) return '눈 덮인 풀숲을 탐험해 보세요.';
-  return '풀숲을 탐험해 보세요.';
+  if (bg.includes('indoors')) return '건물 안이다.';
+  if (bg.includes('cave')) return '어두운 동굴 안이다.';
+  if (bg.includes('forest')) return '나무가 우거진 숲속이다.';
+  if (bg.includes('water')) return '물가에 풀숲이 이어져 있다.';
+  if (bg.includes('snow')) return '눈 덮인 풀숲이 펼쳐져 있다.';
+  return '풀숲이 바람에 흔들리고 있다.';
 }
 
 export const isLegendSpecies = (sp) => Boolean(sp?.isLegendary || sp?.isMythical);
@@ -3025,7 +3025,7 @@ export function getStageNextAction(db, regionState) {
         opensBattle: 'wild',
         buttonLabelKo: '모험하기',
         subLabelKo: summary.trainersLeft ? `야생 · 트레이너 ${summary.trainersLeft}명 남음` : '야생',
-        messageKo: `${exploreHintKo(stage)}${summary.trainersLeft ? ' 트레이너와 마주칠지도 몰라요.' : ''}`,
+        messageKo: `${exploreHintKo(stage)}`,
         wildLeft,
         trainersLeft: summary.trainersLeft || 0,
       };
@@ -3104,7 +3104,7 @@ export function getStageRevisitSpeaker(db, regionState, stageId) {
     nameKo: npc?.nameKo ? formatStoryText(npc.nameKo, regionState, db) : place,
     text: npc?.text
       ? formatStoryText(npc.text, regionState, db)
-      : wildPool(stage).length ? exploreHintKo(stage) : '이미 지나온 곳이에요. 갈 곳을 골라 주세요.',
+      : wildPool(stage).length ? exploreHintKo(stage) : '이미 지나온 곳이다.',
     bg: stage.bg || '',
     enemyGround: stage.enemyGround || '',
     playerGround: stage.playerGround || '',
@@ -3158,7 +3158,7 @@ export function arriveHome(db, world, regionState, town) {
 export function healAtMom(regionState) {
   if (!regionState?.party?.length) return { ok: false, msg: '회복할 포켓몬이 없어요.' };
   healParty(regionState);
-  return { ok: true, free: true, cost: 0, msg: '엄마: 어머, 많이 지쳤구나. 푹 쉬고 가렴! (포켓몬이 모두 건강해졌다!)' };
+  return { ok: true, free: true, cost: 0, msg: '어머, 많이 지쳤구나. 푹 쉬고 가렴!' };
 }
 
 /** Buys from a facility counter (herb shop, department store floors, flower shop). Price: override or `buyPrice`. */
@@ -3193,7 +3193,7 @@ export function claimFlowerBerry(db, regionState, { stamp = todayStamp(), rng = 
   addBagItem(regionState, slug, 1);
   regionState.flowerClaimedStamp = stamp;
   const nameKo = db.items[slug].nameKo || slug;
-  return { ok: true, slug, nameKo, qty: 1, msg: `꽃집 아가씨: 오늘의 선물이에요! ${withJosa(nameKo, '을', '를')} 받았다!` };
+  return { ok: true, slug, nameKo, qty: 1, msg: `${withJosa(nameKo, '을', '를')} 받았다!` };
 }
 
 /** The level a fossil comes back at: the region's own (`config.fossilLevel`), else 20. */

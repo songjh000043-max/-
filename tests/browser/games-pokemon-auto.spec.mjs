@@ -9,7 +9,7 @@ import {
   createEmptyRegionState, createEmptySave, disableDevMode, enableDevMode, loadSave, normalizeRegionState, normalizeSave, repairHatchlings, saveState,
 } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
-import { installServer, openFromMenu } from './games-kit.mjs';
+import { flyOnMap, installServer } from './games-kit.mjs';
 
 const json = (name) => JSON.parse(readFileSync(new URL(`../../public/v2/games/pokemon/data/${name}.json`, import.meta.url)));
 const shared = { pokedex: json('pokedex'), moves: json('moves'), abilities: json('abilities'), items: json('items') };
@@ -654,8 +654,7 @@ test('공중날기 뒤에는 그 마을의 길로 떠난다: 원래 위치로 �
   await expect(page.getByText('원래 위치로')).toHaveCount(0);
   await expect(page.locator('[data-pk-action="next"]')).toHaveCount(0);
   await shot('flown');
-  await openFromMenu(page, 'map');
-  await page.locator('[data-pk-map-zone="CELESTIC_TOWN"] .pk-tmap-piece').first().click();
+  await flyOnMap(page, 'CELESTIC_TOWN');
   await expect(page.locator('.pk-header')).toContainText('봉신마을');
   await expect.poll(async () => (await region()).currentFlyId || '').toBe('');
   expect((await region()).stageId).toBe('ch08_celestic_town');

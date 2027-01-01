@@ -327,7 +327,7 @@ export function createSafariFeature(ctx) {
 
   const cmd = (id, label, sub, onClick, cls = '', disabled = false) => el('button', {
     type: 'button', className: `pk-btn pk-cmd-btn ${cls}`, disabled, dataset: { pkSafari: id }, onClick,
-  }, [el('strong', { text: label }), el('small', { text: sub })]);
+  }, [el('strong', { text: label }), sub ? el('small', { text: sub }) : null]);
 
   /** Surfing and fishing, as far as the player can; null = neither. */
   function waterButtons(rs, over, labelKo) {
@@ -363,7 +363,7 @@ export function createSafariFeature(ctx) {
           onClick: () => goZone(zone),
         }, [rare ? sprite(rare, 'box') : null, el('span', { text: `${zone}구역` })]);
       })),
-      cmd('search', '야생 찾기', '한 걸음 나아가요', () => search(), 'pk-cmd-fight pk-btn-wide', over),
+      cmd('search', '야생 찾기', '', () => search(), 'pk-cmd-fight pk-btn-wide', over),
       waterButtons(rs, over, '물에서 찾기 (한 걸음)'),
       el('div', { className: 'pk-ctrl-grid-2' }, [
         cmd('desk', '2층 망원경', '오늘의 희귀종', openDesk),
@@ -400,12 +400,12 @@ export function createSafariFeature(ctx) {
       const cost = ctx.devOn() ? '' : ' · 1 P';
       const cmd = (type, label, sub, cls = '') => el('button', {
         type: 'button', className: `pk-btn pk-cmd-btn ${cls}`, disabled: busy, dataset: { pkSafariAct: type }, onClick: () => act({ type }),
-      }, [el('strong', { text: label }), el('small', { text: sub })]);
+      }, [el('strong', { text: label }), sub ? el('small', { text: sub }) : null]);
       return el('div', { className: 'pk-ctrl-grid-2 pk-cmd-pad pk-sfr-pad' }, [
         cmd('ball', '사파리볼', `남은 볼 ${ballsText(rs)}${cost}`, 'pk-cmd-fight'),
         cmd('mud', `${battle.safari?.stoneKo || '진흙'} 던지기`, '잡기 쉬움 · 도망도 쉬움'),
         cmd('bait', '먹이 주기', '잡기 어려움 · 덜 도망감'),
-        cmd('run', '도망가기', '구역으로 돌아가기'),
+        cmd('run', '도망가기', ''),
       ]);
     },
     afterBattle() {
@@ -815,7 +815,7 @@ function areaScreens({ ctx, enter, search, fish, goZone, askLeave, cmd, stepsTex
       ctx.stageUI.setBackdrop({ bg: 'bg/plain_day.png', enemyGround: `grounds/${here?.ground || 'grass'}_enemy_day.png`, playerGround: `grounds/${here?.ground || 'grass'}_player_day.png` });
       ctx.stageUI.showSpeaker({ sprite: playerArt(db, getPlayerGender(rs)), nameKo: hereKo(rs), text: here ? sayHere(rs) : '사파리존을 준비하고 있어요…', instant });
       ctx.renderControls('custom', { node: here ? controls(rs) : el('div', { className: 'pk-ctrl-panel pk-sfr' }, [el('div', { className: 'pk-ctrl-grid-2' }, [
-        cmd('retry', '다시 불러오기', '사파리존 자료', () => read().then(() => { if (!ctx.isBusy()) ctx.renderCurrentView({ instant: true }); }, () => ctx.toast(NO_DATA_KO))),
+        cmd('retry', '다시 불러오기', '', () => read().then(() => { if (!ctx.isBusy()) ctx.renderCurrentView({ instant: true }); }, () => ctx.toast(NO_DATA_KO))),
         cmd('leave', '퇴장', homeKo(), askLeave),
       ])]) });
       return true;

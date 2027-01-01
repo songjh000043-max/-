@@ -114,7 +114,7 @@ export function createHollowFeature(ctx) {
     quick(rs) {
       return here(rs).map((p) => hollowNow(db, rs, p.id)).filter((now) => now.open).map((now, i, all) => ({
         id: now.id, label: all.length > 1 ? `${TITLE} ${i + 1}` : TITLE,
-        sub: !now.found ? '수풀 속의 숨은 자리' : now.found.taken ? `다시 살펴보기${ctx.devOn() ? '' : costTag(now.cost)}` : '아직 무언가 있어요',
+        sub: !now.found ? '' : now.found.taken ? (ctx.devOn() || !now.cost ? '' : `${now.cost} P`) : '아직 무언가 있어요',
       }));
     },
   };

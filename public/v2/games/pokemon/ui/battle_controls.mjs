@@ -2,7 +2,7 @@ import { el, getItemIcon } from './assets.mjs';
 import { canMega, hasKeystone, viewMega } from '../engine/mega.mjs';
 import { estimateMoveDamage, isBattleItem, pickBlockReason, resolveMoveType, usableMoves } from '../engine/battle.mjs';
 import { costTag } from '../engine/points.mjs';
-import { professorKo, regionOf } from '../engine/region.mjs';
+import { professorKo } from '../engine/region.mjs';
 import { safariPlace } from '../engine/safari.mjs';
 import { withJosa } from '../engine/story.mjs';
 import { deptStoreKo } from './menu_kit.mjs';
@@ -173,7 +173,6 @@ function renderDevRow(ctx, { skip = false } = {}) {
       class: 'pk-btn pk-btn-dev',
       disabled: Boolean(ctx.busy) || !ctx.devCanGoBack,
       dataset: { pkDev: 'back' },
-      title: '직전 진행 상태로 되돌리기',
       onClick: () => ctx.onDevBack(),
     }, ['직전으로 되돌리기']));
   }
@@ -263,7 +262,6 @@ function renderChoiceControls(ctx) {
 
 function renderStarterControls(ctx) {
   return el('div', { class: 'pk-ctrl-panel pk-ctrl-starter' }, [
-    el('p', { class: 'pk-ctrl-hint' }, [`${regionOf(ctx.db).nameKo}에서 함께할 첫 파트너 포켓몬을 골라 보세요.`]),
     el('button', {
       type: 'button',
       class: 'pk-btn pk-btn-primary pk-btn-lg',
@@ -275,34 +273,34 @@ function renderStarterControls(ctx) {
 }
 
 const FACILITY_META = {
-  mom: { label: '내 집에서 쉬기', sub: '무료 회복' },
-  center: { label: '포켓몬센터', sub: '회복 · 상점' },
-  lab: { label: '연구소', sub: '도감 평가' },
-  fossil: { label: '화석 복원소', sub: '화석 되살리기' },
-  flower: { label: '플라워숍', sub: '열매' },
-  herb: { label: '한방약 상점', sub: '한방약' },
-  daycare: { label: '포켓몬 키우미집', sub: '맡기기' },
-  daycare_solo: { label: '포켓몬 키우미집', sub: '한 마리 맡기기' },
-  dept_store: { label: '백화점', sub: '쇼핑' },
-  game_corner: { label: '게임코너', sub: '찌리리공 뒤집기' },
-  massage: { label: '마사지', sub: '친밀도' },
-  amity_square: { label: '상호교류광장', sub: '포켓몬과 산책' },
-  bebe: { label: '비비의 집', sub: '이야기하기' },
-  poffin_house: { label: '포핀하우스', sub: '포핀 굽기' },
-  porygon_house: { label: '연구원의 집', sub: '이야기하기' },
-  rotom_room: { label: '로토무의 방', sub: '폼 체인지' },
-  shop: { label: '프렌들리숍', sub: '상점' },
-  safari: { label: '사파리', sub: '사파리 게임' },
-  honey_shop: { label: '꿀 가게', sub: '달콤한꿀' },
-  underground_man: { label: '지하 아저씨의 집', sub: '지하통로' },
-  frontier: { label: '배틀프런티어', sub: '배틀타워 등 5대 시설 도전', feature: true },
-  battleground: { label: '승부처', sub: '톱 트레이너 카페' },
-  survival_tutor: { label: '기술가르침 집', sub: '고급 기술' },
-  meister: { label: '마이스터의 집', sub: '도감 이야기' },
-  ultimate_tutor: { label: '궁극기 전수자의 집', sub: '궁극 기술' },
-  villa: { label: '별장', sub: '가구 · 손님' },
-  ribbon_syndicate: { label: '리본신디케이트', sub: '리본 · 스파' },
-  resort_pond: { label: '연못 낚시', sub: '낚시' },
+  mom: { label: '내 집에서 쉬기' },
+  center: { label: '포켓몬센터' },
+  lab: { label: '연구소' },
+  fossil: { label: '화석 복원소' },
+  flower: { label: '플라워숍' },
+  herb: { label: '한방약 상점' },
+  daycare: { label: '포켓몬 키우미집' },
+  daycare_solo: { label: '포켓몬 키우미집' },
+  dept_store: { label: '백화점' },
+  game_corner: { label: '게임코너' },
+  massage: { label: '마사지' },
+  amity_square: { label: '상호교류광장' },
+  bebe: { label: '비비의 집' },
+  poffin_house: { label: '포핀하우스' },
+  porygon_house: { label: '연구원의 집' },
+  rotom_room: { label: '로토무의 방' },
+  shop: { label: '프렌들리숍' },
+  safari: { label: '사파리' },
+  honey_shop: { label: '꿀 가게' },
+  underground_man: { label: '지하 아저씨의 집' },
+  frontier: { label: '배틀프런티어', feature: true },
+  battleground: { label: '승부처' },
+  survival_tutor: { label: '기술가르침 집' },
+  meister: { label: '마이스터의 집' },
+  ultimate_tutor: { label: '궁극기 전수자의 집' },
+  villa: { label: '별장' },
+  ribbon_syndicate: { label: '리본신디케이트' },
+  resort_pond: { label: '연못 낚시' },
 };
 
 /** Has this facility a button of its own here? The other houses come from their features. */
@@ -616,8 +614,7 @@ function adventureAction(ctx) {
     opens: ctx.nextAction?.opensBattle === 'trainer' ? 'trainer' : wildOff && left ? 'trainer' : 'wild',
     label: '모험하기',
     note: ctx.searchNoteKo && !wildOff ? ctx.searchNoteKo : who || (wildOff ? sprayOnKo(ctx) : ''),
-    tip: ctx.noWild ? '트레이너를 만나요' : wildOff ? `${sprayOnKo(ctx)}. ${left ? '트레이너만 만나요' : '끄면 야생 포켓몬을 만나요'}`
-      : [left ? '야생 포켓몬이나 트레이너를 만나요' : '야생 포켓몬을 만나요', ctx.dayKo ? `지금은 ${ctx.dayKo}` : ''].filter(Boolean).join(' · '),
+    tip: ctx.noWild ? '' : wildOff ? sprayOnKo(ctx) : ctx.dayKo ? `지금은 ${ctx.dayKo}` : '',
   };
 }
 
@@ -627,8 +624,7 @@ function spraySwitch(ctx) {
   const held = Math.max(0, Math.floor(Number(ctx.repelHeld) || 0));
   const on = ctx.devMode ? Boolean(ctx.devNoWild) : left > 0;
   const sub = ctx.devMode ? '' : on ? `${left}명 동안` : held ? `${held}명 남겨 둠` : '';
-  const tip = '켜면 야생 포켓몬을 피하고 트레이너만 만나요';
-  return withTip(el('button', {
+  return el('button', {
     type: 'button',
     role: 'switch',
     'aria-checked': String(on),
@@ -641,7 +637,7 @@ function spraySwitch(ctx) {
     el('strong', {}, ['스프레이']),
     sub ? el('small', {}, [sub]) : null,
     el('span', { class: 'pk-switch-track', 'aria-hidden': 'true' }),
-  ]), tip);
+  ]);
 }
 
 /** `모험하기` beside a battle that waits: a rival or a legend does not end the walk. */
@@ -652,7 +648,6 @@ function searchButton(ctx) {
     label: '모험하기',
     note: more ? moreKo(ctx.moreTrainers) : ctx.searchBlocked ? '' : ctx.searchNoteKo,
     lockKo: closed ? sprayOnKo(ctx) : '',
-    tip: '승부는 나중에 해도 돼요',
     data: { pkAction: 'search' },
     onClick: () => ctx.onSearch?.(),
   }, hubState(ctx));
@@ -712,11 +707,8 @@ function renderRouteControls(ctx) {
 }
 
 /** One of the four commands (also the shape of the facility pads: `.pk-cmd-pad > .pk-cmd-btn`). */
-function commandButton(title, sub, cls, props) {
-  return el('button', { type: 'button', class: `pk-cmd-btn ${cls}`, ...props }, [
-    el('strong', {}, [title]),
-    sub ? el('small', {}, [sub]) : null,
-  ]);
+function commandButton(title, cls, props) {
+  return el('button', { type: 'button', class: `pk-cmd-btn ${cls}`, ...props }, [el('strong', {}, [title])]);
 }
 
 const askSwitchToggle = (ctx) => ptSwitch('교체할지 묻기', ctx.askSwitchOn !== false, () => ctx.onToggleAskSwitch?.(), { dataset: { pkAskSwitch: '1' } });
@@ -726,8 +718,8 @@ function renderBattleAsk(ctx) {
   const disabled = Boolean(ctx.busy);
   return el('div', { class: 'pk-subctrl pk-pt', dataset: { pkBattleAsk: '1' } }, [
     el('div', { class: 'pk-ctrl-grid-2 pk-ask-pad' }, [
-      commandButton('포켓몬을 교체한다', '', 'pk-cmd-mon', { disabled, onClick: () => ctx.onSetSubView?.('party') }),
-      commandButton('그대로 싸운다', '', 'pk-cmd-fight', { disabled, onClick: () => ctx.onBattleAction?.({ type: 'stay' }) }),
+      commandButton('포켓몬을 교체한다', 'pk-cmd-mon', { disabled, onClick: () => ctx.onSetSubView?.('party') }),
+      commandButton('그대로 싸운다', 'pk-cmd-fight', { disabled, onClick: () => ctx.onBattleAction?.({ type: 'stay' }) }),
     ]),
     askSwitchToggle(ctx),
   ]);
@@ -741,8 +733,6 @@ let thrownAt = -Infinity;
 
 function renderBattleRoot(ctx, isWild) {
   const disabled = Boolean(ctx.busy);
-  const lowPoints = Boolean(ctx.lowPointsMsg);
-  const fightHint = ctx.devMode || isVeiled(ctx) ? '기술 선택 · 0 P' : (lowPoints ? '포인트가 모자라요' : '기술 선택 · 1 P');
 
   // Facility battles without a bag (`battle.special.noBag`) and with a retire button (`onForfeit`).
   const noBag = ctx.battle?.special?.noBag === true;
@@ -750,13 +740,13 @@ function renderBattleRoot(ctx, isWild) {
   const canThrow = ctx.battle?.catchable === true;
   // The ball thrown last, one tap away beside the bag, while there are some left.
   const ball = canThrow && !noBag ? normalizeBagItems(ctx).find((item) => item.slug === ctx.lastBall && isBattleItem(ctx.battle, item)) : null;
-  const bag = commandButton('가방', noBag ? '여기서는 쓸 수 없어요' : ball ? '볼 · 도구' : canThrow ? '볼 · 회복 · 배틀' : '회복 · 배틀', 'pk-cmd-bag', {
+  const bag = commandButton('가방', 'pk-cmd-bag', {
     disabled: disabled || noBag,
     onClick: () => ctx.onSetSubView?.('bag'),
   });
 
   const pad = el('div', { class: 'pk-ctrl-grid-2 pk-cmd-pad' }, [
-    commandButton('싸우기', fightHint, 'pk-cmd-fight', { disabled, onClick: () => ctx.onSetSubView?.('moves') }),
+    commandButton('싸우기', 'pk-cmd-fight', { disabled, onClick: () => ctx.onSetSubView?.('moves') }),
     ball ? el('div', { class: 'pk-cmd-duo' }, [bag, el('button', {
       type: 'button',
       class: 'pk-cmd-btn pk-cmd-bag pk-cmd-ball',
@@ -771,10 +761,9 @@ function renderBattleRoot(ctx, isWild) {
         ctx.onBattleAction?.({ type: 'item', itemSlug: ball.slug, slug: ball.slug });
       },
     }, [el('img', { src: getItemIcon(ball.icon || ball.slug), alt: '', draggable: 'false' }), el('small', {}, [`×${ball.count}`])])]) : bag,
-    commandButton('포켓몬', '교체 · 상태', 'pk-cmd-mon', { disabled, onClick: () => ctx.onSetSubView?.('party') }),
-    commandButton(forfeit ? '기권' : '도망', forfeit ? '도전 그만두기' : isWild ? '배틀에서 벗어나기' : '지금은 도망칠 수 없어요', 'pk-cmd-run', {
+    commandButton('포켓몬', 'pk-cmd-mon', { disabled, onClick: () => ctx.onSetSubView?.('party') }),
+    commandButton(forfeit ? '기권' : '도망', 'pk-cmd-run', {
       disabled: disabled || (!isWild && !forfeit),
-      title: forfeit ? '이번 도전을 그만두기' : isWild ? '야생 배틀에서 도망치기' : '트레이너 배틀에서는 도망칠 수 없어요',
       onClick: () => (forfeit ? ctx.onForfeit() : ctx.onBattleAction?.({ type: 'run' })),
     }),
   ]);
@@ -837,7 +826,7 @@ function renderBattleMoves(ctx) {
   const reasons = moves.map(m => live && !ctx.devMode ? pickBlockReason(ctx.db, ctx.battle, 'player', m.slug) : null);
   const allEmpty = moves.length > 0 && (live && !ctx.devMode ? !usableMoves(ctx.db, ctx.battle, 'player').length : moves.every((m) => Number(m.pp) <= 0));
   const disabled = Boolean(ctx.busy || ctx.lowPointsMsg);
-  const header = ptHead('싸우기', { note: ctx.devMode ? 'DEV · 0 P · 원킬' : isVeiled(ctx) ? '0 P' : '1 P 사용', extra: megaSwitch(ctx, mega), onBack: () => ctx.onSetSubView?.('root') });
+  const header = ptHead('싸우기', { note: ctx.devMode ? 'DEV · 0 P · 원킬' : isVeiled(ctx) ? '0 P' : '1 P', extra: megaSwitch(ctx, mega), onBack: () => ctx.onSetSubView?.('root') });
 
   if (!moves.length || allEmpty) {
     return el('div', { class: 'pk-subctrl pk-pt' }, [

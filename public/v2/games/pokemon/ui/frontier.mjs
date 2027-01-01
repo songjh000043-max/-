@@ -15,8 +15,8 @@ import { STATUS_LABELS } from './assets.mjs';
 
 /** The counters a town can list beside the Frontier itself. */
 const COUNTERS = {
-  bp_exchange: { tab: 'shop', label: 'BP 교환소', sub: '도구·기술머신' },
-  move_tutor: { tab: 'tutor', label: '기술가르침', sub: 'BP로 배우기' },
+  bp_exchange: { tab: 'shop', label: 'BP 교환소' },
+  move_tutor: { tab: 'tutor', label: '기술가르침' },
 };
 const TABS = [['run', '도전'], ['records', '기록'], ['shop', 'BP 교환소'], ['tutor', '기술가르침']];
 const bpKo = (n) => `${Number(n || 0).toLocaleString('ko-KR')} BP`;
@@ -365,7 +365,6 @@ export function createFrontierFeature(ctx) {
           el('span', { className: 'pk-pill', dataset: { frTowerRank: F.towerRank(f).rank }, text: `랭크 ${F.towerRank(f).rank}` }),
           withPartner ? el('span', { className: 'pk-pill', text: `파트너 ${withPartner}연승 중` }) : null,
         ]),
-        small('혼자서도, 파트너와 둘이서도 끝없이 이어지는 승부'),
         el('span', { className: 'pk-fr-stats' }, [
           stat('현재 연승', `${f.streaks.tower}연승`), stat('최고 기록', `${f.best.tower}연승`),
           stat('기념프린트', printMedal(f.prints.tower)), stat('가진 BP', bpKo(f.bp)),
@@ -451,7 +450,7 @@ export function createFrontierFeature(ctx) {
   function tutorView() {
     const back = { mon: ui.mon };
     return tutorPanel(ctx, data, {
-      selected: ui.mon, intro: 'BP를 내면 포켓몬에게 특별한 기술을 가르쳐 줘요. 배울 포켓몬을 골라 주세요.',
+      selected: ui.mon, intro: '어느 포켓몬에게 가르칠까요?',
       onPick: (i) => set({ mon: i }), onTaught: (res) => act(res, back), reopen: () => openHub('tutor', back),
     });
   }
@@ -575,10 +574,9 @@ export function createFrontierFeature(ctx) {
   /** Closing the window keeps the run; giving up needs a second tap. */
   function footer(run, main, reason = '') {
     const jump = ctx.devOn() && run.phase !== 'swap' ? btn('DEV 브레인 직전 연승으로', () => act(F.jumpBeforeBrain(ctx.rs())), { data: { frJump: '1' } }) : null;
-    const keep = el('p', { className: 'pk-fr-small', text: '창을 닫아도 지금 상태 그대로 저장돼요. 다음에 이어서 할 수 있어요.' });
     // The second tap has to land on the other button, so a double tap never ends a run.
     if (ui.giveUp) {
-      return [keep, el('div', { className: 'pk-fr-acts is-stuck is-even' }, [
+      return [el('div', { className: 'pk-fr-acts is-stuck is-even' }, [
         el('p', { className: 'pk-fr-small', role: 'status', text: run.encore ? '이 한 판을 그만둘까요? 연승과 받은 BP는 그대로예요.' : `정말 기권할까요? ${run.streak ? `${run.streak}연승이` : '이번 도전이'} 여기서 끝나요.` }),
         btn('기권한다', () => {
           F.forfeitRun(ctx.rs());
@@ -588,7 +586,7 @@ export function createFrontierFeature(ctx) {
         btn('계속한다', () => set({}), { data: { frStay: '1' } }),
       ])];
     }
-    return [keep, el('div', { className: 'pk-fr-acts is-stuck' }, [
+    return [el('div', { className: 'pk-fr-acts is-stuck' }, [
       why(reason), main, btn('기권한다', () => set({ giveUp: true }), { data: { frGiveup: '1' } }), jump,
     ])];
   }
@@ -703,13 +701,13 @@ export function createFrontierFeature(ctx) {
     const pass = event?.pass;
     return [
       foeCard(run, { team: run.facility === 'arcade' }),
-      event ? el('div', { className: 'pk-note', dataset: { frEvent: id } }, [el('strong', { text: `${event.nameKo} ` }), event.descKo + loans]) : null,
+      event ? el('div', { className: 'pk-note', dataset: { frEvent: id } }, [el('strong', { text: `${event.nameKo} ` }), (event.speed || event.pass ? event.descKo : '') + loans]) : null,
       castle ? castlePanel(run) : null,
       castle && run.next.seen ? title('상대 포켓몬') : null,
       castle && run.next.seen ? el('div', { className: 'pk-fr-list', dataset: { frSeen: '1' } }, run.next.team.map((m) => monCard(m, {
         note: `특성 ${db.abilities[m.ability]?.nameKo || m.ability || '-'}`,
       }))) : null,
-      title(run.team.length > 1 ? '우리 팀 · 누르면 맨 앞으로 나와요' : '우리 팀'),
+      title('우리 팀'),
       el('div', { className: 'pk-fr-list' }, run.team.map((m, i) => monCard(m, {
         order: run.team.length > 1 ? i + 1 : 0, hp: castle, moves: !castle, dataset: { frMine: i },
         onClick: run.team.length > 1 ? () => { if (i && F.leadWith(ctx.rs(), i)) { save(); set({}); } } : null,
@@ -766,7 +764,7 @@ export function createFrontierFeature(ctx) {
         el('div', { className: 'pk-fr-row' }, [
           el('span', { className: 'pk-fr-text' }, [
             el('strong', { text: `${F.CASTLE_GROUPS[ui.group]} 랭크 ${ranks[ui.group]}` }),
-            small(cost ? '랭크를 올리면 더 좋은 서비스가 열려요.' : '가장 높은 랭크예요.'),
+            cost ? null : small('가장 높은 랭크예요.'),
           ]),
           cost ? btn(`올린다 ${cost} CP`, tapOnce(() => act(F.castleRankUp(rs, ui.group))), { disabled: cp < cost, data: { frRank: ui.group }, label: `랭크 올리기 ${cost} CP` }) : null,
         ]),
@@ -895,7 +893,7 @@ export function createFrontierFeature(ctx) {
     quick: (rs) => [
       // A place with a name of its own brings its button along, to its doors (`where`) or to its counters; the others are named by their town.
       ...(own()?.placeKo && (own().where ? atDoor(rs) && !F.lockReason(rs, ctx.devOn(), own()) : counters(rs).length)
-        ? [{ id: 'frontier', label: placeKo(), sub: '연승에 도전하기', feature: true }] : []),
+        ? [{ id: 'frontier', label: placeKo(), feature: true }] : []),
       ...counters(rs).map(([id, c]) => ({ id, label: c.tab === 'shop' ? shopKo() : c.label, sub: c.sub })),
     ],
     open: (id) => { openHub(COUNTERS[id]?.tab); },

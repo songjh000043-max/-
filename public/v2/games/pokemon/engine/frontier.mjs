@@ -36,12 +36,12 @@ export const FACILITIES = Object.freeze({
   },
   arcade: {
     id: 'arcade', nameKo: '배틀아케이드', pick: 3, round: 7, brainAt: [21, 49], ...place('arcade'),
-    ruleKo: '배틀 전 룰렛이 승부의 조건을 바꿔요',
+    ruleKo: '룰렛으로 조건이 바뀌는 승부',
     brain: { nameKo: '달리아', titleKo: '아케이드스타', sprite: 'trainers/dahlia.png', intro: '운도 실력이야! 자, 신나게 즐겨 보자!' },
   },
   castle: {
     id: 'castle', nameKo: '배틀캐슬', pick: 3, round: 7, brainAt: [21, 49], ...place('castle'),
-    ruleKo: '회복 없이 싸우고, 모은 CP로 준비해요',
+    ruleKo: '회복 없이 이어지고, CP로 준비하는 승부',
     brain: { nameKo: '코크란', titleKo: '캐슬발레', sprite: 'trainers/darach.png', intro: '아가씨께서 지켜보고 계십니다. 전력으로 모시겠습니다.' },
   },
   hall: {

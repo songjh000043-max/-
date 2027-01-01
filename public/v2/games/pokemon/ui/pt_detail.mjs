@@ -275,7 +275,6 @@ function eggDetail(db, mon, whereKo) {
         el('strong', { dataset: { pkEggSteps: left }, text: left.toLocaleString('ko-KR') }),
         el('span', { className: 'pk-mdv-egg-bar', role: 'img', 'aria-label': `부화 진행 ${pct}%` }, [ptGauge(pct, 'egg')]),
       ]),
-      el('p', { text: '배틀을 하거나 도로를 걸으면 조금씩 부화에 가까워져요.' }),
     ])),
   ]);
 }
@@ -371,7 +370,7 @@ export function renderPokemonDetail(db, regionState, mon, {
       el('span', { className: 'pk-mdv-held-icon' }, [held ? itemImg(held, 24) : iconBagPlaceholder(20)]),
       el('div', { className: 'pk-mdv-held-text' }, [
         el('strong', { text: held ? held.nameKo : '없음' }),
-        el('span', { text: seen?.move ? `${withJosa(getMove(db, seen.move)?.nameKo || seen.move, '을', '를')} 익히면 메가진화해요` : held ? held.effectKo || '' : editable ? '가방에 있는 도구를 건네줄 수 있어요.' : '' }),
+        el('span', { text: seen?.move ? `${withJosa(getMove(db, seen.move)?.nameKo || seen.move, '을', '를')} 익히면 메가진화해요` : held ? held.effectKo || '' : '' }),
       ]),
     ]),
     editable ? el('div', { className: 'pk-mdv-held-btns' }, [
@@ -435,7 +434,7 @@ export function renderPokemonDetail(db, regionState, mon, {
     }),
     reminding && !swapping && pastMoves.length ? el('p', { className: 'pk-mdv-scales', dataset: { pkScales: scales } }, [
       itemImg(getItem(db, 'heart-scale'), 24),
-      scales ? `하트비늘 한 개${remindCost ? `와 ${remindCost} P` : ''}로 기술 하나를 떠올려요. 지금 ${scales}개 있어요.` : '하트비늘이 있어야 떠올릴 수 있어요. 얻는 곳은 도구 도감에 나와요.',
+      scales ? `하트비늘 한 개${remindCost ? `와 ${remindCost} P` : ''}로 기술 하나를 떠올려요. 지금 ${scales}개 있어요.` : '하트비늘이 있어야 떠올릴 수 있어요.',
     ]) : null,
     swapping ? el('div', { className: 'pk-mdv-forget' }, [
       el('strong', { text: `${withJosa(swapping.nameKo, '을', '를')} 배우려면 무엇을 잊을까요?` }),

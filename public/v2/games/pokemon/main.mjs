@@ -1048,7 +1048,7 @@ async function startGame(host, api, server) {
   }
 
   /** The windows of the menu, and the counters: from one of them a press on the menu button beside it goes straight to the menu. */
-  const LINE_WINDOWS = new Set(['pokedex', 'party', 'bag', 'pc-box', 'town-map', 'trainer-card', 'region-hub', 'center', 'shop', 'dept-store', 'exchange']);
+  const LINE_WINDOWS = new Set(['pokedex', 'party', 'bag', 'pc-box', 'trainer-card', 'region-hub', 'center', 'shop', 'dept-store', 'exchange']);
   /** Is the menu button under the pointer, whatever lies over it? */
   const onMenuButton = ({ clientX, clientY }) => document.elementsFromPoint(clientX, clientY).some((n) => n.matches('.pk-menu-btn') && host.contains(n));
 
@@ -1243,7 +1243,7 @@ async function startGame(host, api, server) {
     return {
       sprite: 'trainers/pokemoncenterlady.png',
       nameKo: '간호순',
-      text: `${stage?.locationKo || '마을'}에 잘 오셨어요! 푹 쉬고 준비가 되면 다음 모험을 떠나 보세요.`,
+      text: `${stage?.locationKo || '마을'}에 잘 오셨어요!`,
     };
   }
 
@@ -1444,7 +1444,7 @@ async function startGame(host, api, server) {
     const boats = ships.filter((boat) => boat.ways.length).map((boat, i) => {
       const open = boat.ways.filter((way) => way.unlocked);
       const lead = open.find((way) => way.gate.isStoryNext) || open[0] || boat.ways[0];
-      const gate = { ...lead.gate, to: i ? `ferries-${i}` : 'ferries', labelKo: boat.nameKo, subKo: lead.gate.isStoryNext ? '' : '배편 고르기', cleared: false, visited: false, direction: 'forward' };
+      const gate = { ...lead.gate, to: i ? `ferries-${i}` : 'ferries', labelKo: boat.nameKo, subKo: '', cleared: false, visited: false, direction: 'forward' };
       return { ...boat, gate };
     });
     if (!boats.length) return { gates: rest };
@@ -1472,6 +1472,7 @@ async function startGame(host, api, server) {
     const viewBattle = rs.activeBattle ? toViewBattle(rs.activeBattle) : null;
     if (extra.gates && !devOn()) extra.gates = extra.gates.map((g) => ({ ...g, cost: gateCost(db, world(), walkFrom(rs), g.to) }));
     if (extra.gates) Object.assign(extra, shipsTogether(extra.gates, extra.onTravelGate));
+    const held = mapView?.panel.contains(document.activeElement) ? document.activeElement : null;
     renderControls(stageUI.controlsSlot, {
       mode,
       db,
@@ -1560,7 +1561,8 @@ async function startGame(host, api, server) {
       ...extra,
     });
     // The stage makes room for the new buttons in this very frame, or the page jumps for one.
-    stageUI.fitNow();
+    putMapBoard();
+    if (held?.isConnected) held.focus({ preventScroll: true }); // the board was drawn again under a hand on its keys
     stageUI.setPlaying(playing);
   }
 
@@ -1575,8 +1577,15 @@ async function startGame(host, api, server) {
     persist();
   }
 
-  function renderCurrentView({ instant = false } = {}) {
+  function renderCurrentView(opts) {
     if (disposed) return;
+    atPlace = false;
+    const quiet = Boolean(townMessageOnce); // told once: the words of the map wait
+    drawCurrentView(opts);
+    syncMap({ quiet });
+  }
+
+  function drawCurrentView({ instant = false } = {}) {
     const rs = getRegionState();
     if (!devOn()) noteBagOrder(rs); // a save just read: the counts the next gain is measured by
     stageUI.dropEventsElsewhere(placeKey());
@@ -1615,8 +1624,8 @@ async function startGame(host, api, server) {
       const gates = [...exits, ...scenes];
       showTown(flyTown, {
         message: townMessageOnce || (devOn()
-          ? `${flyTown.nameKo}에 도착했어요.${scenes.length ? ' 길을 떠나거나, 장면을 골라 처음부터 볼 수 있어요.' : ''}`
-          : `${flyTown.nameKo}에 도착했어요. 마을을 둘러보거나 바로 길을 떠날 수 있어요.`),
+          ? `${flyTown.nameKo}에 도착했다!`
+          : `${flyTown.nameKo}에 도착했다!`),
         gates,
         onTravelGate: (id) => (exits.some((g) => g.to === id) ? handleTravelGate(id) : handleDevJump(id)),
         // A League challenge is not walked away from: only there the way back is a button of its own.
@@ -1631,7 +1640,7 @@ async function startGame(host, api, server) {
         enemyGround: destination.enemyGround,
         playerGround: destination.playerGround,
       });
-      showPlace(destination.locationKo, rs.currentFlyId, `${destination.locationKo}에 도착했어요.`);
+      showPlace(destination.locationKo, rs.currentFlyId, `${destination.locationKo}에 도착했다!`);
       renderControlsForCurrent('town');
       return;
     }
@@ -1642,7 +1651,7 @@ async function startGame(host, api, server) {
       stageUI.showSpeaker({
         sprite: assetOf(db, 'champion') || '',
         nameKo: db.region.nameKo,
-        text: '모든 이야기를 마쳤어요! 다른 지방으로 떠나거나 포켓몬을 더 모아 보세요.',
+        text: '모든 이야기를 마쳤다!',
         instant,
       });
       renderControlsForCurrent('postgame');
@@ -1789,7 +1798,7 @@ async function startGame(host, api, server) {
       const nextAct = getStageNextAction(db, rs);
       const { trainer = null } = summary;
       const text = trainer ? trainerLine(trainer)
-        : `${exploreHintKo(stage).replace(' 보세요.', '')} 야생 포켓몬과 싸우거나, 스프레이로 트레이너를 바로 만나 보세요.`;
+        : exploreHintKo(stage);
       stageUI.showSpeaker({
         sprite: trainer?.sprite || '',
         nameKo: trainer ? (nextAct.trainer?.fullNameKo || summary.labelKo) : stage.locationKo,
@@ -1890,7 +1899,7 @@ async function startGame(host, api, server) {
       await persist();
       renderCurrentView();
     };
-    if (visit && !visit.gym) visits.push({ ...visit, subtitle: '방문하기', action: () => go(() => enterVisit(db, rs)) });
+    if (visit && !visit.gym) visits.push({ ...visit, action: () => go(() => enterVisit(db, rs)) });
     if (!gym) return visits;
     const done = rs.completedStages.includes(gym.id);
     const gymGate = gates.find(g => g.to === gym.id);
@@ -1940,6 +1949,7 @@ async function startGame(host, api, server) {
 
   /** A town, road, cave or lake with nobody to talk to: its picture. A place without one shows the region map with the player on it. */
   function showPlace(nameKo, mapId, message, { subtitleKo = '' } = {}) {
+    atPlace = true;
     const picture = pictureOf(nameKo);
     if (picture) stageUI.showTownScene({ nameKo, subtitleKo, mapId: mapId || '', message, view: roadScene(picture, skyOf(), nameKo) });
     else stageUI.showTownScene({
@@ -2021,28 +2031,29 @@ async function startGame(host, api, server) {
   function renderRoadView(stage, summary, rs, instant) {
     const cleared = summary.phase === 'complete';
     const partner = getWalkingPartner(stage, rs);
+    atPlace = true;
     let text;
     if (wildBlocked(rs) && wildPool(stage).length && !summary.must.left && !trainers.more(rs)) {
       // Nobody at all would come: say why before `모험하기` is pressed in vain.
-      text = devOn() ? '야생 포켓몬 차단이 켜져 있어요! 만날 트레이너가 더 없어요.' : '스프레이가 켜져 있어요! 만날 트레이너가 더 없으니, 야생 포켓몬을 만나려면 스프레이를 꺼 주세요.';
+      text = devOn() ? '야생 포켓몬 차단이 켜져 있어요! 만날 트레이너가 더 없어요.' : '스프레이의 효과로 야생 포켓몬이 나오지 않는다!';
     } else if (!summary.road) {
-      text = cleared ? stage.revisitNpc?.text || '' : '내리막길을 따라 달려 보세요. 사이클링 트레이너가 차례로 나타나요.';
+      text = cleared ? stage.revisitNpc?.text || '' : '내리막길이 길게 뻗어 있다.';
     } else if (cleared && emptyNowKo(db, stage, rs)) {
       text = emptyNowKo(db, stage, rs);
     } else if (cleared && freshRoadClear(rs, summary)) {
-      text = `${withJosa(stage.locationKo || stage.nameKo, '은', '는')} 다 지나왔어요. 포켓몬을 더 찾아보거나 다음 길로 가 봐요.`;
+      text = `${withJosa(stage.locationKo || stage.nameKo, '을', '를')} 끝까지 지나왔다!`;
     } else if (cleared && stage.weather) {
       text = `${stage.locationKo} — ${exploreHintKo(stage)}`;
     } else if (cleared) {
       text = roadTrainerList().length
-        ? '다시 겨루고 싶어 하는 트레이너가 기다리고 있어요!'
+        ? '다시 겨루고 싶어 하는 트레이너가 있다!'
         : exploreHintKo(stage);
     } else {
-      text = `${exploreHintKo(stage)}${summary.must.left ? ' 트레이너와 마주칠지도 몰라요.' : ''}`;
+      text = exploreHintKo(stage);
     }
     if (partner) stageUI.showSpeaker({ ...speakerPropsFromLine(partner, stage, rs), instant });
     else if (stage.scenery?.bridge) showBridge(stage, rs, text);
-    else showPlace(stage.locationKo || stage.nameKo, world().stageToMapId[stage.id], underWater(stage) ? '물빛이 어른거리는 바닷속이에요. 모험하기를 누르면 물 위로 올라가요.' : text);
+    else showPlace(stage.locationKo || stage.nameKo, world().stageToMapId[stage.id], underWater(stage) ? '물빛이 어른거리는 바닷속이다.' : text);
     const gates = getStageGates(db, world(), rs, stage.id, devOn());
     const mode = stage.postgame && !gates.length ? 'postgame' : 'route';
     renderControlsForCurrent(mode, {
@@ -2127,7 +2138,128 @@ async function startGame(host, api, server) {
     const lead = getStageGates(db, world(), rs, rs.stageId, devOn()).find((g) => g.lead && g.unlocked);
     if (!lead) return '';
     const spot = lead.kind === 'ferry' ? '항구' : lead.labelKo;
-    return `이곳에도 소문이 들려와요. ${withJosa(`「${spot}」`, '으로', '로')} 가 보세요.`;
+    return `「${spot}」 쪽에서 소문이 들려온다.`;
+  }
+
+  // The town map lies over the picture while its switch is on, and its words in the talk window; the buttons stay. It steps back from whoever
+  // speaks and from a battle: back at a place it is there again, unless it was asked for over a talk, which then waits until it is put away.
+  let mapOn = false;
+  let atPlace = false; // the screen just drawn is a place and nobody's turn to speak
+  let mapView = null;
+  let mapSign = '';
+  let mapAskedAt = '';
+  const screenKey = () => {
+    const rs = getRegionState();
+    return [save.currentRegion, rs.stageId, rs.currentFlyId, rs.stageProgress?.dialogueIdx, rs.stageProgress?.bossDone].join('|');
+  };
+  const mapFits = () => !whiteoutMode && !(getRegionState().activeBattle && !getRegionState().activeBattle.outcome);
+
+  function turnMap(on) {
+    if (on && (!mapFits() || busy || disposed)) {
+      stageUI.showMap(mapView?.node.isConnected ? mapView.node : null); // the switch goes back to what is there
+      return;
+    }
+    mapOn = on;
+    mapAskedAt = on ? screenKey() : '';
+    if (!on) mapView = null; // opened again, it starts from where the player stands
+    syncMap();
+  }
+
+  /** After a screen is drawn: the map over it, or not. */
+  function syncMap({ quiet = false } = {}) {
+    if (mapAskedAt && mapAskedAt !== screenKey()) mapAskedAt = '';
+    if (!mapOn || !mapFits() || !(atPlace || mapAskedAt)) {
+      stageUI.showMap();
+      putMapBoard();
+      return;
+    }
+    const rs = getRegionState();
+    const facts = {
+      devMode: devOn(),
+      currentMapId: rs.currentFlyId || db.world?.stageToMapId?.[rs.stageId] || null,
+      playerGender: rs.playerGender || 'male',
+      leads: getLegendLeads(db, world(), rs, devOn()),
+      swarm: swarmNews(rs),
+    };
+    const sign = JSON.stringify([save.currentRegion, rs.stageId, rs.currentFlyId, rs.visitedFlyIds, rs.badges, Object.keys(rs.bag || {}).join(), rs.completedStages?.length, facts]);
+    if (!mapView || sign !== mapSign) {
+      mapSign = sign;
+      mapView = renderTownMap(db, rs, {
+        ...facts,
+        seasons: features.find((f) => f.kind === 'seasons')?.strip() || null,
+        onLead: followRumour,
+        onFly: flyFromMap,
+        onWords: (words) => stageUI.sayOfMap(words),
+      });
+    }
+    stageUI.showMap(mapView.node);
+    if (!quiet) stageUI.sayOfMap(mapView.words());
+    putMapBoard();
+  }
+
+  /** What belongs to the map stands with the buttons: its pages and the seasons over them, the rumours below. */
+  function putMapBoard() {
+    const slot = stageUI.controlsSlot;
+    const on = Boolean(mapView?.node.isConnected);
+    for (const node of slot.querySelectorAll(':scope > :is(.pk-tmap-panel, .pk-tmap-leads)')) if (!on || ![mapView.panel, mapView.rumours].includes(node)) node.remove();
+    if (on) {
+      if (slot.firstChild !== mapView.panel) slot.prepend(mapView.panel);
+      if (mapView.rumours && slot.lastChild !== mapView.rumours) slot.append(mapView.rumours);
+    }
+    stageUI.setMapUsable(mapFits());
+    stageUI.fitNow();
+  }
+
+  async function flyFromMap(locId) {
+    const rs = getRegionState();
+    if (busy || !mapFits()) return;
+    const res = await payFor({
+      cost: priceOf('fly'), reasonKo: '포켓몬 공중날기', whatKo: '공중날기로 이동하려면',
+      run: (r) => {
+        const to = flyTo(db, r, locId, devOn() ? db.mapInfo : null);
+        if (!to.ok) return to;
+        pushDevHistory('공중날기');
+        // Pal Park has no town: the player lands on the road in front of it.
+        const road = !townForFly(to.flyId) && flyHubStage(db, world(), { ...r, currentFlyId: to.flyId });
+        const landed = road && travelToVisitedStage(db, world(), r, road.id);
+        if (landed && !landed.ok) return landed;
+        if (!road && !landOnStory(r, to.flyId)) r.currentFlyId = to.flyId;
+        return { ...to, road };
+      },
+    });
+    if (!res || disposed) return;
+    if (!res.ok) {
+      toast(res.reason || '갈 수 없어요.');
+      return;
+    }
+    const { road } = res;
+    const arrivedKo = withJosa(road ? road.nameKo : res.locationKo, '으로', '로');
+    stageUI.dropEventsElsewhere(placeKey());
+    greetAtHome(rs);
+    closeModal();
+    turnMap(false); // it has done its work: the flight and the place flown to are to be seen
+    busy = true;
+    landing = true;
+    try {
+      await persist();
+      if (disposed) return;
+      await stageUI.playFlySequence({
+        ...pickFlyMon(db, rs),
+        destNameKo: arrivedKo,
+        head: playerArt(db, rs.playerGender, 'head'),
+        onDark: () => {
+          busy = false;
+          renderCurrentView();
+          busy = true;
+        },
+      });
+    } finally {
+      busy = false;
+      landing = false;
+    }
+    if (disposed || rs !== getRegionState()) return;
+    if (townHere(rs)?.facilities?.includes('mom')) renderCurrentView();
+    toast(`${arrivedKo} 이동했어요!`);
   }
 
   /** `?` pressed on the town map: straight to its scene, or a choice when there are several or the town can be flown to. */
@@ -2143,6 +2275,7 @@ async function startGame(host, api, server) {
       if (!res || disposed) return;
       if (!res.ok) return toast(res.reason);
       closeModal();
+      mapOn = false;
       choiceReplyQueue = null;
       await persist();
       renderCurrentView();
@@ -2355,7 +2488,7 @@ async function startGame(host, api, server) {
     // The bag is read now: road items picked up after the same trainer may have added more.
     const owned = devOn() ? [] : getOwnedRepels(db, getRegionState());
     if (!owned.length) {
-      announce(`스프레이의 효과가 떨어졌다! ${withJosa(found.nameKo, '을', '를')} 다 썼다. 이제 야생 포켓몬도 나와요.`);
+      announce(`스프레이의 효과가 떨어졌다! ${withJosa(found.nameKo, '을', '를')} 다 썼다.`);
       onDone?.();
       return;
     }
@@ -2650,6 +2783,11 @@ async function startGame(host, api, server) {
     if (stageUI.advanceEvent()) return true;
     // A waiting scene cut / VS cut-in takes the key first (also while a battle is being set up).
     if (stageUI.dismissOverlay()) return true;
+    // The map lies over a talk: the talk goes on once it is away, from the line it stood at.
+    if (mapAskedAt && !atPlace && mapView?.node.isConnected && !busy) {
+      turnMap(false);
+      return true;
+    }
     // A battle line on screen: finish its typing, then skip its reading hold.
     if (busy && stageUI.isTyping()) {
       stageUI.finishTyping();
@@ -3592,71 +3730,8 @@ async function startGame(host, api, server) {
     }
 
     if (menuId === 'map') {
-      openModal(
-        renderTownMap(db, rs, {
-          devMode: devOn(),
-          currentMapId: rs.currentFlyId || db.world?.stageToMapId?.[rs.stageId] || null,
-          playerGender: rs.playerGender || 'male',
-          leads: getLegendLeads(db, world(), rs, devOn()),
-          swarm: swarmNews(rs),
-          seasons: features.find((f) => f.kind === 'seasons')?.strip() || null,
-          onLead: followRumour,
-          onFly: async (locId) => {
-            if (rs.activeBattle && !rs.activeBattle.outcome) {
-              toast('배틀 중에는 공중날기를 쓸 수 없어요.');
-              return;
-            }
-            if (busy) return;
-            const res = await payFor({
-              cost: priceOf('fly'), reasonKo: '포켓몬 공중날기', whatKo: '공중날기로 이동하려면',
-              run: (r) => {
-                const to = flyTo(db, r, locId, devOn() ? db.mapInfo : null);
-                if (!to.ok) return to;
-                pushDevHistory('공중날기');
-                // Pal Park has no town: the player lands on the road in front of it.
-                const road = !townForFly(to.flyId) && flyHubStage(db, world(), { ...r, currentFlyId: to.flyId });
-                const landed = road && travelToVisitedStage(db, world(), r, road.id);
-                if (landed && !landed.ok) return landed;
-                if (!road && !landOnStory(r, to.flyId)) r.currentFlyId = to.flyId;
-                return { ...to, road };
-              },
-            });
-            if (!res || disposed) return;
-            if (!res.ok) {
-              toast(res.reason || '갈 수 없어요.');
-              return;
-            }
-            const { road } = res;
-            const arrivedKo = withJosa(road ? road.nameKo : res.locationKo, '으로', '로');
-            stageUI.dropEventsElsewhere(placeKey());
-            greetAtHome(rs);
-            closeModal();
-            busy = true;
-            landing = true;
-            try {
-              await persist();
-              if (disposed) return;
-              await stageUI.playFlySequence({
-                ...pickFlyMon(db, rs),
-                destNameKo: arrivedKo,
-                head: playerArt(db, rs.playerGender, 'head'),
-                onDark: () => {
-                  busy = false;
-                  renderCurrentView();
-                  busy = true;
-                },
-              });
-            } finally {
-              busy = false;
-              landing = false;
-            }
-            if (disposed || rs !== getRegionState()) return;
-            if (townHere(rs)?.facilities?.includes('mom')) renderCurrentView();
-            toast(`${arrivedKo} 이동했어요!`);
-          },
-          onClose: closeModal,
-        }),
-      );
+      closeModal();
+      turnMap(true);
       return;
     }
 
@@ -4023,6 +4098,8 @@ async function startGame(host, api, server) {
       if (!busy && !modalOpen && stageUI.controlsSlot.querySelector('.pk-gate-btn')) repaintControls?.();
     },
     onDialogueAdvance: () => { handleDialogueAdvance(); },
+    onToggleMap: turnMap,
+    onMapFly: () => mapView?.fly(),
   });
 
   const featureCtx = {
@@ -4200,6 +4277,11 @@ async function startGame(host, api, server) {
     const isEnterSpace = key === 'Enter' || key === ' ' || key === 'Spacebar';
     const advanceKey = isEnterSpace || /^Arrow(Up|Down|Left|Right)$/.test(key) || Array.from(key).length === 1;
     const scrollKey = SCROLL_KEYS.has(key);
+    if (key === 'Escape' && !away && mapOn && mapView?.node.isConnected) {
+      ev.preventDefault();
+      turnMap(false);
+      return;
+    }
     if ((!advanceKey && !scrollKey) || ev.isComposing || ev.altKey || ev.ctrlKey || ev.metaKey) return;
     if (paused) return;
     // Only while the game itself is on screen.

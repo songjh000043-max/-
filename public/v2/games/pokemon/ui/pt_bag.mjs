@@ -68,16 +68,6 @@ export const POCKETS = [
 ];
 
 /** What an empty pocket is for. */
-const POCKET_HINT = {
-  all: '길에서 줍거나 가게에서 산 도구가 여기에 모여요.',
-  medicine: '상처약처럼 포켓몬을 낫게 하는 도구가 들어가요.',
-  balls: '포켓몬을 잡는 볼이 들어가요.',
-  battle: '배틀 중에 능력을 올리는 도구가 들어가요.',
-  held: '포켓몬에게 지니게 하거나 진화에 쓰는 도구가 들어가요.',
-  berries: '열매가 들어가요. 포켓몬에게 지니게 할 수도 있어요.',
-  key: '모험하며 받은 중요한 도구가 들어가요.',
-  tms: '포켓몬에게 기술을 가르치는 기술머신이 들어가요.',
-};
 
 // Order of tm_discs.png.
 const DISC_TYPES = ['normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison', 'ground', 'flying',
@@ -535,7 +525,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
         icon: pocketIcon('hms'),
         title: name,
         text: hm.fieldEffectKo || '',
-        note: open ? '가르치지 않아도 쓸 수 있어서 기술 칸을 차지하지 않아요.' : '이야기를 진행하면 저절로 받아요. 포켓몬에게 가르치지 않아도 돼요.',
+        note: open ? '포켓몬에게 가르치지 않아도 쓸 수 있어요.' : '이야기를 진행하면 받아요.',
       }),
     };
   });
@@ -669,7 +659,7 @@ export function renderBag(db, regionState, { onUseItem, onClose, onChange, onSor
       return;
     }
     const info = chosen()?.info() || { icon: pocketIcon(activeTab), title: nameEl.textContent,
-      text: query ? '찾는 말을 바꿔 보세요.' : activeTab === 'tms' && tmPocket?.querySelector('[data-pk-tm-search]') ? '찾는 말이나 타입, 분류를 바꿔 보세요.' : POCKET_HINT[activeTab] || '' };
+      text: query ? '찾는 말을 바꿔 보세요.' : activeTab === 'tms' && tmPocket?.querySelector('[data-pk-tm-search]') ? '찾는 말이나 타입, 분류를 바꿔 보세요.' : '' };
     detailEl.replaceChildren(el('div', { className: 'pk-bagx-about pk-pt-win' }, [
       el('span', { className: 'pk-bagx-pad' }, [info.icon]),
       el('div', { className: 'pk-bagx-detail-body pk-pt-scroll' }, [

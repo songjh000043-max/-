@@ -59,7 +59,7 @@ const windowUp = (page) => expect(page.locator('.pk-modal-backdrop .pk-modal').l
 async function tour(page, at, look) {
   await at('kt07_celadon_city');
   await look('town');
-  for (const menu of ['map', 'cards', 'pokedex', 'journey', 'bag', 'party', 'pc', 'regions']) {
+  for (const menu of ['cards', 'pokedex', 'journey', 'bag', 'party', 'pc', 'regions']) {
     await page.evaluate((m) => window.__pkDebug.openMenu(m), menu);
     await windowUp(page);
     await look(menu);

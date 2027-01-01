@@ -7,7 +7,7 @@ import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/ga
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { regionRule } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { PT_FAC_CSS } from '../../public/v2/games/pokemon/ui/pt_fac_style.mjs';
-import { gameData, othersOf } from './games-kit.mjs';
+import { gameData, installMapSeat, othersOf } from './games-kit.mjs';
 
 const BASE = '/v2/games/pokemon/';
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((name) => [name, gameData(name)]));
@@ -246,16 +246,17 @@ async function mountMap(page, region, opts, width = 390) {
   await page.addStyleTag({ url: '/v2/style.css' });
   await page.addStyleTag({ url: `${BASE}style.css` });
   await page.addStyleTag({ content: PT_FAC_CSS }); // the windows of the game bring it along
+  await page.evaluate(installMapSeat);
   await page.evaluate(async ([base, id, given]) => {
     const { loadTownMap, createTownMapView } = await import(`${base}ui/town_map.mjs`);
     const json = (name) => fetch(`${base}data/${name}.json`).then((r) => r.json());
     const own = { region: (await json('regions')).find((r) => r.id === id), world: await json(`${id}_world`) };
     await loadTownMap(own);
     window.__did = [];
-    document.querySelector('.pk-modal').append(createTownMapView({
-      db: own, ...given, visited: new Set(given.visited), pageOpen: given.open ? (gate) => given.open.includes(gate) : null,
+    window.__seatMap((onWords) => createTownMapView({
+      db: own, ...given, onWords, visited: new Set(given.visited), pageOpen: given.open ? (gate) => given.open.includes(gate) : null,
       onFly: (to) => window.__did.push(['fly', to]), onLead: (to, fly) => window.__did.push(['lead', to, Boolean(fly)]),
-    }));
+    }), document.querySelector('.pk-modal'));
   }, [BASE, region, opts]);
   return failed;
 }
@@ -269,8 +270,8 @@ for (const width of [1200, 390, 320]) {
     await expect(page.locator('.pk-tmap-img')).toHaveAttribute('src', /sevii_123_fly_map\.png$/);
     await expect(page.locator('.pk-tmap-player')).toBeVisible();
     const boxes = await page.locator('[data-pk-map-page]').evaluateAll((list) => list.map((n) => n.getBoundingClientRect()).map((r) => [r.top, r.height, r.width]));
-    expect(new Set(boxes.map(([top]) => Math.round(top))).size).toBe(width === 320 ? 2 : 1);
-    expect(boxes.filter(([, height, wide]) => height < 40 || wide < 80), '손가락보다 작은 탭').toEqual([]);
+    expect(new Set(boxes.map(([top]) => Math.round(top))).size).toBe(1);
+    expect(boxes.filter(([, height, wide]) => height < 40 || wide < 64), '손가락보다 작은 탭').toEqual([]);
     const frame = await page.locator('.pk-tmap-frame').boundingBox();
 
     await tab(page, 'kanto').click();
@@ -278,6 +279,8 @@ for (const width of [1200, 390, 320]) {
     await expect(page.locator('.pk-tmap-player')).toBeHidden();
     await expect(tab(page, 'sevii_123')).toHaveAttribute('aria-label', '1·2·3섬 · 지금 있는 곳');
     expect(await page.locator('.pk-tmap-frame').boundingBox()).toEqual(frame);
+    await page.locator('[data-pk-map-zone="PALLET_TOWN"]').click();
+    expect(await page.evaluate(() => window.__did)).toEqual([]); // the first press looks, the button (or a second press) flies
     await page.locator('[data-pk-map-zone="PALLET_TOWN"]').click();
     expect(await page.evaluate(() => window.__did)).toEqual([['fly', 'PALLET_TOWN']]);
 
@@ -307,12 +310,12 @@ test('타운맵: 아직 못 가는 섬은 쪽이 없고, 소문을 누르면 그
   await expect(tab(page, 'sevii_123')).toHaveAttribute('aria-label', '1·2·3섬 · 소문이 있는 곳');
   await page.locator('[data-pk-lead="krt_moltres"]').click();
   await expect(tab(page, 'sevii_123')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.pk-tmap-name')).toHaveText('등불산');
+  await expect(page.locator('.pk-map-name')).toHaveText('등불산');
   for (const region of othersOf('kanto')) {
     await mountMap(page, region, { visited: [], flyUnlocked: true });
     await expect(page.locator('.pk-tmap-frame')).toBeVisible();
     expect(await page.locator('[role="tablist"]').count(), region).toBe(0);
-    expect(await page.locator('.pk-tmap').evaluate((n) => [...n.children].map((c) => c.classList[0])), region).toEqual(['pk-tmap-banner', 'pk-tmap-frame', 'pk-tmap-side']);
+    expect(await page.locator('.pk-tmap').evaluate((n) => [...n.children].map((c) => c.classList[0])), region).toEqual(['pk-tmap-frame', 'pk-tmap-tags']);
   }
   expect(failed).toEqual([]);
 });
