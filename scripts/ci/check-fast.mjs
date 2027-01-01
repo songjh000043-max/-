@@ -110,7 +110,7 @@ const preTestedRegion = async (region, liveSha, testedSha, head) => {
 
 // The region a message asks for. Anything that looks like the mark but is not exactly one [region:<r>] is refused, never read as a plain [fast].
 const regionMark = (text) => {
-  const marks = text.match(/\[\s*region\b[^\]\n]*\]?/gi) || [];
+  const marks = text.match(/[\[［]\s*region[^\]］\n]*[\]］]?/gi) || [];
   if (!marks.length) return null;
   const names = new Set(marks.map((m) => /^\[region:([a-z0-9-]+)\]$/.exec(m)?.[1]));
   const [region] = names;
@@ -132,6 +132,7 @@ let fast = false;
 let preKind = 'none';
 let skip = false;
 let reason = '';
+let notReused = '';
 
 // Any doubt reads as "not pre-tested".
 const attempt = async (check) => {
@@ -181,6 +182,7 @@ if (eventName !== 'push') {
       fast = !blocked.length || !!pre.preSha;
       if (!fast) reason = `protected files changed since live ${liveSha.slice(0, 7)}: ${blocked.join(', ')}; pre-test not reusable (${pre.why})`;
     }
+    notReused = pre.why || '';
     if (pre.preSha) {
       preKind = pre.kind;
       skip = (await attempt(() => skipGame(pre, head))) === true;
@@ -194,6 +196,7 @@ if (!fast && msg.includes('[fast]')) {
 } else {
   console.log(`fast=${fast}${reason ? ` (${reason})` : ''}`);
 }
+if (fast && notReused) console.log(`pre-test not reused: ${notReused}`);
 console.log(`pre_kind=${preKind} skip_game=${skip}`);
 
 if (process.env.GITHUB_OUTPUT) {

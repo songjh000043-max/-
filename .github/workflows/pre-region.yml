@@ -32,7 +32,10 @@ jobs:
           node-version: '22'
       - name: Check that only this region changed
         id: region
-        run: node scripts/ci/region-scope.mjs --branch "${{ github.ref_name }}"
+        # Through env: a branch name may hold $(...), which the shell would run if it were pasted into the line.
+        env:
+          REF: ${{ github.ref_name }}
+        run: node scripts/ci/region-scope.mjs --branch "$REF"
 
   webkit_plan:
     needs: [plan]
@@ -112,9 +115,11 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run build
       - name: Browser UI regression tests — game, ${{ needs.plan.outputs.region }} (shard ${{ matrix.shard }}/4)
+        env:
+          REGION: ${{ needs.plan.outputs.region }}
         run: |
           # On its own line so that a region-scope.mjs failure stops the step instead of leaving an empty list.
-          files=$(node scripts/ci/region-scope.mjs --shard ${{ matrix.shard }} 4 --region "${{ needs.plan.outputs.region }}")
+          files=$(node scripts/ci/region-scope.mjs --shard ${{ matrix.shard }} 4 --region "$REGION")
           read -r -a FILES <<< "$files"
           ARGS=("${FILES[@]}" --reporter=line --fully-parallel "--workers=${PW_GAME_WORKERS:-1}" --retries=1)
           if command -v google-chrome >/dev/null 2>&1; then

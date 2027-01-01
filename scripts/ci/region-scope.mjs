@@ -24,6 +24,9 @@ export const scopedRegions = (json = readFileSync(new URL(`../../${GAME_DIR}data
 // Pictures in a region's folder that another region shows too. Kanto's story, facilities and world use these hundreds of times.
 const SHARED_ART = [/^public\/v2\/games\/pokemon\/assets\/trainers\/johto\//];
 
+// Nothing that runs or styles a page may come in with a region's pictures.
+const ART = /.+\.(png|webp|gif|jpe?g|svg)$/i;
+
 // Not listed on purpose: engine/region_<r>.mjs and migrate_<r>.mjs are loaded by every region (and saves cannot be taken back).
 const ownerOf = (file, regions) => {
   if (SHARED_ART.some((re) => re.test(file)) || file.split('/').includes('..')) return null;
@@ -31,14 +34,14 @@ const ownerOf = (file, regions) => {
     regions.find(
       (r) =>
         new RegExp(`^${GAME_DIR}data/${r}_[a-z0-9_]+\\.json$`).test(file) ||
-        new RegExp(`^${GAME_DIR}assets/[a-z0-9_-]+/${r}/.+$`).test(file) ||
+        (new RegExp(`^${GAME_DIR}assets/[a-z0-9_-]+/${r}/.+$`).test(file) && ART.test(path.posix.basename(file))) ||
         new RegExp(`^tests/browser/games-pokemon-${r}-[a-z0-9-]+\\.spec\\.mjs$`).test(file),
     ) ?? null
   );
 };
 
-// Allowed beside a region's files, never enough on their own.
-const COMPANION = [/^tests\/browser\/games-weights\.mjs$/, /\.md$/];
+// Allowed beside a region's files, never enough on their own. Notes under .github/ and scripts/ are protected in check-fast.mjs, so not here either.
+const COMPANION = [/^tests\/browser\/games-weights\.mjs$/, /^(?!\.github\/|scripts\/).*\.md$/];
 
 // options.regions: ids instead of those in regions.json. options.contents(file) -> [before, after]: lets through a file whose release stamp alone
 // changed (changedFiles has already taken those out). Returns { region, unsafe, regions, why }; region is null unless every file is fine.
