@@ -1,6 +1,36 @@
 {
  "version": 1,
- "pictures": {},
+ "pictures": {
+  "부채시티": "meadow far:mountains path:straight,tile stairs:128,92,44 center:54,130,pt,0.85 hall:200,126,blue,cream,92 home:40,156,sky,hip,cream home:216,156,sky,hip,cream flowers:92,140,70,mix lamps:128,136,60 tree:20,116",
+  "산가지마을": "meadow far:forest path:far,dirt tall:128,106,3,brick,brown,34 center:58,134,pt,0.85 home:204,118,orange,gable,wood home:210,154,orange,gable,wood home:36,112,orange,gable,wood well:160,142 fence:20,154,60 tree:240,120",
+  "모란만시티": "paved:cobble far:sea quay:220,40 ship:226,110 center:52,132,pt,0.85 tall:120,112,3,brick,brown,70 gym:174,150,pt,violet,0.7 home:40,156,brown,flat,brick lamps:118,140,70 crate:92,150 gulls",
+  "구름시티": "paved:slab far:city tall:36,120,8,steel,gray,58 tall:94,110,6,cream,brown,50 tall:166,110,7,blue,gray,50 tall:222,120,8,stone,dark,58 center:128,126,pt,0.7 quay:128,46 lamps:128,148,90 parasol:60,152,red",
+  "뇌문시티": "paved:yellow far:city tall:128,110,5,violet,yellow,44,star dome:50,122,blue,yellow,80 dome:210,122,red,yellow,80 center:48,156,pt,0.75 gym:208,156,pt,yellow,0.75 fountain:128,140 lamps:128,152,80 banner:96,118,pink banner:160,118,sky",
+  "가륜마을": "mountain far:mountains rails train:190,118,110 home:48,118,red,gable,brick home:36,152,red,gable,brick stairs:96,92,30 lamps:128,142,90 tree:232,150 fence:150,154,60",
+  "물풍경시티": "paved:brick far:sea stall:36,128,red stall:66,134,green stall:96,128,yellow center:200,126,pt,0.8 hall:128,106,brown,brick,90 tall:220,156,2,steel,blue,60 crate:40,154 crate:58,156 quay:150,30 gulls",
+  "궐수시티": "meadow far:mountains path:straight,asphalt hall:58,116,sky,steel,96 tall:206,110,5,white,sky,34,dish gym:204,150,pt,sky,0.72 center:48,154,pt,0.75 pen:108,150,50,grass pen:156,128,40,grass lamps:128,136,40 windmill:236,118",
+  "산로마을": "mountain far:volcano,196,red path:s,rock home:50,118,brown,flat,orange home:196,126,brown,flat,orange home:44,154,brown,flat,orange center:206,156,pt,0.72 kiln:110,122 rock:150,150,red cavemouth:128,92,red",
+  "물결마을": "sand far:sea shore:106,right home:52,118,white,flat,white home:116,112,white,flat,white home:44,152,sky,flat,white center:120,152,pt,0.7 parasol:176,140,red parasol:196,152,blue palm:22,120 palm:150,122 gulls",
+  "보배마을": "meadow far:mountains path:straight,stone gate:128,96,stone hedge:10,112,80 hedge:166,112,80 home:54,130,purple,hip,stone home:202,130,purple,hip,stone center:60,158,pt,0.7 home:204,158,purple,hip,stone lamps:128,138,50 moon:210,24",
+  "쌍용시티": "paved:cobble far:mountains castle:128,106,stone,dark tall:38,118,5,steel,blue,48 tall:220,118,5,steel,blue,48 center:44,156,pt,0.72 gym:210,156,pt,navy,0.72 statue:92,140,gray statue:164,140,gray lamps:128,148,40",
+  "기하시티": "sea far:sea deck:plank,40 pier:128,150 home:48,122,straw,straw,wood home:96,112,straw,straw,wood home:206,122,straw,straw,wood center:200,154,pt,0.7 palm:24,148 bridge:60,138,70,wood reef:232,104 gulls",
+  "포켓몬리그": "paved:pale far:crown castle:128,108,white,gold tall:40,114,5,white,gold,40 tall:216,114,5,white,gold,40 statue:88,138,gray statue:168,138,gray path:straight,tile center:36,156,pt,0.65 lamps:128,146,60 topiary:226,152",
+  "설화시티": "marsh far:snowpeaks path:s,tile windmill:128,104 windmill:220,108 center:52,130,pt,0.8 home:206,140,sky,hip,white home:40,156,sky,hip,white pond:110,146,26 pond:168,154,24 tree:20,118,snow",
+  "블랙시티": "paved:coal far:city tall:40,120,8,dark,dark,62 tall:216,120,8,dark,dark,62 tall:128,108,10,dark,violet,50 center:128,134,pt,0.65 stall:52,152,violet stall:204,152,violet barrel:92,150,dark lamps:128,152,100",
+  "화이트포리스트": "woods:green path:s,green trunk:128,112 home:54,132,green,straw,wood home:206,132,green,straw,wood center:200,158,pt,0.65 flowers:86,148,60,mix tree:22,116 tree:238,116 canopy:green beams",
+  "칠보시티": "paved:brick far:hills rails hall:56,118,red,brick,90 hall:200,118,teal,brick,90 temple:128,106,stone,5 center:44,156,pt,0.7 tall:212,156,1,brick,brown,70 potted:96,142 potted:160,142 lamps:128,150,50",
+  "성신시티": "paved:court far:forest fountain:128,126 hedge:16,116,80 hedge:160,116,80 center:52,146,pt,0.8 hall:200,146,maroon,cream,96 home:96,112,blue,hip,cream home:160,112,blue,hip,cream topiary:100,150 topiary:152,150 flowers:92,138,70,mix",
+  "넝쿨마을": "meadow far:hills path:s,stone stairs:128,94,36 ledge:112,0,256 center:58,138,pt,0.8 tall:196,112,3,cream,orange,60 home:210,150,orange,hip,cream home:42,110,orange,hip,cream flowers:90,154,70,red",
+  "마름꽃마을": "meadow far:sea shore:92,near path:s,sand hall:196,126,sky,white,96 solar:196,104,60 home:52,126,red,hip,cream home:48,156,blue,hip,cream home:128,112,green,hip,cream flowers:96,148,50,white fence:150,154,80 gulls"
+ },
+ "seasonPictures": {
+  "설화시티": {
+   "spring": "marsh far:snowpeaks path:s,tile windmill:128,104 windmill:220,108 center:52,130,pt,0.8 home:206,140,sky,hip,white home:40,156,sky,hip,white pond:110,146,26 pond:168,154,24 tree:20,118,green flowers:24,150,48,mix",
+   "summer": "marsh far:snowpeaks path:s,tile windmill:128,104 windmill:220,108 center:52,130,pt,0.8 home:206,140,sky,hip,white home:40,156,sky,hip,white pond:110,146,26 pond:168,154,24 tree:20,118,green",
+   "autumn": "autumn far:snowpeaks path:s,tile windmill:128,104 windmill:220,108 center:52,130,pt,0.8 home:206,140,sky,hip,white home:40,156,sky,hip,white pond:110,146,26 pond:168,154,24 tree:20,118,autumn leaves",
+   "winter": "snow far:snowpeaks path:s,tile windmill:128,104 windmill:220,108 center:52,130,pt,0.8 home:206,140,sky,hip,white home:40,156,sky,hip,white pond:110,146,26 pond:168,154,24 tree:20,118,snow snowfall"
+  }
+ },
  "stageToMapId": {
   "un01_aspertia_home": "ASPERTIA_CITY",
   "un_tw_aspertia": "ASPERTIA_CITY",
@@ -700,7 +730,7 @@
     "kind": "route",
     "unlock": {
      "requireStageCleared": "un01_town_map",
-     "lockReasonKo": "벨과 휴이를 만나면 떠날 수 있어요"
+     "lockReasonKo": "벨과 {rival}를 만나면 떠날 수 있어요"
     }
    },
    {
@@ -1476,7 +1506,10 @@
     "labelKo": "물풍경시티",
     "direction": "west",
     "kind": "town",
-    "unlock": null
+    "unlock": {
+     "requireStageCleared": "un_driftveil_drawbridge",
+     "lockReasonKo": "도개교의 이야기를 마치면 갈 수 있어요"
+    }
    }
   ],
   "un_tw_driftveil": [
@@ -1945,7 +1978,7 @@
     "kind": "route",
     "unlock": {
      "requireStageCleared": "un07_undella_hugh",
-     "lockReasonKo": "휴이와 승부하면 갈 수 있어요"
+     "lockReasonKo": "{rival}와 승부하면 갈 수 있어요"
     }
    },
    {
@@ -1955,7 +1988,7 @@
     "kind": "route",
     "unlock": {
      "requireStageCleared": "un07_undella_hugh",
-     "lockReasonKo": "휴이와 승부하면 갈 수 있어요"
+     "lockReasonKo": "{rival}와 승부하면 갈 수 있어요"
     }
    },
    {
@@ -2264,7 +2297,7 @@
     "kind": "route",
     "unlock": {
      "requireStageCleared": "un08_marlon_belief",
-     "lockReasonKo": "웨이브배지를 받고 휴이를 만나면 갈 수 있어요"
+     "lockReasonKo": "웨이브배지를 받고 {rival}를 만나면 갈 수 있어요"
     }
    },
    {
@@ -2273,8 +2306,8 @@
     "direction": "south",
     "kind": "route",
     "unlock": {
-     "requireStageCleared": "un08_marlon_belief",
-     "lockReasonKo": "웨이브배지를 받고 휴이를 만나면 갈 수 있어요",
+     "requireStageCleared": "un08_colress_machine",
+     "lockReasonKo": "22번도로에서 아크로마머신을 받으면 갈 수 있어요",
      "requireHm": "surf",
      "hmPath": "humilau_pier"
     }
@@ -2690,7 +2723,7 @@
     "kind": "town",
     "unlock": {
      "requireStageCleared": "un09_hugh_league",
-     "lockReasonKo": "휴이와 승부하면 갈 수 있어요"
+     "lockReasonKo": "{rival}와 승부하면 갈 수 있어요"
     }
    },
    {
@@ -3324,7 +3357,10 @@
     "labelKo": "용나선탑",
     "direction": "forward",
     "kind": "dungeon",
-    "unlock": null
+    "unlock": {
+     "requireStageCleared": "un_pg_ns_castle",
+     "lockReasonKo": "N의 성에서 이야기를 마치면 갈 수 있어요"
+    }
    },
    {
     "to": "un_rt008",
@@ -4566,7 +4602,4732 @@
   "waterfall": "챔피언로드의 폭포를 오를",
   "dive": "물결만의 해저유적으로 내려갈"
  },
- "routeItems": {},
+ "routeItems": {
+  "aspertia": {
+   "field": [
+    {
+     "id": "un_aspertia_city_f0",
+     "item": "tm-energy-ball",
+     "qty": 1,
+     "labelKo": "부채시티"
+    }
+   ],
+   "hidden": []
+  },
+  "un_rt019": {
+   "field": [
+    {
+     "id": "un_route_19_f0",
+     "item": "water-stone",
+     "qty": 1,
+     "labelKo": "19번도로"
+    },
+    {
+     "id": "un_route_19_f1",
+     "item": "nest-ball",
+     "qty": 1,
+     "labelKo": "19번도로"
+    },
+    {
+     "id": "un_route_19_f2",
+     "item": "potion",
+     "qty": 1,
+     "labelKo": "19번도로"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_19_h0",
+     "item": "expert-belt",
+     "qty": 1,
+     "labelKo": "19번도로"
+    }
+   ]
+  },
+  "floccesy": {
+   "field": [
+    {
+     "id": "un_floccesy_town_f0",
+     "item": "x-speed",
+     "qty": 1,
+     "labelKo": "산가지마을"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_floccesy_town_h0",
+     "item": "potion",
+     "qty": 1,
+     "labelKo": "산가지마을"
+    }
+   ]
+  },
+  "un_rt020": {
+   "field": [
+    {
+     "id": "un_route_20_f0",
+     "item": "paralyze-heal",
+     "qty": 1,
+     "labelKo": "20번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_20_f1",
+     "item": "poke-ball",
+     "qty": 1,
+     "labelKo": "20번도로",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_route_20_f2",
+     "item": "antidote",
+     "qty": 1,
+     "labelKo": "20번도로",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_route_20_f3",
+     "item": "dire-hit",
+     "qty": 1,
+     "labelKo": "20번도로",
+     "afterTrainerIdx": 3
+    },
+    {
+     "id": "un_route_20_f4",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "20번도로",
+     "afterTrainerIdx": 4
+    },
+    {
+     "id": "un_route_20_f5",
+     "item": "max-revive",
+     "qty": 1,
+     "labelKo": "20번도로",
+     "afterTrainerIdx": 5
+    },
+    {
+     "id": "un_route_20_f6",
+     "item": "great-ball",
+     "qty": 1,
+     "labelKo": "20번도로",
+     "afterTrainerIdx": 6
+    },
+    {
+     "id": "un_route_20_f7",
+     "item": "sticky-barb",
+     "qty": 1,
+     "labelKo": "20번도로",
+     "afterTrainerIdx": 7
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_20_h0",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "20번도로"
+    },
+    {
+     "id": "un_route_20_h1",
+     "item": "big-mushroom",
+     "qty": 1,
+     "labelKo": "20번도로"
+    },
+    {
+     "id": "un_route_20_h2",
+     "item": "poke-ball",
+     "qty": 1,
+     "labelKo": "20번도로"
+    }
+   ]
+  },
+  "un_floccesy_ranch": {
+   "field": [
+    {
+     "id": "un_floccesy_ranch_2_f0",
+     "item": "poke-ball",
+     "qty": 1,
+     "labelKo": "산가지목장 안쪽",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_floccesy_ranch_2_f1",
+     "item": "x-attack",
+     "qty": 1,
+     "labelKo": "산가지목장 안쪽",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_floccesy_ranch_2_f2",
+     "item": "potion",
+     "qty": 1,
+     "labelKo": "산가지목장 안쪽",
+     "afterTrainerIdx": 2
+    }
+   ],
+   "hidden": []
+  },
+  "virbank": {
+   "field": [
+    {
+     "id": "un_virbank_city_f0",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "모란만시티"
+    },
+    {
+     "id": "un_virbank_city_2_f0",
+     "item": "poke-toy",
+     "qty": 1,
+     "labelKo": "모란만시티 안쪽"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_virbank_city_h0",
+     "item": "antidote",
+     "qty": 1,
+     "labelKo": "모란만시티"
+    }
+   ]
+  },
+  "castelia": {
+   "field": [
+    {
+     "id": "un_castelia_city_10_f0",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "구름시티 안쪽"
+    },
+    {
+     "id": "un_castelia_city_16_f0",
+     "item": "guard-spec",
+     "qty": 1,
+     "labelKo": "구름시티 안쪽"
+    },
+    {
+     "id": "un_castelia_city_17_f0",
+     "item": "ether",
+     "qty": 1,
+     "labelKo": "구름시티 안쪽"
+    },
+    {
+     "id": "un_castelia_city_19_f0",
+     "item": "revive",
+     "qty": 1,
+     "labelKo": "구름시티 안쪽"
+    },
+    {
+     "id": "un_castelia_city_27_f0",
+     "item": "charcoal",
+     "qty": 1,
+     "labelKo": "구름시티 안쪽"
+    },
+    {
+     "id": "un_castelia_city_31_f0",
+     "item": "miracle-seed",
+     "qty": 1,
+     "labelKo": "구름시티 안쪽"
+    },
+    {
+     "id": "un_castelia_city_32_f0",
+     "item": "black-glasses",
+     "qty": 1,
+     "labelKo": "구름시티 안쪽"
+    },
+    {
+     "id": "un_castelia_city_32_f1",
+     "item": "repel",
+     "qty": 1,
+     "labelKo": "구름시티 안쪽"
+    }
+   ],
+   "hidden": []
+  },
+  "un_castelia_sewers": {
+   "field": [
+    {
+     "id": "un_castelia_sewers_f0",
+     "item": "leftovers",
+     "qty": 1,
+     "labelKo": "구름하수도",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_castelia_sewers_f1",
+     "item": "twisted-spoon",
+     "qty": 1,
+     "labelKo": "구름하수도",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_castelia_sewers_f2",
+     "item": "rare-bone",
+     "qty": 1,
+     "labelKo": "구름하수도",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_castelia_sewers_f3",
+     "item": "x-sp-atk",
+     "qty": 1,
+     "labelKo": "구름하수도",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_castelia_sewers_f4",
+     "item": "x-sp-def",
+     "qty": 1,
+     "labelKo": "구름하수도",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_castelia_sewers_f5",
+     "item": "pearl",
+     "qty": 1,
+     "labelKo": "구름하수도",
+     "afterTrainerIdx": 3
+    },
+    {
+     "id": "un_castelia_sewers_f6",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "구름하수도",
+     "afterTrainerIdx": 4
+    },
+    {
+     "id": "un_castelia_sewers_f7",
+     "item": "black-sludge",
+     "qty": 1,
+     "labelKo": "구름하수도",
+     "afterTrainerIdx": 4
+    },
+    {
+     "id": "un_castelia_sewers_f8",
+     "item": "tm-torment",
+     "qty": 1,
+     "labelKo": "구름하수도",
+     "afterTrainerIdx": 5
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_castelia_sewers_h0",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "구름하수도"
+    },
+    {
+     "id": "un_castelia_sewers_h1",
+     "item": "poison-gem",
+     "qty": 1,
+     "labelKo": "구름하수도"
+    },
+    {
+     "id": "un_castelia_sewers_h2",
+     "item": "nugget",
+     "qty": 1,
+     "labelKo": "구름하수도"
+    },
+    {
+     "id": "un_castelia_sewers_h3",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "구름하수도"
+    },
+    {
+     "id": "un_castelia_sewers_h4",
+     "item": "hp-up",
+     "qty": 1,
+     "labelKo": "구름하수도"
+    }
+   ]
+  },
+  "un_rt004": {
+   "field": [
+    {
+     "id": "un_route_4_f0",
+     "item": "stardust",
+     "qty": 1,
+     "labelKo": "4번도로",
+     "afterTrainerIdx": 0,
+     "when": {
+      "variant": "black2"
+     }
+    },
+    {
+     "id": "un_route_4_f1",
+     "item": "tm-dig",
+     "qty": 1,
+     "labelKo": "4번도로",
+     "afterTrainerIdx": 4,
+     "when": {
+      "variant": "black2"
+     }
+    },
+    {
+     "id": "un_route_4_f2",
+     "item": "grip-claw",
+     "qty": 1,
+     "labelKo": "4번도로",
+     "afterTrainerIdx": 9,
+     "when": {
+      "variant": "black2"
+     }
+    },
+    {
+     "id": "un_route_4_f3",
+     "item": "mystic-water",
+     "qty": 1,
+     "labelKo": "4번도로",
+     "afterTrainerIdx": 14,
+     "when": {
+      "variant": "black2"
+     }
+    },
+    {
+     "id": "un_route_4_6_f0",
+     "item": "wide-lens",
+     "qty": 1,
+     "labelKo": "4번도로 안쪽",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_4_13_f0",
+     "item": "bright-powder",
+     "qty": 1,
+     "labelKo": "4번도로 안쪽",
+     "afterTrainerIdx": 9
+    },
+    {
+     "id": "un_route_4_16_f0",
+     "item": "mystic-water",
+     "qty": 1,
+     "labelKo": "4번도로",
+     "afterTrainerIdx": 0,
+     "when": {
+      "variant": "white2"
+     }
+    },
+    {
+     "id": "un_route_4_16_f1",
+     "item": "stardust",
+     "qty": 1,
+     "labelKo": "4번도로",
+     "afterTrainerIdx": 4,
+     "when": {
+      "variant": "white2"
+     }
+    },
+    {
+     "id": "un_route_4_16_f2",
+     "item": "tm-dig",
+     "qty": 1,
+     "labelKo": "4번도로",
+     "afterTrainerIdx": 9,
+     "when": {
+      "variant": "white2"
+     }
+    },
+    {
+     "id": "un_route_4_16_f3",
+     "item": "light-clay",
+     "qty": 1,
+     "labelKo": "4번도로",
+     "afterTrainerIdx": 14,
+     "when": {
+      "variant": "white2"
+     }
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_4_h0",
+     "item": "red-shard",
+     "qty": 1,
+     "labelKo": "4번도로",
+     "when": {
+      "variant": "black2"
+     }
+    },
+    {
+     "id": "un_route_4_h1",
+     "item": "hyper-potion",
+     "qty": 1,
+     "labelKo": "4번도로",
+     "when": {
+      "variant": "black2"
+     }
+    },
+    {
+     "id": "un_route_4_h2",
+     "item": "stardust",
+     "qty": 1,
+     "labelKo": "4번도로",
+     "when": {
+      "variant": "black2"
+     }
+    },
+    {
+     "id": "un_route_4_h3",
+     "item": "yellow-shard",
+     "qty": 1,
+     "labelKo": "4번도로",
+     "when": {
+      "variant": "black2"
+     }
+    },
+    {
+     "id": "un_route_4_h4",
+     "item": "green-shard",
+     "qty": 1,
+     "labelKo": "4번도로",
+     "when": {
+      "variant": "black2"
+     }
+    },
+    {
+     "id": "un_route_4_16_h0",
+     "item": "red-shard",
+     "qty": 1,
+     "labelKo": "4번도로",
+     "when": {
+      "variant": "white2"
+     }
+    },
+    {
+     "id": "un_route_4_16_h1",
+     "item": "hyper-potion",
+     "qty": 1,
+     "labelKo": "4번도로",
+     "when": {
+      "variant": "white2"
+     }
+    },
+    {
+     "id": "un_route_4_16_h2",
+     "item": "stardust",
+     "qty": 1,
+     "labelKo": "4번도로",
+     "when": {
+      "variant": "white2"
+     }
+    },
+    {
+     "id": "un_route_4_16_h3",
+     "item": "yellow-shard",
+     "qty": 1,
+     "labelKo": "4번도로",
+     "when": {
+      "variant": "white2"
+     }
+    },
+    {
+     "id": "un_route_4_16_h4",
+     "item": "green-shard",
+     "qty": 1,
+     "labelKo": "4번도로",
+     "when": {
+      "variant": "white2"
+     }
+    }
+   ]
+  },
+  "nimbasa": {
+   "field": [
+    {
+     "id": "un_nimbasa_city_2_f0",
+     "item": "paralyze-heal",
+     "qty": 1,
+     "labelKo": "뇌문시티 안쪽"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_nimbasa_city_h0",
+     "item": "thunder-stone",
+     "qty": 1,
+     "labelKo": "뇌문시티"
+    },
+    {
+     "id": "un_nimbasa_city_2_h0",
+     "item": "revive",
+     "qty": 1,
+     "labelKo": "뇌문시티 안쪽"
+    },
+    {
+     "id": "un_nimbasa_city_gate_h0",
+     "item": "revive",
+     "qty": 1,
+     "labelKo": "뇌문시티 관문"
+    },
+    {
+     "id": "un_nimbasa_city_gate_h1",
+     "item": "revive",
+     "qty": 1,
+     "labelKo": "뇌문시티 관문"
+    }
+   ]
+  },
+  "un_rt005": {
+   "field": [
+    {
+     "id": "un_route_5_f0",
+     "item": "super-repel",
+     "qty": 1,
+     "labelKo": "5번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_5_f1",
+     "item": "hyper-potion",
+     "qty": 1,
+     "labelKo": "5번도로",
+     "afterTrainerIdx": 3
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_5_gate_h0",
+     "item": "hyper-potion",
+     "qty": 1,
+     "labelKo": "5번도로 관문"
+    },
+    {
+     "id": "un_route_5_h0",
+     "item": "hyper-potion",
+     "qty": 1,
+     "labelKo": "5번도로"
+    }
+   ]
+  },
+  "driftveil": {
+   "field": [
+    {
+     "id": "un_driftveil_city_f0",
+     "item": "calcium",
+     "qty": 1,
+     "labelKo": "물풍경시티"
+    },
+    {
+     "id": "un_driftveil_city_7_f0",
+     "item": "tm-embargo",
+     "qty": 1,
+     "labelKo": "물풍경시티 안쪽"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_driftveil_city_h0",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "물풍경시티"
+    },
+    {
+     "id": "un_driftveil_city_h1",
+     "item": "rare-bone",
+     "qty": 1,
+     "labelKo": "물풍경시티"
+    },
+    {
+     "id": "un_driftveil_city_gate_h0",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "물풍경시티 관문"
+    },
+    {
+     "id": "un_driftveil_city_gate_h1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "물풍경시티 관문"
+    }
+   ]
+  },
+  "pwt": {
+   "field": [
+    {
+     "id": "un_pwt_f0",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "PWT"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_pwt_h0",
+     "item": "zinc",
+     "qty": 1,
+     "labelKo": "PWT"
+    },
+    {
+     "id": "un_pwt_h1",
+     "item": "ether",
+     "qty": 1,
+     "labelKo": "PWT"
+    }
+   ]
+  },
+  "un_rt006": {
+   "field": [
+    {
+     "id": "un_route_6_f0",
+     "item": "moon-stone",
+     "qty": 1,
+     "labelKo": "6번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_6_f1",
+     "item": "elixir",
+     "qty": 1,
+     "labelKo": "6번도로",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_route_6_f2",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "6번도로",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_route_6_f3",
+     "item": "tm-fling",
+     "qty": 1,
+     "labelKo": "6번도로",
+     "afterTrainerIdx": 4
+    },
+    {
+     "id": "un_route_6_f4",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "6번도로",
+     "afterTrainerIdx": 5
+    },
+    {
+     "id": "un_route_6_f5",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "6번도로",
+     "afterTrainerIdx": 6
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_6_gate_h0",
+     "item": "tiny-mushroom",
+     "qty": 1,
+     "labelKo": "6번도로 관문"
+    },
+    {
+     "id": "un_route_6_h0",
+     "item": "tiny-mushroom",
+     "qty": 1,
+     "labelKo": "6번도로"
+    },
+    {
+     "id": "un_route_6_h1",
+     "item": "big-mushroom",
+     "qty": 1,
+     "labelKo": "6번도로"
+    },
+    {
+     "id": "un_route_6_h2",
+     "item": "protein",
+     "qty": 1,
+     "labelKo": "6번도로"
+    }
+   ]
+  },
+  "un_chargestone_cave": {
+   "field": [
+    {
+     "id": "un_chargestone_cave_2_f0",
+     "item": "hyper-potion",
+     "qty": 1,
+     "labelKo": "전기돌동굴 안쪽",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_chargestone_cave_2_f1",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "전기돌동굴 안쪽",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_chargestone_cave_2_f2",
+     "item": "full-heal",
+     "qty": 1,
+     "labelKo": "전기돌동굴 안쪽",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_chargestone_cave_2_f3",
+     "item": "carbos",
+     "qty": 1,
+     "labelKo": "전기돌동굴 안쪽",
+     "afterTrainerIdx": 3
+    },
+    {
+     "id": "un_chargestone_cave_2_f4",
+     "item": "magnet",
+     "qty": 1,
+     "labelKo": "전기돌동굴 안쪽",
+     "afterTrainerIdx": 5
+    },
+    {
+     "id": "un_chargestone_cave_3_f0",
+     "item": "revive",
+     "qty": 1,
+     "labelKo": "전기돌동굴 안쪽",
+     "afterTrainerIdx": 6
+    },
+    {
+     "id": "un_chargestone_cave_3_f1",
+     "item": "iron",
+     "qty": 1,
+     "labelKo": "전기돌동굴 안쪽",
+     "afterTrainerIdx": 7
+    },
+    {
+     "id": "un_chargestone_cave_4_f0",
+     "item": "thunder-stone",
+     "qty": 1,
+     "labelKo": "전기돌동굴 안쪽",
+     "afterTrainerIdx": 9
+    },
+    {
+     "id": "un_chargestone_cave_4_f1",
+     "item": "escape-rope",
+     "qty": 1,
+     "labelKo": "전기돌동굴 안쪽",
+     "afterTrainerIdx": 10
+    },
+    {
+     "id": "un_chargestone_cave_4_f2",
+     "item": "metal-coat",
+     "qty": 1,
+     "labelKo": "전기돌동굴 안쪽",
+     "afterTrainerIdx": 11
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_chargestone_cave_2_h0",
+     "item": "hyper-potion",
+     "qty": 1,
+     "labelKo": "전기돌동굴 안쪽"
+    },
+    {
+     "id": "un_chargestone_cave_2_h1",
+     "item": "carbos",
+     "qty": 1,
+     "labelKo": "전기돌동굴 안쪽"
+    },
+    {
+     "id": "un_chargestone_cave_2_h2",
+     "item": "yellow-shard",
+     "qty": 1,
+     "labelKo": "전기돌동굴 안쪽"
+    },
+    {
+     "id": "un_chargestone_cave_3_h0",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "전기돌동굴 안쪽"
+    },
+    {
+     "id": "un_chargestone_cave_4_h0",
+     "item": "electric-gem",
+     "qty": 1,
+     "labelKo": "전기돌동굴 안쪽"
+    }
+   ]
+  },
+  "mistralton": {
+   "field": [
+    {
+     "id": "un_mistralton_city_f0",
+     "item": "tm-tailwind",
+     "qty": 1,
+     "labelKo": "궐수시티"
+    },
+    {
+     "id": "un_mistralton_city_f1",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "궐수시티"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_mistralton_city_h0",
+     "item": "flying-gem",
+     "qty": 1,
+     "labelKo": "궐수시티"
+    },
+    {
+     "id": "un_mistralton_city_4_h0",
+     "item": "iron",
+     "qty": 1,
+     "labelKo": "궐수시티 안쪽"
+    },
+    {
+     "id": "un_mistralton_city_gate_h0",
+     "item": "iron",
+     "qty": 1,
+     "labelKo": "궐수시티 관문"
+    },
+    {
+     "id": "un_mistralton_city_gate_h1",
+     "item": "iron",
+     "qty": 1,
+     "labelKo": "궐수시티 관문"
+    }
+   ]
+  },
+  "un_rt007": {
+   "field": [
+    {
+     "id": "un_route_7_f0",
+     "item": "zinc",
+     "qty": 1,
+     "labelKo": "7번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_7_f1",
+     "item": "tm-x-scissor",
+     "qty": 1,
+     "labelKo": "7번도로",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_route_7_f2",
+     "item": "leaf-stone",
+     "qty": 1,
+     "labelKo": "7번도로",
+     "afterTrainerIdx": 4
+    },
+    {
+     "id": "un_route_7_f3",
+     "item": "elixir",
+     "qty": 1,
+     "labelKo": "7번도로",
+     "afterTrainerIdx": 6
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_7_gate_h0",
+     "item": "tiny-mushroom",
+     "qty": 1,
+     "labelKo": "7번도로 관문"
+    },
+    {
+     "id": "un_route_7_h0",
+     "item": "tiny-mushroom",
+     "qty": 1,
+     "labelKo": "7번도로"
+    },
+    {
+     "id": "un_route_7_h1",
+     "item": "revive",
+     "qty": 1,
+     "labelKo": "7번도로"
+    }
+   ]
+  },
+  "un_celestial_tower": {
+   "field": [
+    {
+     "id": "un_celestial_tower_3_f0",
+     "item": "hyper-potion",
+     "qty": 1,
+     "labelKo": "타워오브해븐 안쪽",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_celestial_tower_3_f1",
+     "item": "tm-will-o-wisp",
+     "qty": 1,
+     "labelKo": "타워오브해븐 안쪽",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_celestial_tower_4_f0",
+     "item": "revive",
+     "qty": 1,
+     "labelKo": "타워오브해븐 안쪽",
+     "afterTrainerIdx": 4
+    },
+    {
+     "id": "un_celestial_tower_5_f0",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "타워오브해븐 안쪽",
+     "afterTrainerIdx": 6
+    },
+    {
+     "id": "un_celestial_tower_5_f1",
+     "item": "tm-shadow-claw",
+     "qty": 1,
+     "labelKo": "타워오브해븐 안쪽",
+     "afterTrainerIdx": 8
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_celestial_tower_h0",
+     "item": "ghost-gem",
+     "qty": 1,
+     "labelKo": "타워오브해븐"
+    }
+   ]
+  },
+  "lentimas": {
+   "field": [
+    {
+     "id": "un_lentimas_town_f0",
+     "item": "fire-stone",
+     "qty": 1,
+     "labelKo": "산로마을"
+    }
+   ],
+   "hidden": []
+  },
+  "un_reversal_mountain": {
+   "field": [
+    {
+     "id": "un_reversal_mountain_f0",
+     "item": "full-heal",
+     "qty": 1,
+     "labelKo": "리버스마운틴",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_reversal_mountain_f1",
+     "item": "tm-shadow-ball",
+     "qty": 1,
+     "labelKo": "리버스마운틴",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_reversal_mountain_f2",
+     "item": "smoke-ball",
+     "qty": 1,
+     "labelKo": "리버스마운틴",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_reversal_mountain_f3",
+     "item": "fire-stone",
+     "qty": 1,
+     "labelKo": "리버스마운틴",
+     "afterTrainerIdx": 3
+    },
+    {
+     "id": "un_reversal_mountain_f4",
+     "item": "escape-rope",
+     "qty": 1,
+     "labelKo": "리버스마운틴",
+     "afterTrainerIdx": 4
+    },
+    {
+     "id": "un_reversal_mountain_2_f0",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽",
+     "afterTrainerIdx": 5
+    },
+    {
+     "id": "un_reversal_mountain_3_f0",
+     "item": "toxic-orb",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽",
+     "afterTrainerIdx": 6
+    },
+    {
+     "id": "un_reversal_mountain_4_f0",
+     "item": "revive",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽",
+     "afterTrainerIdx": 7
+    },
+    {
+     "id": "un_reversal_mountain_4_f1",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽",
+     "afterTrainerIdx": 8
+    },
+    {
+     "id": "un_reversal_mountain_4_f2",
+     "item": "tm-rock-polish",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽",
+     "afterTrainerIdx": 9
+    },
+    {
+     "id": "un_reversal_mountain_4_f3",
+     "item": "nugget",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽",
+     "afterTrainerIdx": 10
+    },
+    {
+     "id": "un_reversal_mountain_4_f4",
+     "item": "hyper-potion",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽",
+     "afterTrainerIdx": 11
+    },
+    {
+     "id": "un_reversal_mountain_8_f0",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽",
+     "afterTrainerIdx": 12
+    },
+    {
+     "id": "un_reversal_mountain_9_f0",
+     "item": "flame-orb",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽",
+     "afterTrainerIdx": 13
+    },
+    {
+     "id": "un_reversal_mountain_10_f0",
+     "item": "revive",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽",
+     "afterTrainerIdx": 14
+    },
+    {
+     "id": "un_reversal_mountain_10_f1",
+     "item": "tm-rock-polish",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽",
+     "afterTrainerIdx": 15
+    },
+    {
+     "id": "un_reversal_mountain_10_f2",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽",
+     "afterTrainerIdx": 16
+    },
+    {
+     "id": "un_reversal_mountain_10_f3",
+     "item": "nugget",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽",
+     "afterTrainerIdx": 17
+    },
+    {
+     "id": "un_reversal_mountain_10_f4",
+     "item": "hyper-potion",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽",
+     "afterTrainerIdx": 18
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_reversal_mountain_3_h0",
+     "item": "water-gem",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽"
+    },
+    {
+     "id": "un_reversal_mountain_4_h0",
+     "item": "green-shard",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽"
+    },
+    {
+     "id": "un_reversal_mountain_4_h1",
+     "item": "elixir",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽"
+    },
+    {
+     "id": "un_reversal_mountain_4_h2",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽"
+    },
+    {
+     "id": "un_reversal_mountain_4_h3",
+     "item": "calcium",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽"
+    },
+    {
+     "id": "un_reversal_mountain_4_h4",
+     "item": "blue-shard",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽"
+    },
+    {
+     "id": "un_reversal_mountain_9_h0",
+     "item": "fire-gem",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽"
+    },
+    {
+     "id": "un_reversal_mountain_10_h0",
+     "item": "elixir",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽"
+    },
+    {
+     "id": "un_reversal_mountain_10_h1",
+     "item": "yellow-shard",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽"
+    },
+    {
+     "id": "un_reversal_mountain_10_h2",
+     "item": "calcium",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽"
+    },
+    {
+     "id": "un_reversal_mountain_10_h3",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽"
+    },
+    {
+     "id": "un_reversal_mountain_10_h4",
+     "item": "red-shard",
+     "qty": 1,
+     "labelKo": "리버스마운틴 안쪽"
+    }
+   ]
+  },
+  "undella": {
+   "field": [
+    {
+     "id": "un_undella_town_f0",
+     "item": "berry-juice",
+     "qty": 1,
+     "labelKo": "물결마을"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_undella_town_gate_h0",
+     "item": "pearl",
+     "qty": 1,
+     "labelKo": "물결마을 관문"
+    },
+    {
+     "id": "un_undella_town_gate_h1",
+     "item": "pearl",
+     "qty": 1,
+     "labelKo": "물결마을 관문"
+    },
+    {
+     "id": "un_undella_town_h0",
+     "item": "shiny-stone",
+     "qty": 1,
+     "labelKo": "물결마을"
+    },
+    {
+     "id": "un_undella_town_h1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "물결마을"
+    },
+    {
+     "id": "un_undella_town_h2",
+     "item": "pearl",
+     "qty": 1,
+     "labelKo": "물결마을"
+    },
+    {
+     "id": "un_undella_town_h3",
+     "item": "pearl",
+     "qty": 1,
+     "labelKo": "물결마을"
+    }
+   ]
+  },
+  "un_rt013": {
+   "field": [
+    {
+     "id": "un_route_13_f0",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "13번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_13_f1",
+     "item": "red-shard",
+     "qty": 1,
+     "labelKo": "13번도로",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_route_13_f2",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "13번도로",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_route_13_f3",
+     "item": "max-ether",
+     "qty": 1,
+     "labelKo": "13번도로",
+     "afterTrainerIdx": 3
+    },
+    {
+     "id": "un_route_13_f4",
+     "item": "hyper-potion",
+     "qty": 1,
+     "labelKo": "13번도로",
+     "afterTrainerIdx": 4
+    },
+    {
+     "id": "un_route_13_f5",
+     "item": "tm-psychic",
+     "qty": 1,
+     "labelKo": "13번도로",
+     "afterTrainerIdx": 6
+    },
+    {
+     "id": "un_route_13_f6",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "13번도로",
+     "afterTrainerIdx": 7
+    },
+    {
+     "id": "un_route_13_f7",
+     "item": "luxury-ball",
+     "qty": 1,
+     "labelKo": "13번도로",
+     "afterTrainerIdx": 8
+    },
+    {
+     "id": "un_route_13_f8",
+     "item": "blue-shard",
+     "qty": 1,
+     "labelKo": "13번도로",
+     "afterTrainerIdx": 9,
+     "hm": [
+      "cut"
+     ]
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_13_gate_h0",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "13번도로 관문"
+    },
+    {
+     "id": "un_route_13_h0",
+     "item": "big-pearl",
+     "qty": 1,
+     "labelKo": "13번도로"
+    },
+    {
+     "id": "un_route_13_h1",
+     "item": "zinc",
+     "qty": 1,
+     "labelKo": "13번도로"
+    },
+    {
+     "id": "un_route_13_h2",
+     "item": "pearl",
+     "qty": 1,
+     "labelKo": "13번도로"
+    },
+    {
+     "id": "un_route_13_h3",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "13번도로"
+    },
+    {
+     "id": "un_route_13_h4",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "13번도로"
+    }
+   ]
+  },
+  "lacunosa": {
+   "field": [
+    {
+     "id": "un_lacunosa_town_f0",
+     "item": "full-heal",
+     "qty": 1,
+     "labelKo": "보배마을"
+    },
+    {
+     "id": "un_lacunosa_town_f1",
+     "item": "timer-ball",
+     "qty": 1,
+     "labelKo": "보배마을"
+    },
+    {
+     "id": "un_lacunosa_town_5_f0",
+     "item": "metronome",
+     "qty": 1,
+     "labelKo": "보배마을 안쪽"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_lacunosa_town_gate_h0",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "보배마을 관문"
+    },
+    {
+     "id": "un_lacunosa_town_gate_h1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "보배마을 관문"
+    }
+   ]
+  },
+  "un_rt012": {
+   "field": [
+    {
+     "id": "un_route_12_f0",
+     "item": "timer-ball",
+     "qty": 1,
+     "labelKo": "12번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_12_f1",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "12번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_12_f2",
+     "item": "max-potion",
+     "qty": 1,
+     "labelKo": "12번도로",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_route_12_f3",
+     "item": "green-shard",
+     "qty": 1,
+     "labelKo": "12번도로",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_route_12_f4",
+     "item": "yellow-shard",
+     "qty": 1,
+     "labelKo": "12번도로",
+     "afterTrainerIdx": 2
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_12_gate_h0",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "12번도로 관문"
+    },
+    {
+     "id": "un_route_12_h0",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "12번도로"
+    },
+    {
+     "id": "un_route_12_h1",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "12번도로"
+    },
+    {
+     "id": "un_route_12_h2",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "12번도로"
+    }
+   ]
+  },
+  "un_village_bridge": {
+   "field": [
+    {
+     "id": "un_village_bridge_f0",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "빌리지 브리지",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_village_bridge_f1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "빌리지 브리지",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_village_bridge_f2",
+     "item": "big-pearl",
+     "qty": 1,
+     "labelKo": "빌리지 브리지",
+     "afterTrainerIdx": 3
+    },
+    {
+     "id": "un_village_bridge_f3",
+     "item": "carbos",
+     "qty": 1,
+     "labelKo": "빌리지 브리지",
+     "afterTrainerIdx": 5
+    },
+    {
+     "id": "un_village_bridge_f4",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "빌리지 브리지",
+     "allTrainers": true
+    },
+    {
+     "id": "un_village_bridge_f5",
+     "item": "blue-shard",
+     "qty": 1,
+     "labelKo": "빌리지 브리지",
+     "afterTrainerIdx": 7
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_village_bridge_h0",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "빌리지 브리지"
+    },
+    {
+     "id": "un_village_bridge_h1",
+     "item": "max-ether",
+     "qty": 1,
+     "labelKo": "빌리지 브리지"
+    },
+    {
+     "id": "un_village_bridge_h2",
+     "item": "big-mushroom",
+     "qty": 1,
+     "labelKo": "빌리지 브리지"
+    }
+   ]
+  },
+  "un_rt011": {
+   "field": [
+    {
+     "id": "un_route_11_f0",
+     "item": "razor-fang",
+     "qty": 1,
+     "labelKo": "11번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_11_f1",
+     "item": "zinc",
+     "qty": 1,
+     "labelKo": "11번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_11_f2",
+     "item": "full-heal",
+     "qty": 1,
+     "labelKo": "11번도로",
+     "afterTrainerIdx": 1
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_11_gate_h0",
+     "item": "hp-up",
+     "qty": 1,
+     "labelKo": "11번도로 관문"
+    },
+    {
+     "id": "un_route_11_h0",
+     "item": "hp-up",
+     "qty": 1,
+     "labelKo": "11번도로"
+    },
+    {
+     "id": "un_route_11_h1",
+     "item": "max-potion",
+     "qty": 1,
+     "labelKo": "11번도로"
+    }
+   ]
+  },
+  "opelucid": {
+   "field": [],
+   "hidden": [
+    {
+     "id": "un_opelucid_city_gate_h0",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "쌍용시티 관문"
+    },
+    {
+     "id": "un_opelucid_city_gate_h1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "쌍용시티 관문"
+    },
+    {
+     "id": "un_opelucid_city_gate_h2",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "쌍용시티 관문"
+    }
+   ]
+  },
+  "humilau": {
+   "field": [
+    {
+     "id": "un_humilau_city_f0",
+     "item": "shell-bell",
+     "qty": 1,
+     "labelKo": "기하시티"
+    },
+    {
+     "id": "un_humilau_city_f1",
+     "item": "protein",
+     "qty": 1,
+     "labelKo": "기하시티"
+    },
+    {
+     "id": "un_humilau_city_f2",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "기하시티"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_humilau_city_h0",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "기하시티"
+    },
+    {
+     "id": "un_humilau_city_3_h0",
+     "item": "full-restore",
+     "qty": 1,
+     "labelKo": "기하시티 안쪽"
+    }
+   ]
+  },
+  "un_rt022": {
+   "field": [
+    {
+     "id": "un_route_22_f0",
+     "item": "max-potion",
+     "qty": 1,
+     "labelKo": "22번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_22_f1",
+     "item": "calcium",
+     "qty": 1,
+     "labelKo": "22번도로",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_route_22_f2",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "22번도로",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_route_22_f3",
+     "item": "poison-barb",
+     "qty": 1,
+     "labelKo": "22번도로",
+     "afterTrainerIdx": 3
+    },
+    {
+     "id": "un_route_22_f4",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "22번도로",
+     "afterTrainerIdx": 4
+    },
+    {
+     "id": "un_route_22_f5",
+     "item": "red-shard",
+     "qty": 1,
+     "labelKo": "22번도로",
+     "afterTrainerIdx": 5
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_22_h0",
+     "item": "carbos",
+     "qty": 1,
+     "labelKo": "22번도로"
+    },
+    {
+     "id": "un_route_22_h1",
+     "item": "green-shard",
+     "qty": 1,
+     "labelKo": "22번도로"
+    }
+   ]
+  },
+  "un_rt021": {
+   "field": [
+    {
+     "id": "un_route_21_f0",
+     "item": "big-pearl",
+     "qty": 1,
+     "labelKo": "21번수로",
+     "afterTrainerIdx": 0,
+     "hm": [
+      "surf"
+     ]
+    },
+    {
+     "id": "un_route_21_f1",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "21번수로",
+     "afterTrainerIdx": 3,
+     "hm": [
+      "surf"
+     ]
+    }
+   ],
+   "hidden": []
+  },
+  "un_seaside_cave": {
+   "field": [
+    {
+     "id": "un_seaside_cave_f0",
+     "item": "dive-ball",
+     "qty": 1,
+     "labelKo": "해변동혈",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_seaside_cave_f1",
+     "item": "full-restore",
+     "qty": 1,
+     "labelKo": "해변동혈",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_seaside_cave_f2",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "해변동혈",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_seaside_cave_f3",
+     "item": "tm-toxic",
+     "qty": 1,
+     "labelKo": "해변동혈",
+     "afterTrainerIdx": 3
+    },
+    {
+     "id": "un_seaside_cave_2_f0",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "해변동혈 안쪽",
+     "afterTrainerIdx": 4,
+     "requireItem": "colress-machine"
+    },
+    {
+     "id": "un_seaside_cave_2_f1",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "해변동혈 안쪽",
+     "afterTrainerIdx": 5,
+     "hm": [
+      "strength"
+     ],
+     "requireItem": "colress-machine"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_seaside_cave_h0",
+     "item": "calcium",
+     "qty": 1,
+     "labelKo": "해변동혈"
+    },
+    {
+     "id": "un_seaside_cave_h1",
+     "item": "blue-shard",
+     "qty": 1,
+     "labelKo": "해변동혈"
+    }
+   ]
+  },
+  "un_plasma_frigate": {
+   "field": [
+    {
+     "id": "un_plasma_frigate_f0",
+     "item": "revive",
+     "qty": 1,
+     "labelKo": "플라스마 프리깃",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_plasma_frigate_f1",
+     "item": "tm-retaliate",
+     "qty": 1,
+     "labelKo": "플라스마 프리깃",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_plasma_frigate_10_f0",
+     "item": "zinc",
+     "qty": 1,
+     "labelKo": "플라스마 프리깃 안쪽",
+     "afterTrainerIdx": 0,
+     "requireItem": "plasma-card"
+    },
+    {
+     "id": "un_plasma_frigate_10_f1",
+     "item": "max-elixir",
+     "qty": 1,
+     "labelKo": "플라스마 프리깃 안쪽",
+     "afterTrainerIdx": 0,
+     "requireItem": "plasma-card"
+    },
+    {
+     "id": "un_plasma_frigate_10_f2",
+     "item": "max-revive",
+     "qty": 1,
+     "labelKo": "플라스마 프리깃 안쪽",
+     "afterTrainerIdx": 0,
+     "requireItem": "plasma-card"
+    },
+    {
+     "id": "un_plasma_frigate_10_f3",
+     "item": "power-band",
+     "qty": 1,
+     "labelKo": "플라스마 프리깃 안쪽",
+     "afterTrainerIdx": 0,
+     "requireItem": "plasma-card"
+    },
+    {
+     "id": "un_plasma_frigate_13_f0",
+     "item": "zinc",
+     "qty": 1,
+     "labelKo": "플라스마 프리깃 안쪽",
+     "afterTrainerIdx": 0,
+     "requireItem": "plasma-card"
+    },
+    {
+     "id": "un_plasma_frigate_13_f1",
+     "item": "max-elixir",
+     "qty": 1,
+     "labelKo": "플라스마 프리깃 안쪽",
+     "afterTrainerIdx": 0,
+     "requireItem": "plasma-card"
+    },
+    {
+     "id": "un_plasma_frigate_13_f2",
+     "item": "max-revive",
+     "qty": 1,
+     "labelKo": "플라스마 프리깃 안쪽",
+     "afterTrainerIdx": 0,
+     "requireItem": "plasma-card"
+    },
+    {
+     "id": "un_plasma_frigate_13_f3",
+     "item": "power-belt",
+     "qty": 1,
+     "labelKo": "플라스마 프리깃 안쪽",
+     "afterTrainerIdx": 0,
+     "requireItem": "plasma-card"
+    },
+    {
+     "id": "un_plasma_frigate_15_f0",
+     "item": "magmarizer",
+     "qty": 1,
+     "labelKo": "플라스마 프리깃 안쪽",
+     "afterTrainerIdx": 0,
+     "requireItem": "plasma-card"
+    },
+    {
+     "id": "un_plasma_frigate_22_f0",
+     "item": "electirizer",
+     "qty": 1,
+     "labelKo": "플라스마 프리깃 안쪽",
+     "afterTrainerIdx": 0,
+     "requireItem": "plasma-card"
+    }
+   ],
+   "hidden": []
+  },
+  "un_giant_chasm": {
+   "field": [
+    {
+     "id": "un_giant_chasm_f0",
+     "item": "yellow-shard",
+     "qty": 1,
+     "labelKo": "자이언트홀"
+    },
+    {
+     "id": "un_giant_chasm_2_f0",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "자이언트홀 안쪽",
+     "hm": [
+      "strength"
+     ]
+    },
+    {
+     "id": "un_giant_chasm_2_f1",
+     "item": "tm-ice-beam",
+     "qty": 1,
+     "labelKo": "자이언트홀 안쪽"
+    },
+    {
+     "id": "un_giant_chasm_2_f2",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "자이언트홀 안쪽",
+     "hm": [
+      "strength"
+     ]
+    },
+    {
+     "id": "un_giant_chasm_3_f0",
+     "item": "carbos",
+     "qty": 1,
+     "labelKo": "자이언트홀 안쪽"
+    },
+    {
+     "id": "un_giant_chasm_3_f1",
+     "item": "sun-stone",
+     "qty": 1,
+     "labelKo": "자이언트홀 안쪽"
+    },
+    {
+     "id": "un_giant_chasm_3_f2",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "자이언트홀 안쪽"
+    },
+    {
+     "id": "un_giant_chasm_3_f3",
+     "item": "tm-psyshock",
+     "qty": 1,
+     "labelKo": "자이언트홀 안쪽"
+    },
+    {
+     "id": "un_giant_chasm_3_f4",
+     "item": "moon-stone",
+     "qty": 1,
+     "labelKo": "자이언트홀 안쪽"
+    },
+    {
+     "id": "un_giant_chasm_3_f5",
+     "item": "razor-claw",
+     "qty": 1,
+     "labelKo": "자이언트홀 안쪽"
+    },
+    {
+     "id": "un_giant_chasm_3_f6",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "자이언트홀 안쪽"
+    },
+    {
+     "id": "un_giant_chasm_4_f0",
+     "item": "razor-claw",
+     "qty": 1,
+     "labelKo": "자이언트홀 안쪽",
+     "after": "un08_ghetsis"
+    },
+    {
+     "id": "un_giant_chasm_4_f1",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "자이언트홀 안쪽",
+     "after": "un08_ghetsis"
+    },
+    {
+     "id": "un_giant_chasm_4_f2",
+     "item": "moon-stone",
+     "qty": 1,
+     "labelKo": "자이언트홀 안쪽",
+     "after": "un08_ghetsis"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_giant_chasm_h0",
+     "item": "max-potion",
+     "qty": 1,
+     "labelKo": "자이언트홀"
+    },
+    {
+     "id": "un_giant_chasm_h1",
+     "item": "moon-stone",
+     "qty": 1,
+     "labelKo": "자이언트홀"
+    },
+    {
+     "id": "un_giant_chasm_2_h0",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "자이언트홀 안쪽"
+    },
+    {
+     "id": "un_giant_chasm_2_h1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "자이언트홀 안쪽"
+    },
+    {
+     "id": "un_giant_chasm_2_h2",
+     "item": "ice-gem",
+     "qty": 1,
+     "labelKo": "자이언트홀 안쪽",
+     "hm": [
+      "strength"
+     ]
+    }
+   ]
+  },
+  "un_rt023": {
+   "field": [
+    {
+     "id": "un_route_23_f0",
+     "item": "repeat-ball",
+     "qty": 1,
+     "labelKo": "23번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_23_f1",
+     "item": "calcium",
+     "qty": 1,
+     "labelKo": "23번도로",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_route_23_f2",
+     "item": "full-heal",
+     "qty": 1,
+     "labelKo": "23번도로",
+     "afterTrainerIdx": 2,
+     "hm": [
+      "strength"
+     ]
+    },
+    {
+     "id": "un_route_23_f3",
+     "item": "hp-up",
+     "qty": 1,
+     "labelKo": "23번도로",
+     "afterTrainerIdx": 3,
+     "hm": [
+      "cut"
+     ]
+    },
+    {
+     "id": "un_route_23_f4",
+     "item": "max-potion",
+     "qty": 1,
+     "labelKo": "23번도로",
+     "afterTrainerIdx": 4
+    },
+    {
+     "id": "un_route_23_f5",
+     "item": "tm-taunt",
+     "qty": 1,
+     "labelKo": "23번도로",
+     "afterTrainerIdx": 5,
+     "hm": [
+      "cut"
+     ]
+    },
+    {
+     "id": "un_route_23_f6",
+     "item": "iron",
+     "qty": 1,
+     "labelKo": "23번도로",
+     "afterTrainerIdx": 6
+    },
+    {
+     "id": "un_route_23_f7",
+     "item": "tm-roar",
+     "qty": 1,
+     "labelKo": "23번도로",
+     "afterTrainerIdx": 7
+    },
+    {
+     "id": "un_route_23_f8",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "23번도로",
+     "afterTrainerIdx": 8
+    },
+    {
+     "id": "un_route_23_f9",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "23번도로",
+     "afterTrainerIdx": 9,
+     "hm": [
+      "cut"
+     ]
+    },
+    {
+     "id": "un_route_23_f10",
+     "item": "green-shard",
+     "qty": 1,
+     "labelKo": "23번도로",
+     "afterTrainerIdx": 10
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_23_h0",
+     "item": "yellow-shard",
+     "qty": 1,
+     "labelKo": "23번도로",
+     "hm": [
+      "strength"
+     ]
+    },
+    {
+     "id": "un_route_23_h1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "23번도로"
+    },
+    {
+     "id": "un_route_23_h2",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "23번도로"
+    },
+    {
+     "id": "un_route_23_h3",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "23번도로"
+    },
+    {
+     "id": "un_route_23_h4",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "23번도로"
+    }
+   ]
+  },
+  "victory_road": {
+   "field": [
+    {
+     "id": "un_victory_road_f0",
+     "item": "tm-metal-claw",
+     "qty": 1,
+     "labelKo": "챔피언로드"
+    },
+    {
+     "id": "un_victory_road_f1",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "챔피언로드"
+    },
+    {
+     "id": "un_victory_road_f2",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "챔피언로드"
+    },
+    {
+     "id": "un_victory_road_17_f0",
+     "item": "tm-wild-charge",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_18_f0",
+     "item": "full-restore",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_18_f1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_19_f0",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_19_f1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_19_f2",
+     "item": "escape-rope",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_19_f3",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_19_f4",
+     "item": "full-restore",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_21_f0",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_22_f0",
+     "item": "dragon-fang",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_22_f1",
+     "item": "max-elixir",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_22_f2",
+     "item": "max-revive",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_23_f0",
+     "item": "dragon-scale",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_24_f0",
+     "item": "tm-wild-charge",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_25_f0",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_25_f1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_25_f2",
+     "item": "escape-rope",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_25_f3",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_25_f4",
+     "item": "full-restore",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_victory_road_h0",
+     "item": "dusk-stone",
+     "qty": 1,
+     "labelKo": "챔피언로드"
+    },
+    {
+     "id": "un_victory_road_h1",
+     "item": "iron",
+     "qty": 1,
+     "labelKo": "챔피언로드"
+    },
+    {
+     "id": "un_victory_road_20_h0",
+     "item": "full-restore",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_20_h1",
+     "item": "max-revive",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_21_h0",
+     "item": "max-elixir",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_21_h1",
+     "item": "red-shard",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_22_h0",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    },
+    {
+     "id": "un_victory_road_22_h1",
+     "item": "normal-gem",
+     "qty": 1,
+     "labelKo": "챔피언로드 안쪽"
+    }
+   ]
+  },
+  "un_ns_castle": {
+   "field": [
+    {
+     "id": "un_ns_castle_2_f0",
+     "item": "protein",
+     "qty": 1,
+     "labelKo": "N의 성 안쪽"
+    },
+    {
+     "id": "un_ns_castle_2_f1",
+     "item": "tm-overheat",
+     "qty": 1,
+     "labelKo": "N의 성 안쪽"
+    },
+    {
+     "id": "un_ns_castle_3_f0",
+     "item": "luxury-ball",
+     "qty": 1,
+     "labelKo": "N의 성 안쪽"
+    }
+   ],
+   "hidden": []
+  },
+  "un_dragonspiral_tower": {
+   "field": [
+    {
+     "id": "un_dragonspiral_tower_f0",
+     "item": "never-melt-ice",
+     "qty": 1,
+     "labelKo": "용나선탑"
+    },
+    {
+     "id": "un_dragonspiral_tower_2_f0",
+     "item": "carbos",
+     "qty": 1,
+     "labelKo": "용나선탑 안쪽"
+    },
+    {
+     "id": "un_dragonspiral_tower_4_f0",
+     "item": "elixir",
+     "qty": 1,
+     "labelKo": "용나선탑 안쪽"
+    },
+    {
+     "id": "un_dragonspiral_tower_4_f1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "용나선탑 안쪽"
+    },
+    {
+     "id": "un_dragonspiral_tower_5_f0",
+     "item": "protein",
+     "qty": 1,
+     "labelKo": "용나선탑 안쪽"
+    },
+    {
+     "id": "un_dragonspiral_tower_5_f1",
+     "item": "shiny-stone",
+     "qty": 1,
+     "labelKo": "용나선탑 안쪽"
+    },
+    {
+     "id": "un_dragonspiral_tower_6_f0",
+     "item": "adamant-orb",
+     "qty": 1,
+     "labelKo": "용나선탑 안쪽"
+    },
+    {
+     "id": "un_dragonspiral_tower_6_f1",
+     "item": "griseous-orb",
+     "qty": 1,
+     "labelKo": "용나선탑 안쪽"
+    },
+    {
+     "id": "un_dragonspiral_tower_6_f2",
+     "item": "lustrous-orb",
+     "qty": 1,
+     "labelKo": "용나선탑 안쪽"
+    },
+    {
+     "id": "un_dragonspiral_tower_7_f0",
+     "item": "pp-max",
+     "qty": 1,
+     "labelKo": "용나선탑 안쪽"
+    },
+    {
+     "id": "un_dragonspiral_tower_7_f1",
+     "item": "max-revive",
+     "qty": 1,
+     "labelKo": "용나선탑 안쪽"
+    },
+    {
+     "id": "un_dragonspiral_tower_7_f2",
+     "item": "tm-dragon-claw",
+     "qty": 1,
+     "labelKo": "용나선탑 안쪽"
+    },
+    {
+     "id": "un_dragonspiral_tower_8_f0",
+     "item": "comet-shard",
+     "qty": 1,
+     "labelKo": "용나선탑 안쪽"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_dragonspiral_tower_4_h0",
+     "item": "red-shard",
+     "qty": 1,
+     "labelKo": "용나선탑 안쪽"
+    },
+    {
+     "id": "un_dragonspiral_tower_9_h0",
+     "item": "comet-shard",
+     "qty": 1,
+     "labelKo": "용나선탑 안쪽"
+    }
+   ]
+  },
+  "un_virbank_complex": {
+   "field": [
+    {
+     "id": "un_virbank_complex_f0",
+     "item": "silk-scarf",
+     "qty": 1,
+     "labelKo": "모란만콤비나트",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_virbank_complex_f1",
+     "item": "x-accuracy",
+     "qty": 1,
+     "labelKo": "모란만콤비나트",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_virbank_complex_2_f0",
+     "item": "super-potion",
+     "qty": 1,
+     "labelKo": "모란만콤비나트 안쪽",
+     "afterTrainerIdx": 3,
+     "hm": [
+      "cut"
+     ]
+    },
+    {
+     "id": "un_virbank_complex_2_f1",
+     "item": "tm-thief",
+     "qty": 1,
+     "labelKo": "모란만콤비나트 안쪽",
+     "afterTrainerIdx": 4
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_virbank_complex_h0",
+     "item": "pearl",
+     "qty": 1,
+     "labelKo": "모란만콤비나트"
+    },
+    {
+     "id": "un_virbank_complex_2_h0",
+     "item": "great-ball",
+     "qty": 1,
+     "labelKo": "모란만콤비나트 안쪽"
+    },
+    {
+     "id": "un_virbank_complex_2_h1",
+     "item": "tiny-mushroom",
+     "qty": 1,
+     "labelKo": "모란만콤비나트 안쪽"
+    }
+   ]
+  },
+  "un_relic_passage": {
+   "field": [
+    {
+     "id": "un_relic_passage_f0",
+     "item": "hard-stone",
+     "qty": 1,
+     "labelKo": "고대샛길",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_relic_passage_f1",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "고대샛길",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_relic_passage_f2",
+     "item": "escape-rope",
+     "qty": 1,
+     "labelKo": "고대샛길",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_relic_passage_2_f0",
+     "item": "rocky-helmet",
+     "qty": 1,
+     "labelKo": "고대샛길 안쪽",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_relic_passage_2_f1",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "고대샛길 안쪽",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_relic_passage_2_f2",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "고대샛길 안쪽",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_relic_passage_2_f3",
+     "item": "big-pearl",
+     "qty": 1,
+     "labelKo": "고대샛길 안쪽",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_relic_passage_3_f0",
+     "item": "protein",
+     "qty": 1,
+     "labelKo": "고대샛길 안쪽",
+     "afterTrainerIdx": 2
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_relic_passage_h0",
+     "item": "escape-rope",
+     "qty": 1,
+     "labelKo": "고대샛길"
+    },
+    {
+     "id": "un_relic_passage_2_h0",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "고대샛길 안쪽"
+    },
+    {
+     "id": "un_relic_passage_2_h1",
+     "item": "blue-shard",
+     "qty": 1,
+     "labelKo": "고대샛길 안쪽"
+    },
+    {
+     "id": "un_relic_passage_2_h2",
+     "item": "green-shard",
+     "qty": 1,
+     "labelKo": "고대샛길 안쪽"
+    },
+    {
+     "id": "un_relic_passage_2_h3",
+     "item": "red-shard",
+     "qty": 1,
+     "labelKo": "고대샛길 안쪽"
+    },
+    {
+     "id": "un_relic_passage_2_h4",
+     "item": "yellow-shard",
+     "qty": 1,
+     "labelKo": "고대샛길 안쪽"
+    },
+    {
+     "id": "un_relic_passage_2_h5",
+     "item": "rock-gem",
+     "qty": 1,
+     "labelKo": "고대샛길 안쪽"
+    }
+   ]
+  },
+  "un_desert_resort": {
+   "field": [
+    {
+     "id": "un_desert_resort_2_f0",
+     "item": "red-shard",
+     "qty": 1,
+     "labelKo": "리조트데저트 안쪽",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_desert_resort_2_f1",
+     "item": "blue-shard",
+     "qty": 1,
+     "labelKo": "리조트데저트 안쪽",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_desert_resort_2_f2",
+     "item": "yellow-shard",
+     "qty": 1,
+     "labelKo": "리조트데저트 안쪽",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_desert_resort_2_f3",
+     "item": "max-ether",
+     "qty": 1,
+     "labelKo": "리조트데저트 안쪽",
+     "afterTrainerIdx": 3
+    },
+    {
+     "id": "un_desert_resort_2_f4",
+     "item": "green-shard",
+     "qty": 1,
+     "labelKo": "리조트데저트 안쪽",
+     "afterTrainerIdx": 4
+    },
+    {
+     "id": "un_desert_resort_2_f5",
+     "item": "stardust",
+     "qty": 1,
+     "labelKo": "리조트데저트 안쪽",
+     "afterTrainerIdx": 5
+    },
+    {
+     "id": "un_desert_resort_2_f6",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "리조트데저트 안쪽",
+     "afterTrainerIdx": 6
+    },
+    {
+     "id": "un_desert_resort_2_f7",
+     "item": "nugget",
+     "qty": 1,
+     "labelKo": "리조트데저트 안쪽",
+     "afterTrainerIdx": 7
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_desert_resort_2_h0",
+     "item": "ground-gem",
+     "qty": 1,
+     "labelKo": "리조트데저트 안쪽"
+    },
+    {
+     "id": "un_desert_resort_2_h1",
+     "item": "red-shard",
+     "qty": 1,
+     "labelKo": "리조트데저트 안쪽"
+    },
+    {
+     "id": "un_desert_resort_2_h2",
+     "item": "blue-shard",
+     "qty": 1,
+     "labelKo": "리조트데저트 안쪽"
+    },
+    {
+     "id": "un_desert_resort_2_h3",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "리조트데저트 안쪽"
+    },
+    {
+     "id": "un_desert_resort_2_h4",
+     "item": "fire-stone",
+     "qty": 1,
+     "labelKo": "리조트데저트 안쪽"
+    },
+    {
+     "id": "un_desert_resort_2_h5",
+     "item": "super-repel",
+     "qty": 1,
+     "labelKo": "리조트데저트 안쪽"
+    }
+   ]
+  },
+  "un_relic_castle": {
+   "field": [
+    {
+     "id": "un_relic_castle_2_f0",
+     "item": "tm-rock-tomb",
+     "qty": 1,
+     "labelKo": "고대의 성 안쪽",
+     "allTrainers": true
+    },
+    {
+     "id": "un_relic_castle_19_f0",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "고대의 성 안쪽",
+     "afterTrainerIdx": 0
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_relic_castle_2_h0",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "고대의 성 안쪽"
+    },
+    {
+     "id": "un_relic_castle_22_h0",
+     "item": "sun-stone",
+     "qty": 1,
+     "labelKo": "고대의 성 안쪽"
+    }
+   ]
+  },
+  "un_rt016": {
+   "field": [
+    {
+     "id": "un_route_16_f0",
+     "item": "tm-payback",
+     "qty": 1,
+     "labelKo": "16번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_16_f1",
+     "item": "heal-ball",
+     "qty": 1,
+     "labelKo": "16번도로",
+     "afterTrainerIdx": 3
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_16_gate_h0",
+     "item": "tiny-mushroom",
+     "qty": 1,
+     "labelKo": "16번도로 관문"
+    },
+    {
+     "id": "un_route_16_h0",
+     "item": "tiny-mushroom",
+     "qty": 1,
+     "labelKo": "16번도로"
+    }
+   ]
+  },
+  "un_lostlorn_forest": {
+   "field": [
+    {
+     "id": "un_lostlorn_forest_f0",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "미혹의 숲",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_lostlorn_forest_f1",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "미혹의 숲",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_lostlorn_forest_f2",
+     "item": "net-ball",
+     "qty": 1,
+     "labelKo": "미혹의 숲",
+     "afterTrainerIdx": 2
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_lostlorn_forest_h0",
+     "item": "leaf-stone",
+     "qty": 1,
+     "labelKo": "미혹의 숲"
+    },
+    {
+     "id": "un_lostlorn_forest_h1",
+     "item": "grass-gem",
+     "qty": 1,
+     "labelKo": "미혹의 숲"
+    }
+   ]
+  },
+  "un_mistralton_cave": {
+   "field": [
+    {
+     "id": "un_mistralton_cave_f0",
+     "item": "yellow-shard",
+     "qty": 1,
+     "labelKo": "궐수의 동굴",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_mistralton_cave_f1",
+     "item": "dusk-ball",
+     "qty": 1,
+     "labelKo": "궐수의 동굴",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_mistralton_cave_2_f0",
+     "item": "hyper-potion",
+     "qty": 1,
+     "labelKo": "궐수의 동굴 안쪽",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_mistralton_cave_2_f1",
+     "item": "blue-shard",
+     "qty": 1,
+     "labelKo": "궐수의 동굴 안쪽",
+     "afterTrainerIdx": 3
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_mistralton_cave_h0",
+     "item": "super-repel",
+     "qty": 1,
+     "labelKo": "궐수의 동굴",
+     "hm": [
+      "strength"
+     ]
+    },
+    {
+     "id": "un_mistralton_cave_2_h0",
+     "item": "green-shard",
+     "qty": 1,
+     "labelKo": "궐수의 동굴 안쪽"
+    },
+    {
+     "id": "un_mistralton_cave_2_h1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "궐수의 동굴 안쪽"
+    }
+   ]
+  },
+  "un_guidance_chamber": {
+   "field": [
+    {
+     "id": "un_guidance_chamber_f0",
+     "item": "tm-rock-slide",
+     "qty": 1,
+     "labelKo": "길잡이의 공간"
+    },
+    {
+     "id": "un_guidance_chamber_f1",
+     "item": "escape-rope",
+     "qty": 1,
+     "labelKo": "길잡이의 공간"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_guidance_chamber_h0",
+     "item": "full-heal",
+     "qty": 1,
+     "labelKo": "길잡이의 공간"
+    },
+    {
+     "id": "un_guidance_chamber_h1",
+     "item": "dragon-gem",
+     "qty": 1,
+     "labelKo": "길잡이의 공간"
+    }
+   ]
+  },
+  "un_strange_house": {
+   "field": [
+    {
+     "id": "un_strange_house_2_f0",
+     "item": "spell-tag",
+     "qty": 1,
+     "labelKo": "스트레인저 하우스 안쪽",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_strange_house_2_f1",
+     "item": "dusk-stone",
+     "qty": 1,
+     "labelKo": "스트레인저 하우스 안쪽",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_strange_house_4_f0",
+     "item": "dusk-stone",
+     "qty": 1,
+     "labelKo": "스트레인저 하우스 안쪽",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_strange_house_7_f0",
+     "item": "full-heal",
+     "qty": 1,
+     "labelKo": "스트레인저 하우스 안쪽",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_strange_house_10_f0",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "스트레인저 하우스 안쪽",
+     "allTrainers": true
+    }
+   ],
+   "hidden": []
+  },
+  "un_undella_bay": {
+   "field": [
+    {
+     "id": "un_undella_bay_f0",
+     "item": "splash-plate",
+     "qty": 1,
+     "labelKo": "물결만",
+     "afterTrainerIdx": 0,
+     "hm": [
+      "surf"
+     ]
+    },
+    {
+     "id": "un_undella_bay_f1",
+     "item": "draco-plate",
+     "qty": 1,
+     "labelKo": "물결만",
+     "afterTrainerIdx": 3,
+     "hm": [
+      "surf"
+     ]
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_undella_bay_h0",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "물결만",
+     "hm": [
+      "surf"
+     ]
+    }
+   ]
+  },
+  "un_abyssal_ruins": {
+   "field": [
+    {
+     "id": "un_abyssal_ruins_5_f0",
+     "item": "flame-plate",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f1",
+     "item": "zap-plate",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f2",
+     "item": "meadow-plate",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f3",
+     "item": "relic-silver",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f4",
+     "item": "relic-gold",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f5",
+     "item": "relic-copper",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f6",
+     "item": "insect-plate",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f7",
+     "item": "dread-plate",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f8",
+     "item": "relic-silver",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f9",
+     "item": "iron-plate",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f10",
+     "item": "mind-plate",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f11",
+     "item": "relic-silver",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f12",
+     "item": "sky-plate",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f13",
+     "item": "relic-copper",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f14",
+     "item": "relic-statue",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f15",
+     "item": "relic-vase",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f16",
+     "item": "relic-gold",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f17",
+     "item": "relic-copper",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f18",
+     "item": "fist-plate",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f19",
+     "item": "relic-gold",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f20",
+     "item": "icicle-plate",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f21",
+     "item": "spooky-plate",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f22",
+     "item": "relic-copper",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f23",
+     "item": "toxic-plate",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f24",
+     "item": "earth-plate",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_5_f25",
+     "item": "stone-plate",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_6_f0",
+     "item": "relic-vase",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_6_f1",
+     "item": "relic-gold",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_6_f2",
+     "item": "relic-silver",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_6_f3",
+     "item": "relic-band",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_6_f4",
+     "item": "relic-gold",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_6_f5",
+     "item": "relic-statue",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_6_f6",
+     "item": "relic-silver",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_6_f7",
+     "item": "relic-copper",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_6_f8",
+     "item": "relic-copper",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_6_f9",
+     "item": "relic-band",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_6_f10",
+     "item": "relic-gold",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_7_f0",
+     "item": "relic-statue",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_7_f1",
+     "item": "relic-vase",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_7_f2",
+     "item": "relic-band",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_7_f3",
+     "item": "relic-vase",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_7_f4",
+     "item": "relic-band",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_7_f5",
+     "item": "relic-gold",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_7_f6",
+     "item": "relic-silver",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    },
+    {
+     "id": "un_abyssal_ruins_7_f7",
+     "item": "relic-band",
+     "qty": 1,
+     "labelKo": "해저유적 안쪽",
+     "hm": [
+      "dive"
+     ]
+    }
+   ],
+   "hidden": []
+  },
+  "un_rt009": {
+   "field": [
+    {
+     "id": "un_route_9_f0",
+     "item": "iron",
+     "qty": 1,
+     "labelKo": "9번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_9_f1",
+     "item": "hp-up",
+     "qty": 1,
+     "labelKo": "9번도로",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_route_9_f2",
+     "item": "quick-ball",
+     "qty": 1,
+     "labelKo": "9번도로",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_route_9_f3",
+     "item": "nugget",
+     "qty": 1,
+     "labelKo": "9번도로",
+     "afterTrainerIdx": 3
+    },
+    {
+     "id": "un_route_9_f4",
+     "item": "elixir",
+     "qty": 1,
+     "labelKo": "9번도로",
+     "afterTrainerIdx": 4
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_9_gate_h0",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "9번도로 관문"
+    },
+    {
+     "id": "un_route_9_h0",
+     "item": "dark-gem",
+     "qty": 1,
+     "labelKo": "9번도로"
+    }
+   ]
+  },
+  "un_shopping_mall": {
+   "field": [
+    {
+     "id": "un_shopping_mall_2_f0",
+     "item": "poke-doll",
+     "qty": 1,
+     "labelKo": "쇼핑몰 안쪽",
+     "afterTrainerIdx": 0
+    }
+   ],
+   "hidden": []
+  },
+  "un_twist_mountain": {
+   "field": [
+    {
+     "id": "un_twist_mountain_2_f0",
+     "item": "float-stone",
+     "qty": 1,
+     "labelKo": "태엽산 안쪽",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_twist_mountain_2_f1",
+     "item": "full-restore",
+     "qty": 1,
+     "labelKo": "태엽산 안쪽",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_twist_mountain_2_f2",
+     "item": "tm-flash-cannon",
+     "qty": 1,
+     "labelKo": "태엽산 안쪽",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_twist_mountain_2_f3",
+     "item": "red-shard",
+     "qty": 1,
+     "labelKo": "태엽산 안쪽",
+     "afterTrainerIdx": 3
+    },
+    {
+     "id": "un_twist_mountain_3_f0",
+     "item": "dusk-stone",
+     "qty": 1,
+     "labelKo": "태엽산 안쪽",
+     "afterTrainerIdx": 4
+    },
+    {
+     "id": "un_twist_mountain_4_f0",
+     "item": "tm-substitute",
+     "qty": 1,
+     "labelKo": "태엽산 안쪽",
+     "afterTrainerIdx": 5
+    },
+    {
+     "id": "un_twist_mountain_4_f1",
+     "item": "rare-bone",
+     "qty": 1,
+     "labelKo": "태엽산 안쪽",
+     "afterTrainerIdx": 7
+    },
+    {
+     "id": "un_twist_mountain_4_f2",
+     "item": "eject-button",
+     "qty": 1,
+     "labelKo": "태엽산 안쪽",
+     "afterTrainerIdx": 8
+    },
+    {
+     "id": "un_twist_mountain_5_f0",
+     "item": "big-nugget",
+     "qty": 1,
+     "labelKo": "태엽산 안쪽",
+     "afterTrainerIdx": 9
+    },
+    {
+     "id": "un_twist_mountain_5_f1",
+     "item": "dusk-ball",
+     "qty": 1,
+     "labelKo": "태엽산 안쪽",
+     "afterTrainerIdx": 10
+    },
+    {
+     "id": "un_twist_mountain_6_f0",
+     "item": "tm-stone-edge",
+     "qty": 1,
+     "labelKo": "태엽산 안쪽",
+     "afterTrainerIdx": 11
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_twist_mountain_2_h0",
+     "item": "full-restore",
+     "qty": 1,
+     "labelKo": "태엽산 안쪽"
+    },
+    {
+     "id": "un_twist_mountain_4_h0",
+     "item": "yellow-shard",
+     "qty": 1,
+     "labelKo": "태엽산 안쪽"
+    },
+    {
+     "id": "un_twist_mountain_4_h1",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "태엽산 안쪽"
+    },
+    {
+     "id": "un_twist_mountain_4_h2",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "태엽산 안쪽"
+    },
+    {
+     "id": "un_twist_mountain_5_h0",
+     "item": "rare-bone",
+     "qty": 1,
+     "labelKo": "태엽산 안쪽"
+    }
+   ]
+  },
+  "un_clay_tunnel": {
+   "field": [
+    {
+     "id": "un_clay_tunnel_f0",
+     "item": "rare-bone",
+     "qty": 1,
+     "labelKo": "야콘로드",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_clay_tunnel_f1",
+     "item": "green-shard",
+     "qty": 1,
+     "labelKo": "야콘로드",
+     "afterTrainerIdx": 1,
+     "hm": [
+      "strength"
+     ]
+    },
+    {
+     "id": "un_clay_tunnel_2_f0",
+     "item": "red-shard",
+     "qty": 1,
+     "labelKo": "야콘로드 안쪽",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_clay_tunnel_2_f1",
+     "item": "nugget",
+     "qty": 1,
+     "labelKo": "야콘로드 안쪽",
+     "afterTrainerIdx": 3
+    },
+    {
+     "id": "un_clay_tunnel_2_f2",
+     "item": "hp-up",
+     "qty": 1,
+     "labelKo": "야콘로드 안쪽",
+     "afterTrainerIdx": 5
+    },
+    {
+     "id": "un_clay_tunnel_3_f0",
+     "item": "metal-coat",
+     "qty": 1,
+     "labelKo": "야콘로드 안쪽",
+     "afterTrainerIdx": 6
+    },
+    {
+     "id": "un_clay_tunnel_3_f1",
+     "item": "max-revive",
+     "qty": 1,
+     "labelKo": "야콘로드 안쪽",
+     "afterTrainerIdx": 7
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_clay_tunnel_h0",
+     "item": "blue-shard",
+     "qty": 1,
+     "labelKo": "야콘로드"
+    },
+    {
+     "id": "un_clay_tunnel_h1",
+     "item": "full-heal",
+     "qty": 1,
+     "labelKo": "야콘로드",
+     "hm": [
+      "strength"
+     ]
+    },
+    {
+     "id": "un_clay_tunnel_2_h0",
+     "item": "water-stone",
+     "qty": 1,
+     "labelKo": "야콘로드 안쪽"
+    },
+    {
+     "id": "un_clay_tunnel_2_h1",
+     "item": "steel-gem",
+     "qty": 1,
+     "labelKo": "야콘로드 안쪽"
+    },
+    {
+     "id": "un_clay_tunnel_3_h0",
+     "item": "big-nugget",
+     "qty": 1,
+     "labelKo": "야콘로드 안쪽"
+    },
+    {
+     "id": "un_clay_tunnel_3_h1",
+     "item": "iron",
+     "qty": 1,
+     "labelKo": "야콘로드 안쪽"
+    }
+   ]
+  },
+  "icirrus": {
+   "field": [
+    {
+     "id": "un_icirrus_city_f0",
+     "item": "max-elixir",
+     "qty": 1,
+     "labelKo": "설화시티"
+    },
+    {
+     "id": "un_icirrus_city_f1",
+     "item": "tm-sludge-bomb",
+     "qty": 1,
+     "labelKo": "설화시티"
+    },
+    {
+     "id": "un_icirrus_city_f2",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "설화시티"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_icirrus_city_gate_h0",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "설화시티 관문"
+    },
+    {
+     "id": "un_icirrus_city_gate_h1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "설화시티 관문"
+    }
+   ]
+  },
+  "un_rt008": {
+   "field": [
+    {
+     "id": "un_route_8_f0",
+     "item": "tm-sludge-bomb",
+     "qty": 1,
+     "labelKo": "8번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_8_f1",
+     "item": "big-pearl",
+     "qty": 1,
+     "labelKo": "8번도로",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_route_8_f2",
+     "item": "nest-ball",
+     "qty": 1,
+     "labelKo": "8번도로",
+     "afterTrainerIdx": 2
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_8_gate_h0",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "8번도로 관문"
+    },
+    {
+     "id": "un_route_8_h0",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "8번도로"
+    },
+    {
+     "id": "un_route_8_h1",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "8번도로"
+    }
+   ]
+  },
+  "un_icirrus_moor": {
+   "field": [
+    {
+     "id": "un_moor_of_icirrus_f0",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "설화의 습지초원",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_moor_of_icirrus_f1",
+     "item": "tm-poison-jab",
+     "qty": 1,
+     "labelKo": "설화의 습지초원",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_moor_of_icirrus_f2",
+     "item": "green-shard",
+     "qty": 1,
+     "labelKo": "설화의 습지초원",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_moor_of_icirrus_f3",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "설화의 습지초원",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_moor_of_icirrus_f4",
+     "item": "full-heal",
+     "qty": 1,
+     "labelKo": "설화의 습지초원",
+     "afterTrainerIdx": 3
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_moor_of_icirrus_h0",
+     "item": "dawn-stone",
+     "qty": 1,
+     "labelKo": "설화의 습지초원"
+    },
+    {
+     "id": "un_moor_of_icirrus_h1",
+     "item": "big-mushroom",
+     "qty": 1,
+     "labelKo": "설화의 습지초원"
+    },
+    {
+     "id": "un_moor_of_icirrus_h2",
+     "item": "tiny-mushroom",
+     "qty": 1,
+     "labelKo": "설화의 습지초원"
+    }
+   ]
+  },
+  "un_rt014": {
+   "field": [
+    {
+     "id": "un_route_14_f0",
+     "item": "big-pearl",
+     "qty": 1,
+     "labelKo": "14번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_14_f1",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "14번도로",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_route_14_f2",
+     "item": "max-potion",
+     "qty": 1,
+     "labelKo": "14번도로",
+     "afterTrainerIdx": 3
+    },
+    {
+     "id": "un_route_14_f3",
+     "item": "nugget",
+     "qty": 1,
+     "labelKo": "14번도로",
+     "afterTrainerIdx": 5
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_14_gate_h0",
+     "item": "nugget",
+     "qty": 1,
+     "labelKo": "14번도로 관문"
+    },
+    {
+     "id": "un_route_14_h0",
+     "item": "nugget",
+     "qty": 1,
+     "labelKo": "14번도로"
+    },
+    {
+     "id": "un_route_14_h1",
+     "item": "protein",
+     "qty": 1,
+     "labelKo": "14번도로"
+    }
+   ]
+  },
+  "un_abundant_shrine": {
+   "field": [
+    {
+     "id": "un_abundant_shrine_f0",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "풍요의 사당",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_abundant_shrine_f1",
+     "item": "tm-trick-room",
+     "qty": 1,
+     "labelKo": "풍요의 사당",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_abundant_shrine_f2",
+     "item": "max-revive",
+     "qty": 1,
+     "labelKo": "풍요의 사당",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_abundant_shrine_f3",
+     "item": "shiny-stone",
+     "qty": 1,
+     "labelKo": "풍요의 사당",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_abundant_shrine_f4",
+     "item": "heal-ball",
+     "qty": 1,
+     "labelKo": "풍요의 사당",
+     "afterTrainerIdx": 3
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_abundant_shrine_h0",
+     "item": "big-mushroom",
+     "qty": 1,
+     "labelKo": "풍요의 사당"
+    },
+    {
+     "id": "un_abundant_shrine_h1",
+     "item": "calcium",
+     "qty": 1,
+     "labelKo": "풍요의 사당"
+    },
+    {
+     "id": "un_abundant_shrine_h2",
+     "item": "tiny-mushroom",
+     "qty": 1,
+     "labelKo": "풍요의 사당"
+    },
+    {
+     "id": "un_abundant_shrine_h3",
+     "item": "pp-max",
+     "qty": 1,
+     "labelKo": "풍요의 사당"
+    }
+   ]
+  },
+  "black_city": {
+   "field": [],
+   "hidden": [
+    {
+     "id": "un_black_city_gate_h0",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "블랙시티 관문",
+     "when": {
+      "variant": "black2"
+     }
+    },
+    {
+     "id": "un_black_city_gate_h1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "블랙시티 관문",
+     "when": {
+      "variant": "black2"
+     }
+    }
+   ]
+  },
+  "white_forest": {
+   "field": [],
+   "hidden": [
+    {
+     "id": "un_white_forest_gate_h0",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "화이트포리스트 관문",
+     "when": {
+      "variant": "white2"
+     }
+    },
+    {
+     "id": "un_white_forest_gate_h1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "화이트포리스트 관문",
+     "when": {
+      "variant": "white2"
+     }
+    }
+   ]
+  },
+  "un_rt015": {
+   "field": [
+    {
+     "id": "un_route_15_f0",
+     "item": "tm-earthquake",
+     "qty": 1,
+     "labelKo": "15번도로",
+     "afterTrainerIdx": 0,
+     "hm": [
+      "strength"
+     ]
+    },
+    {
+     "id": "un_route_15_f1",
+     "item": "max-potion",
+     "qty": 1,
+     "labelKo": "15번도로",
+     "afterTrainerIdx": 2
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_15_gate_h0",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "15번도로 관문"
+    },
+    {
+     "id": "un_route_15_gate_h1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "15번도로 관문"
+    },
+    {
+     "id": "un_route_15_h0",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "15번도로"
+    },
+    {
+     "id": "un_route_15_h1",
+     "item": "hp-up",
+     "qty": 1,
+     "labelKo": "15번도로"
+    }
+   ]
+  },
+  "un_pinwheel_forest": {
+   "field": [
+    {
+     "id": "un_pinwheel_forest_f0",
+     "item": "pp-max",
+     "qty": 1,
+     "labelKo": "바람개비숲",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_pinwheel_forest_f1",
+     "item": "protein",
+     "qty": 1,
+     "labelKo": "바람개비숲",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_pinwheel_forest_f2",
+     "item": "hp-up",
+     "qty": 1,
+     "labelKo": "바람개비숲",
+     "afterTrainerIdx": 3
+    },
+    {
+     "id": "un_pinwheel_forest_f3",
+     "item": "nugget",
+     "qty": 1,
+     "labelKo": "바람개비숲",
+     "afterTrainerIdx": 5
+    },
+    {
+     "id": "un_pinwheel_forest_f4",
+     "item": "full-heal",
+     "qty": 1,
+     "labelKo": "바람개비숲",
+     "afterTrainerIdx": 7
+    },
+    {
+     "id": "un_pinwheel_forest_2_f0",
+     "item": "net-ball",
+     "qty": 1,
+     "labelKo": "바람개비숲 안쪽",
+     "afterTrainerIdx": 8
+    },
+    {
+     "id": "un_pinwheel_forest_2_f1",
+     "item": "max-revive",
+     "qty": 1,
+     "labelKo": "바람개비숲 안쪽",
+     "afterTrainerIdx": 10
+    },
+    {
+     "id": "un_pinwheel_forest_2_f2",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "바람개비숲 안쪽",
+     "afterTrainerIdx": 12
+    },
+    {
+     "id": "un_pinwheel_forest_2_f3",
+     "item": "tm-grass-knot",
+     "qty": 1,
+     "labelKo": "바람개비숲 안쪽",
+     "afterTrainerIdx": 14
+    },
+    {
+     "id": "un_pinwheel_forest_2_f4",
+     "item": "sun-stone",
+     "qty": 1,
+     "labelKo": "바람개비숲 안쪽",
+     "afterTrainerIdx": 15
+    },
+    {
+     "id": "un_pinwheel_forest_2_f5",
+     "item": "tm-solar-beam",
+     "qty": 1,
+     "labelKo": "바람개비숲 안쪽",
+     "afterTrainerIdx": 17
+    },
+    {
+     "id": "un_pinwheel_forest_2_f6",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "바람개비숲 안쪽",
+     "afterTrainerIdx": 19
+    },
+    {
+     "id": "un_pinwheel_forest_2_f7",
+     "item": "pp-max",
+     "qty": 1,
+     "labelKo": "바람개비숲 안쪽",
+     "afterTrainerIdx": 21
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_pinwheel_forest_h0",
+     "item": "max-elixir",
+     "qty": 1,
+     "labelKo": "바람개비숲"
+    },
+    {
+     "id": "un_pinwheel_forest_h1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "바람개비숲"
+    },
+    {
+     "id": "un_pinwheel_forest_h2",
+     "item": "fighting-gem",
+     "qty": 1,
+     "labelKo": "바람개비숲"
+    },
+    {
+     "id": "un_pinwheel_forest_2_h0",
+     "item": "bug-gem",
+     "qty": 1,
+     "labelKo": "바람개비숲 안쪽"
+    },
+    {
+     "id": "un_pinwheel_forest_2_h1",
+     "item": "balm-mushroom",
+     "qty": 1,
+     "labelKo": "바람개비숲 안쪽"
+    },
+    {
+     "id": "un_pinwheel_forest_2_h2",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "바람개비숲 안쪽"
+    },
+    {
+     "id": "un_pinwheel_forest_2_h3",
+     "item": "green-shard",
+     "qty": 1,
+     "labelKo": "바람개비숲 안쪽"
+    },
+    {
+     "id": "un_pinwheel_forest_2_h4",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "바람개비숲 안쪽"
+    }
+   ]
+  },
+  "nacrene": {
+   "field": [],
+   "hidden": [
+    {
+     "id": "un_nacrene_city_h0",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "칠보시티"
+    }
+   ]
+  },
+  "un_rt003": {
+   "field": [
+    {
+     "id": "un_route_3_f0",
+     "item": "big-nugget",
+     "qty": 1,
+     "labelKo": "3번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_3_f1",
+     "item": "quick-ball",
+     "qty": 1,
+     "labelKo": "3번도로",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_route_3_f2",
+     "item": "full-restore",
+     "qty": 1,
+     "labelKo": "3번도로",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_route_3_f3",
+     "item": "calcium",
+     "qty": 1,
+     "labelKo": "3번도로",
+     "afterTrainerIdx": 4
+    },
+    {
+     "id": "un_route_3_f4",
+     "item": "zinc",
+     "qty": 1,
+     "labelKo": "3번도로",
+     "afterTrainerIdx": 5
+    },
+    {
+     "id": "un_route_3_f5",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "3번도로",
+     "afterTrainerIdx": 7
+    },
+    {
+     "id": "un_route_3_2_f0",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "3번도로 안쪽",
+     "afterTrainerIdx": 8
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_3_h0",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "3번도로"
+    },
+    {
+     "id": "un_route_3_h1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "3번도로"
+    },
+    {
+     "id": "un_route_3_h2",
+     "item": "nugget",
+     "qty": 1,
+     "labelKo": "3번도로"
+    }
+   ]
+  },
+  "un_wellspring_cave": {
+   "field": [
+    {
+     "id": "un_wellspring_cave_f0",
+     "item": "escape-rope",
+     "qty": 1,
+     "labelKo": "지하수맥굴",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_wellspring_cave_f1",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "지하수맥굴",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_wellspring_cave_2_f0",
+     "item": "protector",
+     "qty": 1,
+     "labelKo": "지하수맥굴 안쪽",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_wellspring_cave_2_f1",
+     "item": "max-revive",
+     "qty": 1,
+     "labelKo": "지하수맥굴 안쪽",
+     "afterTrainerIdx": 3
+    },
+    {
+     "id": "un_wellspring_cave_2_f2",
+     "item": "tm-focus-blast",
+     "qty": 1,
+     "labelKo": "지하수맥굴 안쪽",
+     "afterTrainerIdx": 4
+    },
+    {
+     "id": "un_wellspring_cave_2_f3",
+     "item": "tm-low-sweep",
+     "qty": 1,
+     "labelKo": "지하수맥굴 안쪽",
+     "afterTrainerIdx": 5
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_wellspring_cave_2_h0",
+     "item": "carbos",
+     "qty": 1,
+     "labelKo": "지하수맥굴 안쪽"
+    },
+    {
+     "id": "un_wellspring_cave_2_h1",
+     "item": "max-revive",
+     "qty": 1,
+     "labelKo": "지하수맥굴 안쪽"
+    },
+    {
+     "id": "un_wellspring_cave_2_h2",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "지하수맥굴 안쪽"
+    }
+   ]
+  },
+  "striaton": {
+   "field": [
+    {
+     "id": "un_striaton_city_f0",
+     "item": "yellow-shard",
+     "qty": 1,
+     "labelKo": "성신시티"
+    },
+    {
+     "id": "un_striaton_city_f1",
+     "item": "timer-ball",
+     "qty": 1,
+     "labelKo": "성신시티"
+    },
+    {
+     "id": "un_striaton_city_f2",
+     "item": "max-elixir",
+     "qty": 1,
+     "labelKo": "성신시티"
+    },
+    {
+     "id": "un_striaton_city_4_f0",
+     "item": "up-grade",
+     "qty": 1,
+     "labelKo": "성신시티 안쪽"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_striaton_city_h0",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "성신시티"
+    },
+    {
+     "id": "un_striaton_city_h1",
+     "item": "full-restore",
+     "qty": 1,
+     "labelKo": "성신시티"
+    }
+   ]
+  },
+  "un_dreamyard": {
+   "field": [
+    {
+     "id": "un_dreamyard_f0",
+     "item": "tm-dream-eater",
+     "qty": 1,
+     "labelKo": "꿈터",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_dreamyard_f1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "꿈터",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_dreamyard_f2",
+     "item": "moon-stone",
+     "qty": 1,
+     "labelKo": "꿈터",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_dreamyard_f3",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "꿈터",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_dreamyard_f4",
+     "item": "reaper-cloth",
+     "qty": 1,
+     "labelKo": "꿈터",
+     "afterTrainerIdx": 3
+    },
+    {
+     "id": "un_dreamyard_2_f0",
+     "item": "iron",
+     "qty": 1,
+     "labelKo": "꿈터 안쪽",
+     "afterTrainerIdx": 4
+    },
+    {
+     "id": "un_dreamyard_2_f1",
+     "item": "dawn-stone",
+     "qty": 1,
+     "labelKo": "꿈터 안쪽",
+     "afterTrainerIdx": 5
+    },
+    {
+     "id": "un_dreamyard_2_f2",
+     "item": "hp-up",
+     "qty": 1,
+     "labelKo": "꿈터 안쪽",
+     "afterTrainerIdx": 6
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_dreamyard_h0",
+     "item": "pp-up",
+     "qty": 1,
+     "labelKo": "꿈터"
+    },
+    {
+     "id": "un_dreamyard_2_h0",
+     "item": "psychic-gem",
+     "qty": 1,
+     "labelKo": "꿈터 안쪽"
+    }
+   ]
+  },
+  "un_rt002": {
+   "field": [
+    {
+     "id": "un_route_2_f0",
+     "item": "full-heal",
+     "qty": 1,
+     "labelKo": "2번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_2_f1",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "2번도로",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_route_2_f2",
+     "item": "calcium",
+     "qty": 1,
+     "labelKo": "2번도로",
+     "afterTrainerIdx": 2,
+     "hm": [
+      "strength"
+     ]
+    },
+    {
+     "id": "un_route_2_f3",
+     "item": "carbos",
+     "qty": 1,
+     "labelKo": "2번도로",
+     "afterTrainerIdx": 3
+    },
+    {
+     "id": "un_route_2_f4",
+     "item": "repeat-ball",
+     "qty": 1,
+     "labelKo": "2번도로",
+     "afterTrainerIdx": 4
+    },
+    {
+     "id": "un_route_2_f5",
+     "item": "max-revive",
+     "qty": 1,
+     "labelKo": "2번도로",
+     "afterTrainerIdx": 5
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_2_h0",
+     "item": "max-revive",
+     "qty": 1,
+     "labelKo": "2번도로"
+    },
+    {
+     "id": "un_route_2_h1",
+     "item": "pp-max",
+     "qty": 1,
+     "labelKo": "2번도로"
+    }
+   ]
+  },
+  "accumula": {
+   "field": [
+    {
+     "id": "un_accumula_town_f0",
+     "item": "full-heal",
+     "qty": 1,
+     "labelKo": "넝쿨마을"
+    },
+    {
+     "id": "un_accumula_town_f1",
+     "item": "repeat-ball",
+     "qty": 1,
+     "labelKo": "넝쿨마을"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_accumula_town_h0",
+     "item": "max-repel",
+     "qty": 1,
+     "labelKo": "넝쿨마을"
+    }
+   ]
+  },
+  "un_rt001": {
+   "field": [
+    {
+     "id": "un_route_1_f0",
+     "item": "prism-scale",
+     "qty": 1,
+     "labelKo": "1번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_1_f1",
+     "item": "full-restore",
+     "qty": 1,
+     "labelKo": "1번도로",
+     "afterTrainerIdx": 3
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_1_h0",
+     "item": "ultra-ball",
+     "qty": 1,
+     "labelKo": "1번도로"
+    },
+    {
+     "id": "un_route_1_h1",
+     "item": "protein",
+     "qty": 1,
+     "labelKo": "1번도로"
+    }
+   ]
+  },
+  "nuvema": {
+   "field": [
+    {
+     "id": "un_nuvema_town_3_f0",
+     "item": "kings-rock",
+     "qty": 1,
+     "labelKo": "마름꽃마을 안쪽"
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_nuvema_town_h0",
+     "item": "zinc",
+     "qty": 1,
+     "labelKo": "마름꽃마을"
+    }
+   ]
+  },
+  "un_rt017": {
+   "field": [
+    {
+     "id": "un_route_17_f0",
+     "item": "blue-shard",
+     "qty": 1,
+     "labelKo": "17번수로",
+     "afterTrainerIdx": 0,
+     "hm": [
+      "surf"
+     ]
+    },
+    {
+     "id": "un_route_17_f1",
+     "item": "dive-ball",
+     "qty": 1,
+     "labelKo": "17번수로",
+     "afterTrainerIdx": 2,
+     "hm": [
+      "surf"
+     ]
+    },
+    {
+     "id": "un_route_17_f2",
+     "item": "pearl-string",
+     "qty": 1,
+     "labelKo": "17번수로",
+     "afterTrainerIdx": 4,
+     "hm": [
+      "surf"
+     ]
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_17_h0",
+     "item": "blue-shard",
+     "qty": 1,
+     "labelKo": "17번수로",
+     "hm": [
+      "surf"
+     ]
+    },
+    {
+     "id": "un_route_17_h1",
+     "item": "shoal-salt",
+     "qty": 1,
+     "labelKo": "17번수로",
+     "hm": [
+      "surf"
+     ]
+    },
+    {
+     "id": "un_route_17_h2",
+     "item": "shoal-shell",
+     "qty": 1,
+     "labelKo": "17번수로",
+     "hm": [
+      "surf"
+     ]
+    }
+   ]
+  },
+  "un_rt018": {
+   "field": [
+    {
+     "id": "un_route_18_f0",
+     "item": "iron",
+     "qty": 1,
+     "labelKo": "18번도로",
+     "afterTrainerIdx": 0
+    },
+    {
+     "id": "un_route_18_f1",
+     "item": "star-piece",
+     "qty": 1,
+     "labelKo": "18번도로",
+     "afterTrainerIdx": 1
+    },
+    {
+     "id": "un_route_18_f2",
+     "item": "zinc",
+     "qty": 1,
+     "labelKo": "18번도로",
+     "afterTrainerIdx": 2
+    },
+    {
+     "id": "un_route_18_f3",
+     "item": "tm-zen-headbutt",
+     "qty": 1,
+     "labelKo": "18번도로",
+     "afterTrainerIdx": 4
+    },
+    {
+     "id": "un_route_18_f4",
+     "item": "pp-max",
+     "qty": 1,
+     "labelKo": "18번도로",
+     "afterTrainerIdx": 5
+    }
+   ],
+   "hidden": [
+    {
+     "id": "un_route_18_h0",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "18번도로"
+    },
+    {
+     "id": "un_route_18_h1",
+     "item": "prism-scale",
+     "qty": 1,
+     "labelKo": "18번도로"
+    },
+    {
+     "id": "un_route_18_h2",
+     "item": "pp-max",
+     "qty": 1,
+     "labelKo": "18번도로"
+    },
+    {
+     "id": "un_route_18_h3",
+     "item": "heart-scale",
+     "qty": 1,
+     "labelKo": "18번도로"
+    },
+    {
+     "id": "un_route_18_h4",
+     "item": "pearl-string",
+     "qty": 1,
+     "labelKo": "18번도로"
+    },
+    {
+     "id": "un_route_18_h5",
+     "item": "pearl",
+     "qty": 1,
+     "labelKo": "18번도로"
+    }
+   ]
+  },
+  "un_p2_laboratory": {
+   "field": [
+    {
+     "id": "un_p2_laboratory_2_f0",
+     "item": "dubious-disc",
+     "qty": 1,
+     "labelKo": "P2랩 안쪽"
+    }
+   ],
+   "hidden": []
+  },
+  "un_nature_preserve": {
+   "field": [
+    {
+     "id": "un_nature_preserve_f0",
+     "item": "max-potion",
+     "qty": 1,
+     "labelKo": "자연보호구역"
+    },
+    {
+     "id": "un_nature_preserve_f1",
+     "item": "big-nugget",
+     "qty": 1,
+     "labelKo": "자연보호구역"
+    },
+    {
+     "id": "un_nature_preserve_f2",
+     "item": "rare-candy",
+     "qty": 1,
+     "labelKo": "자연보호구역"
+    }
+   ],
+   "hidden": []
+  }
+ },
  "leads": [
   {
    "stageId": "un_cobalion",
@@ -7280,6 +12041,110 @@
    "afterKo": "이렇게 아무것도 없는 곳을 찾아보면 좋은 게 발견된다니까!",
    "source": "b2w2_ko:260:1 b2w2_ko:260:0",
    "adapted": true
+  },
+  {
+   "id": "victory_prize",
+   "at": "victory_road",
+   "placeKo": "챔피언로드",
+   "nameKo": "베테랑",
+   "sprite": "trainers/unova/veteran_m.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "pp-max",
+     "qty": 1
+    }
+   ],
+   "allTrainers": true,
+   "lineKo": "이 길의 트레이너를 모두 이겼구나! 이걸 받아 줘!",
+   "waitKo": "이 길의 트레이너를 모두 이기면 좋은 걸 줄게!",
+   "afterKo": "그 힘이라면 리그에서도 통할 거야!",
+   "source": "authored_system",
+   "adapted": true
+  },
+  {
+   "id": "dome_prize",
+   "at": "un_sports_dome",
+   "placeKo": "스포츠 돔",
+   "nameKo": "안내원",
+   "sprite": "trainers/unova/clerk_f.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "rare-candy",
+     "qty": 1
+    }
+   ],
+   "allTrainers": "domeCleared",
+   "lineKo": "오늘의 선수를 모두 이기셨군요! 기념품을 받아 주세요!",
+   "waitKo": "지금 명단의 선수를 모두 이기면 기념품을 드려요!",
+   "afterKo": "다음 시합도 기대할게요!",
+   "source": "authored_system",
+   "adapted": true
+  },
+  {
+   "id": "cruise_prize",
+   "at": "un_royal_unova",
+   "placeKo": "로열하나호",
+   "nameKo": "승무원",
+   "sprite": "trainers/unova/waiter.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "rare-candy",
+     "qty": 1
+    }
+   ],
+   "allTrainers": "cruiseCleared",
+   "lineKo": "배 안의 트레이너를 모두 이기셨군요! 이걸 받아 주세요!",
+   "waitKo": "배 안의 트레이너를 모두 이기면 선물을 드려요!",
+   "afterKo": "다음 항해에서도 좋은 승부를 보여 주세요!",
+   "source": "authored_system",
+   "adapted": true
+  },
+  {
+   "id": "nacrene_cover",
+   "at": "nacrene",
+   "placeKo": "칠보박물관",
+   "nameKo": "알로에",
+   "sprite": "trainers/unova/lenora.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "cover-fossil",
+     "qty": 1
+    }
+   ],
+   "when": {
+    "path": "unova.fossil",
+    "equals": "564"
+   },
+   "lineKo": "덮개화석이구나! 좋은 선택이야!",
+   "afterKo": "그 녀석을 복원할 거면 우리 안내원에게 부탁하거라!",
+   "source": "b2w2_ko:23:13",
+   "adapted": true
+  },
+  {
+   "id": "nacrene_plume",
+   "at": "nacrene",
+   "placeKo": "칠보박물관",
+   "nameKo": "알로에",
+   "sprite": "trainers/unova/lenora.png",
+   "kind": "gift",
+   "items": [
+    {
+     "slug": "plume-fossil",
+     "qty": 1
+    }
+   ],
+   "when": {
+    "path": "unova.fossil",
+    "equals": "566"
+   },
+   "lineKo": "깃털화석이구만! 역시 보는 눈이 다르네!",
+   "afterKo": "그 녀석을 복원할 거면 우리 안내원에게 부탁하거라!",
+   "source": "b2w2_ko:23:14",
+   "adapted": true
   }
  ],
  "berryFields": [],
@@ -7472,6 +12337,26 @@
     "whenKo": "챔피언을 이기면",
     "champion": true
    }
-  ]
+  ],
+  "leftInTown": {
+   "castelia": [
+    "un_tw_castelia"
+   ],
+   "nimbasa": [
+    "un_tw_nimbasa"
+   ],
+   "driftveil": [
+    "un_tw_driftveil"
+   ],
+   "icirrus": [
+    "un_tw_icirrus"
+   ],
+   "striaton": [
+    "un_tw_striaton"
+   ],
+   "accumula": [
+    "un_tw_accumula"
+   ]
+  }
  }
 }
