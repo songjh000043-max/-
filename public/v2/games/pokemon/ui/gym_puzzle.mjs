@@ -21,6 +21,7 @@ import { facAsk } from './pt_fac.mjs';
 
 const DIR_KO = { u: '위로', l: '왼쪽으로', d: '아래로', r: '오른쪽으로' };
 const SIDE_KO = { u: '위쪽', l: '왼쪽', d: '아래쪽', r: '오른쪽' };
+const SIDE_SIGN = { 위쪽: '▲', 왼쪽: '◀', 아래쪽: '▼', 오른쪽: '▶' };
 const KEYS = { ArrowUp: 'u', ArrowDown: 'd', ArrowLeft: 'l', ArrowRight: 'r', KeyW: 'u', KeyS: 'd', KeyA: 'l', KeyD: 'r' };
 const ACT_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyZ']);
 /** The view of a DS: so many of the game's pixels across, more or less, so that each is a whole number of the screen's. */
@@ -1060,6 +1061,12 @@ export function createGymPuzzleFeature(ctx) {
 
   /** A narrow button breaks its line before a `·`, never after it. */
   const whole = (text) => text.replace(/ · (.*)$/, (tail) => ` ${tail.trim().replaceAll(' ', '\u00a0')}`);
+  /**
+   * Arrows and the switches that turn them stand four in a row, often of one name: two lines of a narrow button hold this much of it.
+   * Read out, the button keeps its whole name.
+   */
+  const brief = (kind, name) => (kind === 'spin' ? name.replace(/^(\S+) 화살표 밟기/, (_, side) => `${SIDE_SIGN[side]} 화살표`).replace(/에서 (\d번째)$/, ' $1')
+    : kind === 'star' ? name.replace(' 돌리기', '') : name);
   /** The leader, or the two who stand side by side: the first of them is the last trainer of the story. */
   function bossKo() {
     const { boss, trainers } = stageOf(ui.id);
@@ -1148,12 +1155,12 @@ export function createGymPuzzleFeature(ctx) {
       type: 'button',
       className: 'pk-btn',
       dataset: { pkGymGoal: key, pkGymKind: kind },
-      ...(kind === 'fence' ? { 'aria-label': `${name}. ${howKo()}` } : kind === 'leader' ? { 'aria-label': name } : {}),
+      ...(kind === 'fence' ? { 'aria-label': `${name}. ${howKo()}` } : kind === 'leader' || brief(kind, name) !== name ? { 'aria-label': name } : {}),
       onClick: () => { if (free() && !routing) { hover(null); ui.runs.get(key)?.run(); } },
       onPointerenter: (ev) => { if (ev.pointerType === 'mouse') hover(ui.runs.get(key)?.spot); },
       onPointerleave: () => hover(null),
       // One of four on a phone, the button is too narrow for the job as well: its colour tells it.
-    }, kind === 'leader' ? [el('span', { className: 'pk-gym-job', text: `${LEADER_KO} ` }), whole(name.slice(LEADER_KO.length + 1))] : [whole(name)])) : [el('p', { className: 'pk-ctrl-hint', text: none })]));
+    }, kind === 'leader' ? [el('span', { className: 'pk-gym-job', text: `${LEADER_KO} ` }), whole(name.slice(LEADER_KO.length + 1))] : [whole(brief(kind, name))])) : [el('p', { className: 'pk-ctrl-hint', text: none })]));
   }
 
   function controls() {

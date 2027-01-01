@@ -74,6 +74,27 @@ const WEIGHTS = {
   abilities: 8,
   'kanto-world': 8,
   ptscreens: 8,
+  // Hoenn: 호연 초기 추정치, W4-QA/CI 실측 후 보정 (first guesses after the same specs of Kanto and Johto, not measured yet).
+  'hoenn-fit': 39,
+  'hoenn-qa': 27,
+  'hoenn-ui': 21,
+  'hoenn-facilities': 16,
+  'hoenn-gym-puzzles': 14,
+  'hoenn-mega': 12,
+  'hoenn-puzzles': 10,
+  'hoenn-story': 10,
+  'hoenn-trainers': 10,
+  'hoenn-world': 10,
+  'hoenn-data': 8,
+  'hoenn-gyms': 8,
+  'hoenn-hms': 8,
+  'hoenn-league': 8,
+  'hoenn-legends': 8,
+  'hoenn-opening': 8,
+  'hoenn-safari': 8,
+  'hoenn-sprites': 8,
+  'hoenn-tower': 8,
+  'hoenn-wild': 8,
 };
 
 const testDirUrl = process.env.SHARD_TEST_DIR

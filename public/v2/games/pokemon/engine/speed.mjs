@@ -411,12 +411,15 @@ const BY_HAND = '이 승부는 직접 싸워 주세요';
 /** The one who waits at the end of everything (`boss.again: 'daily'`, `boss.byHand`), the first time and every time after. */
 const isLastBoss = (stage, trainer) => (stage?.boss?.again === 'daily' || stage?.boss?.byHand === true) && (!trainer || trainer.id === stage.boss.id);
 
+/** A Pokémon of the story the player meets in person: it has to be caught, or its stage says so (`wildBoss.byHand`). */
+const isOwnMeeting = (stage, rs) => mustCatch(stage, rs) || stage?.wildBoss?.byHand === true;
+
 /** Why speed mode leaves this battle to the player ('' = it plays the turns itself). */
 export function speedHoldReason(db, rs, battle) {
   if (battle.disguise) return battle.disguise.holdKo;
   if (battle.special && !WILD_SPECIALS.has(battle.special.kind)) return BY_HAND;
   if (battle.kind === 'boss' && battle.enemyTrainer && isLastBoss(getStage(db, battle.stageId, rs), battle.enemyTrainer)) return BY_HAND;
-  if (battle.kind === 'wildBoss' && mustCatch(getStage(db, battle.stageId, rs), rs)) return '여기 포켓몬은 직접 만나 보세요';
+  if (battle.kind === 'wildBoss' && isOwnMeeting(getStage(db, battle.stageId, rs), rs)) return '여기 포켓몬은 직접 만나 보세요';
   if (battle.lure === true) return '불러낸 포켓몬은 직접 만나 보세요';
   const foe = battle.enemySide?.team?.[0];
   if (battle.kind === 'wild' && foe && rs?.roamers?.[foe.key]?.uid === foe.uid) return '떠돌아다니는 포켓몬은 직접 만나 보세요';
@@ -657,7 +660,7 @@ export async function runSpeedMode(db, regionState, api, { budget = null, devMod
 
     // Only battles are left from here on. The opponent steps up at once: the next point is for the first turn.
     if (party.length === 0) { out.reason = 'no_party'; break; }
-    if (phase === 'wildBoss' && mustCatch(stage, rs)) { out.reason = 'legendary'; break; }
+    if (phase === 'wildBoss' && isOwnMeeting(stage, rs)) { out.reason = 'legendary'; break; }
     if (phase === 'boss' && isLastBoss(stage)) { out.reason = 'by_hand'; out.holdKo = BY_HAND; break; }
     const opts = nextBattleOptions(db, rs, summary);
     if (opts?.disguise) { out.reason = 'by_hand'; out.holdKo = opts.disguise.holdKo; break; }

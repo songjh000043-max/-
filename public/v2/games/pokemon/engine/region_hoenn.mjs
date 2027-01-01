@@ -140,7 +140,7 @@ export function rollSoot(random = Math.random) {
 
 /** After every battle: the Mega and Primal forms that showed themselves, and the ash of Route 113. Returns a line to say, or ''. */
 function onBattleEnd(db, rs, battle, outcome) {
-  const own = rs?.hoenn;
+  const own = rs?.hoenn || (rs?.started ? mine(rs) : null); // a new game has no corner of its own before it is opened again
   if (!own) return ''; // a facility's own view of the save
   if (battle.megaMet?.length) own.megaSeen = [...new Set([...(own.megaSeen || []), ...battle.megaMet])];
   if (!['win', 'caught'].includes(outcome) || battle.devMode || battle.noGain || battle.stageId !== ASH.stageId || !(rs.bag?.[ASH.sack] > 0)) return '';
