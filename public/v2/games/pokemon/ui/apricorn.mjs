@@ -118,7 +118,7 @@ export function createApricornFeature(ctx) {
     }
     const { box, made } = apricornState(rs);
     const total = COLORS.reduce((sum, c) => sum + box[c], 0);
-    const shell = windowOf(rs, { name: BOX, title: getItem(db, BOX_ITEM)?.nameKo || '규토리케이스', subtitle: `색마다 ${BOX_MAX}개까지`, who: me(rs), line: total ? '모은 규토리가 들어 있다.' : '케이스가 비어 있다. 규토리 나무를 찾아보자!', redraw: true });
+    const shell = windowOf(rs, { name: BOX, title: getItem(db, BOX_ITEM)?.nameKo || '규토리케이스', subtitle: `색마다 ${BOX_MAX}개까지`, who: me(rs), line: total ? `규토리가 ${total}개 들어 있다.` : '케이스가 비어 있다. 규토리 나무를 찾아보자!', redraw: true });
     shell.show(
       el('div', { className: 'pk-apr-box' }, COLORS.map((c) => cell(c, box[c], { dataset: { pkApricorn: c } }))),
       hasBlender(rs) ? el('div', { className: 'pk-apr-acts' }, [ptButton('규드링크 만들기', { tone: 'main', dataset: { pkApricornOpen: 'juice' }, onClick: openJuice })]) : null,
@@ -205,7 +205,7 @@ export function createApricornFeature(ctx) {
       ctx.toast('규셰이커는 포켓슬론돔의 규드링크숍에서 받을 수 있어요.');
       return;
     }
-    const shell = windowOf(rs, { name: JUICE, title: '규셰이커', subtitle: '규드링크 만들기', who: me(rs), redraw: true });
+    const shell = windowOf(rs, { name: JUICE, title: '규셰이커', who: me(rs), redraw: true });
     let sure = false;
     const say = (now) => ({
       empty: '규토리를 셰이커에 넣을 수 있습니다. 1개로도 만들 수 있지만 많이 넣으면 맛도 좋아진다!',
@@ -294,8 +294,8 @@ export function createApricornFeature(ctx) {
     quick(rs) {
       const town = ctx.townHere(rs);
       const out = [];
-      if (town?.facilities?.includes(KURT) && kurtOpen(db, rs)) out.push({ id: KURT, label: '강집의 공방', sub: '규토리로 볼 만들기' });
-      if (town?.facilities?.includes(STAND)) out.push({ id: STAND, label: '규드링크숍', sub: '규드링크' });
+      if (town?.facilities?.includes(KURT) && kurtOpen(db, rs)) out.push({ id: KURT, label: '강집의 공방' });
+      if (town?.facilities?.includes(STAND)) out.push({ id: STAND, label: '규드링크숍' });
       const trees = hasBox(rs) ? here(rs) : [];
       if (trees.length) {
         const ripe = trees.filter((t) => { const s = treeState(db, rs, t); return s.ripe && !s.lockKo; }).length;

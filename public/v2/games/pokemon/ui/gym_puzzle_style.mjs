@@ -2,7 +2,7 @@
 
 export const GYM_PUZZLE_CSS = String.raw`
 .game-host[data-game="pokemon"] .pk-gym-view { position: absolute; inset: 0; overflow: hidden; background: #101216; }
-.game-host[data-game="pokemon"] .pk-gym-canvas { display: block; width: 100%; height: 100%; cursor: pointer; touch-action: manipulation; }
+.game-host[data-game="pokemon"] .pk-gym-canvas { display: block; width: 100%; height: 100%; cursor: pointer; touch-action: pan-x pan-y; }
 .game-host[data-game="pokemon"] .pk-gym-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
 .game-host[data-game="pokemon"] .pk-gym-goals { min-height: 52px; }
 .game-host[data-game="pokemon"] .pk-gym-goals > .pk-ctrl-hint { align-self: center; text-align: center; }

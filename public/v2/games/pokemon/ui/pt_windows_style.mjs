@@ -1,4 +1,4 @@
-// Styles: the story and system windows (see pt_windows.mjs) and the town map view (town_map.mjs).
+// Styles: the story and system windows (see pt_windows.mjs).
 // The look of the battle sub-screens: slate floor, white boxes with a dark line, blue head lines.
 const R = '.game-host[data-game="pokemon"] .pk-win';
 
@@ -113,58 +113,6 @@ ${R} .pk-win-dev-line input[type="number"] { width: 72px; }
 ${R} .pk-win-dev-line input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: #286c84; }
 ${R} .pk-input { border: 2px solid #5a5a6b; border-radius: 0; background: #fff; color: #283038; color-scheme: light; }
 
-/* Town map: the map at a whole scale, what is under the finger beside or below it */
-${R} .pk-tmap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
-${R} .pk-tmap-banner { display: flex; align-items: center; gap: 10px; min-height: 40px; box-sizing: border-box; padding: 4px 12px; border: 2px solid #292929; background: #fff; font-size: 14px; font-weight: 700; line-height: 1.4; word-break: keep-all; }
-${R} .pk-tmap-banner-ico { flex: none; display: grid; place-items: center; width: 32px; height: 32px; color: #506070; }
-${R} .pk-tmap-banner-ico img { width: 32px; height: 32px; image-rendering: pixelated; }
-${R} .pk-tmap-banner-ico svg { width: 18px; height: 18px; }
-${R} .pk-tmap-frame { width: 100%; box-sizing: content-box; justify-self: center; border: 2px solid #292929; border-radius: 0; margin-inline: -2px; }
-${R} .pk-tmap-side { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; min-width: 0; }
-${R} .pk-tmap-info-in { display: grid; align-content: start; gap: 8px; min-height: 146px; padding: 10px; font-size: 14px; line-height: 1.5; word-break: keep-all; }
-${R} .pk-tmap-info-in > .pk-tmap-fly { align-self: end; }
-${R} .pk-win-bar .pk-tmap-swatch { flex: none; }
-${R} .pk-tmap-name { flex: 1 1 auto; min-width: 0; font-size: 15px; }
-${R} .pk-tmap-state { font-size: 13px; font-weight: 700; color: #2048a0; }
-${R} .pk-tmap-state.is-locked { color: #8a3040; }
-${R} .pk-tmap-state.is-terrain { color: #506070; }
-${R} .pk-tmap-tags { display: flex; flex-wrap: wrap; gap: 4px; }
-${R} .pk-tmap-tag { display: inline-flex; align-items: center; min-height: 28px; box-sizing: border-box; padding: 1px 6px; border: 1px solid #94adbd; background: #e7f2f8; font-size: 12px; font-weight: 600; }
-/* A name to press: 6px beyond its border, 40px to hit; the lines stand so far apart that two of them only touch */
-${R} .pk-tmap-tags:has(> button) { row-gap: 12px; }
-${R} button.pk-tmap-tag { position: relative; }
-${R} button.pk-tmap-tag::after { content: ""; position: absolute; inset: -7px -3px; }
-${R} .pk-tmap-lock-ico { flex: none; display: inline-grid; width: 12px; height: 12px; }
-${R} .pk-tmap-lockbadge { position: absolute; top: 6px; right: 6px; z-index: 4; display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 2px solid #292929; background: #414152; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.4; white-space: nowrap; pointer-events: none; }
-${R} .pk-tmap-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: #fff; font-size: 13px; }
-${R} .pk-tmap-legend > span:not(.pk-tmap-swatch) { margin-right: 8px; }
-${R} .pk-tmap-swatch { display: inline-block; width: 12px; height: 12px; box-sizing: border-box; border: 2px solid #fff; box-shadow: 0 0 0 1px #292929; }
-${R} .pk-tmap-swatch.is-red { background: #f66a6a; }
-${R} .pk-tmap-swatch.is-blue { background: #738bff; }
-${R} .pk-tmap-swatch.is-green { background: #94d529; }
-${R} .pk-tmap-swatch.is-locked { background: #9c9c9c; }
-${R} .pk-tmap-lead { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; box-sizing: border-box; min-height: 40px; margin: 0; padding: 8px 10px; border: 0; border-radius: 0; background: #fff; color: #283038; font: inherit; text-align: left; }
-${R} button.pk-tmap-lead { cursor: pointer; }
-@media (hover: hover) { ${R} button.pk-tmap-lead:hover { background: #e7f2f8; color: #283038; } }
-${R} p.pk-tmap-lead.is-waiting { color: #506070; font-size: 13px; line-height: 1.45; word-break: keep-all; }
-${R} .pk-tmap-lead + .pk-tmap-lead { border-top: 1px solid #acbdc5; }
-${R} .pk-tmap-lead.is-here { background: #ceffc6; }
-${R} .pk-tmap-lead.is-locked { background: #e7ebee; color: #506070; }
-${R} .pk-tmap-lead-text { display: grid; min-width: 0; font-size: 14px; line-height: 1.4; word-break: keep-all; }
-${R} .pk-tmap-lead-text > span { font-size: 13px; }
-${R} .pk-tmap-lead-here { flex: none; font-size: 13px; font-weight: 700; }
-@container pk-modal (min-width: 480px) {
-  ${R} .pk-tmap-frame { width: 432px; }
-}
-@media (min-height: 730px) {
-  @container pk-modal (min-width: 920px) {
-    ${R} .pk-tmap { grid-template-columns: 652px minmax(0, 1fr); }
-    ${R} .pk-tmap-banner { grid-column: 1 / -1; }
-    ${R} .pk-tmap-frame { width: 648px; margin-inline: 0; }
-    ${R} .pk-tmap-side { max-height: 508px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #acbdc5 #414152; }
-    ${R} .pk-tmap-info-in { min-height: 230px; }
-  }
-}
 @container pk-modal (max-width: 480px) {
   ${R} .pk-win-grid { grid-template-columns: minmax(0, 1fr); }
   ${R} .pk-win-hof { grid-template-columns: repeat(2, minmax(0, 1fr)); }

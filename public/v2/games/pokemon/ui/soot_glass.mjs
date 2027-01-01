@@ -109,6 +109,6 @@ export function createSootGlassFeature(ctx) {
     facilities: [ID],
     opens: (id) => id === ID && Boolean(cfg()),
     open,
-    quick: (rs) => (at(rs) ? [{ id: ID, label: cfg().titleKo, sub: heldOf(rs, cfg().sack) ? `화산재 ${gramsKo(ash().held(rs))}` : '화산재로 만드는 도구' }] : []),
+    quick: (rs) => (at(rs) ? [{ id: ID, label: cfg().titleKo, sub: heldOf(rs, cfg().sack) ? `화산재 ${gramsKo(ash().held(rs))}` : '' }] : []),
   };
 }

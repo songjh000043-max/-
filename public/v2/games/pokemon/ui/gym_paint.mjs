@@ -686,7 +686,7 @@ export function createGymPainter(def, { people, onReady }) {
     const hides = ({ t, no, spot }) => !s.moved?.[no] && s.bang !== no && unlit(spot.x, spot.z);
     const mates = def.trainers.filter((t) => t.room === board.room).map((t) => { const no = def.trainers.indexOf(t); return { t, no, spot: { ...personAt(def, board, t), ...(s.moved?.[no] || {}) }, won: beaten.has(t.id) }; }).filter((m) => !hides(m));
     // In the dark nobody's look is shown: the marks would tell where the floor is.
-    for (const { t, no, spot, won } of mates) if (!won && !s.moved?.[no] && def.kind !== 'dark_doors' && !def.falls) gaze(g, spot, t.sight, (x, z) => y0(z * T, Math.max(floor.h(x, z), 0)), room);
+    for (const { t, no, spot, won } of mates) if (!won && !s.calm && !s.moved?.[no] && def.kind !== 'dark_doors' && !def.falls) gaze(g, spot, t.sight, (x, z) => y0(z * T, Math.max(floor.h(x, z), 0)), room);
 
     // Everything that stands, from the back to the front.
     const all = standsOf(room).map((o) => ({ pz: o.pz, draw: () => {
@@ -793,7 +793,7 @@ export function createGymPainter(def, { people, onReady }) {
     else { g.globalAlpha = 0.5; ball(g, px, y + 8, 3, 2, pale); g.globalAlpha = 1; }
   }
 
-  /** Where a trainer who was not beaten yet looks: small red marks on the tiles in sight. */
+  /** Where a trainer who was not beaten yet looks: small red marks on the tiles in sight (none in a Gym already won). */
   function gaze(g, { x, z, dir }, sight, yOf, room) {
     const [dx, dz] = DIRS[dir];
     g.fillStyle = '#e82838';
@@ -1226,17 +1226,21 @@ export function createGymPainter(def, { people, onReady }) {
   const iceNow = (s) => (def.ice ? iceLeft(def, { ...s.board, x: Math.round(s.x), z: Math.round(s.z) }) : -1);
 
   let whole = null;
+  const CLOSEST = 5; // the page's pixels for one of the game's, no more on a wide screen: a tile of 80
   const STRIP = 58; // the page's pixels beside the floor that the chart of the halls has for itself
   let map = null; // where that chart is, for a tap on it
   let shown = null; // the part of a long room on the canvas: it glides from one band to the next
+  let cam = null; // where the view from close by was last: `{ room, c, over, look }`, its middle on the floor and how far that lies beyond the edges
+  let slack = [0, 0]; // how far its middle still is from where it belongs: it glides there
   return {
     panning: false,
     peek: null, // the part of a long room that is looked at from afar, by its number: the player stays where they are
     /**
-     * Paints the scene on `canvas` (its own size in device pixels, `zoom` = device pixels for one of the game's, `unit` = for one of the page's). `all` = the
-     * whole floor at once, as large as it fits. Remembers where things are for `at`.
+     * Paints the scene on `canvas` (its own size in device pixels, `zoom` = device pixels for one of the game's, `unit` = for one of the page's). `close` = 0
+     * shows the whole floor at once, as large as it fits; else so many device pixels make one of the game's, round `look` `[x, y]` on the floor or the
+     * player. `held` = fingers are just moving the view. Remembers where things are for `at`.
      */
-    draw(canvas, s, { all = false, zoom = 2, unit = 1, still = false } = {}) {
+    draw(canvas, s, { close = 0, look = null, held = false, zoom = 2, unit = 1, still = false } = {}) {
       const room = roomOf(def, s.board.room);
       const level = s.level ?? (def.water ? def.water.levels[s.board.level] : 0);
       const floor = floorOf(room, level, Boolean(def.winch) && !s.board.winch);
@@ -1252,10 +1256,17 @@ export function createGymPainter(def, { people, onReady }) {
       map = null;
       const peek = !s.wide && room.sections?.[this.peek] ? this.peek : null; // `wide`: from a lookout the whole room is seen for a while, however small
       let V = W; // the width the floor has
-      if (all || s.wide || peek != null) {
-        // Rooms side by side are shown at once while people are large enough on the page, one by one where they would not be.
-        const [x0a, y0a, x1a, y1a] = frameOf(room, floor, 0, false);
-        const parted = !s.wide && Boolean(room.sections) && (peek != null || !(room.parts && Math.min(W / (x1a - x0a), H / (y1a - y0a)) >= unit * SMALL));
+      const box = frameOf(room, floor, 0, false);
+      const [bw, bh] = [box[2] - box[0], box[3] - box[1]];
+      // Rooms side by side are shown at once while people are large enough on the page, one by one where they would not be.
+      const split = Boolean(room.sections) && !(room.parts && Math.min(W / bw, H / bh) >= unit * SMALL);
+      if (def.mini || (own && room.parts && split)) V = W - STRIP * unit; // the chart keeps its strip, however close the view is
+      const least = Math.min(V / bw, H / bh, zoom * 1.5); // the whole room
+      const most = Math.max(zoom, least * 1.6, Math.min(zoom * 2, unit * CLOSEST));
+      const fits = !close || s.wide || peek != null;
+      if (fits) {
+        V = W;
+        const parted = !s.wide && Boolean(room.sections) && (peek != null || split);
         const no = peek ?? (parted ? bandOf(room, Math.round(s.z), Math.round(s.x)) : 0);
         this.parted = parted && Boolean(room.parts);
         if (own && this.parted) V = W - STRIP * unit;
@@ -1269,11 +1280,34 @@ export function createGymPainter(def, { people, onReady }) {
         const [x0, y0, x1, y1] = shown.box;
         k = Math.min(V / (x1 - x0), H / (y1 - y0), zoom * 1.5);
         [ox, oy] = [V / 2 - ((x0 + x1) / 2) * k, H / 2 - ((y0 + y1) / 2) * k];
+      } else k = Math.max(least, Math.min(most, close));
+      /** The middle of the view at `c`, no further than the edges of the floor let it be; what fits altogether stands in the middle. */
+      const inside = (c) => [V, H].map((view, i) => { const [a, b, half] = [box[i], box[i + 2], view / k / 2]; return b - a <= half * 2 + 0.01 ? (a + b) / 2 : Math.max(a + half, Math.min(b - half, c[i])); });
+      if (!fits) {
+        const goal = look || [s.x * T + 8, s.z * T + 6 - s.h * K + floor.top];
+        const to = inside(goal);
+        if (still || cam?.room !== room.id || s.fade) slack = [0, 0];
+        else if (held) slack = goal.map((v, i) => Math.max(-Math.abs(cam.over[i]), Math.min(Math.abs(cam.over[i]), v - to[i])) * 0.84);
+        else if (look !== cam.look) slack = cam.c.map((v, i) => v - to[i]);
+        else slack = slack.map((v) => (Math.abs(v * k) < 1 ? 0 : v * 0.84));
+        this.panning = slack.some(Boolean);
+        [ox, oy] = [Math.round(V / 2 - (to[0] + slack[0]) * k), Math.round(H / 2 - (to[1] + slack[1]) * k)];
+        shown = { room: room.id, box: [-ox / k, -oy / k, (V - ox) / k, (H - oy) / k] }; // the way back to a part of the floor begins here
+      }
+      const c = [(V / 2 - ox) / k, (H / 2 - oy) / k];
+      const edge = inside(c);
+      cam = { room: room.id, c, over: c.map((v, i) => v - edge[i]), look: fits ? undefined : look };
+      if (Number.isInteger(k) && !fits) {
+        g.imageSmoothingEnabled = false;
+        g.setTransform(k, 0, 0, k, ox, oy);
+        paint(g, s);
+        g.setTransform(1, 0, 0, 1, 0, 0);
+      } else {
         // Every pixel is drawn a whole number of times as large first and brought to size then: sharp at any size.
         const n = Math.max(1, Math.ceil(k - 0.02));
         const [a, b] = [Math.max(0, Math.floor(-ox / k)), Math.max(0, Math.floor(-oy / k))];
         const [w, h] = [Math.min(fw, Math.ceil((W - ox) / k)) - a, Math.min(fh, Math.ceil((H - oy) / k)) - b];
-        if (!whole || whole.width !== w * n || whole.height !== h * n) whole = page(w * n, h * n);
+        if (!whole || whole.width < w * n || whole.height < h * n) whole = page(Math.max(whole?.width || 0, w * n), Math.max(whole?.height || 0, h * n));
         const q = whole.getContext('2d');
         q.setTransform(1, 0, 0, 1, 0, 0);
         q.fillStyle = empty;
@@ -1283,19 +1317,11 @@ export function createGymPainter(def, { people, onReady }) {
         paint(q, s);
         g.imageSmoothingEnabled = true;
         g.imageSmoothingQuality = 'high';
-        g.drawImage(whole, ox + a * k, oy + b * k, w * k, h * k);
-      } else {
-        if (def.mini) V = W - STRIP * unit;
-        const [vw, vh] = [V / k, H / k];
-        const [cx, cy] = [s.x * T + 8, s.z * T + 6 - s.h * K + floor.top];
-        const hold = (c, size, view) => (size <= view ? (view - size) / 2 : Math.round(Math.max(view - size, Math.min(0, view / 2 - c))));
-        [ox, oy] = [Math.round(hold(cx, flat ? floor.w : fw - 16, vw)) * k, Math.round(hold(cy, fh, vh)) * k];
-        g.imageSmoothingEnabled = false;
-        g.setTransform(k, 0, 0, k, ox, oy);
-        paint(g, s);
-        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.drawImage(whole, 0, 0, w * n, h * n, ox + a * k, oy + b * k, w * k, h * k);
       }
-      this.view = { ox, oy, k, floor, room, level };
+      // `free` = how far the picture can be moved to the right, left, down and up before its edge shows.
+      const free = fits ? [0, 0, 0, 0] : [box[0], box[1]].flatMap((v, i) => { const [o, view, size] = [[ox, oy][i], [V, H][i], [bw, bh][i] * k]; return size <= view + 1 ? [0, 0] : [Math.max(0, -v * k - o), Math.max(0, o + v * k + size - view)]; });
+      this.view = { ox, oy, k, floor, room, level, V, H, least, most, free, split };
       if (def.warps) { // the other rooms lie in the shade: only a panel leads there
         const [x0, z0, x1, z1] = room.sections[bandOf(room, Math.round(s.z), Math.round(s.x))].map((v, i) => (v + (i > 1 ? 1 : 0)) * T);
         const [l, t, a, b] = [ox + x0 * k, oy + (z0 + floor.top) * k, ox + x1 * k, oy + (z1 + floor.top + 3) * k];
@@ -1312,7 +1338,7 @@ export function createGymPainter(def, { people, onReady }) {
           ball(g, mx, my, 3.4 * unit, 3.4 * unit, '#182030'); ball(g, mx, my, 2.4 * unit, 2.4 * unit, '#ff5040');
         }
       } else {
-        if (all && this.parted) chart(g, room, this.band, W, unit);
+        if (fits && this.parted) chart(g, room, this.band, W, unit);
         if (!s.fade) marks(g, s, this.view, unit, level);
       }
       if (s.fade) { g.globalAlpha = Math.min(1, s.fade); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }

@@ -69,7 +69,7 @@ export function renderRegionHub(regions, saveState, {
 
   const note = el('div', {
     className: 'pk-hubx-note',
-    text: '지방의 챔피언을 이기면 그 지방은 클리어예요. 새 지방에서는 처음부터 키우고, 그 지방도 클리어하면 전국 PC에 맡긴 포켓몬을 꺼내 쓸 수 있어요.',
+    text: '챔피언이 된 지방에서는 전국 PC의 포켓몬을 꺼낼 수 있어요.',
   });
 
   const { backdrop } = createPtModal({

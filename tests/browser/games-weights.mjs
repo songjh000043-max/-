@@ -7,6 +7,7 @@
 //   unova-qa: 120 s alone with one worker on a Mac, x 1.19 (what five older specs differ by). It has not run on CI yet.
 //   other unova-*, contract, looks, shiny, hoenn-league, hoenn-story, johto-sprites, johto-world, kanto-tower:
 //   the mean of the two-worker runs 53166270774 and 53165706752, x 1.38 (what the older specs differ by).
+//   reentry: an estimate too, 5 s with two workers on a Mac. It has not run on CI yet.
 export const WEIGHTS = {
   'games-pokemon': 190,
   'unova-qa': 143,
@@ -39,6 +40,8 @@ export const WEIGHTS = {
   'hoenn-qa': 29,
   'hoenn-ui': 27,
   ptfly: 27,
+  mapview: 40,
+  'gym-visit': 25,
   'unova-fit': 27,
   phone: 26,
   facilities: 23,
@@ -80,6 +83,7 @@ export const WEIGHTS = {
   looks: 10,
   ptscreens: 10,
   radar: 10,
+  reentry: 10,
   secret: 10,
   'kanto-puzzles': 9,
   'unova-wild': 9,

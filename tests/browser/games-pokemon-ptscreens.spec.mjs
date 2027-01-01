@@ -1,5 +1,6 @@
 // 본가 Pt 화면 v2: 도감·트레이너 카드·지방 허브가 원본 그림으로 뜨고, 넘침·깨진 그림·예전 문구가 없다.
 import { test, expect } from '@playwright/test';
+import { installMapSeat } from './games-kit.mjs';
 
 test.use({ actionTimeout: 8000 });
 
@@ -118,27 +119,35 @@ const openWith = (page, menu, patch) => page.evaluate(async ([menu, patch]) => {
 test('타운맵: 지금 있는 곳부터 보이고, 소문 줄을 누르면 그곳이 골라지고, 조용한 소문은 한 줄 안내로만 남는다', async ({ page }) => {
   const errors = await open(page, { width: 390, height: 844, theme: 'light' });
   await page.mouse.move(2, 2);
-  const map = page.locator('[data-pk-modal="town-map"]');
+  const map = page.locator('.pk-map-layer');
+  const board = page.locator('.pk-tmap-leads');
+  const words = page.locator('.pk-map-name, .pk-map-kind');
   await page.evaluate(() => window.__pkDebug.openMenu('map'));
-  await expect(map.locator('.pk-tmap-side')).toContainText('202번도로');
-  await expect(map.locator('.pk-tmap-side')).toContainText('지금 있는 곳');
-  await expect(map.locator('[data-pk-lead-waiting]')).toHaveCount(0);
+  await expect(words.first()).toContainText('202번도로');
+  await expect(words.nth(1)).toContainText('지금 있는 곳');
+  await expect(page.locator('[data-pk-lead-waiting]')).toHaveCount(0);
 
   const lead = (id, mapId, state, more) => ({ stageId: id, mapId, titleKo: id, kind: 'legend', hintKo: '소문이 있어요', lockReasonKo: '', state, ...more });
-  const mount = (leads) => show(page, ({ W, db, rs, arg }) => W.renderTownMap(db, Object.assign(rs, { hms: ['fly'], badges: db.rules.badges.map((b) => b.id) }), { leads: arg, onLead() {}, onFly() {} }), leads);
+  await page.evaluate(installMapSeat);
+  const mount = (leads) => page.evaluate(async (told) => {
+    const { renderTownMap } = await import('../ui/pt_windows.mjs');
+    const host = document.querySelector('.game-host');
+    host.replaceChildren();
+    const rs = window.__pkDebug.getState().regions.sinnoh, db = window.__pkDebug.getDb();
+    Object.assign(rs, { hms: ['fly'], badges: db.rules.badges.map((b) => b.id) });
+    window.__seatMap((onWords) => renderTownMap(db, rs, { leads: told, onLead() {}, onFly() {}, onWords }), host);
+  }, leads);
   const quiet = lead('b', 'LAKE_VERITY', 'locked', { quiet: true, lockReasonKo: '숨은 까닭' });
   await mount([quiet]);
-  await expect(map.locator('[data-pk-lead-waiting]')).toHaveText('난천과 다시 겨뤄 이기면 전설의 포켓몬 소문이 들려와요');
+  await expect(page.locator('[data-pk-lead-waiting]')).toHaveText('난천과 다시 겨뤄 이기면 전설의 포켓몬 소문이 들려와요');
   await expect(map.locator('.pk-tmap-mark')).toHaveCount(0);
-  await expect(map).not.toContainText('숨은 까닭');
-  await expect(map).not.toContainText('?가 있는 곳');
+  await expect(board).not.toContainText('숨은 까닭');
 
   await mount([lead('진실호수', 'LAKE_VERITY', 'open'), quiet]);
-  await expect(map).toContainText('?가 있는 곳을 누르면');
-  await expect(map.locator('button.pk-tmap-lead')).toHaveCount(1);
-  await expect(map.locator('[data-pk-lead-waiting]')).toHaveCount(1);
-  await map.locator('button.pk-tmap-lead').click();
-  await expect(map.locator('.pk-tmap-side')).toContainText('진실호수');
+  await expect(board.locator('button.pk-tmap-lead')).toHaveCount(1);
+  await expect(page.locator('[data-pk-lead-waiting]')).toHaveCount(1);
+  await board.locator('button.pk-tmap-lead').click();
+  await expect(words.first()).toHaveText('진실호수');
   expect(errors).toEqual([]);
 });
 
@@ -152,7 +161,7 @@ test('클리어: 전당 창 첫 줄, 지방 표시, 모든 이야기를 마친 �
   await expect(modal.locator('.pk-region-card').first().locator('.pk-hubx-title')).toContainText('클리어');
   await expect(modal).not.toContainText('전당 등록');
   await show(page, ({ W, db, rs }) => W.renderJourneyLog(db, rs, '', {}));
-  await expect(modal.locator('.pk-win-goal')).toHaveText('모든 이야기를 마쳤어요. 소문을 따라가거나 도감을 채워 보세요.');
+  await expect(modal.locator('.pk-win-goal')).toHaveText('모든 이야기를 마쳤다!');
   expect(errors).toEqual([]);
 });
 
@@ -176,7 +185,6 @@ test('가방: 빈 주머니는 무엇이 들어가는지 말하고, 비전머신
   const pocket = (id) => bag.locator(`[data-pk-bag-tab="${id}"]`).click();
   await pocket('balls');
   await expect(bag.locator('.pk-bagx-list')).toContainText('이 주머니는 비어 있어요.');
-  await expect(bag.locator('.pk-bagx-detail')).toContainText('포켓몬을 잡는 볼이 들어가요.');
   await pocket('hms');
   const codes = (await bag.locator('.pk-bagx-name').allTextContents()).map((t) => t.slice(0, 4));
   expect(codes).toEqual([...codes].sort());

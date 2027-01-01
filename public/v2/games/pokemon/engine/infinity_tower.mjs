@@ -73,7 +73,7 @@ export function towerLock(db, rs, side, devMode = rs.devMode === true) {
   const place = data?.sides[side];
   if (!place) return '아직 갈 수 없는 곳이에요';
   if (devMode) return '';
-  if (!rs.completedStages?.includes(data.openAfter)) return '이야기를 더 나아가면 열려요';
+  if (!rs.completedStages?.includes(data.openAfter)) return '이야기가 더 나아가면 열려요';
   return rs[regionOf(db).id]?.keys?.[place.city] === true ? '' : '이 도시로 가는 열쇠가 필요해요';
 }
 

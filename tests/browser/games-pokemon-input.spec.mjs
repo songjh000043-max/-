@@ -1056,7 +1056,7 @@ test('폰: 어느 창도 뒤 화면을 다시 계산하는 필터(backdrop-filte
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   await openGame(page);
-  for (const id of ['map', 'bag', 'party', 'pc', 'pokedex', 'cards', 'regions', 'points']) {
+  for (const id of ['bag', 'party', 'pc', 'pokedex', 'cards', 'regions', 'points']) {
     await page.evaluate((menu) => window.__pkDebug.openMenu(menu), id);
     await expect(page.locator('[data-pk-modal]')).toHaveCount(1);
     expect(await page.evaluate(() => [...document.querySelectorAll('.game-host *')].filter((n) => (getComputedStyle(n).backdropFilter || 'none') !== 'none').map((n) => n.className)), id).toEqual([]);

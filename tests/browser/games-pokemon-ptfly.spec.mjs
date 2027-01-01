@@ -1,7 +1,7 @@
 /** 공중날기: 컷인 → 이륙 → 암전 → 착지, 동작 줄이기·스피드 모드의 짧은 전환, 배틀 기술의 상승과 급강하. */
 import { test, expect } from '@playwright/test';
 import { stepAside } from '../../public/v2/games/pokemon/ui/town_map.mjs';
-import { gameData, openFromMenu } from './games-kit.mjs';
+import { gameData, turnMap } from './games-kit.mjs';
 
 async function open(page, { speed = false, gender = 'male', size = { width: 1280, height: 800 }, moves } = {}) {
   await page.setViewportSize(size);
@@ -55,8 +55,9 @@ async function open(page, { speed = false, gender = 'male', size = { width: 1280
 }
 
 const flyTo = async (page, id) => {
-  await openFromMenu(page, 'map');
-  await page.locator(`[data-pk-map-zone="${id}"] .pk-tmap-piece`).first().click();
+  const map = await turnMap(page);
+  await map.locator(`[data-pk-map-zone="${id}"] .pk-tmap-piece`).first().click();
+  await page.locator('.pk-map-fly').click();
 };
 const landed = async (page) => {
   await expect.poll(() => page.evaluate(() => window.flight.length)).toBeGreaterThan(2);
@@ -289,7 +290,7 @@ for (const { region, road, near } of TIGHT) {
           .map(([at, l]) => ({ stageId: l.stageId, mapId: at, titleKo: l.titleKo, hintKo: l.hintKo, lockReasonKo: '', kind: l.kind, state: 'open' }));
         const rs = { ...window.__pkDebug.getState().regions.sinnoh, stageId: null, currentFlyId: null };
         window.asked = [];
-        document.querySelector('.game-host').append(renderTownMap(db, rs, { leads, swarm: { key: '16', mapId, here: false, textKo: '구구가 잔뜩 나타났다고 한다.' }, onLead: (at) => window.asked.push(at), onFly() {} }));
+        document.querySelector('.game-host').append(renderTownMap(db, rs, { leads, swarm: { key: '16', mapId, here: false, textKo: '구구가 잔뜩 나타났다고 한다.' }, onLead: (at) => window.asked.push(at), onFly() {} }).node);
       }, [region, road]);
       const map = page.locator('.pk-tmap');
       const swarm = map.locator('.pk-tmap-mark.is-swarm');

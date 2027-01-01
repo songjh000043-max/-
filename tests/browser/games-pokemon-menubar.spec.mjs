@@ -47,7 +47,7 @@ async function open(page, { width = 1280, height = 800, theme = 'light', admin =
 const shot = (page, name) => (process.env.PK_SHOTS_DIR
   ? page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/menubar-${name}.png` }) : null);
 
-const MENUS = ['map', 'bag', 'party', 'pc', 'pokedex', 'cards', 'regions', 'points'];
+const MENUS = ['bag', 'party', 'pc', 'pokedex', 'cards', 'regions', 'points'];
 const menuList = (page) => page.locator('.pk-start-menu');
 
 for (const [width, height, theme] of [[1280, 800, 'light'], [390, 844, 'dark'], [320, 640, 'light']]) {
@@ -81,8 +81,8 @@ for (const [width, height, theme] of [[1280, 800, 'light'], [390, 844, 'dark'], 
       await page.locator('.pk-modal [data-pk-close]').first().click();
       await expect(page.locator('.pk-modal')).toHaveCount(0);
     }
-    for (const [id, look] of Object.entries(looks)) expect(look, id).toEqual(looks.map);
-    expect(looks.map.cut).toBe(false);
+    for (const [id, look] of Object.entries(looks)) expect(look, id).toEqual(looks.bag);
+    expect(looks.bag.cut).toBe(false);
     expect(g.errors).toEqual([]);
   });
 
@@ -260,7 +260,7 @@ test('메뉴: 원작 순서로 오른쪽에 뜨고, 커서만 색이 있으며, 
   await page.evaluate(() => window.__road('ch01_route_202', {}, { playerName: '빛나리' }));
   await expect(page.locator('.pk-start-row')).toHaveCount(0);
   await button.click();
-  await expect(page.locator('.pk-start-row')).toHaveText(['도감', '포켓몬', '가방', '빛나리', '타운맵', 'PC', '지방', '포인트 상점', '닫는다']);
+  await expect(page.locator('.pk-start-row')).toHaveText(['도감', '포켓몬', '가방', '빛나리', 'PC', '지방', '포인트 상점', '닫는다']);
   await expect(page.getByRole('button', { name: '트레이너 카드 (빛나리)' })).toBeVisible();
   await expect(button).toHaveAttribute('aria-expanded', 'true');
   await expect(at).toHaveText('도감');
@@ -319,7 +319,7 @@ test('메뉴: 원작 순서로 오른쪽에 뜨고, 커서만 색이 있으며, 
       return { in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight, scrolls: getComputedStyle(n).overflowY !== 'visible' || n.lastElementChild.getBoundingClientRect().bottom > r.bottom,
         rows: [...n.children].map((b) => Math.round(b.getBoundingClientRect().height)), cut: [...n.querySelectorAll('.pk-ptp-what')].filter((s) => s.scrollWidth > s.clientWidth).length };
     });
-    expect(fit, `${width}×${height}`).toEqual({ in: true, scrolls: false, rows: Array(9).fill(row), cut: 0 });
+    expect(fit, `${width}×${height}`).toEqual({ in: true, scrolls: false, rows: Array(8).fill(row), cut: 0 });
     await shot(page, `start-${width}`);
     await page.keyboard.press('Escape');
   }
@@ -400,7 +400,7 @@ test('스프레이가 켜져 있으면 다 이긴 길에서도 야생이 나오�
   await expect(spray).toContainText('2명 동안');
   // Nobody is left to meet: the place says so before the button is pressed.
   await expect(go).toContainText('스프레이가 켜져 있어요');
-  await expect(page.locator('.pk-root')).toContainText('스프레이가 켜져 있어요! 만날 트레이너가 더 없으니');
+  await expect(page.locator('.pk-root')).toContainText('스프레이의 효과로 야생 포켓몬이 나오지 않는다!');
   await shot(page, 'spray-idle');
   for (let i = 0; i < 3; i += 1) {
     await go.click();
@@ -454,7 +454,7 @@ test('스프레이가 다 떨어지면 가방에 있는 종류를 모두 보여 
   await page.locator('[data-pk-spray-answer="no"]').click(); // none of them
   await expect(spray).toHaveAttribute('aria-checked', 'false');
   await runOut({});
-  await expect(page.locator('.pk-evt-line')).toContainText('이제 야생 포켓몬도 나와요.');
+  await expect(page.locator('.pk-evt-line')).toContainText('다 썼다.');
   expect(g.errors).toEqual([]);
 });
 

@@ -195,8 +195,8 @@ export function createFieldToolsFeature(ctx) {
       const trees = knowsHeadbutt(rs) ? treesOf(rs, at.place).filter((t) => t.open && !t.dull).length : 0;
       const sounds = soundsHere(rs, at.place);
       return [
-        ...(trees ? [{ id: TREES, label: '박치기 나무', sub: '나무를 흔들어요' }] : []),
-        ...(sounds.length ? [{ id: RADIO, label: rs.radio && sounds.includes(rs.radio) ? `라디오 · ${soundKo(rs.radio)}` : '라디오', sub: '다른 지방의 사운드' }] : []),
+        ...(trees ? [{ id: TREES, label: '박치기 나무' }] : []),
+        ...(sounds.length ? [{ id: RADIO, label: rs.radio && sounds.includes(rs.radio) ? `라디오 · ${soundKo(rs.radio)}` : '라디오' }] : []),
       ];
     },
   };

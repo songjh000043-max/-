@@ -254,7 +254,7 @@ export function createAvenueFeature(ctx) {
     quick(rs) {
       if (!facilityData(ctx) || ctx.townHere(rs)?.id !== TOWN || !A.isAvenueOpen(db, rs)) return [];
       const n = rs[db.region.id]?.joinAvenue?.waiting?.length || 0;
-      return [{ id: KIND, label: '애버뉴 돌보기', sub: n ? `기다리는 손님 ${n}명` : '가게 여덟과 손님' }];
+      return [{ id: KIND, label: '애버뉴 돌보기', sub: n ? `기다리는 손님 ${n}명` : '' }];
     },
     /** Visitors come with battles. Nothing is told in the middle of one; the button counts them. */
     battleEnd(rs, n) {

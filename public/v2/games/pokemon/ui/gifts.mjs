@@ -13,7 +13,7 @@ export function createGiftsFeature(ctx) {
       const ids = (ctx.townHere(rs)?.facilities || []).filter((id) => !isNamedFacility(id));
       return ids.flatMap((id) => {
         const offer = offerAt(rs, id);
-        return offer ? [{ id, label: `${offer.last.titleKo}${offer.open.length ? ' · 선물' : ''}`, sub: '이야기하기' }] : [];
+        return offer ? [{ id, label: `${offer.last.titleKo}${offer.open.length ? ' · 선물' : ''}` }] : [];
       });
     },
     open(id) {

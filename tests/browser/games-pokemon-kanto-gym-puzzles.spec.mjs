@@ -352,6 +352,13 @@ const pointOf = (page, [x, z]) => canvas(page).evaluate((c, [tx, tz]) => {
   const box = c.getBoundingClientRect();
   return [box.x + ((ox + (tx * 16 + 8) * k) * box.width) / c.width, box.y + ((oy + (tz * 16 + 8) * k) * box.height) / c.height];
 }, [x, z]);
+/** A pinch on a trackpad round the point `[x, y]` of the page, `n` small steps in (or out, below 0). */
+const pinch = (page, n, [x, y]) => canvas(page).evaluate(async (c, [steps, clientX, clientY]) => {
+  for (let i = 0; i < Math.abs(steps); i += 1) {
+    c.dispatchEvent(new WheelEvent('wheel', { deltaY: steps > 0 ? -30 : 30, ctrlKey: true, clientX, clientY, bubbles: true, cancelable: true }));
+    await new Promise((done) => { requestAnimationFrame(done); });
+  }
+}, [n, x, y]);
 const tap = async (page, at0) => page.mouse.click(...await pointOf(page, at0));
 /** The walls nobody sees are known here, but for the ones a test is about. */
 const start = (id) => {
@@ -494,7 +501,7 @@ test('무대: 옛 창에서 푼 갈색·노랑은 퍼즐 없이 이어지고, �
   }
 });
 
-test('건너뛰기는 3 P이고, 이긴 체육관은 0 P로 다시 풀어 보며 저장은 그대로다', async ({ page }) => {
+test('건너뛰기는 3 P이고, 이긴 체육관은 들어가면 바로 0 P로 퍼즐이 뜨며 저장은 그대로다', async ({ page }) => {
   await enter(page, SPIN);
   await act(page, 'skip').click();
   await page.locator('[data-pk-gym-skip="yes"]').click();
@@ -509,7 +516,6 @@ test('건너뛰기는 3 P이고, 이긴 체육관은 0 P로 다시 풀어 보며
     rs.badges = badges;
   }, [SPIN, badgesOf]);
   await page.locator('.pk-controls-slot button, .pk-hub-card').filter({ hasText: '체육관' }).first().click();
-  await page.locator('.pk-modal-backdrop button').filter({ hasText: '퍼즐 다시 풀어 보기' }).click();
   await expect(canvas(page)).toBeVisible();
   await expect(act(page, 'skip')).toHaveCount(0);
   const before = JSON.stringify((await regionOf(page)).gymPuzzle);
@@ -524,7 +530,7 @@ test('건너뛰기는 3 P이고, 이긴 체육관은 0 P로 다시 풀어 보며
 
 test('화면: 가까이 보기에서도 구석에 선 주인공이 다 보인다', async ({ page }) => {
   await enter(page, WARPS);
-  await act(page, 'all').click();
+  await pinch(page, 12, await pointOf(page, [14, 20]));
   await expect(canvas(page)).toHaveAttribute('data-pk-view', 'near');
   for (const [id, corners] of [[WARPS, [[27, 23], [1, 2], [27, 2]]], [GLASS, [[14, 21], [0, 2]]], [SPIN, [[18, 22], [0, 22]]]]) {
     for (const [x, z] of corners) {

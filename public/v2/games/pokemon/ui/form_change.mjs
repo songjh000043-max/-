@@ -79,7 +79,7 @@ export function createFormChangeFeature(ctx) {
           if (kind !== 'drive') want = '';
         }) : null,
         plan.choices ? picks('어떤 모습으로 바꿀까요?', plan.choices, (id) => { want = id; }) : null,
-        say(line),
+        line ? say(line) : null,
         el('div', { className: 'pk-form-body' }, [
           el('div', { className: 'pk-form-pair' }, [picture(mon, plan.now), el('i', { 'aria-hidden': 'true', text: '▶' }), picture(plan.next, plan.then)]),
           plan.stats ? statRows(mon, plan.next.key) : el('p', { className: 'pk-form-stats', text: plan.noteKo }),
@@ -126,7 +126,6 @@ export function createFormChangeFeature(ctx) {
         stats: true,
         choices: others.length > 1 ? others.map((f) => [f.key, formKo(f.key), null, f === to]) : null,
         why: to.why,
-        line: `${withJosa(monName(db, mon), '을', '를')} ${withJosa(formKo(to.key), '으로', '로')} 바꿀 수 있어요.`,
       };
       if (kind === 'mirror') return { ...plan, go: '모습을 바꾼다', run: () => useRevealGlass(db, rs, mon) };
       if (dragonIn(mon.key)) {
@@ -134,7 +133,6 @@ export function createFormChangeFeature(ctx) {
           ...plan,
           go: '나눈다',
           why: rs.party.length >= PARTY_CAPACITY ? '파티에 한 자리가 필요해요' : canUnfuse(db, rs, mon).why,
-          line: `${withJosa(getSpecies(db, dragonIn(mon.key)).nameKo, '과', '와')} 나눌 수 있어요.`,
           run: () => unfuse(db, rs, mon),
         };
       }
@@ -144,7 +142,6 @@ export function createFormChangeFeature(ctx) {
         ...plan,
         go: '합친다',
         why: partner ? canFuse(db, rs, mon, partner).why : `${withJosa(otherKo, '을', '를')} 데리고 있어야 해요`,
-        line: `${withJosa(otherKo, '과', '와')} 합칠 수 있어요.`,
         ask: `${withJosa(monName(db, mon), '과', '와')} ${withJosa(otherKo, '을', '를')} 합칠까요?`,
         run: () => fuse(db, rs, mon, partner),
       };
@@ -164,7 +161,6 @@ export function createFormChangeFeature(ctx) {
         noteKo: `테크노버스터의 타입이 함께 바뀌어요.${held && !worn ? ` 지니고 있는 ${withJosa(held.nameKo, '은', '는')} 가방으로 돌아가요.` : ''}`,
         choices: drives.map((d) => [d.slug, d.nameKo, itemImg(d, 24), d.slug === want, !holds(d.slug) && d.slug !== mon.heldItem]),
         why: worn ? '이미 지니고 있어요' : '',
-        line: `${monName(db, mon)}에게 ${withJosa(item.nameKo, '을', '를')} 지니게 할 수 있어요.`,
         go: '지니게 한다',
         run: () => {
           const res = giveHeldItem(rs, { area: 'party', idx: rs.party.indexOf(mon) }, want, { devMode: ctx.devOn(), item });

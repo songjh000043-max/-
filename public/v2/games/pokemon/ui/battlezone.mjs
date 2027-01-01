@@ -13,9 +13,9 @@ import { ptButton } from './pt_kit.mjs';
 import { playLearn } from './pt_learn.mjs';
 
 const HOUSES = {
-  bz_route_226: { id: 'meister', label: '마이스터의 집', sub: '도감 이야기' },
-  bz_route_228: { id: 'ultimate_tutor', label: '궁극기 전수자의 집', sub: '궁극 기술' },
-  bz_route_224: { id: 'white_stone', label: '하얀 바위', sub: '살펴보기' },
+  bz_route_226: { id: 'meister', label: '마이스터의 집' },
+  bz_route_228: { id: 'ultimate_tutor', label: '궁극기 전수자의 집' },
+  bz_route_224: { id: 'white_stone', label: '하얀 바위' },
 };
 
 function ensureStyles() {
@@ -210,7 +210,7 @@ export function createBattlezoneFeature(ctx) {
       const letter = db.items['oaks-letter'];
       shell.content.append(el('div', { className: 'pk-bz-block' }, [
         letter && rs.bag?.['oaks-letter'] > 0
-          ? el('div', { className: 'pk-bz-row' }, [itemImg(letter, 32), el('div', {}, [el('strong', { text: letter.nameKo }), el('span', { text: '편지에 적힌 곳이 바로 여기예요.' })])]) : null,
+          ? el('div', { className: 'pk-bz-row' }, [itemImg(letter, 32), el('div', {}, [el('strong', { text: letter.nameKo })])]) : null,
         ptButton('이름을 적는다', { tone: 'main', dataset: { pkBz: 'stone-go' }, onClick: async () => {
             if (ctx.isBusy()) return;
             const res = travelToLead(db, ctx.world(), rs, 'pg_shaymin', ctx.devOn());

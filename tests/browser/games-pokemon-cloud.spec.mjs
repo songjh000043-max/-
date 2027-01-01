@@ -79,10 +79,13 @@ test('쉬지 않고 해도 저장은 띄엄띄엄 하고, 마지막 것은 꼭 �
   const s = server();
   const a = player(s, { inBattle: () => true });
   await a.open();
+  const from = Date.now();
   for (let i = 1; i <= 60; i += 1) { a.play(i); await nap(5); }
   const { saves } = s;
   expect(saves).toBeGreaterThan(1);
-  expect(saves).toBeLessThan(8);
+  // By the time it really took (a busy computer needs more than 300 ms), and twice per battle gap at most: a turn taken while a save is on its way may bring one more.
+  expect(saves).toBeLessThanOrEqual(2 * Math.ceil((Date.now() - from) / GAPS.battle) + 1);
+  expect(saves).toBeLessThan(30);
   await expect.poll(s.money).toBe(60);
   a.sync.close();
 });

@@ -95,7 +95,7 @@ export function createBugContestFeature(ctx) {
       got ? facGot([itemImg(getItem(db, got), 40)], `${withJosa(itemNameKo(db, got), '을', '를')} 받았다!`) : null,
       el('p', { className: 'pk-fx-note', text: '이번 대회에서 만날 수 있는 포켓몬' }),
       el('div', { className: 'pk-bug-kinds' }, cfg.tables[table].map((r) => el('span', { dataset: { pkContestKind: r.key } }, [iconOf(r.key), nameOf(r.key), el('small', { text: `Lv.${r.minLv}~${r.maxLv}` })]))),
-      el('p', { className: 'pk-fx-note', text: why || `${others ? fill(lines.lead.join(' '), { lead: monName(db, lead) }) : `${withJosa(monName(db, lead), '이', '가')} 참가합니다.`} 콤페볼 ${cfg.balls}개를 받고, 풀숲을 한 번 조사할 때마다 ${cfg.searchCost} P를 써요. 배틀 중에는 가방을 쓸 수 없어요.` }),
+      el('p', { className: 'pk-fx-note', text: why || `${others ? fill(lines.lead.join(' '), { lead: monName(db, lead) }) : `${withJosa(monName(db, lead), '이', '가')} 참가합니다.`} 콤페볼 ${cfg.balls}개를 드립니다. 풀숲을 조사할 때마다 ${cfg.searchCost} P가 들고, 배틀 중에는 가방을 쓸 수 없습니다.` }),
       el('div', { className: 'pk-fx-acts' }, [
         ptButton('참가한다', { tone: 'main', disabled: Boolean(why), dataset: { pkContest: 'join' }, onClick: join }),
       ]),
@@ -195,15 +195,15 @@ export function createBugContestFeature(ctx) {
         statRow(run),
         el('div', { className: 'pk-bug-two' }, [card(run.caught, '먼저 잡은 포켓몬'), card(run.fresh, '새로 잡은 포켓몬')]),
         el('div', { className: 'pk-ctrl-grid-2' }, [
-          cmd('swap', '바꾼다', '새로 잡은 포켓몬으로', () => choose(true), 'pk-cmd-fight'),
-          cmd('keep', '그대로 둔다', '먼저 잡은 포켓몬으로', () => choose(false)),
+          cmd('swap', '바꾼다', '', () => choose(true), 'pk-cmd-fight'),
+          cmd('keep', '그대로 둔다', '', () => choose(false)),
         ]),
       ]);
     }
     return el('div', { className: 'pk-ctrl-panel pk-bug' }, [
       statRow(run),
-      cmd('search', '풀숲을 조사한다', ctx.devOn() ? '벌레포켓몬 찾기 · 0 P' : `벌레포켓몬 찾기 · ${cfg?.searchCost ?? 1} P`, search, 'pk-cmd-fight pk-btn-wide', !cfg),
-      cmd('quit', '대회를 끝낸다', '심사받기', askQuit),
+      cmd('search', '풀숲을 조사한다', ctx.devOn() ? '0 P' : `${cfg?.searchCost ?? 1} P`, search, 'pk-cmd-fight pk-btn-wide', !cfg),
+      cmd('quit', '대회를 끝낸다', '', askQuit),
     ]);
   }
 
@@ -338,7 +338,7 @@ export function createBugContestFeature(ctx) {
     open: openDesk,
     quick(rs) {
       const cfg = cfgNow();
-      return cfg && atDesk(cfg, rs) ? [{ id: ID, label: `곤충채집 대회${contestOf(rs).pendingPrize ? ' · 맡아 둔 상품' : ''}`, sub: '벌레포켓몬 잡기 대회' }] : [];
+      return cfg && atDesk(cfg, rs) ? [{ id: ID, label: `곤충채집 대회${contestOf(rs).pendingPrize ? ' · 맡아 둔 상품' : ''}` }] : [];
     },
     ownsView: contestRunning,
     locationKo: (rs) => (contestRunning(rs) ? `${cfgNow()?.placeKo || ''} 곤충채집 대회` : ''),
@@ -355,11 +355,11 @@ export function createBugContestFeature(ctx) {
       const { run } = contestOf(ctx.rs());
       const cost = ctx.devOn() ? '0 P' : '1 P';
       return el('div', { className: 'pk-ctrl-grid-2 pk-cmd-pad pk-bug-pad' }, [
-        cmd('fight', '싸우기', `기술 선택 · ${cost}`, () => { moves = true; ctx.renderControls('battle'); }, 'pk-cmd-fight', busy),
+        cmd('fight', '싸우기', cost, () => { moves = true; ctx.renderControls('battle'); }, 'pk-cmd-fight', busy),
         el('button', {
           type: 'button', className: 'pk-btn pk-cmd-btn pk-cmd-bag', disabled: busy || !(run?.balls > 0), dataset: { pkContest: 'ball', pkContestBalls: run?.balls ?? 0 }, onClick: () => act({ type: 'ball' }),
         }, [el('strong', { text: '콤페볼' }), el('small', { text: `남은 볼 ${run?.balls ?? 0}개 · ${cost}` })]),
-        cmd('run', '도망', '풀숲으로 돌아가기', () => act({ type: 'run' }), 'pk-cmd-run', busy),
+        cmd('run', '도망', '', () => act({ type: 'run' }), 'pk-cmd-run', busy),
       ]);
     },
     afterBattle() {

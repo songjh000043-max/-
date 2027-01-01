@@ -52,14 +52,14 @@ export function createWildFeature(ctx) {
   }
 
   /** Down below the water, where Dive has a way in. */
-  function diveButton(rs, place, sub = '바닷속의 야생 포켓몬') {
+  function diveButton(rs, place, sub = '') {
     return wildSpots(db, place, rs).some((s) => s.kind === 'dive' && s.open) ? [{ id: 'wild_dive', label: '다이빙', sub }] : [];
   }
 
   /** The road itself is searched by `모험하기`; on a sea that is the water already. */
   const roadButtons = (rs, stage) => (canStray(db, rs, stage) ? [
     ...fishButton(rs, stage),
-    ...(searchSpots(db, stage, rs).some((s) => s.kind === 'surf') ? [] : surfButton(rs, stage, '물 위의 야생 포켓몬')),
+    ...(searchSpots(db, stage, rs).some((s) => s.kind === 'surf') ? [] : surfButton(rs, stage, '')),
     ...diveButton(rs, stage),
   ] : []);
 
@@ -67,7 +67,7 @@ export function createWildFeature(ctx) {
     const land = wildSpots(db, town, rs).filter((s) => s.open && s.kind === 'walk');
     const water = `${town.nameKo} 물가`;
     return [
-      ...(grassOpen(db, rs, town) ? land.map((s) => ({ id: `wild_walk_${s.id}`, label: s.nameKo, sub: '야생 포켓몬 찾기' })) : []),
+      ...(grassOpen(db, rs, town) ? land.map((s) => ({ id: `wild_walk_${s.id}`, label: s.nameKo })) : []),
       ...fishButton(rs, town, water),
       ...surfButton(rs, town, water),
       ...diveButton(rs, town),

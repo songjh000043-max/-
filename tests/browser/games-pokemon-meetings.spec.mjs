@@ -221,7 +221,7 @@ test('갤럭시단 본부의 새턴: 하드마운틴을 마친 뒤 장막시티�
   const before = save('pg_fight_area', 'ch06_veilstone_gym');
   expect(gate(before, 'pg_galactic_saturn')).toBeUndefined();
   const rs = save('pg_stark_mountain', 'ch06_veilstone_gym');
-  expect(gate(rs, 'pg_galactic_saturn')).toMatchObject({ labelKo: '갤럭시단 본부', unlocked: true, lead: true });
+  expect(gate(rs, 'pg_galactic_saturn')).toMatchObject({ labelKo: '갤럭시단 본부 · 새턴의 방', unlocked: true, lead: true });
   expect(story.getLegendLeads(db, w, rs).find((l) => l.stageId === 'pg_galactic_saturn')).toMatchObject({ state: 'open', mapId: 'VEILSTONE_CITY' });
   const flown = save('pg_stark_mountain', 'ch02_jubilife', { currentFlyId: 'VEILSTONE_CITY' });
   expect(go(flown, 'pg_galactic_saturn').ok).toBe(true);

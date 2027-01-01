@@ -139,7 +139,7 @@ for (const [name, size] of SIZES) {
     // What is left of the spray: one short line, whole.
     await at('johto', 'jh07_route_42');
     expect(await page.locator('.pk-spray-switch > small').evaluate((n) => n.getBoundingClientRect().height)).toBeLessThan(20);
-    for (const id of ['map', 'bag', 'party', 'pc', 'pokedex', 'cards', 'center', 'shop', 'regions', 'journey']) {
+    for (const id of ['bag', 'party', 'pc', 'pokedex', 'cards', 'center', 'shop', 'regions', 'journey']) {
       await page.evaluate((menu) => window.__pkDebug.openMenu(menu), id);
       await check(`창 ${id}`);
     }

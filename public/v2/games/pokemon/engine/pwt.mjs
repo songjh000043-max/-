@@ -80,7 +80,7 @@ export const contestsOf = (data) => data.contests.filter((c) => !c.story);
 export function contestLock(db, data, rs, contest, devMode = false) {
   if (devMode) return '';
   const { stage, wins = {} } = contest.needs || {};
-  if (stage && !rs.completedStages?.includes(stage)) return '이야기를 더 나아가면 열려요';
+  if (stage && !rs.completedStages?.includes(stage)) return '이야기가 더 나아가면 열려요';
   const mine = pwtOf(db, rs).wins;
   const left = Object.entries(wins).filter(([id, n]) => int(mine[id]) < n);
   if (!left.length) return '';

@@ -93,7 +93,6 @@ const built = (fn) => async (page) => {
 
 /** [window name, how to open it] */
 const WINDOWS = [
-  ['town-map', menu('map')],
   ['trainer-card', menu('cards')],
   ['region-hub', menu('regions')],
   ['pokedex', menu('pokedex')],
@@ -122,7 +121,7 @@ const WINDOWS = [
   ['save-choice', built(() => modal(M.renderSaveChoiceModal(db, ['이 기기', '다른 기기'].map((titleKo, i) =>
     ({ id: String(i), titleKo, save: window.__pkDebug.getState(), at: Date.now() - i * 9e6 })), { onPick() {}, onClose() {} })))],
   ['arrival', built(() => modal(M.renderArrivalChoices([{ stageId: '1', titleKo: '트레이너 준호' }, { stageId: '2', titleKo: '관장 강석' }],
-    { title: '무쇠시티 체육관 · 재대결', onPick() {}, onClose() {} })))],
+    { title: '무쇠시티 체육관', onPick() {}, onClose() {} })))],
   ['spray-picker', built(() => modal(M.renderSprayPickerModal(db, [{ slug: 'repel', nameKo: '벌레회피스프레이', trainers: 3, qty: 2 }],
     { onPick() {}, onClose() {} })))],
   ['spray-expire', built(() => modal(M.renderSprayExpireModal(db, { slug: 'repel', nameKo: '벌레회피스프레이', remainingInBag: 2 }, { onYes() {}, onNo() {} })))],
@@ -349,7 +348,7 @@ test('안내 글은 마지막 낱말 하나만 다음 줄로 떨어뜨리지 않
     const lonely = await page.locator('[data-pk-modal="center"]').evaluate((root) => {
       const said = root.querySelector('.pk-ptp-say > span');
       const out = [];
-      for (const text of ['프렌들리숍도 이곳에서 이용하실 수 있어요.', '하루에 한 번, 열매 하나를 그냥 받을 수 있어요.', '드래곤타입 최고의 기술, 용성군! 너와 깊이 마음이 통한 드래곤이 있다면 가르쳐 주마.']) {
+      for (const text of ['무엇을 사시겠어요?', '하루에 한 번, 열매 하나를 그냥 받을 수 있어요.', '드래곤타입 최고의 기술, 용성군! 너와 깊이 마음이 통한 드래곤이 있다면 가르쳐 주마.']) {
         said.textContent = text;
         const range = document.createRange();
         range.selectNodeContents(said);
@@ -597,7 +596,7 @@ test('한 줄 대사는 치는 동안에도, 다 친 뒤에도 같은 자리에 
     run = false;
     return { tops: [...tops], text: document.querySelector('.pk-dialogue-text').textContent };
   }, ROAD);
-  expect(seen.text).toContain('탐험해 보세요');
+  expect(seen.text).toContain('풀숲');
   const start = seen.text.slice(0, 2);
   expect(seen.tops.filter(([key]) => key.startsWith(start)).length, JSON.stringify(seen)).toBe(1);
 });

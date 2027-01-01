@@ -78,7 +78,6 @@ export function createAlphRuinsFeature(ctx) {
     const marks = marksAwake(cfg, rs);
     const win = windowOf({
       title: '알프의 유적',
-      subtitle: '조사할 방',
       line: s.solved.length ? '석실마다 옛날 포켓몬의 석판이 있다. 석판을 맞춘 방의 지하에서 안농의 기척이 느껴진다...' : cfg.lines.guide.slice(0, 2).join(' '),
       nodes: [
         el('div', { className: 'pk-alph-rooms' }, cfg.rooms.map((room) => {
@@ -90,7 +89,7 @@ export function createAlphRuinsFeature(ctx) {
           }, [
             makeImg(sp.sprites?.box || `pokemon/box/${room.key}.png`, '', { pixel: true }),
             el('strong', { text: `${room.nameKo} 석실` }),
-            el('small', { text: lock || (done ? `안농 ${room.letters.length}글자${s.rooms.includes(room.id) ? ' · 숨은 방 열림' : ''}` : '석판이 흩어져 있어요') }),
+            lock || done ? el('small', { text: lock || `안농 ${room.letters.length}글자${s.rooms.includes(room.id) ? ' · 숨은 방 열림' : ''}` }) : null,
           ]);
         })),
         marks ? ptButton('입구 방에서 안농을 찾는다', { tone: 'main', cls: 'pk-fx-wide', dataset: { pkAlph: 'entrance' }, onClick: () => meet(true) }) : null,
@@ -196,7 +195,7 @@ export function createAlphRuinsFeature(ctx) {
 
     const win = windowOf({
       title: `${room.nameKo} 석실`,
-      line: `조각을 고른 뒤 빈칸을 누르면 옮기고, 한 번 더 누르면 돌아가요. 가운데에 ${withJosa(room.nameKo, '이', '가')} 나타나게 맞춰 보세요.`,
+      line: '석판 조각이 흩어져 있다. 맞춰 보자!',
       back: openHub,
       wide: true,
       nodes: [
@@ -424,9 +423,9 @@ export function createAlphRuinsFeature(ctx) {
       if (!cfg || rs.currentFlyId || rs.stageId !== cfg.stageId) return [];
       const news = labNews(cfg, rs);
       return [
-        { id: RUINS, label: '유적의 석실', sub: '석판 맞추기 · 안농' },
-        { id: LAB, label: `유적 연구소${news ? ' · 새 소식' : ''}`, sub: '안농노트 · 화석' },
-        ...(hasHM(rs, cfg.smash.hm, db) ? [{ id: ROCKS, label: '바위를 깬다', sub: ctx.devOn() ? '화석 찾기' : `화석 찾기 · ${cfg.smashCost} P` }] : []),
+        { id: RUINS, label: '유적의 석실' },
+        { id: LAB, label: `유적 연구소${news ? ' · 새 소식' : ''}` },
+        ...(hasHM(rs, cfg.smash.hm, db) ? [{ id: ROCKS, label: '바위를 깬다', sub: ctx.devOn() ? '' : `${cfg.smashCost} P` }] : []),
       ];
     },
     /** Whatever happened below: a letter that was caught is in the notebook at once. */

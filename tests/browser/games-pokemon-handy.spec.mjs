@@ -1,6 +1,6 @@
 /** 자잘한 편의: 가이드 스위치(크기는 그대로, 자리만), 무대의 타운맵, 기술 떠올리기, 성격 민트, 최근에 쓴 도구. */
 import { test, expect } from '@playwright/test';
-import { installServer, mapOnStage, openFromMenu } from './games-kit.mjs';
+import { installServer, mapOnStage, mapWords, openFromMenu, turnMap } from './games-kit.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
@@ -124,7 +124,8 @@ test('타운맵의 글에는 라이벌의 이름이 들어간다: 지도를 처�
   expect(refused).toBeGreaterThan(0);
   await page.unroute('**/sinnoh_map_info.json*');
   await page.evaluate(() => window.__pkDebug.openMenu('map'));
-  await expect(page.locator('[data-pk-modal="town-map"] .pk-tmap-info-in').first()).not.toContainText('펼치고');
+  await expect(page.locator('.pk-map-layer .pk-tmap')).toBeVisible();
+  await expect(mapWords(page)).toContainText('203번도로');
   const texts = await page.evaluate(() => JSON.stringify(window.__pkDebug.getDb().mapInfo));
   expect(texts).toContain('의 집');
   expect(texts).not.toContain('{rival}');
@@ -157,7 +158,7 @@ test('무대의 타운맵: 아직 안 가 본 마을은 회색이고, 가 보면
   for (const id of ['TWINLEAF_TOWN', 'JUBILIFE_CITY', 'OREBURGH_CITY']) expect(before).not.toContain(id);
   await shot(page, 'town-map-grey');
   // The same towns as on the town map itself.
-  await openFromMenu(page, 'map');
+  await turnMap(page);
   const locked = await page.locator('.pk-tmap-zone.is-locked').evaluateAll((all) => all.map((n) => n.dataset.pkMapZone));
   expect(before.sort()).toEqual(locked.sort());
   await page.keyboard.press('Escape');
@@ -238,11 +239,11 @@ for (const [label, size] of [['pc', { width: 1280, height: 800 }], ['phone', { w
 
 test('민트 매장과 공중날기 표시, 배틀 가방의 최근 도구', async ({ page }) => {
   await open(page, { stageId: 'ch02_jubilife', bag: { potion: 3, 'jolly-mint': 1 }, recentBattleItem: 'potion' });
-  await openFromMenu(page, 'map');
-  await expect(page.locator('[data-pk-fly-banner="open"] img')).toBeVisible();
-  await expect(page.locator('.pk-tmap')).not.toContainText('✈');
+  await turnMap(page);
+  await expect(mapWords(page)).toContainText('축복시티');
+  await expect(page.locator('.pk-root')).not.toContainText('✈');
   await shot(page, 'fly');
-  await page.locator('[data-pk-close]').first().click();
+  await turnMap(page, false);
   await page.locator('[data-pk-facility="center"]').click();
   const center = page.locator('.pk-modal').last();
   await center.getByRole('tab', { name: '사기' }).click();
@@ -383,6 +384,8 @@ test('441~600px 칸: 배지·돈·이로치·포인트가 모두 있어도 머�
       const place = document.querySelector('.pk-location');
       return { mids: ['.pk-location', '.pk-boost-pill', '.pk-badge-pill', '.pk-money-pill', '.pk-points-pill', '.pk-header-toggles'].map(mid), over: header.scrollWidth - header.clientWidth, cut: place.scrollWidth - place.clientWidth };
     });
+    // In the narrowest the badges give way to the switch of the map; the trainer card has them.
+    if (col < 540) row.mids = row.mids.filter((m, i) => m !== null || i !== 2);
     expect(row.mids, `${col}`).not.toContain(null);
     expect(Math.max(...row.mids) - Math.min(...row.mids), `${col}: ${row.mids}`).toBeLessThanOrEqual(1);
     expect([row.over, row.cut], `${col}`).toEqual([0, 0]);

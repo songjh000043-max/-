@@ -857,6 +857,7 @@ test('화면: 가방의 모험 도구 설명을 읽고, 타운맵을 바로 연�
     if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/bag-tools-${width}.png` });
   }
   await page.getByRole('button', { name: '타운맵을 본다' }).click();
-  await expect(page.locator('[data-pk-modal="town-map"]')).toBeVisible();
+  await expect(page.locator('.pk-map-layer .pk-tmap')).toBeVisible();
+  await expect(page.locator('.pk-modal')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

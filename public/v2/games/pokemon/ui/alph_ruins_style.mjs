@@ -12,6 +12,7 @@ ${X} .pk-alph-room:hover:not(:disabled), ${X} .pk-alph-room:focus-visible { bord
 ${X} .pk-alph-room:disabled { cursor: default; opacity: 1; background: #e4ecf0; color: #5f6b73; }
 ${X} .pk-alph-room img { grid-row: span 2; width: 48px; height: 48px; object-fit: contain; image-rendering: pixelated; }
 ${X} .pk-alph-room strong { font-size: 14px; }
+${X} .pk-alph-room strong:last-child { grid-row: span 2; }
 ${X} .pk-alph-room small { color: #5b6670; font-size: 12px; line-height: 1.35; word-break: keep-all; }
 ${X} .pk-alph-room:disabled small { color: inherit; }
 ${X} .pk-alph-room:disabled img { opacity: .5; }

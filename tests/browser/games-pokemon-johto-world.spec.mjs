@@ -4,7 +4,7 @@ import { canUsePokemonCenter, getStage, getStageGates, getTownForStage, nextStor
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { mustCount, recordTrainerWin } from '../../public/v2/games/pokemon/engine/trainers.mjs';
-import { gameData } from './games-kit.mjs';
+import { gameData, installMapSeat } from './games-kit.mjs';
 
 const world = gameData('johto_world');
 const map = gameData('johto_map_info');
@@ -162,6 +162,7 @@ async function mountMap(page, region, opts, width = 390) {
   await page.setContent('<!doctype html><div class="game-host" data-game="pokemon"><div class="pk-modal pk-win"></div></div>');
   await page.addStyleTag({ url: '/v2/style.css' });
   await page.addStyleTag({ url: `${BASE}style.css` });
+  await page.evaluate(installMapSeat);
   await page.evaluate(async ([base, id, given]) => {
     const { loadTownMap, createTownMapView } = await import(`${base}ui/town_map.mjs`);
     (await import(`${base}ui/menu_kit.mjs`)).ensureMenuStyles(); // the window's own styles: what stands around the map
@@ -169,10 +170,10 @@ async function mountMap(page, region, opts, width = 390) {
     const db = { region: (await json('regions')).find((r) => r.id === id), world: await json(`${id}_world`) };
     await loadTownMap(db);
     window.__did = [];
-    document.querySelector('.pk-modal').append(createTownMapView({
-      db, ...given, visited: new Set(given.visited), onFly: (to) => window.__did.push(['fly', to]),
+    window.__seatMap((onWords) => createTownMapView({
+      db, ...given, onWords, visited: new Set(given.visited), onFly: (to) => window.__did.push(['fly', to]),
       onLead: (to, fly) => window.__did.push(['lead', to, Boolean(fly)]),
-    }));
+    }), document.querySelector('.pk-modal'));
   }, [BASE, region, opts]);
   return failed;
 }
@@ -182,10 +183,10 @@ for (const width of [1200, 390]) {
     const failed = await mountMap(page, 'johto', { visited: ['VIOLET_CITY', 'GOLDENROD_CITY', 'ECRUTEAK_CITY'], currentMapId: 'ROUTE_31', playerGender: 'female', flyUnlocked: true }, width);
     await expect(page.locator('.pk-tmap-player-head')).toHaveAttribute('src', /ui\/johto\/head_female\.png$/);
     await page.locator('[data-pk-map-zone="VIOLET_CITY"]').focus();
-    await expect(page.locator('.pk-tmap-name')).toHaveText('도라지시티');
+    await expect(page.locator('.pk-map-name')).toHaveText('도라지시티');
     const inner = page.locator('[data-pk-map-inner="SPROUT_TOWER"]');
     await expect(inner).toHaveText('모다피의 탑');
-    await expect(page.locator('.pk-tmap-tag')).toHaveCount(4);
+    await expect(page.locator('.pk-tmap-tag')).toHaveCount(1);
     // The names to press are 28px high and take a press 5px beyond their border.
     expect(await page.locator('button.pk-tmap-tag').evaluateAll((list) => list.flatMap((b) => {
       b.scrollIntoView({ block: 'center' });
@@ -193,9 +194,9 @@ for (const width of [1200, 390]) {
       return [r.top - 5, r.bottom + 5].map((y) => document.elementFromPoint(r.left + r.width / 2, y) === b);
     }))).not.toContain(false);
     await inner.click();
-    await expect(page.locator('.pk-tmap-name')).toHaveText('모다피의 탑');
+    await expect(page.locator('.pk-map-name')).toHaveText('모다피의 탑');
     await page.locator('[data-pk-map-inner="VIOLET_CITY"]').click();
-    await expect(page.locator('.pk-tmap-name')).toHaveText('도라지시티');
+    await expect(page.locator('.pk-map-name')).toHaveText('도라지시티');
     // Every place that lies under a town can be reached from it.
     const hidden = map.terrain.filter((t) => map.places.some((p) => t.rect[0] >= p.rect[0] && t.rect[1] >= p.rect[1] && t.rect[0] + t.rect[2] <= p.rect[0] + p.rect[2] && t.rect[1] + t.rect[3] <= p.rect[1] + p.rect[3]));
     expect(hidden.length).toBe(12);
@@ -222,6 +223,8 @@ test('타운맵: 마을에 덮인 소문의 ?도 눌리고, 떠도는 두 마리
   // The other corner of the city is still the city.
   const city = await page.locator('[data-pk-map-zone="ECRUTEAK_CITY"]').boundingBox();
   await page.mouse.click(city.x + 4, city.y + city.height - 4);
+  await expect(page.locator('.pk-map-name')).toHaveText('인주시티');
+  await page.locator('.pk-map-fly').click();
   expect(await page.evaluate(() => window.__did.at(-1))).toEqual(['fly', 'ECRUTEAK_CITY']);
   const heads = page.locator('[data-pk-map-roam]');
   await expect(heads).toHaveCount(2);
@@ -242,11 +245,12 @@ test('신오 타운맵은 그대로다: 머리 그림, 건물 이름은 글자�
   expect(failed).toEqual([]);
 });
 
-test('타운맵의 바다: 관동은 지도 그림의 바다색이고, 신오와 성도는 그대로다', async ({ page }) => {
+test('타운맵의 바다: 지도 바깥의 여백은 그 지방 지도 그림의 가장자리 색이다', async ({ page }) => {
   const sea = async (region) => {
     await mountMap(page, region, { visited: [], flyUnlocked: true });
     await expect(page.locator('.pk-tmap-img')).toHaveAttribute('src', /./);
-    return page.locator('.pk-tmap-frame').evaluate((n) => getComputedStyle(n).backgroundColor);
+    return page.locator('.pk-tmap').evaluate((n) => getComputedStyle(n).backgroundColor);
   };
-  expect([await sea('kanto'), await sea('sinnoh'), await sea('johto')]).toEqual(['rgb(160, 197, 255)', 'rgb(24, 164, 189)', 'rgb(24, 164, 189)']);
+  expect([await sea('kanto'), await sea('sinnoh'), await sea('johto'), await sea('hoenn'), await sea('unova')])
+    .toEqual(['rgb(160, 197, 255)', 'rgb(24, 164, 189)', 'rgb(74, 169, 196)', 'rgb(160, 197, 255)', 'rgb(35, 66, 47)']);
 });

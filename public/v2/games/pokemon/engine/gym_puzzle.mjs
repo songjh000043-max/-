@@ -360,8 +360,9 @@ function walkAround(def, board, beaten) {
   }
 }
 
-/** Whoever has the player in sight: along their look, as far as they see, with nothing between. In the dark whoever the torch falls on, too. */
+/** Whoever has the player in sight: along their look, as far as they see, with nothing between. In the dark whoever the torch falls on, too. In a Gym already won (`beaten.calm`) nobody looks out. */
 export function spottedBy(def, board, beaten) {
+  if (beaten.calm) return null;
   const room = roomOf(def, board.room);
   const sees = (x, z, dir, reach, tx, tz, h) => {
     for (let i = 0; i < reach; i += 1) {

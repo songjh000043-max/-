@@ -343,6 +343,14 @@ async function mountGym(page, id, { width = 390, height = 330, over = {}, wins =
   await expect(canvas(page)).toHaveAttribute('data-pk-gym-canvas', id);
   await settled(page);
 }
+/** A pinch on a trackpad round the point `[x, y]` of the page, `n` small steps in (or out, below 0). */
+const pinch = (page, n, [x, y]) => canvas(page).evaluate(async (c, [steps, clientX, clientY]) => {
+  for (let i = 0; i < Math.abs(steps); i += 1) {
+    c.dispatchEvent(new WheelEvent('wheel', { deltaY: steps > 0 ? -30 : 30, ctrlKey: true, clientX, clientY, bubbles: true, cancelable: true }));
+    await new Promise((done) => { requestAnimationFrame(done); });
+  }
+}, [n, x, y]);
+const middleOf = (page, at0) => canvas(page).evaluate((c, [tx, tz]) => { const [ox, oy, k] = c.dataset.pkCorner.split(',').map(Number); const box = c.getBoundingClientRect(); return [box.x + ((ox + (tx * 16 + 8) * k) * box.width) / c.width, box.y + ((oy + (tz * 16 + 8) * k) * box.height) / c.height]; }, at0);
 const tap = async (page, x, z) => {
   const [px, py] = await canvas(page).evaluate((c, [tx, tz]) => { const [ox, oy, k] = c.dataset.pkCorner.split(',').map(Number); const box = c.getBoundingClientRect(); return [box.x + ((ox + (tx * 16 + 8) * k) * box.width) / c.width, box.y + ((oy + (tz * 16 + 8) * k) * box.height) / c.height]; }, [x, z]);
   await page.mouse.click(px, py);
@@ -415,8 +423,8 @@ for (const [width, height] of [[320, 290], [360, 300], [390, 330], [1180, 330]])
         for (let i = 0; i < 2; i += 1) {
           const [inside, side] = await canvas(page).evaluate((c, [tx, tz]) => { const [ox, oy, k] = c.dataset.pkCorner.split(',').map(Number); const u = c.width / c.clientWidth; const [px, py] = [(ox + (tx * 16 + 8) * k) / u, (oy + (tz * 16 + 8) * k) / u]; return [px > 4 && py > 4 && px < c.clientWidth - 4 && py < c.clientHeight - 4, (16 * k) / u]; }, [x, z]);
           expect(inside, `${id} ${x},${z} ${i}`).toBe(true);
-          if (await canvas(page).getAttribute('data-pk-view') === 'near') expect(side, id).toBeGreaterThanOrEqual(22);
-          await page.locator('[data-pk-gym-act="all"]').click();
+          if (!i && await canvas(page).getAttribute('data-pk-view') === 'near') expect(side, id).toBeGreaterThanOrEqual(22);
+          await pinch(page, side < 22 ? 8 : -30, await middleOf(page, [x, z]));
         }
       }
     }
@@ -430,7 +438,7 @@ test('작은 지도: 다른 구역을 누르면 보기만 하고 움직이지 �
   await page.mouse.click(box.x + box.width - 15, box.y + 15); // the part to the north-east
   await expect(canvas(page)).toHaveAttribute('data-pk-peek', '1');
   await expect(canvas(page)).toHaveAttribute('data-pk-at', at0);
-  await page.locator('[data-pk-gym-act="all"]').click();
+  await page.mouse.click(box.x + box.width - 15, box.y + 15);
   await expect(canvas(page)).toHaveAttribute('data-pk-peek', '');
 });
 

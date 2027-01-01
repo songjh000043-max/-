@@ -1,5 +1,6 @@
 {
   "region": "johto",
+  "seaColor": "#4aa9c4",
   "image": {"src": "maps/johto_fly_map.png", "width": 240, "height": 160, "view": [0, 0, 240, 160]},
   "note": "rect/rects = [x, y, w, h] in johto_fly_map.png pixels (240x160), on the 8px grid of the Pokegear map. places = the 15 Fly points, terrain = every other place. A place of several cells has them all in rects, its first one in rect. The two round markers (Battle Frontier, Safari Zone Gate) are smaller than their cell: the rect is the marker.",
   "places": [

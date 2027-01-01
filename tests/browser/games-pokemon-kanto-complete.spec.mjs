@@ -10,7 +10,7 @@ import { runSpeedMode, speedHoldReason } from '../../public/v2/games/pokemon/eng
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { canStartLeague, leagueOptions, leagueRoom, meetOptions } from '../../public/v2/games/pokemon/engine/trainers.mjs';
 import { drawWild, wildBattleOpts } from '../../public/v2/games/pokemon/engine/wild.mjs';
-import { gameData, openFromMenu, openGame, patchState, readState } from './games-kit.mjs';
+import { gameData, openGame, patchState, readState, turnMap } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items'].map((name) => [name, gameData(name)]));
 const db = {
@@ -451,7 +451,7 @@ test('화면: 타운맵은 패스로 갈 수 있는 섬의 쪽만 연다', async
   const { errors, at } = await openKanto(page, base);
   const pages = async (bag) => {
     await at({ ...base, bag });
-    await openFromMenu(page, 'map');
+    await turnMap(page);
     await expect(page.locator('.pk-tmap-img')).toBeVisible();
     const names = await page.locator('[data-pk-map-page]').allTextContents();
     return names;

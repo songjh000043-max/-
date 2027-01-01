@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 import { hasFeature } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
-import { brokenImages, expectNoOverflow, gameData, openFromMenu, openGame, openJohto, openPlace, othersOf, patchState, readState } from './games-kit.mjs';
+import { brokenImages, expectNoOverflow, gameData, openFromMenu, openGame, openJohto, openPlace, othersOf, patchState, readState, turnMap } from './games-kit.mjs';
 
 const shared = Object.fromEntries(['pokedex', 'moves', 'abilities', 'items', 'rules'].map((name) => [name, gameData(name)]));
 const db = {
@@ -110,7 +110,7 @@ test('다이빙: 바닷속을 다녀오면 그곳 그림이 바닷속이 되고,
     await openPlace(page, 'wild_dive');
     await expect.poll(async () => (await now()).activeBattle?.kind, { timeout: 15000 }).toBe('wild');
     await patchState(page, (whole) => { whole.regions.hoenn.activeBattle = null; });
-    await expect(line).toContainText('바닷속이에요');
+    await expect(line).toContainText('바닷속이다');
   };
   await dive();
   const under = await view.getAttribute('src');
@@ -118,14 +118,14 @@ test('다이빙: 바닷속을 다녀오면 그곳 그림이 바닷속이 되고,
   await shot(page, 'under-water');
   await page.locator('.pk-gates [data-pk-gate="hn_rt126"]').click();
   await expect.poll(async () => (await now()).stageId).toBe('hn_rt126');
-  await expect(line).not.toContainText('바닷속이에요');
+  await expect(line).not.toContainText('바닷속이다');
   await at('hn_rt124');
   expect(await view.getAttribute('src')).toBe(above);
   // Up out of the Sealed Chamber: still below the water of Route 134.
   await at('hn_sealed_chamber');
   await page.locator('.pk-gates [data-pk-gate="hn_rt134"]').click();
   await expect.poll(async () => (await now()).stageId).toBe('hn_rt134');
-  await expect(line).toContainText('바닷속이에요', { timeout: 15000 });
+  await expect(line).toContainText('바닷속이다', { timeout: 15000 });
   expect(errors).toEqual([]);
 });
 
@@ -348,7 +348,7 @@ test('도감과 타운맵: 호연도감은 211칸이고, 지도는 한 장이며
   await expect(page.locator('[data-pk-dex-key]')).toHaveCount(211);
   expect(await page.locator('[data-pk-dex-key]').evaluateAll((all) => [all[0], all.at(-1)].map((n) => n.dataset.pkDexKey))).toEqual(['252', '386']);
   await page.keyboard.press('Escape');
-  await openFromMenu(page, 'map');
+  await turnMap(page);
   await expect(page.locator('.pk-tmap-img')).toHaveAttribute('src', /hoenn_fly_map\.png$/);
   await expect(page.locator('.pk-tmap-zone.is-locked[data-pk-map-zone="LILYCOVE_CITY"]')).toHaveCount(1);
   await expect(page.locator('.pk-tmap-zone.is-locked[data-pk-map-zone="LITTLEROOT_TOWN"]')).toHaveCount(0);
