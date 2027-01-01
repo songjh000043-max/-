@@ -46,6 +46,9 @@ export function gateOpen(data, rs, key) {
   return Boolean(stage) && (rs.completedStages || []).includes(stage) && (!item || [item].flat().some((slug) => heldOf(rs, slug) > 0));
 }
 
+/** Does the player stand at one of these places: on a road or in a dungeon (`stages`, never after flying away from it), or in a town (`towns`, `town` = the one around the player)? */
+export const standsAt = (rs, town, { stages = [], towns = [] } = {}) => (!rs?.currentFlyId && stages.includes(rs?.stageId)) || Boolean(town && towns.includes(town.id));
+
 export const heldOf = (rs, slug) => Number(rs?.bag?.[slug]) || 0;
 export function giveItem(rs, slug, qty = 1) {
   if (heldOf(rs, slug) + qty > BAG_MAX) return false;
@@ -233,6 +236,36 @@ function takeItems(rs, slug, qty) {
   if (left > 0) rs.bag[slug] = left;
   else delete rs.bag[slug];
 }
+/** What a collector gives for one of `slug`; 0 for what is no relic. */
+export const collectorPrice = (db, slug) => Number(db.items?.[slug]?.numbers?.collector_price) || 0;
+/** Sells `qty` relics to a collector, for his own price. `{ ok, money }`, or `{ ok: false, reason }` with nothing changed. */
+export function sellToCollector(db, rs, slug, qty = 1) {
+  const price = collectorPrice(db, slug);
+  if (!price) return { ok: false, reason: '수집가가 찾는 도구가 아니에요.' };
+  if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀이 끝난 뒤에 할 수 있어요.' };
+  if (!Number.isInteger(qty) || qty < 1 || heldOf(rs, slug) < qty) return { ok: false, reason: '가진 개수가 모자라요.' };
+  takeItems(rs, slug, qty);
+  rs.money = (Number(rs.money) || 0) + price * qty;
+  return { ok: true, money: price * qty };
+}
+
+/* ------------------------------------------------------------------ */
+/* The film studio                                                     */
+/* ------------------------------------------------------------------ */
+
+/** The studio is open and the player is there: `data.pokestar`. */
+export const studioHere = (data, rs, town) => Boolean(data?.pokestar) && standsAt(rs, town, { stages: [data.pokestar.stage] })
+  && (rs.devMode === true || (rs.completedStages || []).includes(data.pokestar.openAfter));
+/** The end of a film by the moves played, one for each cut: a film always comes to its end. Returns `{ good, endKo, first }`; the first one is remembered. */
+export function wrapFilm(db, data, rs, moves) {
+  const { cuts, ends } = data.pokestar;
+  const good = cuts.filter((cut, i) => cut.move === moves[i]).length;
+  const { id } = regionOf(db);
+  const first = rs[id]?.pokestarDone !== true;
+  rs[id] = { ...rs[id], pokestarDone: true };
+  return { good, endKo: ends[Math.min(good, ends.length - 1)], first };
+}
+
 /** Teaches `slug`, in place of the move at `slot` where four are known, and takes `qty` of the item `fee.slug` for it. Nothing is taken when it fails. */
 function teachFor(db, rs, mon, slug, slot, fee) {
   if (rs.activeBattle && !rs.activeBattle.outcome) return { ok: false, reason: '배틀이 끝난 뒤에 할 수 있어요.' };

@@ -264,6 +264,13 @@ export function getSpriteTopTrim(relPathOrUrl) {
   return Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0;
 }
 
+/** Is the picture one of 96 pixels (the fifth generation, Mega Evolution)? Every front one of them has its `topTrim`, and a back one is as large as its front. */
+export function isLargeSprite(relPathOrUrl) {
+  const key = normalizeAssetRel(relPathOrUrl).replace('pokemon/back/', 'pokemon/front/');
+  const table = spriteMetrics?.topTrim || {};
+  return key in table || key.replace(/_shiny(\.[a-z0-9]+)$/i, '$1') in table;
+}
+
 /**
  * Pt-original float/shadow pose of a sprite: `{ bottomTrim, addlY, floatLift, shadow, shadowX }`.
  * Trainers/unknown → no shadow; front sprites missing from the `pose` map → small shadow, no lift.

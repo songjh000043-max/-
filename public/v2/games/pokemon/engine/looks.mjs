@@ -5,6 +5,7 @@
  * follow from the Pokémon itself. Forms with other numbers (Wormadam's cloaks, Rotom) are species of their own.
  * Pure ES module, no DOM.
  */
+import { carryAbility } from './pokemon.mjs';
 import { configOf } from './region.mjs';
 import { markCaught, markSeen } from './state.mjs';
 
@@ -140,6 +141,22 @@ export function seenLooks(db, rs, key) {
   for (const k of rs?.pokedexSeen || []) if (k !== base && dexKeyOf(db, k) === base) met.add(k);
   for (const mon of [...(rs?.party || []), ...(rs?.boxes || []).flat()]) if (mon && !mon.isEgg && dexKeyOf(db, keyOf(mon)) === base) met.add(lookId(db, mon));
   return dexLooks(db, base).map((l) => l.id).filter((id) => met.has(id));
+}
+
+/**
+ * The looks the detail page can turn to, where the region names them (`config.detailForms`: entry → look → short name):
+ * `{ id, look, species, labelKo, ability, own, met }`, [] for everyone else. `own` = the one `mon` has now.
+ */
+export function detailLooks(db, rs, mon) {
+  const names = configOf(db).detailForms?.[dexKeyOf(db, keyOf(mon))];
+  if (!names || mon.isEgg) return [];
+  const met = seenLooks(db, rs, keyOf(mon));
+  return dexLooks(db, keyOf(mon)).filter((l) => names[l.id]).map((l) => {
+    const own = l.id === lookId(db, mon);
+    const as = { ability: mon.ability };
+    if (!own) carryAbility(as, db.pokedex.species[keyOf(mon)], l.species);
+    return { ...l, labelKo: names[l.id], ability: own ? mon.ability : l.species.ability || as.ability, own, met: own || met.includes(l.id) };
+  });
 }
 
 /** Letters of Unown met, without ! and ?. All 26 (`spots[].letters`) open the last room of the Maniac Tunnel. */

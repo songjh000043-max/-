@@ -231,6 +231,8 @@ function lockIcon(className = 'pk-tmap-lock-ico') {
  * @param {string} [opts.currentStageId]
  * @param {(gate: string) => boolean} [opts.pageOpen] is the `gate` of a page of the map open? (`regionRule`) Pages the player has been to are open anyway.
  * @param {(mapId: string, flyThere: (() => void) | null) => void} [opts.onLead]
+ * @param {{ node: HTMLElement, finds: () => Map<string, { ko: string }>, onTurn: (() => void) | null } | null} [opts.seasons] the row of the seasons
+ *                                     (ui/seasons.mjs) where a region has them, and the places with something only this season has
  * @param {() => void} [opts.onInfo]   the map file is there (`db.mapInfo`) and is about to be drawn
  * @returns {HTMLElement}
  */
@@ -250,6 +252,7 @@ export function createTownMapView({
   onLead,
   pageOpen = null,
   onInfo = null,
+  seasons = null,
 } = {}) {
   const visitedSet = visited instanceof Set ? visited : new Set(visited || []);
   const canAct = typeof onFly === 'function';
@@ -320,6 +323,25 @@ export function createTownMapView({
   if (leads.length || swarm) side.append(renderLeads());
   if (!devMode) side.append(renderLegend());
   root.append(banner, frame, side);
+  if (seasons) {
+    root.classList.add('has-season');
+    banner.after(seasons.node);
+    seasons.onTurn = markSeason;
+  }
+
+  /** A dot on every place with something only this season has; its own window says what (`renderInfo`). */
+  function markSeason() {
+    const finds = seasons?.finds();
+    for (const [entry, zone] of zoneByEntry) {
+      zone.querySelector('.pk-season-dot')?.remove();
+      zone.removeAttribute('aria-description');
+      const found = finds?.get(entry.id);
+      if (!found) continue;
+      zone.setAttribute('aria-description', found.ko);
+      zone.append(h('span', 'pk-season-dot'));
+    }
+    if (seasons) renderInfo(selected);
+  }
 
   function renderLegend() {
     const box = h('div', 'pk-tmap-legend');
@@ -451,6 +473,8 @@ export function createTownMapView({
       body.appendChild(tags);
     }
     body.appendChild(h('p', '', entry.summaryKo || ''));
+    const found = seasons?.finds().get(entry.id);
+    if (found) body.appendChild(h('p', 'pk-season-here', found.ko));
     infoEl.appendChild(body);
 
     // Nothing to press where you stand, nor where you have never been.
@@ -661,6 +685,7 @@ export function createTownMapView({
       || null;
     selected = null;
     select(initial);
+    if (seasons) markSeason();
     spreadSwarm();
   }
 

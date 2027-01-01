@@ -10,6 +10,7 @@ import { isStuck } from '../engine/gym_machines.mjs';
 import { iceLeft, lightAt } from '../engine/gym_floors.mjs';
 import { clockStage, DIRS, personAt, roomOf, tileAt } from '../engine/gym_puzzle.mjs';
 import { gymKindOf } from '../engine/gym_registry.mjs';
+import { glowAt } from '../engine/gym_route.mjs';
 import { assetUrl, loadImage } from './assets.mjs';
 import { FLAT_BACKS, FLAT_FLOORS, FLAT_STANDS, FLAT_VOID, FLAT_WALLS, flatMoves, flatStands, hallOf, isFlat, shadeHall, trimFlat } from './gym_paint_flat.mjs';
 import * as MORE from './gym_paint_more.mjs';
@@ -629,7 +630,7 @@ export function createGymPainter(def, { people, onReady }) {
     const { top, depth, w } = floor;
     const y0 = (pz, h) => Math.round(pz - h * K) + top;
     g.drawImage(floor.canvas, 0, 0);
-    if (def.lights) shadeHall(g, def, s, floor, page);
+    if (def.lights || def.glow) shadeHall(g, def, s, floor, page);
     /** A picture whose foot is at `(px, pz)` on height `h`, without what a higher floor before it hides. Returns whether something was hidden. */
     const stamp = (pic, px, pz, h, { lift = 0, alpha = 1, over = false } = {}) => {
       const [sx, sy] = [Math.round(px - pic.width / 2), y0(pz, h) - pic.height - Math.round(lift)];
@@ -680,8 +681,9 @@ export function createGymPainter(def, { people, onReady }) {
       box(g, x * T + 1, y + 1, 14, 14, '#143a74');
       sign(g, room.doors[board.door][0], x * T + 8, y + 8, '#c8fbff', 0.9);
     }
-    const faint = (x, z) => (def.lights && !lightAt(def, board, x, z, beaten) ? { alpha: 0.4 } : {}); // a trace of what stands in the dark
-    const hides = ({ t, no, spot }) => Boolean(def.lights) && !s.moved?.[no] && s.bang !== no && !lightAt(def, board, spot.x, spot.z, beaten) ;
+    const unlit = (x, z) => (def.glow ? !glowAt(def, x, z, beaten) : Boolean(def.lights) && !lightAt(def, board, x, z, beaten));
+    const faint = (x, z) => (unlit(x, z) ? { alpha: 0.4 } : {}); // a trace of what stands in the dark
+    const hides = ({ t, no, spot }) => !s.moved?.[no] && s.bang !== no && unlit(spot.x, spot.z);
     const mates = def.trainers.filter((t) => t.room === board.room).map((t) => { const no = def.trainers.indexOf(t); return { t, no, spot: { ...personAt(def, board, t), ...(s.moved?.[no] || {}) }, won: beaten.has(t.id) }; }).filter((m) => !hides(m));
     // In the dark nobody's look is shown: the marks would tell where the floor is.
     for (const { t, no, spot, won } of mates) if (!won && !s.moved?.[no] && def.kind !== 'dark_doors' && !def.falls) gaze(g, spot, t.sight, (x, z) => y0(z * T, Math.max(floor.h(x, z), 0)), room);
@@ -1248,12 +1250,12 @@ export function createGymPainter(def, { people, onReady }) {
       this.panning = false;
       this.parted = false;
       map = null;
-      const peek = room.sections?.[this.peek] ? this.peek : null;
+      const peek = !s.wide && room.sections?.[this.peek] ? this.peek : null; // `wide`: from a lookout the whole room is seen for a while, however small
       let V = W; // the width the floor has
-      if (all || peek != null) {
+      if (all || s.wide || peek != null) {
         // Rooms side by side are shown at once while people are large enough on the page, one by one where they would not be.
         const [x0a, y0a, x1a, y1a] = frameOf(room, floor, 0, false);
-        const parted = Boolean(room.sections) && (peek != null || !(room.parts && Math.min(W / (x1a - x0a), H / (y1a - y0a)) >= unit * SMALL));
+        const parted = !s.wide && Boolean(room.sections) && (peek != null || !(room.parts && Math.min(W / (x1a - x0a), H / (y1a - y0a)) >= unit * SMALL));
         const no = peek ?? (parted ? bandOf(room, Math.round(s.z), Math.round(s.x)) : 0);
         this.parted = parted && Boolean(room.parts);
         if (own && this.parted) V = W - STRIP * unit;

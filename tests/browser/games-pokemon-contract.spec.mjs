@@ -16,6 +16,7 @@ import {
   defineRegion, HERO_KINDS, hookErrors, HOOKS, PASSIVE_FEATURES, PLANNED_HOOKS, REQUIRED_CONFIG, validateRegionContract,
 } from '../../public/v2/games/pokemon/engine/region_contract.mjs';
 import { createEmptyRegionState, normalizeRegionState, normalizeSave } from '../../public/v2/games/pokemon/engine/state.mjs';
+import { getStageGates } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { createGymPainter } from '../../public/v2/games/pokemon/ui/gym_paint.mjs';
 import { flatMoves, flatStands, hallOf } from '../../public/v2/games/pokemon/ui/gym_paint_flat.mjs';
 import { gameData, readRegions, startedRegions } from './games-kit.mjs';
@@ -387,6 +388,28 @@ test('계절 훅: 계절이 있는 지방만 계절을 알고, 고른 계절 →
 });
 
 /* ------------------------------------------------------------------ files */
+
+// L-259: a door named after the very place it stands in says nothing, and two of them side by side cannot be told apart.
+test('길 단추: 한 화면에 같은 이름이 둘 없고, 소문의 자리는 제가 선 장소의 이름을 쓰지 않는다', () => {
+  for (const [id, db] of each) {
+    const stages = db.story.stages.map((s) => s.id);
+    const placeOf = Object.fromEntries(db.story.stages.map((s) => [s.id, s.locationKo]));
+    const end = stages.indexOf(db.region.leagueStageIds.at(-1)) + 1;
+    const twice = new Set();
+    for (let n = 1; n <= stages.length; n += 1) {
+      const done = stages.slice(0, n);
+      // On the way only where the story stands; after the Champion every place can be walked to.
+      for (const at of new Set([stages[n - 1], ...(n >= end ? done.filter((s) => !db.world.sceneOf?.[s]) : [])])) {
+        const rs = { ...normalizeRegionState({ ...createEmptyRegionState(id), started: true }, id), completedStages: done, stageId: at, championCleared: n >= end };
+        const names = getStageGates(db, db.world, rs).map((g) => g.labelKo);
+        names.filter((name, i) => names.indexOf(name) !== i).forEach((name) => twice.add(`${at}: ${name}`));
+      }
+    }
+    expect([...twice], `${id}: 같은 이름의 길`).toEqual([]);
+    const own = (db.world.leads || []).filter((l) => l.placeKo && l.placeKo === placeOf[l.from]).map((l) => l.stageId);
+    expect(own, `${id}: 선 장소의 이름을 쓴 소문`).toEqual([]);
+  }
+});
 
 test('data·engine·ui 아래에는 폴더가 없다', () => {
   for (const dir of ['data', 'engine', 'ui']) expect(readdirSync(new URL(`${dir}/`, GAME), { withFileTypes: true }).filter((f) => f.isDirectory()).map((f) => f.name), dir).toEqual([]);

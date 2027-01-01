@@ -57,6 +57,9 @@ export const PASSIVE_FEATURES = Object.freeze([
   'mega', // switched on by `mechanics`
   'dive', // the hidden move and the spots of the sea floor
   'trickHouse', // opened by `dungeonPuzzle`
+  'abyssalRuins', // the rooms under the sea, opened by `dungeonPuzzle`
+  'plasmaFrigate', // the ship, opened by `dungeonPuzzle`
+  'memoryLink', // the scenes and the friends met beside the road
 ]);
 
 /** What the shared code reads from `config` of every region. Empty is an answer, missing is not: a fallback would show another region's. */

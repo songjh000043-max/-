@@ -23,6 +23,8 @@ const FAINTED = '기절한 포켓몬에게는 쓸 수 없어요';
 const MIRRORED = Object.freeze(Object.fromEntries(['641', '642', '645'].flatMap((key) => [[key, `${key}-therian`], [`${key}-therian`, key]])));
 
 const KYUREM = '646';
+/** Its look follows the drive it holds (looks.mjs). */
+const DRIVEN = '649';
 /** What Kyurem becomes, by the dragon it takes in, and the two moves that go with the form. */
 const FUSIONS = Object.freeze({
   643: Object.freeze({ key: '646-white', moves: Object.freeze([['scary-face', 'fusion-flare'], ['glaciate', 'ice-burn']]) }),
@@ -68,6 +70,24 @@ export function formsOf(db, mon) {
   const why = mon.hp > 0 || fusedAs(mon) ? '' : FAINTED;
   return [{ key: now, item: null, ok: false, why: '지금 모습이에요' }, ...there.map(([key, item]) => ({ key, item, ok: !why, why }))];
 }
+
+/** The six numbers `mon` would have as `toKey`. */
+export const statsAs = (db, mon, toKey) => calcStats(speciesOf(db, toKey), mon.level, statIvs(mon), mon.evs, statNature(mon), db.rules);
+
+/** What `slug` does to a form: 'mirror', 'splice', 'drive', or '' for every other item. */
+export const formToolOf = (db, slug) => (slug === REVEAL_GLASS ? 'mirror' : slug === DNA_SPLICERS ? 'splice' : db?.items?.[slug]?.numbers?.techno_blast_type ? 'drive' : '');
+
+/** Those of the party `slug` works on. An egg never tells what is in it. */
+export function formTargets(db, rs, slug) {
+  const kind = formToolOf(db, slug);
+  const fits = { mirror: (key) => Boolean(MIRRORED[key]), splice: (key, mon) => key === KYUREM || Boolean(fusedAs(mon)), drive: (key) => key === DRIVEN }[kind];
+  return fits ? (rs?.party || []).filter((mon) => mon && !mon.isEgg && fits(String(mon.key), mon)) : [];
+}
+
+/** The dragon of the party that turns Kyurem into `toKey`, or null. */
+export const partnerFor = (rs, toKey) => (rs?.party || []).find((mon) => !mon.isEgg && FUSIONS[String(mon.key)]?.key === String(toKey)) || null;
+/** Species key of the dragon a fused form has in it ('' = it has none). */
+export const dragonIn = (key) => Object.keys(FUSIONS).find((dragon) => FUSIONS[dragon].key === String(key)) || '';
 
 /** The Reveal Glass. It is never used up. */
 export function useRevealGlass(db, rs, mon) {

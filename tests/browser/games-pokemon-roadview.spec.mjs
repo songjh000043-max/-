@@ -38,6 +38,47 @@ for (const { id, nameKo } of gameData('regions').filter((r) => r.startStageId)) 
   });
 }
 
+test('계절 그림: 계절이 도는 지방의 아홉 곳은 네 철이 모두 다르고, 겨울은 눈이고 비가 오지 않으며, 가을에만 단풍이 든다', () => {
+  const { stages } = gameData('unova_story');
+  const { pictures, seasonPictures } = gameData('unova_world');
+  const places = [...stages.filter((s) => s.scenery?.seasonPictures).map((s) => [s.locationKo, s.scenery.seasonPictures, s.scenery.picture]), ...Object.entries(seasonPictures).map(([name, four]) => [name, four, pictures[name]])];
+  expect(places.map(([name]) => name).sort()).toEqual(['20번도로', '6번도로', '7번도로', '8번도로', '물결만', '설화시티', '설화의 습지초원', '용나선탑', '태엽산'].sort());
+  const all = new Map(stages.filter((s) => s.scenery?.picture).map((s) => [s.scenery.picture, s.locationKo]).concat(Object.entries(pictures).map(([name, p]) => [p, name])));
+  expect(all.size).toBe(93);
+  const seen = new Set();
+  for (const [name, four, always] of places) {
+    expect(Object.keys(four), name).toEqual(['spring', 'summer', 'autumn', 'winter']);
+    expect(always, name).toBeTruthy();
+    const drawn = new Set();
+    for (const [season, picture] of Object.entries(four)) {
+      const at = `${name} ${season}`;
+      const [ground, ...rest] = picture.split(/\s+/);
+      expect(WORDS.ground, at).toContain(ground.split(':')[0]);
+      for (const word of rest) {
+        const [head, args = ''] = word.split(':');
+        if (head === 'far') expect(WORDS.far, `${at} ${word}`).toContain(args.split(',')[0]);
+        else expect(new Set([...WORDS.more, ...WORDS.far]), `${at} ${word}`).toContain(head);
+      }
+      // The same words twice, or those of another place: no season of its own.
+      expect(seen.has(picture), at).toBe(false);
+      seen.add(picture);
+      expect([undefined, name], at).toContain(all.get(picture));
+      const pixels = paintRoad(picture, 'day', name);
+      expect(pixels).toHaveLength(256 * 160 * 4);
+      for (let i = 3; i < pixels.length; i += 4) if (pixels[i] !== 255) throw new Error(`${at}: a hole at ${(i >> 2) % 256}, ${(i >> 2) >> 8}`);
+      drawn.add(Buffer.from(pixels).toString('base64'));
+      if (season === 'winter') {
+        expect(picture, at).toMatch(name === '물결만' ? /^sea .*snowfall/ : /^snow .*far:snowpeaks.*snowfall/);
+        // Nothing green stands in the snow and it does not rain.
+        expect(rest.filter((w) => /^(rain|flowers|mud|bog|sandstorm|leaves)\b/.test(w) || /^grass:(?!.*,snow$)/.test(w) || /^(woods|tree|bush):.*,(green|deep|autumn|red|yellow)\b/.test(w)), at).toEqual([]);
+      } else expect(picture, at).not.toMatch(/^snow|snowfall/);
+      expect(/leaves:autumn/.test(picture), at).toBe(season === 'autumn' && name !== '물결만');
+    }
+    expect(drawn.size, name).toBe(4);
+  }
+  expect(seen.size).toBe(36);
+});
+
 test('같은 곳은 늘 같은 그림이고, 바깥은 시간대에 따라 색이 바뀌고, 동굴은 바뀌지 않는다', () => {
   const same = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
   const road = (sky) => paintRoad('meadow far:hills path:s woods:both,tree', sky, '가');

@@ -7,6 +7,7 @@ import { arrowAt, iceAt, isFenced, lightAt, shutTone, turnedBy } from '../engine
 import { besideCan, isGateOpen } from '../engine/gym_locks.mjs';
 import { isSeen, roomOf } from '../engine/gym_puzzle.mjs';
 import { gymKindOf } from '../engine/gym_registry.mjs';
+import { glowAt } from '../engine/gym_route.mjs';
 import { noise } from './road_paint.mjs';
 
 const T = 16;
@@ -205,6 +206,12 @@ const boards = (bright, dusk) => (lx, lz, px, pz, q) => {
   if (!(pz & 7) || !u) return line;
   return (pz & 7) === 1 ? light : noise(row, Math.floor((px + row * 13) / 40)) > 0.5 ? a : b;
 };
+/** A stand for one (`P` of the tiles): whoever the player meets there stands on it, nobody else ever does. `[edge, side, light, top]` over the floor round it. */
+const podium = (floor, [edge, side, light, top] = ['#383848', '#8c8ca0', '#ffffff', '#d4d4e0']) => (lx, lz, px, pz, q) => {
+  const e = Math.min(lx, 15 - lx, lz, 15 - lz);
+  if (!e && (lx === 0 || lx === 15) && (lz === 0 || lz === 15)) return floor(lx, lz, px, pz, q);
+  return !e ? edge : lz > 11 ? side : e === 1 ? light : top;
+};
 /** `top` = `[edge, rim, body, speck]`, `front` = its sixteen rows, or a painter of them. */
 const hall = ({ floor, top: [edge, pale, body, speck], front, ...more }) => ({
   '.': floor,
@@ -217,6 +224,7 @@ const hall = ({ floor, top: [edge, pale, body, speck], front, ...more }) => ({
     if ((!lx && !'FTn '.includes(q.near(-1, 0))) || (lx === 15 && !'FTn '.includes(q.near(1, 0)))) return edge;
     return typeof front === 'function' ? front(lx, lz, px, pz, q) : front[lz];
   },
+  P: podium(floor),
   ...more,
 });
 /** Steps up a wall, two tiles of them. */
@@ -308,19 +316,34 @@ Object.assign(FLAT_FLOORS, {
     y: stair(['#24486c', '#ffffff', '#c8e4f0', '#7cacc8']),
     s: stair(['#24486c', '#d8ecf4', '#a0c4d8', '#5c8cac']),
   }),
+  // A catwalk between two dark rows of seats: bright slabs, lamps along both edges, heads that look up.
+  runway: hall({
+    floor: slabs(['#b8a4d0', '#ffffff', '#f4ecfc', '#e6daf4'], ['#8c7ca8', '#d8ccec', '#c8bcdc', '#bcacd4']),
+    top: ['#14101f', '#4c4068', '#2c2440', '#3a3054'],
+    front: (lx, lz, px) => (!lz || lz === 15 ? '#14101f' : lz === 1 ? '#8c78b4' : lz > 12 ? '#2c2440' : (px & 15) < 2 ? '#3a3054' : (px & 15) < 4 ? '#8468b0' : '#5c4c84'),
+    a: (lx, lz) => (lx === 0 || lx === 15 ? '#14101f' : Math.hypot(lx - 7.5, (lz & 7) - 3.5) < 2 ? '#fff4b0' : Math.hypot(lx - 7.5, (lz & 7) - 3.5) < 3.2 ? '#f0b838' : lx < 3 || lx > 12 ? '#6c5c94' : '#3a3054'),
+    c(lx, lz, px, pz, q) {
+      const n = noise(q.x * 3, q.z * 5);
+      const [u, v] = [lx - 7.5, lz - 6];
+      if (Math.hypot(u, v) < 3.6) return v < -0.5 || Math.abs(u) > 2.6 ? ['#54403c', '#2c2838', '#8c6c3c', '#6c4448'][Math.floor(n * 4)] : '#d8ac90';
+      if (lz > 8 && lz < 14 && Math.abs(u) < 5.4 - (lz === 9 ? 1.6 : 0)) return ['#8c4c64', '#4c6494', '#5c7c58', '#94743c', '#6c5494'][Math.floor(n * 97) % 5];
+      return lz > 13 ? '#14101f' : lz < 2 ? '#3c3454' : '#241d36';
+    },
+  }),
 });
 FLAT_FLOORS.power.p = FLAT_FLOORS.power['.'];
 FLAT_FLOORS.chambers.n = FLAT_FLOORS.chambers.F;
 /** The hall of each of those kinds. Their names in the data are those of the game. */
-const HALLS = { museum_paths: 'museum', lit_floor: 'gymnasium', colour_fences: 'power', floor_holes: 'spa', ability_doors: 'chambers', turnstiles: 'treetop', arrow_switches: 'starlight', thin_ice: 'thin_ice' };
-export const hallOf = (def) => gymKindOf(def.kind)?.hallOf?.(def) ?? (HALLS[def.kind] || '');
+const HALLS = { museum_paths: 'museum', lit_floor: 'gymnasium', colour_fences: 'power', floor_holes: 'spa', ability_doors: 'chambers', turnstiles: 'treetop', arrow_switches: 'starlight', thin_ice: 'thin_ice', runway: 'runway' };
+/** A theme may name a hall of its own (`runway`: the same kind as the dojo in the dark, a place of its own). */
+export const hallOf = (def) => gymKindOf(def.kind)?.hallOf?.(def) ?? (HALLS[def.theme] || HALLS[def.kind] || '');
 
 const NAMES = Object.keys(FLAT_FLOORS);
 const each = (value) => Object.fromEntries(NAMES.map((name) => [name, value]));
 export const FLAT_WALLS = each(() => '#16161c');
 export const FLAT_BACKS = each([0, () => '#000000']);
 export const FLAT_VOID = { electric: '#17171d', arbor: '#1d1a20', psychic: '#1b1c2a', ninja: '#201a1c', volcano: '#1d1b1f', ground: '#181b1d',
-  museum: '#2c2018', gymnasium: '#141018', power: '#1c222c', spa: '#2c1814', chambers: '#1a2422', treetop: '#12301c', starlight: '#0c1030', thin_ice: '#142c44' };
+  museum: '#2c2018', gymnasium: '#141018', power: '#1c222c', spa: '#2c1814', chambers: '#1a2422', treetop: '#12301c', starlight: '#0c1030', thin_ice: '#142c44', runway: '#0e0a18' };
 /** Letters of the floors that one of the original's things stands on. */
 export const FLAT_STANDS = { arbor: { t: 'tree', f: 'flower' } };
 export const isFlat = (theme) => NAMES.includes(theme);
@@ -443,8 +466,9 @@ const FOSSILS = [
   (g) => { ball(g, 8, 9, 5, 4, '#4c4c5c'); ball(g, 8, 8.4, 4, 3, '#8c8c9c'); box(g, 4, 4, 3, 4, '#d84848'); box(g, 9, 4, 3, 4, '#4c78d8'); box(g, 4, 3, 3, 1, '#f4f4f8'); box(g, 9, 3, 3, 1, '#f4f4f8'); },
 ];
 /** The mark of the Gym on the wall behind the leader: ring, body, light. */
-const CREST = { museum: ['#483428', '#c89c5c', '#fff0c8'], gymnasium: ['#28202c', '#e87838', '#ffe0a8'], power: ['#303848', '#f4c828', '#fff8b0'], spa: ['#4c2c24', '#f05828', '#ffd880'], treetop: ['#143c24', '#78c0f0', '#f0fcff'], starlight: ['#10143c', '#f070b8', '#ffe0f4'], thin_ice: ['#24486c', '#3890e0', '#e0fcff'] };
-const RUG = { museum: ['#483428', '#d8b070', '#8c4438', '#a85448'], gymnasium: ['#28202c', '#f0b050', '#c84c38', '#dc6448'], power: ['#303848', '#f4d040', '#4c6ca4', '#6484bc'], spa: ['#4c2c24', '#f8c070', '#b83c28', '#d05438'], chambers: ['#304440', '#f0dca0', '#4c7c6c', '#5c9080'], treetop: ['#4c3018', '#e8f0a8', '#4c94c8', '#68acdc'], starlight: ['#10143c', '#f8d870', '#8c50b0', '#a868cc'], thin_ice: ['#24486c', '#f0fcff', '#4888c8', '#60a0dc'] };
+const CREST = { museum: ['#483428', '#c89c5c', '#fff0c8'], gymnasium: ['#28202c', '#e87838', '#ffe0a8'], power: ['#303848', '#f4c828', '#fff8b0'], spa: ['#4c2c24', '#f05828', '#ffd880'], treetop: ['#143c24', '#78c0f0', '#f0fcff'], starlight: ['#10143c', '#f070b8', '#ffe0f4'], thin_ice: ['#24486c', '#3890e0', '#e0fcff'], runway: ['#3c3000', '#f8d020', '#fffbd0'], cocoons: ['#2c3c18', '#a8c838', '#f4ffc8'] };
+const RUG = { museum: ['#483428', '#d8b070', '#8c4438', '#a85448'], gymnasium: ['#28202c', '#f0b050', '#c84c38', '#dc6448'], power: ['#303848', '#f4d040', '#4c6ca4', '#6484bc'], spa: ['#4c2c24', '#f8c070', '#b83c28', '#d05438'], chambers: ['#304440', '#f0dca0', '#4c7c6c', '#5c9080'], treetop: ['#4c3018', '#e8f0a8', '#4c94c8', '#68acdc'], starlight: ['#10143c', '#f8d870', '#8c50b0', '#a868cc'], thin_ice: ['#24486c', '#f0fcff', '#4888c8', '#60a0dc'], runway: ['#14101f', '#f8d020', '#3c3454', '#54487c'], cocoons: ['#3c3420', '#e8f0b8', '#6c8c3c', '#84a850'],
+  mine: ['#38281c', '#f0b848', '#8c5430', '#a86c40'], wind_hall: ['#243850', '#f4fcff', '#5c9cd0', '#78b4e0'], lagoon: ['#0c3c5c', '#f4fcff', '#2c88b8', '#48a4d0'] };
 const stars = { a: [[4, 5], [8, 3], [12, 6], [9, 9], [5, 12]], b: [[3, 9], [7, 5], [11, 5], [13, 10], [8, 12]] };
 /** A door of stars: each has a sky of its own. */
 function skyDoor(g, x, y, sky, open) {
@@ -459,12 +483,12 @@ function trimHall(g, def, at, room) {
   const { leader, partner } = def;
   if (leader.room === room.id) {
     const wide = partner ? 64 : 48;
-    nest(g, leader.x * T - 16, at(leader.z * T - 5), wide, 28, RUG[name]);
+    if (RUG[name]) nest(g, leader.x * T - 16, at(leader.z * T - 5), wide, 28, RUG[name]);
     let z = leader.z;
     while (z >= 0 && room.art[z][leader.x] !== 'F') z -= 1;
     if (z >= 0 && CREST[name]) sign(g, leader.x * T + (partner ? 16 : 8), at(z * T + 8), CREST[name]);
   }
-  room.tiles.forEach((row, z) => { for (let x = row.indexOf('w'); x >= 0; x = row.indexOf('w', x + 2)) mat(g, (x + 1) * T, at(z * T)); });
+  room.tiles.forEach((row, z) => { const wide = row.includes('www') ? 3 : 2; for (let x = row.indexOf('w'); x >= 0; x = row.indexOf('w', x + wide)) mat(g, (x + wide / 2) * T, at(z * T)); });
   (def.exhibits || []).forEach((o, i) => {
     if (o.room !== room.id) return;
     const [x, y] = [o.x * T, at(o.z * T)];
@@ -705,7 +729,10 @@ export function shadeHall(g, def, s, floor, page) {
   const room = roomOf(def, s.board.room);
   const board = { ...s.board, x: Math.round(s.x), z: Math.round(s.z) };
   room.art.forEach((row, z) => [...row].forEach((c, x) => {
-    const k = c === ' ' ? 2 : lightAt(def, board, x, z, s.beaten);
+    const k = c === ' ' ? 2 : def.glow ? glowAt(def, x, z, s.beaten) : lightAt(def, board, x, z, s.beaten);
     if (k < 2) g.drawImage(pics[k], x * T, z * T + floor.top, T, T, x * T, z * T + floor.top, T, T);
   }));
 }
+
+/** What the pictures of a kind with a file of its own are made with, so that they belong to these. */
+export const FLAT_KIT = { T, box, ball, nest, key, dusky, rim, slabs, boards, hall, podium, chevron, TURN, sign, mat };

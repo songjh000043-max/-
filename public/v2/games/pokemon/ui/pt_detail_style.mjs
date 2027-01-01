@@ -99,6 +99,10 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-mdv-head .pk-pt-gend
 .game-host[data-game="pokemon"] .pk-mdv-forms { flex: none; display: flex; gap: 4px; margin-left: auto; }
 .game-host[data-game="pokemon"] .pk-mdv-plate .pk-mdv-forms > .pk-pt-btn { min-width: 40px; margin-inline: 0; padding-inline: 5px; }
 .game-host[data-game="pokemon"] .pk-mdv-plate .pk-mdv-forms + .pk-pt-btn { margin-left: 0; padding-inline: 5px; }
+/* Looks with names of their own: up to four switches beside a shorter name */
+.game-host[data-game="pokemon"] .pk-mdv-plate.has-looks > div:first-child { gap: 6px; font-size: 16px; }
+.game-host[data-game="pokemon"] .pk-mdv-forms.is-looks { gap: 3px; }
+.game-host[data-game="pokemon"] .pk-mdv-plate .pk-mdv-forms.is-looks > .pk-pt-btn { min-width: 36px; padding-inline: 4px; font-size: 12px; white-space: nowrap; }
 .game-host[data-game="pokemon"] .pk-mdv-stage.is-unmet { position: relative; }
 .game-host[data-game="pokemon"] .pk-mdv-stage.is-unmet > .pk-mdv-big { filter: brightness(0); }
 .game-host[data-game="pokemon"] .pk-mdv-unmet { position: absolute; inset: auto 0 0; padding: 2px 0; background: #283038; color: #fff; font-size: 12px; font-weight: 700; line-height: 1.3; text-align: center; white-space: nowrap; }

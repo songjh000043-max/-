@@ -4919,6 +4919,7 @@
    },
    {
     "id": "youngster_abe",
+    "after": "un_pg_homecoming",
     "nameKo": "소룡",
     "titleKo": "반바지 꼬마",
     "jobKo": "반바지 꼬마",
@@ -4947,6 +4948,7 @@
    },
    {
     "id": "lady_elizandra",
+    "after": "un_pg_homecoming",
     "nameKo": "하진",
     "titleKo": "아기씨",
     "jobKo": "아기씨",
@@ -4974,6 +4976,7 @@
    },
    {
     "id": "gentleman_robert",
+    "after": "un_pg_homecoming",
     "nameKo": "로버트",
     "titleKo": "신사",
     "jobKo": "신사",
@@ -5002,6 +5005,7 @@
    },
    {
     "id": "clerk_m_chaz",
+    "after": "un_pg_homecoming",
     "nameKo": "용길",
     "titleKo": "비즈니스맨",
     "jobKo": "비즈니스맨",
@@ -5025,6 +5029,7 @@
    },
    {
     "id": "lass_sibyl",
+    "after": "un_pg_homecoming",
     "nameKo": "희지",
     "titleKo": "짧은 치마",
     "jobKo": "짧은 치마",
@@ -5049,6 +5054,7 @@
    },
    {
     "id": "rich_boy_brad",
+    "after": "un_pg_homecoming",
     "nameKo": "숙호",
     "titleKo": "도련님",
     "jobKo": "도련님",
@@ -5072,6 +5078,7 @@
    },
    {
     "id": "socialite_cassandra",
+    "after": "un_pg_homecoming",
     "nameKo": "영아",
     "titleKo": "마담",
     "jobKo": "마담",
@@ -5095,6 +5102,7 @@
    },
    {
     "id": "maid_tanya",
+    "after": "un_pg_homecoming",
     "nameKo": "설지",
     "titleKo": "메이드",
     "jobKo": "메이드",
@@ -5119,6 +5127,7 @@
    },
    {
     "id": "ace_trainer_mariana",
+    "after": "un_pg_homecoming",
     "nameKo": "마리나",
     "titleKo": "엘리트 트레이너",
     "jobKo": "엘리트 트레이너",
@@ -5150,6 +5159,7 @@
    },
    {
     "id": "ace_trainer_henry",
+    "after": "un_pg_homecoming",
     "nameKo": "전인",
     "titleKo": "엘리트 트레이너",
     "jobKo": "엘리트 트레이너",
