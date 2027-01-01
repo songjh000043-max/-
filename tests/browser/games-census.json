@@ -15,7 +15,7 @@
     "arceusExempt": "시작의 방 조건에서 빼는 종. 248 + 호연 Wave 1의 19 + 하나 Wave 1의 163(시작의 방 225는 그대로)",
     "megaFormsTotal": "메가진화·원시회귀의 모습 전부. ORAS의 50",
     "megaFormsActive": "그중 원종이 게임에 있어 실제로 쓰는 모습. 메가다부니(그림이 아직 없다)와 메가디안시(원종도 없다)는 pending이라 빠져 48",
-    "openRegions": "누구나 들어갈 수 있는 지방(playable), regions.json의 순서. 호연은 Wave 5에서 열렸다",
+    "openRegions": "누구나 들어갈 수 있는 지방(playable), regions.json의 순서. 호연과 하나는 Wave 5에서 열렸다",
     "startedRegions": "이야기의 첫 자리(startStageId)가 있는 지방, regions.json의 순서. 아직 열지 않은 지방도 작업을 시작하면 들어간다"
   },
   "species": 665,
@@ -32,6 +32,6 @@
   "arceusExempt": 430,
   "megaFormsTotal": 50,
   "megaFormsActive": 48,
-  "openRegions": ["sinnoh", "kanto", "johto", "hoenn"],
+  "openRegions": ["sinnoh", "kanto", "johto", "hoenn", "unova"],
   "startedRegions": ["sinnoh", "kanto", "johto", "hoenn", "unova"]
 }
