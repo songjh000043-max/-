@@ -5,7 +5,7 @@ import { dexSeen } from '../../public/v2/games/pokemon/engine/charms.mjs';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
 import { arceusLock, createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
-import { assetOf, canEnterRegion, dexGoalOf, dexOrderOf, itemEffectKo, loadRegion, otherHomeKo, ownOf, regionRule, registerRegions, textOf } from '../../public/v2/games/pokemon/engine/region.mjs';
+import { assetOf, canEnterRegion, dexGoalOf, dexOrderOf, itemEffectKo, otherHomeKo, ownOf, regionRule, registerRegions, textOf } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { gameData } from './games-kit.mjs';
 
@@ -319,6 +319,8 @@ test('뼈대: 스테이지 둘이 이어지고, 이름을 묻는 줄과 지방 �
 });
 
 test('loadRegion이 호연의 파일을 모두 읽고, 다른 지방은 호연의 파일을 부르지 않는다', async () => {
+  // A copy of the module of its own: each file is read once for as long as the worker lives, and another spec may have read them already.
+  const { loadRegion } = await import('../../public/v2/games/pokemon/engine/region.mjs?hoenn-data');
   const real = globalThis.fetch;
   const asked = [];
   globalThis.fetch = async (url) => {

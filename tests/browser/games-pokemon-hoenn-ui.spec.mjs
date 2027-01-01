@@ -306,6 +306,38 @@ test('트레이너 카드: 배지 여덟 칸이 제 그림이고, 별 다섯은 
   expect(errors).toEqual([]);
 });
 
+test('트레이너 카드: 메가진화 별이 다음 차례일 때만 다른 지방 포켓몬이 필요하다는 한 줄이 붙고, 다른 세 지방에는 없다', async ({ page }) => {
+  const NOTE = '다른 지방의 포켓몬도 필요해요';
+  const { errors, at } = await openHoenn(page);
+  const dex = shared.pokedex.dexes.hoenn.map(String);
+  const before = { pokedexSeen: dex, pokedexCaught: dex, leagueStrongWins: 1 };
+  for (const [next, over] of [['배틀하우스 50연승', before], ['메가진화 전부 보기', { ...before, frontier: { best: { maison_super: 50 } } }]]) {
+    await at('hn_tw_mauville', over);
+    await openFromMenu(page, 'cards');
+    const row = page.locator('.pk-tcx-row', { hasText: '다음 별' });
+    await expect(row.locator('strong')).toHaveText(next);
+    await expect(page.locator('.pk-tcx-note')).toHaveText(next === '메가진화 전부 보기' ? [NOTE] : []);
+    await page.keyboard.press('Escape');
+  }
+  await openFromMenu(page, 'cards');
+  for (const width of [320, 390, 1180]) {
+    await page.setViewportSize({ width, height: 640 });
+    const note = page.locator('.pk-tcx-note');
+    expect(await note.evaluate((n) => { const r = document.createRange(); r.selectNodeContents(n); return [r.getClientRects().length, n.previousElementSibling.textContent, n.scrollWidth <= n.clientWidth]; }), `${width}`).toEqual([1, '다음 별메가진화 전부 보기', true]);
+    await expectNoOverflow(page);
+  }
+  const others = await page.evaluate(async () => {
+    const [{ loadRegion }, { renderTrainerCard }, { createEmptyRegionState }] = await Promise.all(['engine/region', 'ui/pt_card', 'engine/state'].map((f) => import(`/v2/games/pokemon/${f}.mjs`)));
+    return Promise.all(['sinnoh', 'johto', 'kanto'].map(async (id) => {
+      const db = await loadRegion(id);
+      const node = renderTrainerCard(db, createEmptyRegionState(id));
+      return [db.world.config.cardStars.filter((s) => 'noteKo' in s).length, node.querySelectorAll('.pk-tcx-note').length, node.textContent.includes('다음 별')];
+    }));
+  });
+  expect(others).toEqual([[0, 0, true], [0, 0, true], [0, 0, true]]);
+  expect(errors).toEqual([]);
+});
+
 test('도감과 타운맵: 호연도감은 211칸이고, 지도는 한 장이며, 간 적 없는 곳으로는 날아가지 않는다', async ({ page }) => {
   const { errors, at } = await openHoenn(page);
   await at('hn_tw_mauville', { visitedFlyIds: ['LITTLEROOT_TOWN', 'MAUVILLE_CITY'] });

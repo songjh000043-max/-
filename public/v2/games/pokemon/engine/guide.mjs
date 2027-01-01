@@ -267,7 +267,8 @@ function talkAim(db, rs, summary) {
     if (scene === 'rivalWon' && stage.rivalFirst) return `${hear} 트레이너들과 겨루세요`;
     if (stage.type === 'league') return `${hear} ${leagueNext(db, stage)}`;
     const way = leadsTo(db, rs, stage).replace(new RegExp(`^${place} `), '');
-    if (way) return `${hear} ${way.endsWith('타고') ? way.replace(/타고$/, '타') : `${way} 가`}세요`;
+    // The story can go on where the player stands, in a stage of its own: nowhere to go, then.
+    if (way && way !== to(place)) return `${hear} ${way.endsWith('타고') ? way.replace(/타고$/, '타') : `${way} 가`}세요`;
     return `${place}에서 ${person ? `${person}의 이야기를 들으` : '이야기를 마저 보'}세요`;
   }
   if (scene === 'rival') return `${place}에서 ${withJosa(getStageRival(stage, rs).nameKo, '과', '와')} 승부하세요`;

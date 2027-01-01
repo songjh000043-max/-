@@ -255,7 +255,8 @@ for (const s of STORES) {
       expect(field.h).toBeGreaterThanOrEqual(40);
       expect(field.w).toBeGreaterThanOrEqual(140);
       // No row of its own: beside the floor tabs, on a phone beside the money.
-      const [at, beside] = [await find.boundingBox(), await win.locator(width > 520 ? '.pk-fac-floors' : '.pk-fac-money').boundingBox()];
+      // Both in one look: the window finds its height in the frame after it opens, and moves by half of it between two.
+      const [at, beside] = await win.evaluate((n, other) => ['[data-pk-store-search]', other].map((q) => { const { x, y, width: w, height: h } = n.querySelector(q).getBoundingClientRect(); return { x, y, width: w, height: h }; }), width > 520 ? '.pk-fac-floors' : '.pk-fac-money');
       expect(Math.abs(at.y + at.height / 2 - beside.y - beside.height / 2)).toBeLessThan(3);
       expect(width > 520 ? at.x >= beside.x + beside.width : at.x + at.width <= beside.x).toBe(true);
       const heights = [];

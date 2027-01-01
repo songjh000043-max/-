@@ -30,8 +30,8 @@ const STAR_RULES = {
 /** A name that is not in the table above is a rule of the region itself (`rules` of its module). */
 const starDone = (db, rs, rule) => Boolean(Object.hasOwn(STAR_RULES, rule) ? STAR_RULES[rule](db, rs) : regionRule(db, rs, rule));
 
-/** One star each, as many as the card art has: [done, what to do]. */
-const cardStars = (db, rs) => (configOf(db).cardStars || []).map(({ rule, labelKo }) => [starDone(db, rs, rule), labelKo]);
+/** One star each, as many as the card art has: [done, what to do, a word of help if it has one]. */
+const cardStars = (db, rs) => (configOf(db).cardStars || []).map(({ rule, labelKo, noteKo }) => [starDone(db, rs, rule), labelKo, noteKo]);
 
 /** Middle and width of each badge on the 256×192 case; without a case of its own a region has them in rows of four. */
 const badgeSlots = (db, count) => configOf(db).badgeCase?.slots
@@ -176,6 +176,7 @@ export function renderTrainerCard(db, regionState, { onClose } = {}) {
       row('모은 배지', `${badgeCount}/${regionOf(db).totalBadges}`),
       row('카드의 별', `${starCount}/${stars.length}`),
       next ? row('다음 별', next[1]) : null,
+      next?.[2] ? el('p', { className: 'pk-tcx-note', text: next[2] }) : null,
       hasCoinCase(regionState) ? row('게임코너 코인', `${num(coinsOf(regionState))}개`, { pkCoins: '1' }) : null,
     ]),
     frontierPrints(db, regionState),

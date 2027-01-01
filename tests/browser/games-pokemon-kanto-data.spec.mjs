@@ -6,7 +6,7 @@ import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.m
 import { machineCatalog } from '../../public/v2/games/pokemon/engine/machines.mjs';
 import { lookHow } from '../../public/v2/games/pokemon/engine/looks.mjs';
 import { arceusLock } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
-import { canEnterRegion, dexGoalOf, dexOrderOf, itemEffectKo, loadRegion, ownOf, regionRule, registerRegions, otherHomeKo } from '../../public/v2/games/pokemon/engine/region.mjs';
+import { canEnterRegion, dexGoalOf, dexOrderOf, itemEffectKo, ownOf, regionRule, registerRegions, otherHomeKo } from '../../public/v2/games/pokemon/engine/region.mjs';
 import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { evaluatePokedex } from '../../public/v2/games/pokemon/engine/story.mjs';
 import { brokenImages, gameData, openGame, readState } from './games-kit.mjs';
@@ -219,6 +219,8 @@ test('뼈대: 스테이지 둘이 게이트로 이어지고, goalKo가 제 이�
 });
 
 test('loadRegion이 관동의 파일을 모두 읽고, 관동의 글은 신오·성도에 새지 않는다', async () => {
+  // A copy of the module of its own: each file is read once for as long as the worker lives, and another spec may have read them already.
+  const { loadRegion } = await import('../../public/v2/games/pokemon/engine/region.mjs?kanto-data');
   const real = globalThis.fetch;
   const asked = [];
   globalThis.fetch = async (url) => {

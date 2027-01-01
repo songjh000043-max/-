@@ -104,6 +104,7 @@ ${R} .pk-tcx-row {
   line-height: 1.3;
 }
 ${R} .pk-tcx-row strong { font-weight: 700; font-variant-numeric: tabular-nums; }
+${R} .pk-tcx-note { margin: 0; padding: 0 calc(var(--u) * 5) 2px; color: var(--head); font-size: 13px; line-height: 1.4; text-align: right; }
 ${R} .pk-tcx-val { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
 ${R} .pk-fr-medal { color: inherit; }
 ${R} .pk-fr-medal.is-none i { border-color: currentColor; background: none; }
