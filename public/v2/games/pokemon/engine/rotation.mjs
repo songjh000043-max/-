@@ -45,8 +45,10 @@ export function rotationLock(db, rs, id, devMode = false) {
   return devMode || !first || cleared(rs, first.after) ? '' : lockKo(db, first.after);
 }
 
-/** Everybody who may come now: more of them with every Gym the list knows. */
-const poolOf = (db, rs, id, devMode = false) => partsOf(db, rotationOf(db, id).list).filter((part, i) => (devMode && i === 0) || cleared(rs, part.after)).flatMap((part) => part.teams);
+/** Everybody who may come now: more of them with every Gym the list knows, and a team with a time of its own (`after`) from then on. */
+const poolOf = (db, rs, id, devMode = false) => partsOf(db, rotationOf(db, id).list).filter((part, i) => (devMode && i === 0) || cleared(rs, part.after)).flatMap((part) => part.teams).filter((team) => cleared(rs, team.after));
+/** Somebody who comes back stronger is a second team of the same name and picture. */
+const personOf = (team) => `${team.nameKo}|${team.sprite}`;
 
 /** A number from 0 to 1 out of `seed`, always the same ones. */
 function dice(seed) {
@@ -59,7 +61,7 @@ function dice(seed) {
   };
 }
 
-/** The names of a new list: whoever was never beaten comes first, so that everybody is met in the end. */
+/** The names of a new list: whoever was never beaten comes first, so that everybody is met in the end. Nobody stands on it twice while there are others. */
 export function drawRotation(db, rs, id, seed, devMode = false) {
   const next = dice(seed);
   const pool = poolOf(db, rs, id, devMode);
@@ -70,7 +72,12 @@ export function drawRotation(db, rs, id, seed, devMode = false) {
   };
   const fresh = pool.filter((t) => !isBeaten(rs, t));
   const met = pool.filter((t) => isBeaten(rs, t));
-  return [...shuffled(fresh), ...shuffled(met.filter((t) => !last.includes(t.id))), ...shuffled(met.filter((t) => last.includes(t.id)))]
+  const each = (teams) => {
+    const people = new Set();
+    const again = teams.filter((t) => people.size === people.add(personOf(t)).size);
+    return [...teams.filter((t) => !again.includes(t)), ...again];
+  };
+  return [...each(shuffled(fresh)), ...each(shuffled(met.filter((t) => !last.includes(t.id)))), ...shuffled(met.filter((t) => last.includes(t.id)))]
     .slice(0, rotationOf(db, id).size).map((t) => t.id);
 }
 

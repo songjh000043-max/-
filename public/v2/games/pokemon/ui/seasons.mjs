@@ -19,7 +19,7 @@ function ensureStyle() {
   const R = '.game-host[data-game="pokemon"]';
   document.head.append(el('style', { id: 'pk-season-style', text: `
 ${R} .pk-season-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.5fr); gap: 4px; min-width: 0; }
-${R} .pk-season-row > .pk-pt-btn { min-width: 0; min-height: 40px; padding: 0 2px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+${R} .pk-season-row > .pk-pt-btn { min-width: 0; min-height: 40px; padding: 0 2px; font-size: 13px; font-weight: 500; white-space: nowrap; transition: none; }
 ${R} .pk-season-row > [aria-checked="true"] { border-width: 3px; border-color: #181820; font-weight: 800; }
 ${R} .pk-season-dot { position: absolute; left: 50%; top: 50%; z-index: 1; width: 8px; height: 8px; margin: -11px 0 0 4px; border-radius: 50%; background: #c03868; box-shadow: 0 0 0 1.5px #fff; pointer-events: none; }
 ${R} .pk-season-here { margin: 0; color: #a02850; font-size: 13px; font-weight: 700; }

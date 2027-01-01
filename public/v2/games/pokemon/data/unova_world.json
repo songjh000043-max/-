@@ -730,7 +730,7 @@
    },
    {
     "to": "un01_bianca_starter",
-    "labelKo": "부채시티",
+    "labelKo": "전망대",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -739,7 +739,7 @@
    },
    {
     "to": "un01_hugh_first",
-    "labelKo": "부채시티",
+    "labelKo": "전망대 앞",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -748,7 +748,7 @@
    },
    {
     "to": "un01_town_map",
-    "labelKo": "부채시티",
+    "labelKo": "포켓몬센터 앞",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -757,7 +757,7 @@
    },
    {
     "to": "un_gym_aspertia",
-    "labelKo": "부채시티",
+    "labelKo": "부채시티 체육관",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -766,7 +766,7 @@
    },
    {
     "to": "un_pg_homecoming",
-    "labelKo": "부채시티",
+    "labelKo": "우리 집",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -821,7 +821,7 @@
    },
    {
     "to": "un01_alder_meet",
-    "labelKo": "19번도로",
+    "labelKo": "19번도로 풀숲",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -865,7 +865,7 @@
    },
    {
     "to": "un01_alder_training",
-    "labelKo": "산가지마을",
+    "labelKo": "노간주의 집",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -874,7 +874,7 @@
    },
    {
     "to": "un_pg_alder",
-    "labelKo": "산가지마을",
+    "labelKo": "노간주의 집",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -909,7 +909,7 @@
    },
    {
     "to": "un02_dark_grass",
-    "labelKo": "20번도로",
+    "labelKo": "짙은 풀숲",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -927,7 +927,7 @@
    },
    {
     "to": "un01_ranch_hugh",
-    "labelKo": "산가지목장",
+    "labelKo": "목장 들판",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -936,7 +936,7 @@
    },
    {
     "to": "un01_ranch_herdier",
-    "labelKo": "산가지목장",
+    "labelKo": "목장 안쪽",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1026,7 +1026,7 @@
    },
    {
     "to": "un02_roxie_captain",
-    "labelKo": "모란만시티",
+    "labelKo": "모란만 길목",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1035,7 +1035,7 @@
    },
    {
     "to": "un_gym_virbank",
-    "labelKo": "모란만시티",
+    "labelKo": "모란만시티 체육관",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1044,7 +1044,7 @@
    },
    {
     "to": "un02_virbank_plasma",
-    "labelKo": "모란만시티",
+    "labelKo": "체육관 앞",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1053,7 +1053,7 @@
    },
    {
     "to": "un02_ship_castelia",
-    "labelKo": "모란만시티",
+    "labelKo": "선착장",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1089,7 +1089,7 @@
    },
    {
     "to": "un02_pokestar_movie",
-    "labelKo": "포켓우드",
+    "labelKo": "촬영 스튜디오",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1165,6 +1165,7 @@
    {
     "to": "un_tw_virbank",
     "labelKo": "모란만시티행 배 타기",
+    "groupKo": "배 타기",
     "direction": "back",
     "kind": "ferry",
     "unlock": {
@@ -1175,6 +1176,7 @@
    {
     "to": "un_liberty_garden",
     "labelKo": "리버티가든섬행 배 타기",
+    "groupKo": "배 타기",
     "direction": "forward",
     "kind": "ferry",
     "unlock": {
@@ -1185,6 +1187,7 @@
    {
     "to": "un_royal_unova",
     "labelKo": "로열하나호행 배 타기",
+    "groupKo": "배 타기",
     "direction": "forward",
     "kind": "ferry",
     "unlock": {
@@ -1194,7 +1197,7 @@
    },
    {
     "to": "un03_iris_meet",
-    "labelKo": "구름시티",
+    "labelKo": "섬피어",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1203,7 +1206,7 @@
    },
    {
     "to": "un_gym_castelia",
-    "labelKo": "구름시티",
+    "labelKo": "구름시티 체육관",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1212,7 +1215,7 @@
    },
    {
     "to": "un_pg_meloetta",
-    "labelKo": "구름시티",
+    "labelKo": "구름시티 카페",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1250,7 +1253,7 @@
    },
    {
     "to": "un03_sewers_plasma",
-    "labelKo": "구름하수도",
+    "labelKo": "하수도 안쪽",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1303,7 +1306,7 @@
    },
    {
     "to": "un03_colress_meet",
-    "labelKo": "4번도로",
+    "labelKo": "막힌 길목",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1340,7 +1343,7 @@
    },
    {
     "to": "un03_join_avenue",
-    "labelKo": "조인애버뉴",
+    "labelKo": "거리 안쪽",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1398,7 +1401,7 @@
    },
    {
     "to": "un04_nimbasa_plasma",
-    "labelKo": "뇌문시티",
+    "labelKo": "뇌문시티 광장",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1407,7 +1410,7 @@
    },
    {
     "to": "un_gym_nimbasa",
-    "labelKo": "뇌문시티",
+    "labelKo": "뇌문시티 체육관",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1416,7 +1419,7 @@
    },
    {
     "to": "un04_subway_masters",
-    "labelKo": "뇌문시티",
+    "labelKo": "지하철 승강장",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1462,7 +1465,7 @@
    },
    {
     "to": "un04_bianca_fly",
-    "labelKo": "5번도로",
+    "labelKo": "길가의 숲",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1471,7 +1474,7 @@
    },
    {
     "to": "un_pg_cheren",
-    "labelKo": "5번도로",
+    "labelKo": "5번도로 길목",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1547,7 +1550,7 @@
    },
    {
     "to": "un05_rood",
-    "labelKo": "물풍경시티",
+    "labelKo": "로트의 집 앞",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1556,7 +1559,7 @@
    },
    {
     "to": "un_gym_driftveil",
-    "labelKo": "물풍경시티",
+    "labelKo": "물풍경시티 체육관",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1565,7 +1568,7 @@
    },
    {
     "to": "un_pg_hugh_rood",
-    "labelKo": "물풍경시티",
+    "labelKo": "로트의 집",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1611,7 +1614,7 @@
    },
    {
     "to": "un05_pwt_first",
-    "labelKo": "PWT",
+    "labelKo": "대회장",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1620,7 +1623,7 @@
    },
    {
     "to": "un05_frigate_first",
-    "labelKo": "PWT",
+    "labelKo": "PWT 부두",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1676,7 +1679,7 @@
    },
    {
     "to": "un05_cheren_surf",
-    "labelKo": "6번도로",
+    "labelKo": "계절연구소",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1713,7 +1716,7 @@
    },
    {
     "to": "un05_chargestone_bianca",
-    "labelKo": "전기돌동굴",
+    "labelKo": "떠 있는 돌 앞",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1751,6 +1754,7 @@
    {
     "to": "un_tw_lentimas",
     "labelKo": "산로마을행 비행기 타기",
+    "groupKo": "비행기 타기",
     "direction": "forward",
     "kind": "ferry",
     "unlock": {
@@ -1761,6 +1765,7 @@
    {
     "to": "un_nature_preserve",
     "labelKo": "자연보호구역행 비행기 타기",
+    "groupKo": "비행기 타기",
     "direction": "forward",
     "kind": "ferry",
     "unlock": {
@@ -1770,7 +1775,7 @@
    },
    {
     "to": "un06_juniper_meet",
-    "labelKo": "궐수시티",
+    "labelKo": "궐수시티 입구",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1779,7 +1784,7 @@
    },
    {
     "to": "un_gym_mistralton",
-    "labelKo": "궐수시티",
+    "labelKo": "궐수시티 체육관",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1788,7 +1793,7 @@
    },
    {
     "to": "un06_plane_lentimas",
-    "labelKo": "궐수시티",
+    "labelKo": "활주로",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1797,7 +1802,7 @@
    },
    {
     "to": "un_pg_memory_link",
-    "labelKo": "궐수시티",
+    "labelKo": "추억을 잇는 곳",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1850,7 +1855,7 @@
    },
    {
     "to": "un06_celestial_bell",
-    "labelKo": "타워오브해븐",
+    "labelKo": "탑 꼭대기",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1931,7 +1936,7 @@
    },
    {
     "to": "un07_reversal_bianca",
-    "labelKo": "리버스마운틴",
+    "labelKo": "화산 안쪽",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -1998,7 +2003,7 @@
    },
    {
     "to": "un07_undella_hugh",
-    "labelKo": "물결마을",
+    "labelKo": "마을 어귀",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2007,7 +2012,7 @@
    },
    {
     "to": "un_pg_hugh_undella",
-    "labelKo": "물결마을",
+    "labelKo": "별장 앞",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2016,7 +2021,7 @@
    },
    {
     "to": "un_pg_cynthia",
-    "labelKo": "물결마을",
+    "labelKo": "바닷가 별장",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2025,7 +2030,7 @@
    },
    {
     "to": "un_pg_abyssal_read",
-    "labelKo": "물결마을",
+    "labelKo": "바닷가",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2069,7 +2074,7 @@
    },
    {
     "to": "un_cobalion",
-    "labelKo": "13번도로",
+    "labelKo": "13번도로 끝",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2098,7 +2103,7 @@
    },
    {
     "to": "un07_lacunosa_tale",
-    "labelKo": "보배마을",
+    "labelKo": "할머니의 집",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2107,7 +2112,7 @@
    },
    {
     "to": "un07_lacunosa_zinzolin",
-    "labelKo": "보배마을",
+    "labelKo": "마을 광장",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2182,7 +2187,7 @@
    },
    {
     "to": "un_virizion",
-    "labelKo": "11번도로",
+    "labelKo": "숲속",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2208,7 +2213,7 @@
    },
    {
     "to": "un08_iris_opelucid",
-    "labelKo": "쌍용시티",
+    "labelKo": "체육관 앞",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2217,7 +2222,7 @@
    },
    {
     "to": "un_gym_opelucid",
-    "labelKo": "쌍용시티",
+    "labelKo": "쌍용시티 체육관",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2226,7 +2231,7 @@
    },
    {
     "to": "un08_opelucid_frozen",
-    "labelKo": "쌍용시티",
+    "labelKo": "사간의 집 앞",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2309,7 +2314,7 @@
    },
    {
     "to": "un08_marlon_meet",
-    "labelKo": "기하시티",
+    "labelKo": "바닷가",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2318,7 +2323,7 @@
    },
    {
     "to": "un_gym_humilau",
-    "labelKo": "기하시티",
+    "labelKo": "기하시티 체육관",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2327,7 +2332,7 @@
    },
    {
     "to": "un08_marlon_belief",
-    "labelKo": "기하시티",
+    "labelKo": "체육관 앞",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2382,7 +2387,7 @@
    },
    {
     "to": "un08_colress_machine",
-    "labelKo": "22번도로",
+    "labelKo": "바위 언덕",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2391,7 +2396,7 @@
    },
    {
     "to": "un_terrakion",
-    "labelKo": "22번도로",
+    "labelKo": "큰 바위 앞",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2453,7 +2458,7 @@
    },
    {
     "to": "un08_frigate_board",
-    "labelKo": "21번수로",
+    "labelKo": "배의 사다리",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2481,7 +2486,7 @@
    },
    {
     "to": "un08_seaside_crustle",
-    "labelKo": "해변동혈",
+    "labelKo": "커다란 바위 앞",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2529,7 +2534,7 @@
    },
    {
     "to": "un08_frigate_zinzolin",
-    "labelKo": "플라스마 프리깃",
+    "labelKo": "차가운 선실",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2538,7 +2543,7 @@
    },
    {
     "to": "un08_frigate_colress",
-    "labelKo": "플라스마 프리깃",
+    "labelKo": "워프패널 너머",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2547,7 +2552,7 @@
    },
    {
     "to": "un08_frigate_ghetsis",
-    "labelKo": "플라스마 프리깃",
+    "labelKo": "배 깊은 곳",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2556,7 +2561,7 @@
    },
    {
     "to": "un_pg_colress",
-    "labelKo": "플라스마 프리깃",
+    "labelKo": "아크로마의 방",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2621,7 +2626,7 @@
    },
    {
     "to": "un08_chasm_rood",
-    "labelKo": "자이언트홀",
+    "labelKo": "동굴 입구",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2630,7 +2635,7 @@
    },
    {
     "to": "un08_kyurem_story",
-    "labelKo": "자이언트홀",
+    "labelKo": "동굴 깊은 곳",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2639,7 +2644,7 @@
    },
    {
     "to": "un08_ghetsis",
-    "labelKo": "자이언트홀",
+    "labelKo": "얼음벽 앞",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2648,7 +2653,7 @@
    },
    {
     "to": "un_pg_kyurem",
-    "labelKo": "자이언트홀",
+    "labelKo": "얼음방",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2733,7 +2738,7 @@
    },
    {
     "to": "un09_badge_gates",
-    "labelKo": "챔피언로드",
+    "labelKo": "배지의 문",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2742,7 +2747,7 @@
    },
    {
     "to": "un09_n_waterfall",
-    "labelKo": "챔피언로드",
+    "labelKo": "폭포 앞",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2751,7 +2756,7 @@
    },
    {
     "to": "un09_hugh_league",
-    "labelKo": "챔피언로드",
+    "labelKo": "리그 앞",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2796,7 +2801,7 @@
    },
    {
     "to": "un_lg_shauntal",
-    "labelKo": "포켓몬리그",
+    "labelKo": "망초의 방",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2805,7 +2810,7 @@
    },
    {
     "to": "un_lg_grimsley",
-    "labelKo": "포켓몬리그",
+    "labelKo": "블래리의 방",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2814,7 +2819,7 @@
    },
    {
     "to": "un_lg_caitlin",
-    "labelKo": "포켓몬리그",
+    "labelKo": "카틀레야의 방",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2823,7 +2828,7 @@
    },
    {
     "to": "un_lg_marshal",
-    "labelKo": "포켓몬리그",
+    "labelKo": "연무의 방",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2832,7 +2837,7 @@
    },
    {
     "to": "un_lg_iris",
-    "labelKo": "포켓몬리그",
+    "labelKo": "챔피언의 방",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2841,7 +2846,7 @@
    },
    {
     "to": "un_pg_league_strong",
-    "labelKo": "포켓몬리그",
+    "labelKo": "리그 로비",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2913,7 +2918,7 @@
    },
    {
     "to": "un_pg_ns_castle",
-    "labelKo": "N의 성",
+    "labelKo": "왕의 방",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2922,7 +2927,7 @@
    },
    {
     "to": "un_pg_n_seasons",
-    "labelKo": "N의 성",
+    "labelKo": "왕좌 앞",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2949,7 +2954,7 @@
    },
    {
     "to": "un_pg_dragonspiral",
-    "labelKo": "용나선탑",
+    "labelKo": "탑 최상층",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -2959,7 +2964,7 @@
    },
    {
     "to": "un_pg_mirror_dragon",
-    "labelKo": "용나선탑",
+    "labelKo": "최상층 안쪽",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -3366,7 +3371,7 @@
    },
    {
     "to": "un_pg_shadow_triad",
-    "labelKo": "설화시티",
+    "labelKo": "도시 어귀",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -3459,7 +3464,7 @@
    },
    {
     "to": "un_pg_city_key",
-    "labelKo": "14번도로",
+    "labelKo": "갈림길",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -3477,7 +3482,7 @@
    },
    {
     "to": "un_pg_tornadus",
-    "labelKo": "풍요의 사당",
+    "labelKo": "바람 부는 사당",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -3487,7 +3492,7 @@
    },
    {
     "to": "un_pg_thundurus",
-    "labelKo": "풍요의 사당",
+    "labelKo": "번개 치는 사당",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -3497,7 +3502,7 @@
    },
    {
     "to": "un_pg_landorus",
-    "labelKo": "풍요의 사당",
+    "labelKo": "사당 앞",
     "direction": "forward",
     "kind": "story",
     "unlock": {
@@ -3542,7 +3547,7 @@
    },
    {
     "to": "un_pg_benga_black",
-    "labelKo": "흑의 마천루",
+    "labelKo": "꼭대기 층",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -3583,7 +3588,7 @@
    },
    {
     "to": "un_pg_benga_white",
-    "labelKo": "백의 수동",
+    "labelKo": "가장 깊은 곳",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -3759,7 +3764,7 @@
    },
    {
     "to": "un_pg_striaton_trio",
-    "labelKo": "성신시티",
+    "labelKo": "성신 레스토랑",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -3835,7 +3840,7 @@
    },
    {
     "to": "un_pg_bianca",
-    "labelKo": "1번도로",
+    "labelKo": "마을 앞길",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -3853,7 +3858,7 @@
    },
    {
     "to": "un_pg_juniper_lab",
-    "labelKo": "마름꽃마을",
+    "labelKo": "주박사 연구소",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -3862,7 +3867,7 @@
    },
    {
     "to": "un_pg_permit",
-    "labelKo": "마름꽃마을",
+    "labelKo": "연구소 안쪽",
     "direction": "forward",
     "kind": "story",
     "unlock": {
@@ -3929,7 +3934,7 @@
    },
    {
     "to": "un_pg_genesect",
-    "labelKo": "P2랩",
+    "labelKo": "연구소 안쪽",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -3951,7 +3956,7 @@
    },
    {
     "to": "un_pg_victini",
-    "labelKo": "리버티가든섬",
+    "labelKo": "등대 지하",
     "direction": "forward",
     "kind": "story",
     "unlock": null,
@@ -3982,7 +3987,7 @@
    },
    {
     "to": "un_pg_keldeo",
-    "labelKo": "맹세의 숲",
+    "labelKo": "칼자국 바위",
     "direction": "forward",
     "kind": "story",
     "unlock": {
@@ -9337,7 +9342,7 @@
     ]
    },
    "from": "un_rt013",
-   "placeKo": "13번도로",
+   "placeKo": "13번도로 끝",
    "early": true
   },
   {
@@ -9353,7 +9358,7 @@
     ]
    },
    "from": "un_rt011",
-   "placeKo": "11번도로",
+   "placeKo": "숲속",
    "early": true
   },
   {
@@ -9369,7 +9374,7 @@
     ]
    },
    "from": "un_rt022",
-   "placeKo": "22번도로",
+   "placeKo": "큰 바위 앞",
    "early": true
   },
   {
@@ -9385,7 +9390,7 @@
     ]
    },
    "from": "un_liberty_garden",
-   "placeKo": "리버티가든섬"
+   "placeKo": "등대 지하"
   },
   {
    "stageId": "un_pg_tornadus",
@@ -9400,7 +9405,7 @@
     ]
    },
    "from": "un_abundant_shrine",
-   "placeKo": "풍요의 사당"
+   "placeKo": "바람 부는 사당"
   },
   {
    "stageId": "un_pg_thundurus",
@@ -9415,7 +9420,7 @@
     ]
    },
    "from": "un_abundant_shrine",
-   "placeKo": "풍요의 사당"
+   "placeKo": "번개 치는 사당"
   },
   {
    "stageId": "un_pg_landorus",
@@ -9431,7 +9436,7 @@
     "rule": "kamiTwoCaught"
    },
    "from": "un_abundant_shrine",
-   "placeKo": "풍요의 사당"
+   "placeKo": "사당 앞"
   },
   {
    "stageId": "un_pg_keldeo",
@@ -9447,7 +9452,7 @@
     "rule": "swordsCaught"
    },
    "from": "un_pledge_grove",
-   "placeKo": "맹세의 숲"
+   "placeKo": "칼자국 바위"
   },
   {
    "stageId": "un_pg_meloetta",
@@ -9462,7 +9467,7 @@
     ]
    },
    "from": "un_tw_castelia",
-   "placeKo": "구름시티"
+   "placeKo": "구름시티 카페"
   },
   {
    "stageId": "un_pg_genesect",
@@ -9477,7 +9482,7 @@
     ]
    },
    "from": "un_p2_laboratory",
-   "placeKo": "P2랩"
+   "placeKo": "연구소 안쪽"
   },
   {
    "stageId": "un_pg_mirror_dragon",
@@ -9492,7 +9497,7 @@
     ]
    },
    "from": "un_dragonspiral_tower",
-   "placeKo": "용나선탑"
+   "placeKo": "최상층 안쪽"
   },
   {
    "stageId": "un_pg_kyurem",
@@ -9507,7 +9512,7 @@
     ]
    },
    "from": "un_giant_chasm",
-   "placeKo": "자이언트홀"
+   "placeKo": "얼음방"
   },
   {
    "stageId": "un_pg_league_strong",
@@ -9522,7 +9527,7 @@
     ]
    },
    "from": "un_tw_league",
-   "placeKo": "포켓몬리그"
+   "placeKo": "리그 로비"
   },
   {
    "stageId": "un_pg_n_seasons",
@@ -9537,7 +9542,7 @@
     ]
    },
    "from": "un_ns_castle",
-   "placeKo": "N의 성"
+   "placeKo": "왕좌 앞"
   }
  ],
  "questItems": {

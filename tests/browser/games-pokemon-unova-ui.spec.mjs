@@ -147,6 +147,21 @@ test('스포츠 돔과 로열하나호: 잠긴 까닭을 말하고, 여섯·다�
   }
 });
 
+test('로열하나호: 전당에 오르기 전에는 처음 만나는 열 명뿐이고, 한 항해에 같은 사람이 두 번 타지 않는다', () => {
+  const before = { completedStages: STAGES.slice(0, STAGES.indexOf('un_pg_homecoming')), championCleared: false };
+  for (const [over, levels] of [[before, [16, 18]], [{}, [16, 63]]]) {
+    const met = new Set();
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const rs = save(over);
+      expect(rotation.newRotation(db, rs, 'cruise', seed * 7919)).toEqual({ ok: true });
+      const { teams } = rotation.rotationList(db, rs, 'cruise');
+      expect(new Set(teams.map((t) => t.team.nameKo)).size, `${seed}`).toBe(5);
+      for (const { team } of teams) for (const mon of team.party) met.add(mon.level);
+    }
+    expect([Math.min(...met), Math.max(...met)]).toEqual(levels);
+  }
+});
+
 test('잊은 물건: 배틀 세 번마다 전화가 오고, 여덟 명을 이기면 주인에게 돌려준다. 상대는 주인공에 따라 다르다', () => {
   const owners = [];
   for (const playerGender of ['male', 'female']) {
@@ -364,7 +379,7 @@ test('체육관: 판이 있는 여섯 곳 모두 본편에서 판이 뜨고, 깨
 });
 
 test('도감과 타운맵: 000부터 300까지 301칸이고, 지도는 한 장이며, 두 도시는 따로 눌린다', async ({ page }) => {
-  const { errors, at } = await openUnova(page);
+  const { errors, at, now } = await openUnova(page);
   await at('un_tw_castelia', { visitedFlyIds: ['ASPERTIA_CITY', 'CASTELIA_CITY', 'BLACK_CITY', 'WHITE_FOREST'] });
   await openFromMenu(page, 'pokedex');
   const rows = page.locator('[data-pk-dex-key]');
@@ -374,9 +389,16 @@ test('도감과 타운맵: 000부터 300까지 301칸이고, 지도는 한 장�
   await openFromMenu(page, 'map');
   await expect(page.locator('.pk-tmap-img')).toHaveAttribute('src', /unova_fly_map\.png$/);
   await expect(page.locator('[data-pk-map-page]')).toHaveCount(0);
+  // L-121: a press of the mouse flies at once (only a finger looks first), so the name is read under the pointer and the press has to land in that very city.
   for (const [id, name] of [['BLACK_CITY', '블랙시티'], ['WHITE_FOREST', '화이트포리스트']]) {
-    await page.locator(`.pk-tmap-zone[data-pk-map-zone="${id}"]`).click();
+    const zone = page.locator(`.pk-tmap-zone[data-pk-map-zone="${id}"]`);
+    await zone.hover();
     await expect(page.locator('.pk-tmap-info')).toContainText(name);
+    await zone.click();
+    await expect(page.locator('.pk-tmap-img')).toHaveCount(0);
+    await expect(page.locator('.pk-location')).toContainText(name);
+    await expect.poll(async () => (await now()).currentFlyId).toBe(id);
+    await openFromMenu(page, 'map');
   }
   await expect(page.locator('.pk-tmap-zone.is-locked[data-pk-map-zone="HUMILAU_CITY"]')).toHaveCount(1);
   await shot(page, 'map');
