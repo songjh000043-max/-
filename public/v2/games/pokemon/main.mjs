@@ -147,6 +147,9 @@ import { createTrainerTowerFeature } from './ui/trainer_tower.mjs';
 import { createSootGlassFeature } from './ui/soot_glass.mjs';
 import { createRegiSealFeature } from './ui/regi_seal.mjs';
 import { createSoaringFeature } from './ui/soaring.mjs';
+import { createSeasonsFeature } from './ui/seasons.mjs';
+import { createFormChangeFeature } from './ui/form_change.mjs';
+import { createHollowFeature } from './ui/hollow.mjs';
 import { createHoneyFeature } from './ui/honey.mjs';
 import { createBerriesFeature } from './ui/berries.mjs';
 import { createUndergroundFeature } from './ui/underground.mjs';
@@ -220,6 +223,7 @@ const FEATURES = [
   ['pokeathlon', createPokeathlonFeature], ['rematch', createBattlegroundFeature], ['people', createPeopleFeature], ['gameCorner', createGameCornerFeature], ['poffin', createPoffinFeature],
   ['dungeonPuzzle', createDungeonPuzzleFeature], ['trainerTower', createTrainerTowerFeature], ['gymPuzzle', createGymPuzzleFeature],
   ['sootGlass', createSootGlassFeature], ['regiSeal', createRegiSealFeature], ['soaring', createSoaringFeature],
+  ['seasons', createSeasonsFeature], ['formChange', createFormChangeFeature], ['hiddenGrotto', createHollowFeature],
 ];
 
 /**
