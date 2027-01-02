@@ -174,7 +174,7 @@ function lookAt(db, rs) {
     train: Boolean(rs.frontier?.run),
     fighting: Boolean(rs.activeBattle),
     hurt: party.some(hurt),
-    kept: (rs.daycare?.slots || []).map((s) => s?.mon?.uid).filter(Boolean),
+    kept: [...(rs.daycare?.slots || []), ...(rs.daycareSecond?.slots || [])].map((s) => s?.mon?.uid).filter(Boolean),
     eggs: new Set(party.filter((m) => m.isEgg).map((m) => m.uid)),
     mons: new Map(party.filter((m) => !m.isEgg).map((m) => [m.uid, { key: String(m.key), name: m.nickname, exp: Number(m.exp) || 0 }])),
   };

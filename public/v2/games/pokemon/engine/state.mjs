@@ -44,7 +44,7 @@ export const PARTY_CAPACITY = MAX_PARTY_SIZE;
 export const MON_MARKINGS = Object.freeze(['circle', 'triangle', 'square', 'heart', 'star', 'diamond']);
 
 /** Parts of the save only some regions have: brought into shape when they are there, never made up. */
-const OWN_PARTS = { apricorn: normalizeApricorn, bugContest: normalizeBugContest, alphRuins: normalizeAlphRuins, pokeathlon: normalizePokeathlon, daycareSolo: normalizeDaycareSolo, kantoPuzzle: normalizeKantoPuzzle, trainerTower: normalizeTrainerTower, gymPuzzle: normalizeGymPuzzle };
+const OWN_PARTS = { apricorn: normalizeApricorn, bugContest: normalizeBugContest, alphRuins: normalizeAlphRuins, pokeathlon: normalizePokeathlon, daycareSolo: normalizeDaycareSolo, daycareSecond: normalizeDaycare, kantoPuzzle: normalizeKantoPuzzle, trainerTower: normalizeTrainerTower, gymPuzzle: normalizeGymPuzzle };
 
 /** The saves of the games played on this page, by store key. They are only here and on the server (engine/cloud.mjs), never on the device. */
 const memoryStore = new Map();
@@ -445,7 +445,7 @@ function mergeRegionState(regionId, raw) {
   merged.nationalDex = Boolean(raw.nationalDex === true || isOakNationalDexCleared(merged, region));
   ensurePC(merged);
   for (const mon of [...merged.party, ...merged.boxes.flat(), ...(merged.pcOverflow || [])]) normalizeMonMeta(mon);
-  for (const slot of [...merged.daycare.slots, merged.daycareSolo]) if (slot) normalizeMonMeta(slot.mon);
+  for (const slot of [...merged.daycare.slots, ...(merged.daycareSecond?.slots || []), merged.daycareSolo]) if (slot) normalizeMonMeta(slot.mon);
   return merged;
 }
 
@@ -1122,7 +1122,7 @@ export function repairHatchlings(state, makeMon) {
   let count = 0;
   for (const rs of Object.values(state?.regions || {})) {
     if (!isObject(rs)) continue;
-    const kept = [rs.party, ...(Array.isArray(rs.boxes) ? rs.boxes : []), rs.pcOverflow, [...(rs.daycare?.slots || []), rs.daycareSolo].map((slot) => slot?.mon)];
+    const kept = [rs.party, ...(Array.isArray(rs.boxes) ? rs.boxes : []), rs.pcOverflow, [...(rs.daycare?.slots || []), ...(rs.daycareSecond?.slots || []), rs.daycareSolo].map((slot) => slot?.mon)];
     for (const list of kept) for (const mon of Array.isArray(list) ? list : []) count += repair(mon);
     for (const mon of rs.activeBattle?.playerSide?.team || []) repair(mon);
   }

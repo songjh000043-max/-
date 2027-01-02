@@ -3,7 +3,8 @@
  * State lives in `rs.daycare = { slots: [slot|null, slot|null], egg: eggMon|null, stepCounter }`,
  * slot = `{ mon, depositedLevel, depositedExp, depositedAt }`.
  * One "tick" is one unit of play (a battle turn or a stage step, chosen by the caller).
- * A region may have a second house (`DAYCARES.raise`) that looks after one Pokémon and never has an egg: `rs.daycareSolo` = slot or null.
+ * A region may have a house (`DAYCARES.raise`) that looks after one Pokémon and never has an egg: `rs.daycareSolo` = slot or null,
+ * and a second one like the first (`DAYCARES.second`): `rs.daycareSecond`, of the same shape as `rs.daycare`. Neither is there before it is used.
  * Developer mode never uses the Day Care: deposits / withdrawals are refused and ticks do nothing.
  */
 
@@ -20,10 +21,11 @@ export const DAYCARE_FEE_PER_LEVEL = 100;
 /** Ticks between two egg checks (each check succeeds with the pair's compatibility chance). */
 export const DAYCARE_EGG_INTERVAL = 4;
 export const DITTO_KEY = '132';
-/** The two kinds of Day Care: where its Pokémon are kept, how many, and whether they may lay an egg. The first one is the default. */
+/** The kinds of Day Care: where its Pokémon are kept, how many, and whether they may lay an egg. The first one is the default. */
 export const DAYCARES = Object.freeze({
   breed: Object.freeze({ store: 'daycare', slots: 2, breed: true }),
   raise: Object.freeze({ store: 'daycareSolo', slots: 1, breed: false }),
+  second: Object.freeze({ store: 'daycareSecond', slots: 2, breed: true }),
 });
 const UNDISCOVERED = 'undiscovered';
 const EGG_NAME = '알';
@@ -51,11 +53,11 @@ function makeEggUid() {
   return `egg_${Date.now().toString(36)}_${eggCounter.toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-function ensureDaycare(rs) {
-  const d = rs.daycare;
+function ensureDaycare(rs, store = DAYCARES.breed.store) {
+  const d = rs[store];
   if (!d || typeof d !== 'object' || !Array.isArray(d.slots)) {
-    rs.daycare = createEmptyDaycare();
-    return rs.daycare;
+    rs[store] = createEmptyDaycare();
+    return rs[store];
   }
   if (d.slots.length !== 2) d.slots = [d.slots[0] || null, d.slots[1] || null];
   if (d.egg === undefined) d.egg = null;
@@ -71,10 +73,10 @@ export function normalizeDaycareSolo(raw) {
   return { mon, depositedLevel: level >= 1 && level <= 100 ? level : mon.level || 1, depositedExp: Number(depositedExp) || 0, depositedAt: Number(depositedAt) || 0 };
 }
 
-/** The slots of a house and how to put one back: the same code serves both kinds. */
-function slotsOf(rs, { store }) {
-  if (store === DAYCARES.breed.store) {
-    const daycare = ensureDaycare(rs);
+/** The slots of a house and how to put one back: the same code serves every kind. */
+function slotsOf(rs, { store, breed }) {
+  if (breed !== false) {
+    const daycare = ensureDaycare(rs, store);
     return { slots: daycare.slots, put: (i, slot) => { daycare.slots[i] = slot; }, daycare };
   }
   return { slots: [rs[store]?.mon ? rs[store] : null], put: (_, slot) => { rs[store] = slot; }, daycare: null };
@@ -197,8 +199,8 @@ const trainerOf = (mon) => mon?.otId || mon?.originRegion || LEGACY_ORIGIN;
  * Ditto pairs with anything breedable as a different species. Undiscovered, two Ditto, same gender,
  * genderless without Ditto and no shared egg group → 0.
  */
-export function getDaycareCompatibility(db, rs) {
-  const daycare = rs?.daycare;
+export function getDaycareCompatibility(db, rs, house = DAYCARES.breed) {
+  const daycare = rs?.[house.store];
   const mons = (daycare?.slots || []).filter((s) => s?.mon).map((s) => s.mon);
   if (mons.length < 2) {
     return { ok: true, pair: false, compatible: false, level: 0, chance: 0, messageKo: null, eggSpeciesKey: null };
@@ -292,8 +294,8 @@ export function inheritedMoves(db, parents, eggSpeciesKey) {
  * Builds the egg (Gen 9): three stats inherit one parent's IV — five with a Destiny Knot — and a Power item always
  * passes its own stat. An Everstone holder's nature goes on for sure.
  */
-function makeEgg(db, rs, eggSpeciesKey, rng) {
-  const parents = rs.daycare.slots.filter((s) => s?.mon).map((s) => s.mon);
+function makeEgg(db, rs, eggSpeciesKey, rng, house = DAYCARES.breed) {
+  const parents = (rs?.[house.store]?.slots || []).filter((s) => s?.mon).map((s) => s.mon);
   const ivs = {};
   for (const k of STAT_KEYS) ivs[k] = randInt(rng, 32);
   const pool = [...STAT_KEYS];
@@ -354,11 +356,11 @@ export function makeGiftEgg(db, key, hatchedKo, rng = Math.random) {
 }
 
 /** Collects the waiting egg from the Day Care man (party, or the PC when the party is full). */
-export function collectDaycareEgg(db, rs) {
+export function collectDaycareEgg(db, rs, house = DAYCARES.breed) {
   if (!rs) return { ok: false, reason: '저장된 모험을 읽지 못했어요.' };
-  const daycare = ensureDaycare(rs);
+  const daycare = ensureDaycare(rs, house.store);
   if (!daycare.egg) return { ok: false, reason: '아직 알이 없어요.' };
-  const egg = daycare.egg.isEgg ? daycare.egg : makeEgg(db, rs, daycare.egg.speciesKey, Math.random);
+  const egg = daycare.egg.isEgg ? daycare.egg : makeEgg(db, rs, daycare.egg.speciesKey, Math.random, house);
   daycare.egg = null;
   const placed = receive(rs, egg);
   return { ok: true, egg, ...placed, msg: '키우미집 할아버지에게서 알을 받았다!' };
@@ -432,9 +434,35 @@ function hatchEgg(db, rs, egg, makeMon) {
   return mon;
 }
 
+/** One house with room for two over `n` ticks: both grow, and a pair that gets along may lay an egg. Written into `out`. */
+function tickPair(db, rs, house, n, rng, out) {
+  const daycare = ensureDaycare(rs, house.store);
+  const where = house.store === DAYCARES.breed.store ? {} : { store: house.store };
+  daycare.slots.forEach((slot, slotIdx) => {
+    if (!slot?.mon) return;
+    const grown = growDaycareMon(db, slot, n);
+    if (grown) out.leveled.push({ slotIdx, ...grown, ...where });
+  });
+  const compat = getDaycareCompatibility(db, rs, house);
+  if (compat.compatible && !daycare.egg) {
+    daycare.stepCounter = (daycare.stepCounter || 0) + n;
+    while (daycare.stepCounter >= DAYCARE_EGG_INTERVAL && !daycare.egg) {
+      daycare.stepCounter -= DAYCARE_EGG_INTERVAL;
+      if (rng() < compat.chance) {
+        daycare.egg = makeEgg(db, rs, layWhich(db, compat.eggSpeciesKey, rng), rng, house);
+        out.eggCreated = true;
+        out.egg ||= daycare.egg;
+      }
+    }
+    if (daycare.egg) daycare.stepCounter = 0;
+  } else if (!compat.compatible) {
+    daycare.stepCounter = 0;
+  }
+}
+
 /**
  * Advances the Day Care and party eggs by `ticks`:
- * deposited Pokémon of both houses gain EXP / levels / moves, a compatible pair lays an egg (one check every
+ * deposited Pokémon of every house gain EXP / levels / moves, a compatible pair lays an egg (one check every
  * 4 ticks, compatibility chance), and party eggs count down and hatch into Lv.1 base forms.
  * Returns `{ ok, skipped, leveled: [{ slotIdx, oldLevel, newLevel, learned, store? }], eggCreated, hatched: [mon] }`.
  * `opts.rng` is for tests. Dev mode: nothing happens.
@@ -446,33 +474,12 @@ export function tickDaycareProgress(db, rs, makeMon, ticks = 1, opts = {}) {
   const n = Math.max(0, Math.floor(Number(ticks) || 0));
   if (n === 0) return out;
   const rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
-  const daycare = ensureDaycare(rs);
-
-  daycare.slots.forEach((slot, slotIdx) => {
-    if (!slot?.mon) return;
-    const grown = growDaycareMon(db, slot, n);
-    if (grown) out.leveled.push({ slotIdx, ...grown });
-  });
-  // Only a region with the second house ever has something here.
+  tickPair(db, rs, DAYCARES.breed, n, rng, out);
+  // Only a region with one of the other houses ever has something here: a save without it stays without it.
+  if (rs[DAYCARES.second.store]) tickPair(db, rs, DAYCARES.second, n, rng, out);
   const { store } = DAYCARES.raise;
   const alone = rs[store]?.mon ? growDaycareMon(db, rs[store], n) : null;
   if (alone) out.leveled.push({ slotIdx: 0, ...alone, store });
-
-  const compat = getDaycareCompatibility(db, rs);
-  if (compat.compatible && !daycare.egg) {
-    daycare.stepCounter = (daycare.stepCounter || 0) + n;
-    while (daycare.stepCounter >= DAYCARE_EGG_INTERVAL && !daycare.egg) {
-      daycare.stepCounter -= DAYCARE_EGG_INTERVAL;
-      if (rng() < compat.chance) {
-        daycare.egg = makeEgg(db, rs, layWhich(db, compat.eggSpeciesKey, rng), rng);
-        out.eggCreated = true;
-        out.egg = daycare.egg;
-      }
-    }
-    if (daycare.egg) daycare.stepCounter = 0;
-  } else if (!compat.compatible) {
-    daycare.stepCounter = 0;
-  }
 
   (rs.party || []).forEach((egg, idx) => {
     if (egg?.isEgg !== true) return;
@@ -491,8 +498,8 @@ export function tickDaycareProgress(db, rs, makeMon, ticks = 1, opts = {}) {
 
 /** Day Care status for the UI: slots with fee / levels gained, egg waiting, compatibility line, moves the baby would be handed (`handedOn`). */
 export function getDaycareStatus(db, rs, house = DAYCARES.breed) {
-  const daycare = house.breed === false ? { slots: [rs?.[house.store] || null], egg: null } : rs?.daycare || createEmptyDaycare();
-  const compatibility = getDaycareCompatibility(db, house.breed === false ? { daycare } : rs);
+  const daycare = house.breed === false ? { slots: [rs?.[house.store] || null], egg: null } : rs?.[house.store] || createEmptyDaycare();
+  const compatibility = house.breed === false ? getDaycareCompatibility(db, { daycare }) : getDaycareCompatibility(db, rs, house);
   return {
     slots: (daycare.slots || [null, null]).map((slot) => (slot?.mon
       ? {

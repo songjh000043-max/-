@@ -2471,6 +2471,9 @@ async function startGame(host, api, server) {
       case 'daycare_solo':
         openModal(renderDaycareModal(db, rs, { ...base, devMode: devOn(), mode: 'raise' }));
         return;
+      case 'daycare_second':
+        openModal(renderDaycareModal(db, rs, { ...base, devMode: devOn(), mode: 'second' }));
+        return;
       case 'dept_store':
         openModal(renderDeptStoreModal(db, rs, base));
         return;
