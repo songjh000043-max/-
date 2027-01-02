@@ -2229,6 +2229,10 @@ test('review.mjs: 오늘 복습 is due 1 · 3 · 7 · 21 days after the last ans
  for(const [answers,days] of [[['missed'],1],[['known'],3],[['known','known'],7],[['known','known','known'],21],[['known','known','known','known'],21],[['known','known','known','missed'],1],[['known','known','missed','known'],3]]){
   const due=n=>ids(lib([['c',answers.map((r,i)=>[r,n+answers.length-1-i])]])).length;
   assert.equal(due(days),1,answers.join()+' is due after '+days);assert.equal(due(days-1),0,answers.join()+' is not due a day early')}
+ // one day counts once (user 2027-01-02): the same card known again and again on one day is still one time in a row
+ for(const [answers,days] of [[[['known',0,9],['known',0,10],['known',0,11]],3],[[['missed',0,9],['known',0,10],['known',0,11],['known',0,12]],3],[[['known',4,9],['known',0,9],['known',0,23]],7],[[['known',9,9],['known',4,9],['known',0,9],['missed',0,10],['known',0,11]],3],[[['known',0,9],['known',0,10],['missed',0,11]],1],[[['known',1,23],['known',0,0]],7]]){
+  const due=n=>ids(lib([['c',answers.map(([r,d,h])=>[r,d+n,h])]])).length,name=answers.map(x=>x.join(' ')).join(', ');
+  assert.equal(due(days),1,name+' is due after '+days);assert.equal(due(days-1),0,name+' is not due a day early')}
  assert.deepEqual(ids(lib([['late',[['missed',1,23]]],['today',[['missed',0,0]]]])),['late'],'a day turns at local midnight, not 24 hours after');
  assert.equal(localDay(at(0,23)),localDay(at(0,0)));
  // merged records can stand out of order: the times decide
