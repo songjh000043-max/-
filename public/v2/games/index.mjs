@@ -9,13 +9,13 @@ export const POKEMON_MODULES = {
   engine: 'adventure alph_ruins amity apricorn avenue bag_order battle battleground battlezone berries bug_contest charms clock cloud daycare '
     + 'device_save exchange finds fishing form_change frigate frontier game_corner gifts guide gym_floors gym_kind_directed_rides gym_kind_lily_pads gym_kind_wind_gusts gym_locks gym_machines gym_puzzle gym_registry gym_route headbutt hollow honey infinity_tower item_sources josa kanto_puzzle looks machines medals mega '
     + 'migrate migrate_hoenn migrate_johto migrate_kanto migrate_sinnoh migrate_unova people poffin points pokeathlon pokemon pokerus progress pwt radar region region_contract '
-    + 'region_hoenn region_johto region_kanto region_unova resort roam rocket_trap rotation safari speed state story sunken_ruins town_services trainer_tower trainers trick_rooms underground wild',
+    + 'region_hoenn region_johto region_kanto region_unova resort roam rocket_trap rotation safari speed state story story_review sunken_ruins town_services trainer_tower trainers trick_rooms underground wild',
   ui: 'alph_ruins alph_ruins_style amity apricorn apricorn_style assets avenue battle_controls battleground battlezone berries bridge_scene '
     + 'bug_contest dungeon_puzzle dungeon_puzzle_style exchange ferry field_tools finds fishing form_change frontier game_corner gifts gym_kind_directed_rides gym_kind_lily_pads gym_kind_wind_gusts gym_paint gym_paint_flat gym_paint_more gym_paint_pool gym_puzzle gym_puzzle_style habitats honey '
     + 'hollow hub infinity_tower medals menu_kit menus people poffin poffin_kit pokeathlon pokeathlon_style present pt_bag pt_bag_style pt_card pt_card_style pt_detail '
     + 'pt_detail_style pt_dex pt_dex_style pt_fac pt_fac_style pt_fly pt_fly_style pt_hub pt_hub_style pt_intro pt_intro_style pt_item_dex '
     + 'pt_kit pt_kit_style pt_learn pt_move pt_party pt_party_style pt_pc pt_pc_style pt_windows pt_windows_style pwt radar resort road_paint road_scene rocket_trap '
-    + 'regi_seal safari save_gate seasons seeker shiny_show soaring soot_glass stage stage_show start_menu town_map town_paint town_services trainer_tower trainers underground wild',
+    + 'regi_seal safari save_gate seasons seeker shiny_show soaring soot_glass stage stage_show start_menu story_review town_map town_paint town_services trainer_tower trainers underground wild',
 };
 
 let opened = false;
