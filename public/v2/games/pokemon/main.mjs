@@ -143,6 +143,7 @@ import { createExchangeFeature } from './ui/exchange.mjs';
 import { pickFlyMon } from './ui/pt_fly.mjs';
 import { pickMoveMon, SCENES as MOVE_SCENES } from './ui/pt_move.mjs';
 import { createSafariFeature } from './ui/safari.mjs';
+import { createStoryReviewFeature } from './ui/story_review.mjs';
 import { createGymPuzzleFeature } from './ui/gym_puzzle.mjs';
 import { createDungeonPuzzleFeature } from './ui/dungeon_puzzle.mjs';
 import { createTrainerTowerFeature } from './ui/trainer_tower.mjs';
@@ -219,7 +220,7 @@ import {
   renderTrainerCard,
 } from './ui/menus.mjs';
 
-/** Feature modules by their name in `features` of `regions.json`, in the order their buttons stand. `trainers` is always on. */
+/** Feature modules by their name in `features` of `regions.json`, in the order their buttons stand. `trainers` and the story review of developer mode are always on. */
 const FEATURES = [
   ['wild', createWildFeature], ['radar', createRadarFeature], ['safari', createSafariFeature], ['honey', createHoneyFeature],
   ['underground', createUndergroundFeature], ['frontier', createFrontierFeature], ['battlezone', createBattlezoneFeature],
@@ -743,6 +744,7 @@ async function startGame(host, api, server) {
    *   battleEnd(rs, n)  n battles were fought to the end (won, lost or caught; running away does not count)
    *   blocksSpeed(rs)   reason text while speed mode must not run
    *   onKey(ev)         a key while the feature owns the screen, true = it was used; the lines of the story wait meanwhile
+   *   onAdvance(ev)     a tap on the line, or Enter / Space, while the feature owns the screen and tells its own lines; true = it was used
    *   visitGym(gym)     goes into a Gym already won; true = it has the screen (else its leader only says a word)
    *   onForfeit()       the command pad's `도망` becomes `기권` (battles with `special.noBag`)
    */
@@ -2782,7 +2784,7 @@ async function startGame(host, api, server) {
   }
 
   /** Enter / Space / dialogue-box click: finish typing first, otherwise go to the next line. */
-  function handleDialogueAdvance() {
+  function handleDialogueAdvance(ev) {
     if (disposed || modalOpen) return false;
     stageUI.clearSelection();
     // An event line (item found, badge…) takes the input first.
@@ -2808,6 +2810,11 @@ async function startGame(host, api, server) {
       return true;
     }
     const rs = getRegionState();
+    if (viewOwner()?.onAdvance) {
+      if (stageUI.isTyping()) stageUI.finishTyping();
+      else return viewOwner().onAdvance(ev);
+      return true;
+    }
     if (rs.currentFlyId || (rs.activeBattle && !rs.activeBattle.outcome) || viewOwner()?.onKey) return false;
     const dc = getDialogueContext(rs, getStageProgressSummary(db, rs));
     if (!dc) return false;
@@ -3702,6 +3709,7 @@ async function startGame(host, api, server) {
           onBack: handleDevBack,
           onToggleDev: handleDevToggle,
           onJump: handleDevJump,
+          onReview: () => features.find((f) => f.kind === 'storyReview').open(),
           onToggleWild: handleDevToggleWild,
           onSetHour: handleDevHour,
           onSkipBattle: () => {
@@ -4117,6 +4125,9 @@ async function startGame(host, api, server) {
     isBusy: () => busy || disposed,
     /** Something else has the screen (a safari, a contest, waking up after a loss): no battle can begin beside it. */
     screenTaken: () => whiteoutMode || Boolean(viewOwner()),
+    /** What `showSpeaker` needs of a story line, as the save `state` hears it. */
+    speakerProps: speakerPropsFromLine,
+    devJump: handleDevJump,
     persist,
     /** The dark screen of a loss, after `whiteoutToCenter`: `(wo, firstKo)`. */
     rushedTo,
@@ -4161,7 +4172,7 @@ async function startGame(host, api, server) {
     const ctx = { ...featureCtx, db };
     trainers = createTrainersFeature(ctx);
     exchange = createExchangeFeature(ctx);
-    features.splice(0, features.length, trainers, exchange, createGiftsFeature(ctx), ...FEATURES.filter(([id]) => hasFeature(db, id)).map(([, create]) => create(ctx)));
+    features.splice(0, features.length, trainers, exchange, createGiftsFeature(ctx), createStoryReviewFeature(ctx), ...FEATURES.filter(([id]) => hasFeature(db, id)).map(([, create]) => create(ctx)));
   }
   createFeatures();
 
@@ -4296,7 +4307,7 @@ async function startGame(host, api, server) {
     // From here the key is the game's, whether or not a line moves on (typing, busy, held key, cut…).
     if (scrollKey) ev.preventDefault();
     if (!advanceKey) return;
-    if (!ev.repeat && handleDialogueAdvance()) ev.preventDefault();
+    if (!ev.repeat && handleDialogueAdvance(ev)) ev.preventDefault();
     else if (!busy && viewOwner()?.onKey?.(ev)) ev.preventDefault();
     else if (ev.repeat) return;
     else if (ev.code === 'KeyX') openStart();
