@@ -2,7 +2,7 @@
  * Sinnoh's saves: its revision, and every rule that brings an older one to it. Nothing here runs for another region.
  * `region` / `config` repeat what the engine needs before `regions.json` and `sinnoh_world.json` are read, or without them.
  */
-import { createEmptyStageProgress } from './progress.mjs';
+import { createEmptyStageProgress, giveKeyItems } from './progress.mjs';
 
 const isObject = (v) => Boolean(v) && typeof v === 'object';
 
@@ -746,20 +746,12 @@ function markPassedWays(merged) {
   }
 }
 
-/** Key items a stage hands out (its `rewardItems`). A save that cleared the stage before they were there gets them too. */
+/** Key items the stages hand out (progress.mjs `giveKeyItems`). */
 const KEY_GIFTS = {
   'exp-share': 'ch01_sandgem_lab', 'town-map': 'ch02_jubilife', 'old-rod': 'ch02_jubilife', bicycle: 'ch04_galactic_eterna',
   'works-key': 'side_floaroma_meadow', 'vs-seeker': 'ch05_route_206_207', 'good-rod': 'ch06_route_209', 'super-rod': 'pg_fight_area',
   'poke-radar': 'pg_rowan_lab', 'dowsing-machine': 'ch05_route_206_207',
 };
-
-function giveKeyItems(merged) {
-  for (const [slug, id] of Object.entries(KEY_GIFTS)) {
-    const given = merged.completedStages.includes(id) || merged.stageProgressMemo[id]?.rewardClaimed === true
-      || (merged.stageId === id && merged.stageProgress.rewardClaimed === true);
-    if (given && !(Number(merged.bag[slug]) > 0)) merged.bag[slug] = 1;
-  }
-}
 
 /** Trainers that joined a stage in rev 4: `[count before, count now, how many of them stand in front]`. */
 const JOINED_TRAINERS = {
@@ -928,7 +920,7 @@ function migrate(merged, raw) {
   }
   migrateStoryLayout(merged, raw);
   leaveOtherRegions(merged);
-  giveKeyItems(merged);
+  giveKeyItems(merged, KEY_GIFTS);
 }
 
 /** From before `afterDialogueIdx`: lines are counted again with the story at hand. */

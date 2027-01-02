@@ -9748,7 +9748,7 @@
    "stageId": "un_pg_benga_black",
    "level": 1,
    "shiny": true,
-   "heldItem": "exp-share",
+   "heldItem": "lucky-egg",
    "titleKo": "노간주의 집",
    "offerKo": "나와 너 최고의 승부를 했지 그 기념이다! 딥상어동을 키워줘!",
    "thanksKo": "너를 인정해서 맡기는 거라고! 소중하게 키워줘 {player}!",
@@ -9764,7 +9764,7 @@
    "stageId": "un_pg_benga_white",
    "level": 1,
    "shiny": true,
-   "heldItem": "exp-share",
+   "heldItem": "lucky-egg",
    "titleKo": "노간주의 집",
    "offerKo": "나와 너 최고의 승부를 했지 그 기념이다! 미뇽을 키워줘!",
    "thanksKo": "너를 인정해서 맡기는 거라고! 소중하게 키워줘 {player}!",
@@ -10336,7 +10336,7 @@
    "kind": "gift",
    "items": [
     {
-     "slug": "exp-share",
+     "slug": "rare-candy",
      "qty": 1
     }
    ],

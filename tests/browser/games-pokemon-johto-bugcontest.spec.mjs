@@ -345,7 +345,7 @@ for (const width of [1200, 390]) {
     const after = await region(page);
     expect(after.bugContest.run).toBe(null);
     expect(after.party.slice(0, 2).map((m) => m.uid)).toEqual(start.party.map((m) => m.uid));
-    expect(Object.values(after.bag).reduce((a, b) => a + b, 0)).toBe(1);
+    expect(Object.entries(after.bag).reduce((n, [slug, qty]) => n + (slug === 'exp-share' ? 0 : qty), 0)).toBe(1);
   });
 }
 

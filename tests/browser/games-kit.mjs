@@ -138,7 +138,7 @@ export async function openFromMenu(page, id) {
   await row.click();
 }
 
-/** The town map over the picture, by its switch in the head of the game: put on (the default) or away. Returns the map. */
+/** The town map over the picture, by its switch in the corner of the picture: put on (the default) or away. Returns the map. */
 export async function turnMap(page, on = true) {
   const map = page.locator('.pk-map-layer');
   const mark = page.locator('input[data-pk-switch="map"]');

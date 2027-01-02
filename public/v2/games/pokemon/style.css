@@ -1749,6 +1749,15 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-town-map {
   z-index: 8;
 }
 
+/* The switch of the town map: a tab in the corner of the picture, over the map as well. A finger gets more than the eye sees. */
+.game-host[data-game="pokemon"] .pk-map-switch { position: absolute; top: 0; right: 0; z-index: 9; min-height: 26px; padding: 0 8px; border: solid #292929; border-width: 0 0 2px 2px; background: #fff; color: #283038; font-size: 12px; font-weight: 700; }
+.game-host[data-game="pokemon"] .pk-map-switch.is-on .pk-switch-label { color: #283038; }
+.game-host[data-game="pokemon"] .pk-map-switch .pk-switch-input { inset: 0 0 -14px -14px; width: auto; height: auto; }
+.game-host[data-game="pokemon"] .pk-map-switch.is-on .pk-switch-input { inset: 0 0 -4px; } /* the places of the map begin right beside it */
+.game-host[data-game="pokemon"] .pk-map-switch .pk-switch-track { width: 24px; height: 12px; padding: 0; border: 1px solid #292929; border-radius: 0; }
+.game-host[data-game="pokemon"] .pk-map-switch .pk-switch-track::after { width: 10px; height: 10px; border-radius: 0; box-shadow: none; }
+.game-host[data-game="pokemon"] .pk-map-switch[hidden],
+.game-host[data-game="pokemon"] .pk-stage:has(.pk-town-view:not([hidden]) .pk-gym-view) .pk-map-switch:not(.is-on), /* a Gym floor is walked by tapping all of it */
 .game-host[data-game="pokemon"] .pk-map-layer[hidden],
 .game-host[data-game="pokemon"] .pk-town-view[hidden] {
   display: none;
@@ -2226,11 +2235,6 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
   .game-host[data-game="pokemon"] .pk-header:not(.has-dev) .pk-location-town { display: none; }
   .game-host[data-game="pokemon"] .pk-header:not(.has-dev) .pk-header-right { gap: 3px; }
   .game-host[data-game="pokemon"] .pk-header:not(.has-dev) .pk-stat-pill { padding-inline: 4px; }
-  /* Three switches leave the room of four pills: the badges are on the trainer card as well. */
-  .game-host[data-game="pokemon"] .pk-header:not(.has-dev) .pk-badge-pill { display: none; }
-}
-@container pk-head (max-width: 480px) {
-  .game-host[data-game="pokemon"] .pk-header-toggles .pk-switch { min-width: 33px; }
 }
 
 /* The developer switches make the pills of a middling column a third row: place and switches first, then the pills. */

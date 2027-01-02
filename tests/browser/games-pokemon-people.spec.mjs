@@ -171,7 +171,7 @@ test('신문사·221번도로·복권·별의조각: 하루 한 번, 원작의 �
   expect(draw('12345', 'a').items[0].slug).toBe('master-ball');
   const traded = mon('63', 5, { ot: { name: '힐러리', no: '25643' } });
   const boxes = [[null, traded]];
-  expect(draw('60643', 'a', { boxes })).toMatchObject({ digits: 3, inBox: true, items: [{ slug: 'exp-share' }] });
+  expect(draw('60643', 'a', { boxes })).toMatchObject({ digits: 3, inBox: true, items: [{ slug: 'pp-max' }] });
 
   const f = save([], { bag: { 'star-piece': 3 } });
   expect(P.tradeShards(f, 2).ok).toBe(true);
@@ -460,7 +460,8 @@ test('매일의 부탁과 복권은 창을 닫았다 열어도 그대로이고, 
   await page.locator('[data-pk-facility="people"]').click();
   await page.locator('[data-pk-destination="lottery"]').click();
   await expect(page.locator('[data-pk-people="lottery"]')).toHaveText(number);
-  expect((await g.rs()).people.daily.lottery).toBeTruthy();
+  // The number is what is kept: `daily.lottery` is written for a number that won nothing, while a winning one (one day in ten) still waits to be taken.
+  expect((await g.rs()).people.day.lottery).toBe(Number(number));
   expect(g.errors).toEqual([]);
 });
 

@@ -3,13 +3,18 @@
  * `STORY_REV` and `storyRev` of `regions.json` always change together. `region` / `config` stay empty: only the first region has to be
  * known before the files are read.
  */
+import { giveKeyItems } from './progress.mjs';
 import { normalizeKanto } from './region_kanto.mjs';
 
 const STORY_REV = 1;
 
+/** What the professor hands out early on, for saves that were past it already (progress.mjs `giveKeyItems`). */
+const KEY_GIFTS = { 'exp-share': 'kt01_oaks_parcel' };
+
 function migrate(merged, raw) {
   merged.storyRev = Math.max(STORY_REV, Number(raw.storyRev) || 1); // a save of a newer version keeps its own
   merged.kanto = normalizeKanto(raw.kanto);
+  giveKeyItems(merged, KEY_GIFTS);
   // Made only when needed, so an untouched save stays as small as it was.
   if (raw.leagueStrongWins !== undefined) merged.leagueStrongWins = Math.max(0, Math.floor(Number(raw.leagueStrongWins) || 0));
 }

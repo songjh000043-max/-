@@ -399,15 +399,19 @@ export function createStageUI(host, callbacks = {}) {
     : null;
   const mapSwitch = callbacks.onToggleMap
     ? createPkSwitch({
-      label: '지도',
+      label: '타운맵',
       variant: 'compact',
       dataAttr: 'map',
       title: '켜면 그림 자리에 타운맵이 보여요',
       onChange: (next) => callbacks.onToggleMap(next),
     })
     : null;
-  const headerToggles = speedSwitch || guideSwitch || mapSwitch || devCtl
-    ? el('div', { class: 'pk-header-toggles' }, [speedSwitch, guideSwitch, mapSwitch, devCtl])
+  if (mapSwitch) {
+    mapSwitch.classList.add('pk-map-switch'); // in the corner of the picture it turns into the map
+    mapSwitch.addEventListener('click', (ev) => ev.stopPropagation()); // not a tap that reads on
+  }
+  const headerToggles = speedSwitch || guideSwitch || devCtl
+    ? el('div', { class: 'pk-header-toggles' }, [speedSwitch, guideSwitch, devCtl])
     : null;
   const headerRight = el('div', { class: 'pk-header-right' }, [unsavedBtn, repelEl, boostEl, badgeEl, moneyEl, pointsEl, headerToggles]);
   let headerDevMode = false;
@@ -629,6 +633,7 @@ export function createStageUI(host, callbacks = {}) {
     enemyHud.card,
     playerHud.card,
     mapLayer,
+    mapSwitch,
     ballFx,
     vsBanner,
     sceneCutEl,
@@ -3219,7 +3224,7 @@ export function createStageUI(host, callbacks = {}) {
     showTownScene,
     showMap,
     sayOfMap,
-    setMapUsable: (on) => { if (mapSwitch) mapSwitch.input.disabled = !on; },
+    setMapUsable: (on) => { if (mapSwitch) mapSwitch.hidden = mapSwitch.input.disabled = !on; },
     setRoadTrainers,
     showBattle,
     updateBattleState,

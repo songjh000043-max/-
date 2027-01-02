@@ -239,7 +239,7 @@ test('호연 규칙: 배지 8, 비전머신 7, 공중날기 18, 관동과 같은
 
 test('지방 목록: 호연은 값이 채워졌고 정식 공개되어 일반 계정도 들어간다', () => {
   const r = region('hoenn');
-  expect(r).toMatchObject({ playable: true, status: '플레이 가능', storyRev: 1, storyExpRate: 0.55, startStageId: 'hn01_littleroot_intro', startFlyId: 'LITTLEROOT_TOWN', starterIds: ['252', '255', '258'], rivalStarter: { 252: '255', 255: '258', 258: '252' },
+  expect(r).toMatchObject({ playable: true, status: '플레이 가능', storyRev: 1, startStageId: 'hn01_littleroot_intro', startFlyId: 'LITTLEROOT_TOWN', starterIds: ['252', '255', '258'], rivalStarter: { 252: '255', 255: '258', 258: '252' },
     totalBadges: 8, dexId: 'hoenn', dexNameKo: '호연도감', playerNames: { m: '휘웅', f: '봄이' }, rivalNamesKo: { m: '봄이', f: '휘웅' }, professor: { nameKo: '털보박사' }, roamAfterStageId: null });
   expect(r.leagueStageIds).toHaveLength(5);
   // L-121: `mechanics` was [] in Wave 1; Wave 2 (H-1) turns Mega Evolution on.

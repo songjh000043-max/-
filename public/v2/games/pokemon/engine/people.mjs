@@ -319,7 +319,7 @@ export function trainerNo(name, gender) {
 }
 
 /** Prizes by how many digits match, counted from the last one. */
-export const LOTTERY_PRIZES = Object.freeze([null, 'ultra-ball', 'pp-up', 'exp-share', 'max-revive', 'master-ball']);
+export const LOTTERY_PRIZES = Object.freeze([null, 'ultra-ball', 'pp-up', 'pp-max', 'max-revive', 'master-ball']);
 
 function sameDigits(a, b) {
   let n = 0;

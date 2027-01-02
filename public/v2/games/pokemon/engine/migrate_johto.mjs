@@ -2,7 +2,7 @@
  * This region's saves, from `storyRev: 1` on (rev 2: `splitPlaces`). Its own fields get their shape back on every load; no rule of another region runs here.
  * `region` / `config` stay empty: only the first region has to be known before the files are read.
  */
-import { createEmptyStageProgress } from './progress.mjs';
+import { createEmptyStageProgress, giveKeyItems } from './progress.mjs';
 import { normalizeJohto, normalizeRematch } from './region_johto.mjs';
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -58,10 +58,14 @@ function splitPlaces(merged) {
   }
 }
 
+/** What the professor hands out early on, for saves that were past it already (progress.mjs `giveKeyItems`). */
+const KEY_GIFTS = { 'exp-share': 'jh01_lab_theft' };
+
 function migrate(merged, raw) {
   if ((Number(raw.storyRev) || 1) < STORY_REV) splitPlaces(merged);
   merged.storyRev = Math.max(STORY_REV, Number(raw.storyRev) || 1); // a save of a newer version keeps its own
   merged.johto = normalizeJohto(raw.johto);
+  giveKeyItems(merged, KEY_GIFTS);
   if (raw.rematch !== undefined) merged.rematch = normalizeRematch(raw.rematch);
   // Made only when needed, so an untouched save stays as small as it was.
   if (raw.fieldMoves !== undefined) merged.fieldMoves = strings(raw.fieldMoves);

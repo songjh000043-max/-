@@ -105,14 +105,14 @@ test('엔진: 자리마다 야생이 나온다', () => {
 
 const lists = Object.entries(world.routeItems).flatMap(([place, e]) => ['field', 'hidden'].flatMap((kind) => e[kind].map((x) => ({ ...x, place, kind }))));
 
-test('길의 도구 713개 = 놓인 478 + 숨은 235: 장소·도구·조건이 있고 id가 겹치지 않는다', () => {
+test('길의 도구 712개 = 놓인 477 + 숨은 235: 장소·도구·조건이 있고 id가 겹치지 않는다', () => {
   const towns = new Set(world.towns.map((t) => t.id));
   const places = Object.keys(world.routeItems);
   expect(places.filter((id) => !stage(id) && !towns.has(id))).toEqual([]);
   // The champion's room belongs to the League's town, and what lies there is handed over by it (`from`).
   expect(places.filter((id) => world.stageToTownId[id]), '마을 안의 것은 마을 이름으로').toEqual(['hn_lg_steven']);
-  expect(['field', 'hidden'].map((kind) => lists.filter((e) => e.kind === kind).length)).toEqual([478, 235]);
-  expect(new Set(lists.map((e) => e.id)).size).toBe(713);
+  expect(['field', 'hidden'].map((kind) => lists.filter((e) => e.kind === kind).length)).toEqual([477, 235]);
+  expect(new Set(lists.map((e) => e.id)).size).toBe(712);
   expect(lists.filter((e) => !(e.item.startsWith('tm-') ? shared.moves[e.item.slice(3)] : shared.items[e.item])).map((e) => `${e.id} ${e.item}`)).toEqual([]);
   expect(lists.filter((e) => !(e.qty >= 1) || !e.labelKo || (e.hm || []).some((h) => !hmIds.includes(h))).map((e) => e.id)).toEqual([]);
   // `afterTrainerIdx` one past the last trainer = after the boss of the place.

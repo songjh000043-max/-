@@ -1,4 +1,4 @@
-/** The town map over the picture (`지도` beside `스피드`): its switch, the words of a place in the talk window, flights, and what puts it away. Every open region. */
+/** The town map over the picture (`타운맵` in its corner): its switch, the words of a place in the talk window, flights, and what puts it away. Every open region. */
 import { test, expect } from '@playwright/test';
 import { brokenImages, expectNoOverflow, flyOnMap, gameData, mapWords, openGame, openRegions, patchState, readState, turnMap } from './games-kit.mjs';
 
@@ -58,11 +58,13 @@ for (const region of openRegions()) {
           if (!inside(frame, stage)) out.push(`지도가 무대 밖 ${JSON.stringify([frame, stage])}`);
           const say = document.querySelector('.pk-map-say');
           const talk = document.querySelector('.pk-dialogue');
+          const corner = document.querySelector('.pk-map-switch input').getBoundingClientRect();
           for (const zone of layer.querySelectorAll('.pk-tmap-zone')) {
             const r = zone.getBoundingClientRect();
             // A town at the edge is easier to hit than it looks: its middle counts.
             const [cx, cy] = [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
             if (cx < frame.left || cy < frame.top || cx > frame.right || cy > frame.bottom) out.push(`${zone.dataset.pkMapZone} 지도 밖`);
+            if (cx > corner.left && cy < corner.bottom) out.push(`${zone.dataset.pkMapZone} 스위치 밑`);
             zone.focus({ preventScroll: true });
             const o = talk.getBoundingClientRect();
             if (!say.querySelector('.pk-map-name').textContent || !say.querySelector('.pk-map-text').textContent) out.push(`${zone.dataset.pkMapZone} 글 없음`);
@@ -137,9 +139,36 @@ test('배틀이 시작되면 지도가 걷히고 스위치를 쓸 수 없으며,
   await expect(page.locator('.pk-cmd-fight')).toBeEnabled();
   await expect(map).toBeHidden();
   await expect(mark(page)).toBeDisabled();
+  await expect(page.locator('.pk-map-switch')).toBeHidden(); // the corner is the weather's
   await page.locator('.pk-cmd-run').click();
   await expect(page.locator('.pk-cmd-run')).toHaveCount(0);
   await expect(mark(page)).toBeEnabled();
+  await expect(page.locator('.pk-map-switch')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('스위치는 `타운맵`이고 그림의 오른쪽 위 모서리에 있으며, 눌러도 대사가 넘어가지 않는다', async ({ page }) => {
+  const errors = await boot(page, { width: 390, height: 844 });
+  await stand(page, 'sinnoh', placeOf('sinnoh', 'route'), { over: false });
+  await expect(page.locator('.pk-header [data-pk-switch="map"]')).toHaveCount(0);
+  await expect(page.locator('.pk-map-switch')).toHaveText('타운맵');
+  for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }, { width: 320, height: 640 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(size);
+    await expect.poll(() => page.evaluate(() => {
+      const [s, o] = ['.pk-map-switch', '.pk-stage'].map((q) => document.querySelector(q).getBoundingClientRect());
+      const edge = document.querySelector('.pk-stage');
+      return [Math.abs(s.top - o.top - edge.clientTop) <= 1, Math.abs(o.right - s.right - edge.clientLeft) <= 1, s.width < o.width / 3];
+    }), `${size.width}`).toEqual([true, true, true]);
+    const hit = await mark(page).boundingBox();
+    expect(Math.min(hit.width, hit.height), `${size.width}`).toBeGreaterThanOrEqual(38);
+  }
+  const at = async () => (await readState(page)).regions.sinnoh.stageProgress.dialogueIdx || 0;
+  const before = await at();
+  await page.locator('.pk-map-switch').click();
+  await expect(page.locator('.pk-map-layer .pk-tmap')).toBeVisible();
+  await page.locator('.pk-map-switch').click();
+  await expect(page.locator('.pk-map-layer')).toBeHidden();
+  expect(await at()).toBe(before);
   expect(errors).toEqual([]);
 });
 

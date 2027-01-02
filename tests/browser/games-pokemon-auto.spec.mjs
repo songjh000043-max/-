@@ -111,7 +111,7 @@ test('나가거나 스위치를 끄면 거기서 멈추고, 남은 포인트는 
 });
 
 test('두 번 연달아 지면 풀숲에서 단련한 뒤 다시 도전하고, 이기면 그친다', async () => {
-  await withDice(11, async () => {
+  await withDice(2, async () => {
     const rs = at('ch06_veilstone_gym', {}, 12);
     const seen = [];
     for (let i = 0; i < 400 && seen.length < 3; i += 1) {

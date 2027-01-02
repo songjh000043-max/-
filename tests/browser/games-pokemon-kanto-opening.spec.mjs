@@ -29,11 +29,11 @@ test('연구소에서 그린은 내가 고르지 않은 상성 좋은 스타팅�
   for (const k of ['rival', 'rivalWon', 'rivalLost']) expect(scenes[k].length).toBeGreaterThan(0);
 });
 
-test('전해줄물건을 맡아 오박사님께 건네면 몬스터볼 5개와 타운맵을 받는다', () => {
+test('전해줄물건을 맡아 오박사님께 건네면 몬스터볼 5개와 타운맵, 학습장치를 받는다', () => {
   expect(slugs(stage('kt01_viridian_city').rewardItems)).toEqual(['oaks-parcel']);
   const parcel = stage('kt01_oaks_parcel');
   expect(slugs(parcel.consumeItems)).toEqual(['oaks-parcel']);
-  expect(parcel.rewardItems).toEqual([{ slug: 'poke-ball', qty: 5 }, { slug: 'town-map', qty: 1 }]);
+  expect(parcel.rewardItems).toEqual([{ slug: 'poke-ball', qty: 5 }, { slug: 'town-map', qty: 1 }, { slug: 'exp-share', qty: 1 }]);
   expect(parcel.unlockMartTier).toBe(1);
 });
 

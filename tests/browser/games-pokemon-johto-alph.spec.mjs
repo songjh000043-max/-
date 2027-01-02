@@ -281,7 +281,7 @@ for (const width of [1200, 390]) {
     // The hidden room.
     await win.locator('[data-pk-alph="wall"]').click();
     await win.locator('[data-pk-alph-take="oran-berry"]').click();
-    expect((await region(page)).bag).toEqual({ 'oran-berry': 1 });
+    expect((await region(page)).bag).toEqual({ 'oran-berry': 1, 'exp-share': 1 });
     await win.locator('[data-pk-close]').click();
     await win.locator('[data-pk-close]').click();
     // The laboratory hands over the notebook.

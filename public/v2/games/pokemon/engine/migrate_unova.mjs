@@ -3,6 +3,7 @@
  * `STORY_REV` and `storyRev` of `regions.json` always change together. `region` / `config` stay empty: only the first region has to be
  * known before the files are read.
  */
+import { giveKeyItems } from './progress.mjs';
 import { normalizeUnova, variantOf } from './region_unova.mjs';
 
 const STORY_REV = 1;
@@ -39,12 +40,16 @@ function matchFusion(merged, raw) {
   merged.unova.fusion = null;
 }
 
+/** What the professor hands out early on, for saves that were past it already (progress.mjs `giveKeyItems`). */
+const KEY_GIFTS = { 'exp-share': 'un01_bianca_starter' };
+
 function migrate(merged, raw) {
   merged.storyRev = Math.max(STORY_REV, Number(raw.storyRev) || 1); // a save of a newer version keeps its own
   const variant = variantOf(raw.variant);
   if (variant) merged.variant = variant;
   else delete merged.variant; // not written before the story asks
   merged.unova = normalizeUnova(raw.unova);
+  giveKeyItems(merged, KEY_GIFTS);
   matchFusion(merged, raw);
 }
 
