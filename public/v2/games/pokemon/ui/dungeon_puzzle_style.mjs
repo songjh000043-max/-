@@ -2,7 +2,7 @@
 
 /** `--cell` of a board is always a whole number of pixels: 8 and 24 on a phone; where the window has the room, the arrow floor as many up to 16 as let all of it be seen, the boulders 40, 32 or 24 by the height. */
 export const PUZZLE_CSS = String.raw`
-.game-host[data-game="pokemon"] .pk-stage > .pk-puzzle-open { position: absolute; z-index: 6; top: 8px; right: 8px; min-height: 40px; padding: 4px 12px; border: 2px solid #292929; border-radius: 0; background: #d6e6ef; box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #94adbd; color: #283038; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.game-host[data-game="pokemon"] .pk-stage > .pk-puzzle-open { position: absolute; z-index: 6; top: 44px; right: 8px; min-height: 40px; padding: 4px 12px; border: 2px solid #292929; border-radius: 0; background: #d6e6ef; box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #94adbd; color: #283038; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .game-host[data-game="pokemon"] .pk-stage > .pk-puzzle-open:focus-visible { outline: 3px solid #f0a030; outline-offset: 2px; }
 .game-host[data-game="pokemon"] .pk-stage.is-battle > .pk-puzzle-open { display: none; }
 .game-host[data-game="pokemon"] .pk-dp-stack { display: grid; gap: 10px; min-width: 0; }

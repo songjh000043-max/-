@@ -259,6 +259,9 @@ test.describe('퍼즐 창', () => {
       await page.setViewportSize({ width, height: 800 });
       for (const id of Object.keys(STAGE)) {
         await at(page, STAGE[id]);
+        const [corner, button] = await Promise.all(['.pk-map-switch input', '.pk-puzzle-open'].map((q) => page.locator(q).boundingBox()));
+        expect(button.y, `${id} ${width}: 타운맵 스위치와 떨어져 있다`).toBeGreaterThanOrEqual(corner.y + corner.height);
+        if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/corner-${id}-${width}.png` });
         await show(page);
         await expect(page.locator(`[data-pk-puzzle="${id}"]`)).toBeVisible();
         await expectNoOverflow(page);

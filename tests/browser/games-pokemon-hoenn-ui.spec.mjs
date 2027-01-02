@@ -348,6 +348,9 @@ test('도감과 타운맵: 호연도감은 211칸이고, 지도는 한 장이며
   await expect(page.locator('[data-pk-dex-key]')).toHaveCount(211);
   expect(await page.locator('[data-pk-dex-key]').evaluateAll((all) => [all[0], all.at(-1)].map((n) => n.dataset.pkDexKey))).toEqual(['252', '386']);
   await page.keyboard.press('Escape');
+  await expect(page.locator('.pk-start-menu')).toBeVisible(); // back in the menu, which lies over the corner
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pk-start-menu')).toBeHidden();
   await turnMap(page);
   await expect(page.locator('.pk-tmap-img')).toHaveAttribute('src', /hoenn_fly_map\.png$/);
   await expect(page.locator('.pk-tmap-zone.is-locked[data-pk-map-zone="LILYCOVE_CITY"]')).toHaveCount(1);

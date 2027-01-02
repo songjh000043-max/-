@@ -390,6 +390,9 @@ test('도감과 타운맵: 000부터 300까지 301칸이고, 지도는 한 장�
   await expect(rows).toHaveCount(301);
   expect(await rows.evaluateAll((all) => [all[0], all.at(-1)].map((n) => [n.dataset.pkDexKey, n.textContent.match(/\d{3}/)[0]]))).toEqual([['494', '000'], ['649', '300']]);
   await page.keyboard.press('Escape');
+  await expect(page.locator('.pk-start-menu')).toBeVisible(); // back in the menu, which lies over the corner
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pk-start-menu')).toBeHidden();
   await turnMap(page);
   await expect(page.locator('.pk-tmap-img')).toHaveAttribute('src', /unova_fly_map\.png$/);
   await expect(page.locator('[data-pk-map-page]')).toHaveCount(0);

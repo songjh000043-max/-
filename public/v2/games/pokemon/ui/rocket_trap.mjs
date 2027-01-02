@@ -16,7 +16,7 @@ function ensureStyle() {
   const style = document.createElement('style');
   style.id = 'pk-trap-style';
   style.textContent = `
-${R} .pk-stage > .pk-trap-open { position: absolute; z-index: 6; top: 8px; right: 8px; min-height: 40px; padding: 4px 12px; border: 2px solid #292929; border-radius: 0; background: #d6e6ef; box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #94adbd; color: #283038; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+${R} .pk-stage > .pk-trap-open { position: absolute; z-index: 6; top: 44px; right: 8px; min-height: 40px; padding: 4px 12px; border: 2px solid #292929; border-radius: 0; background: #d6e6ef; box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #94adbd; color: #283038; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 ${R} .pk-stage > .pk-trap-open:focus-visible { outline: 3px solid #f0a030; outline-offset: 2px; }
 ${R} .pk-stage.is-battle > .pk-trap-open { display: none; }
 ${R} .pk-trap-rows { display: grid; gap: 6px; }
