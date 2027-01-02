@@ -167,19 +167,19 @@ function showFrame(frame, { def, scene: s, go, play, change, burst }) {
 const KO = {
   cocoons: {
     how: '벽에 붙은 고치를 누르면 실을 타고 다른 곳으로 옮겨 간다. 구멍의 색이 같으면 같은 층으로 이어진다.',
-    none: '고치 앞까지 걸어가 보세요', noWay: '그쪽으로는 바로 이어진 길이 없다. 고치를 타고 돌아가 보자.',
-    name: (r) => `${r.labelKo} 고치 타기`, shut: '이 고치는 실로 꽁꽁 막혀 있다. 아티의 방 안쪽에서만 열린다.',
+    noWay: '그쪽으로는 바로 이어진 길이 없다. 고치를 타고 돌아가 보자.',
+    shut: '이 고치는 실로 꽁꽁 막혀 있다. 아티의 방 안쪽에서만 열린다.',
     carried: (r, f) => `${f.opens ? '막혀 있던 고치가 열렸다! ' : ''}실을 타고 ${withJosa(r.labelKo, '으로', '로')} 왔다.`,
   },
   mine: {
     how: '노란 화살표가 흐르는 벨트를 누르면 다음 발판까지 실려 간다. 초록 불이 켜진 발판은 이미 가 본 곳이다.',
-    none: '벨트를 눌러 다른 발판으로 가 보세요', noWay: '그 발판까지는 한 번에 갈 수 없다. 벨트를 하나씩 타고 가 보자.',
-    name: (r) => `${SIDE_KO[r.dir]} 벨트 타기`, shut: '', carried: (r) => `벨트에 실려 ${SIDE_KO[r.dir]} 발판에 닿았다.`,
+    noWay: '그 발판까지는 한 번에 갈 수 없다. 벨트를 하나씩 타고 가 보자.',
+    shut: '', carried: (r) => `벨트에 실려 ${SIDE_KO[r.dir]} 발판에 닿았다.`,
   },
   dragons: {
     how: '금빛 발판을 밟으면 용의 머리를 타고 옮겨 간다. 회색 발판은 그 단의 트레이너를 이기면 움직인다.',
-    none: '길을 지키는 트레이너를 누르면 승부할 수 있어요', noWay: '그쪽으로는 바로 이어진 길이 없다. 용의 머리를 타고 가 보자.',
-    name: (r) => `${withJosa(r.labelKo, '으로', '로')} 타기`, shut: '용이 꿈쩍도 하지 않는다. 이 단을 지키는 트레이너를 이기면 움직일 것 같다.',
+    noWay: '그쪽으로는 바로 이어진 길이 없다. 용의 머리를 타고 가 보자.',
+    shut: '용이 꿈쩍도 하지 않는다. 이 단을 지키는 트레이너를 이기면 움직일 것 같다.',
     carried: (r) => `용의 머리를 타고 ${withJosa(r.labelKo, '으로', '로')} 왔다.`,
   },
 };
@@ -193,9 +193,7 @@ registerGymKind('directed_rides', {
   flatStands: () => [],
   showFrame,
   howKo: (def) => KO[styleOf(def)].how,
-  noneKo: (def) => KO[styleOf(def)].none,
   noWayKo: (def) => KO[styleOf(def)].noWay,
-  nameGoal: (t, def) => (t.kind === 'ride' ? KO[styleOf(def)].name(def.rides[t.i]) : t.kind === 'plate' ? '스위치 밟기' : t.kind === 'view' ? '전망 승강기 타기' : undefined),
   /** A ride nobody can take yet. Who was beaten is not known here: what the board tells is enough for the cocoon and the sleeping dragon. */
   shutKo(def, board, { x, z }) {
     const i = def.rides.findIndex((r) => r.room === board.room && r.flag && !board.open && r.x + (r.on ? 0 : DIRS[r.dir][0]) === x && r.z + (r.on ? 0 : DIRS[r.dir][1]) === z);

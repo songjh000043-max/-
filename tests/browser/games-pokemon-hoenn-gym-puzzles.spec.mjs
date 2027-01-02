@@ -383,7 +383,7 @@ for (const id of Object.keys(gyms).filter((k) => k !== ICE)) {
       if (boss) break;
       await expect.poll(() => canvas(page).evaluate((c) => `${c.dataset.pkRoom} ${c.dataset.pkAt}`)).toBe(`${to.room} ${to.x},${to.z}`);
       await settled(page);
-      expect(await page.locator('.pk-gym-goals button').count()).toBeLessThanOrEqual(4);
+      await expect(page.locator('.pk-gym-ctrl button:visible:not([data-pk-gym-act])')).toHaveCount(0);
     }
     await expect(canvas(page)).toHaveCount(0);
     expect(await page.evaluate(() => [globalThis.__gym.rs.gymPuzzle.solved, globalThis.__gym.paid])).toEqual([[id], []]);

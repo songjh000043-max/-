@@ -1,7 +1,7 @@
 /**
  * The floor of a Gym on the stage itself (engine/gym_puzzle.mjs): it owns the screen from the Gym's door to its leader. The whole floor is in
- * sight, fingers and the wheel zoom it (`watchView`); a Gym already won is open for a visit: whoever is spoken to only talks (`talkKo`). A tap says where to go or what to use (engine/gym_route.mjs finds the way), and what can be done from here is on the buttons below as
- * well. On ice one tap is one slide. Whoever sees the player battles right there. `ui/gym_paint.mjs` draws it. The keys walk tile by tile.
+ * sight, fingers and the wheel zoom it (`watchView`); a Gym already won is open for a visit: whoever is spoken to only talks (`talkKo`). A tap says where to go or what to use (engine/gym_route.mjs finds the way): what can be used from here glows there, and nothing
+ * of it stands on buttons below. On ice one tap is one slide. Whoever sees the player battles right there. `ui/gym_paint.mjs` draws it. The keys walk tile by tile.
  */
 import {
   actGym, BACK, DIRS, clockStage, freshBoard, GYM_PUZZLE_KO, GYM_SKIP_COST, gymBeaten, gymBoard, gymPuzzleOf, gymPuzzleOpen, leaveGymBoard, moveGym, newBoard,
@@ -25,8 +25,6 @@ import './gym_kind_wind_gusts.mjs';
 import { facAsk } from './pt_fac.mjs';
 
 const DIR_KO = { u: '위로', l: '왼쪽으로', d: '아래로', r: '오른쪽으로' };
-const SIDE_KO = { u: '위쪽', l: '왼쪽', d: '아래쪽', r: '오른쪽' };
-const SIDE_SIGN = { 위쪽: '▲', 왼쪽: '◀', 아래쪽: '▼', 오른쪽: '▶' };
 const KEYS = { ArrowUp: 'u', ArrowDown: 'd', ArrowLeft: 'l', ArrowRight: 'r', KeyW: 'u', KeyS: 'd', KeyA: 'l', KeyD: 'r' };
 const ACT_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyZ']);
 /** The view of a DS: so many of the game's pixels across, more or less, so that each is a whole number of the screen's. */
@@ -40,7 +38,6 @@ const TICK_MS = 520;
 const SAVE_MS = 900; // a walk is saved when it rests
 /** A finger may miss what it means by so much (page pixels); on floor that can be walked on itself, by little more than a tile. */
 const FINGER = 22;
-const GOALS = 4;
 const GLIDE_MS = 90; // a tile on the arrows of light, all of a long way in no more than so much:
 const GLIDE_MOST_MS = 900;
 const GATE_MS = 200; // a turnstile by a quarter: what is pressed meanwhile is dropped
@@ -54,11 +51,17 @@ const LINE_PX = 16; // wheels that count in lines
 const GRIP_MS = 400; // a pinch that rests longer begins anew
 const LATCH_MS = 250; // the wheel that came to the edge of the floor does not run on into the page
 
+/** How high the picture of a Gym is worth being for its width: the tallest of its rooms, the wall behind it included. Where it begins close by, any height is. */
+const tallOf = (def) => (def.near ? 2 : Math.max(...def.rooms.map((room) => {
+  const bands = room.sections && !room.parts ? room.sections.map(([from, to]) => to - from + 1) : [room.tiles.length];
+  return (Math.max(...bands) + 2) / room.tiles[0].length;
+})));
+
 const HOW = {
   clock: '트레이너를 누르면 걸어가 승부한다. 이길 때마다 꽃시계 바늘이 돌아 다리가 된다.',
   dark_doors: '바닥을 눌러 손전등으로 둘러보자. 빛나는 무늬와 같은 무늬의 문으로 들어가면 된다.',
   bags_tires: '샌드백을 누르면 걸어가서 민다. 레일을 따라 미끄러져 타이어 더미를 무너뜨린다.',
-  water_levels: '주황, 초록, 파랑 버튼을 누르면 걸어가 밟는다. 물 높이를 바꿔 나무판을 건너자.',
+  water_levels: '버튼을 밟으면 물 높이가 바뀐다. 나무판이 길과 같은 높이로 떠서 이어지면 건널 수 있다.',
   moving_platforms: '승강기를 누르면 걸어가 올라탄다. 화살표가 가리키는 쪽으로 움직인다.',
   ice_snowballs: '빛나는 얼음길을 누르면 한 번 미끄러진다. 내리막에서 속도가 붙으면 눈덩이도 부순다.',
   rotating_gears: '스위치를 누르면 걸어가 밟는다. 초록과 파랑은 반의반 바퀴, 빨강은 반 바퀴 돈다.',
@@ -85,16 +88,10 @@ const HOW = {
 };
 /** The very first floor of somebody says how it is walked on at all. */
 const FIRST_KO = '맵의 바닥을 누르면 그리로 걸어가요. 전시대 사이의 길을 골라 관장에게 가 보세요.';
-/** What the row of goals says while there is none. */
-const NONE_KO = { ice_snowballs: '눈밭 끝에 서면 미끄러질 얼음길이 빛나요', slides: '빛나는 얼음길을 누르면 한 번 미끄러져요', dark_doors: '맵에서 가 볼 곳을 눌러요', ice_blocks: '얼음 앞에 서면 미끄러질 얼음길이 빛나요', invisible_floor: '어두운 곳을 누르면 그쪽으로 한 걸음 내디뎌요',
-  lit_floor: '어두운 바닥도 누르면 걸어갈 수 있어요', runway: '런웨이를 누르면 그리로 걸어가요', thin_ice: '얼음을 누르면 한 번에 세 칸까지 걸어가요' };
 /** Why the way does not lead there, by the kind of the floor. */
 const NO_WAY_KO = { spin_tiles: '한 번에 가기에는 멀다. 화살표를 살피며 조금씩 나아가 보자.', turnstiles: '회전문 너머다. 회전문을 하나씩 밀어 길을 내 보자.', arrow_switches: '그쪽으로는 별빛이 흐르지 않는다. 다른 화살표를 타 보자.',
   thin_ice: '한 번에 얇은 얼음 세 칸까지만 갈 수 있다. 금 간 얼음을 피해 조금씩 나아가 보자.', colour_fences: '울타리가 길을 막고 있다. 스위치를 밟으면 열린다.' };
 const FENCE_KO = { r: '빨간 울타리', b: '파란 울타리' };
-const WATER_KO = ['주황 버튼 (낮음)', '초록 버튼 (중간)', '파랑 버튼 (높음)'];
-const SWITCH_KO = { g: '초록 스위치', b: '파란 스위치', r: '빨간 스위치' };
-const LEADER_KO = '관장';
 const LEVER_KO = ['파란 레버', '빨간 레버'];
 const MARK_KO = { circle: '동그라미', square: '네모', triangle: '세모', sun: '해', donut: '도넛', moon: '달', star: '별', heart: '하트' };
 const LEVEL_KO = ['낮아졌다', '중간이 되었다', '높아졌다'];
@@ -262,7 +259,7 @@ export function createGymPuzzleFeature(ctx) {
   /** What a kind with a handler of its own (engine/gym_registry.mjs) says here, '' = nothing: the shared words follow. */
   const ownKo = (method) => calmKo(gymKindOf(ui.def.kind)?.[method]?.(ui.def, boardNow()) || '');
   /** How the floor on screen is played; where fences are, what the next press on a switch does. */
-  const howKo = () => ownKo('howKo') || (ui.def.fences ? `스위치를 밟으면 ${withJosa(FENCE_KO[shutTone(boardNow())], '이', '가')} 열리고 ${withJosa(FENCE_KO[shutTone({ flip: boardNow().flip ? 0 : 1 })], '이', '가')} 닫혀요.` : calmKo(HOW[ui.def.theme] || HOW[ui.def.kind]));
+  const howKo = () => ownKo('howKo') || (ui.def.quiz && globalThis.innerWidth < NARROW ? '퀴즈 머신을 누르면 문제가 나온다. 구석의 작은 지도를 누르면 다른 방도 보인다.' : ui.def.fences ? `스위치를 밟으면 ${withJosa(FENCE_KO[shutTone(boardNow())], '이', '가')} 열리고 ${withJosa(FENCE_KO[shutTone({ flip: boardNow().flip ? 0 : 1 })], '이', '가')} 닫혀요.` : calmKo(HOW[ui.def.theme] || HOW[ui.def.kind]));
   const placeKo = (id) => `${stageOf(id).locationKo} 체육관`;
 
   function saveSoon() {
@@ -286,7 +283,7 @@ export function createGymPuzzleFeature(ctx) {
     ensureStyle();
     const def = gymPuzzleOf(db, id);
     const canvas = el('canvas', { className: 'pk-gym-canvas', role: 'img', dataset: { pkGymCanvas: id } });
-    const frame = el('div', { className: 'pk-gym-view' }, [canvas]);
+    const frame = el('div', { className: 'pk-gym-view', dataset: { pkTall: tallOf(def).toFixed(2) } }, [canvas]);
     dropView();
     const off = new AbortController();
     const { signal } = off;
@@ -294,7 +291,7 @@ export function createGymPuzzleFeature(ctx) {
     canvas.addEventListener('pointermove', onHover, { signal });
     canvas.addEventListener('pointerleave', () => hover(null), { signal });
     watchView(canvas, { move: moveView, canMove, dragged: (yes = true) => { ui.dragged = yes; }, signal });
-    ui = { id, def, painter: createGymPainter(def, { people: db.gym_puzzles.people, onReady: () => draw() }), frame, canvas, scene: null, goals: null, sight: null, past: [], undo: null, off, dragged: false };
+    ui = { id, def, painter: createGymPainter(def, { people: db.gym_puzzles.people, onReady: () => draw() }), frame, canvas, scene: null, answers: null, tools: null, sight: null, past: [], undo: null, off, dragged: false };
     if (globalThis.ResizeObserver) {
       ui.watch = new ResizeObserver(() => fit());
       ui.watch.observe(frame);
@@ -329,7 +326,7 @@ export function createGymPuzzleFeature(ctx) {
     if (ui.canvas.style.touchAction !== touch) ui.canvas.style.touchAction = touch;
     if (ui.painter.panning && !moving) requestAnimationFrame(() => { if (!moving) draw(); });
     const { board } = ui.scene;
-    Object.assign(ui.canvas.dataset, { pkView: scale ? 'near' : 'all', pkZoom: (k / ui.zoom).toFixed(3), pkRoom: board.room, pkAt: `${board.x},${board.z}`, pkDir: board.dir, pkWalk: moving ? '1' : '', pkBand: ui.painter.band || 0, pkPan: ui.painter.panning ? '1' : '', pkPeek: ui.painter.peek ?? '', pkLeft: ui.def.ice ? iceLeft(ui.def, board) : '', pkCorner: ui.painter.corner().join(',') });
+    Object.assign(ui.canvas.dataset, { pkView: scale ? 'near' : 'all', pkZoom: (k / ui.zoom).toFixed(3), pkRoom: board.room, pkAt: `${board.x},${board.z}`, pkDir: board.dir, pkWalk: moving ? '1' : '', pkBand: ui.painter.band || 0, pkPan: ui.painter.panning ? '1' : '', pkPeek: ui.painter.peek ?? '', pkLeft: ui.def.ice ? iceLeft(ui.def, board) : '', pkCorner: ui.painter.corner().join(','), pkRise: ui.painter.rise });
   }
   /** Whether the view can go by `dx`, `dy`; without them, whether it can go anywhere. */
   function canMove(dx, dy) {
@@ -1039,7 +1036,9 @@ export function createGymPuzzleFeature(ctx) {
     const asked = quiz >= 0 && targets.filter((t) => t.kind === 'quiz' && t.i === quiz);
     ui.scene.marks = asked ? { targets: asked, slides: [] } : choice ? { targets: [choice], slides: [], choice } : { targets, slides: ui.sight.slides, steps: thin };
     if (ui.undo) ui.undo.disabled = !ui.past.length;
-    fillGoals();
+    fillAnswers();
+    const stuck = !targets.length && !ui.sight.slides.length && ownKo('stuckKo');
+    if (stuck) say(stuck);
     draw();
   }
 
@@ -1089,7 +1088,7 @@ export function createGymPuzzleFeature(ctx) {
   async function use(target, push = '') {
     if (target.kind === 'bag' && target.pushes.length > 1 && !push) {
       choice = target;
-      say('샌드백을 어느 쪽으로 밀까?');
+      say('샌드백을 어느 쪽으로 밀까? 밀고 싶은 쪽의 화살표를 누르자.');
       survey();
       return;
     }
@@ -1239,7 +1238,7 @@ export function createGymPuzzleFeature(ctx) {
     next(begun);
   }
 
-  /** The mouse over the floor, or over a button of a goal. */
+  /** The mouse over the floor. */
   function hover(spot) {
     if (!ui?.scene) return;
     const was = ui.scene.hover;
@@ -1260,125 +1259,25 @@ export function createGymPuzzleFeature(ctx) {
 
   /* ---------------- the buttons ---------------- */
 
-  /** A narrow button breaks its line before a `·`, never after it. */
-  const whole = (text) => text.replace(/ · (.*)$/, (tail) => ` ${tail.trim().replaceAll(' ', '\u00a0')}`);
-  /**
-   * Arrows and the switches that turn them stand four in a row, often of one name: two lines of a narrow button hold this much of it.
-   * Read out, the button keeps its whole name.
-   */
-  const brief = (kind, name) => (kind === 'spin' ? name.replace(/^(\S+) 화살표 밟기/, (_, side) => `${SIDE_SIGN[side]} 화살표`).replace(/에서 (\d번째)$/, ' $1')
-    : kind === 'star' ? name.replace(' 돌리기', '') : name);
-  /** The leader, or the two who stand side by side: the first of them is the last trainer of the story. */
-  function bossKo() {
-    const { boss, trainers } = stageOf(ui.id);
-    return ui.def.partner ? `${withJosa(trainers.at(-1).nameKo, '과', '와')} ${boss.nameKo}` : boss.nameKo;
-  }
-  /** Where the arrow of a switch will point once it is pressed. */
-  const starTo = (i) => { const board = boardNow(); return arrowAt(ui.def, { ...board, flip: board.flip ^ (1 << i) }, roomOf(ui.def, board.room), ui.def.turns[i][0], ui.def.turns[i][1]); };
-  /** What a goal is called on its button. */
-  function nameGoal(t) {
-    const { def } = ui;
-    const own = gymKindOf(def.kind)?.nameGoal?.(t, def, boardNow());
-    if (own) return own;
-    if (t.kind === 'leader') return `${LEADER_KO} ${bossKo()}에게 ${visit ? '말 걸기' : '도전'}`;
-    if (t.kind === 'light') return '스위치 밟기';
-    if (t.kind === 'fence') return `${FENCE_KO[t.opens]} 열기`;
-    if (t.kind === 'hole') return t.known ? `${t.i + 1}번 ${t.up ? '김으로 올라가기' : '구멍으로 내려가기'}` : t.up ? '위층으로 올라가기' : '아래층으로 내려가기';
-    if (t.kind === 'turnstile') return `회전문 ${DIR_KO[t.to]} 밀기`;
-    if (t.kind === 'star') return `별빛을 ${DIR_KO[starTo(t.i)]} 돌리기`;
-    if (t.kind === 'crack') return '금 간 얼음 밟기';
-    if (t.kind === 'exhibit') return '전시대 보기';
-    if (t.kind === 'chat') return '손님에게 말 걸기';
-    if (t.signKo) return withJosa(t.signKo, '으로', '로');
-    if (t.kind === 'exit' && roomOf(def, boardNow().room).exit.nameKo) return roomOf(def, boardNow().room).exit.nameKo;
-    if (t.kind === 'pad' && def.turns) return '별자리 문으로 들어가기';
-    if (t.kind === 'trainer') return `${nameOf(t.id)}에게 말 걸기`;
-    if (t.kind === 'deaf') return `${stageOf(ui.id).boss.nameKo}에게 말 걸기`;
-    if (t.kind === 'cart') return '거미 카트 타기';
-    if (t.kind === 'lever') return `${LEVER_KO[t.i]} 당기기`;
-    if (t.kind === 'winch') return '폭포 손잡이 돌리기';
-    if (t.kind === 'turn') return '발판 돌리기';
-    if (t.kind === 'drive') return `발판 ${DIR_KO[t.to]}`;
-    if (t.kind === 'pad') return '입구로 워프하기';
-    if (t.kind === 'bag') return '샌드백 밀기';
-    if (t.kind === 'can') {
-      const rows = [...new Set(def.cans.map(([, z]) => z))];
-      return `${rows.indexOf(t.z) + 1}줄 ${def.cans.filter(([x, z]) => z === t.z && x <= t.x).length}번 쓰레기통`;
-    }
-    if (t.kind === 'tree') return '작은 나무 베기';
-    if (t.kind === 'quiz') return '퀴즈 풀기';
-    if (t.kind === 'photo') return '사진 보기';
-    if (t.kind === 'spin') return `${SIDE_KO[t.arrow]} 화살표 밟기`;
-    if (t.kind === 'warp') {
-      const [x0, z0, x1, z1] = def.rooms[0].sections[roomNo(t)];
-      return `${t.x < (x0 + x1) / 2 ? '왼쪽' : '오른쪽'} ${t.z < (z0 + z1 + 3) / 2 ? '위' : '아래'} 워프${t.known ? ' · 가 본 곳' : ''}`;
-    }
-    if (t.kind === 'water') return WATER_KO[t.level];
-    if (t.kind === 'gears') return SWITCH_KO[t.tone];
-    if (t.kind === 'door') return `${MARK_KO[t.mark]} 문으로 들어가기`;
-    if (t.kind === 'lift') {
-      if (t.from[0] !== t.to[0]) return `${def.rooms.findIndex((r) => r.id === t.to[0]) + 1}층 승강기`;
-      const [dx, dz] = [t.to[1] - t.from[1], t.to[2] - t.from[2]];
-      return `${SIDE_KO[Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'r' : 'l') : dz > 0 ? 'd' : 'u']} 승강기`;
-    }
-    return t.kind === 'exit' ? '다음 방으로' : '앞 방으로';
-  }
-  /** The goals nearest to the player, the leader before all; two of one name are told apart by where they are. */
-  function goalsNow() {
-    const board = boardNow();
-    const rank = (t) => (t.kind === 'leader' ? 0 : t.quiet ? 6 : t.kind === 'quiz' || (t.kind === 'can' && board.locks) ? 1 : t.kind === 'exit' || t.kind === 'door' || t.kind === 'way' || t.kind === 'fence' || t.kind === 'light' ? 1 : t.kind === 'winch' ? 1 : t.kind === 'pad' || t.kind === 'deaf' || t.kind === 'cannon' ? 5 : t.kind === 'back' ? 4 : t.x === board.x && t.z === board.z ? 3 : 2);
-    const nearest = (t) => (t.kind === 'crack' ? !ui.sight.targets.some((o) => o.kind === 'crack' && (o.way.length < t.way.length || (o.way.length === t.way.length && o.key < t.key))) : !t.id || !ui.sight.targets.some((o) => o !== t && o.id === t.id && (o.way.length < t.way.length || (o.way.length === t.way.length && o.key < t.key))));
-    const list = ui.sight.targets.filter(nearest).map((t) => ({ t, name: nameGoal(t) })).sort((a, b) => rank(a.t) - rank(b.t) || a.t.way.length - b.t.way.length).slice(0, GOALS);
-    for (const o of list) {
-      const twins = list.filter((p) => nameGoal(p.t) === nameGoal(o.t));
-      o.first = list.indexOf(twins[0]);
-      o.place = 0;
-      if (twins.length < 2) continue;
-      const wide = (key) => Math.max(...twins.map((p) => p.t[key])) - Math.min(...twins.map((p) => p.t[key]));
-      const key = wide('x') >= wide('z') ? 'x' : 'z';
-      const place = twins.map((p) => p.t).sort((a, b) => a[key] - b[key]).indexOf(o.t);
-      o.place = place;
-      const ends = key === 'x' ? ['왼쪽', '오른쪽'] : ['위쪽', '아래쪽'];
-      o.name += ` · ${place === 0 ? ends[0] : place === twins.length - 1 ? ends[1] : twins.length === 3 ? '가운데' : `${ends[0]}에서 ${place + 1}번째`}`;
-    }
-    return list.sort((a, b) => a.first - b.first || a.place - b.place); // those of one name stand as they lie on the map
-  }
-  function fillGoals() {
-    if (!ui.goals) return;
-    const row = quiz >= 0 ? [['yes', '예 (O)', true], ['no', '아니오 (X)', false]].map(([no, name, yes]) => ({ key: `answer:${no}`, kind: 'answer', name, spot: null, run: () => answer(yes) })) : choice
-      ? [...choice.pushes.map(({ dir }) => ({ key: `push:${dir}`, kind: 'push', name: `${DIR_KO[dir]} 민다`, spot: { x: choice.x + DIRS[dir][0], z: choice.z + DIRS[dir][1] }, run: () => use(choice, dir) })),
-        ...(choice.pushes.length < GOALS ? [{ key: 'push:no', kind: 'stop', name: '그만두기', run: () => { choice = null; say(howKo()); survey(); } }] : [])]
-      : goalsNow().map(({ t, name }) => ({ key: t.key, kind: t.kind, name, spot: t, run: () => use(t) }));
-    const none = ownKo('noneKo') || NONE_KO[ui.sight.slides.length ? 'slides' : ui.def.theme] || NONE_KO[ui.def.kind] || '맵에서 갈 곳을 눌러요';
-    const now = JSON.stringify([none, ...row.map((r) => [r.key, r.name])]);
-    ui.runs = new Map(row.map((r) => [r.key, r]));
-    if (ui.goals.dataset.pkGoals === now) return;
-    ui.goals.dataset.pkGoals = now;
-    ui.goals.replaceChildren(...(row.length ? row.map(({ key, kind, name }) => el('button', {
-      type: 'button',
-      className: 'pk-btn',
-      dataset: { pkGymGoal: key, pkGymKind: kind },
-      ...(kind === 'fence' ? { 'aria-label': `${name}. ${howKo()}` } : kind === 'leader' || brief(kind, name) !== name ? { 'aria-label': name } : {}),
-      onClick: () => { if (free() && !routing) { hover(null); ui.runs.get(key)?.run(); } },
-      onPointerenter: (ev) => { if (ev.pointerType === 'mouse') hover(ui.runs.get(key)?.spot); },
-      onPointerleave: () => hover(null),
-      // One of four on a phone, the button is too narrow for the job as well: its colour tells it.
-    }, kind === 'leader' ? [el('span', { className: 'pk-gym-job', text: `${LEADER_KO} ` }), whole(name.slice(LEADER_KO.length + 1))] : [whole(brief(kind, name))])) : [el('p', { className: 'pk-ctrl-hint', text: none })]));
+  /** While a machine asks, its two answers stand where the menu of the Gym is. */
+  function fillAnswers() {
+    ui.answers.hidden = quiz < 0;
+    ui.tools.hidden = quiz >= 0;
   }
 
   function controls() {
+    const price = costTag(skipCost()).trim().replaceAll(' ', '\u00a0'); // a narrow button breaks its line before the price, never in it
     const tool = (name, text, onClick, more = {}) => el('button', { type: 'button', className: 'pk-btn', text, dataset: { pkGymAct: name }, onClick, ...more });
     ui.undo = ui.def.undo ? tool('undo', '되돌리기', undo, { disabled: !ui.past.length, 'aria-label': '마지막 움직임 되돌리기' }) : null;
-    ui.goals = el('div', { className: 'pk-gym-row pk-gym-goals', role: 'group', 'aria-label': '지금 할 수 있는 것' });
-    return el('div', { className: 'pk-ctrl-panel pk-gym-ctrl' }, [
-      ui.goals,
-      el('div', { className: 'pk-gym-row pk-gym-tools', role: 'group', 'aria-label': '체육관 메뉴' }, [
-        ui.undo,
-        tool('reset', '처음부터', restart),
-        visit ? null : tool('skip', whole(`건너뛰기${costTag(skipCost())}`), askSkip, { 'aria-label': `퍼즐 건너뛰기${costTag(skipCost())}` }),
-        tool('leave', '나가기', leave, { 'aria-label': '체육관 나가기' }),
-      ]),
+    ui.answers = el('div', { className: 'pk-gym-row pk-gym-answers', role: 'group', 'aria-label': '퀴즈의 답', hidden: true }, [['yes', '예 (O)', true], ['no', '아니오 (X)', false]].map(([no, text, yes]) => (
+      el('button', { type: 'button', className: 'pk-btn', text, dataset: { pkGymAnswer: no }, onClick: () => { if (quiz >= 0 && free() && !routing) answer(yes); } }))));
+    ui.tools = el('div', { className: 'pk-gym-row pk-gym-tools', role: 'group', 'aria-label': '체육관 메뉴' }, [
+      ui.undo,
+      tool('reset', '처음부터', restart),
+      visit ? null : tool('skip', `건너뛰기 ${price}`.trim(), askSkip, { 'aria-label': `퍼즐 건너뛰기${costTag(skipCost())}` }),
+      tool('leave', '나가기', leave, { 'aria-label': '체육관 나가기' }),
     ]);
+    return el('div', { className: 'pk-ctrl-panel pk-gym-ctrl' }, [ui.answers, ui.tools]);
   }
 
   /** Inside a Gym already won, with the puzzle as on the first day. Nobody looks out for the player (`calm`). */

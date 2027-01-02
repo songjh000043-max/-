@@ -32,12 +32,11 @@ export const GYM_METHODS = Object.freeze([
   'slidesFrom', // (def, board) → slides of one press
   // ui/gym_puzzle.mjs
   'howKo', // (def, board) → how this floor is played
-  'noneKo', // (def, board) → the row of goals while there is none
+  'stuckKo', // (def, board) → what is said when nothing can be used from here
   'noWayKo', // (def, board) → why no way leads there
   'lookKo', // (res, def, board) → what is said about what `actGym` looked at
   'shutKo', // (def, board, { x, z }) → what is said about a tile that is shut
   'tellKo', // (last frame, frames, def, board) → what is said after a press
-  'nameGoal', // (target, def, board) → the words on its button
   'showFrame', // (frame, { def, scene, after, play, go, change, burst }) → Promise<boolean>; not an async function: it has to answer `undefined` for a frame it does not know
   // ui/gym_paint.mjs, ui/gym_paint_flat.mjs
   'createPainter', // (def, { people, onReady }) → a painter of its own, as `createGymPainter` returns it

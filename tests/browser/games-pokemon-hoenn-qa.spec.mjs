@@ -7,8 +7,7 @@ import { test, expect } from '@playwright/test';
 import { createBattle, stepBattle } from '../../public/v2/games/pokemon/engine/battle.mjs';
 import { createServerSave, readServer } from '../../public/v2/games/pokemon/engine/cloud.mjs';
 import { makeGiftEgg } from '../../public/v2/games/pokemon/engine/daycare.mjs';
-import { actGym, GYM_PUZZLE_KO, moveGym, newBoard } from '../../public/v2/games/pokemon/engine/gym_puzzle.mjs';
-import { reachableTargets } from '../../public/v2/games/pokemon/engine/gym_route.mjs';
+import { GYM_PUZZLE_KO } from '../../public/v2/games/pokemon/engine/gym_puzzle.mjs';
 import { fitsWhen } from '../../public/v2/games/pokemon/engine/people.mjs';
 import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { canEnterRegion, hasFeature, registerRegions, regionRule, useRegion } from '../../public/v2/games/pokemon/engine/region.mjs';
@@ -513,64 +512,3 @@ for (const [variant, starter, stone] of [['ruby', '254', 'sceptilite'], ['sapphi
   });
 }
 
-/** Floors of a Gym that between them show every mixture of four buttons its arrows can stand in. */
-function rowsOf(region, id) {
-  const def = DB[region].gym_puzzles.gyms[id];
-  const beaten = new Set(def.trainers.map((t) => t.id));
-  const keyOf = (b) => JSON.stringify({ ...b, n: 0, dir: '', seen: 0 });
-  const queue = [newBoard(def)];
-  const seen = new Set([keyOf(queue[0])]);
-  const rows = new Map();
-  for (const b of queue) {
-    const near = reachableTargets(def, b, { beaten }).sort((p, q) => p.way.length - q.way.length).slice(0, 4).map((t) => `${t.kind}${t.arrow || ''}`).sort().join(' ');
-    if (!rows.has(near)) rows.set(near, b);
-    for (const dir of 'udlr') for (const use of [false, true]) {
-      const c = structuredClone(b);
-      if (use) c.dir = dir;
-      const res = use ? actGym(def, c, { beaten }) : moveGym(def, c, dir, { beaten });
-      if (res.leave || res.boss || seen.has(keyOf(c))) continue;
-      seen.add(keyOf(c));
-      queue.push(c);
-    }
-  }
-  return { boards: [...rows.values()], beaten: [...beaten] };
-}
-for (const [region, id, only] of [['hoenn', 'hn_gym_mossdeep', ''], ['kanto', 'kt13_viridian_gym', '[data-pk-gym-kind="spin"]']]) {
-  test(`화면: 320px 폰에서 ${story.getStage(DB[region], id).locationKo} 체육관의 화살표 단추는 글자가 6% 넓어도 두 줄을 넘지 않는다`, async ({ page }) => {
-    test.setTimeout(120000);
-    await page.setViewportSize({ width: 320, height: 640 });
-    const errors = await openAll(page, `hoenn-qa-${id}`);
-    const { boards, beaten } = rowsOf(region, id);
-    expect(boards.length).toBeGreaterThan(5);
-    const order = chainOf(DB[region]);
-    const d = DB[region];
-    const goals = page.locator(`.pk-gym-goals button${only}`);
-    for (const [i, board] of boards.entries()) {
-      const rs = normalizeRegionState(plain({
-        ...createEmptyRegionState(region), started: true, ...(region === 'hoenn' && { variant: 'ruby' }), playerName: '재효재효', starterKey: d.region.starterIds[0], starterSlug: species[d.region.starterIds[0]].slug, stageId: id,
-        completedStages: order.slice(0, order.indexOf(id)), badges: d.rules.badges.map((b) => b.id).slice(0, region === 'hoenn' ? 6 : 7), hms: d.rules.hms.map((h) => h.id), stageProgress: { dialogueIdx: 999, trainerIdx: 0 },
-        party: [createMon(d, '149', 90, { shiny: false })], trainerWins: Object.fromEntries(beaten.map((t) => [t, 0])), gymPuzzle: { boards: { [id]: board }, solved: [], skipped: [] },
-      }), region);
-      await patchState(page, (whole, [at, mine]) => { whole.currentRegion = at; whole.regions[at] = mine; }, [region, plain(rs)]);
-      await expect(page.locator('.pk-gym-canvas')).toHaveAttribute('data-pk-at', `${board.x},${board.z}`);
-      for (const wide of [1, 1.06]) {
-        const bad = await goals.evaluateAll((all, by) => all.flatMap((b) => {
-          b.style.fontSize = '';
-          if (by !== 1) b.style.fontSize = `${parseFloat(getComputedStyle(b).fontSize) * by}px`;
-          const range = document.createRange();
-          range.selectNodeContents(b);
-          const tops = [];
-          for (const r of range.getClientRects()) if (r.width && !tops.some((t) => Math.abs(t - r.top) < 4)) tops.push(r.top);
-          const out = b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1;
-          b.style.fontSize = '';
-          return tops.length > 2 || out ? [`${b.textContent} (${tops.length}줄${out ? ', 넘침' : ''})`] : [];
-        }), wide);
-        expect(bad, `${board.x},${board.z} ×${wide}`).toEqual([]);
-      }
-      // Short to the eye, whole to the ear.
-      for (const b of await goals.all()) if (await b.getAttribute('data-pk-gym-kind') === 'spin') expect(await b.getAttribute('aria-label')).toMatch(/^(위|왼|아래|오른)쪽 화살표 밟기/);
-      if (i === 0) { await expectNoOverflow(page); await shot(page, `arrows-320-${region}`); }
-    }
-    expect(errors).toEqual([]);
-  });
-}
