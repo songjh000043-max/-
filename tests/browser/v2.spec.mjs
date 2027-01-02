@@ -3733,7 +3733,7 @@ test('박스형: a box shows the name, the count, the bar, the start buttons, �
  await pop.locator('[data-action="deck-exam"]').click();await expect(a.locator('[data-action="deck-exam"]')).toHaveAttribute('aria-pressed','true');
  await page.keyboard.press('Escape');await expect(pop).toHaveCount(0);await a.locator('[data-action="star"]').click();await expect(a.locator('[data-action="star"]')).toHaveClass(/on/);
  // picking: the tick and the name on one line, no tools
- await page.locator('[data-action="select-mode"]').first().click();expect(await b.evaluate(e=>{const t=e.querySelector('input[data-select]').getBoundingClientRect(),h=e.querySelector('h3').getBoundingClientRect();return [t.right<=h.left,t.top<h.top+24,[...e.querySelectorAll('.icon')].filter(x=>x.offsetParent).map(x=>x.dataset.action)]})).toEqual([true,true,[]]);
+ await page.locator('[data-action="select-mode"]').first().click();await expect.poll(()=>b.evaluate(e=>{const t=e.querySelector('input[data-select]').getBoundingClientRect(),h=e.querySelector('h3').getBoundingClientRect();return [t.right<=h.left,t.top<h.top+24,[...e.querySelectorAll('.icon')].filter(x=>x.offsetParent).map(x=>x.dataset.action)]})).toEqual([true,true,[]]);
  // a shared box: 복사 beside ☆
  await navTo(page,'shared');const sf=page.locator('.foldertile[data-item-id="sf"]');await expect(sf.locator('[data-action="share-copy"]')).toBeVisible();await sf.locator('[data-action="open-folder"]').click();const sd=page.locator('.decktile[data-item-id="s"]');await expect(sd.locator('[data-action="share-copy"]')).toBeVisible();
  // the phone keeps 三 alone in the corner; its window holds ☆ and 복사 too
