@@ -1,8 +1,8 @@
 /**
  * The basin of the Gym whose water rises and falls (`water_levels`; gym_paint.mjs asks for it). Three things have to be told apart at a glance: how high a
- * floor lies (each height has a stone of its own, and its edge the colour of the button that brings the water there), what is under water, and whether a
- * raft lies level with the way beside it. So lower floors show the inside of the walls round them, as seen from above into a pit, and a raft far
- * below is narrower, darker and hidden by what stands before it; level with a way it lays a bright ramp across.
+ * floor lies (the deeper, the darker and cooler its stone), what is under water, and whether a raft lies level with the way beside it. So lower floors
+ * show the inside of the walls round them, as seen from above into a pit, and a raft far below is narrower, darker and hidden by what stands before it;
+ * level with a way it is as wide as its channel, one straight plank that touches the edges. The picture has no signs for it: wood, stone and water are all there is.
  */
 import { noise } from './road_paint.mjs';
 
@@ -14,12 +14,10 @@ export const POOL_CURB = 1;
 
 /** Stone by height: `[joint, pane, mark, edge in the light]`. */
 const STONES = [
-  ['#5c6c90', '#7484a8', '#68789c', '#a0aecc'],
-  ['#78b0a8', '#a0d4c8', '#8cc4b8', '#e0fff4'],
+  ['#5c6680', '#747e98', '#68728c', '#a0a8bc'],
+  ['#a09c98', '#c4beb4', '#b4aea6', '#ece8e0'],
   ['#d4c498', '#f4e8c8', '#e8d8b0', '#fffef4'],
 ];
-/** The edge above a wall, by height: the colour of the button for the water of that height. */
-const EDGES = ['#f88818', '#18b838', '#3878f0'];
 const stoneNo = (h) => (h < 2 ? 0 : h < 6 ? 1 : 2);
 
 /** A tile of the floor; `c.curb` = the top of a wall nobody walks on. */
@@ -33,8 +31,8 @@ export function poolFloor(lx, lz, px, pz, c) {
 export const poolEdge = (c) => (c.curb ? '#e8ecf4' : STONES[stoneNo(c.h)][3]);
 
 /** The wall below a floor: its edge, then courses of stone that grow darker on the way down. */
-export function poolWall(v, rest, px, { h }) {
-  if (v < 2) return EDGES[stoneNo(h)];
+export function poolWall(v, rest, px) {
+  if (v < 2) return v < 1 ? '#f4f4f8' : '#c8ccd8';
   const dark = Math.min(4, Math.floor((v - 2) / 5));
   const tones = ['#a8b0c4', '#949cb4', '#8088a4', '#6c7494', '#5c6484'];
   const joint = (v - 2) % 5 === 4 || (px + ((v - 2) / 5 & 1) * 6) % 12 === 0;
@@ -73,6 +71,9 @@ function landings(room, rafts, [x, a, b]) {
   return out;
 }
 
+/** How far the ends of a raft reach over the edge of the way they are level with. */
+const REST = 4;
+
 const plans = new WeakMap();
 /** The rafts of a room with their landings and how high the ground beside them stands. */
 function raftsOf(def, room) {
@@ -89,16 +90,20 @@ export function paintRafts(g, def, room, floor, level, y0) {
   for (const { raft: [x, a, b], ends } of raftsOf(def, room)) {
     const beside = ends.filter((e) => 'lr'.includes(e.dir));
     const drop = Math.max(0, ...beside.map((e) => (e.h ?? level) - level));
-    const inset = Math.max(1, sideWidth(drop));
+    const flush = ends.filter((e) => Math.abs((e.h ?? level) - level) < 0.25);
+    // Level with a way it fills its channel from edge to edge; lower there is water or a wall between.
+    const inset = drop <= 1.5 && flush.length ? 0 : Math.max(1, sideWidth(drop));
     const [left, n] = [x * T + inset, T - inset * 2];
-    const [from, to] = [Math.round(a * T), Math.round(b * T)];
+    const [up, down] = ['u', 'd'].map((dir) => flush.some((e) => e.dir === dir));
+    const from = up ? Math.floor(a) * T - REST : Math.round(a * T);
+    const to = down ? (Math.floor(b) + 1) * T + REST : Math.round(b * T);
     const dim = drop > 1.5 ? Math.min(0.42, drop * 0.055) : 0;
     const shown = (pz) => { const y = y0(pz, level); return y >= 0 && depth[y * w + x * T + 8] <= pz + 2; };
     for (let pz = from; pz < to + 4; pz += 1) {
       if (!shown(pz)) continue;
       const y = y0(pz, level);
-      if (pz >= to) { // its front, and the shade on the water
-        if (pz < to + 3) box(left, y, n, 1, pz < to + 2 ? '#7c4c18' : '#4c2c10');
+      if (pz >= to) { // on the floor only its own shade; else its front, and the shade on the water
+        if (down) { if (pz === to) box(left, y, n, 1, '#7c4c18'); } else if (pz < to + 3) box(left, y, n, 1, pz < to + 2 ? '#7c4c18' : '#4c2c10');
         else box(left, y, n + 2, 1, 'rgba(8,24,72,.4)');
         continue;
       }
@@ -107,25 +112,8 @@ export function paintRafts(g, def, room, floor, level, y0) {
       box(left, y, 1, 1, '#fff0b8');
       box(left + n - 1, y, 1, 1, '#8c5820');
       if (n > 9) { box(left + 2, y, 1, 1, '#a46c28'); box(left + n - 3, y, 1, 1, '#a46c28'); }
-      if (!dim) box(left + n, y, 2, 1, 'rgba(8,24,72,.32)');
-      else box(left, y, n, 1, `rgba(20,28,80,${dim.toFixed(2)})`);
-    }
-    for (const { dir, z, h } of ends) { // level with the way: a ramp from the raft onto its edge
-      if (Math.abs((h ?? level) - level) > 0.25) continue;
-      if (dir === 'l' || dir === 'r') {
-        const at = dir === 'l' ? x * T - 4 : x * T + T - 3;
-        ramp(box, at, y0(z * T, level) + 2, 7, 12, false);
-      } else {
-        const [p, q] = dir === 'u' ? [Math.floor(a) * T - 4, from + 2] : [to - 2, (Math.floor(b) + 1) * T + 4];
-        ramp(box, x * T + 2, y0(p, level), 12, q - p, true);
-      }
+      if (dim) box(left, y, n, 1, `rgba(20,28,80,${dim.toFixed(2)})`);
+      else if (inset) box(left + n, y, 2, 1, 'rgba(8,24,72,.32)');
     }
   }
-}
-/** A plate of bright metal, ribbed across the way over it. */
-function ramp(box, x, y, w, h, along) {
-  box(x - 1, y - 1, w + 2, h + 2, '#50586c');
-  box(x, y, w, h, '#f8fcff');
-  for (let i = 1; i < (along ? h : w); i += 2) box(along ? x : x + i, along ? y + i : y, along ? w : 1, along ? 1 : h, '#b4c0d0');
-  if (along) { box(x, y, 2, h, '#38e070'); box(x + w - 2, y, 2, h, '#38e070'); } else { box(x, y, w, 2, '#38e070'); box(x, y + h - 2, w, 2, '#38e070'); }
 }

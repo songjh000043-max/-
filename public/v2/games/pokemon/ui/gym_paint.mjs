@@ -195,7 +195,7 @@ const WALLS = {
   ice: (v, rest, px) => (v < 1 ? '#e8ffff' : px % 16 === 0 ? '#284a88' : '#4270b4'),
   garden: (v, rest, px) => (v < 2 + (Math.abs((px % 8) - 4) >> 1) ? '#1cc85a' : rest < 2 ? '#0a6c40' : '#109056'),
   dojo: (v, rest, px, { art }) => ('RT'.includes(art) ? (rest < 3 ? '#5c2c18' : v < 1 ? '#58b0e8' : '#246098') : rest < 2 ? '#6c3818' : '#8c5830'),
-  pool: (v, rest, px, c) => (c.art === 'o' ? (px % 16 === 15 ? '#b86800' : rest < 2 ? '#b86800' : '#e88c04') : poolWall(v, rest, px, c)),
+  pool: (v, rest, px, c) => (c.art === 'o' ? (px % 16 === 15 ? '#b86800' : rest < 2 ? '#b86800' : '#e88c04') : poolWall(v, rest, px)),
   steel: (v, rest, px, { art }) => (art === 'r' ? '#8e3a2a' : v < 1 ? '#c8d4d4' : v > 1 && px % 6 < 4 ? '#2c3034' : '#6c7678'),
   ghost: () => '#3c3014',
   gears: (v, rest, px, { art, h }) => (art === 'v' && h < 2 ? '#24242c' : v < 3 ? '#b8c018' : px % 32 < 2 || rest < 2 ? '#8c9408' : v % 8 === 4 ? '#949c08' : '#a8b010'),
