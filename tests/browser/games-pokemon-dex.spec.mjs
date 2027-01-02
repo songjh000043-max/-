@@ -219,3 +219,95 @@ test('장막백화점 4층에 진화에 필요한 도구가 모두 진열된다'
   expect(needed.size).toBeGreaterThan(15);
   expect([...needed].filter((slug) => !sold.includes(slug))).toEqual([]);
 });
+
+test('전국도감은 전 지방을 합쳐 세고, 트레이너 카드에 전 지방 기록판이 있다', async ({ page }) => {
+  await page.goto(`http://127.0.0.1:${process.env.PK_PORT || '4173'}/v2/games/pokemon/data/regions.json`);
+  const out = await page.evaluate(async () => {
+    const root = '/v2/games/pokemon/';
+    const [{ loadRegion }, { createEmptyRegionState }, { renderPokedex }, { renderTrainerCard }] = await Promise.all(
+      ['engine/region', 'engine/state', 'ui/pt_dex', 'ui/pt_card'].map((f) => import(`${root}${f}.mjs`)));
+    const db = await loadRegion('sinnoh');
+    const regions = db.regions;
+    const save = (id, over) => Object.assign(createEmptyRegionState(id), { started: true }, over);
+    const mine = save('sinnoh', { pokedexSeen: ['387', '399', '422'], pokedexCaught: ['387'], looksSeen: { 422: [''] } });
+    // 전국도감을 받은 곳은 관동뿐이다.
+    const allRegions = {
+      sinnoh: mine,
+      kanto: save('kanto', {
+        nationalDex: true, championCleared: true, badges: ['1', '2', '3', '4', '5', '6', '7', '8'], shinySeen: ['399'], looksSeen: { 422: ['east'] },
+        pokedexSeen: ['1', '4', '399', '422', '489'], pokedexCaught: ['1', '399', '489'],
+      }),
+    };
+
+    const open = (opts) => {
+      const node = renderPokedex(db, mine, opts);
+      document.body.replaceChildren(node);
+      return node;
+    };
+    let dex = open({});
+    const alone = { lock: Boolean(dex.querySelector('[data-pk-dex-lock]')), national: Boolean(dex.querySelector('[data-pk-dex-mode="national"]')) };
+
+    dex = open({ allRegions, regions });
+    // 가운뎃점 둘레는 줄이 안 바뀌는 공백이다.
+    const words = (n) => n?.textContent.replace(/\s/g, ' ') ?? null;
+    const head = () => words(dex.querySelector('.pk-modal-sub'));
+    const line = (attr) => words(dex.querySelector(`[${attr}]`));
+    const entry = (key) => {
+      dex.querySelector(`[data-pk-dex-key="${key}"]`).click();
+      return {
+        state: dex.querySelector('.pk-dexx-state').textContent,
+        shiny: Boolean(dex.querySelector('[data-pk-dex="shiny"]')),
+        looks: dex.querySelector('.is-looks .pk-dexx-bar span')?.textContent ?? null,
+        caughtIn: line('data-pk-dex-caught-regions'),
+        seenIn: line('data-pk-dex-seen-regions'),
+        native: line('data-pk-dex-native-regions'),
+      };
+    };
+    const toMode = (m) => dex.querySelector(`[data-pk-dex-mode="${m}"]`).click();
+    const region = { head: head(), 399: entry('399'), 422: entry('422') };
+    toMode('national');
+    const national = { head: head(), 1: entry('1'), 4: entry('4'), 399: entry('399'), 422: entry('422'), 489: entry('489') };
+    toMode('region');
+    const back = { head: head(), 399: entry('399') };
+
+    const card = (opts) => renderTrainerCard(db, mine, opts);
+    const full = card({ allRegions, regions });
+    const value = (sel) => words(full.querySelector(`${sel} strong`));
+    return {
+      alone, region, national, back,
+      plain: card({}).querySelectorAll('[data-pk-all-regions]').length,
+      boards: full.querySelectorAll('[data-pk-all-regions]').length,
+      caught: value('[data-pk-all-caught]'),
+      champ: value('[data-pk-all-champ]'),
+      records: [...full.querySelectorAll('[data-pk-region-record]')].map((n) => [n.dataset.pkRegionRecord, words(n.querySelector('strong'))]),
+      playable: regions.filter((r) => r.playable).map((r) => r.id),
+    };
+  });
+  const { baseSpecies } = readCensus();
+  expect(out.alone).toEqual({ lock: true, national: false });
+
+  expect(out.region.head).toBe('발견 3 / 210 · 포획 1 / 210');
+  expect(out.region[399]).toEqual({ state: '발견', shiny: false, looks: '1 / 2', caughtIn: null, seenIn: null, native: null });
+  expect(out.region[422].looks).toBe('1 / 2');
+  expect(out.back.head).toBe(out.region.head);
+  expect(out.back[399]).toEqual(out.region[399]);
+
+  expect(out.national.head).toBe(`발견 6 / ${baseSpecies} · 포획 4 / ${baseSpecies}`);
+  expect(out.national[399]).toMatchObject({ state: '포획', shiny: true, caughtIn: '잡은 지방 · 관동지방', seenIn: null });
+  expect(out.national[399].native).toContain('신오지방');
+  expect(out.national[422].looks).toBe('2 / 2');
+  expect(out.national[1].native).toContain('관동지방');
+  expect(out.national[4]).toMatchObject({ state: '발견', caughtIn: null, seenIn: '만난 지방 · 관동지방' });
+  // 어느 지방 도감에도 없는 종(피오네)은 첫 지방에서 나오는 것으로 적는다.
+  expect(out.national[489]).toMatchObject({ state: '포획', caughtIn: '잡은 지방 · 관동지방', native: '나오는 지방 · 신오지방' });
+
+  expect([out.plain, out.boards]).toEqual([0, 1]);
+  expect(out.caught).toBe(`4 / ${baseSpecies}종`);
+  expect(out.champ).toBe(`1 / ${out.playable.length}지방`);
+  // 시작한 두 곳만 기록이 있고, 나머지 열린 지방은 모두 '아직 시작 전'.
+  expect(out.records.map(([id]) => id)).toEqual(out.playable);
+  const record = Object.fromEntries(out.records);
+  expect(record.sinnoh).toBe('배지 0/8 · 도전자 · 도감 1종');
+  expect(record.kanto).toBe('배지 8/8 · 챔피언 · 도감 3종');
+  expect(Object.values(record).filter((v) => v === '아직 시작 전')).toHaveLength(out.playable.length - 2);
+});

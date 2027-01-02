@@ -3902,7 +3902,7 @@ async function startGame(host, api, server) {
     }
 
     if (menuId === 'pokedex') {
-      openModal(renderPokedex(db, rs, { devMode: devOn(), onClose: closeModal }));
+      openModal(renderPokedex(db, rs, { devMode: devOn(), allRegions: save.regions, regions: db.regions, onClose: closeModal }));
       return;
     }
 
@@ -3912,7 +3912,7 @@ async function startGame(host, api, server) {
       return;
     }
     if (menuId === 'cards') {
-      openModal(renderTrainerCard(db, rs, { onClose: closeModal }));
+      openModal(renderTrainerCard(db, rs, { allRegions: save.regions, regions: db.regions, onClose: closeModal }));
       return;
     }
 
