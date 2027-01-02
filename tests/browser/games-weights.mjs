@@ -4,8 +4,7 @@
 // It lives here, not in scripts/, so that a game release with a new spec stays a game release (scope.mjs GAME).
 // Measured on run 53073667309 (Release 547, 2027-01-01, 7 shards, one worker): the time between one `[n/m]` line of the log and the next.
 // CI runs two workers per shard since Release 548, so its log no longer gives the time of one spec. These came later and are estimates:
-//   unova-play-black2, unova-play-white2, unova-qa: one spec of 143 (120 s alone with one worker on a Mac, x 1.19), split in three so that no
-//   shard waits for all of it. The shares are a guess: to be corrected by what each of them takes on a Mac.
+//   unova-play-black2, unova-play-white2, unova-qa: split from the former 143 s unova-qa spec; measured alone with one worker on a Mac (64, 64, 12 s via t.py, excluding lock wait; test bodies 61.0, 61.4, 9.2 s), x 1.19.
 //   other unova-*, contract, looks, shiny, hoenn-league, hoenn-story, johto-sprites, johto-world, kanto-tower:
 //   the mean of the two-worker runs 53166270774 and 53165706752, x 1.38 (what the older specs differ by).
 //   reentry: an estimate too, 5 s with two workers on a Mac. It has not run on CI yet.
@@ -15,12 +14,12 @@ export const WEIGHTS = {
   input: 119,
   uniform: 92,
   leave: 90,
+  'unova-play-black2': 76,
+  'unova-play-white2': 76,
   'gym-puzzles': 74,
   tidy: 67,
   cloud: 66,
   auto: 58,
-  'unova-play-black2': 58,
-  'unova-play-white2': 58,
   ptdetail: 53,
   ptpc: 52,
   'kanto-gym-puzzles': 48,
@@ -39,7 +38,6 @@ export const WEIGHTS = {
   'johto-gym-puzzles': 33,
   resort: 32,
   fishing: 30,
-  'unova-qa': 30,
   'hoenn-qa': 29,
   'hoenn-ui': 27,
   ptfly: 27,
@@ -70,6 +68,7 @@ export const WEIGHTS = {
   charms: 14,
   contract: 14,
   helditems: 14,
+  'unova-qa': 14,
   berries: 13,
   companions: 13,
   mustwin: 13,
