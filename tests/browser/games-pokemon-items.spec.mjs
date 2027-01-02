@@ -1,6 +1,6 @@
 /** 도구·상점·도감·학습장치: 개수 입력, 학습장치 경험치, 순백떡, 못 만난 종 찾기, 도구 도감, 상호교류광장. */
 import { test, expect } from '@playwright/test';
-import { openFromMenu, readCensus } from './games-kit.mjs';
+import { gameData, openFromMenu, openRegions, readCensus } from './games-kit.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import {
   createEmptyRegionState, createEmptySave, depositToCrossRegionBank, depositToPC, normalizeRegionState, normalizeSave, withdrawFromCrossRegionBank,
@@ -67,6 +67,20 @@ test('학습장치: 연구소를 지난 옛 저장에는 켜진 채로 들어가
   expect(off.bag['exp-share']).toBe(1);
   expect(expShareOn(off)).toBe(false);
   expect(normalizeRegionState({ ...old, expShareOff: 'x' }).expShareOff).toBeUndefined();
+});
+
+test('학습장치: 어느 지방이나 박사가 초반에 주고, 그곳을 지난 옛 저장에도 들어간다. 다른 데서는 나오지 않는다', () => {
+  for (const id of openRegions()) {
+    const { stages } = gameData(`${id}_story`);
+    const givers = stages.filter((s) => JSON.stringify([s.rewardItems, s.variants]).includes('"exp-share"'));
+    expect(givers.map((s) => s.id), id).toHaveLength(1);
+    expect(stages.indexOf(givers[0]), id).toBeLessThan(12);
+    expect(JSON.stringify(gameData(`${id}_world`)), id).not.toContain('"exp-share"');
+    const at = givers[0].id;
+    const read = (own) => normalizeRegionState({ started: true, party: [createMon(db, '391', 10)], bag: {}, ...own }, id).bag['exp-share'];
+    expect([read({ completedStages: [at] }), read({ stageId: at, stageProgress: { rewardClaimed: true } }), read({ completedStages: [at], bag: { 'exp-share': 1 } }), read({ completedStages: [] })], id)
+      .toEqual([1, 1, 1, undefined]);
+  }
 });
 
 test('순백떡: 노력치를 모두 되돌리고, 이미 0이면 쓰지 않는다', () => {

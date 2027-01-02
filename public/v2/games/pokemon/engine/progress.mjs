@@ -12,3 +12,12 @@ export function createEmptyStageProgress() {
     rewardClaimed: false,
   };
 }
+
+/** Key items a stage hands out (`{ slug: stageId }`, its `rewardItems`). A save that cleared the stage before they were there gets them too. */
+export function giveKeyItems(merged, gifts) {
+  for (const [slug, id] of Object.entries(gifts)) {
+    const given = merged.completedStages.includes(id) || merged.stageProgressMemo[id]?.rewardClaimed === true
+      || (merged.stageId === id && merged.stageProgress.rewardClaimed === true);
+    if (given && !(Number(merged.bag[slug]) > 0)) merged.bag[slug] = 1;
+  }
+}

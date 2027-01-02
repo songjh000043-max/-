@@ -384,8 +384,6 @@ test('441~600px 칸: 배지·돈·이로치·포인트가 모두 있어도 머�
       const place = document.querySelector('.pk-location');
       return { mids: ['.pk-location', '.pk-boost-pill', '.pk-badge-pill', '.pk-money-pill', '.pk-points-pill', '.pk-header-toggles'].map(mid), over: header.scrollWidth - header.clientWidth, cut: place.scrollWidth - place.clientWidth };
     });
-    // In the narrowest the badges give way to the switch of the map; the trainer card has them.
-    if (col < 540) row.mids = row.mids.filter((m, i) => m !== null || i !== 2);
     expect(row.mids, `${col}`).not.toContain(null);
     expect(Math.max(...row.mids) - Math.min(...row.mids), `${col}: ${row.mids}`).toBeLessThanOrEqual(1);
     expect([row.over, row.cut], `${col}`).toEqual([0, 0]);

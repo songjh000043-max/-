@@ -30,7 +30,7 @@ test('라이벌은 고른 스타팅에 강한 스타팅으로 겨룬다', () => 
 
 test('뉴스에 나온 옷 색을 한 번 고르면 갈래가 정해지고, 두 갈래에서 같은 것을 묻는다', () => {
   const { variants, mustPlay, rewardItems } = stage('hn01_pokedex');
-  expect([variants.by, mustPlay, rewardItems]).toEqual(['variant', true, [{ slug: 'poke-ball', qty: 10 }]]);
+  expect([variants.by, mustPlay, rewardItems]).toEqual(['variant', true, [{ slug: 'poke-ball', qty: 10 }, { slug: 'exp-share', qty: 1 }]]);
   for (const side of ['ruby', 'sapphire', 'default']) {
     const asked = variants.map[side].dialogues.filter((l) => l.choices);
     expect(asked, side).toHaveLength(1);
