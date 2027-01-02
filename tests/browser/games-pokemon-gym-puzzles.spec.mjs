@@ -300,7 +300,7 @@ test('물 높이: 세 버튼이 저마다의 높이로 바꾸고, 그 높이에�
   expect(wet(2)).toBeGreaterThan(wet(0));
 });
 
-test('물 높이: 그림에서 길에 걸쳐진 판자만 건널 수 있고, 건널 수 있는 판자는 모두 길에 걸쳐진다', () => {
+test('물 높이: 그림에서 길에 맞닿은 판자만 건널 수 있고, 건널 수 있는 판자는 모두 길에 맞닿는다', () => {
   const def = gyms[WATER];
   const room = roomOf(def, 'main');
   const shown = { 0: 0, 1: 0, 2: 0 };

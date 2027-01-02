@@ -2,7 +2,7 @@
  * The basin of the Gym whose water rises and falls (`water_levels`; gym_paint.mjs asks for it). Three things have to be told apart at a glance: how high a
  * floor lies (the deeper, the darker and cooler its stone), what is under water, and whether a raft lies level with the way beside it. So lower floors
  * show the inside of the walls round them, as seen from above into a pit, and a raft far below is narrower, darker and hidden by what stands before it;
- * level with a way its own planks reach over the edge. The picture has no signs for it: wood, stone and water are all there is.
+ * level with a way it is as wide as its channel, one straight plank that touches the edges. The picture has no signs for it: wood, stone and water are all there is.
  */
 import { noise } from './road_paint.mjs';
 
@@ -71,7 +71,7 @@ function landings(room, rafts, [x, a, b]) {
   return out;
 }
 
-/** How far the planks of a raft reach over the edge of the way it is level with. */
+/** How far the ends of a raft reach over the edge of the way they are level with. */
 const REST = 4;
 
 const plans = new WeakMap();
@@ -90,15 +90,13 @@ export function paintRafts(g, def, room, floor, level, y0) {
   for (const { raft: [x, a, b], ends } of raftsOf(def, room)) {
     const beside = ends.filter((e) => 'lr'.includes(e.dir));
     const drop = Math.max(0, ...beside.map((e) => (e.h ?? level) - level));
-    const inset = Math.max(1, sideWidth(drop));
-    const [left, n] = [x * T + inset, T - inset * 2];
-    // Level with the way its planks lie on the edge of it, without a gap; lower there is water or a wall between.
     const flush = ends.filter((e) => Math.abs((e.h ?? level) - level) < 0.25);
+    // Level with a way it fills its channel from edge to edge; lower there is water or a wall between.
+    const inset = drop <= 1.5 && flush.length ? 0 : Math.max(1, sideWidth(drop));
+    const [left, n] = [x * T + inset, T - inset * 2];
     const [up, down] = ['u', 'd'].map((dir) => flush.some((e) => e.dir === dir));
     const from = up ? Math.floor(a) * T - REST : Math.round(a * T);
     const to = down ? (Math.floor(b) + 1) * T + REST : Math.round(b * T);
-    const onto = (dir, pz) => flush.some((e) => e.dir === dir && e.h != null && Math.floor(pz / T) === e.z);
-    const twin = flush.some((e) => e.h == null) && drop <= 1.5; // afloat side by side: no gap between them
     const dim = drop > 1.5 ? Math.min(0.42, drop * 0.055) : 0;
     const shown = (pz) => { const y = y0(pz, level); return y >= 0 && depth[y * w + x * T + 8] <= pz + 2; };
     for (let pz = from; pz < to + 4; pz += 1) {
@@ -109,15 +107,13 @@ export function paintRafts(g, def, room, floor, level, y0) {
         else box(left, y, n + 2, 1, 'rgba(8,24,72,.4)');
         continue;
       }
-      const [west, east] = ['l', 'r'].map((dir) => (onto(dir, pz) ? inset + REST : twin && dir === 'l' ? inset : 0));
-      const [l, m] = [left - west, n + west + east];
       const v = (pz - from) % 6;
-      box(l, y, m, 1, v === 5 ? '#8c5820' : v === 0 ? '#ffd880' : v < 3 ? '#eca848' : '#dc9438');
-      box(l, y, 1, 1, '#fff0b8');
-      box(l + m - 1, y, 1, 1, '#8c5820');
+      box(left, y, n, 1, v === 5 ? '#8c5820' : v === 0 ? '#ffd880' : v < 3 ? '#eca848' : '#dc9438');
+      box(left, y, 1, 1, '#fff0b8');
+      box(left + n - 1, y, 1, 1, '#8c5820');
       if (n > 9) { box(left + 2, y, 1, 1, '#a46c28'); box(left + n - 3, y, 1, 1, '#a46c28'); }
-      if (dim) box(l, y, m, 1, `rgba(20,28,80,${dim.toFixed(2)})`);
-      else if (!east) box(l + m, y, 2, 1, 'rgba(8,24,72,.32)');
+      if (dim) box(left, y, n, 1, `rgba(20,28,80,${dim.toFixed(2)})`);
+      else if (inset) box(left + n, y, 2, 1, 'rgba(8,24,72,.32)');
     }
   }
 }
