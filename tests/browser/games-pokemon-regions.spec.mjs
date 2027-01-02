@@ -115,7 +115,8 @@ for (const size of [{ width: 1200, height: 900 }, { width: 390, height: 844 }]) 
     await expect(card).toContainText('1/1');
     await expect(card.locator('.pk-badge-slot-btn')).toHaveCount(1);
     await expect(card.locator('.pk-tcx-hero')).toHaveAttribute('src', /trainers\/ace_trainer_male\.png$/);
-    await expect(card).not.toContainText('신오');
+    // The current region's own card says nothing of Sinnoh; the all-regions board lists every playable region.
+    expect(await card.evaluate((n) => { const c = n.cloneNode(true); c.querySelector('[data-pk-all-regions]')?.remove(); return c.textContent; })).not.toContain('신오');
     await expectNoOverflow(page);
     if (process.env.PK_SHOTS_DIR) await page.screenshot({ path: `${process.env.PK_SHOTS_DIR}/region-card-${size.width}.png` });
     await page.keyboard.press('Escape');

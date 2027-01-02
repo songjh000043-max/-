@@ -122,10 +122,28 @@ const fact = (label, children) => el('div', { className: 'pk-dexx-fact' }, [el('
 /** Corner cursor of the list: one L-shaped image, mirrored for each corner. */
 const rowCursor = () => el('span', { className: 'pk-dexx-cursor', 'aria-hidden': 'true' }, [0, 1, 2, 3].map(() => el('i', { style: { backgroundImage: `url("${assetUrl('ui/pokedex/cursor.png')}")` } })));
 
-export function renderPokedex(db, regionState, { devMode = false, onClose } = {}) {
-  const { seen, caught } = getDexSets(regionState);
-  const shinyKeys = getShinyKeys(regionState);
-  const national = hasNationalDex(regionState, devMode);
+/** What was met and caught in `states` together. */
+function dexRecord(db, states) {
+  const sets = states.map((rs) => getDexSets(rs));
+  return {
+    seen: new Set(sets.flatMap((s) => [...s.seen])),
+    caught: new Set(sets.flatMap((s) => [...s.caught])),
+    shinyKeys: new Set(states.flatMap((rs) => [...getShinyKeys(rs)])),
+    looksMet: (key) => states.flatMap((rs) => seenLooks(db, rs, key)),
+  };
+}
+
+/** `allRegions` (region states by id) + `regions` (`regions.json`): the National side counts every region together. */
+export function renderPokedex(db, regionState, { devMode = false, allRegions = null, regions = null, onClose } = {}) {
+  const own = dexRecord(db, [regionState]);
+  const everywhere = allRegions ? dexRecord(db, Object.values(allRegions)) : own;
+  const national = hasNationalDex(regionState, devMode) || Boolean(allRegions && Object.values(allRegions).some((r) => hasNationalDex(r, false)));
+  // One line each of the regions that can be played: its records and the species of its own Pokédex.
+  const lands = (allRegions && regions ? regions.filter((r) => r.playable) : []).map((r) => ({
+    name: r.nameKo,
+    ...getDexSets(allRegions[r.id]),
+    native: new Set((db.pokedex?.dexes?.[r.id] || []).map(String)),
+  }));
   const order = { region: dexOrderOf(db), national: national ? getNationalOrder(db) : [] };
   const firstNo = configOf(db).dexStart ?? 1; // the number of the first entry
   const regionNo = new Map(order.region.map((key, i) => [key, i + firstNo]));
@@ -136,7 +154,8 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
   let lookView = null; // id of the look picked in `모습`; null = the first one met
   let filter = 'all';
   let query = '';
-  const firstKey = () => order[mode].find((k) => seen.has(k)) || order[mode][0] || null;
+  const activeSets = (m) => (m === 'national' ? everywhere : own);
+  const firstKey = () => order[mode].find((k) => activeSets(mode).seen.has(k)) || order[mode][0] || null;
   let selectedKey = firstKey();
   const rowByKey = new Map();
   const told = new Set(); // not met yet, but looked at in this window: the row and the entry both say the name
@@ -145,6 +164,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
   const numberOf = (key) => String((inRegion(key) ? regionNo.get(key) : getSpecies(db, key)?.dexId) ?? '').padStart(3, '0');
   const countLine = () => {
     const keys = order[mode];
+    const { seen, caught } = activeSets(mode);
     // Some of them are given out from elsewhere: the full Pokédex does without, so the head counts only the others.
     const asked = configOf(db).dexStart === undefined || mode === 'national' ? keys : goal;
     return `발견 ${asked.filter((k) => seen.has(k)).length} / ${asked.length} · 포획 ${keys.filter((k) => caught.has(k)).length} / ${keys.length}`;
@@ -268,6 +288,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
   function matches(key) {
     const sp = getSpecies(db, key);
     if (!sp) return false;
+    const { seen, caught } = activeSets(mode);
     if (filter === 'seen' && !seen.has(key)) return false;
     if (filter === 'caught' && !caught.has(key)) return false;
     if (filter === 'missing' && (!seen.has(key) || caught.has(key))) return false;
@@ -280,7 +301,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
   /** `???` until the Pokémon was met, looked up by name or looked at. */
   function rowName(key) {
     const { nameKo } = getSpecies(db, key);
-    const named = seen.has(key) || told.has(key) || Boolean(query);
+    const named = activeSets(mode).seen.has(key) || told.has(key) || Boolean(query);
     return el('span', { className: `pk-dexx-row-name ${named && nameKo.length > 7 ? 'is-long' : ''}`.trim(), text: named ? nameKo : '???' });
   }
 
@@ -293,8 +314,8 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     }
     listEl.replaceChildren(...keys.map((key) => {
       const sp = getSpecies(db, key);
-      const isSeen = seen.has(key);
-      const isCaught = caught.has(key);
+      const isSeen = activeSets(mode).seen.has(key);
+      const isCaught = activeSets(mode).caught.has(key);
       const on = selectedKey === key;
       const row = el('button', {
         type: 'button',
@@ -314,6 +335,18 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
     }));
   }
 
+  /** National side: where it was caught (or only met) and which regions' Pokédex has it. One in none counts for the first. */
+  function regionLines(key) {
+    if (mode !== 'national' || !lands.length) return [];
+    const line = (attr, label, list) => (list.length ? el('li', { text: `${label} · ${list.map((r) => r.name).join(', ')}`, dataset: { [attr]: list.map((r) => r.name).join(',') } }) : null);
+    const caughtIn = lands.filter((r) => r.caught.has(key));
+    const homes = lands.filter((r) => r.native.has(key));
+    return [
+      line('pkDexCaughtRegions', '잡은 지방', caughtIn) ?? line('pkDexSeenRegions', '만난 지방', lands.filter((r) => r.seen.has(key))),
+      line('pkDexNativeRegions', '나오는 지방', homes.length ? homes : [lands[0]]),
+    ].filter(Boolean);
+  }
+
   const lookImg = (l, shiny, size) => makeImg(getPokemonSprite(withLook(db, l.species, l.look), 'front', shiny), l.ko, { size, pixel: true });
 
   function renderDetail() {
@@ -324,10 +357,11 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
       detailEl.replaceChildren(el('div', { className: 'pk-dexx-none' }));
       return;
     }
+    const { seen, caught, shinyKeys, looksMet } = activeSets(mode);
     const isCaught = caught.has(key);
     const known = isCaught || seen.has(key);
     const looks = known ? dexLooks(db, key) : [];
-    const met = new Set(devMode ? looks.map((l) => l.id) : looks.length ? seenLooks(db, regionState, key) : []);
+    const met = new Set(devMode ? looks.map((l) => l.id) : looks.length ? looksMet(key) : []);
     const at = looks.find((l) => l.id === lookView) || looks.find((l) => met.has(l.id)) || looks[0] || null;
     // A form with numbers of its own brings its types, size and stats; a weather form only its picture and types.
     const sp = at ? { ...entrySp, ...at.species } : entrySp;
@@ -423,7 +457,7 @@ export function renderPokedex(db, regionState, { devMode = false, onClose } = {}
 
     const places = habitatLines(db, regionState, getSpecies(db, at?.id) ? at.id : key);
     const habitat = card('pk-dexx-habitat', '만날 수 있는 곳', '', [
-      el('ul', {}, places.map((text) => el('li', { text }))),
+      el('ul', {}, [...regionLines(key), ...places.map((text) => el('li', { text }))]),
     ]);
 
     const held = Object.entries(sp.heldItems || {});

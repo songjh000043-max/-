@@ -83,6 +83,25 @@ function battleZoneSummary(db, regionState) {
   return rows.length ? group('배틀존', rows, { pkZoneSummary: '1' }) : null;
 }
 
+/** Every region that can be played on one sheet; only read from the region states. */
+function allRegionRecords(db, allRegions, regions) {
+  if (!allRegions || !regions) return null;
+  const playable = regions.filter((r) => r.playable);
+  const isBase = (key) => key === String(db.pokedex?.species?.[key]?.dexId);
+  const nationalTotal = Object.keys(db.pokedex?.species || {}).filter(isBase).length;
+  const allCaught = new Set(playable.flatMap((r) => [...getDexSets(allRegions[r.id]).caught]).filter(isBase));
+  const champCount = playable.filter((r) => allRegions[r.id]?.championCleared).length;
+  return group('전 지방 기록', [
+    row('전국도감 포획', `${allCaught.size} / ${nationalTotal}종`, { pkAllCaught: '1' }),
+    row('챔피언 달성', `${champCount} / ${playable.length}지방`, { pkAllChamp: '1' }),
+    ...playable.map((r) => {
+      const rs = allRegions[r.id];
+      const value = rs?.started ? `배지 ${getBadgeCount(rs)}/${r.totalBadges} · ${rs.championCleared ? '챔피언' : '도전자'} · 도감 ${getDexSets(rs).caught.size}종` : '아직 시작 전';
+      return row(r.nameKo, value, { pkRegionRecord: r.id });
+    }),
+  ], { pkAllRegions: '1' });
+}
+
 /** Fewest turns up the Trainer Tower, one line for each course finished so far. */
 function towerRecords(db, regionState) {
   if (!hasFeature(db, 'trainerTower')) return null;
@@ -144,7 +163,7 @@ function buildBadgeCase(db, regionState) {
   return [box, caption];
 }
 
-export function renderTrainerCard(db, regionState, { onClose } = {}) {
+export function renderTrainerCard(db, regionState, { allRegions = null, regions = null, onClose } = {}) {
   const badgeCount = getBadgeCount(regionState);
   const stars = cardStars(db, regionState);
   const starCount = stars.filter(([done]) => done).length;
@@ -183,6 +202,7 @@ export function renderTrainerCard(db, regionState, { onClose } = {}) {
     battleZoneSummary(db, regionState),
     towerRecords(db, regionState),
     hallOfFame(db, regionState),
+    allRegionRecords(db, allRegions, regions),
   ]);
 
   const { backdrop } = createModal({
