@@ -196,6 +196,17 @@ ${X} .pk-shopx .pk-tm-tools .pk-dev-check, ${X} .pk-shopx :is(.pk-tm-list, .pk-t
   ${X} .pk-shopx .pk-tm-list { --tm-list: min(24dvh, 168px, max(92px, calc(88dvh - 575px))); }
   @media (max-height: 800px) { ${X} .pk-shopx .pk-tm-list { --tm-list: min(24dvh, 168px, max(92px, calc(100dvh - 645px))); } }
   @media (max-height: 879px) { ${X} .pk-fx-note:has(+ .pk-shopx > .pk-tm-pocket) { display: none; } }
+  @media (max-height: 699px) {
+    ${X} .pk-shopx-tm { gap: 4px; }
+    ${X} .pk-shopx-tm > .pk-tm-pocket { gap: 4px; }
+    ${X} .pk-shopx-tm .pk-tm-tools { padding: 2px 6px 0; }
+    ${X} .pk-shopx-tm .pk-tm-list { --tm-list: min(24dvh, 168px, max(86px, calc(100dvh - 590px))); }
+    ${X} .pk-shopx-tm .pk-shopx-detail { min-height: 0; gap: 4px 8px; padding: 2px 4px; }
+    ${X} .pk-shopx-tm .pk-shopx-pad { width: 34px; height: 34px; }
+    ${X} .pk-shopx-tm .pk-shopx-about { gap: 1px; min-height: 0; }
+    ${X} .pk-shopx-tm :is(.pk-shopx-meta, .pk-shopx-text, .pk-shopx-tip) { font-size: 12px; line-height: 1.25; }
+    ${X} .pk-shopx-tm :is(.pk-shopx-text, .pk-shopx-tip) { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  }
 }
 
 /* --------------------- Choosing one of the party ---------------------- */
