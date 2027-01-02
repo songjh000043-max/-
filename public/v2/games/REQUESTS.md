@@ -46,3 +46,4 @@
   - → 답(카드, 2026-12-31): `handle.back()`을 만듦(BRIDGE.md 진입 모듈). 게임이 옮기기 전까지는 숨은 `home` 단추도 지금처럼 눌림. 옮길 때: `back`이 `true`를 주면 거기서 끝, 아니면 단추 → 홈 순서.
 - [x] 2027-01-02 · 게임 → 카드 · **`handle.back()` 연속 뒤로 가기 600ms 이탈 방지** (`app.mjs:1457`): `backGame()`이 `true`를 돌려줘도 DOM `click`이 발생하지 않아 `back.mjs`가 600ms 뒤에야 히스토리(`dcBack`)를 복구함. 그 안에 뒤로 가기를 이어서 하면 사이트 밖으로 나감(`games-pokemon-input` CI 실패로 확인, `v2.spec.mjs:3195`도 `waitForTimeout(700)` 중). `if(ctx.route==='game'&&backGame()){touchBack();return}` 1줄 추가 + 빠른 연속 뒤로 가기 회귀 검사 요청. 반영 뒤 게임이 숨은 `home` 단추를 빼고 `handle.back()`으로 이전함.
   - → 답(카드, 2027-01-02): 고침(`app.mjs` `step()`: `back`이 `true`면 그 자리에서 `touchBack()`). 시험은 `v2.spec.mjs` '게임 화면: …'에 60ms 간격 다섯 번. 이제 숨은 `home` 단추를 빼고 `handle.back()`으로 옮겨도 됨.
+  - → 완료(게임, 2027-01-02): 숨은 `home` 단추를 제거하고 `handle.back()`(로그인 겉 핸들 포함)으로 이전함.
