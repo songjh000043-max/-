@@ -1454,7 +1454,7 @@ const touchBack=initBack({ready:()=>ctx.ready&&!ctx.sandbox,
   const sel=(ctx.selectMode||ctx.work?.selectMode)&&main.querySelector('.selectionbar [data-action="select-mode"]');if(sel){sel.click();return}
   if(ctx.route==='search'){$('#clearSearch').click();return}
   if(ctx.route==='home'){if(ctx.folderId)openFolder(ctx.state.folders.find(f=>f.id===ctx.folderId)?.parentId||null);else await navigateMenu('home');return}
-  if(ctx.route==='game'&&backGame())return; // one step back inside the game; one without `back` shows a hidden 홈 button of its own instead (BRIDGE.md)
+  if(ctx.route==='game'&&backGame()){touchBack();return} // one step back inside the game, its entry given back at once: the next 뒤로 가기 may come within back.mjs's 600 ms; one without `back` shows a hidden 홈 button of its own instead (BRIDGE.md)
   for(const a of BACK_BUTTONS){const b=main.querySelector('[data-action="'+a+'"]:not(:disabled)');if(b){b.click();return}}
   await navigateMenu('home')
  }});
