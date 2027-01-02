@@ -344,9 +344,6 @@ export async function mount(host, api, { early = null } = {}) {
       paused = false;
       game?.resume();
     },
-    back() {
-      return game?.back() === true;
-    },
     unmount() {
       gone = true;
       gate.close();
@@ -4239,17 +4236,33 @@ async function startGame(host, api, server) {
     return true;
   }
   /**
-   * The site hands its visitor's back to the game first (`back()` below, BRIDGE.md). With no step left in the game it says so, and for a
-   * moment the next one leaves.
+   * The site answers its visitor's back by pressing the button of the page that leads back (`BACK_BUTTONS` in app.mjs), and without one it
+   * goes to its first page: a swipe in the bag or in a battle threw the player out of the game. This is that button, for nobody to see. Pressed,
+   * it goes one step back in the game. With none left it says so and is out of order for a moment: another back in that time leaves.
    */
-  let leaving = false;
+  const backBtn = document.createElement('button');
+  backBtn.type = 'button';
+  backBtn.style.display = 'none';
+  /** Beside the study screen the back is the study's. */
+  const placeBack = () => {
+    if (isEmbedded()) delete backBtn.dataset.action;
+    else backBtn.dataset.action = 'home';
+  };
+  placeBack();
   let leaveTimer = null;
   const backInOrder = () => {
     clearTimeout(leaveTimer);
-    leaveTimer = null;
-    leaving = false;
+    backBtn.disabled = false;
   };
+  backBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    if (disposed || stepBack()) return;
+    toast('한 번 더 뒤로 가면 게임에서 나가요.');
+    backBtn.disabled = true;
+    leaveTimer = setTimeout(backInOrder, LEAVE_AGAIN_MS);
+  });
   host.addEventListener('pointerdown', backInOrder, true); // playing on
+  host.appendChild(backBtn);
 
   const onKeyDown = (ev) => {
     if (disposed) return;
@@ -4399,7 +4412,6 @@ async function startGame(host, api, server) {
   return {
     pause() {
       paused = true;
-      backInOrder();
       stopSpeedTimer();
       document.removeEventListener('keydown', onKeyDown);
       stageUI.cancelPendingOverlays();
@@ -4410,6 +4422,7 @@ async function startGame(host, api, server) {
       if (disposed) return;
       const back = paused;
       paused = false;
+      placeBack();
       backInOrder();
       if (back) catchUp();
       document.addEventListener('keydown', onKeyDown);
@@ -4418,22 +4431,6 @@ async function startGame(host, api, server) {
       updateHeader();
       if (!modalOpen && !speedRunning) renderCurrentView({ instant: true });
       scheduleSpeedRun(0);
-    },
-    /** True: the back was the game's (a step in it, or the question before leaving). False: the site may leave. Beside the study screen it is the study's. */
-    back() {
-      if (disposed || isEmbedded()) return false;
-      if (stepBack()) {
-        backInOrder();
-        return true;
-      }
-      if (leaving) {
-        backInOrder();
-        return false;
-      }
-      toast('한 번 더 뒤로 가면 게임에서 나가요.');
-      leaving = true;
-      leaveTimer = setTimeout(backInOrder, LEAVE_AGAIN_MS);
-      return true;
     },
     unmount() {
       disposed = true;

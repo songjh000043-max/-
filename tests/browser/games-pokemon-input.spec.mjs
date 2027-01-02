@@ -1004,7 +1004,6 @@ test('폰의 뒤로 가기(가장자리 쓸기·뒤로 단추)는 게임 안에�
   const inGame = () => expect(page.locator('#main h1')).toHaveText('게임');
   const back = () => page.evaluate(() => history.back());
   const asked = page.locator('.pk-alert', { hasText: '한 번 더 뒤로 가면 게임에서 나가요' });
-  await expect(page.locator('.game-host button[data-action="home"]')).toHaveCount(0); // the game answers by itself (`handle.back()`)
   // A window, then the menu.
   await page.evaluate(() => window.__pkDebug.openMenu('regions'));
   await expect(page.locator('[data-pk-modal="region-hub"]')).toBeVisible();
