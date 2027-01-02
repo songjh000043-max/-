@@ -88,11 +88,13 @@ test('이긴 체육관: 퍼즐이 있으면 들어가자마자 그 판이고, �
     await visit(page, stage.id);
     await expect(page.locator('.pk-modal-backdrop'), stage.id).toHaveCount(0);
     await expect(page.locator('.pk-gym-tools button').last(), stage.id).toHaveText('나가기');
+    await expect(page.locator('.pk-map-switch'), stage.id).toBeHidden(); // every corner of the floor can be tapped
     await expect(act(page, 'skip'), stage.id).toHaveCount(0);
     await expect(page.locator('.game-host'), stage.id).not.toContainText(/연습|재대결|다시 풀어|가까이 보기|전체 보기/);
     const before = await kept(page);
     await act(page, 'leave').click();
     await expect(canvas(page), stage.id).toHaveCount(0);
+    await expect(page.locator('.pk-map-switch'), stage.id).toBeVisible();
     await expect(gymButton(page), stage.id).toHaveAttribute('data-pk-tip', `관장 ${stage.boss.nameKo}`);
     expect(await kept(page), stage.id).toBe(before);
   }

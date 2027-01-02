@@ -1757,6 +1757,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-town-map {
 .game-host[data-game="pokemon"] .pk-map-switch .pk-switch-track { width: 24px; height: 12px; padding: 0; border: 1px solid #292929; border-radius: 0; }
 .game-host[data-game="pokemon"] .pk-map-switch .pk-switch-track::after { width: 10px; height: 10px; border-radius: 0; box-shadow: none; }
 .game-host[data-game="pokemon"] .pk-map-switch[hidden],
+.game-host[data-game="pokemon"] .pk-stage:has(.pk-town-view:not([hidden]) .pk-gym-view) .pk-map-switch:not(.is-on), /* a Gym floor is walked by tapping all of it */
 .game-host[data-game="pokemon"] .pk-map-layer[hidden],
 .game-host[data-game="pokemon"] .pk-town-view[hidden] {
   display: none;
