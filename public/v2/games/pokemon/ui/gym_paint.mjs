@@ -1342,17 +1342,24 @@ export function createGymPainter(def, { people, onReady }) {
         g.fillStyle = 'rgba(16,14,34,.46)';
         for (const [x, y, w, h] of [[0, 0, W, t], [0, b, W, H - b], [0, t, l, b - t], [a, t, W - a, b - t]]) if (w > 0 && h > 0) g.fillRect(x, y, w, h);
       }
+      const me = () => { // where the player stands on that chart
+        const [mx, my] = [map.x + (s.x + 0.5) * map.k, map.y + (s.z + 0.5) * map.k];
+        ball(g, mx, my, 3.4 * unit, 3.4 * unit, '#182030'); ball(g, mx, my, 2.4 * unit, 2.4 * unit, '#ff5040');
+      };
       if (own) {
         if (!s.fade) { tags(g, s, this.view, unit, V); marks(g, s, this.view, unit, level); }
         if (V < W) { // the chart lies beside the floor, never on it
           g.fillStyle = '#0c1018'; g.fillRect(V, 0, W - V, H);
           const here = this.parted ? this.band : bandOf(room, Math.round(s.z), Math.round(s.x));
           map = { ...chart(g, room, here, W + 2 * unit, unit), room, dpr: unit, V };
-          const [mx, my] = [map.x + (s.x + 0.5) * map.k, map.y + (s.z + 0.5) * map.k];
-          ball(g, mx, my, 3.4 * unit, 3.4 * unit, '#182030'); ball(g, mx, my, 2.4 * unit, 2.4 * unit, '#ff5040');
+          me();
         }
       } else {
-        if (fits && this.parted) chart(g, room, this.band, W, unit);
+        if (fits && this.parted) { // here it lies on the floor, in the corner
+          map = { ...chart(g, room, this.band, W, unit), room, dpr: unit, over: true };
+          map.V = map.x - 3 * unit;
+          me();
+        }
         if (!s.fade) marks(g, s, this.view, unit, level);
       }
       if (s.fade) { g.globalAlpha = Math.min(1, s.fade); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
@@ -1361,7 +1368,7 @@ export function createGymPainter(def, { people, onReady }) {
     at(x, y) {
       const { ox, oy, k, floor, room } = this.view || {};
       if (!floor) return null;
-      if (map && x >= map.V) { // the chart: which part of the floor is meant (the nearest, a finger is wider than it)
+      if (map && x >= map.V && !(map.over && y > map.y + (room.tiles.length + 2) * map.k)) { // the chart: which part of the floor is meant (the nearest, a finger is wider than it)
         const [a, b] = [(x - map.x) / map.k, (y - map.y) / map.k];
         if (b > room.tiles.length + (16 * map.dpr) / map.k) return null;
         const off = ([x0, z0, x1, z1]) => Math.hypot((x0 + x1 + 1) / 2 - a, (z0 + z1 + 1) / 2 - b);

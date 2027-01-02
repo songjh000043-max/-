@@ -51,6 +51,12 @@ const LINE_PX = 16; // wheels that count in lines
 const GRIP_MS = 400; // a pinch that rests longer begins anew
 const LATCH_MS = 250; // the wheel that came to the edge of the floor does not run on into the page
 
+/** How high the picture of a Gym is worth being for its width: the tallest of its rooms, the wall behind it included. Where it begins close by, any height is. */
+const tallOf = (def) => (def.near ? 2 : Math.max(...def.rooms.map((room) => {
+  const bands = room.sections && !room.parts ? room.sections.map(([from, to]) => to - from + 1) : [room.tiles.length];
+  return (Math.max(...bands) + 2) / room.tiles[0].length;
+})));
+
 const HOW = {
   clock: '트레이너를 누르면 걸어가 승부한다. 이길 때마다 꽃시계 바늘이 돌아 다리가 된다.',
   dark_doors: '바닥을 눌러 손전등으로 둘러보자. 빛나는 무늬와 같은 무늬의 문으로 들어가면 된다.',
@@ -253,7 +259,7 @@ export function createGymPuzzleFeature(ctx) {
   /** What a kind with a handler of its own (engine/gym_registry.mjs) says here, '' = nothing: the shared words follow. */
   const ownKo = (method) => calmKo(gymKindOf(ui.def.kind)?.[method]?.(ui.def, boardNow()) || '');
   /** How the floor on screen is played; where fences are, what the next press on a switch does. */
-  const howKo = () => ownKo('howKo') || (ui.def.fences ? `스위치를 밟으면 ${withJosa(FENCE_KO[shutTone(boardNow())], '이', '가')} 열리고 ${withJosa(FENCE_KO[shutTone({ flip: boardNow().flip ? 0 : 1 })], '이', '가')} 닫혀요.` : calmKo(HOW[ui.def.theme] || HOW[ui.def.kind]));
+  const howKo = () => ownKo('howKo') || (ui.def.quiz && globalThis.innerWidth < NARROW ? '퀴즈 머신을 누르면 문제가 나온다. 구석의 작은 지도를 누르면 다른 방도 보인다.' : ui.def.fences ? `스위치를 밟으면 ${withJosa(FENCE_KO[shutTone(boardNow())], '이', '가')} 열리고 ${withJosa(FENCE_KO[shutTone({ flip: boardNow().flip ? 0 : 1 })], '이', '가')} 닫혀요.` : calmKo(HOW[ui.def.theme] || HOW[ui.def.kind]));
   const placeKo = (id) => `${stageOf(id).locationKo} 체육관`;
 
   function saveSoon() {
@@ -277,7 +283,7 @@ export function createGymPuzzleFeature(ctx) {
     ensureStyle();
     const def = gymPuzzleOf(db, id);
     const canvas = el('canvas', { className: 'pk-gym-canvas', role: 'img', dataset: { pkGymCanvas: id } });
-    const frame = el('div', { className: 'pk-gym-view' }, [canvas]);
+    const frame = el('div', { className: 'pk-gym-view', dataset: { pkTall: tallOf(def).toFixed(2) } }, [canvas]);
     dropView();
     const off = new AbortController();
     const { signal } = off;

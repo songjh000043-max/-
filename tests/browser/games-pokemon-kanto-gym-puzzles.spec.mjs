@@ -362,6 +362,22 @@ const pinch = (page, n, [x, y]) => canvas(page).evaluate(async (c, [steps, clien
   }
 }, [n, x, y]);
 const tap = async (page, at0) => page.mouse.click(...await pointOf(page, at0));
+/** As `tap`, for what may stand in a room that is not on the screen: then the small chart in the corner shows that room first. */
+const find = async (page, id, [x, z]) => {
+  await settled(page);
+  const box = await canvas(page).boundingBox();
+  const [px, py] = await pointOf(page, [x, z]);
+  if (px < box.x + 8 || px > box.x + box.width - 8 || py < box.y + 8 || py > box.y + box.height - 8) {
+    const room = gyms[id].rooms[0];
+    const no = room.sections.findIndex(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
+    const [x0, z0, x1, z1] = room.sections[no];
+    const k = 46 / room.tiles[0].length;
+    await page.mouse.click(box.x + box.width - 54 + ((x0 + x1 + 1) / 2) * k, box.y + 8 + ((z0 + z1 + 1) / 2) * k);
+    await expect(canvas(page)).toHaveAttribute('data-pk-peek', String(no));
+    await settled(page);
+  }
+  await tap(page, [x, z]);
+};
 /** The walls nobody sees are known here, but for the ones a test is about. */
 const start = (id) => {
   const def = gyms[id];
@@ -392,7 +408,7 @@ for (const [id, def] of Object.entries(gyms)) {
         await settled(page);
       }
       for (const [i, t] of taps.entries()) {
-        await tap(page, t.at);
+        await (id === QUIZ ? find(page, id, t.at) : tap(page, t.at));
         if (t.kind === 'leader') break;
         if (t.kind === 'quiz') {
           await expect(line(page)).toContainText('퀴즈!');
@@ -544,7 +560,7 @@ test('화면: 가까이 보기에서도 구석에 선 주인공이 다 보인다
   }
 });
 
-test('화면: 네 가지 크기에서 여섯 체육관이 넘치지 않고, 버튼은 두 줄에 40px을 지킨다', async ({ page }) => {
+test('화면: 네 가지 크기에서 여섯 체육관이 넘치지 않고, 버튼은 한 줄에 40px을 지킨다', async ({ page }) => {
   test.setTimeout(120000);
   await enter(page, CANS);
   const places = Object.keys(gyms).map((id) => [id, newBoard(gyms[id], steady)]);
@@ -554,21 +570,21 @@ test('화면: 네 가지 크기에서 여섯 체육관이 넘치지 않고, 버�
       await stand(page, id, boards(id, b));
       await expect(canvas(page)).toHaveAttribute('data-pk-gym-canvas', id);
       if (gyms[id].quiz) { // with the question out and its answers
-        await tap(page, [gyms[id].quiz[0].x[1], gyms[id].quiz[0].z]);
+        await find(page, id, [gyms[id].quiz[0].x[1], gyms[id].quiz[0].z]);
         await expect(answer(page, true)).toBeVisible();
       }
       await expectNoOverflow(page);
       await expect(page.locator('[data-pk-gym-dir], .pk-gym-pad')).toHaveCount(0);
       const bad = await page.evaluate(() => {
         const out = [];
-        const all = [...document.querySelectorAll('.pk-gym-ctrl button')];
+        const all = [...document.querySelectorAll('.pk-gym-row:not([hidden]) button')];
         for (const n of all) {
           const r = n.getBoundingClientRect();
           if (r.width < 40 || r.height < 40) out.push(`${n.textContent} ${r.width}×${r.height}`);
           if (n.scrollWidth > n.clientWidth || n.scrollHeight > n.clientHeight) out.push(`${n.textContent} 글자 넘침`);
           if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(`${n.textContent} 화면 밖`);
         }
-        if (new Set(all.map((n) => Math.round(n.getBoundingClientRect().top))).size > 2) out.push('버튼 줄');
+        if (new Set(all.map((n) => Math.round(n.getBoundingClientRect().top))).size > 1) out.push('버튼 줄');
         const say = document.querySelector('.pk-dialogue');
         const [text, box] = [say.querySelector('.pk-dialogue-text').getBoundingClientRect(), say.getBoundingClientRect()];
         if (text.top < box.top || text.bottom > box.bottom || text.right > box.right) out.push('대사 넘침');

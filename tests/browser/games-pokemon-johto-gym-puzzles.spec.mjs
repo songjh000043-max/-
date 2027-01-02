@@ -550,7 +550,7 @@ test('무대: 넓은 두 체육관은 구역마다 화면이 따라가고, 그 �
   }
 });
 
-test('화면: 네 가지 크기에서 다섯 체육관이 넘치지 않고, 버튼은 두 줄에 40px을 지킨다', async ({ page }) => {
+test('화면: 네 가지 크기에서 다섯 체육관이 넘치지 않고, 버튼은 한 줄에 40px을 지킨다', async ({ page }) => {
   test.setTimeout(120000);
   await enter(page, WEB);
   const places = Object.entries(gyms).flatMap(([id, def]) => def.rooms.map((room) => {
@@ -566,14 +566,14 @@ test('화면: 네 가지 크기에서 다섯 체육관이 넘치지 않고, 버�
       await expectNoOverflow(page);
       const bad = await page.evaluate(() => {
         const out = [];
-        const all = [...document.querySelectorAll('.pk-gym-ctrl button')];
+        const all = [...document.querySelectorAll('.pk-gym-row:not([hidden]) button')];
         for (const n of all) {
           const r = n.getBoundingClientRect();
           if (r.width < 40 || r.height < 40) out.push(`${n.textContent} ${r.width}×${r.height}`);
           if (n.scrollWidth > n.clientWidth || n.scrollHeight > n.clientHeight) out.push(`${n.textContent} 글자 넘침`);
           if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(`${n.textContent} 화면 밖`);
         }
-        if (new Set(all.map((n) => Math.round(n.getBoundingClientRect().top))).size > 2) out.push('버튼 줄');
+        if (new Set(all.map((n) => Math.round(n.getBoundingClientRect().top))).size > 1) out.push('버튼 줄');
         const say = document.querySelector('.pk-dialogue');
         const [text, box] = [say.querySelector('.pk-dialogue-text').getBoundingClientRect(), say.getBoundingClientRect()];
         if (text.top < box.top || text.bottom > box.bottom || text.right > box.right) out.push('대사 넘침');

@@ -978,7 +978,28 @@ test('이긴 체육관: 들어가면 바로 퍼즐이고, 모두 말만 하며, 
   await expect(page.locator('.game-host')).toContainText('500 P');
 });
 
-test('화면: 네 가지 크기에서 일곱 체육관이 넘치지 않고, 맵 전체가 보이며, 버튼은 두 줄에 40px을 지킨다', async ({ page }) => {
+test('화면: 체육관 그림은 아래 빈자리까지 커지고, 떨리지 않고, 나가면 제 크기로 돌아온다', async ({ page }) => {
+  await enter(page, CLOCK);
+  const stage = () => page.evaluate(() => { const r = document.querySelector('.pk-stage').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
+  const frames = () => page.evaluate(async () => { // the heights of the picture over a while
+    const seen = new Set();
+    for (let i = 0; i < 20; i += 1) { await new Promise((done) => { requestAnimationFrame(done); }); seen.add(Math.round(document.querySelector('.pk-stage').getBoundingClientRect().height)); }
+    return seen.size;
+  });
+  for (const [w, h] of [[390, 844], [1280, 800]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await stand(page, 'ch07_pastoria_gym');
+    await expect.poll(async () => { const [a, b] = await stage(); return b / a; }, `${w}×${h}`).toBeGreaterThan(0.8);
+    expect(await frames()).toBe(1);
+    await expectNoOverflow(page);
+    await act(page, 'leave').click();
+    await expect(canvas(page)).toBeHidden();
+    await expect.poll(async () => { const [a, b] = await stage(); return Math.abs(b / a - 1 / 1.6); }).toBeLessThan(0.02);
+    expect(await frames()).toBe(1);
+  }
+});
+
+test('화면: 네 가지 크기에서 일곱 체육관이 넘치지 않고, 맵 전체가 보이며, 버튼은 한 줄에 40px을 지킨다', async ({ page }) => {
   test.setTimeout(120000);
   await enter(page, CLOCK);
   for (const [w, h] of [[1280, 800], [1180, 600], [390, 844], [320, 640]]) {
@@ -989,7 +1010,7 @@ test('화면: 네 가지 크기에서 일곱 체육관이 넘치지 않고, 맵 
       await expectNoOverflow(page);
       const bad = await page.evaluate(() => {
         const out = [];
-        for (const b of document.querySelectorAll('.pk-gym-ctrl button')) {
+        for (const b of document.querySelectorAll('.pk-gym-row:not([hidden]) button')) {
           const r = b.getBoundingClientRect();
           if (r.width < 40 || r.height < 40) out.push(`${b.textContent} ${r.width}×${r.height}`);
           if (b.scrollWidth > b.clientWidth || b.scrollHeight > b.clientHeight) out.push(`${b.textContent} 글자 넘침`);
@@ -999,8 +1020,8 @@ test('화면: 네 가지 크기에서 일곱 체육관이 넘치지 않고, 맵 
         const view = c.parentElement.getBoundingClientRect();
         const box = c.getBoundingClientRect();
         if (Math.abs(view.width - box.width) > 1 || Math.abs(view.height - box.height) > 1) out.push('무대와 그림의 크기');
-        const rows = new Set([...document.querySelectorAll('.pk-gym-ctrl button')].map((b) => Math.round(b.getBoundingClientRect().top)));
-        if (rows.size > 2 || document.querySelector('[data-pk-gym-dir]')) out.push('버튼 줄');
+        const rows = new Set([...document.querySelectorAll('.pk-gym-row:not([hidden]) button')].map((b) => Math.round(b.getBoundingClientRect().top)));
+        if (rows.size > 1 || document.querySelector('[data-pk-gym-dir]')) out.push('버튼 줄');
         if (c.dataset.pkView !== 'all') out.push('전체 보기가 아님');
         const say = document.querySelector('.pk-dialogue');
         const [text, room] = [say.querySelector('.pk-dialogue-text').getBoundingClientRect(), say.getBoundingClientRect()];

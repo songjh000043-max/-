@@ -168,6 +168,9 @@ test('트랙패드: 오므리고 벌리면 손가락 밑을 두고 부드럽게 
   await openGame(page);
   await visit(page, ROSE);
   await page.setViewportSize({ width: 1280, height: 800 });
+  // The picture has the size of the new window once it stays the same from one look to the next.
+  let seen = 0;
+  await expect.poll(async () => { const was = seen; seen = await zoomOf(page); return seen === was; }, { intervals: [150] }).toBe(true);
   const whole = await zoomOf(page);
   await expect(canvas(page)).toHaveAttribute('data-pk-view', 'all');
   await shot(page, 'desktop-whole');

@@ -860,6 +860,7 @@ export function createStageUI(host, callbacks = {}) {
   // shape and only gets narrower; the buttons area is reserved at its fixed min-height so switching
   // between road / town / battle never resizes the stage.
   let fitFrame = 0;
+  let fitRoom = 0; // how high the whole game may be, as last measured
   // Only measure the host notification. Its content, lifetime and placement belong to the site.
   const siteToast = document.getElementById('toast');
   function scrollBoxOf(node) {
@@ -932,6 +933,7 @@ export function createStageUI(host, callbacks = {}) {
     fitFrame = 0;
     if (!root.isConnected) return;
     root.classList.remove('is-lowest');
+    stageEl.style.aspectRatio = '';
     if (fitSide()) return;
     let lowest = false; // its talk window is lower where nobody speaks: the buttons get that, never the picture
     for (const level of [0, 1, 2]) {
@@ -978,6 +980,25 @@ export function createStageUI(host, callbacks = {}) {
     if (!root.classList.contains('is-pocket')) syncTalk();
     root.classList.toggle('is-lowest', lowest);
     fitCard();
+    fitFloor();
+  }
+  /** The floor of a Gym (`data-pk-tall` = how high it is for its width) has one row of buttons below it: the picture grows down to them, as far as the floor does. */
+  function fitFloor() {
+    const tall = !townView.hidden && townView.clientHeight && !stageEl.classList.contains('is-battle') ? Number(townView.firstElementChild?.dataset.pkTall) : 0;
+    if (!tall || controlsSlot.classList.contains('is-scroll')) return;
+    const was = controlsSlot.style.minHeight;
+    controlsSlot.style.minHeight = '0px';
+    const stageH = stageEl.getBoundingClientRect().height;
+    const over = () => root.getBoundingClientRect().height - fitRoom;
+    let height = Math.floor(stageH - over());
+    if (height <= stageH + 1) { controlsSlot.style.minHeight = was; return; }
+    const full = Math.min(CARD_MAX_W, viewRow.clientWidth || CARD_MAX_W);
+    setCardMax(height * 1.6 >= full ? 0 : Math.floor(height * 1.6));
+    const { width } = stageEl.getBoundingClientRect();
+    height = Math.max(width / 1.6, Math.min(height, width * tall));
+    stageEl.style.aspectRatio = `${width} / ${height}`;
+    if (over() > 0) stageEl.style.aspectRatio = `${width} / ${Math.max(stageH, height - Math.ceil(over()))}`; // a wider picture may have a taller talk window
+    root.classList.toggle('is-fit', Boolean(root.style.getPropertyValue('--pk-card-max')));
   }
   /** The width of the card in this column (0 = all of it), measured from the full width down. */
   function planCard() {
@@ -1029,6 +1050,7 @@ export function createStageUI(host, callbacks = {}) {
     const others = root.getBoundingClientRect().height - stageH - ctrlH;
     const dialogueH = dialogueBox.offsetHeight;
     const free = Math.floor(viewH - top - others - bottomPad); // stage + buttons together
+    fitRoom = viewH - top - bottomPad;
     const naturalW = Math.min(CARD_MAX_W, viewRow.clientWidth || CARD_MAX_W);
     const naturalH = naturalW / 1.6;
     let minH = Math.min(naturalH, FIT_MIN_STAGE_H);
@@ -2419,6 +2441,7 @@ export function createStageUI(host, callbacks = {}) {
     townMap.hidden = !rel;
     townView.hidden = !view;
     if (view && townView.firstChild !== view) townView.replaceChildren(view);
+    syncRoadLayout();
     if (rel && mapId) {
       const gender = (playerGender || playerGenderState) === 'female' ? 'female' : 'male';
       placeTownMarker(String(mapId), gender, visited);
