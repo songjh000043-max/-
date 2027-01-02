@@ -3739,3 +3739,19 @@ test('박스형: a box shows the name, the count, the bar, the start buttons, �
  // the phone keeps 三 alone in the corner; its window holds ☆ and 복사 too
  await page.setViewportSize({width:390,height:844});await expect(sd.locator('[data-action="share-copy"]')).toBeHidden();await sd.locator('.tile-more').click();await expect(pop.locator('[data-action="star"],[data-action="share-copy"]')).toHaveCount(2);
 });
+test('오늘 복습: one line on the home page for the cards about to be forgotten — it goes when they are done, 100 at a time',async({page})=>{
+ const ago=d=>Date.now()-d*86400000,lib=(n,record)=>{const cards=[...Array(n)].map((_,i)=>({id:'c'+i,deckId:'a',type:'basic',front:'Q'+i,back:'A'+i})),ratings={},events=[];for(const [i,rating,days] of record){ratings['c'+i]=rating;events.push({id:'c'+i,rating,time:ago(days),attemptId:'t'+i})}
+  return{schema:2,folders:[],decks:[{id:'a',name:'Due',folderId:null,color:'none',description:''}],cards,ratings,events,trash:[],media:{},settings:{}}};
+ const restore=async state=>{await navTo(page,'settings');await page.locator('#backupFile').setInputFiles({name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});await page.locator('#modalOK').click();await expect(page.locator('#modal')).not.toBeVisible();await navTo(page,'home')};
+ const row=page.locator('.due-review'),start=page.locator('.due-review [data-action="study-due"]'),known=async()=>{await page.locator('[data-action="study-submit"]').click();await page.locator('[data-action="study-rate"][data-rating="known"]').click()};
+ await open(page);await expect(row).toHaveCount(0);
+ await restore(lib(2,[[0,'missed',2],[1,'known',0]]));await expect(row).toContainText('1장 · 잊을 때 된 카드');await expect(start).toHaveText('▶ 오늘 복습 · 1장');
+ await start.click();await expect(page.locator('.study-deck-name')).toHaveText('오늘 복습');await known();
+ await expect(page.locator('.summary-view')).toContainText('오늘 복습');await expect(page.locator('.summary-view [data-action="study-due"]')).toHaveCount(0);
+ await page.locator('.summary-view [data-action="study-exit"]').click();await expect(page.locator('.home-heading h1')).toBeVisible();await expect(row).toHaveCount(0);
+ await restore(lib(105,[...Array(105)].map((_,i)=>[i,'missed',2])));await expect(row).toContainText('전체 105장 중 100장');await expect(start).toHaveText('▶ 오늘 복습 · 100장');
+ await start.click();await known();await page.locator('.study-jump-open').click();await page.locator('[data-action="study-jump"][data-index="99"]').click();await page.locator('.study-arrow [data-action="study-skip"]').click();
+ const more=page.locator('.summary-view [data-action="study-due"]');await expect(more).toHaveText('▶ 오늘 복습 계속 · 100장');await expect(more).toHaveAttribute('title','남은 오늘 복습 104장');
+ await more.click();await expect(page.locator('.study-deck-name')).toHaveText('오늘 복습');await expect(page.locator('[data-action="study-strip"]')).toHaveCount(100);
+ await page.locator('.study-top [data-action="study-exit"]').click();await expect(start).toHaveText('▶ 오늘 복습 · 100장');await expect(row).toContainText('전체 104장 중 100장');
+});
