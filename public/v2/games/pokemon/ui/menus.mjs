@@ -668,7 +668,7 @@ export function renderDeptStoreModal(db, regionState, { onChange, onClose } = {}
       return entries.get(m.slug);
     };
     const list = buildTmPocket(db, rs, { store: true, machineRow: (m) => pane.row(entryOf(m)), onList: (moves) => pane.adopt(moves.map(entryOf)) });
-    return el('div', { className: 'pk-shopx' }, [list, pane.detailEl]);
+    return el('div', { className: 'pk-shopx pk-shopx-tm' }, [list, pane.detailEl]);
   }
 
   const stock = { notice: shell.notice, onBought: bought };

@@ -767,10 +767,6 @@ test('화면: 낮은 창의 백화점 — 어느 층에서도, 찾은 물건도 
       const parts = await panel.locator('[data-pk-dept-part]').evaluateAll((all) => all.map((n) => n.dataset.pkDeptPart));
       for (const part of parts.length ? parts : ['']) {
         if (part) await panel.locator(`[data-pk-dept-part="${part}"]`).click();
-        if (part === 'tm' && height < 700 && width < 600) { // the search of the TMs, their list and `산다` do not fit on a low phone
-          await shot(`dept-low-tm-${width}x${height}`);
-          continue;
-        }
         const rows = panel.locator('.pk-shopx-row:visible');
         if (!(await rows.count())) continue; // a counter without a list
         await rows.first().click();
