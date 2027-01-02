@@ -556,6 +556,7 @@ export function renderDevPanel(db, regionState, {
   onBack,
   onToggleDev,
   onJump,
+  onReview,
   onToggleWild,
   onSetHour,
   onSkipBattle,
@@ -592,6 +593,12 @@ export function renderDevPanel(db, regionState, {
   ])];
 
   if (devMode) {
+    // --- Every scene of the story, to read through
+    body.push(winBox('스토리 다시 보기', [el('div', { className: 'pk-win-dev-line is-field' }, [
+      el('p', { text: '모든 이야기·배틀 대사를 처음부터 차례로 봐요. 지금 모험은 그대로예요.' }),
+      ptButton('열기', { tone: 'main', dataset: { pkDev: 'review' }, onClick: () => onReview?.() }),
+    ])]));
+
     // --- Story jump
     const stages = db?.story?.stages || [];
     const stageSelect = el('select', {
