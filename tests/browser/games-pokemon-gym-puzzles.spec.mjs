@@ -300,7 +300,7 @@ test('물 높이: 세 버튼이 저마다의 높이로 바꾸고, 그 높이에�
   expect(wet(2)).toBeGreaterThan(wet(0));
 });
 
-test('물 높이: 그림에서 발판이 놓인 판자만 건널 수 있고, 건널 수 있는 판자에는 모두 발판이 놓인다', () => {
+test('물 높이: 그림에서 길에 걸쳐진 판자만 건널 수 있고, 건널 수 있는 판자는 모두 길에 걸쳐진다', () => {
   const def = gyms[WATER];
   const room = roomOf(def, 'main');
   const shown = { 0: 0, 1: 0, 2: 0 };
@@ -313,7 +313,7 @@ test('물 높이: 그림에서 발판이 놓인 판자만 건널 수 있고, 건
       on.h = def.water.levels[level];
       const { frames } = moveGym(def, on, dir, { beaten: everybody(def) });
       const onto = [x + DIRS[dir][0], z + DIRS[dir][1]];
-      if (dir !== 'l' && def.boards.some(([p, q, r]) => p === onto[0] && onto[1] >= Math.floor(q) && onto[1] <= Math.floor(r))) continue; // rafts end to end are one; between two side by side lies one plate, drawn with the right one
+      if (dir !== 'l' && def.boards.some(([p, q, r]) => p === onto[0] && onto[1] >= Math.floor(q) && onto[1] <= Math.floor(r))) continue; // rafts end to end are one; two side by side touch, drawn with the right one
       if (frames.some((f) => f.type === 'step')) open.add(dir);
     }
     expect([...new Set(links)].sort(), `${x},${a} 물 ${level}`).toEqual([...open].sort());
