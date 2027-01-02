@@ -2218,3 +2218,33 @@ test('사진 분리: the 공유 드라이브 of the admin keeps its new photos i
   const u=await t.user('u'),mine=M.empty();let base=await u.remote.read();M.applySharedMirror(mine,(await u.drive.read()).state);base=await u.remote.write(mine,base);assert.deepEqual(base.manifest.media[ids[0]],[]);assert.equal((await u.photos.load(ids)).get(ids[1]).data,shotOf(2));assert.equal(t.c.stored().length,2);
   const got=await u.remote.read();M.copySharedToMine(got.state,[{kind:'deck',id:got.state.decks.find(x=>x.shared).id}]);base=await u.remote.write(got.state,got);assert.ok(ids.every(k=>S2.isR2(base.manifest.media[k])&&t.c.files.has('users/u/'+k)))
  }finally{t.done()}});
+test('review.mjs: 오늘 복습 is due 1 · 3 · 7 · 21 days after the last answer, worst first, 100 at a time',async()=>{
+ const {dueCards,localDay,DUE_INTERVALS,DUE_BATCH}=await import('../public/v2/review.mjs');
+ assert.deepEqual(DUE_INTERVALS,[1,3,7,21]);assert.equal(DUE_BATCH,100);
+ const now=new Date(2027,0,30,15).getTime(),at=(days,hour=12)=>new Date(2027,0,30-days,hour).getTime();
+ // answers: [rating, days ago] oldest first
+ const lib=(record,extra={})=>{const s={decks:[{id:'d'},{id:'shut'}],cards:[],ratings:{},events:[],...extra};for(const [id,answers,deckId='d'] of record){s.cards.push({id,deckId});for(const [rating,days,hour] of answers){s.events.push({id,rating,time:at(days,hour)});s.ratings[id]=rating}}return s};
+ const ids=(s,o={})=>dueCards(s,{now,...o}).cards.map(c=>c.id);
+ assert.deepEqual(ids(lib([['new',[]]])),[],'a card never answered belongs to 이어서 학습');
+ for(const [answers,days] of [[['missed'],1],[['known'],3],[['known','known'],7],[['known','known','known'],21],[['known','known','known','known'],21],[['known','known','known','missed'],1],[['known','known','missed','known'],3]]){
+  const due=n=>ids(lib([['c',answers.map((r,i)=>[r,n+answers.length-1-i])]])).length;
+  assert.equal(due(days),1,answers.join()+' is due after '+days);assert.equal(due(days-1),0,answers.join()+' is not due a day early')}
+ // one day counts once (user 2027-01-02): the same card known again and again on one day is still one time in a row
+ for(const [answers,days] of [[[['known',0,9],['known',0,10],['known',0,11]],3],[[['missed',0,9],['known',0,10],['known',0,11],['known',0,12]],3],[[['known',4,9],['known',0,9],['known',0,23]],7],[[['known',9,9],['known',4,9],['known',0,9],['missed',0,10],['known',0,11]],3],[[['known',0,9],['known',0,10],['missed',0,11]],1],[[['known',1,23],['known',0,0]],7]]){
+  const due=n=>ids(lib([['c',answers.map(([r,d,h])=>[r,d+n,h])]])).length,name=answers.map(x=>x.join(' ')).join(', ');
+  assert.equal(due(days),1,name+' is due after '+days);assert.equal(due(days-1),0,name+' is not due a day early')}
+ assert.deepEqual(ids(lib([['late',[['missed',1,23]]],['today',[['missed',0,0]]]])),['late'],'a day turns at local midnight, not 24 hours after');
+ assert.equal(localDay(at(0,23)),localDay(at(0,0)));
+ // merged records can stand out of order: the times decide
+ const mixed=lib([['c',[['missed',5],['known',4]]]]);mixed.events.reverse();assert.equal(dueCards(mixed,{now}).total,1);
+ assert.deepEqual(ids(lib([['a',[['known',4]]],['b',[['known',13]]],['c',[['missed',2]]],['e',[['missed',3]]],['f',[['known',4]]]])),['b','e','c','a','f'],'most overdue first, then missed, then the oldest, then the card order');
+ const locked=lib([['open',[['missed',2]]],['hidden',[['missed',2]],'shut'],['orphan',[['missed',2]],'gone']]);locked.events.push({id:'deleted',rating:'missed',time:at(9)});
+ assert.deepEqual(ids(locked),['open','hidden']);assert.deepEqual(ids(locked,{lockedDeckIds:new Set(['shut'])}),['open'],'a locked deck stays out');
+ // 학습 초기화 takes the rating away and keeps the missed answers for 오답 통계 (model.resetDeck)
+ const reset=lib([['c',[['missed',9]]]]);delete reset.ratings.c;assert.deepEqual(ids(reset),[]);
+ const many=lib([...Array(150)].map((_,i)=>['c'+i,[['missed',2]]])),due=dueCards(many,{now});
+ assert.deepEqual([due.total,due.batch.length,due.more,due.batch[0].id,due.batch[99].id],[150,100,50,'c0','c99']);
+ assert.equal(dueCards(many,{now}),due,'the same record is not read twice');
+ many.events.push({id:'c0',rating:'known',time:now});many.ratings.c0='known';assert.equal(dueCards(many,{now}).total,149,'a new answer is counted');
+ assert.equal(dueCards(many,{now:at(-1,9)}).total,149,'another day is read again');
+});

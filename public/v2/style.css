@@ -3042,6 +3042,11 @@ html.file-drop main#main::after{content:'놓으면 새 덱이 돼요 · 수정�
 .recent-path{min-width:0;font-weight:600}.recent-path::before{content:"· "}
 @media(max-width:600px){.recent-ago{display:none}} /* phone: '오늘 42장' takes the place of '방금' */
 @media(max-width:850px){.recent-study{margin:10px 0 2px}}
+/* 오늘 복습: one flat line under 최근 학습 */
+.due-review{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:10px 0 4px;padding:10px 10px 10px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.due-text{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0;margin:0;word-break:keep-all}
+.due-text span{font-size:12px;color:var(--muted)}
+.due-review>button{flex:none;min-height:40px;margin-left:auto;white-space:nowrap}
 /* 공유 드라이브 page (its own menu item): no box around it */
 .shared-section.shared-page{margin:0;padding:0;border:0;background:none}
 .shared-page .foldergrid+.deckgrid{margin-top:12px}
