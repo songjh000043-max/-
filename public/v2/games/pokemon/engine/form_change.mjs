@@ -175,7 +175,7 @@ export function unfuse(db, rs, kyurem) {
 }
 
 const everyone = (rs) => [
-  ...(rs.party || []), ...(rs.boxes || []).flat(), ...(rs.pcOverflow || []), ...[...(rs.daycare?.slots || []), rs.daycareSolo].map((slot) => slot?.mon),
+  ...(rs.party || []), ...(rs.boxes || []).flat(), ...(rs.pcOverflow || []), ...[...(rs.daycare?.slots || []), ...(rs.daycareSecond?.slots || []), rs.daycareSolo].map((slot) => slot?.mon),
 ].filter(Boolean);
 
 /** After a save with a fused Kyurem and no dragon was read (`fusionDirty`): it stands alone again. One line for each, [] without the mark. */

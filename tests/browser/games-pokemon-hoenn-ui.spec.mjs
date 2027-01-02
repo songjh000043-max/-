@@ -1,7 +1,10 @@
 /** Hoenn put together: every feature is switched on, every facility opens from the board and closes by its × or Escape, and Mega Evolution shows in the battle, the party, the summary, the bag and on the card. Open to everybody since Wave 5. */
 import { test, expect } from '@playwright/test';
+import { collectDaycareEgg, DAYCARES, depositToDaycare, getDaycareCompatibility, getDaycareStatus, tickDaycareProgress, withdrawFromDaycare } from '../../public/v2/games/pokemon/engine/daycare.mjs';
 import { itemSources } from '../../public/v2/games/pokemon/engine/item_sources.mjs';
+import { createMon } from '../../public/v2/games/pokemon/engine/pokemon.mjs';
 import { hasFeature } from '../../public/v2/games/pokemon/engine/region.mjs';
+import { createEmptyRegionState, createEmptySave, normalizeSave } from '../../public/v2/games/pokemon/engine/state.mjs';
 import { habitatLines } from '../../public/v2/games/pokemon/ui/habitats.mjs';
 import { brokenImages, expectNoOverflow, gameData, openFromMenu, openGame, openJohto, openPlace, othersOf, patchState, readState, turnMap } from './games-kit.mjs';
 
@@ -34,6 +37,48 @@ test('도감: 211종 모두 얻는 곳이 있고, 도구도 모두 얻는 곳이
   expect(Object.values(shared.items).filter((i) => i.distributionOnly).map((i) => i.slug)).toEqual(['diancite']);
 });
 
+test('키우미집 두 곳: 117번도로와 배틀리조트는 맡긴 포켓몬도 알도 따로이고, 다른 지방 저장에는 둘째 칸이 생기지 않는다', () => {
+  const { breed, second } = DAYCARES;
+  const towns = db.world.towns.filter((t) => t.facilities?.some((f) => f.startsWith('daycare')));
+  expect([towns.map((t) => [t.nameKo, t.facilities.filter((f) => f.startsWith('daycare'))]), db.facilities.elsewhere.find((e) => e.id === 'daycare').at]).toEqual([[['배틀리조트', ['daycare_second']]], 'hn_rt117']);
+  const mon = (key, gender) => createMon(db, key, 20, { gender, shiny: false });
+  const rs = { ...createEmptyRegionState('hoenn'), started: true, money: 50000, party: [mon('252', 'm'), mon('263', 'f'), mon('263', 'm'), mon('300', 'f'), mon('261', 'm')] };
+  const keys = (house) => getDaycareStatus(db, rs, house).slots.map((slot) => slot?.mon.key ?? null);
+  const tick = () => tickDaycareProgress(db, rs, null, 4, { rng: () => 0 });
+  for (let i = 0; i < 2; i += 1) expect(depositToDaycare(db, rs, 1).ok).toBe(true);
+  // Looked into and played on with: a house nobody used leaves nothing in the save.
+  expect([keys(breed), keys(second), tick().eggCreated, 'daycareSecond' in rs]).toEqual([['263', '263'], [null, null], true, false]);
+  expect(depositToDaycare(db, rs, 1, second)).toMatchObject({ ok: true, slotIdx: 0 });
+  expect([getDaycareCompatibility(db, rs).level, getDaycareCompatibility(db, rs, second).pair]).toEqual([2, false]);
+  expect(depositToDaycare(db, rs, 1, second)).toMatchObject({ ok: true, slotIdx: 1 });
+  expect([keys(breed), keys(second), rs.party.length]).toEqual([['263', '263'], ['300', '261'], 1]);
+  expect([getDaycareCompatibility(db, rs).eggSpeciesKey, getDaycareCompatibility(db, rs, second)]).toMatchObject(['263', { level: 1, eggSpeciesKey: '300' }]);
+  // An egg waits at the first house; the second one lays its own.
+  const first = rs.daycare.egg;
+  const laid = tick();
+  expect([laid.eggCreated, laid.egg === rs.daycareSecond.egg, rs.daycareSecond.egg.speciesKey, rs.daycare.egg === first, first.speciesKey]).toEqual([true, true, '300', true, '263']);
+  rs.daycareSecond.slots[0].mon.exp += 20000;
+  expect(tick().leveled.filter((x) => x.store === 'daycareSecond').map((x) => x.slotIdx)).toContain(0);
+  const again = (regions) => normalizeSave(JSON.parse(JSON.stringify({ ...createEmptySave(), currentRegion: 'hoenn', regions }))).regions;
+  const saved = again({ hoenn: rs }).hoenn;
+  for (const store of ['daycare', 'daycareSecond']) expect([store, saved[store].slots.map((x) => x.mon.uid), saved[store].egg.uid]).toEqual([store, rs[store].slots.map((x) => x.mon.uid), rs[store].egg.uid]);
+  expect(again({ hoenn: saved }).hoenn).toEqual(saved);
+  expect(again({ hoenn: { ...rs, daycareSecond: { slots: [{ mon: null }], egg: 3, stepCounter: -1 } } }).hoenn.daycareSecond).toEqual({ slots: [null, null], egg: null, stepCounter: 0 });
+  // Taking from one leaves the other as it was.
+  const before = JSON.stringify(rs.daycare);
+  expect(collectDaycareEgg(db, rs, second)).toMatchObject({ ok: true, egg: { speciesKey: '300' } });
+  expect([collectDaycareEgg(db, rs, second).ok, withdrawFromDaycare(db, rs, 0, second).mon.key, keys(second), JSON.stringify(rs.daycare) === before]).toEqual([false, '300', [null, '261'], true]);
+  expect([collectDaycareEgg(db, rs).egg.speciesKey, withdrawFromDaycare(db, rs, 1).ok, keys(breed), keys(second)]).toEqual(['263', true, ['263', null], [null, '261']]);
+  // A save from before, and the other regions: no second house is made up.
+  const others = othersOf('hoenn');
+  expect(others.length).toBe(4);
+  const all = again(Object.fromEntries([...others, 'hoenn'].map((id) => [id, { ...createEmptyRegionState(id), started: true, daycare: { slots: [rs.daycare.slots[0], null], egg: null, stepCounter: 2 } }])));
+  for (const [id, state] of Object.entries(all)) {
+    tickDaycareProgress(db, state, null, 4, { rng: () => 0 });
+    expect([id, 'daycareSecond' in state, state.daycare.slots[0].mon.key]).toEqual([id, false, '263']);
+  }
+});
+
 /* ------------------------------------------------------------------ on the screen */
 
 async function openHoenn(page, { key = 'dc-game:pokemon:hoenn-ui', points = 500 } = {}) {
@@ -61,7 +106,7 @@ const shot = async (page, name) => { if (process.env.PK_SHOTS_DIR) await page.sc
 /** Where each window stands, and the name of the window. */
 const WINDOWS = [
   ['hn_tw_littleroot', 'lab', 'lab'], ['hn_tw_rustboro', 'fossil', 'fossil'], ['hn_tw_lilycove', 'dept_store', 'dept-store'], ['hn_tw_lilycove', 'move_deleter', 'town-house'],
-  ['hn_pg_battle_resort', 'frontier', 'frontier'], ['hn_pg_battle_resort', 'bp_exchange', 'frontier'], ['hn_pg_battle_resort', 'move_tutor', 'frontier'], ['hn_pg_battle_resort', 'daycare', 'daycare'],
+  ['hn_pg_battle_resort', 'frontier', 'frontier'], ['hn_pg_battle_resort', 'bp_exchange', 'frontier'], ['hn_pg_battle_resort', 'move_tutor', 'frontier'], ['hn_pg_battle_resort', 'daycare_second', 'daycare_second'],
   ['hn_rt113', 'soot_glass', 'soot-glass'], ['hn_trick_house', 'trick_house', 'dungeon-puzzle-house'], ['hn_sealed_chamber', 'regi_seal', 'regi-seal'], ['hn_tw_mossdeep', 'soaring', 'soaring'],
   ['hn_rt117', 'daycare', 'daycare'], ['hn_tw_mauville', 'food_court', 'town-house'], ['hn_tw_mauville', 'tutor_grass_pledge', 'move-tutor'], ['hn_tw_mauville', 'ultimate_studio', 'move-tutor'],
   ['hn_tw_slateport', 'market', 'town-house'], ['hn_tw_lavaridge', 'herb_shop', 'town-house'], ['hn_tw_lavaridge', 'hot_spring', 'town-house'], ['hn_rt114', 'berries', 'berries'],
@@ -88,6 +133,49 @@ for (const [part, list] of [['앞', WINDOWS.slice(0, 10)], ['뒤', WINDOWS.slice
     expect(errors).toEqual([]);
   });
 }
+
+test('키우미집 두 곳: 117번도로에 맡긴 포켓몬은 배틀리조트에 없고, 저마다 따로 맡고 돌려준다', async ({ page }) => {
+  const { errors, at, now } = await openHoenn(page);
+  const slots = page.locator('[data-pk-dc-slot]');
+  const empty = page.locator('.pk-dc-slot.is-empty');
+  const open = async (id, place) => {
+    await openPlace(page, id);
+    const modal = page.locator(`[data-pk-modal="${id}"]`);
+    await expect(modal).toContainText(place);
+    await expect(slots).toHaveCount(2);
+    return modal;
+  };
+  const leave = async (modal) => {
+    await modal.locator('[data-pk-close]').first().click();
+    await expect(page.locator('.pk-modal-backdrop')).toHaveCount(0);
+  };
+  const kept = async () => { const rs = await now(); return [rs.daycare, rs.daycareSecond].map((house) => house?.slots.map((slot) => slot?.mon.key ?? null)); };
+  await at('hn_rt117');
+  let modal = await open('daycare', '117번도로');
+  await expect(empty).toHaveCount(2);
+  await empty.first().locator('[data-pk-dc="deposit"]').click();
+  await page.locator('[data-pk-fac-pick="1"]').click();
+  await expect.poll(kept).toEqual([['321', null], undefined]);
+  await leave(modal);
+  await patchState(page, (whole) => { whole.regions.hoenn.stageId = 'hn_pg_battle_resort'; });
+  modal = await open('daycare_second', '배틀리조트');
+  await expect(modal).not.toContainText('117번도로');
+  await expect(empty).toHaveCount(2);
+  await shot(page, 'daycare-second');
+  await empty.first().locator('[data-pk-dc="deposit"]').click();
+  await page.locator('[data-pk-fac-pick="1"]').click();
+  await expect.poll(kept).toEqual([['321', null], ['384', null]]);
+  await expect(empty).toHaveCount(1);
+  await modal.locator('[data-pk-dc="withdraw"]').click();
+  await expect.poll(kept).toEqual([['321', null], [null, null]]);
+  await leave(modal);
+  await patchState(page, (whole) => { whole.regions.hoenn.stageId = 'hn_rt117'; });
+  modal = await open('daycare', '117번도로');
+  await expect(empty).toHaveCount(1);
+  await leave(modal);
+  expect((await now()).party.map((mon) => mon.key)).toEqual(['6', '384']);
+  expect(errors).toEqual([]);
+});
 
 test('체육관: 여덟 곳 모두 본편에서 맵 판이 뜨고, 깨진 그림이 없다', async ({ page }) => {
   test.setTimeout(90000);

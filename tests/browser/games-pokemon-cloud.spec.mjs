@@ -202,6 +202,35 @@ test('보내는 중에 더 한 것까지 올라가야 저장됐다고 한다. �
   await expect.poll(s.money).toBe(300);
 });
 
+test('보내는 중에 바뀐 것은 간격을 지켜 다음에 가고, 포인트를 셋 더 썼으면 바로 간다', async () => {
+  const spent = (save) => save.regions.sinnoh.pointsSpent || 0;
+  /** A game whose first save is on its way for longer than `soon`, with `more` done meanwhile. */
+  const during = async (calm, more) => {
+    const s = server();
+    const { save } = s.api;
+    s.api.save = async (...x) => { await nap(60); return save(...x); };
+    const a = player(s, { spentOf: spent, gaps: { ...GAPS, calm, battle: calm } });
+    await a.open(); a.play(100);
+    const first = a.sync.flush();
+    await nap(10);
+    more(a);
+    expect(await first).toBe('saved');
+    expect([s.saves, await s.money(), a.sync.status()]).toEqual([1, 100, 'saving']);
+    return { s, a };
+  };
+  const calm = await during(600, (a) => a.play(200));
+  await nap(250); // far longer than one more save takes, and still inside the gap
+  expect([calm.s.saves, calm.a.sync.status()]).toEqual([1, 'saving']);
+  await expect.poll(calm.s.money, { timeout: 3000 }).toBe(200);
+  await expect.poll(() => calm.a.sync.status()).toBe('saved');
+  expect(calm.s.saves).toBe(2);
+  const urgent = await during(60000, (a) => { a.save.regions.sinnoh.pointsSpent = 3; a.play(300); });
+  await expect.poll(urgent.s.money, { timeout: 1000 }).toBe(300);
+  await urgent.a.sync.flush();
+  expect([urgent.s.saves, urgent.a.sync.status()]).toEqual([2, 'saved']);
+  await Promise.all([calm.a.sync.close(), urgent.a.sync.close()]);
+});
+
 test('서버가 받지 않는 저장은 연결 탓으로 말하지 않고, 자꾸 다시 보내지 않는다', async () => {
   const s = server();
   const a = player(s);

@@ -281,6 +281,7 @@ const FACILITY_META = {
   herb: { label: '한방약 상점' },
   daycare: { label: '포켓몬 키우미집' },
   daycare_solo: { label: '포켓몬 키우미집' },
+  daycare_second: { label: '포켓몬 키우미집' },
   dept_store: { label: '백화점' },
   game_corner: { label: '게임코너' },
   massage: { label: '마사지' },

@@ -426,12 +426,12 @@ function showMon(db, mon, text) {
   ]);
 }
 
-/** 키우미집: 2 slots, compatibility, egg pickup. `mode: 'raise'` = the house with one slot and no eggs (`DAYCARES`). */
+/** 키우미집: 2 slots, compatibility, egg pickup. `mode: 'raise'` = the house with one slot and no eggs, `'second'` = another one like the first (`DAYCARES`). */
 export function renderDaycareModal(db, regionState, { devMode = false, mode = 'breed', onChange, onClose } = {}) {
   const rs = regionState;
   const house = DAYCARES[mode] || DAYCARES.breed;
   const solo = house.slots === 1;
-  const facility = solo ? 'daycare_solo' : 'daycare';
+  const facility = mode === 'raise' ? 'daycare_solo' : mode === 'second' ? 'daycare_second' : 'daycare';
   const HELLO = '어서 오너라! 포켓몬을 맡아서 키워 주마.';
   let picking = -1; // the empty place whose Pokémon is being chosen
   const shell = facilityShell(rs, {
@@ -508,7 +508,7 @@ export function renderDaycareModal(db, regionState, { devMode = false, mode = 'b
           disabled: devMode,
           dataset: { pkDc: 'egg-take' },
           onClick: () => {
-            const res = collectDaycareEgg(db, rs);
+            const res = collectDaycareEgg(db, rs, house);
             if (!res.ok) changed(res.reason, true);
             else {
               shell.say('소중히 키워 주거라!');

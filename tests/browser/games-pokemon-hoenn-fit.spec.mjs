@@ -97,7 +97,7 @@ const TOURS = {
   },
   async 시설(page, at, look) {
     for (const [stage, id] of [
-      ['hn_tw_rustboro', 'fossil'], ['hn_tw_lilycove', 'dept_store'], ['hn_pg_battle_resort', 'frontier'], ['hn_pg_battle_resort', 'daycare'], ['hn_rt113', 'soot_glass'], ['hn_trick_house', 'trick_house'],
+      ['hn_tw_rustboro', 'fossil'], ['hn_tw_lilycove', 'dept_store'], ['hn_pg_battle_resort', 'frontier'], ['hn_pg_battle_resort', 'daycare_second'], ['hn_rt113', 'soot_glass'], ['hn_trick_house', 'trick_house'],
       ['hn_sealed_chamber', 'regi_seal'], ['hn_tw_mossdeep', 'soaring'], ['hn_tw_mauville', 'food_court'], ['hn_tw_mauville', 'ultimate_studio'], ['hn_tw_slateport', 'market'], ['hn_tw_lavaridge', 'hot_spring'],
     ]) {
       await at(stage);
