@@ -248,13 +248,16 @@ export function createServerSave({
     if (leaving) wantClose = true;
     more = Boolean(running);
     running ??= (async () => {
-      stopTimer(); // this is what it waited for
-      let res = 'again';
-      while (res === 'again') res = await once();
-      return res;
-    })().finally(() => {
-      running = null;
-    });
+      try {
+        stopTimer(); // this is what it waited for
+        let res = 'again';
+        while (res === 'again') res = await once();
+        return res;
+      } finally {
+        running = null;
+        more = false; // asked for while this was on its way: not for the next one
+      }
+    })();
     return running;
   }
   const onOnline = () => { if (dirty || failures) flush(); };
@@ -280,7 +283,8 @@ export function createServerSave({
       dirty = true;
       if (blocked()) return;
       if (status === 'saved') setStatus('saving');
-      if (!failures || !timer) schedule(); // a retry that waits already takes this along
+      // What is on its way makes the next appointment itself when it arrives. A retry that waits already takes this along.
+      if (!running && (!failures || !timer)) schedule();
     },
     flush,
     /** The adventure of this window replaces version `at`, which another one saved. */
