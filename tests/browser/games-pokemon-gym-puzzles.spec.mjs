@@ -12,6 +12,7 @@ import { createEmptyRegionState, normalizeRegionState } from '../../public/v2/ga
 import '../../public/v2/games/pokemon/ui/gym_kind_directed_rides.mjs';
 import '../../public/v2/games/pokemon/ui/gym_kind_lily_pads.mjs';
 import '../../public/v2/games/pokemon/ui/gym_kind_wind_gusts.mjs';
+import { raftLinks } from '../../public/v2/games/pokemon/ui/gym_paint_pool.mjs';
 import { expectNoOverflow, gameData, openGame, patchState, playUntil, readState, winBattle } from './games-kit.mjs';
 
 const REGION = 'sinnoh';
@@ -299,6 +300,28 @@ test('물 높이: 세 버튼이 저마다의 높이로 바꾸고, 그 높이에�
   expect(wet(2)).toBeGreaterThan(wet(0));
 });
 
+test('물 높이: 그림에서 발판이 놓인 판자만 건널 수 있고, 건널 수 있는 판자에는 모두 발판이 놓인다', () => {
+  const def = gyms[WATER];
+  const room = roomOf(def, 'main');
+  const shown = { 0: 0, 1: 0, 2: 0 };
+  for (const level of [0, 1, 2]) for (const { x, a, b, links } of raftLinks(def, room, def.water.levels[level])) {
+    const [first, last] = [Math.floor(a), Math.floor(b)];
+    const open = new Set();
+    for (let z = first; z <= last; z += 1) for (const dir of 'udlr') {
+      if ((dir === 'u' && z !== first) || (dir === 'd' && z !== last)) continue; // along the raft itself
+      const on = { ...newBoard(def, steady), x, z, level };
+      on.h = def.water.levels[level];
+      const { frames } = moveGym(def, on, dir, { beaten: everybody(def) });
+      const onto = [x + DIRS[dir][0], z + DIRS[dir][1]];
+      if (dir !== 'l' && def.boards.some(([p, q, r]) => p === onto[0] && onto[1] >= Math.floor(q) && onto[1] <= Math.floor(r))) continue; // rafts end to end are one; between two side by side lies one plate, drawn with the right one
+      if (frames.some((f) => f.type === 'step')) open.add(dir);
+    }
+    expect([...new Set(links)].sort(), `${x},${a} 물 ${level}`).toEqual([...open].sort());
+    shown[level] += links.length;
+  }
+  expect(Math.min(...Object.values(shown))).toBeGreaterThan(5);
+});
+
 test('승강기: 올라서면 저쪽 끝으로 가고, 저쪽에 있는 승강기 자리에는 들어갈 수 없다', () => {
   const def = gyms[LIFTS];
   const all = everybody(def);
@@ -568,12 +591,13 @@ const stand = (page, id, over = {}) => patchState(page, async (save, [region, st
   });
 }, [REGION, id, over, inside(stageOf(id))]);
 const boards = (id, over) => ({ gymPuzzle: { boards: { [id]: over }, solved: [], skipped: [] } });
-const goal = (page, text) => page.locator('[data-pk-gym-goal]').filter({ hasText: text });
+/** The floor itself is what is pressed: below it stand the tools of the Gym (or, while a machine asks, its two answers), never a list of things to do. */
+const bare = (page) => expect(page.locator('.pk-gym-ctrl button:visible:not([data-pk-gym-act]):not([data-pk-gym-answer]), [data-pk-gym-goal]')).toHaveCount(0);
 /** Where the middle of a tile (at height `h`) is on the page. */
 const pointOf = (page, [x, z], h = 0) => canvas(page).evaluate((c, [tx, tz, up]) => {
   const [ox, oy, k] = c.dataset.pkCorner.split(',').map(Number);
   const box = c.getBoundingClientRect();
-  return [box.x + ((ox + (tx * 16 + 8) * k) * box.width) / c.width, box.y + ((oy + (tz * 16 + 8 - up * 5) * k) * box.height) / c.height];
+  return [box.x + ((ox + (tx * 16 + 8) * k) * box.width) / c.width, box.y + ((oy + (tz * 16 + 8 - up * Number(c.dataset.pkRise)) * k) * box.height) / c.height];
 }, [x, z, h]);
 const settled = (page) => expect(canvas(page)).toHaveAttribute('data-pk-walk', '');
 /** A pinch on a trackpad round the point `[x, y]` of the page, `n` small steps in (or out, below 0). */
@@ -585,6 +609,12 @@ const pinch = (page, n, [x, y]) => canvas(page).evaluate(async (c, [steps, clien
 }, [n, x, y]);
 async function tap(page, at, h = 0) {
   await page.mouse.click(...await pointOf(page, at, h));
+}
+/** The arrow beside a bag that can be pushed more than one way: a tile away, where tiles are small a finger's width. */
+async function arrowOf(page, [x, z], dir) {
+  const [[px, py], [qx]] = [await pointOf(page, [x, z]), await pointOf(page, [x + 1, z])];
+  const far = Math.max(qx - px, 22);
+  return [px + DIRS[dir][0] * far, py + DIRS[dir][1] * far];
 }
 /** The quiet keys of a computer. */
 async function keys(page, way) {
@@ -616,7 +646,8 @@ test('무대: 부딪히면 말을 걸라고 알려 주고, 말을 걸어 이기�
   await page.keyboard.press('ArrowRight');
   await expect(line(page)).toContainText('트레이너를 누르면 말을 건다');
   expect((await regionOf(page)).activeBattle).toBeNull();
-  await goal(page, '에게 말 걸기').click();
+  await bare(page);
+  await tap(page, [14, 22]);
   await expect.poll(async () => (await regionOf(page)).activeBattle?.gymPuzzle).toEqual({ stageId: CLOCK, trainerId: gyms[CLOCK].clock.order[0] });
   expect((await regionOf(page)).activeBattle.special ?? null).toBeNull();
   await winBattle(page);
@@ -649,7 +680,7 @@ const seen = (page, art, dir, [x, z], h = 0) => canvas(page).evaluate(async (c, 
   for (let i = 0; i < 32 * 32; i += 1) {
     if (!want[i * 4 + 3]) continue;
     const X = Math.floor(ox + (tx * 16 - 8 + (i % 32) + 0.5) * k);
-    const Y = Math.floor(oy + (tz * 16 - 15 - height * 5 + Math.floor(i / 32) + 0.5) * k);
+    const Y = Math.floor(oy + (tz * 16 - 15 - height * Number(c.dataset.pkRise) + Math.floor(i / 32) + 0.5) * k);
     if (X < 0 || Y < 0 || X >= c.width || Y >= c.height) continue;
     all += 1;
     const at = (Y * c.width + X) * 4;
@@ -714,8 +745,8 @@ test('무대: 관장 앞에 서면 바로 관장이고, 다시 들어와도 퍼�
   const def = gyms[ICE];
   const { x, z } = def.leader;
   await enter(page, ICE, boards(ICE, board(def, { x, z: z + 1 })));
-  await expect(goal(page, '에게 도전')).toHaveText(`관장 ${stageOf(ICE).boss.nameKo}에게 도전`);
-  await goal(page, '에게 도전').click();
+  await bare(page);
+  await tap(page, [x, z], landOn(def, board(def, { x, z: z + 1 }), roomOf(def, 'main'), x, z, 8).h);
   await expect(canvas(page)).toBeHidden();
   const rs = await regionOf(page);
   expect([rs.gymPuzzle.solved, rs.gymPuzzle.boards, rs.stageProgress.puzzleReachedBoss, rs.stageProgress.trainerIdx]).toEqual([[ICE], {}, true, stageOf(ICE).trainers.length]);
@@ -806,11 +837,10 @@ for (const id of [CLOCK, BAGS, WATER, LIFTS, ICE, GEARS]) {
     for (const [i, t] of taps.entries()) {
       await tap(page, t.at, t.h);
       if (t.bag != null) {
-        const way = page.locator(`[data-pk-gym-goal="push:${t.dir}"]`);
         const before = await boardOf(page, id);
-        if (`${before.bags[t.bag]}` === `${t.at}`) { // more than one way to push it: the buttons ask
-          expect(await page.locator('[data-pk-gym-kind="push"]').count()).toBeGreaterThan(1);
-          await way.click();
+        if (`${before.bags[t.bag]}` === `${t.at}`) { // more than one way to push it: arrows lie round it
+          await expect(line(page)).toContainText('어느 쪽으로 밀까');
+          await page.mouse.click(...await arrowOf(page, t.at, t.dir));
           pushed += 1;
         }
       }
@@ -818,6 +848,7 @@ for (const id of [CLOCK, BAGS, WATER, LIFTS, ICE, GEARS]) {
       const { room, x, z } = t.board;
       await expect.poll(() => spot(page), `${i}: ${JSON.stringify(t)}`).toMatch(new RegExp(`^${room} ${x},${z} `));
       await settled(page);
+      await bare(page);
       const now = await boardOf(page, id);
       for (const key of ['broken', 'gone', 'level', 'lifts', 'rot', 'bags']) if (t.board[key] != null) expect(now[key], `${i} ${key}`).toEqual(t.board[key]);
     }
@@ -827,24 +858,24 @@ for (const id of [CLOCK, BAGS, WATER, LIFTS, ICE, GEARS]) {
   });
 }
 
-test('맵만 눌러 풀기: 연고는 어두운 채로, 비춰 본 문만 버튼에 나오고 벽을 누르면 가까운 바닥으로 간다', async ({ page }) => {
+test('맵만 눌러 풀기: 연고는 어두운 채로, 비춰 본 문은 멀리서도 눌러 들어가고 벽을 누르면 가까운 바닥으로 간다', async ({ page }) => {
   const def = gyms[DARK];
   await enter(page, DARK, { ...alone(DARK), ...boards(DARK, board(def, { x: 8, z: 10, clue: [9, 8], door: 1 })) });
-  await expect(goal(page, '문으로 들어가기')).toHaveCount(0);
+  await bare(page);
   await tap(page, [9, 9]);
   await expect(line(page)).toContainText('네모 무늬');
   await tap(page, [2, 9]); // a wall
   await expect.poll(() => spot(page)).toMatch(/^one (1,9|2,8|2,10) /);
   await tap(page, [8, 5]);
   await expect.poll(() => spot(page)).toMatch(/^one 8,5 /);
-  await goal(page, '네모 문으로 들어가기').click();
+  await tap(page, roomOf(def, 'one').doors[1].slice(1));
   await expect.poll(() => spot(page)).toMatch(/^two /);
   await settled(page);
   const { door } = await boardOf(page, DARK);
   await tap(page, roomOf(def, 'two').doors[door].slice(1)); // a door that is known may be tapped from afar
   await expect.poll(() => spot(page)).toMatch(/^boss /);
   await settled(page);
-  await goal(page, '에게 도전').click();
+  await tap(page, [def.leader.x, def.leader.z]);
   await reached(page, DARK);
 });
 
@@ -863,7 +894,7 @@ test('무대: 손가락이 조금 빗나가도 가까운 스위치를 밟고, �
   await expect(line(page)).toContainText('톱니바퀴');
 });
 
-test('무대: 두 쪽으로 밀 수 있는 샌드백은 맵의 화살표로도 고르고, 같은 이름의 버튼은 놓인 순서대로 선다', async ({ page }) => {
+test('무대: 두 쪽으로 밀 수 있는 샌드백은 맵의 화살표로 고른다', async ({ page }) => {
   const def = gyms[BAGS];
   const beaten = everybody(def);
   const b = newBoard(def, steady);
@@ -875,16 +906,13 @@ test('무대: 두 쪽으로 밀 수 있는 샌드백은 맵의 화살표로도 �
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await enter(page, BAGS, { ...alone(BAGS), ...boards(BAGS, b) });
-  const xs = await page.locator('[data-pk-gym-kind="bag"]').evaluateAll((all) => all.map((el) => el.dataset.pkGymGoal));
-  const at = xs.map((key) => b.bags[Number(key.split(':')[1])]);
-  expect(at.length).toBeGreaterThan(1);
-  expect([0, 1].some((i) => at.every((p, n) => !n || p[i] >= at[n - 1][i])), JSON.stringify(at)).toBe(true);
+  await bare(page);
   await tap(page, [bag.x, bag.z]);
-  await expect(page.locator('[data-pk-gym-kind="push"]')).toHaveCount(bag.pushes.length);
+  await expect(line(page)).toContainText('어느 쪽으로 밀까');
+  await bare(page);
   await shot(page, 'gym-bag-choice');
   const { dir } = bag.pushes[1];
-  const [px, py] = await pointOf(page, [bag.x, bag.z]);
-  await page.mouse.click(px + DIRS[dir][0] * 22, py + DIRS[dir][1] * 22);
+  await page.mouse.click(...await arrowOf(page, [bag.x, bag.z], dir));
   const want = structuredClone(b);
   walk(def, want, [...bag.pushes[1].way, dir], beaten);
   await expect.poll(async () => (await boardOf(page, BAGS)).bags).toEqual(want.bags);
@@ -897,7 +925,7 @@ test('무대: 얼음 위는 한 번에 한 줄만 미끄러지고, 먼 얼음을
   await enter(page, ICE, { ...alone(ICE), ...boards(ICE, b) });
   const lanes = slidesFrom(def, b);
   expect(lanes.length).toBeGreaterThan(1);
-  await expect(page.locator('.pk-gym-goals')).toContainText('얼음길');
+  await bare(page);
   await shot(page, 'gym-ice-lanes');
   await tap(page, [def.leader.x, def.leader.z], landOn(def, b, roomOf(def, 'main'), def.leader.x, def.leader.z, 8).h);
   await expect(line(page)).toContainText('길이 없다');
@@ -935,7 +963,7 @@ test('이긴 체육관: 들어가면 바로 퍼즐이고, 모두 말만 하며, 
     await expect(canvas(page)).toBeVisible();
     expect(await spot(page)).toBe(`main ${b.x},${b.z} ${b.dir}`);
   }
-  await goal(page, stageOf(ICE).boss.nameKo).click();
+  await tap(page, [gyms[ICE].leader.x, gyms[ICE].leader.z], landOn(gyms[ICE], b, roomOf(gyms[ICE], 'main'), gyms[ICE].leader.x, gyms[ICE].leader.z, 8).h);
   await expect(line(page)).toContainText(stageOf(ICE).boss.talkKo);
   await expect(canvas(page)).toBeVisible();
   for (const [width, height] of [[1280, 800], [390, 844]]) {
@@ -986,7 +1014,8 @@ test('화면: 네 가지 크기에서 일곱 체육관이 넘치지 않고, 맵 
       const view = await canvas(page).boundingBox();
       const spots = [...roomOf(gyms[id], room).tiles.flatMap((row, z) => [...row].flatMap((c, x) => (c === '#' ? [] : [[x, z]]))), ...gyms[id].trainers.filter((t) => t.room === room).map((t) => [t.x, t.z])];
       const [o, one] = [await pointOf(page, [0, 0]), await pointOf(page, [1, 1])];
-      const ys = spots.map(([x, z]) => o[1] + (one[1] - o[1]) * (z - ((landOn(gyms[id], start, roomOf(gyms[id], room), x, z, 0)?.h ?? 0) * 5) / 16));
+      const rise = await canvas(page).evaluate((c) => Number(c.dataset.pkRise));
+      const ys = spots.map(([x, z]) => o[1] + (one[1] - o[1]) * (z - ((landOn(gyms[id], start, roomOf(gyms[id], room), x, z, 0)?.h ?? 0) * rise) / 16));
       const xs = spots.map(([x]) => o[0] + (one[0] - o[0]) * x);
       const [l, t, r, b] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
       expect(l >= view.x && t >= view.y - 1 && r <= view.x + view.width && b <= view.y + view.height, `${id} ${w}×${h} 맵`).toBe(true);

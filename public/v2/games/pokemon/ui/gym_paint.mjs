@@ -14,11 +14,13 @@ import { glowAt } from '../engine/gym_route.mjs';
 import { assetUrl, loadImage } from './assets.mjs';
 import { FLAT_BACKS, FLAT_FLOORS, FLAT_STANDS, FLAT_VOID, FLAT_WALLS, flatMoves, flatStands, hallOf, isFlat, shadeHall, trimFlat } from './gym_paint_flat.mjs';
 import * as MORE from './gym_paint_more.mjs';
+import { paintRafts, POOL_CURB, POOL_LIP, poolEdge, poolFloor, poolSide, poolWall, poolWater, sideWidth } from './gym_paint_pool.mjs';
 import { noise } from './road_paint.mjs';
 
 export const T = 16;
-/** Pixels for half a tile of height. */
-const K = 5;
+/** Pixels for half a tile of height; fewer over the basin, where a deep channel has to show its bottom. */
+const HIGH = 5;
+const HIGH_POOL = 3;
 const INK = '#20242c';
 
 /* ------------------------------------------------------------------ colours */
@@ -128,9 +130,9 @@ const FLOORS = {
     },
   },
   pool: {
-    a: (lx, lz) => pane(lx, lz, '#74bcf8', '#84dcfc', '#62bcf8'),
-    b: (lx, lz) => pane(lx, lz, '#3a98ec', '#2c88e4', '#2472d8'),
-    c: (lx, lz) => pane(lx, lz, '#5cb8f4', '#48acf0', '#3a94e8'),
+    a: poolFloor,
+    b: poolFloor,
+    c: poolFloor,
     o: (lx, lz, px, pz, q) => ((q.near(-1, 0) === 'o' || q.near(1, 0) === 'o') && lx === 15 ? '#c87800' : (q.near(0, 1) === 'o' && lz === 15) || lz < 1 ? '#c87800' : lx < 3 || lz < 4 ? '#fcc848' : '#f8b028'),
     s: (lx, lz) => bars(lz, ['#686874', '#f2f2f8', '#d8d8e2', '#b4b4c4']),
   },
@@ -188,17 +190,12 @@ function flower(px, pz, tone, pale) {
   if (r === 1) return pale;
   return r <= 3 && Math.abs(fx) < 3 && Math.abs(fz) < 3 && r !== 2 + (Math.abs(fx) === Math.abs(fz) ? 9 : 0) ? tone : r === 2 ? tone : noise(px, pz) > 0.7 ? '#20c868' : '#0c9c58';
 }
-function pane(lx, lz, line, base, dot) {
-  if (lx < 1 || lz < 1) return line;
-  return ((lx > 3 && lx < 7) || (lx > 8 && lx < 12)) && ((lz > 3 && lz < 7) || (lz > 8 && lz < 12)) ? dot : base;
-}
-
 /** The wall below a higher floor: `v` pixels from its top, `rest` more to come. `px` along it. */
 const WALLS = {
   ice: (v, rest, px) => (v < 1 ? '#e8ffff' : px % 16 === 0 ? '#284a88' : '#4270b4'),
   garden: (v, rest, px) => (v < 2 + (Math.abs((px % 8) - 4) >> 1) ? '#1cc85a' : rest < 2 ? '#0a6c40' : '#109056'),
   dojo: (v, rest, px, { art }) => ('RT'.includes(art) ? (rest < 3 ? '#5c2c18' : v < 1 ? '#58b0e8' : '#246098') : rest < 2 ? '#6c3818' : '#8c5830'),
-  pool: (v, rest, px, { art, h }) => (art === 'o' ? (px % 16 === 15 ? '#b86800' : '#e88c04') : v < 2 ? (h > 6 ? '#4c74dc' : '#30c018') : v % 11 > 4 && v % 11 < 8 && px % 16 > 4 && px % 16 < 11 ? (v % 11 === 5 ? '#444c54' : '#747c84') : rest < 2 ? '#6c747c' : '#9c9ca8'),
+  pool: (v, rest, px, c) => (c.art === 'o' ? (px % 16 === 15 ? '#b86800' : rest < 2 ? '#b86800' : '#e88c04') : poolWall(v, rest, px, c)),
   steel: (v, rest, px, { art }) => (art === 'r' ? '#8e3a2a' : v < 1 ? '#c8d4d4' : v > 1 && px % 6 < 4 ? '#2c3034' : '#6c7678'),
   ghost: () => '#3c3014',
   gears: (v, rest, px, { art, h }) => (art === 'v' && h < 2 ? '#24242c' : v < 3 ? '#b8c018' : px % 32 < 2 || rest < 2 ? '#8c9408' : v % 8 === 4 ? '#949c08' : '#a8b010'),
@@ -370,6 +367,8 @@ export function createGymPainter(def, { people, onReady }) {
   const theme = own || def.theme;
   const look = kind?.floorLook?.(def) || null;
   const empty = look ? look.empty : VOID[theme];
+  const pool = theme === 'pool';
+  const K = pool ? HIGH_POOL : HIGH;
   const floors = new Map();
   const spots = new Map();
   const sheet = sheetOf(people.sheet, onReady);
@@ -390,6 +389,8 @@ export function createGymPainter(def, { people, onReady }) {
     return pic;
   }
 
+  /** A low wall in the basin: nobody gets onto it. */
+  const isCurb = (room, x, z) => pool && tileAt(room, x, z) === '#' && letter(room, x, z) !== 'o' && num(room.h2, x, z) != null;
   /** The height of a tile as it is drawn: a ring is a stage, a wall stands above its floor, the bottom of a machine room lies deep. */
   function tall(room, x, z) {
     const art = letter(room, x, z);
@@ -401,8 +402,8 @@ export function createGymPainter(def, { people, onReady }) {
     if (theme === 'dojo' && 'RT'.includes(art)) return Math.max(2, h);
     if (theme === 'gears' && art === 'v') return Math.max(0, h - 4);
     if (theme === 'steel' && art === 'r') return 1.6;
-    if (theme === 'pool' && art === 'o') return Math.max(h, over) + 2;
-    if (theme === 'pool' && tileAt(room, x, z) === '#') return Math.max(h, over);
+    if (pool && art === 'o') return Math.max(h, over) + 3;
+    if (pool && tileAt(room, x, z) === '#') return Math.max(h, over) + (isCurb(room, x, z) ? POOL_CURB : 0);
     return h;
   }
 
@@ -415,7 +416,7 @@ export function createGymPainter(def, { people, onReady }) {
     const cells = room.tiles.flatMap((row, z) => [...row].map((c, x) => {
       const art = letter(room, x, z);
       const h = tall(room, x, z);
-      return h == null ? null : { art, h, x, z, tile: c, up: room.up?.[z]?.[x] || '.', room: room.id, on, dusk: room.dusk ? parseInt(room.dusk[z][x], 16) : 0, near: (dx, dz) => letter(room, x + dx, z + dz) };
+      return h == null ? null : { art, h, curb: isCurb(room, x, z), x, z, tile: c, up: room.up?.[z]?.[x] || '.', room: room.id, on, dusk: room.dusk ? parseInt(room.dusk[z][x], 16) : 0, near: (dx, dz) => letter(room, x + dx, z + dz) };
     }));
     const W = w / T;
     const cell = (x, z) => (x < 0 || z < 0 || x >= W || z * T >= d ? null : cells[z * W + x]);
@@ -453,6 +454,7 @@ export function createGymPainter(def, { people, onReady }) {
       const lx = x & 15;
       let last = null; // { y, c, h }
       let since = 9;
+      let deep = 1; // how far the shade of the wall behind reaches
       for (let z = 0; z < d; z += 1) {
         const c = cell(cx, z >> 4);
         if (!c) {
@@ -472,21 +474,35 @@ export function createGymPainter(def, { people, onReady }) {
         let tone = (tex[c.art] || tex['.'] || tex.a || tex.g)(lx, lz, x, z, c);
         if (!tone) { last = null; continue; }
         // Lower floors lie in the shade, so that a step shows from afar.
-        let k = most > 3 && theme !== 'garden' ? 0.8 + 0.2 * (h / most) : 1;
-        if (last && last.h > h + 0.6 && c.up === '.') since = 0;
-        if (since < 4 && c.up === '.') k *= 0.78 + since * 0.05;
+        let k = most > 3 && theme !== 'garden' && !pool ? 0.8 + 0.2 * (h / most) : 1;
+        const under = water && cx >= water.x0 && cx <= water.x1 && (z >> 4) >= water.z0 && (z >> 4) <= water.z1 && c.art !== 'o';
+        const seen = pool && under && h < level - 0.05 ? level - POOL_LIP : h;
+        if (last && last.h > seen + 0.6 && c.up === '.') since = 0;
+        if (pool && !since) deep = Math.max(1, Math.round((last.h - seen) * 0.9));
+        if (since < (pool ? deep : 4) && c.up === '.') k *= pool ? 0.7 + (since / deep) * 0.2 : 0.78 + since * 0.05;
         since += 1;
         const west = cell(cx - (lx < 4 ? 1 : 0), z >> 4);
-        if (west && west !== c && west.h > h + 1.5 && c.up === '.' && !west.corners) k *= 0.82;
+        if (west && west !== c && west.h > h + 1.5 && c.up === '.' && !west.corners && !pool) k *= 0.82;
         let v = ink(tone, Math.round(k * 40) / 40);
-        const under = water && cx >= water.x0 && cx <= water.x1 && (z >> 4) >= water.z0 && (z >> 4) <= water.z1 && c.art !== 'o';
-        if (under && h < level - 0.05) {
-          const wave = wrap(x * 1.1 + z * 0.9 + Math.sin(z / 5) * 2.4, 30);
-          v = mix(v, ink('#2f9ce0'), 0.42 + 0.05 * (level - h));
-          if (wave < 2.2) v = ink('#dcf8ff');
-          else if (wave < 4.4) v = mix(v, ink('#8cdcf8'), 0.6);
-          h = level;
-        } else if (under && h < 0.05 && wrap(x * 1.1 + z * 0.9, 30) < 2) v = mix(v, ink('#a8e4fc'), 0.55);
+        if (pool) {
+          const wet = under && h < level - 0.05;
+          const top0 = wet ? level : h;
+          // From above and from the middle both walls beside a channel show their insides, the deeper it is the more.
+          const [wn, en] = [cell(cx - 1, z >> 4), cell(cx + 1, z >> 4)];
+          const [wd, ed] = [wn && !slope(wn) ? sideWidth(wn.h - top0) : 0, en && !slope(en) ? sideWidth(en.h - top0) : 0];
+          if (wet) {
+            const { tone: blue, k: thick } = poolWater(x, z, level - h);
+            v = mix(ink(tone, Math.round(k * 40) / 40), ink(blue), thick);
+            if (since < 2 || (wd && lx === wd) || (ed && lx === 15 - ed)) v = mix(v, ink('#e8fbff'), 0.75); // foam along the walls
+            h = level - POOL_LIP;
+          } else if (c.art !== 'o' && !slope(c)) {
+            const low = (n) => !n || Math.max(n.h, under && n.h < level ? level - POOL_LIP : 0) < h - 0.3;
+            if ((!lx && low(wn)) || (lx === 15 && low(en)) || (!lz && low(cell(cx, (z >> 4) - 1))) || (lz > 13 && low(cell(cx, (z >> 4) + 1)))) v = ink(poolEdge(c));
+            else if (wd && lx < wd + 4) v = ink(tone, 0.8);
+          }
+          if (lx < wd) v = ink(poolSide(lx, wd, true));
+          else if (lx > 15 - ed) v = ink(poolSide(15 - lx, ed, false));
+        }
         const y = Math.round(z - h * K) + top;
         if (!last && (z >> 4) <= first + 1) for (let j = 0; j < backH; j += 1) put(x, y - backH + j, ink(back(x, j, c)), 0);
         if (last && y > last.y + 1) {
@@ -662,17 +678,12 @@ export function createGymPainter(def, { people, onReady }) {
     const shadow = (px, pz, h, rx = 6, k = 0.28) => { g.globalAlpha = k; ball(g, px, y0(pz, h) - 1, rx, rx * 0.4, '#081018'); g.globalAlpha = 1; };
 
     // Flat on the floor: water boards, buttons, lifts, gears, the hands of the clock, the lit tile, the looks of the trainers.
-    for (const [x, a, b] of def.boards || []) {
-      const [sy, len] = [y0(a * T, level), Math.round((b - a) * T)];
-      box(g, x * T + 1, sy + 1, 14, len, '#6c4810');
-      for (let j = 0; j < len; j += 1) box(g, x * T + 1, sy + j, 14, 1, j % 8 === 7 ? '#9c6c20' : j % 8 === 0 ? '#f8dc90' : '#e0b450');
-      for (const i of [4, 11]) box(g, x * T + i, sy, 1, len, '#c08c34');
-    }
+    if (def.boards) paintRafts(g, def, room, floor, level, y0);
     if (def.lifts) lifts(g, room, s, y0);
     machines.flat(g, room, s, y0);
     if (flat) flatMoves(g, def, s, (pz) => y0(pz, 0));
     if (room.gears) gears(g, room, s, y0);
-    for (const b of room.buttons || def.buttons || []) button(g, b, def.water ? y0(b[1] * T, Math.max(level, floor.h(b[0], b[1]))) : y0(b[1] * T, gearH(room, b)), s);
+    for (const b of room.buttons || def.buttons || []) button(g, b, def.water ? y0(b[1] * T, Math.max(level, floor.h(b[0], b[1]))) : y0(b[1] * T, gearH(room, b)), s, Boolean(def.water) && floor.h(b[0], b[1]) < level - 0.05);
     if (def.clock) hands(g, s, y0);
     if (board.clue && room.doors) {
       const [x, z] = board.clue;
@@ -781,7 +792,8 @@ export function createGymPainter(def, { people, onReady }) {
   }
   const gearH = (room, [x, z]) => num(room.h, x, z) ?? 0;
 
-  function button(g, [x, z, value, tone], y, s) {
+  function button(g, [x, z, value, tone], y, s, sunk = false) {
+    if (sunk) g.globalAlpha = 0.45;
     const px = x * T + 8;
     const on = def.water ? s.board.level === value : Math.round(s.x) === x && Math.round(s.z) === z;
     const [pale, main, deep] = { o: ['#ffd890', '#f88818', '#904000'], g: ['#b4ffbc', '#10d828', '#087818'], b: ['#b4d4ff', '#2878f8', '#0c3c9c'], r: ['#ffb8d0', '#f01058', '#880028'] }[def.water ? 'ogb'[value] : tone];
@@ -790,7 +802,8 @@ export function createGymPainter(def, { people, onReady }) {
     if (!on) ball(g, px, y + 7.5, 5.4, 3.8, deep);
     ball(g, px, y + (on ? 8 : 6), 5.2, 3.6, on ? deep : main);
     if (!on) ball(g, px - 1.4, y + 5, 2.2, 1.2, pale);
-    else { g.globalAlpha = 0.5; ball(g, px, y + 8, 3, 2, pale); g.globalAlpha = 1; }
+    else { g.globalAlpha = 0.5; ball(g, px, y + 8, 3, 2, pale); }
+    g.globalAlpha = 1;
   }
 
   /** Where a trainer who was not beaten yet looks: small red marks on the tiles in sight (none in a Gym already won). */
@@ -1234,6 +1247,7 @@ export function createGymPainter(def, { people, onReady }) {
   let slack = [0, 0]; // how far its middle still is from where it belongs: it glides there
   return {
     panning: false,
+    rise: K, // so many pixels lie between two heights
     peek: null, // the part of a long room that is looked at from afar, by its number: the player stays where they are
     /**
      * Paints the scene on `canvas` (its own size in device pixels, `zoom` = device pixels for one of the game's, `unit` = for one of the page's). `close` = 0

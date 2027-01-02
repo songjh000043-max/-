@@ -333,7 +333,8 @@ test('저장: 다섯 체육관의 카트·레버·발판·블록·밟은 칸이 
 const canvas = (page) => page.locator('.pk-gym-canvas');
 const act = (page, name) => page.locator(`[data-pk-gym-act="${name}"]`);
 const line = (page) => page.locator('.pk-dialogue');
-const goal = (page, text) => page.locator('[data-pk-gym-goal]').filter({ hasText: text });
+/** The floor itself is what is pressed: below it stand the tools of the Gym (or, while a machine asks, its two answers), never a list of things to do. */
+const bare = (page) => expect(page.locator('.pk-gym-ctrl button:visible:not([data-pk-gym-act]):not([data-pk-gym-answer]), [data-pk-gym-goal]')).toHaveCount(0);
 const spot = (page) => canvas(page).evaluate((c) => [c.dataset.pkRoom, c.dataset.pkAt, c.dataset.pkDir].join(' '));
 const settled = async (page) => {
   await expect(canvas(page)).toHaveAttribute('data-pk-walk', '');
@@ -369,7 +370,7 @@ async function enter(page, id, over = {}, opts = {}) {
 const pointOf = (page, [x, z], h = 0) => canvas(page).evaluate((c, [tx, tz, up]) => {
   const [ox, oy, k] = c.dataset.pkCorner.split(',').map(Number);
   const box = c.getBoundingClientRect();
-  return [box.x + ((ox + (tx * 16 + 8) * k) * box.width) / c.width, box.y + ((oy + (tz * 16 + 8 - up * 5) * k) * box.height) / c.height];
+  return [box.x + ((ox + (tx * 16 + 8) * k) * box.width) / c.width, box.y + ((oy + (tz * 16 + 8 - up * Number(c.dataset.pkRise)) * k) * box.height) / c.height];
 }, [x, z, h]);
 const tap = async (page, spotAt, h = 0) => page.mouse.click(...await pointOf(page, spotAt, h));
 /** Taps nearer floor until `at` is on the picture: a long floor is shown part by part. */
@@ -395,7 +396,7 @@ const reached = async (page, id) => {
 const LASTING = ['carts', 'flip', 'winch', 'rafts', 'blocks', 'stuck'];
 
 for (const [id, def] of Object.entries(gyms)) {
-  test(`눌러서 풀기: ${stageOf(id).locationKo}, 처음에는 맵만, 다음에는 버튼이 있으면 버튼으로`, async ({ page }) => {
+  test(`눌러서 풀기: ${stageOf(id).locationKo}, 넓은 화면에서도 폰에서도 맵만 눌러`, async ({ page }) => {
     test.setTimeout(120000);
     const start = newBoard(def, steady);
     const errors = await enter(page, id, { ...alone(id), ...boards(id, start) });
@@ -403,17 +404,20 @@ for (const [id, def] of Object.entries(gyms)) {
     await expect(page.locator('.pk-gym-tools button')).toHaveText(['처음부터', `건너뛰기 · ${GYM_SKIP_COST} P`, '나가기']);
     const taps = tapsOf(def, start, plan(def, structuredClone(start)));
     const kinds = new Set(taps.map((t) => t.kind).filter(Boolean));
-    let pressed = 0;
-    for (const buttons of [false, true]) {
-      if (buttons) await stand(page, id, { ...alone(id), ...boards(id, start) });
+    for (const phone of [false, true]) {
+      if (phone) {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await stand(page, id, { ...alone(id), ...boards(id, start) });
+        await settled(page);
+      }
       for (const [i, t] of taps.entries()) {
-        const key = t.leader ? 'leader' : t.kind === 'lever' ? `lever:${t.at}` : t.kind === 'winch' ? 'winch' : `spot:${t.at}`;
-        const button = page.locator(`[data-pk-gym-goal="${key}"]`);
-        if (buttons && await button.count()) { await button.click(); pressed += 1; } else { await comeNear(page, id, start, t); await tap(page, t.at, t.h); }
+        await comeNear(page, id, start, t);
+        await tap(page, t.at, t.h);
         if (t.leader) break;
         const { room, x, z } = t.board;
         await expect.poll(() => spot(page), `${i}: ${JSON.stringify(t)}`).toMatch(new RegExp(`^${room} ${x},${z} `));
         await settled(page);
+        await bare(page);
         if (t.kind === 'lever') await expect(line(page)).toContainText(/(파란|빨간) 레버를 당겼다! (파란|주황) 줄이 (풀렸다|이어졌다)/);
         const now = await boardOf(page, id);
         for (const part of LASTING) if (t.board[part] != null) expect(now[part], `${i} ${part}`).toEqual(t.board[part]);
@@ -421,7 +425,6 @@ for (const [id, def] of Object.entries(gyms)) {
       await reached(page, id);
     }
     expect([...kinds].sort()).toEqual({ [WEB]: ['lever', 'ride'], [DARK]: ['step'], [FALL]: ['winch'], [ICE]: ['door', 'slide'], [LAVA]: ['raft'] }[id]);
-    expect(pressed).toBeGreaterThan(0);
     expect(errors).toEqual([]);
   });
 }
@@ -430,13 +433,11 @@ test('무대: 쌍둥이 한쪽을 누르면 한 번 싸우고, 이기면 둘 다
   test.setTimeout(90000);
   const [one, two] = gyms[WEB].trainers.filter((t) => t.z === 7 && t.x < 4);
   await enter(page, WEB, boards(WEB, at(WEB, { x: 4, z: 8, dir: 'l' })));
-  await expect(page.locator('[data-pk-gym-kind="trainer"]').filter({ hasText: '말 걸기' })).toHaveCount(new Set(reachableTargets(gyms[WEB], at(WEB, { x: 4, z: 8 })).filter((t) => t.kind === 'trainer').map((t) => t.id)).size);
   await tap(page, [two.x, two.z]);
   await expect.poll(async () => (await regionOf(page)).activeBattle?.gymPuzzle).toEqual({ stageId: WEB, trainerId: one.id });
   await winBattle(page);
   await playUntil(page, (s) => !s.activeBattle);
   await expect(canvas(page)).toBeVisible();
-  await expect(page.locator(`[data-pk-gym-goal^="trainer:${one.id}"]`)).toHaveCount(0);
   for (const t of [one, two]) {
     await tap(page, [t.x, t.z]);
     await expect(line(page)).toContainText(stageOf(WEB).trainers.find((p) => p.id === t.id).talkKo);
@@ -459,7 +460,7 @@ test('무대: 어두운 바닥은 어디를 눌러도 한 걸음이고, 떨어�
     if (dir) { fall = dir; break; }
   }
   await enter(page, DARK, { ...alone(DARK), ...boards(DARK, b) });
-  await expect(page.locator('.pk-gym-goals')).toContainText('한 걸음');
+  await bare(page);
   // The leader far off: one step, and no way is told.
   const near = structuredClone(b);
   const dir = stepToward(b, def.leader.x, def.leader.z);
@@ -487,20 +488,22 @@ test('무대: 어두운 바닥은 어디를 눌러도 한 걸음이고, 떨어�
   await shot(page, 'gym-candle-out');
 });
 
-test('무대: 폭포가 흐르면 관장에게 말이 닿지 않고, 손잡이를 돌리면 도전 버튼이 나온다', async ({ page }) => {
+test('무대: 폭포가 흐르면 관장에게 말이 닿지 않고, 손잡이를 돌리면 도전할 수 있다', async ({ page }) => {
   const def = gyms[FALL];
+  const start = newBoard(def, steady);
+  const winch = tapsOf(def, start, plan(def, structuredClone(start))).find((t) => t.kind === 'winch');
   await enter(page, FALL, alone(FALL));
-  await goal(page, '에게 말 걸기').click();
+  await tap(page, [def.leader.x, def.leader.z], 2);
   await expect(line(page)).toContainText('폭포 소리');
   expect((await regionOf(page)).gymPuzzle.solved).toEqual([]);
-  await expect(goal(page, '도전')).toHaveCount(0);
-  await goal(page, '손잡이 돌리기').click();
+  await tap(page, winch.at, winch.h);
   await expect(line(page)).toContainText('폭포가 멈췄다');
   expect((await boardOf(page, FALL)).winch).toBe(1);
   await shot(page, 'gym-winch-done');
   await page.evaluate(() => window.__pkDebug.saveNow());
   await openGame(page);
-  await expect(goal(page, '도전')).toHaveText(`관장 ${stageOf(FALL).boss.nameKo}에게 도전`);
+  await expect(canvas(page)).toBeVisible();
+  await settled(page);
   await tap(page, [def.leader.x, def.leader.z], 2);
   await reached(page, FALL);
 });

@@ -2690,7 +2690,7 @@ html[data-theme="dark"] .game-host[data-game="pokemon"] .pk-switch-input:checked
    (--f face, --h lit edge, --d shaded edge), as ptButton. */
 
 .game-host[data-game="pokemon"] .pk-ctrl-panel { display: grid; gap: 6px; min-width: 0; padding: 6px; border: 2px solid #292929; border-radius: 0; background: #414152; color: #fff; }
-.game-host[data-game="pokemon"] .pk-ctrl-hint, .game-host[data-game="pokemon"] .pk-ctrl-empty { margin: 0; padding: 2px 4px; color: #fff; font-size: 14px; font-weight: 600; line-height: 1.45; word-break: keep-all; }
+.game-host[data-game="pokemon"] .pk-ctrl-empty { margin: 0; padding: 2px 4px; color: #fff; font-size: 14px; font-weight: 600; line-height: 1.45; word-break: keep-all; }
 .game-host[data-game="pokemon"] .pk-controls-slot :is(.pk-btn, .pk-cmd-btn, .pk-move-btn) {
   --f: #d6e6ef;
   --h: #fff;

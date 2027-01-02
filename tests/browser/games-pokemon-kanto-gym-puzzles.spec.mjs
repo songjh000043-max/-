@@ -311,7 +311,9 @@ test('옛 저장: 창에서 갈색·노랑 퍼즐을 푼 사람은 다시 풀지
 const canvas = (page) => page.locator('.pk-gym-canvas');
 const act = (page, name) => page.locator(`[data-pk-gym-act="${name}"]`);
 const line = (page) => page.locator('.pk-dialogue');
-const goalOf = (page, key) => page.locator(`[data-pk-gym-goal="${key}"]`);
+/** The floor itself is what is pressed: below it stand the tools of the Gym (or, while a machine asks, its two answers), never a list of things to do. */
+const bare = (page) => expect(page.locator('.pk-gym-ctrl button:visible:not([data-pk-gym-act]):not([data-pk-gym-answer]), [data-pk-gym-goal]')).toHaveCount(0);
+const answer = (page, yes) => page.locator(`[data-pk-gym-answer="${yes ? 'yes' : 'no'}"]`);
 const spot = (page) => canvas(page).evaluate((c) => c.dataset.pkAt);
 const settled = async (page) => {
   await expect(canvas(page)).toHaveAttribute('data-pk-walk', '');
@@ -370,7 +372,7 @@ const start = (id) => {
 const LASTING = ['cut', 'open', 'locks'];
 
 for (const [id, def] of Object.entries(gyms)) {
-  test(`눌러서 풀기: ${stageOf(id).locationKo}, 넓은 화면에서는 맵으로, 폰에서는 버튼이 있으면 버튼으로`, async ({ page }) => {
+  test(`눌러서 풀기: ${stageOf(id).locationKo}, 넓은 화면에서도 폰에서도 맵만 눌러`, async ({ page }) => {
     test.setTimeout(120000);
     const from = start(id);
     // Past the arrows of the last Gym there is a way on foot as well: here it begins with a ride.
@@ -383,7 +385,6 @@ for (const [id, def] of Object.entries(gyms)) {
     await expect(page.locator('[data-pk-gym-dir], .pk-gym-pad')).toHaveCount(0);
     await expect(page.locator('.pk-puzzle-open')).toHaveCount(0);
     await expect(page.locator('.pk-gym-tools button').filter({ hasText: '건너뛰기' })).toHaveText(`건너뛰기 · ${GYM_SKIP_COST} P`);
-    let pressed = 0;
     for (const phone of [false, true]) {
       if (phone) {
         await page.setViewportSize({ width: 390, height: 844 });
@@ -391,18 +392,18 @@ for (const [id, def] of Object.entries(gyms)) {
         await settled(page);
       }
       for (const [i, t] of taps.entries()) {
-        const button = goalOf(page, t.key);
-        if (phone && await button.count()) { await button.click(); pressed += 1; } else await tap(page, t.at);
+        await tap(page, t.at);
         if (t.kind === 'leader') break;
         if (t.kind === 'quiz') {
           await expect(line(page)).toContainText('퀴즈!');
           const { yes } = def.quiz[Number(t.key.split(':')[1])];
-          await expect(page.locator('.pk-gym-goals button')).toHaveText(['예 (O)', '아니오 (X)']);
-          await goalOf(page, `answer:${yes ? 'yes' : 'no'}`).click();
+          await expect(page.locator('.pk-gym-ctrl button:visible')).toHaveText(['예 (O)', '아니오 (X)']);
+          await answer(page, yes).click();
           await expect(line(page)).toContainText('정답! 문이 열렸다');
         }
         await expect.poll(() => spot(page), `${i}: ${t.key}`).toBe(`${t.board.x},${t.board.z}`);
         await settled(page);
+        await bare(page);
         const now = await boardOf(page, id);
         for (const part of LASTING) if (t.board[part] != null) expect(now[part], `${i} ${part}`).toEqual(t.board[part]);
       }
@@ -411,13 +412,12 @@ for (const [id, def] of Object.entries(gyms)) {
       expect([rs.gymPuzzle.solved, rs.stageProgress.puzzleReachedBoss]).toEqual([[id], true]);
       await expect(page.locator('.pk-puzzle-open')).toHaveCount(0);
     }
-    expect(pressed).toBeGreaterThan(0);
     expect([...new Set(taps.map((t) => t.kind))]).toEqual({ [CANS]: ['can', 'leader'], [TREES]: ['tree', 'leader'], [WARPS]: ['warp', 'leader'], [GLASS]: ['leader'], [QUIZ]: ['quiz', 'leader'], [SPIN]: ['spin', 'floor', 'leader'] }[id]);
     expect(errors).toEqual([]);
   });
 }
 
-test('무대: 갈색은 첫 스위치를 찾으면 옆 통만 버튼에 나오고, 다른 통을 뒤지면 장벽이 다시 켜진다. 새로고침해도 이어진다', async ({ page }) => {
+test('무대: 갈색은 첫 스위치를 찾고 다른 통을 뒤지면 장벽이 다시 켜진다. 새로고침해도 이어진다', async ({ page }) => {
   const def = gyms[CANS];
   const b = at(CANS, { cans: [7, 8] });
   await enter(page, CANS, { ...winsOf(folkOf(CANS)), ...boards(CANS, b) });
@@ -428,8 +428,6 @@ test('무대: 갈색은 첫 스위치를 찾으면 옆 통만 버튼에 나오�
   await tap(page, def.cans[7]);
   await expect(line(page)).toContainText('스위치를 찾았다');
   await settled(page);
-  const near = await page.locator('[data-pk-gym-goal^="can:"]').evaluateAll((all) => all.map((n) => Number(n.dataset.pkGymGoal.split(':')[1])));
-  expect(near.sort((p, q) => p - q)).toEqual(besideCan(def, 7).sort((p, q) => p - q));
   await page.evaluate(() => window.__pkDebug.saveNow());
   await openGame(page);
   await expect(canvas(page)).toBeVisible();
@@ -465,11 +463,13 @@ test('무대: 홍련은 틀리면 문 지기와 싸우고, 이기면 문이 열�
   await tap(page, [def.quiz[0].x[1], def.quiz[0].z]);
   await expect(line(page)).toContainText(def.quiz[0].askKo);
   await tap(page, [25, 18]);
-  await expect(goalOf(page, 'answer:yes')).toHaveCount(0);
+  await expect(answer(page, true)).toBeHidden();
+  await expect(act(page, 'leave')).toBeVisible();
   await expect.poll(() => spot(page)).toBe('25,18');
   await settled(page);
-  await goalOf(page, 'quiz:0').click();
-  await expect(goalOf(page, 'answer:no')).toBeVisible();
+  await tap(page, [def.quiz[0].x[1], def.quiz[0].z]);
+  await expect(answer(page, false)).toBeVisible();
+  await expect(act(page, 'leave')).toBeHidden();
   await page.keyboard.press('x');
   await expect.poll(async () => (await regionOf(page)).activeBattle?.gymPuzzle).toEqual({ stageId: QUIZ, trainerId: def.quiz[0].id });
   expect((await regionOf(page)).activeBattle.special ?? null).toBeNull();
@@ -478,8 +478,8 @@ test('무대: 홍련은 틀리면 문 지기와 싸우고, 이기면 문이 열�
   await expect(canvas(page)).toBeVisible();
   await expect(line(page)).toContainText('이기자 문이 열렸다');
   await settled(page);
-  await expect(goalOf(page, 'quiz:0')).toHaveCount(0);
-  await expect(goalOf(page, 'quiz:1')).toBeVisible(); // the way on is open
+  await tap(page, [def.quiz[1].x[1], def.quiz[1].z]); // the way on is open
+  await expect(line(page)).toContainText(def.quiz[1].askKo);
   // The picture on the wall of the last room.
   await stand(page, QUIZ, boards(QUIZ, at(QUIZ, { x: 4, z: 6, open: 63 })));
   await tap(page, [def.photo.x, def.photo.z]);
@@ -554,8 +554,8 @@ test('화면: 네 가지 크기에서 여섯 체육관이 넘치지 않고, 버�
       await stand(page, id, boards(id, b));
       await expect(canvas(page)).toHaveAttribute('data-pk-gym-canvas', id);
       if (gyms[id].quiz) { // with the question out and its answers
-        await goalOf(page, 'quiz:0').click();
-        await expect(goalOf(page, 'answer:yes')).toBeVisible();
+        await tap(page, [gyms[id].quiz[0].x[1], gyms[id].quiz[0].z]);
+        await expect(answer(page, true)).toBeVisible();
       }
       await expectNoOverflow(page);
       await expect(page.locator('[data-pk-gym-dir], .pk-gym-pad')).toHaveCount(0);

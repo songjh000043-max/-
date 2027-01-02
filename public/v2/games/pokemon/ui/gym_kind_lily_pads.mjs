@@ -109,9 +109,8 @@ registerGymKind('lily_pads', {
   flatStands: () => [],
   showFrame,
   howKo: () => '금빛으로 빛나는 연잎을 누르면 올라타고 물길 끝까지 미끄러져 간다. 잘못 탔으면 되돌리기로 한 번씩 되돌릴 수 있다.',
-  noneKo: () => '탈 수 있는 연잎이 없어요 · 되돌리기나 처음부터를 눌러요',
+  stuckKo: () => '탈 수 있는 연잎이 없다. 되돌리기나 처음부터를 눌러 보자.',
   noWayKo: () => '물에 막혀 있다. 연잎을 타고 길을 이어 보자.',
-  nameGoal: (t, def) => (t.kind === 'lily' ? `${SIDE_KO[def.lanes[t.lane].dir]} 연잎 타기` : undefined),
   shutKo,
   tellKo(last, frames, def) {
     if (last.type !== 'lily') return undefined;

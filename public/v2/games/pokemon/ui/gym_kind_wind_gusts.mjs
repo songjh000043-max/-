@@ -92,9 +92,7 @@ registerGymKind('wind_gusts', {
   flatStands: () => [],
   showFrame,
   howKo: (def) => `${def.wind.every}걸음마다 돌풍이 불어 아래로 밀려난다. 초록 깔개가 깔린 바람막이 뒤에 서면 버틸 수 있다.`,
-  noneKo: (def, board) => (leftKo(def, board) ? `${leftKo(def, board)} · 맵에서 갈 곳을 눌러요` : '맵에서 갈 곳을 눌러요'),
   noWayKo: () => '난간에 막혀 그쪽으로 이어진 길이 없다. 옆길로 돌아가 보자.',
-  nameGoal: (t) => (t.kind === 'cannon' ? '대포로 입구에 가기' : undefined),
   tellKo(last, frames, def, board) {
     if (last.type === 'cannon') return '펑! 대포에서 날아올라 입구로 돌아왔다.';
     if (last.type === 'gust') return last.held ? `돌풍이 불었지만 바람막이 뒤라 버텼다! ${leftKo(def, board)}.` : last.far ? `돌풍에 ${last.far}칸 밀려났다! 다음 ${leftKo(def, board)}.` : `돌풍이 불었지만 더 밀려날 곳이 없어 버텼다. ${leftKo(def, board)}.`;

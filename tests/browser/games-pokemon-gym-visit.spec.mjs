@@ -151,7 +151,7 @@ test('이긴 체육관: 싸운 적 없는 트레이너도 다가가면 말만 �
   const before = await kept(page);
   const [{ id, nameKo, talkKo }] = gymOf(ROSE).stage.trainers;
   const spot = gymOf(ROSE).def.trainers.find((t) => t.id === id);
-  await page.locator('[data-pk-gym-goal]').filter({ hasText: `${nameKo}에게 말 걸기` }).click();
+  await page.mouse.click(...await pointOf(page, [spot.x, spot.z]));
   await expect(line(page)).toContainText(talkKo);
   await resting(page);
   await expect(line(page)).toContainText(nameKo);
